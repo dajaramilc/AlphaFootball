@@ -64,7 +64,7 @@ FICHAS = {
     'Bahía Citizen': ('#FFFFFF', '#0057B8', 'liso', '#0057B8', '#D50000', 10),  # Bahia: Éverton Ribeiro
     'Vasco da Goma': ('#111111', '#FFFFFF', 'banda', '#111111', '#111111', 10),  # Vasco da Gama: Johan Rojas
     # Liga argentina
-    'Boca Grande': ('#0A2A6B', '#F6C500', 'franjas', '#0A2A6B', '#0A2A6B', 5),  # Boca Juniors: Paredes
+    'Boca Grande': ('#0A2A6B', '#F6C500', 'franja', '#0A2A6B', '#0A2A6B', 5),  # Boca Juniors: Paredes
     'River Au': ('#FFFFFF', '#D50000', 'banda', '#111111', '#FFFFFF', 10),  # River Plate: Ángel Correa
     'Corriendo': ('#75BDEB', '#FFFFFF', 'rayas', '#111111', '#FFFFFF', 9),  # Racing Club: Adrián Martínez
     'Desindependiente': ('#D50000', '#FFFFFF', 'liso', '#111111', '#D50000', 10),  # Independiente: Luciano Cabral
@@ -82,7 +82,7 @@ FICHAS = {
     'Olimpia Abuelo': ('#FFFFFF', '#111111', 'franjas', '#FFFFFF', '#FFFFFF', 10),  # Olimpia: Derlis González
     'Bolivar Sin Aire': ('#5BB8E8', '#0B1F4D', 'liso', '#0B1F4D', '#5BB8E8', 10),  # Bolívar: Ramiro Vaca
     'Universitario de la U': ('#F1E3C0', '#7A1530', 'liso', '#F1E3C0', '#111111', 20),  # Universitario: Alex Valera
-    'Boca Amargo': ('#0A2A6B', '#F6C500', 'franjas', '#0A2A6B', '#0A2A6B', 10),  # Boca Juniors: Cavani
+    'Boca Amargo': ('#0A2A6B', '#F6C500', 'franja', '#0A2A6B', '#0A2A6B', 10),  # Boca Juniors: Cavani
     'Palmeirras': ('#006437', '#FFFFFF', 'liso', '#FFFFFF', '#006437', 15),  # Palmeiras: Gustavo Gómez
     'Bayerna de Munich': ('#DC052D', '#FFFFFF', 'liso', '#DC052D', '#DC052D', 9),  # Bayern München: Kane
     'Borussia Dormund': ('#FDE100', '#111111', 'liso', '#111111', '#111111', 9),  # Borussia Dortmund: Guirassy
