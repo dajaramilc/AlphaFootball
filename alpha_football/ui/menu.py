@@ -6,19 +6,18 @@ Implementa una interfaz alineada a la izquierda, efectos de fútbol alegre en el
 sistema de partículas animadas y soporte para el nuevo logotipo.
 """
 
-from alpha_football.ui import inicio, manga, navegacion
+from alpha_football.ui import inicio, manga, menu_pasos, navegacion
+from alpha_football.ui.menu_pasos import (   # los rects viven con su dibujo; la ayuda y las pruebas los leen aquí
+    R_ACCION, R_AMIS_OTRO_PAIS, R_AMIS_VOLVER, R_CARGA_VOLVER, R_DT_CONFIRMAR, R_DT_NAC_LIBRE, R_DT_NOMBRE,
+    R_DT_VOLVER, R_EQUIPO_VOLVER, R_INFO_CLUB, R_INFO_PAIS, R_VOLVER_ABAJO, rects_division, rects_equipos,
+    rects_nacionalidades, rects_paises, rects_slots_carga)
 import pygame
 import sys
 import logging
-import math
-import random
 import os
 from typing import Dict, List, Any
 
-from alpha_football.ui.theme import (
-    COLORS, SCREEN_W, SCREEN_H, get_font,
-    draw_gradient_bg, draw_panel, draw_button, draw_text
-)
+from alpha_football.ui.theme import SCREEN_W, draw_gradient_bg
 
 # Configuración del logging para el seguimiento de la interfaz
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - [%(filename)s:%(lineno)d] - %(message)s')
@@ -26,6 +25,10 @@ logger = logging.getLogger(__name__)
 
 # v3.7.0: países y ligas salen del registro central (alpha_football/paises.py).
 from alpha_football import paises as _paises
+
+R_BORRAR_VENTANA = pygame.Rect(380, 250, 520, 220)
+R_BORRAR_SI = pygame.Rect(410, 390, 220, 52)
+R_BORRAR_NO = pygame.Rect(650, 390, 220, 52)
 
 # Definición de las ligas oficiales del juego
 LIGAS_DISPONIBLES = [{'id': p['liga_id'], 'name': f"{p['liga']} ({p['nombre']})"} for p in _paises.PAISES]
@@ -317,57 +320,14 @@ def botones_main() -> list:
     return inicio.botones()
 
 
-def rects_paises() -> list:
-    """v3.7.0: grilla de 8 países del alta / amistoso (4 filas × 2 columnas, orden por filas)."""
-    x0, y0, w, h, gap_x, gap_y = 100, 270, 262, 58, 8, 8   # cabe a la izquierda del panel derecho (x≈640)
-    return [pygame.Rect(x0 + (i % 2) * (w + gap_x), y0 + (i // 2) * (h + gap_y), w, h)
-            for i in range(len(PAISES_DISPONIBLES))]
-
-
-# v3.9.0: rects expuestos (los usa la ayuda de la tecla H); render los usa tal cual.
-R_PANEL_DERECHO = pygame.Rect(640, 100, 520, 520)
-R_VOLVER_ABAJO = pygame.Rect(540, 640, 200, 50)       # país / división (alta y amistoso)
-R_INFO_PAIS = pygame.Rect(740, 280, 460, 290)
-R_INFO_CLUB = pygame.Rect(760, 220, 420, 380)
-R_DT_NOMBRE = pygame.Rect(100, 272, 430, 44)
-R_DT_NAC_LIBRE = pygame.Rect(560, 365, 320, 42)
-R_DT_CONFIRMAR = pygame.Rect(560, 540, 320, 52)
-R_DT_VOLVER = pygame.Rect(100, 600, 200, 48)
-R_CARGA_VOLVER = pygame.Rect(100, 600, 200, 50)
-R_EQUIPO_VOLVER = pygame.Rect(100, 610, 180, 48)     # v3.9.0: antes y=590 pisaba la 6ª fila
-R_AMIS_OTRO_PAIS = pygame.Rect(340, 620, 230, 50)   # v3.9.0: bajo la 6ª fila de clubes (antes y=600 la pisaba)
-R_AMIS_VOLVER = pygame.Rect(100, 620, 200, 50)
-
-
-def rects_division(amistoso: bool = False) -> tuple:
-    """v3.9.0: botones 1ª y 2ª división (alta: 540×134; amistoso: 440×110)."""
-    btn_w, btn_h = (440, 110) if amistoso else (540, 134)
-    cx = SCREEN_W // 2
-    ys = (290, 410) if amistoso else (285, 432)
-    return tuple(pygame.Rect(cx - btn_w // 2, y, btn_w, btn_h) for y in ys)
-
-
-def rects_equipos(n: int, amistoso: bool = False) -> list:
-    """v3.9.0: grilla de clubes de 2 columnas (alta: desde y=220 cada 65; amistoso: desde y=230)."""
-    y0 = 230 if amistoso else 220
-    return [pygame.Rect(100 + (i % 2) * 330, y0 + (i // 2) * 65, 300, 50) for i in range(n)]
-
-
-def rects_nacionalidades() -> list:
-    """v3.9.0: botones de nacionalidades sugeridas del alta del DT (2 columnas)."""
-    return [pygame.Rect(100 + (i % 2) * 215, 365 + (i // 2) * 46, 200, 38) for i in range(len(NACIONALIDADES))]
-
-
-def rects_slots_carga() -> list:
-    """v3.9.0: (slot, botón BORRAR) de los 5 slots de CARGAR PARTIDA."""
-    return [(pygame.Rect(100, 245 + i * 64, 560, 54), pygame.Rect(1080, 245 + i * 64, 100, 54)) for i in range(5)]
-
-
 def _paso_pais(idx: int, key) -> int:
-    """v3.7.0: navegación por teclado en la grilla (←→ columna, ↑↓ fila)."""
-    n = len(PAISES_DISPONIBLES) or 1
-    paso = {pygame.K_LEFT: -1, pygame.K_RIGHT: 1, pygame.K_UP: -2, pygame.K_DOWN: 2}.get(key, 0)
-    return (int(idx) + paso) % n
+    """Navegación por teclado en la grilla de países (←→ uno, ↑↓ una fila)."""
+    n, cols = len(PAISES_DISPONIBLES) or 1, menu_pasos.columnas_paises()
+    idx = int(idx) % n
+    if key in (pygame.K_LEFT, pygame.K_RIGHT):
+        return (idx + (1 if key == pygame.K_RIGHT else -1)) % n
+    columna = list(range(idx % cols, n, cols))           # ↑↓ dan la vuelta dentro de la columna
+    return columna[(columna.index(idx) + (1 if key == pygame.K_DOWN else -1)) % len(columna)]
 
 
 def texto_division(tipo: str, division: int) -> str:
@@ -421,94 +381,6 @@ def _ligas_por_division(liga_user, primeras: dict, segunda: dict):
     except Exception as e_cl:
         logger.error(f"No se pudieron asignar los clásicos: {e_cl}")
     return primeras, segunda
-
-
-def _dibujar_balon_decorativo(screen: pygame.Surface, cx: int, cy: int, radio: int, angulo: float):
-    """Balón de tinta que gira."""
-    pygame.draw.circle(screen, manga.PAPEL, (cx, cy), radio)
-    pent = [(cx + radio * .36 * math.cos(i * 2 * math.pi / 5 + angulo),
-             cy + radio * .36 * math.sin(i * 2 * math.pi / 5 + angulo)) for i in range(5)]
-    manga.poligono(screen, pent, manga.TINTA)
-    for i, (x, y) in enumerate(pent):
-        a = i * 2 * math.pi / 5 + angulo
-        pygame.draw.line(screen, manga.TINTA, (x, y), (cx + radio * .72 * math.cos(a), cy + radio * .72 * math.sin(a)), 2)
-        gajo = [(cx + radio * k * math.cos(a + d), cy + radio * k * math.sin(a + d))
-                for k, d in ((.72, 0), (.97, -.34), (.97, .34))]
-        manga.poligono(screen, gajo, manga.TINTA)
-    pygame.draw.circle(screen, manga.TINTA, (cx, cy), radio, width=max(2, radio // 22))
-
-
-
-
-
-def _dibujar_logo_principal(screen: pygame.Surface, x: int, y: int, estado: dict):
-    """El logo «Balón de impacto» (manga.logo)."""
-    screen.blit(manga.logo(110), (x, y))
-
-
-
-
-
-def _dibujar_fondo_futbol(screen: pygame.Surface):
-    """Papel con el círculo central de una cancha asomando a la derecha."""
-    draw_gradient_bg(screen)
-    pygame.draw.circle(screen, manga.TONO, (SCREEN_W, SCREEN_H // 2), 330, width=4)
-
-
-def _dibujar_boton_premium(screen: pygame.Surface, rect: pygame.Rect, texto: str, hover: bool) -> pygame.Rect:
-    """Botón del menú: con el foco se corre a la derecha y muestra una punta roja."""
-    r = pygame.Rect(rect)
-    if hover:
-        manga.poligono(screen, [(r.x - 4, r.y + 6), (r.x - 4, r.bottom - 7), (r.x + 12, r.centery)], manga.ROJO)
-        manga.boton(screen, (r.x + 14, r.y, r.width - 14, r.height), texto, True, px=24, registrar=False)
-        navegacion.registrar(r, texto)
-        return r
-    return manga.boton(screen, r, texto, px=24)
-
-
-def _dibujar_boton_rojo(screen: pygame.Surface, rect: pygame.Rect, texto: str, hover: bool) -> pygame.Rect:
-    """Botón de confirmar o borrar."""
-    return manga.boton(screen, rect, texto, hover, principal=True, px=18)
-
-
-FRASES_MENU = [
-    "¡El fútbol se juega con la mente, pero se siente con el corazón!",
-    "¡Diseña la táctica perfecta, domina el mediocampo y alcanza la copa!",
-    "¡El verdadero estratega ve el espacio donde otros solo ven rivales!",
-    "¡Precios reales en el mercado! Ficha con inteligencia y cabeza.",
-    "¡Las copas internacionales te esperan para escribir tu nombre en la gloria!",
-    "¡Alinea tu equipo con alegría y entrena a las futuras estrellas mundiales!",
-    "¡El grito de gol es el idioma universal de la alegría táctica!",
-]
-
-
-def _dibujar_panel_derecho(screen: pygame.Surface, estado: dict):
-    """Viñeta de la derecha del menú: el balón que flota y una frase que cambia cada 8 segundos."""
-    try:
-        r = R_PANEL_DERECHO
-        manga.vineta(screen, r, manga.TONO, con_trama=True)
-        manga.velocidad(screen, r, (r.width // 2, 210), 5, 22)
-        cab = pygame.Rect(r.x, r.y, 330, 48)
-        pygame.draw.rect(screen, manga.TINTA, cab)
-        manga.texto(screen, "DIARIO DE ESTRATEGIA", (cab.x + 18, cab.centery), 28, 'titulo', manga.PAPEL, 'midleft', 300)
-        sube = int(10 * math.sin(pygame.time.get_ticks() / 500.0))
-        pygame.draw.ellipse(screen, manga.TINTA, (r.centerx - 70 + sube, r.y + 322, 140 - 2 * sube, 16))
-        _dibujar_balon_decorativo(screen, r.centerx, r.y + 210 + sube, 92, pygame.time.get_ticks() / 1000.0)
-        caja = pygame.Rect(r.x + 24, r.bottom - 142, r.width - 48, 118)
-        manga.vineta(screen, caja, borde=manga.BORDE_FINO)
-        frase = FRASES_MENU[(pygame.time.get_ticks() // 8000) % len(FRASES_MENU)]
-        ls = manga.lineas(frase, caja.width - 40, 22, 'negrita', 3)
-        for i, ln in enumerate(ls):
-            manga.texto(screen, ln, (caja.centerx, caja.centery + round((i - (len(ls) - 1) / 2) * 27)), 22, 'negrita',
-                        ancla='center')
-    except Exception as e:
-        logger.error(f"Error al dibujar la viñeta del menú: {e}")
-
-
-def _dibujar_estrellas_prestigio(screen: pygame.Surface, x: int, y: int, estrellas_count: float, estado: dict):
-    """Prestigio del club en estrellas (la media estrella se redondea hacia arriba)."""
-    llenas = max(0, min(5, int(estrellas_count + .5)))
-    manga.texto(screen, "★" * llenas + "☆" * (5 - llenas), (x, y), 30, 'texto')
 
 
 def _aplicar_estado_cargado(estado: dict, loaded) -> bool:
@@ -676,6 +548,332 @@ def _cargar_slot(estado: dict, slot: int, nombre: str) -> bool:
     return False
 
 
+# ════════════════════════════════════════════════════════════ los pasos (dibujo en menu_pasos.py)
+PASOS_ALTA = ('select_country', 'select_division', 'select_team', 'dt_setup')
+PASOS_AMISTOSO = ('amistoso_country', 'amistoso_division', 'amistoso_teams')
+
+
+def _migas(estado: dict, actual: int, amistoso: bool) -> list:
+    """El camino País › División › Equipo › DT: [(rótulo, lo elegido, 'hecho' | 'aqui' | 'falta')]."""
+    codigo = estado.get('amistoso_country_id' if amistoso else 'selected_country_id')
+    pais = next((p['nombre'] for p in PAISES_DISPONIBLES if p['codigo'] == codigo), '')
+    division = estado.get('amistoso_division' if amistoso else 'selected_division')
+    valores = [pais, f"{division}ª División" if division else '',
+               getattr(estado.get('pending_equipo'), 'nombre', ''), '']
+    rotulos = ("País", "División", "Equipo", "DT")[:3 if amistoso else 4]
+    return [(t, v if i < actual else '', 'hecho' if i < actual else 'aqui' if i == actual else 'falta')
+            for i, (t, v) in enumerate(zip(rotulos, valores))]
+
+
+def _miga_pulsada(estado: dict, actual: int, click_pos) -> bool:
+    """Clic en un paso ya hecho del camino: vuelve a él."""
+    amistoso = estado.get('menu_step') in PASOS_AMISTOSO
+    pasos = PASOS_AMISTOSO if amistoso else PASOS_ALTA
+    for i, r in enumerate(menu_pasos.rects_migas(len(pasos))[:actual]):
+        if r.collidepoint(click_pos):
+            estado['menu_step'] = pasos[i]
+            return True
+    return False
+
+
+def _aviso_error(screen, estado: dict) -> None:
+    if 'menu_error' not in estado:
+        return
+    if pygame.time.get_ticks() - estado.get('menu_error_ticks', 0) > 3000:
+        estado.pop('menu_error', None)
+        estado.pop('menu_error_ticks', None)
+    else:
+        manga.aviso(screen, estado['menu_error'], (SCREEN_W // 2, 620), malo=True)
+
+
+def _raton_movido(estado: dict, rects: list, mouse_pos):
+    """El índice del rect al que acaba de llegar el ratón (None si no se movió)."""
+    if estado.get('_menu_mouse_paso') == mouse_pos:
+        return None
+    estado['_menu_mouse_paso'] = mouse_pos
+    return next((i for i, r in enumerate(rects) if r.collidepoint(mouse_pos)), None)
+
+
+def _titulo_amistoso(estado: dict) -> str:
+    return "AMISTOSO · " + ("LOCAL" if estado.get('amis_phase', 'local') == 'local' else "VISITANTE")
+
+
+def _pista_local(estado: dict) -> str:
+    local = estado.get('amis_local')
+    if estado.get('amis_phase') == 'visitante' and local:
+        return f"Local: {local.nombre} · falta la víctima"
+    return "Flechas mueven · Enter elige · Esc vuelve"
+
+
+def _paso_elegir_pais(screen, estado, key_events, mouse_pos, click_pos, amistoso: bool) -> None:
+    clave = 'amistoso_pais_kb_idx' if amistoso else 'pais_keyboard_idx'
+    n = len(PAISES_DISPONIBLES)
+    idx = int(estado.get(clave, 0) or 0) % n
+    rects = rects_paises()
+    encima = _raton_movido(estado, rects, mouse_pos)
+    if encima is not None:
+        idx = encima
+    elegido = None
+    for ev in key_events:
+        if ev.key in (pygame.K_UP, pygame.K_DOWN, pygame.K_LEFT, pygame.K_RIGHT):
+            idx = _paso_pais(idx, ev.key)
+        elif ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
+            elegido = idx
+        elif ev.key == pygame.K_ESCAPE:
+            estado['menu_step'] = 'main'
+    if click_pos:
+        pulsado = next((i for i, r in enumerate(rects) if r.collidepoint(click_pos)), None)
+        if pulsado is not None:
+            idx = elegido = pulsado
+        elif menu_pasos.R_ACCION.collidepoint(click_pos):
+            elegido = idx
+        elif R_VOLVER_ABAJO.collidepoint(click_pos):
+            estado['menu_step'] = 'main'
+    estado[clave] = idx
+
+    menu_pasos.cabecera(screen, _titulo_amistoso(estado) if amistoso else "NUEVA PARTIDA",
+                        _migas(estado, 0, amistoso), mouse_pos)
+    menu_pasos.pintar_paises(screen, idx, mouse_pos)
+    menu_pasos.pie(screen, mouse_pos, R_VOLVER_ABAJO, f"ELEGIR {PAISES_DISPONIBLES[idx]['nombre'].upper()}",
+                   pista=_pista_local(estado) if amistoso else "Flechas mueven · Enter elige · Esc vuelve")
+    _aviso_error(screen, estado)
+    if elegido is not None:
+        pais = PAISES_DISPONIBLES[elegido]
+        if amistoso:
+            estado['amistoso_country_id'] = pais['codigo']
+            estado['menu_step'] = 'amistoso_division'
+        else:
+            estado['selected_country_id'] = pais['codigo']
+            estado['selected_league_id'] = pais['liga_id']
+            estado['menu_step'] = 'select_division'
+
+
+def _paso_elegir_division(screen, estado, key_events, mouse_pos, click_pos, amistoso: bool) -> None:
+    clave = 'amistoso_div_kb_idx' if amistoso else 'division_keyboard_idx'
+    codigo = estado.get('amistoso_country_id' if amistoso else 'selected_country_id')
+    pais = next((p for p in PAISES_DISPONIBLES if p['codigo'] == codigo), None)
+    atras = 'amistoso_country' if amistoso else 'select_country'
+    idx = int(estado.get(clave, 0) or 0) % 2
+    rects = list(rects_division(amistoso))
+    encima = _raton_movido(estado, rects, mouse_pos)
+    if encima is not None:
+        idx = encima
+    elegido = None
+    for ev in key_events:
+        if ev.key in (pygame.K_UP, pygame.K_DOWN, pygame.K_LEFT, pygame.K_RIGHT):
+            idx = 1 - idx
+        elif ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
+            elegido = idx
+        elif ev.key == pygame.K_ESCAPE:
+            estado['menu_step'] = atras
+    if click_pos:
+        pulsado = next((i for i, r in enumerate(rects) if r.collidepoint(click_pos)), None)
+        if pulsado is not None:
+            idx = elegido = pulsado
+        elif menu_pasos.R_ACCION.collidepoint(click_pos):
+            elegido = idx
+        elif R_VOLVER_ABAJO.collidepoint(click_pos):
+            estado['menu_step'] = atras
+        else:
+            _miga_pulsada(estado, 1, click_pos)
+    estado[clave] = idx
+
+    menu_pasos.cabecera(screen, _titulo_amistoso(estado) if amistoso else "NUEVA PARTIDA",
+                        _migas(estado, 1, amistoso), mouse_pos)
+    menu_pasos.pintar_division(screen, pais['liga_id'] if pais else '', idx)
+    menu_pasos.pie(screen, mouse_pos, R_VOLVER_ABAJO, f"IR A {idx + 1}ª DIVISIÓN",
+                   pista=_pista_local(estado) if amistoso else "Flechas cambian · Enter elige · Esc vuelve")
+    if elegido is not None and estado.get('menu_step') != atras:
+        liga_obj = load_division_teams(codigo, elegido + 1)
+        if liga_obj:
+            estado['amistoso_division' if amistoso else 'selected_division'] = elegido + 1
+            estado['amistoso_liga' if amistoso else 'selected_liga_obj'] = liga_obj
+            estado['menu_step'] = 'amistoso_teams' if amistoso else 'select_team'
+        else:
+            estado['menu_error'] = f"No se pudo cargar la {elegido + 1}ª división."
+            estado['menu_error_ticks'] = pygame.time.get_ticks()
+    _aviso_error(screen, estado)
+
+
+def _paso_elegir_equipo(screen, estado, key_events, mouse_pos, click_pos) -> None:
+    liga = estado.get('selected_liga_obj')
+    equipos = liga.equipos if liga else []
+    rects = rects_equipos(len(equipos))
+    encima = _raton_movido(estado, rects, mouse_pos)
+    if encima is not None:
+        estado['menu_foco_equipo'] = encima
+    foco, clic_tec = teclado_a_clic(estado, 'menu_foco_equipo', rects, key_events, columnas=2,
+                                    esc_rect=R_EQUIPO_VOLVER)
+    click_pos = clic_tec or click_pos
+    elegido = None
+    if click_pos:
+        elegido = next((i for i, r in enumerate(rects) if r.collidepoint(click_pos)), None)
+        if elegido is not None:
+            foco = estado['menu_foco_equipo'] = elegido
+        elif menu_pasos.R_ACCION.collidepoint(click_pos) and equipos:
+            elegido = foco
+        elif R_EQUIPO_VOLVER.collidepoint(click_pos):
+            estado['menu_step'] = 'select_division'
+        else:
+            _miga_pulsada(estado, 2, click_pos)
+
+    menu_pasos.cabecera(screen, "ELIGE TU CLUB", _migas(estado, 2, False), mouse_pos)
+    menu_pasos.pintar_equipos(screen, estado, liga, foco)
+    menu_pasos.pie(screen, mouse_pos, R_EQUIPO_VOLVER, "DIRIGIR ESTE CLUB" if equipos else '',
+                   pista="Flechas mueven · Enter elige · Esc vuelve")
+    _aviso_error(screen, estado)
+
+    if elegido is not None:
+        # v0.7: antes de empezar, el usuario crea su DT (nombre + nacionalidad).
+        estado['pending_equipo'] = equipos[elegido]
+        estado['menu_step'] = 'dt_setup'
+        estado.setdefault('dt_nombre', "")
+        estado.setdefault('dt_nac_sel', "")
+        estado['dt_name_focus'] = True
+
+
+def _paso_amistoso(screen, estado, key_events, mouse_pos, click_pos):
+    fase = estado.get('amis_phase', 'local')
+    local = estado.get('amis_local') if fase == 'visitante' else None
+    liga = estado.get('amistoso_liga')
+    equipos = liga.equipos if liga else []
+    rects = rects_equipos(len(equipos), amistoso=True)
+    encima = _raton_movido(estado, rects, mouse_pos)
+    if encima is not None:
+        estado['menu_foco_amis'] = encima
+    # v4.2.0: flechas + Enter; ESC vuelve
+    foco, clic_tec = teclado_a_clic(estado, 'menu_foco_amis', rects + [R_AMIS_OTRO_PAIS], key_events, columnas=2,
+                                    esc_rect=R_AMIS_VOLVER)
+    click_pos = clic_tec or click_pos
+    elegido = None
+    if click_pos:
+        elegido = next((i for i, r in enumerate(rects) if r.collidepoint(click_pos)), None)
+        if elegido is not None:
+            foco = estado['menu_foco_amis'] = elegido
+        elif menu_pasos.R_ACCION.collidepoint(click_pos) and foco < len(equipos):
+            elegido = foco
+        elif R_AMIS_OTRO_PAIS.collidepoint(click_pos):
+            estado['menu_step'] = 'amistoso_country'      # sin perder el equipo ya elegido
+        elif R_AMIS_VOLVER.collidepoint(click_pos):
+            estado['menu_step'] = 'amistoso_division'
+        else:
+            _miga_pulsada(estado, 2, click_pos)
+
+    menu_pasos.cabecera(screen, _titulo_amistoso(estado), _migas(estado, 2, True), mouse_pos)
+    menu_pasos.pintar_equipos(screen, estado, liga, min(foco, max(0, len(equipos) - 1)), local)
+    manga.boton(screen, R_AMIS_OTRO_PAIS, "OTRO PAÍS",
+                R_AMIS_OTRO_PAIS.collidepoint(mouse_pos) or foco == len(equipos))
+    menu_pasos.pie(screen, mouse_pos, R_AMIS_VOLVER, "JUGAR EL AMISTOSO" if local else "PONERLO DE LOCAL",
+                   pista=_pista_local(estado), hasta=R_AMIS_OTRO_PAIS.right + 16)
+    _aviso_error(screen, estado)
+
+    if elegido is None:
+        return None
+    equipo = equipos[elegido]
+    if fase == 'local':
+        # Elegido el local: ahora el PAÍS del visitante (puede ser otro).
+        estado['amis_local'] = equipo
+        estado['amis_phase'] = 'visitante'
+        estado['menu_step'] = 'amistoso_country'
+    elif local is not None and equipo.id != local.id:
+        estado['amis_visitante'] = equipo
+        estado['match_mode'] = 'amistoso'
+        estado['partido_actual'] = None
+        estado.pop('sim_resultado', None)
+        estado['menu_step'] = 'main'
+        return 'prepartido_screen'
+    return None
+
+
+def _cabeceras_slots(estado: dict) -> list:
+    """Las cabeceras de los 5 slots; se releen solo si algún archivo cambió."""
+    from alpha_football import save
+
+    def _fecha(n):
+        try:
+            return os.path.getmtime(save.ruta_slot(n))
+        except OSError:
+            return None
+    clave = tuple(_fecha(n) for n in range(1, 6))
+    cache = estado.get('_menu_slots')
+    if not cache or cache[0] != clave:
+        try:
+            cache = estado['_menu_slots'] = (clave, save.listar_slots())
+        except Exception as e_ls:
+            logger.error(f"No se pudieron listar los slots: {e_ls}")
+            return [None] * 5
+    return cache[1]
+
+
+def _paso_cargar(screen, estado, key_events, mouse_pos, click_pos):
+    cabeceras = _cabeceras_slots(estado)
+    slots = rects_slots_carga()
+    hay = [bool(cabeceras[i]) if i < len(cabeceras) else False for i in range(5)]
+    confirmando = estado.get('confirmar_borrar_slot')
+    foco = int(estado.get('menu_foco_slot', 0) or 0) % 6
+    elegido = None
+    # v4.2.0: ↑ ↓ slot, Enter carga, Supr borra, Esc vuelve (con el modal abierto: Enter sí, Esc no)
+    if not confirmando:
+        rects = [r for r, _b in slots]
+        encima = _raton_movido(estado, rects, mouse_pos)
+        if encima is not None:
+            estado['menu_foco_slot'] = encima
+        foco, clic_tec = teclado_a_clic(estado, 'menu_foco_slot', rects + [R_CARGA_VOLVER], key_events,
+                                        esc_rect=R_CARGA_VOLVER)
+        click_pos = clic_tec or click_pos
+        if any(ev.key == pygame.K_DELETE for ev in key_events) and foco < 5 and hay[foco]:
+            click_pos = slots[foco][1].center
+        if click_pos:
+            for i, (r, r_borrar) in enumerate(slots):
+                if hay[i] and r_borrar.collidepoint(click_pos):
+                    confirmando = estado['confirmar_borrar_slot'] = i + 1
+                    click_pos = None          # el clic que abre la ventana no la cierra
+                    break
+                if hay[i] and r.collidepoint(click_pos):
+                    elegido = i
+                    break
+            else:
+                if menu_pasos.R_ACCION.collidepoint(click_pos) and foco < 5 and hay[foco]:
+                    elegido = foco
+                elif R_CARGA_VOLVER.collidepoint(click_pos):
+                    estado['menu_step'] = 'main'
+
+    menu_pasos.cabecera(screen, "CARGAR PARTIDA", [], mouse_pos)
+    menu_pasos.pintar_slots(screen, cabeceras, foco, mouse_pos)
+    menu_pasos.pie(screen, mouse_pos, R_CARGA_VOLVER, "CARGAR PARTIDA", foco < 5 and hay[foco],
+                   "Flechas mueven · Enter carga · Supr borra · Esc vuelve" if any(hay)
+                   else "Ni una partida guardada. Tu leyenda todavía no existe.", foco_volver=foco == 5)
+    _aviso_error(screen, estado)
+
+    if confirmando:
+        libre = manga.ventana(screen, R_BORRAR_VENTANA, "¿Borrar la partida?")
+        manga.texto(screen, f"El slot {confirmando} se va para siempre. Sin repetición.", libre.topleft, 19,
+                    ancho=libre.width)
+        manga.boton(screen, R_BORRAR_SI, "SÍ, BORRAR", R_BORRAR_SI.collidepoint(mouse_pos), principal=True)
+        manga.boton(screen, R_BORRAR_NO, "CANCELAR", R_BORRAR_NO.collidepoint(mouse_pos))
+        for ev in key_events:   # v4.2.0
+            if ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                click_pos = R_BORRAR_SI.center
+            elif ev.key == pygame.K_ESCAPE:
+                click_pos = R_BORRAR_NO.center
+        if click_pos:
+            if R_BORRAR_SI.collidepoint(click_pos):
+                try:
+                    from alpha_football import save
+                    save.eliminar_slot(confirmando)
+                    logger.info(f"Slot {confirmando} borrado con éxito.")
+                except Exception as e_del:
+                    logger.error(f"Error borrando slot {confirmando}: {e_del}")
+                estado.pop('confirmar_borrar_slot', None)
+                estado.pop('_menu_slots', None)
+            elif R_BORRAR_NO.collidepoint(click_pos) or not R_BORRAR_VENTANA.collidepoint(click_pos):
+                estado.pop('confirmar_borrar_slot', None)
+    elif elegido is not None:
+        if _cargar_slot(estado, elegido + 1, cabeceras[elegido].get('nombre_partida', '')):
+            return 'league_screen'
+    return None
+
+
 def render(screen: pygame.Surface, estado: dict) -> str | None:
     """
     Dibuja la pantalla del menú y gestiona los clics e interacciones del usuario.
@@ -725,9 +923,10 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
     except Exception as e_events:
         logger.error(f"Error al procesar eventos en render de menú: {e_events}")
 
-    # 3. Dibujar fondo de fútbol y partículas alegres (la pantalla principal trae el suyo)
-    if estado['menu_step'] != 'main':
-        _dibujar_fondo_futbol(screen)
+    paso = estado['menu_step']
+    # 3. Fondo (la pantalla principal trae el suyo)
+    if paso != 'main':
+        draw_gradient_bg(screen)
 
     # --- PANTALLA PRINCIPAL DEL MENÚ ---
     if estado['menu_step'] == 'main':
@@ -763,402 +962,24 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
             estado.pop('menu_error', None)
             estado.pop('menu_error_ticks', None)
 
-    # --- SELECCIÓN DE PAÍS (v2.3 / Fase 9) ---
-    elif estado['menu_step'] == 'select_country':
-        # Mostrar cabecera del logo y título alineados a la izquierda
-        _dibujar_logo_principal(screen, 100, 80, estado)
-        draw_text(screen, "SELECCIONA UN PAÍS", (100, 195), size='lg', color='verde')
-        draw_text(screen, "Cada país tiene 1ª y 2ª División. Elige dónde empezar.",
-                  (100, 235), size='sm', color='azul')
-        # Hint de teclado (nuevo en esta tanda)
-        draw_text(screen, "[Flechas = mover · Enter = elegir país · Esc = volver]",
-                  (100, 660), size='sm', color='azul')
-
-        # v2.3 (Fase 9 bugfix): botones más compactos y posicionados para que
-        # quepan los 5 países sin solaparse con el botón VOLVER ni con el header.
-        start_y = 280
-        btn_w, btn_h = 380, 56
-        spacing_y = 8
-
-        # Inicializar el índice de país resaltado por teclado (persistente)
-        if 'pais_keyboard_idx' not in estado:
-            estado['pais_keyboard_idx'] = 0
-
-        # Resaltado por teclado: tiene prioridad sobre el hover del mouse.
-        # ↑/↓ mueven el índice, Enter selecciona, Esc vuelve.
-        for ev in key_events:
-            if ev.key in (pygame.K_UP, pygame.K_DOWN, pygame.K_LEFT, pygame.K_RIGHT):   # v3.7.0: grilla
-                estado['pais_keyboard_idx'] = _paso_pais(estado['pais_keyboard_idx'], ev.key)
-            elif ev.key == pygame.K_RETURN or ev.key == pygame.K_SPACE:
-                # Simula click en el país resaltado por teclado
-                idx = estado['pais_keyboard_idx']
-                if 0 <= idx < len(PAISES_DISPONIBLES):
-                    pais = PAISES_DISPONIBLES[idx]
-                    estado['selected_country_id'] = pais['codigo']
-                    estado['selected_league_id'] = pais['liga_id']
-                    estado['menu_step'] = 'select_division'
-            elif ev.key == pygame.K_ESCAPE:
-                estado['menu_step'] = 'main'
-            # rueda del mouse para navegar
-            elif ev.type == pygame.MOUSEWHEEL:
-                if ev.y > 0:
-                    estado['pais_keyboard_idx'] = (estado['pais_keyboard_idx'] - 1) % len(PAISES_DISPONIBLES)
-                elif ev.y < 0:
-                    estado['pais_keyboard_idx'] = (estado['pais_keyboard_idx'] + 1) % len(PAISES_DISPONIBLES)
-
-        volver_rect = R_VOLVER_ABAJO  # Esquina inferior derecha
-        hover_volver = volver_rect.collidepoint(mouse_pos)
-
-        # Dibujar los países (botones con emoji-pill + nombre grande)
-        hovered_pais = None
-        kb_idx = int(estado.get('pais_keyboard_idx', 0))
-        for i, pais in enumerate(PAISES_DISPONIBLES):
-            btn_rect = rects_paises()[i]   # v3.7.0: grilla 4×2
-            hover = btn_rect.collidepoint(mouse_pos)
-            kb_selected = (i == kb_idx)
-            if hover or kb_selected:
-                hovered_pais = pais
-            try:
-                # Fondo del botón (hover o teclado tienen prioridad)
-                if kb_selected and not hover:
-                    bg = COLORS['sel']  # azul-violeta para teclado
-                elif hover:
-                    bg = COLORS['sel']
-                else:
-                    bg = COLORS['caja']
-                pygame.draw.rect(screen, bg, btn_rect)
-                # Borde (dorado si está resaltado por teclado, verde si es hover, azul normal)
-                if kb_selected and not hover:
-                    borde = COLORS.get('dorado', (255, 215, 0))
-                    borde_w = 3
-                elif hover:
-                    borde = COLORS.get('verde', (0, 255, 136))
-                    borde_w = 3
-                else:
-                    borde = COLORS.get('azul', (0, 191, 255))
-                    borde_w = 2
-                pygame.draw.rect(screen, borde, btn_rect, width=borde_w)
-                # Pill del emoji a la izquierda
-                pill = pygame.Rect(btn_rect.x + 6, btn_rect.y + 6, 38, btn_rect.height - 12)   # v3.7.0: más angosta
-                pygame.draw.rect(screen, COLORS.get('dorado', (255, 215, 0)), pill)
-                draw_text(screen, pais['emoji'], (pill.x + 6, pill.y + 9), size='md',
-                          color='bg', shadow=False)
-                # Indicador de selección por teclado
-                if kb_selected and not hover:
-                    draw_text(screen, "▶", (btn_rect.x + btn_rect.width - 30, btn_rect.y + 18),
-                              size='lg', color='dorado')
-            except Exception:
-                pass
-            # Nombre del país en grande
-            draw_text(screen, pais['nombre'].upper(),
-                      (btn_rect.x + 52, btn_rect.y + 3), size='lg',
-                      color='dorado' if (kb_selected and not hover) else ('verde' if hover else 'blanco'))
-            # Subtítulo: nombre de la liga
-            nombre_1a = _paises.nombre_liga(pais['liga_id'], 1)   # v3.7.0: con el nombre del editor
-            draw_text(screen, nombre_1a if len(nombre_1a) <= 23 else nombre_1a[:22] + "…",
-                      (btn_rect.x + 52, btn_rect.y + 36), size='sm', color='azul')
-
-            if click_pos and btn_rect.collidepoint(click_pos):
-                estado['selected_country_id'] = pais['codigo']
-                estado['selected_league_id'] = pais['liga_id']   # compat
-                estado['menu_step'] = 'select_division'
-
-        # Panel derecho con info del país hover
-        panel_rect = R_INFO_PAIS
-        draw_panel(screen, panel_rect)
-        if hovered_pais:
-            try:
-                draw_text(screen, hovered_pais['nombre'].upper(), (760, 292),
-                          size='xl', color='dorado')
-                _tid = hovered_pais['liga_id']   # v3.7.0: nombres del editor + equipos/jornadas calculados
-                draw_text(screen, f"1ª: {_paises.nombre_liga(_tid, 1)[:40]}", (760, 350), size='sm', color='verde')
-                draw_text(screen, f"    {texto_division(_tid, 1)} · Copa Internacional",
-                          (760, 374), size='sm', color='blanco')
-                draw_text(screen, f"2ª: {_paises.nombre_liga(_tid, 2)[:40]}", (760, 408), size='sm', color='verde')
-                draw_text(screen, f"    {texto_division(_tid, 2)} · Ascenso/Descenso",
-                          (760, 432), size='sm', color='blanco')
-                draw_text(screen, "Elige tu división en la siguiente pantalla.",
-                          (760, 470), size='md', color='dorado')
-            except Exception:
-                pass
-        else:
-            draw_text(screen, "INFORMACIÓN DEL PAÍS", (760, 300), size='lg', color='azul')
-            draw_text(screen, "Pasa el mouse sobre", (760, 360), size='md', color='blanco')
-            draw_text(screen, "un país para ver sus", (760, 390), size='md', color='blanco')
-            draw_text(screen, "ligas disponibles.", (760, 420), size='md', color='blanco')
-
-        # Botón Volver
-        _dibujar_boton_premium(screen, volver_rect, "VOLVER", hover_volver)
-        if click_pos and volver_rect.collidepoint(click_pos):
-            estado['menu_step'] = 'main'
-
-        # v3.9.1: sin el "Diario de estrategia" aquí: se dibujaba encima del panel de info del país.
-
-        # Mostrar error si existe
-        if 'menu_error' in estado:
-            if pygame.time.get_ticks() - estado.get('menu_error_ticks', 0) > 3000:
-                estado.pop('menu_error', None)
-                estado.pop('menu_error_ticks', None)
-            else:
-                draw_text(screen, estado['menu_error'], (100, 570), size='sm', color='rojo')
-
-    # --- SELECCIÓN DE DIVISIÓN (v2.3 / Fase 9) ---
-    elif estado['menu_step'] == 'select_division':
-        # Cabecera con país elegido
-        _dibujar_logo_principal(screen, 100, 80, estado)
-        draw_text(screen, "SELECCIONA LA DIVISIÓN", (100, 195), size='lg', color='verde')
-        pais = next((p for p in PAISES_DISPONIBLES
-                     if p['codigo'] == estado.get('selected_country_id')), None)
-        if pais:
-            draw_text(screen, f"País: [{pais['emoji']}] {pais['nombre'].upper()}",
-                      (100, 235), size='md', color='dorado')
-        _tipo_div = pais['liga_id'] if pais else ''   # v3.7.0
-        # Hint de teclado
-        draw_text(screen, "[↑ ↓ Enter = elegir · Esc = volver]",
-                  (100, 660), size='sm', color='azul')
-
-        # v2.3 (Fase 9 bugfix): botón VOLVER reubicado para no chocar
-        # con los botones de división y visible a la derecha.
-        volver_rect = R_VOLVER_ABAJO
-        hover_volver = volver_rect.collidepoint(mouse_pos)
-
-        # Resaltado por teclado: el índice activo se persiste en estado.
-        if 'division_keyboard_idx' not in estado:
-            estado['division_keyboard_idx'] = 0
-
-        # 2 botones grandes centrados
-        btn_w, btn_h = 540, 134   # v3.7.0: las 3 líneas de info no se salían del botón
-        cx = SCREEN_W // 2
-        btn_1a = pygame.Rect(cx - btn_w // 2, 285, btn_w, btn_h)
-        btn_2a = pygame.Rect(cx - btn_w // 2, 432, btn_w, btn_h)
-
-        # Procesar teclado: ↑↓ mueve el índice, Enter selecciona, Esc vuelve.
-        for ev in key_events:
-            if ev.key == pygame.K_UP or ev.key == pygame.K_DOWN:
-                estado['division_keyboard_idx'] = 1 - int(estado.get('division_keyboard_idx', 0))
-            elif ev.key == pygame.K_RETURN or ev.key == pygame.K_SPACE:
-                # Simula click en 1ª o 2ª según el índice
-                idx = int(estado.get('division_keyboard_idx', 0))
-                estado['selected_division'] = idx + 1
-                liga_obj = load_division_teams(estado.get('selected_country_id'), idx + 1)
-                if liga_obj:
-                    estado['selected_liga_obj'] = liga_obj
-                    if estado.get('amistoso_phase') in ('local', 'visitante'):
-                        estado['menu_step'] = 'amistoso_teams'
-                    else:
-                        estado['menu_step'] = 'select_team'
-                else:
-                    estado['menu_error'] = f"Error al cargar {'1ª' if idx == 0 else '2ª'} división."
-                    estado['menu_error_ticks'] = pygame.time.get_ticks()
-            elif ev.key == pygame.K_ESCAPE:
-                estado['menu_step'] = 'select_country'
-
-        # Teclado + hover del mouse: la selección por teclado se combina
-        # con la detección del mouse para el resaltado visual.
-        kb_idx = int(estado.get('division_keyboard_idx', 0))
-
-        def _draw_div_btn(rect, titulo, color_acc, hover, info_lines):
-            try:
-                pygame.draw.rect(screen, COLORS['caja'], rect)
-                pygame.draw.rect(screen,
-                                 color_acc if hover else COLORS.get('azul', (0, 191, 255)),
-                                 rect, width=3)
-            except Exception:
-                pass
-            draw_text(screen, titulo, (rect.x + 22, rect.y + 6), size='xl', color=color_acc)
-            for j, line in enumerate(info_lines):
-                draw_text(screen, line, (rect.x + 22, rect.y + 62 + j * 22),
-                          size='sm', color='blanco')
-
-        _draw_div_btn(
-            btn_1a, "1ª DIVISIÓN",
-            COLORS.get('verde', (0, 255, 136)),
-            btn_1a.collidepoint(mouse_pos) or (kb_idx == 0 and not click_pos),
-            [
-                "La elite del país. Juega la Copa Internacional.",
-                f"{texto_division(_tipo_div, 1)} · Premios grandes",   # v3.7.0
-                "Los primeros clasifican a Copa. Riesgo de descenso.",   # v3.7.0: el cupo varía por país
-            ]
-        )
-        _draw_div_btn(
-            btn_2a, "2ª DIVISIÓN",
-            COLORS.get('azul', (0, 191, 255)),
-            btn_2a.collidepoint(mouse_pos) or (kb_idx == 1 and not click_pos),
-            [
-                "El camino hacia la gloria. Ascenso/Descenso.",
-                f"{texto_division(_tipo_div, 2)} · Premios duplicados",   # v3.7.0
-                "Top 2 sube a 1ª · Bottom 2 baja a 3ª (futuro).",
-            ]
-        )
-
-        if click_pos:
-            if btn_1a.collidepoint(click_pos):
-                estado['selected_division'] = 1
-                liga_obj = load_division_teams(estado.get('selected_country_id'), 1)
-                if liga_obj:
-                    estado['selected_liga_obj'] = liga_obj
-                    # Si estamos en amistoso, redirigir al step correcto
-                    if estado.get('amistoso_phase') in ('local', 'visitante'):
-                        estado['menu_step'] = 'amistoso_teams'
-                    else:
-                        estado['menu_step'] = 'select_team'
-                else:
-                    estado['menu_error'] = "Error al cargar 1ª división."
-                    estado['menu_error_ticks'] = pygame.time.get_ticks()
-            elif btn_2a.collidepoint(click_pos):
-                estado['selected_division'] = 2
-                liga_obj = load_division_teams(estado.get('selected_country_id'), 2)
-                if liga_obj:
-                    estado['selected_liga_obj'] = liga_obj
-                    if estado.get('amistoso_phase') in ('local', 'visitante'):
-                        estado['menu_step'] = 'amistoso_teams'
-                    else:
-                        estado['menu_step'] = 'select_team'
-                else:
-                    estado['menu_error'] = "Error al cargar 2ª división."
-                    estado['menu_error_ticks'] = pygame.time.get_ticks()
-
-        # Dibujar botón Volver con la nueva posición
-        _dibujar_boton_premium(screen, volver_rect, "VOLVER", hover_volver)
-        if click_pos and volver_rect.collidepoint(click_pos):
-            estado['menu_step'] = 'select_country'
-
-    # --- SELECCIÓN DE EQUIPO ---
-    elif estado['menu_step'] == 'select_team':
-        # Cabecera de logo y título alineados a la izquierda
-        _dibujar_logo_principal(screen, 100, 50, estado)
-        draw_text(screen, "SELECCIONA TU EQUIPO", (100, 160), size='lg', color='verde')
-
-        # Cargar equipos de la liga activa
-        equipos = []
-        if 'selected_liga_obj' in estado and estado['selected_liga_obj']:
-            equipos = estado['selected_liga_obj'].equipos
-
-        # Coordenadas del grid de equipos (2 columnas a la izquierda)
-        grid_x = 100
-        grid_y = 220
-        col_w = 300
-        row_h = 50
-        spacing_x = 30
-        spacing_y = 15
-
-        hovered_team = None
-        # v4.2.0: teclado (flechas + Enter; ESC vuelve)
-        rects_eq = [pygame.Rect(grid_x + (i % 2) * (col_w + spacing_x), grid_y + (i // 2) * (row_h + spacing_y),
-                                col_w, row_h) for i in range(len(equipos))]
-        foco_eq, clic_tec = teclado_a_clic(estado, 'menu_foco_equipo', rects_eq, key_events, columnas=2,
-                                           esc_rect=R_EQUIPO_VOLVER)
-        click_pos = clic_tec or click_pos
-        if equipos and 0 <= foco_eq < len(equipos) and not any(r.collidepoint(mouse_pos) for r in rects_eq):
-            hovered_team = equipos[foco_eq]
-
-        # Renderizar cada botón de equipo
-        for i, equipo in enumerate(equipos):
-            btn_rect = rects_eq[i]
-            hover_eq = btn_rect.collidepoint(mouse_pos) or (i == foco_eq and hovered_team is equipo)
-
-            if btn_rect.collidepoint(mouse_pos):
-                hovered_team = equipo
-
-            _dibujar_boton_premium(screen, btn_rect, equipo.nombre, hover_eq)
-
-            if click_pos and btn_rect.collidepoint(click_pos):
-                # v0.7: antes de empezar, el usuario crea su DT (nombre + nacionalidad).
-                estado['pending_equipo'] = equipo
-                estado['menu_step'] = 'dt_setup'
-                estado.setdefault('dt_nombre', "")
-                estado.setdefault('dt_nac_sel', "")
-                estado['dt_name_focus'] = True
-
-        # Panel de detalles en la derecha
-        panel_rect = R_INFO_CLUB
-        draw_panel(screen, panel_rect)
-
-        if hovered_team:
-            # Detalles del equipo sobre el que está el mouse
-            draw_text(screen, hovered_team.nombre, (780, 240), size='lg', color='verde')
-            draw_text(screen, f"Ciudad: {hovered_team.ciudad}", (780, 295), size='md', color='blanco')
-            
-            # Dibujar estrellas de prestigio (usando assets o fallback)
-            draw_text(screen, "Prestigio: ", (780, 335), size='md', color='blanco')
-            _dibujar_estrellas_prestigio(screen, 880, 330, hovered_team.estrellas, estado)
-            
-            try:  # v3.4.0: nombre para mostrar del estilo, no la clave cruda
-                from alpha_football.estilos import NOMBRE_ESTILO, normalizar_estilo
-                _estilo_txt = NOMBRE_ESTILO.get(normalizar_estilo(hovered_team.estilo_dt), hovered_team.estilo_dt)
-            except Exception as e_est:
-                logger.error(f"Error al leer el nombre del estilo: {e_est}")
-                _estilo_txt = hovered_team.estilo_dt
-            draw_text(screen, f"Estilo de Juego: {_estilo_txt}", (780, 375), size='md', color='azul')
-            draw_text(screen, f"Presupuesto: ${hovered_team.balance:,}", (780, 415), size='md', color='verde')
-            
-            # Mostrar primer jugador estrella disponible
-            if hasattr(hovered_team, 'jugadores') and hovered_team.jugadores:
-                try:
-                    estrella = max(hovered_team.jugadores, key=lambda j: getattr(j, 'overall', 70))
-                    draw_text(screen, f"Estrella: {estrella.nombre_completo} (OVR {getattr(estrella, 'overall', 70)})", (780, 465), size='sm', color='dorado')
-                except Exception:
-                    pass
-        else:
-            # Texto informativo predeterminado
-            draw_text(screen, "INFORMACIÓN DEL CLUB", (780, 240), size='lg', color='azul')
-            draw_text(screen, "Pasa el mouse sobre", (780, 300), size='md', color='blanco')
-            draw_text(screen, "un equipo para ver sus", (780, 340), size='md', color='blanco')
-            draw_text(screen, "estadísticas detalladas.", (780, 380), size='md', color='blanco')
-
-        # Botón Volver
-        volver_rect = R_EQUIPO_VOLVER
-        hover_vol = volver_rect.collidepoint(mouse_pos)
-        _dibujar_boton_premium(screen, volver_rect, "VOLVER", hover_vol)
-        if click_pos and volver_rect.collidepoint(click_pos):
-            # v2.3: volver a selección de división (no de país)
-            estado['menu_step'] = 'select_division'
+    elif paso in ('select_country', 'amistoso_country'):
+        _paso_elegir_pais(screen, estado, key_events, mouse_pos, click_pos, paso == 'amistoso_country')
+    elif paso in ('select_division', 'amistoso_division'):
+        _paso_elegir_division(screen, estado, key_events, mouse_pos, click_pos, paso == 'amistoso_division')
+    elif paso == 'select_team':
+        _paso_elegir_equipo(screen, estado, key_events, mouse_pos, click_pos)
+    elif paso == 'amistoso_teams':
+        return _paso_amistoso(screen, estado, key_events, mouse_pos, click_pos)
+    elif paso == 'load_slots':
+        return _paso_cargar(screen, estado, key_events, mouse_pos, click_pos)
 
     # --- ALTA DEL DT: NOMBRE + NACIONALIDAD (v0.7) ---
-    elif estado['menu_step'] == 'dt_setup':
-        _dibujar_logo_principal(screen, 100, 55, estado)
-        draw_text(screen, "CREA TU DIRECTOR TÉCNICO", (100, 170), size='lg', color='verde')
-        equipo = estado.get('pending_equipo')
-        if equipo:
-            draw_text(screen, f"Club elegido: {getattr(equipo, 'corto', None) or equipo.nombre}", (100, 210), size='sm', color='dorado')
-
+    elif paso == 'dt_setup':
         estado.setdefault('dt_nac_custom', "")
         estado.setdefault('dt_focus', 'name')
-
-        # Campo de nombre del DT
-        draw_text(screen, "Nombre del DT:", (100, 248), size='sm', color='blanco')
-        name_rect = R_DT_NOMBRE
-        foco_name = (estado['dt_focus'] == 'name')
-        navegacion.registrar(name_rect, campo='texto', principal=True)
-        pygame.draw.rect(screen, COLORS['caja'], name_rect)
-        pygame.draw.rect(screen, COLORS.get('verde', (0, 255, 136)) if foco_name else COLORS.get('azul', (0, 191, 255)),
-                         name_rect, width=2)
-        nombre_txt = estado.get('dt_nombre', '') or "Escribe tu nombre…"
-        draw_text(screen, nombre_txt[:30], (name_rect.x + 10, name_rect.y + 12), size='sm',
-                  color='blanco' if estado.get('dt_nombre') else 'azul')
-
-        # Nacionalidades sugeridas (botones)
-        draw_text(screen, "Nacionalidad:", (100, 335), size='sm', color='blanco')
-        nac_rects = []
-        for i, pais in enumerate(NACIONALIDADES):
-            col = i % 2
-            row = i // 2
-            r = rects_nacionalidades()[i]
-            nac_rects.append((r, pais))
-            sel = (estado.get('dt_nac_sel') == pais and not estado.get('dt_nac_custom', '').strip())
-            _dibujar_boton_premium(screen, r, pais, r.collidepoint(mouse_pos) or sel)
-
-        # Campo de nacionalidad libre
-        draw_text(screen, "Otra nacionalidad:", (560, 335), size='sm', color='blanco')
-        nac_rect = R_DT_NAC_LIBRE
-        foco_nac = (estado['dt_focus'] == 'nac')
-        navegacion.registrar(nac_rect, campo='texto')
-        pygame.draw.rect(screen, COLORS['caja'], nac_rect)
-        pygame.draw.rect(screen, COLORS.get('verde', (0, 255, 136)) if foco_nac else COLORS.get('azul', (0, 191, 255)),
-                         nac_rect, width=2)
-        nac_txt = estado.get('dt_nac_custom', '') or "Escribe otra…"
-        draw_text(screen, nac_txt[:24], (nac_rect.x + 8, nac_rect.y + 11), size='sm',
-                  color='blanco' if estado.get('dt_nac_custom') else 'azul')
+        equipo = estado.get('pending_equipo')
+        liga = estado.get('selected_liga_obj')
+        nac_rects = list(zip(rects_nacionalidades(), NACIONALIDADES))
 
         # v4.2.0: Tab recorre nombre → lista de nacionalidades → otra; en la lista, flechas eligen
         teclas_texto = []
@@ -1167,8 +988,8 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                 estado['dt_focus'] = {'name': 'lista', 'lista': 'nac'}.get(estado['dt_focus'], 'name')
             elif estado['dt_focus'] == 'lista' and ev.key in (pygame.K_LEFT, pygame.K_RIGHT, pygame.K_UP, pygame.K_DOWN):
                 i = NACIONALIDADES.index(estado['dt_nac_sel']) if estado.get('dt_nac_sel') in NACIONALIDADES else -1
-                paso = {pygame.K_LEFT: -1, pygame.K_RIGHT: 1, pygame.K_UP: -2, pygame.K_DOWN: 2}[ev.key]
-                estado['dt_nac_sel'] = NACIONALIDADES[max(0, min(len(NACIONALIDADES) - 1, i + paso if i >= 0 else 0))]
+                salto = {pygame.K_LEFT: -1, pygame.K_RIGHT: 1, pygame.K_UP: -2, pygame.K_DOWN: 2}[ev.key]
+                estado['dt_nac_sel'] = NACIONALIDADES[max(0, min(len(NACIONALIDADES) - 1, i + salto if i >= 0 else 0))]
                 estado['dt_nac_custom'] = ""
             elif ev.key not in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_ESCAPE):
                 teclas_texto.append(ev)
@@ -1183,29 +1004,31 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
             elif getattr(ev, 'unicode', '') and ev.unicode.isprintable() and len(estado.get(campo, '')) < 24:
                 estado[campo] = estado.get(campo, '') + ev.unicode
 
-        # Botones de acción
         nac_final = (estado.get('dt_nac_custom', '').strip() or estado.get('dt_nac_sel', '')).strip()
         listo = bool(estado.get('dt_nombre', '').strip()) and bool(nac_final)
-        btn_conf = R_DT_CONFIRMAR
-        btn_volver = R_DT_VOLVER
-        _dibujar_boton_premium(screen, btn_conf, "EMPEZAR CARRERA" if listo else "FALTAN DATOS",
-                               btn_conf.collidepoint(mouse_pos) or listo)
-        _dibujar_boton_premium(screen, btn_volver, "VOLVER", btn_volver.collidepoint(mouse_pos))
-        draw_text(screen, "Tab cambia de campo · Enter empieza · Esc vuelve", (560, 600), size='sm', color='azul')
         for ev in key_events:   # v4.2.0: Enter = EMPEZAR (si está listo), ESC = VOLVER
             if ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER) and listo:
-                click_pos = btn_conf.center
+                click_pos = R_DT_CONFIRMAR.center
             elif ev.key == pygame.K_ESCAPE:
-                click_pos = btn_volver.center
+                click_pos = R_DT_VOLVER.center
+
+        nombre_club = getattr(equipo, 'nombre', '')
+        menu_pasos.cabecera(screen, "CREA TU DIRECTOR TÉCNICO", _migas(estado, 3, False), mouse_pos)
+        menu_pasos.pintar_dt(screen, estado, liga, equipo, NACIONALIDADES, mouse_pos)
+        menu_pasos.pie(screen, mouse_pos, R_DT_VOLVER, "EMPEZAR CARRERA" if listo else "FALTAN DATOS", listo,
+                       "Tab cambia de campo · Enter empieza · Esc vuelve", R_DT_CONFIRMAR)
+        _aviso_error(screen, estado)
 
         if click_pos:
-            if name_rect.collidepoint(click_pos):
+            if R_DT_NOMBRE.collidepoint(click_pos):
                 estado['dt_focus'] = 'name'
-            elif nac_rect.collidepoint(click_pos):
+            elif R_DT_NAC_LIBRE.collidepoint(click_pos):
                 estado['dt_focus'] = 'nac'
-            elif btn_volver.collidepoint(click_pos):
+            elif R_DT_VOLVER.collidepoint(click_pos):
                 estado['menu_step'] = 'select_team'
-            elif btn_conf.collidepoint(click_pos) and listo:
+            elif _miga_pulsada(estado, 3, click_pos):
+                pass
+            elif R_DT_CONFIRMAR.collidepoint(click_pos) and listo:
                 try:
                     equipo = estado.get('pending_equipo')
                     liga_obj = estado.get('selected_liga_obj')
@@ -1341,325 +1164,5 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                         estado['dt_nac_sel'] = pais
                         estado['dt_nac_custom'] = ""
                         estado['dt_focus'] = None
-
-    # --- CARGAR PARTIDA: SELECTOR DE SLOTS (Fase 2) ---
-    elif estado['menu_step'] == 'load_slots':
-        _dibujar_logo_principal(screen, 100, 70, estado)
-        draw_text(screen, "CARGAR PARTIDA — ELIGE UN SLOT", (100, 185), size='lg', color='verde')
-        try:
-            from alpha_football import save
-            cabeceras = save.listar_slots()
-        except Exception as e_ls:
-            logger.error(f"No se pudieron listar los slots: {e_ls}")
-            cabeceras = [None] * 5
-
-        # v4.2.0: ↑ ↓ slot, Enter carga, Supr borra, Esc vuelve (con el modal abierto: Enter sí, Esc no)
-        foco_slot = int(estado.get('menu_foco_slot', 0) or 0) % 6
-        if not estado.get('confirmar_borrar_slot'):
-            rects_carga = [rs[0] for rs in rects_slots_carga()] + [R_CARGA_VOLVER]
-            foco_slot, clic_tec = teclado_a_clic(estado, 'menu_foco_slot', rects_carga, key_events,
-                                                 esc_rect=R_CARGA_VOLVER)
-            click_pos = clic_tec or click_pos
-            if any(ev.key == pygame.K_DELETE for ev in key_events) and foco_slot < 5:
-                if foco_slot < len(cabeceras) and cabeceras[foco_slot]:
-                    click_pos = rects_slots_carga()[foco_slot][1].center
-        for i in range(5):
-            r, del_rect = rects_slots_carga()[i]
-            hdr = cabeceras[i] if i < len(cabeceras) else None
-            etiqueta = f"Slot {i+1}: {hdr.get('nombre_partida','Partida')}" if hdr else f"Slot {i+1}: [Slot Libre]"
-            _dibujar_boton_premium(screen, r, etiqueta, r.collidepoint(mouse_pos) or i == foco_slot)
-            
-            if hdr:
-                # v0.8.7.2: dos líneas con DT + equipo y temp/jor/presupuesto
-                draw_text(screen,
-                          f"DT: {hdr.get('dt_nombre','—')}  ·  {hdr.get('equipo_nombre','—')}",
-                          (680, 245 + i * 64 + 8), size='sm', color='dorado')
-                pres = int(hdr.get('presupuesto', 0) or 0)
-                pres_m = pres / 1_000_000
-                draw_text(screen,
-                          f"Temp {hdr.get('temporada',1)}  ·  Jor {hdr.get('jornada',1)}  ·  ${pres_m:.1f}M",
-                          (680, 245 + i * 64 + 30), size='sm', color='azul')
-                
-                # Botón de borrar rojo al extremo derecho
-                hov_del = del_rect.collidepoint(mouse_pos)
-                _dibujar_boton_rojo(screen, del_rect, "BORRAR", hov_del)
-
-            # Bloquear clics normales si se está confirmando un borrado
-            if not estado.get('confirmar_borrar_slot'):
-                if click_pos and hdr and del_rect.collidepoint(click_pos):
-                    estado['confirmar_borrar_slot'] = i + 1
-                    # v0.8.5: consumir el clic que ABRE el modal. Si no, ese mismo click_pos llega
-                    # al handler del modal (el botón BORRAR está fuera de modal_rect, así que
-                    # `not modal_rect.collidepoint` lo cerraba al instante → el modal parpadeaba).
-                    click_pos = None
-                elif click_pos and r.collidepoint(click_pos) and hdr:
-                    if _cargar_slot(estado, i + 1, hdr.get('nombre_partida', '')):
-                        return 'league_screen'
-
-        volver_rect = R_CARGA_VOLVER
-        _dibujar_boton_premium(screen, volver_rect, "VOLVER", volver_rect.collidepoint(mouse_pos) or foco_slot == 5)
-        if click_pos and volver_rect.collidepoint(click_pos) and not estado.get('confirmar_borrar_slot'):
-            estado['menu_step'] = 'main'
-        if 'menu_error' in estado:
-            if pygame.time.get_ticks() - estado.get('menu_error_ticks', 0) > 3000:
-                estado.pop('menu_error', None)
-            else:
-                draw_text(screen, estado['menu_error'], (100, 560), size='sm', color='rojo')
-
-        # Modal de confirmación de borrado
-        slot_a_borrar = estado.get('confirmar_borrar_slot')
-        if slot_a_borrar:
-            # Dibujamos un overlay oscuro translúcido
-            overlay = pygame.Surface((SCREEN_W, SCREEN_H), pygame.SRCALPHA)
-            overlay.fill((0, 0, 0, 165))
-            screen.blit(overlay, (0, 0))
-            
-            modal_rect = pygame.Rect(SCREEN_W // 2 - 220, SCREEN_H // 2 - 100, 440, 200)
-            pygame.draw.rect(screen, COLORS.get('panel', (20, 26, 46)), modal_rect)
-            pygame.draw.rect(screen, COLORS.get('rojo', (255, 68, 68)), modal_rect, width=2)
-            
-            draw_text(screen, "CONFIRMAR BORRADO", (modal_rect.centerx - 120, modal_rect.y + 20), size='md', color='rojo')
-            draw_text(screen, f"¿Deseas eliminar la partida del Slot {slot_a_borrar}?", (modal_rect.centerx - 170, modal_rect.y + 70), size='sm', color='blanco')
-            
-            btn_si = pygame.Rect(modal_rect.x + 40, modal_rect.y + 120, 150, 44)
-            btn_no = pygame.Rect(modal_rect.x + 250, modal_rect.y + 120, 150, 44)
-            
-            hov_si = btn_si.collidepoint(mouse_pos)
-            hov_no = btn_no.collidepoint(mouse_pos)
-            
-            _dibujar_boton_rojo(screen, btn_si, "SÍ, BORRAR", hov_si)
-            _dibujar_boton_premium(screen, btn_no, "CANCELAR", hov_no)
-            for ev in key_events:   # v4.2.0
-                if ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
-                    click_pos = btn_si.center
-                elif ev.key == pygame.K_ESCAPE:
-                    click_pos = btn_no.center
-            
-            if click_pos:
-                if btn_si.collidepoint(click_pos):
-                    try:
-                        from alpha_football import save
-                        save.eliminar_slot(slot_a_borrar)
-                        logger.info(f"Slot {slot_a_borrar} borrado con éxito.")
-                    except Exception as e_del:
-                        logger.error(f"Error borrando slot {slot_a_borrar}: {e_del}")
-                    estado.pop('confirmar_borrar_slot', None)
-                elif btn_no.collidepoint(click_pos) or not modal_rect.collidepoint(click_pos):
-                    estado.pop('confirmar_borrar_slot', None)
-
-    # --- PARTIDO AMISTOSO: ELEGIR PAÍS (v2.3 / Fase 9) ---
-    elif estado['menu_step'] == 'amistoso_country':
-        _dibujar_logo_principal(screen, 100, 80, estado)
-        fase = estado.get('amis_phase', 'local')
-        equipo_paso = "LOCAL" if fase == 'local' else "VISITANTE"
-        draw_text(screen, f"AMISTOSO — PAÍS DEL {equipo_paso}", (100, 195), size='lg', color='verde')
-        if fase == 'visitante' and estado.get('amis_local'):
-            draw_text(screen, f"Local: {estado['amis_local'].nombre}", (100, 235), size='sm', color='dorado')
-        # Hint teclado
-        draw_text(screen, "[↑ ↓ Enter = elegir · Esc = volver]",
-                  (100, 660), size='sm', color='azul')
-
-        # v2.3 (Fase 9 bugfix): botones compactos + VOLVER movido
-        start_y = 280
-        btn_w, btn_h = 380, 56
-        spacing_y = 8
-
-        if 'amistoso_pais_kb_idx' not in estado:
-            estado['amistoso_pais_kb_idx'] = 0
-
-        for ev in key_events:
-            if ev.key in (pygame.K_UP, pygame.K_DOWN, pygame.K_LEFT, pygame.K_RIGHT):   # v3.7.0: grilla
-                estado['amistoso_pais_kb_idx'] = _paso_pais(estado['amistoso_pais_kb_idx'], ev.key)
-            elif ev.key == pygame.K_RETURN or ev.key == pygame.K_SPACE:
-                idx = estado['amistoso_pais_kb_idx']
-                if 0 <= idx < len(PAISES_DISPONIBLES):
-                    pais = PAISES_DISPONIBLES[idx]
-                    estado['amistoso_country_id'] = pais['codigo']
-                    estado['menu_step'] = 'amistoso_division'
-            elif ev.key == pygame.K_ESCAPE:
-                estado['menu_step'] = 'main'
-
-        volver_rect = R_VOLVER_ABAJO
-        hover_volver = volver_rect.collidepoint(mouse_pos)
-
-        for i, pais in enumerate(PAISES_DISPONIBLES):
-            btn_rect = rects_paises()[i]   # v3.7.0: grilla 4×2
-            hover = btn_rect.collidepoint(mouse_pos)
-            kb_selected = (i == estado.get('amistoso_pais_kb_idx', 0))
-            if hover or kb_selected:
-                pass
-            try:
-                if kb_selected and not hover:
-                    bg = COLORS['sel']
-                elif hover:
-                    bg = COLORS['sel']
-                else:
-                    bg = COLORS['caja']
-                pygame.draw.rect(screen, bg, btn_rect)
-                if kb_selected and not hover:
-                    borde = COLORS.get('dorado', (255, 215, 0))
-                    borde_w = 3
-                elif hover:
-                    borde = COLORS.get('verde', (0, 255, 136))
-                    borde_w = 3
-                else:
-                    borde = COLORS.get('azul', (0, 191, 255))
-                    borde_w = 2
-                pygame.draw.rect(screen, borde, btn_rect, width=borde_w)
-                pill = pygame.Rect(btn_rect.x + 6, btn_rect.y + 6, 38, btn_rect.height - 12)   # v3.7.0
-                pygame.draw.rect(screen, COLORS.get('dorado', (255, 215, 0)), pill)
-                draw_text(screen, pais['emoji'], (pill.x + 6, pill.y + 9), size='md',
-                          color='bg', shadow=False)
-            except Exception:
-                pass
-            draw_text(screen, pais['nombre'].upper(),
-                      (btn_rect.x + 52, btn_rect.y + 12), size='lg',
-                      color='dorado' if (kb_selected and not hover) else ('verde' if hover else 'blanco'))
-            if click_pos and btn_rect.collidepoint(click_pos):
-                estado['amistoso_country_id'] = pais['codigo']
-                estado['menu_step'] = 'amistoso_division'
-        # Botón Volver
-        _dibujar_boton_premium(screen, volver_rect, "VOLVER", hover_volver)
-        if click_pos and volver_rect.collidepoint(click_pos):
-            estado['menu_step'] = 'main'
-        _dibujar_panel_derecho(screen, estado)
-
-    # --- PARTIDO AMISTOSO: ELEGIR DIVISIÓN (v2.3) ---
-    elif estado['menu_step'] == 'amistoso_division':
-        _dibujar_logo_principal(screen, 100, 80, estado)
-        fase = estado.get('amis_phase', 'local')
-        equipo_paso = "LOCAL" if fase == 'local' else "VISITANTE"
-        draw_text(screen, f"AMISTOSO — DIVISIÓN DEL EQUIPO {equipo_paso}", (100, 195), size='lg', color='verde')
-        if fase == 'visitante' and estado.get('amis_local'):
-            draw_text(screen, f"Local: {estado['amis_local'].nombre}", (100, 235), size='sm', color='dorado')
-        # Hint teclado
-        draw_text(screen, "[↑ ↓ Enter = elegir · Esc = volver]",
-                  (100, 660), size='sm', color='azul')
-
-        # v2.3 (Fase 9 bugfix): VOLVER movido para no chocar
-        volver_rect = R_VOLVER_ABAJO
-        hover_volver = volver_rect.collidepoint(mouse_pos)
-
-        # v2.3 (Fase 9 bugfix): botones más compactos (110 alto en vez de 120)
-        btn_w, btn_h = 440, 110
-        cx = SCREEN_W // 2
-        btn_1a = pygame.Rect(cx - btn_w // 2, 290, btn_w, btn_h)
-        btn_2a = pygame.Rect(cx - btn_w // 2, 410, btn_w, btn_h)
-
-        # Teclado: ↑↓ alterna 1ª/2ª, Enter selecciona, Esc vuelve.
-        if 'amistoso_div_kb_idx' not in estado:
-            estado['amistoso_div_kb_idx'] = 0
-        for ev in key_events:
-            if ev.key == pygame.K_UP or ev.key == pygame.K_DOWN:
-                estado['amistoso_div_kb_idx'] = 1 - int(estado.get('amistoso_div_kb_idx', 0))
-            elif ev.key == pygame.K_RETURN or ev.key == pygame.K_SPACE:
-                idx = int(estado.get('amistoso_div_kb_idx', 0))
-                estado['amistoso_division'] = idx + 1
-                liga_obj = load_division_teams(estado.get('amistoso_country_id'), idx + 1)
-                if liga_obj:
-                    estado['amistoso_liga'] = liga_obj
-                    estado['menu_step'] = 'amistoso_teams'
-                else:
-                    estado['menu_error'] = f"Error al cargar {'1ª' if idx == 0 else '2ª'} división."
-                    estado['menu_error_ticks'] = pygame.time.get_ticks()
-            elif ev.key == pygame.K_ESCAPE:
-                estado['menu_step'] = 'amistoso_country'
-
-        kb_idx = int(estado.get('amistoso_div_kb_idx', 0))
-
-        def _draw_amis_div(rect, titulo, color_acc, hover, info_lines):
-            try:
-                pygame.draw.rect(screen, COLORS['caja'], rect)
-                pygame.draw.rect(screen,
-                                 color_acc if hover else COLORS.get('azul', (0, 191, 255)),
-                                 rect, width=3)
-            except Exception:
-                pass
-            draw_text(screen, titulo, (rect.x + 22, rect.y + 6), size='xl', color=color_acc)
-            for j, line in enumerate(info_lines):
-                draw_text(screen, line, (rect.x + 22, rect.y + 56 + j * 22),
-                          size='sm', color='blanco')
-
-        _draw_amis_div(
-            btn_1a, "1ª DIVISIÓN",
-            COLORS.get('verde', (0, 255, 136)),
-            btn_1a.collidepoint(mouse_pos) or (kb_idx == 0 and not click_pos),
-            ["La elite. Los mejores equipos del país.", texto_division('', 1)]   # v3.7.0
-        )
-        _draw_amis_div(
-            btn_2a, "2ª DIVISIÓN",
-            COLORS.get('azul', (0, 191, 255)),
-            btn_2a.collidepoint(mouse_pos) or (kb_idx == 1 and not click_pos),
-            ["El ascenso/descenso. OVR más bajo.", texto_division('', 2)]   # v3.7.0
-        )
-
-        if click_pos:
-            if btn_1a.collidepoint(click_pos):
-                estado['amistoso_division'] = 1
-                liga_obj = load_division_teams(estado.get('amistoso_country_id'), 1)
-                if liga_obj:
-                    estado['amistoso_liga'] = liga_obj
-                    estado['menu_step'] = 'amistoso_teams'
-                else:
-                    estado['menu_error'] = "Error al cargar 1ª división."
-                    estado['menu_error_ticks'] = pygame.time.get_ticks()
-            elif btn_2a.collidepoint(click_pos):
-                estado['amistoso_division'] = 2
-                liga_obj = load_division_teams(estado.get('amistoso_country_id'), 2)
-                if liga_obj:
-                    estado['amistoso_liga'] = liga_obj
-                    estado['menu_step'] = 'amistoso_teams'
-                else:
-                    estado['menu_error'] = "Error al cargar 2ª división."
-                    estado['menu_error_ticks'] = pygame.time.get_ticks()
-
-        # Botón Volver con la nueva posición (esquina inferior derecha)
-        _dibujar_boton_premium(screen, volver_rect, "VOLVER", hover_volver)
-        if click_pos and volver_rect.collidepoint(click_pos):
-            estado['menu_step'] = 'amistoso_country'
-
-    # --- PARTIDO AMISTOSO: ELEGIR LOS DOS EQUIPOS (v2.3) ---
-    elif estado['menu_step'] == 'amistoso_teams':
-        _dibujar_logo_principal(screen, 100, 40, estado)
-        fase = estado.get('amis_phase', 'local')
-        local = estado.get('amis_local')
-        paso = "LOCAL" if fase == 'local' else "VISITANTE"
-        draw_text(screen, f"AMISTOSO — ELIGE EL EQUIPO {paso}", (100, 150), size='lg', color='verde')
-        if fase == 'visitante' and local:
-            draw_text(screen, f"Local: {local.nombre}", (100, 195), size='sm', color='dorado')
-        liga_obj = estado.get('amistoso_liga')
-        equipos = liga_obj.equipos if liga_obj else []
-        # v4.2.0: flechas + Enter; ESC vuelve
-        rects_am = [pygame.Rect(100 + (i % 2) * 330, 230 + (i // 2) * 65, 300, 50) for i in range(len(equipos))]
-        foco_am, clic_tec = teclado_a_clic(estado, 'menu_foco_amis', rects_am + [R_AMIS_OTRO_PAIS], key_events, columnas=2,
-                                           esc_rect=R_AMIS_VOLVER)
-        click_pos = clic_tec or click_pos
-        for i, equipo in enumerate(equipos):
-            btn_rect = rects_am[i]
-            _dibujar_boton_premium(screen, btn_rect, equipo.nombre, btn_rect.collidepoint(mouse_pos) or i == foco_am)
-            if click_pos and btn_rect.collidepoint(click_pos):
-                if fase == 'local':
-                    # Elegido el local: ahora vamos a elegir el PAÍS del VISITANTE (puede ser otro).
-                    estado['amis_local'] = equipo
-                    estado['amis_phase'] = 'visitante'
-                    estado['menu_step'] = 'amistoso_country'
-                elif local is not None and equipo.id != local.id:
-                    # Visitante elegido: lanzar el prepartido (que luego va al amistoso).
-                    estado['amis_visitante'] = equipo
-                    estado['match_mode'] = 'amistoso'
-                    estado['partido_actual'] = None
-                    estado.pop('sim_resultado', None)
-                    estado['menu_step'] = 'main'
-                    return 'prepartido_screen'
-        # Botón para cambiar de país sin perder el equipo ya elegido.
-        otra_liga_rect = R_AMIS_OTRO_PAIS
-        _dibujar_boton_premium(screen, otra_liga_rect, "OTRO PAÍS",
-                               otra_liga_rect.collidepoint(mouse_pos) or foco_am == len(equipos))
-        if click_pos and otra_liga_rect.collidepoint(click_pos):
-            estado['menu_step'] = 'amistoso_country'
-        volver_rect = R_AMIS_VOLVER
-        _dibujar_boton_premium(screen, volver_rect, "VOLVER", volver_rect.collidepoint(mouse_pos))
-        if click_pos and volver_rect.collidepoint(click_pos):
-            estado['menu_step'] = 'amistoso_division'
 
     return None

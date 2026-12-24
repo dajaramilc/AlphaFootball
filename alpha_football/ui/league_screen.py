@@ -194,7 +194,7 @@ def completar_ligas_de_fondo(estado: dict, paises=None) -> None:
 
 # --- Funciones de Dibujo Auxiliares ═══════════════════════════════════════════
 
-from alpha_football.ui import manga as M, navegacion, personajes   # noqa: E402
+from alpha_football.ui import hub_tarjetas, manga as M, navegacion, personajes   # noqa: E402
 
 # --- Hub por secciones (v2.4.0) ══════════════════════════════════════════════
 
@@ -325,16 +325,13 @@ def _rects_barra() -> list:
 
 
 def _rects_tarjetas(n: int) -> list:
-    """Grilla de 2 columnas centrada para las tarjetas de una pestaña."""
-    w, h, gap, cols, y0 = 440, 150, 28, 2, 170
-    if n > 6:       # v3.2.0: 4 filas (OFICINA) → tarjetas más bajas para que quepan en 720
-        h, gap = 120, 16
-    if n > 8:       # v0.4.23.0: con NOTICIAS, OFICINA ya no cabe en 2 columnas × 4 filas: 3 columnas
-        w, cols = 392, 3
-        if n > 9:
-            h, gap = 108, 12
-    x0 = (SCREEN_W - (cols * w + (cols - 1) * gap)) // 2
-    return [pygame.Rect(x0 + (i % cols) * (w + gap), y0 + (i // cols) * (h + gap), w, h) for i in range(n)]
+    """Tarjetas de una sección, llenando el alto: 3 en fila, 4 en 2 × 2 y de ahí en adelante 3 columnas."""
+    cols = 2 if n == 4 else 3
+    filas = max(1, -(-n // cols))
+    y0, fondo, gap = 164, 690, 14
+    ancho = (1240 - (cols - 1) * gap) // cols
+    alto = min(440, (fondo - y0 - (filas - 1) * gap) // filas)
+    return [pygame.Rect(20 + (i % cols) * (ancho + gap), y0 + (i // cols) * (alto + gap), ancho, alto) for i in range(n)]
 
 
 def _rects_jornada() -> tuple:
@@ -1327,20 +1324,13 @@ def _render_tarjetas(screen, estado, tab, mouse_pos, click_pos) -> Optional[str]
     try:
         titulo_tab = TITULOS.get(tab, tab.title())
         ancho = M.fuente(46, 'titulo').size(titulo_tab)[0] + 56
-        M.tira(screen, (rects[0].x if rects else 20, 98, ancho, 54), M.TINTA, 16)
-        M.texto(screen, titulo_tab, ((rects[0].x if rects else 20) + ancho // 2, 126), 46, 'titulo', M.PAPEL, 'center')
+        M.tira(screen, (20, 96, ancho, 54), M.TINTA, 16)
+        M.texto(screen, titulo_tab, (20 + ancho // 2, 124), 46, 'titulo', M.PAPEL, 'center')
+        datos = hub_tarjetas.datos(estado, [t[2] for t in tarjetas])
         for i, ((titulo, sub, destino), rect) in enumerate(zip(tarjetas, rects)):
             navegacion.registrar(rect, titulo)
             fuerte = rect.collidepoint(mouse_pos) or i == foco
-            M.vineta(screen, rect, M.TINTA if fuerte else M.PAPEL, con_trama=not fuerte)
-            color, segundo = (M.PAPEL, M.GRIS_CLARO) if fuerte else (M.TINTA, M.GRIS)
-            y = rect.centery - 16
-            M.texto(screen, titulo, (rect.x + 22, y), 38, 'titulo', color, 'midleft', rect.width - 84, 24)
-            for k, linea in enumerate(M.lineas(sub, rect.width - 100, 17, maximo=2)):
-                M.texto(screen, linea, (rect.x + 22, y + 24 + k * 19), 17, color=segundo)
-            n = _pendientes(estado, destino)
-            if n:
-                M.punto(screen, (rect.right - 26, rect.y + 26), n)
+            hub_tarjetas.dibujar(screen, rect, titulo, sub, datos.get(destino), fuerte, _pendientes(estado, destino))
     except Exception as e_tarj:
         logger.error(f"Error al dibujar las tarjetas de {tab}: {e_tarj}")
     if click_pos:

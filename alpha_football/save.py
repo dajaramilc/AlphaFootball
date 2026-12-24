@@ -239,11 +239,28 @@ def ruta_slot(n: int, carpeta: str = CARPETA_SLOTS) -> str:
     return os.path.join(carpeta, f"slot_{int(n)}.json")
 
 
+def _ultimo_resultado(liga, equipo) -> str:
+    """'Ganaste 2-1 a Fulano' con tu último partido de liga ('' si aún no hay)."""
+    if not liga or not equipo:
+        return ""
+    jugados = [p for p in getattr(liga, "calendario", []) or []
+               if p.jugado and equipo.id in (p.local_id, p.visitante_id)]
+    if not jugados:
+        return ""
+    p = max(jugados, key=lambda x: x.jornada)
+    local = p.local_id == equipo.id
+    gf, gc = (p.goles_local, p.goles_visitante) if local else (p.goles_visitante, p.goles_local)
+    otro = p.visitante_id if local else p.local_id
+    rival = next((e.nombre for e in liga.equipos if e.id == otro), "el rival")
+    como = "Ganaste" if gf > gc else "Perdiste" if gf < gc else "Empataste"
+    return f"{como} {gf}-{gc} {'con' if gf <= gc else 'a'} {rival}"
+
+
 def _construir_meta(estado: EstadoJuego, nombre_partida: str) -> dict:
     """Cabecera de visualización del slot (no entra en el checksum del estado)."""
     equipo = estado.equipo_usuario()
     liga = estado.liga_por_id(estado.liga_usuario_id) if estado.liga_usuario_id else None
-    return {
+    meta = {
         "nombre_partida": str(nombre_partida or "Partida sin nombre"),
         "fecha_guardado": datetime.now(timezone.utc).isoformat(),
         "equipo_nombre": getattr(equipo, "nombre", "—") if equipo else "—",
@@ -253,6 +270,12 @@ def _construir_meta(estado: EstadoJuego, nombre_partida: str) -> dict:
         # v0.8.7.2: nombre del DT (con fallback "—" para saves viejos sin este campo)
         "dt_nombre": str(getattr(estado, "dt_nombre", "") or "—"),
     }
+    ultimo = _ultimo_resultado(liga, equipo)
+    if ultimo:
+        meta["ultimo_resultado"] = ultimo
+    if getattr(equipo, "identidad", None):      # colores puestos en el editor, para la insignia del slot
+        meta["identidad"] = equipo.identidad
+    return meta
 
 
 def guardar_en_slot(estado: EstadoJuego, n: int, nombre_partida: str,

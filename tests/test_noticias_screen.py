@@ -169,8 +169,8 @@ def test_oficina_de_9_cabe_en_pantalla():
         for i, r in enumerate(rs):
             assert r.x >= 0 and r.right <= 1280 and r.bottom <= 696, (n, i, r)
             assert all(not r.colliderect(o) for o in rs[i + 1:]), (n, i)
-    assert [r.width for r in L._rects_tarjetas(8)] == [440] * 8      # con 8 o menos sigue igual
-    assert len({r.x for r in L._rects_tarjetas(8)}) == 2
+    assert len({r.width for r in L._rects_tarjetas(8)}) == 1         # todas iguales
+    assert len({r.x for r in L._rects_tarjetas(4)}) == 2             # 4 → 2 × 2
 
 
 def test_hub_oficina_dibuja_y_cuenta_no_leidas():

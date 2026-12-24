@@ -20,6 +20,7 @@ from typing import Any, Optional
 
 import pygame
 
+from alpha_football import identidad
 from alpha_football.ui import manga as M
 
 TINTA, PAPEL, TRAMA = (9, 9, 9), (255, 255, 255), 'trama'
@@ -391,6 +392,12 @@ def colores(nombre: str) -> tuple:
     return uno, dos, DISENOS[(h >> 12) % len(DISENOS)]
 
 
+def tela(equipo: Any) -> tuple:
+    """La camiseta real del club (identidad) como la entiende `busto`."""
+    f = identidad.de(equipo)
+    return f['principal'], f['secundario'], {'liso': 'lisa', 'franjas': 'aros'}.get(f['diseno'], f['diseno'])
+
+
 def _torso(c, camiseta: tuple, piel: int) -> None:
     uno, dos, diseno = camiseta
     c.forma([(-36, 50), (-34, 104), (-52, 138), (0, 170), (56, 138), (36, 104), (36, 70)], piel, 5.5, lambda: (
@@ -410,6 +417,12 @@ def _torso(c, camiseta: tuple, piel: int) -> None:
             c.forma([(-210, 226, 1), (0, 238), (210, 226, 1), (210, 282, 1), (0, 294), (-210, 282, 1)], dos, 0)
         elif diseno == 'mitades':
             c.forma([(0, 100, 1), (210, 100, 1), (210, 320, 1), (0, 320, 1)], dos, 0)
+        elif diseno == 'ajedrez':
+            for fila in range(5):
+                for col in range(10):
+                    if (fila + col) % 2:
+                        x, y = -210 + col * 42, 110 + fila * 42
+                        c.forma([(x, y, 1), (x + 42, y, 1), (x + 42, y + 42, 1), (x, y + 42, 1)], dos, 0)
         elif diseno == 'mangas':
             c.forma([(-210, 120, 1), (-112, 130, 1), (-140, 320, 1), (-210, 320, 1)], dos, 0)
             c.forma([(210, 120, 1), (112, 130, 1), (140, 320, 1), (210, 320, 1)], dos, 0)
@@ -465,9 +478,9 @@ def salto(estado: dict, jugador: Any, equipos: list) -> int:
     return _entero(guardados[str(jugador.id)])
 
 
-def busto(jugador: Any, club: str, alto: int, n: int = 0) -> pygame.Surface:
+def busto(jugador: Any, club: str, alto: int, n: int = 0, camiseta: Optional[tuple] = None) -> pygame.Surface:
     """La figura de medio cuerpo a `alto` px, con fondo transparente. Se dibuja una vez."""
-    r, camiseta = rasgos(jugador, n), colores(club)
+    r, camiseta = rasgos(jugador, n), camiseta or colores(club)
 
     def crear():
         k = alto / CAMPO.h
