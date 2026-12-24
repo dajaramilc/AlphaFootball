@@ -74,6 +74,9 @@ class EstadoPartido:
     moral: dict = field(default_factory=dict)       # jid -> moral que se escribe al cierre
     envion: dict = field(default_factory=dict)      # lado -> (factor de ataque, último minuto)
     atajadas: dict = field(default_factory=dict)    # jid del arquero -> atajadas
+    ambiente: object = None                         # ambiente.Ambiente (árbitro y clima) o None
+    estilos: dict = field(default_factory=dict)     # lado -> estilo cambiado SOLO para este partido
+    reacciones: set = field(default_factory=set)    # (lado, qué) que la IA ya hizo
 
     def copia(self) -> 'EstadoPartido':
         """Copia independiente (listas/dicts nuevos; los Jugador son los mismos objetos)."""
@@ -88,7 +91,8 @@ class EstadoPartido:
             objetivo_cambios=dict(self.objetivo_cambios), fin=self.fin, factor_tarjetas=self.factor_tarjetas,
             incidentes_usados=set(self.incidentes_usados), efectos=list(self.efectos),
             energia=dict(self.energia), moral=dict(self.moral),
-            envion=dict(self.envion), atajadas=dict(self.atajadas))
+            envion=dict(self.envion), atajadas=dict(self.atajadas), ambiente=self.ambiente,
+            estilos=dict(self.estilos), reacciones=set(self.reacciones))
 
     def lado_de_equipo(self, equipo_id) -> Optional[str]:
         for lado, eid in self.ids_equipo.items():
@@ -196,7 +200,12 @@ def aplicar_evento(ctx: EstadoPartido, ev: dict) -> None:
                         suma[clave(j)] = suma.get(clave(j), 0) + ef['valor']
                 elif k == 'descuento':
                     ctx.fin = max(ctx.fin, min(90 + MAX_ADICION, ctx.fin + ef['minutos']))
+        elif t == 'estilo':
+            ctx.estilos[lado] = ev['estilo']
+            ctx.bonos.clear()
         elif t == 'cambio':
+            if ev.get('reaccion'):
+                ctx.reacciones.add((lado, ev['reaccion']))
             sale = clave(ev.get('sale'))
             entra = ev.get('entra')
             if sale is not None and sale not in ctx.fuera:
@@ -206,6 +215,8 @@ def aplicar_evento(ctx: EstadoPartido, ev: dict) -> None:
                 viejo = sale if sale is not None else clave(ev.get('sale_obj'))
                 if viejo in ctx.puestos:
                     ctx.puestos[clave(entra)] = ctx.puestos[viejo]
+                if ev.get('puesto'):      # cambio de formación: entra a otro puesto
+                    ctx.puestos[clave(entra)] = ev['puesto']
                 ctx.bonos.clear()
                 ctx.en_cancha[lado].append(entra)
                 _registrar(ctx, lado, entra, m)
@@ -321,6 +332,14 @@ def incidencias_de(ctx: EstadoPartido, lado: str) -> list:
     for tipo, suma in (('energia', ctx.energia), ('moral', ctx.moral)):
         out += [{'tipo': tipo, 'jugador_id': k, 'valor': v, 'jugador': ctx.jugadores.get(k)}
                 for k, v in suma.items() if v and ctx.lado_jugador.get(k) == lado]
+    gasto = ctx.ambiente.gasto[lado] if ctx.ambiente is not None else 1.0
+    if gasto > 1.0:      # calor o altura: se llega más cansado al siguiente partido
+        from alpha_football.energia import gasto_por_minuto
+        for k, m in minutos_jugados(ctx).items():
+            j = ctx.jugadores.get(k)
+            if m > 0 and ctx.lado_jugador.get(k) == lado:
+                out.append({'tipo': 'energia', 'jugador_id': k, 'jugador': j,
+                            'valor': -gasto_por_minuto(j) * (gasto - 1.0) * m})
     return out
 
 

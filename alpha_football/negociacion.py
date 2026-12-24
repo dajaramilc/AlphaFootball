@@ -657,6 +657,9 @@ def registrar_pase(estado: dict, jugador, de: str, a: str, monto: int, propio: b
             gasto_del_fondo(estado, str(a), monto)
         except Exception as e:
             logger.error(f"No se pudo descontar el fichaje del fondo de ascenso: {e}")
+    if propio:     # quitarle un jugador a un club (o que te lo quiten) alimenta la rivalidad
+        from alpha_football import enemigos
+        enemigos.por_pase(estado, str(de), str(a))
     if not str(a).startswith('Libre'):
         try:
             _noticia_fichaje(estado, jugador, de, a, monto, propio, confirmado)

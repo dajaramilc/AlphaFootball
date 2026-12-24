@@ -101,19 +101,23 @@ def impulso_moral(estado: dict, equipo, cantidad: int, motivo: str) -> int:
         return 0
 
 
+MORAL_ENEMIGO = 2     # contra un enemigo, ganar o perder pega el doble
+
+
 def _mitad(delta: int) -> int:
     return int(delta / 2)
 
 
 def actualizar_moral(equipo, reporte: list, gf: int, gc: int, es_clasico: bool, jugaron_ids: set,
-                     rng: Optional[random.Random] = None, no_disponibles: Optional[set] = None) -> dict:
+                     rng: Optional[random.Random] = None, no_disponibles: Optional[set] = None,
+                     enemigo: bool = False) -> dict:
     """Moral del plantel del user tras un partido (liga o copa). Ver spec §B y §D."""
     azar = rng or random.Random()
     from alpha_football.finanzas import salario_mercado
     js = list(getattr(equipo, 'jugadores', []) or [])
     notas = {r.get('id'): float(r.get('nota', 6.0)) for r in reporte or []}
     gano, perdio = gf > gc, gf < gc
-    d_equipo = ((MORAL_VICTORIA if gano else MORAL_DERROTA if perdio else 0)
+    d_equipo = ((MORAL_VICTORIA if gano else MORAL_DERROTA if perdio else 0) * (MORAL_ENEMIGO if enemigo else 1)
                 + ((MORAL_CLASICO_GANADO if gano else MORAL_CLASICO_PERDIDO if perdio else 0) if es_clasico else 0))
     hay_lider = any(j.personalidad == 'lider' and j.id in jugaron_ids for j in js)
     if d_equipo < 0 and hay_lider:
@@ -279,7 +283,11 @@ def post_partido_user(estado: dict, user_eq, rival, gf: int, gc: int, reporte: l
                          C.accion('team_screen', "VER DIRECCIÓN DE EQUIPO"))
         clasico = es_clasico(user_eq, rival)
         jugaron = {jid for jid, m in minutos.items() if int(m or 0) > 0}
-        res = actualizar_moral(user_eq, reporte, gf, gc, clasico, jugaron, rng=azar, no_disponibles=no_disp)
+        from alpha_football import enemigos as EN
+        res = actualizar_moral(user_eq, reporte, gf, gc, clasico, jugaron, rng=azar, no_disponibles=no_disp,
+                               enemigo=EN.es_enemigo(estado, rival.nombre))
+        if abs(gf - gc) >= EN.GOLES_GOLEADA:     # golear o que te goleen deja huella
+            EN.sumar(estado, rival.nombre, 'goleada')
         # v0.4.26.0 (ítem 15): ganar después de 3+ partidos sin ganar levanta al vestuario (+10 a todos).
         # 'ult_res' guarda los últimos 3 resultados y se actualiza más abajo, así que aquí aún no cuenta este partido.
         previos = list((estado.get('datos_carrera') or {}).get('ult_res', []) or [])

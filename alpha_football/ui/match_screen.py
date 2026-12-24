@@ -666,7 +666,7 @@ def _render_rival_en_vivo(screen, estado: dict, rival: Any, lado: str, mouse_pos
     otros = [j for j in cancha if getattr(j, 'posicion', 'MED') not in filas]
     filas['MED'] += otros
     formacion = "-".join(str(len(filas[p])) for p in ('DEF', 'MED', 'DEL'))
-    estilo = getattr(rival, 'estilo_dt', '') or 'anchelottismo'
+    estilo = (ctx.estilos.get(lado) if ctx is not None else None) or getattr(rival, 'estilo_dt', '') or 'anchelottismo'
     titulo = f"RIVAL EN VIVO — {(getattr(rival, 'corto', None) or rival.nombre).upper()[:22]}"
     draw_text(screen, titulo, (panel.centerx - get_font('lg').size(titulo)[0] // 2, panel.y + 12), size='lg', color='dorado')
     sub = f"Formación {formacion} · Estilo {NOMBRE_ESTILO.get(estilo, estilo)} · Cambios {ctx.cambios.get(lado, 0) if ctx else 0}/5"
@@ -1237,12 +1237,17 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                                              auto_l=_lu != 'l', auto_v=_lu != 'v')
             from alpha_football import prensa as _prensa     # v0.4.23.0: tono agresivo de la prensa (nunca lanza)
             estado['sim_ctx'].factor_tarjetas = _prensa.factor_tarjetas(estado)
-            estado['sim_fin'] = 90 + random.randint(3, 10)   # v4.4.0: minutos de adición
+            from alpha_football import ambiente as _amb      # árbitro y clima (nunca lanza)
+            _ambiente = _amb.para_partido(estado, local, visitante, match_mode)
+            estado['sim_ctx'].ambiente = _ambiente
+            estado['sim_fin'] = 90 + _ambiente.adicion()     # v4.4.0: minutos de adición
             estado['sim_ctx'].fin = estado['sim_fin']
             _gl1, _gv1, ev1 = simular_rango(local, visitante, 1, 45, mult=estado["sim_suerte"],
                                             minutos_previos=_minutos_previos(estado, user_eq, getattr(user_eq, 'alineacion_activa', None)),
                                             ctx=estado['sim_ctx'].copia(),
                 **_ments(local, visitante, user_eq))
+            if _ambiente.arbitro:
+                ev1.insert(0, _ambiente.evento())
             for _lado in _poseidos:
                 ev1.append(evento_poseidos(_lado, local if _lado == 'l' else visitante))
                 ev1.sort(key=lambda e: e['minuto'])

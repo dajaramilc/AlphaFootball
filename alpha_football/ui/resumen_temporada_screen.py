@@ -102,6 +102,8 @@ def avanzar_nueva_temporada(estado: dict) -> None:
         mi_equipo = estado.get('mi_equipo')
         if not liga or not mi_equipo:
             return
+        from alpha_football import enemigos      # con la tabla final todavía puesta (nunca lanza)
+        enemigos.cierre_temporada(estado)
 
         # v0.4.16.0: con los continentes desfasados (temporadas.py) tu cierre solo cierra TU continente;
         # sin la marca cierra todo como siempre y, al terminar, la partida se desfasa (F6).

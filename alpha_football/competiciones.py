@@ -1301,7 +1301,12 @@ def registrar_resultado_user(estado: dict, partido_id: str, gl: int, gv: int, pe
             if pen is not None:
                 p['penales'] = pen
             rng = random.Random()
+            abiertas = [ll for ll in c['llaves'] if not ll.get('ganador')]
             _resolver_llaves(c, rng)
+            from alpha_football import enemigos
+            for ll in abiertas:
+                if ll.get('ganador'):
+                    enemigos.por_copa(estado, ll)
             _armar_siguiente(c, rng)
             _anunciar_campeon(estado, c)
             return

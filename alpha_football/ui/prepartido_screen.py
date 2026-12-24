@@ -100,7 +100,9 @@ def _simular_instantaneo(estado: dict, local: any, visitante: any) -> None:
             asegurar_ids_unicos(user_eq)
         minutos_user = {j.id: 90 for j in _once_titular(user_eq)} if user_eq is not None else {}
         from alpha_football import prensa as _prensa    # v0.4.23.0: tono agresivo de la prensa (nunca lanza)
+        from alpha_football import ambiente as _amb
         res = simular_partido(local, visitante, aplicar_fisico=False, factor_tarjetas=_prensa.factor_tarjetas(estado),
+                              ambiente=_amb.para_partido(estado, local, visitante, match_mode),
                               **_ments(local, visitante, user_eq))
         gl, gv = res.goles_local, res.goles_visitante
         # v4.0.0: lo que pasó de verdad (goleadores, notas, minutos, lesiones y rojas del partido)
@@ -265,7 +267,28 @@ def texto_lado_flojo(rival) -> str:
     return f"Su lado flojo: {res[0]} ({res[1].apellido}, {res[1].overall})" if res else ""
 
 
+MAX_LINEAS_PREVIA = 4
+
+
+def lineas_previa(estado: dict, local, visitante, rival, match_mode: str) -> list:
+    """[(texto, color)] del bloque bajo los botones: enemigo, árbitro, clima y lado flojo del rival."""
+    from alpha_football import ambiente
+    amb = ambiente.para_partido(estado, local, visitante, match_mode)
+    lineas = []
+    if amb.enemigo:
+        lineas.append((f"ENEMIGO: {amb.enemigo}. Más tarjetas y la moral va al doble.", 'rojo'))
+    if amb.arbitro:
+        lineas.append((amb.linea_arbitro(), 'blanco'))
+    if amb.linea_clima():
+        lineas.append((amb.linea_clima(), 'azul'))
+    flojo = texto_lado_flojo(rival)
+    if flojo:
+        lineas.append((flojo, 'dorado'))
+    return lineas[:MAX_LINEAS_PREVIA]
+
+
 # v3.9.0: rects expuestos (ayuda H)
+R_PREVIA = pygame.Rect(SCREEN_W // 2 - 320, 598, 640, 84)
 R_CARTEL = pygame.Rect(SCREEN_W // 2 - 320, 140, 640, 160)
 
 
@@ -703,16 +726,15 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         draw_button(screen, btn_volver, t_volver,
                     btn_volver.collidepoint(mouse_pos) or _pp_kbd == 4)
 
-        # el dato del ojeador: por dónde se le puede entrar al rival
+        # árbitro, clima, enemigo y el dato del ojeador, en un solo bloque
         try:
             controlado = estado.get('amis_local') if match_mode == 'amistoso' else mi_equipo
             rival = visitante if getattr(controlado, 'id', None) == getattr(local, 'id', None) else local
-            txt = texto_lado_flojo(rival)
-            if txt:
-                draw_text(screen, txt, (SCREEN_W // 2 - get_font('sm').size(txt)[0] // 2, 608),
-                          size='sm', color='dorado')
-        except Exception as e_flojo:
-            logger.error(f"No se pudo calcular el lado flojo del rival: {e_flojo}")
+            for i, (txt, color) in enumerate(lineas_previa(estado, local, visitante, rival, match_mode)):
+                draw_text(screen, txt, (SCREEN_W // 2 - get_font('sm').size(txt)[0] // 2, R_PREVIA.y + 2 + i * 20),
+                          size='sm', color=color)
+        except Exception as e_prev:
+            logger.error(f"No se pudo dibujar la previa del partido: {e_prev}")
 
         # v2.3.3: indicador visual de foco por teclado
         try:

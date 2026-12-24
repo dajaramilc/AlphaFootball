@@ -501,7 +501,7 @@ def _ayuda_prepartido(estado: dict) -> list:
         (b[2][1], "Dirección de equipo", "Ajusta once, banco, formación y táctica antes de jugar. Tecla 3."),
         (b[3][1], "Once rival", "Mira la alineación probable del rival. Tecla 4."),
         (b[4][1], "Volver", "Regresa al hub sin jugar (también ESC). ↑ ↓ y Enter recorren los botones."),
-        (R(340, 604, 600, 26), "Lado flojo", "El defensor más flojo del rival y su banda: por ahí le entran más los ataques."),
+        (P.R_PREVIA, "La previa", "Árbitro, clima, si el rival es ENEMIGO y su defensor más flojo: por ahí le entran más."),
     ]
 
 
