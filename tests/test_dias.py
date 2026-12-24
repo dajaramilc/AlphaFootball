@@ -383,7 +383,8 @@ def test_el_boton_mas_un_dia_con_clic_y_solo_si_no_hay_partido():
     assert L.render(screen, e) is None and D.hoy(e) == antes + timedelta(days=1)
     D.hasta_el_partido(e)
     dia = D.hoy(e)
-    pygame.event.clear()
+    pygame.event.clear(); L.render(screen, e)
+    e.pop('resumen_ventana', None); e.pop('aviso_mercado_activo', None)      # si pasó algo esos días, el primer clic cierra la ventana
     pygame.event.post(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=L.R_DIA.center, button=1))
     res = L.render(screen, e)
     assert D.hoy(e) == dia and res == 'prepartido_screen'                  # ese clic cae en JUGAR, no avanza
