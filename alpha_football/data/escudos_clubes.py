@@ -6,6 +6,9 @@ ESCUDOS: nombre del juego -> (silueta, división, motivo[, detalles]). Los nombr
 los de ui/escudos.py; 'iniciales' pone las de la parodia. Detalles, separados por espacios: corona, estrellasN,
 aureola, borde (filete del segundo color), disco (el motivo en un círculo blanco) e inv (colores al revés).
 El comentario dice qué mirar del escudo real. Los colores salen de identidad.py.
+
+SIN_LETRAS: el símbolo de los que solo llevan iniciales, para cuando el escudo va sin letras (el partido y las
+láminas). Los que no están ahí ya se reconocen por sus rayas, su banda o sus estrellas.
 """
 
 ESCUDOS = {
@@ -324,3 +327,16 @@ ESCUDOS = {
 # cómo se llaman algunos en la base de fábrica o en fichas viejas -> nombre en ESCUDOS
 ALIAS = {'Real Vadrid': 'Real Madriz', 'Gordona': 'Girona Sorpresa', 'Flaco de bilbao': 'Athletic de Bilbao',
          'Peñaroloso': 'Penarol Roto', 'Boca Amargo': 'Boca Grande', 'Palmeirras': 'Palmerinha'}
+
+SIN_LETRAS = {
+    'Real Racing Acelerado': 'rayo', 'Bologna Mortadela': 'torre', 'Inter de Milan Roto': 'dragon', 'Napoli Pizzeria': 'volcan',
+    'Palmerinha': 'palmera', 'Palmeiras de Sao Paulo B': 'hoja', 'Colorado Desteñido': 'estrella',
+    'Lanús Granate Oxidado': 'castillo', 'Quilmes Cervecero': 'copa', 'Colón Sabalero Hundido': 'tiburon',
+    'Pobres Vagos': 'corona', 'Juventud de las Piedritas': 'montana', 'Colon Irritable': 'barco', 'Albion Abuelito': 'leon',
+    'Emelec Sin Luz': 'rayo', 'Independiente del Valle de Lagrimas': 'montana',
+    'Borussia Dormund': 'abeja', 'Músicos de Bremen': 'gallo', 'Schalke Cero Puntos': 'martillos', 'Hannover 69': 'caballo',
+    'Dinamo Dresdentista': 'engranaje', 'Karlsruido': 'castillo',
+    'Olympique Marsellesa': 'ancla', 'Olympique Bullabesa': 'ancla', 'Montepelado': 'montana',
+    'Ángeles Caídos': 'aguila', 'Nueva York Cheesecake': 'puente', 'Feyenoord de Rottendam': 'barco',
+    'Universitario de la U': 'buho',
+}

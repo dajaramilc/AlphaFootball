@@ -22,6 +22,7 @@ from typing import Any, Optional
 import pygame
 
 from alpha_football import aspecto, identidad
+from alpha_football.aspecto import _entero, llave, salto_guardado  # noqa: F401  (las pantallas lo piden aquí)
 from alpha_football.ui import manga as M
 
 TINTA, PAPEL, TRAMA = (9, 9, 9), (255, 255, 255), 'trama'
@@ -903,13 +904,6 @@ def figura(equipo: Any) -> Optional[Any]:
     return identidad.figura_de(equipo) or max(js, key=lambda j: j.overall, default=None)
 
 
-def _entero(x) -> int:
-    try:
-        return max(0, int(x))
-    except (TypeError, ValueError):
-        return 0
-
-
 def salto(estado: dict, jugador: Any, equipos: list) -> int:
     """El salto de `jugador` para que no repita el peinado de las otras figuras de su liga; se recuerda."""
     if aspecto.ficha(jugador):                         # su cara es la suya: no se cambia
@@ -918,19 +912,22 @@ def salto(estado: dict, jugador: Any, equipos: list) -> int:
     guardados = dc.get('caras_salto')
     if not isinstance(guardados, dict):
         guardados = dc['caras_salto'] = {}
-    if str(jugador.id) in guardados:
-        return _entero(guardados[str(jugador.id)])
-    figuras = {j.id: j for j in map(figura, equipos) if j is not None}
-    figuras[jugador.id] = jugador
+    if llave(jugador) in guardados:
+        return _entero(guardados[llave(jugador)])
+    figuras = {llave(j): j for j in map(figura, equipos) if j is not None}
+    figuras[llave(jugador)] = jugador
+    for i, j in figuras.items():                       # partidas viejas: se guardaba solo por id
+        if i not in guardados and str(j.id) in guardados:
+            guardados[i] = _entero(guardados[str(j.id)])
     fijas = {i for i, j in figuras.items() if aspecto.ficha(j)}
-    usados = {rasgos(j, _entero(guardados.get(str(i))))['pelo'] for i, j in figuras.items() if i in fijas or str(i) in guardados}
-    for i in sorted(figuras, key=str):                 # las que ya tienen cara no se tocan
-        if i in fijas or str(i) in guardados:
+    usados = {rasgos(j, _entero(guardados.get(i)))['pelo'] for i, j in figuras.items() if i in fijas or i in guardados}
+    for i in sorted(figuras):                          # las que ya tienen cara no se tocan
+        if i in fijas or i in guardados:
             continue
         n = next((k for k in range(len(aspecto.GENERICAS)) if rasgos(figuras[i], k)['pelo'] not in usados), 0)
-        guardados[str(i)] = n
+        guardados[i] = n
         usados.add(rasgos(figuras[i], n)['pelo'])
-    return _entero(guardados[str(jugador.id)])
+    return _entero(guardados[llave(jugador)])
 
 
 def busto(jugador: Any, club: str, alto: int, n: int = 0, camiseta: Optional[tuple] = None) -> pygame.Surface:

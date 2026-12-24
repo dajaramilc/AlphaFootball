@@ -12,10 +12,11 @@ from typing import Any, Optional
 
 import pygame
 
-from alpha_football import identidad
 from alpha_football.partido_ctx import clave, nota_en_vivo
 from alpha_football.ui import manga as M
+from alpha_football.ui import gol_animado as G
 from alpha_football.ui import navegacion
+from alpha_football.ui import rival_visual as RV
 from alpha_football.ui import vinetas as V
 
 logger = logging.getLogger(__name__)
@@ -31,8 +32,8 @@ R_VELOCIDAD = pygame.Rect(1036, 186, 214, 36)
 R_TACTICA = pygame.Rect(924, 232, 160, 44)
 R_RIVAL = pygame.Rect(1090, 232, 160, 44)
 R_NUMEROS = pygame.Rect(914, 516, 346, 190)
-R_RIVAL_PANEL = pygame.Rect(150, 30, 980, 660)
-R_RIVAL_VOLVER = pygame.Rect(R_RIVAL_PANEL.right - 238, R_RIVAL_PANEL.bottom - 58, 220, 42)
+R_RIVAL_PANEL = pygame.Rect(14, 12, 1252, 696)
+R_RIVAL_VOLVER = pygame.Rect(R_RIVAL_PANEL.x + 760, R_RIVAL_PANEL.bottom - 64, 478, 50)
 R_SELECTOR = pygame.Rect(250, 90, 780, 530)
 R_PENALES = pygame.Rect(140, 40, 1000, 640)
 R_PENALES_LISTA = pygame.Rect(R_PENALES.x + 20, R_PENALES.y + 96, 580, 11 * 42)
@@ -44,7 +45,6 @@ R_DESCANSO_EQUIPO = pygame.Rect(20, 632, 370, 56)
 R_DESCANSO_RIVAL = pygame.Rect(410, 632, 370, 56)
 VELOCIDADES = (1, 2, 5)
 FILAS_RELATO = 4
-MS_IMPACTO = 1200                      # la página del gol
 
 
 def rects_velocidad() -> list:
@@ -72,7 +72,7 @@ def _partido(estado: dict, local: Any, visitante: Any) -> dict:
     ctx = estado.get('sim_ctx')
     if _actual.get('ctx') is not ctx or ctx is None or _actual.get('equipos') != (id(local), id(visitante)):
         _actual.clear()
-        _actual.update(ctx=ctx, equipos=(id(local), id(visitante)), reparto=V.Reparto(local, visitante, estado), capas=None)
+        _actual.update(ctx=ctx, equipos=(id(local), id(visitante)), reparto=V.Reparto(local, visitante, estado), capas=None, goles_pedidos=set(), goles_hechos=set())
     return _actual
 
 
@@ -105,9 +105,7 @@ def vineta_de(ev: dict, ctx) -> dict:
     m, j = int(ev.get('minuto', 0) or 0), ev.get('jugador')
     n = (m * 7 + len(str(ev.get('detalle', '')))) % 12
     escena, a, b = _ESCENA_DE.get(t, t), (j, _lado_de(ctx, j, lado)) if j is not None else None, None
-    if t == 'gol' and ev.get('asistente') is not None:
-        b = (ev['asistente'], lado)
-    elif t in ('tiro', 'defensa'):
+    if t in ('tiro', 'defensa'):
         k = ev.get('defensor') if t == 'tiro' else ev.get('atacante')
         b = (k, _lado_de(ctx, k, otro)) if k is not None else None
     elif t == 'falta':
@@ -157,21 +155,72 @@ def _capas(p: dict, v: dict, tam: tuple, ya: bool = False) -> Optional[tuple]:
     return V.escena(v['escena'], tam, a, b, v['n'], ya=ya)
 
 
-def _impacto(p: dict, v: dict) -> Optional[tuple]:
-    a, _b = _personas(p, v)
-    return V.escena('remate', (M.ANCHO, M.ALTO), a, None, v['n'], (640, 400, .85), 1.0)
+MINUTOS_ANTES_GOL = 15                  # con cuánta ventaja se pintan las piezas de un gol
 
 
-def adelantar(estado: dict, local, visitante, minuto: int, cuantos: int = 6) -> None:
+def _lado_gol(ev: dict, ctx) -> str:
+    """A quién le vale el gol (uno en contra le vale al otro)."""
+    return ev.get('lado') or (ctx.lado_de_equipo(ev.get('equipo_id')) if ctx is not None else None) or 'l'
+
+
+def plan_gol(estado: dict, ev: dict, mio: Optional[str] = None, antes: Optional[tuple] = None) -> dict:
+    """Cómo se cuenta este gol. `mio`: el lado del usuario; `antes`: el marcador previo (si no, se saca de los eventos)."""
+    ctx, j = estado.get('sim_ctx'), ev.get('jugador')
+    previos = []
+    for x in estado.get('sim_eventos') or []:
+        if x is ev:
+            break
+        if x.get('tipo') == 'gol' and x.get('minuto', 0) <= ev.get('minuto', 0):
+            previos.append(x)
+    lado, cuenta, abajo = _lado_gol(ev, ctx), {'l': 0, 'v': 0}, 0
+    otro = 'v' if lado == 'l' else 'l'
+    for x in previos:
+        cuenta[_lado_gol(x, ctx)] += 1
+        abajo = max(abajo, cuenta[otro] - cuenta[lado])
+    suyos = 1 + sum(1 for x in previos if j is not None and x.get('jugador') is not None and clave(x['jugador']) == clave(j)
+                    and not x.get('en_contra'))
+    n = (int(ev.get('minuto', 0) or 0) * 7 + len(str(ev.get('detalle', '')))) % 12
+    barrera = [x for x in (ctx.en_cancha.get(otro, []) if ctx is not None else []) if getattr(x, 'posicion', '') in ('DEF', 'MED')]
+    return G.plan(ev, (j, _lado_de(ctx, j, otro if ev.get('en_contra') else lado)) if j is not None else None, lado,
+                  antes or (cuenta['l'], cuenta['v']), mio, int(estado.get('sim_velocidad_factor', 1) or 1), abajo, suyos, n, barrera)
+
+
+def _marca_gol(plan: dict) -> tuple:
+    return plan['minuto'], plan['clase'], clave(plan['a'][0]) if plan.get('a') else None
+
+
+def _alistar_gol(p: dict, plan: dict) -> None:
+    """Manda al taller las piezas de la página del gol (una sola vez por gol)."""
+    marca = _marca_gol(plan)
+    if marca in p['goles_pedidos']:
+        return
+    p['goles_pedidos'].add(marca)
+
+    def pintar():
+        try:
+            G.preparar(plan, p['reparto'])
+        finally:
+            p['goles_hechos'].add(marca)
+            V.descansar()             # si la página lo estaba esperando, que arranque sin competencia
+    V.encargar(('gol animado', id(p['reparto']), *marca), pintar, 0)
+
+
+def gol_listo(estado: dict, local, visitante, plan: dict) -> bool:
+    """Si ya están pintadas las piezas de ese gol (si nadie las pidió, las pide)."""
+    p = _partido(estado, local, visitante)
+    _alistar_gol(p, plan)
+    return _marca_gol(plan) in p['goles_hechos']
+
+
+def adelantar(estado: dict, local, visitante, minuto: int, cuantos: int = 6, mio: Optional[str] = None) -> None:
     """Manda a dibujar las viñetas de los próximos minutos, para que estén listas a tiempo."""
     try:
         p, ctx = _partido(estado, local, visitante), estado.get('sim_ctx')
         for ev in estado.get('sim_eventos', []):
+            if ev.get('tipo') == 'gol' and minuto < ev['minuto'] <= minuto + MINUTOS_ANTES_GOL:
+                _alistar_gol(p, plan_gol(estado, ev, mio))
             if minuto < ev['minuto'] <= minuto + cuantos:
-                v = vineta_de(ev, ctx)
-                _capas(p, v, R_ESCENA.size)
-                if ev.get('tipo') == 'gol':
-                    _impacto(p, v)
+                _capas(p, vineta_de(ev, ctx), R_ESCENA.size)
     except Exception as e:
         logger.error(f"No se pudieron adelantar las viñetas: {e}")
 
@@ -188,7 +237,7 @@ def goleadores(ctx, eventos: list, lado: str) -> str:
         if ev.get('tipo') == 'gol' and (ev.get('lado') or (ctx.lado_de_equipo(ev.get('equipo_id')) if ctx else None)) == lado:
             j = ev.get('jugador')
             r.setdefault(getattr(j, 'apellido', None) or getattr(j, 'nombre_completo', '?'), []).append(
-                f"{ev['minuto']}'" + (" (p)" if ev.get('penal') else ""))
+                f"{ev['minuto']}'" + (" (p)" if ev.get('penal') else " (e. c.)" if ev.get('en_contra') else ""))
     return " · ".join(f"{n} {', '.join(ms)}" for n, ms in r.items())
 
 
@@ -432,45 +481,9 @@ def panel(screen, estado: dict, local, visitante, mouse_pos, con_equipo: bool, m
 
 
 # ════════════════════════════════════════════════════════════ la página del gol
-def pagina_gol(screen, estado: dict, local, visitante, v: dict, pasados: int, animada: bool) -> None:
-    """Toda la pantalla: el remate, la onomatopeya y el nombre. Dura MS_IMPACTO y Enter la salta."""
-    p = _partido(estado, local, visitante)
-    j, lado = v['a'] if v.get('a') else (None, v['lado'])
-    eq = local if lado == 'l' else visitante
-    capas = _impacto(p, v)
-    if capas:
-        screen.blit(capas[0], (-V.SANGRE, -V.SANGRE))
-        k = max(0.0, 1 - pasados / 260) if animada else 0
-        screen.blit(capas[1], (-V.SANGRE - round(k * 20), -V.SANGRE + round(k * 10)))
-    else:
-        screen.fill(M.ROJO)
-        M.velocidad(screen, (0, 0, M.ANCHO, M.ALTO), (760, 330), 5, 44, M.TINTA, .3)
-    golpe = max(0.0, 1 - pasados / 160) if animada else 0
-
-    def palabra():
-        t = "¡GOOOOL!"
-        f = M.fuente(190, 'titulo')
-        dentro, fuera, borde = (f.render(t, True, c) for c in (M.PAPEL, M.TINTA, M.PAPEL))
-        s = pygame.Surface((dentro.get_width() + 60, dentro.get_height() + 60), pygame.SRCALPHA)
-        import math
-        for img, radio in ((borde, 24), (fuera, 17)):
-            for i in range(28):
-                s.blit(img, (30 + round(math.cos(i * math.pi / 14) * radio), 30 + round(math.sin(i * math.pi / 14) * radio)))
-        s.blit(dentro, (30, 30))
-        return pygame.transform.rotozoom(s, 7, 1)
-    img = M.capa(('gooool',), palabra)
-    if golpe:
-        img = pygame.transform.scale_by(img, 1 + golpe * .5)
-    screen.blit(img, img.get_rect(center=(790, 505)))
-    banda = pygame.Rect(0, 596, M.ANCHO, 124)
-    M.poligono(screen, [(0, 612), (M.ANCHO, 590), (M.ANCHO, 720), (0, 720)], M.PAPEL)
-    M.poligono(screen, [(0, 622), (M.ANCHO, 600), (M.ANCHO, 720), (0, 720)], M.TINTA)
-    esc = V.insignia(eq, 78)
-    screen.blit(esc, (34, banda.y + 36))
-    M.texto(screen, getattr(j, 'nombre_completo', '') or _nombre_equipo(eq), (126, banda.y + 62), 58, 'titulo', M.PAPEL, 'midleft', 820, 30)
-    num = p['reparto'].dorsal(j, lado) if j is not None else ''
-    M.texto(screen, (f"N.º {num} · " if num else "") + f"{_nombre_equipo(eq)} · minuto {v['minuto']}", (128, banda.y + 106), 19, 'negrita', M.GRIS_CLARO, 'midleft', 800, 15)
-    M.texto(screen, f"{estado.get('sim_goles_l', 0)} - {estado.get('sim_goles_v', 0)}", (1246, banda.y + 70), 84, 'titulo', M.PAPEL, 'midright')
+def pagina_gol(screen, estado: dict, local, visitante, plan: dict, pasados: int, animada: bool) -> None:
+    """Toda la pantalla: del remate al festejo (gol_animado.py). Clic, Enter o A la saltan."""
+    G.dibujar(screen, plan, _partido(estado, local, visitante)['reparto'], (local, visitante), pasados, animada)
 
 
 # ════════════════════════════════════════════════════════════ descanso
@@ -512,48 +525,10 @@ def descanso(screen, estado: dict, local, visitante, mouse_pos) -> None:
 
 
 # ════════════════════════════════════════════════════════════ ventanas
-def rival(screen, estado: dict, eq, lado: str, mouse_pos) -> None:
-    """Los que tiene el rival en cancha, por línea, con su nota; y los que ya salieron."""
-    from alpha_football.estilos import NOMBRE_ESTILO
-    ctx = estado.get('sim_ctx')
-    M.ventana(screen, R_RIVAL_PANEL, f"Rival en vivo: {_nombre_equipo(eq)}")
-    p = R_RIVAL_PANEL
-    cancha = list(ctx.en_cancha.get(lado, [])) if ctx is not None else []
-    filas = {q: [j for j in cancha if getattr(j, 'posicion', 'MED') == q] for q in ('DEL', 'MED', 'DEF', 'POR')}
-    filas['MED'] += [j for j in cancha if getattr(j, 'posicion', 'MED') not in filas]
-    formacion = "-".join(str(len(filas[q])) for q in ('DEF', 'MED', 'DEL'))
-    estilo = (ctx.estilos.get(lado) if ctx is not None else None) or getattr(eq, 'estilo_dt', '') or 'anchelottismo'
-    M.texto(screen, f"Juega {formacion} con {NOMBRE_ESTILO.get(estilo, estilo)}. Lleva {ctx.cambios.get(lado, 0) if ctx else 0} de 5 cambios.",
-            (p.x + 20, p.y + 70), 20, 'negrita', ancla='midleft', ancho=p.width - 40)
-    campo = pygame.Rect(p.x + 20, p.y + 92, p.width - 40, 484)
-    M.vineta(screen, campo, M.TONO, borde=2)
-    pygame.draw.line(screen, M.PAPEL, (campo.x + 2, campo.centery), (campo.right - 3, campo.centery), 3)
-    pygame.draw.circle(screen, M.PAPEL, campo.center, 58, 3)
-    dorsales = identidad.dorsales(eq)
-    for i, js in enumerate(filas.values()):
-        cy = campo.y + 44 + i * 120
-        for n, j in enumerate(js):
-            ancho = campo.width // max(1, len(js))
-            cx, k = campo.x + ancho * n + ancho // 2, clave(j)
-            nota = nota_en_vivo(ctx, k) if ctx else 6.0
-            fondo = M.ROJO if nota < 5.5 else M.TINTA
-            pygame.draw.circle(screen, M.PAPEL, (cx, cy), 31)
-            pygame.draw.circle(screen, fondo, (cx, cy), 28)
-            M.texto(screen, f"{nota:.1f}", (cx, cy + 1), 23, 'negrita', M.PAPEL, 'center')
-            goles = ctx.goles.get(k, 0) if ctx is not None else 0
-            for g in range(min(3, goles)):
-                pygame.draw.circle(screen, M.TINTA, (cx + 40 + g * 15, cy - 14), 7)
-                pygame.draw.circle(screen, M.PAPEL, (cx + 40 + g * 15, cy - 14), 5)
-            if ctx is not None and ctx.amarillas.get(k):
-                pygame.draw.rect(screen, V.CARTA, (cx - 48, cy - 22, 12, 17))
-                pygame.draw.rect(screen, M.TINTA, (cx - 48, cy - 22, 12, 17), 2)
-            M.texto(screen, f"{dorsales.get(getattr(j, 'id', None), '')} {getattr(j, 'apellido', '')}".strip(), (cx, cy + 45), 17, 'negrita',
-                    ancla='center', ancho=min(190, ancho - 10), minimo=14)
-    salieron = [ctx.jugadores[k] for k in ctx.salida if ctx.lado_jugador.get(k) == lado and k in ctx.jugadores] if ctx is not None else []
-    t = ("Salieron: " + ", ".join(f"{getattr(j, 'apellido', '')} ({nota_en_vivo(ctx, clave(j)):.1f})" for j in salieron)
-         if salieron else "Nadie ha salido todavía.")
-    M.texto(screen, t, (p.x + 20, R_RIVAL_VOLVER.centery), 17, 'texto', M.GRIS, 'midleft', p.width - 290, 14)
-    M.boton(screen, R_RIVAL_VOLVER, "Volver (R)", R_RIVAL_VOLVER.collidepoint(mouse_pos))
+def rival(screen, estado: dict, local, visitante, lado: str, mouse_pos) -> None:
+    """Cómo está parado el rival y por dónde entrarle (rival_visual.py)."""
+    RV.dibujar(screen, estado, local if lado == 'l' else visitante, lado, _partido(estado, local, visitante)['reparto'],
+               R_RIVAL_PANEL, R_RIVAL_VOLVER, mouse_pos)
 
 
 def selector(screen, estado: dict, local, visitante, lesionado, lado: str, candidatos: list, sel: int, mouse_pos) -> None:

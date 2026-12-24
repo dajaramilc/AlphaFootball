@@ -414,7 +414,7 @@ def _reparto(estado: dict, n: dict, equipos, jugadores) -> dict:
             goles = [int(m.group(1)), int(m.group(2))]          # el texto siempre dice primero los del ganador
             if goles[0] != goles[1] and f"derrotó a {clubes[0].nombre}" in n['cuerpo']:
                 clubes.reverse()
-    saltos = (estado.get('datos_carrera') or {}).get('caras_salto') or {}
+    from alpha_football.aspecto import salto_guardado
     citados = [j for j in jugadores or () if hasattr(j, 'overall')]
     if not citados and any(isinstance(j, dict) for j in jugadores or ()):
         citados = [j for j, _club in jugadores_de(estado, n)]
@@ -430,7 +430,7 @@ def _reparto(estado: dict, n: dict, equipos, jugadores) -> dict:
             identidad.dorsales(club)
         fuera.append({'id': j.id, 'nombre': j.nombre_completo, 'dorsal': j.dorsal, 'pos': j.posicion,
                       'pais': getattr(j, 'nacionalidad', '') or '', 'edad': getattr(j, 'edad', 0) or 0, 'cara': getattr(j, 'cara', '') or '',
-                      'salto': _entero(saltos.get(str(j.id)) if isinstance(saltos, dict) else 0, 0)})
+                      'salto': salto_guardado(estado, j)})
     d = {'clubes': [_color_ficha(e) for e in clubes], 'jugadores': fuera}
     return dict(d, goles=goles) if goles else d
 

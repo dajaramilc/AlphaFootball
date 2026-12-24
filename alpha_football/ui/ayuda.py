@@ -1226,12 +1226,22 @@ AYUDA['team_screen'] = _ayuda_team
 def _ayuda_partido(estado: dict) -> list:
     from alpha_football.ui import match_screen as M
     sim = estado.get('sim_estado', 'jugando')
+    if estado.get('sim_rival_abierto'):
+        p = M.R_RIVAL_PANEL
+        return [
+            (R(p.x + 14, p.y + 60, 734, 564), "Su cancha", "Nota y piernas (barra) de cada uno. Triángulo: entró de cambio. Punteado: hueco. Flecha gris: ataca por ahí."),
+            (R(p.x + 14, p.y + 632, 734, 50), "Éntrale por aquí", "Su lado más flojo ahora mismo y la razón. Es la flecha roja de la cancha."),
+            (R(p.x + 760, p.y + 60, 478, 250), "Su figura", "El de mejor nota del partido. A ese, dos encima."),
+            (R(p.x + 760, p.y + 320, 478, 94), "El plan", "Su DT, formación, estilo y qué tan lanzado está."),
+            (R(p.x + 760, p.y + 424, 478, 200), "Cambios y banco", "Los que ya movió y los mejores que le quedan."),
+            (M.R_RIVAL_VOLVER, "Volver", "Sigue el partido (R, Esc o Enter)."),
+        ]
     if sim == 'medio_tiempo' and not estado.get('sim_descanso_equipo') and not estado.get('sim_tactico_abierto'):
         return [
             (M.R_MARCADOR, "Marcador", "Cómo va el partido y quién ha marcado."),
             (M.R_DESCANSO_DATOS, "Primer tiempo", "Remates, atajadas, faltas, tarjetas y los mejores de cada equipo hasta ahora."),
             (M.R_DESCANSO_EQUIPO, "Ajustar mi equipo", "Abre la dirección: formación, estilo y cambios para el segundo tiempo (tecla T)."),
-            (M.R_DESCANSO_RIVAL, "Ver al rival", "Quién sigue en cancha y con qué nota (tecla R)."),
+            (M.R_DESCANSO_RIVAL, "Ver al rival", "Cómo está parado, quién es su figura y por dónde entrarle (tecla R)."),
             (M.R_DESCANSO_SEGUIR, "Al segundo tiempo", "Sigue con lo que ya tienes puesto (Enter)."),
         ]
     if sim == 'medio_tiempo' or estado.get('sim_tactico_abierto'):
@@ -1259,14 +1269,14 @@ def _ayuda_partido(estado: dict) -> list:
     its = [
         (M.R_MARCADOR, "Marcador", "Equipos, mentalidades, goles y minuto. Con esta ayuda abierta el reloj se detiene."),
         (M.R_VINETA, "La jugada", "Lo que está pasando y su protagonista, con su cara y su dorsal."),
-        (M.R_TRANSMISION, "Relato", "Lo último, en grande. Goles, tarjetas y lesiones detienen el reloj un momento (Enter sigue)."),
+        (M.R_TRANSMISION, "Relato", "Lo último, en grande. Goles, tarjetas y lesiones detienen el reloj: Enter, A o un clic en el gol lo saltan."),
         (M.R_VELOCIDAD, "Velocidad", "El ritmo del reloj: x1, x2 o x5 (la tecla V pasa de uno a otro)."),
         (M.R_NUMEROS, "Así va el partido", "Remates, atajadas, faltas y tarjetas de lo que ya se jugó."),
     ]
     if estado.get('mi_equipo') is not None or estado.get('amis_local') is not None:
         its += [
             (M.R_TACTICA, "Táctica", "Pausa y abre la dirección en vivo: formación, estilo y hasta 5 cambios (tecla T)."),
-            (M.R_RIVAL, "Rival", "Pausa y muestra al rival en cancha: formación, notas en vivo, goles y cambios (tecla R)."),
+            (M.R_RIVAL, "Rival", "Pausa y muestra su cancha: notas, piernas, tarjetas, por dónde ataca y por dónde entrarle (tecla R)."),
             (_union(M._rects_tira_mentalidad()), "Mentalidad", "Cambia la actitud al instante sin pausar (teclas 1 a 5)."),
         ]
     return its

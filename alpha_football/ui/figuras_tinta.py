@@ -472,10 +472,10 @@ def medalla(c, x: float, y: float, escala: float = 1, t: str = "1") -> None:
 
 
 def escudo(c, x: float, y: float, alto: float, uno, dos, letra: str = '', club: Any = None) -> None:
-    """El escudo del club; sin `club`, una insignia sencilla con los dos colores."""
+    """El escudo del club, sin letras; sin `club`, una insignia sencilla con los dos colores."""
     if club is not None:
         from alpha_football.ui import escudos
-        c.estampar(escudos.insignia(club, round(alto * 1.08 * c.k), uno, dos), x, y, alto * 1.08)
+        c.estampar(escudos.insignia(club, round(alto * 1.08 * c.k), uno, dos, letras=False), x, y, alto * 1.08)
         return
     with c.en(x, y, 0, alto / 100):
         c.forma([(-42, -46, 1), (0, -50), (42, -46, 1), (42, 6), (0, 52, 1), (-42, 6)], uno, 7,

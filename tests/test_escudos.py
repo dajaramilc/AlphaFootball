@@ -48,6 +48,21 @@ for alto in (32, 24):
                 vistos[px] = n
 print("OK: no hay escudos repetidos en ninguna liga")
 
+# sin letras (el partido y las láminas): ni una inicial, y en la misma liga nadie se confunde
+for liga, clubes in ligas.items():
+    vistos = {}
+    for n in clubes:
+        silueta, division, motivo, detalles = escudos.ficha_sin_letras(n)
+        assert motivo != 'iniciales' and (motivo == 'ninguno' or motivo in escudos.MOTIVOS), (n, motivo)
+        assert motivo != 'ninguno' or division != 'liso', f"{n} se ve vacío sin sus letras"
+        assert (silueta, division, detalles) == (escudos.ficha(n)[0], escudos.ficha(n)[1], escudos.ficha(n)[3]), n
+        px = pygame.image.tobytes(escudos.insignia(n, 32, letras=False), 'RGBA')
+        assert px not in vistos, f"{liga} sin letras: {n} = {vistos[px]}"
+        vistos[px] = n
+for i in range(300):
+    assert escudos.ficha_sin_letras(f"Club Inventado {i}")[2] != 'iniciales'
+print("OK: sin letras")
+
 # club nuevo o renombrado: estable por su nombre, también con colores del editor
 nuevo = {'nombre': 'Atlético Empanada', 'identidad': {'principal': '#00AA00'}}
 assert escudos.ficha(nuevo) == escudos.ficha('atletico empanada')

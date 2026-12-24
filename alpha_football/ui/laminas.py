@@ -11,7 +11,6 @@ from __future__ import annotations
 import logging
 import math
 import random
-import re
 from typing import Any, Callable, Optional
 
 import pygame
@@ -167,11 +166,6 @@ def _hinchas(c, y, uno, dos, n=1, escala=1.0, detras=False, brazos=True) -> None
         i += 1
 
 
-def _iniciales(nombre: str) -> str:
-    ps = [p for p in re.split(r'\W+', str(nombre or '')) if len(p) > 2 or p.isupper()] or [str(nombre or '?')]
-    return ''.join(p[0] for p in ps[:2]).upper()
-
-
 # ════════════════════════════════════════════════════════════ resultado
 @_escena
 def _gol(c, a, b, n, d):
@@ -258,7 +252,7 @@ def _marcador(c, a, b, n, d):
     for k, x in enumerate((265, 695)):
         cl = clubes[k] if k < len(clubes) else {'nombre': 'Rival'}
         f = cl if 'principal' in cl else identidad.de(cl['nombre'])
-        F.escudo(c, x, 215, 130, tuple(f['principal']), tuple(f['secundario']), _iniciales(cl['nombre']), cl['nombre'])
+        F.escudo(c, x, 215, 130, tuple(f['principal']), tuple(f['secundario']), club=cl['nombre'])
         c.texto(cl['nombre'], x, 320, 34, PAPEL, 200)
     c.texto(f"{goles[0]}-{goles[1]}" if goles else "vs", 480, 230, 190, PAPEL, 230)
     for x in (250, 710):
@@ -406,7 +400,7 @@ def _vitrina(c, a, b, n, d):
     F.copa(c, 480, 298, 1.45)
     F.balon_oro(c, 760, 298, 1.15)
     F.medalla(c, 200, 480, 1.1)
-    F.escudo(c, 480, 440, 170, a.ropa['uno'], a.ropa['dos'], _iniciales(a.club), a.club)
+    F.escudo(c, 480, 440, 170, a.ropa['uno'], a.ropa['dos'], club=a.club)
     F.copa(c, 760, 538, 1.1)
     return 480, 220
 
@@ -417,7 +411,7 @@ def _sello(c, a, b, n, d):
     _rayos(c, 480, 280, (74, 74, 74), 44, 60, n, 1.5)
     _estallido(c, 480, 280, 235, PAPEL, 20, n, 8)
     F.estrella(c, 480, 268, 150, NOCHE, 0)
-    F.escudo(c, 480, 282, 120, a.ropa['uno'], a.ropa['dos'], _iniciales(a.club), a.club)
+    F.escudo(c, 480, 282, 120, a.ropa['uno'], a.ropa['dos'], club=a.club)
     for x, r in ((150, 60), (810, 60), (240, 34), (720, 34)):
         F.estrella(c, x, 130 if r > 40 else 470, r, PAPEL, 0, x)
     return 480, 280
