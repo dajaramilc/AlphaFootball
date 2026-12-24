@@ -6,7 +6,7 @@ y consulta del contrato vigente ('ver', tarjeta MI CONTRATO en OFICINA).
 """
 from __future__ import annotations
 
-from alpha_football.ui import navegacion
+from alpha_football.ui import manga as M, navegacion
 import logging
 from typing import Optional
 import pygame
@@ -30,12 +30,12 @@ from alpha_football import directiva as D
 
 logger = logging.getLogger(__name__)
 
-R_RECHAZAR = pygame.Rect(16, 620, 320, 52)
-R_VOLVER = pygame.Rect(SCREEN_W - 216, 12, 200, 44)
+R_RECHAZAR = pygame.Rect(24, 628, 360, 52)
+R_VOLVER = pygame.Rect(M.R_VOLVER)
 
 
 def _rects(n: int) -> list:
-    return [pygame.Rect(16 + i * 422, 200, 404, 360) for i in range(n)]
+    return [pygame.Rect(24 + i * 418, 176, 396, 430) for i in range(n)]
 
 
 def modo(estado: dict) -> str:
@@ -122,40 +122,61 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             return _salir(estado, m, firmo=True)
 
         draw_gradient_bg(screen)
-        titulo = {'alta': "CONTRATO DE DT", 'renovacion': "RENOVACIÓN DE CONTRATO", 'ver': "MI CONTRATO"}[m]
-        draw_text(screen, titulo, (16, 16), size='xl', color='dorado')
-        draw_text(screen, f"{mi.nombre}  ·  {getattr(estado.get('liga'), 'nombre', '')}  ·  "
-                          f"Calificación de DT {D.calif_dt(estado)}", (16, 84), size='md', color='verde')
-        if m != 'alta':
-            draw_button(screen, R_VOLVER, "VOLVER", R_VOLVER.collidepoint(mouse_pos))
+        titulo = {'alta': "Contrato de DT", 'renovacion': "Renovación", 'ver': "Mi contrato"}[m]
+        M.cabecera(screen, titulo, mouse_pos,
+                   f"{getattr(estado.get('liga'), 'nombre', '')}  ·  Calificación de DT {D.calif_dt(estado)}", mi,
+                   R_VOLVER if m != 'alta' else None)
         if m == 'ver':
             c = CD.contrato(estado) or {}
             ren = (estado.get('datos_carrera') or {}).get('renovacion_dt') or {}
-            lineas = [(f"Sueldo anual: {_m(c.get('sueldo', 0))}", 'blanco'),
-                      (f"Contrato: temporada {c.get('desde', '?')} a {c.get('hasta', '?')}", 'blanco'),
-                      (f"Patrimonio personal: {_m(CD.patrimonio(estado))}", 'dorado'),
-                      (f"Renovación: {ren.get('estado', 'sin novedades')}", 'azul')]
-            for i, (t, col) in enumerate(lineas):
-                draw_text(screen, t, (32, 160 + i * 44), size='lg', color=col)
+            ficha = pygame.Rect(24, 76, 600, 620)
+            M.vineta(screen, ficha)
+            M.titulo_bloque(screen, ficha, mi.nombre, "Tu contrato", 44)
+            M.insignia(screen, mi, (ficha.x + 66, ficha.y + 116), 110)
+            M.texto(screen, "Sueldo anual", (ficha.x + 144, ficha.y + 84), 20, 'texto', M.GRIS, 'midleft')
+            M.texto(screen, _m(c.get('sueldo', 0)), (ficha.x + 144, ficha.y + 134), 76, 'titulo', ancla='midleft',
+                    ancho=420)
+            filas = [("Temporadas", f"{c.get('desde', '?')} a {c.get('hasta', '?')}"),
+                     ("Patrimonio personal", _m(CD.patrimonio(estado))),
+                     ("Renovación", str(ren.get('estado', 'sin novedades')).capitalize())]
+            for i, (t, v) in enumerate(filas):
+                r_f = pygame.Rect(ficha.x + 3, ficha.y + 200 + i * 56, ficha.width - 6, 56)
+                M.franja(screen, r_f, i + 1)
+                M.texto(screen, t, (r_f.x + 20, r_f.centery), 22, ancla='midleft')
+                M.texto(screen, v, (r_f.right - 20, r_f.centery), 26, 'negrita', ancla='midright', ancho=320)
+            hist = pygame.Rect(636, 76, 620, 620)
+            M.vineta(screen, hist)
+            M.titulo_bloque(screen, hist, "Clubes dirigidos", "", 44)
             clubes = (estado.get('datos_carrera') or {}).get('clubes_dirigidos') or []
-            draw_text(screen, "CLUBES DIRIGIDOS", (32, 360), size='md', color='azul')
-            for i, cd in enumerate(clubes[-6:]):
-                draw_text(screen, f"T{cd.get('temporada')}: {cd.get('de')} → {cd.get('a')}", (32, 396 + i * 30),
-                          size='sm', color='blanco')
+            if not clubes:
+                M.vacio(screen, (hist.x, hist.y + 44, hist.width, hist.height - 44), 'balon',
+                        "Fiel como pocos: solo has tenido este club.", "Acepta una oferta de banquillo y aparecerá aquí.")
+            for i, cd in enumerate(clubes[-10:]):
+                r_f = pygame.Rect(hist.x + 3, hist.y + 44 + i * 52, hist.width - 6, 52)
+                M.franja(screen, r_f, i)
+                M.texto(screen, f"T{cd.get('temporada')}", (r_f.x + 18, r_f.centery), 26, 'titulo', ancla='midleft')
+                M.texto(screen, f"{cd.get('de')} → {cd.get('a')}", (r_f.x + 80, r_f.centery), 21, 'negrita',
+                        ancla='midleft', ancho=r_f.width - 100)
             return None
-        draw_text(screen, "Elige tu contrato (← → y Enter, o clic):", (16, 140), size='md', color='blanco')
+        M.texto(screen, "Elige tu contrato: ← → y Enter, o clic.", (24, 100), 24, 'negrita', ancla='midleft')
+        M.texto(screen, "Más años, más estabilidad; menos años, más sueldo. La firma no se deshace.", (24, 134), 19,
+                'texto', M.GRIS, 'midleft')
         for i, (of, r) in enumerate(zip(ofertas, rects)):
             activo = i == sel or r.collidepoint(mouse_pos)
-            draw_panel(screen, r)
+            M.vineta(screen, r)
+            M.titulo_bloque(screen, r, "Más estabilidad" if of['anios'] == 3 else "Más sueldo" if of['anios'] == 1
+                            else "Equilibrado", "", 40)
             if activo:
-                pygame.draw.rect(screen, COLORS['dorado'], r, width=3)
-            x, y = r.x + 24, r.y + 24
-            draw_text(screen, f"{of['anios']} AÑO{'S' if of['anios'] > 1 else ''}", (x, y), size='xl', color='dorado')
-            draw_text(screen, f"Sueldo anual {_m(of['sueldo'])}", (x, y + 90), size='md', color='verde')
-            draw_text(screen, f"Total {_m(of['sueldo'] * of['anios'])}", (x, y + 130), size='md', color='blanco')
-            draw_text(screen, "Más estabilidad" if of['anios'] == 3 else "Más sueldo" if of['anios'] == 1
-                      else "Equilibrado", (x, y + 180), size='sm', color='azul')
-            draw_button(screen, pygame.Rect(r.x + 20, r.bottom - 68, r.width - 40, 48), "FIRMAR", activo)
+                pygame.draw.rect(screen, M.ROJO, r, 6)
+            M.texto(screen, f"{of['anios']} AÑO{'S' if of['anios'] > 1 else ''}", (r.centerx, r.y + 110), 92, 'titulo',
+                    ancla='center')
+            pygame.draw.line(screen, M.TINTA, (r.x + 24, r.y + 176), (r.right - 24, r.y + 176), 2)
+            M.texto(screen, "Sueldo anual", (r.centerx, r.y + 202), 20, 'texto', M.GRIS, 'center')
+            M.texto(screen, _m(of['sueldo']), (r.centerx, r.y + 248), 56, 'titulo', ancla='center')
+            M.texto(screen, f"Total del contrato {_m(of['sueldo'] * of['anios'])}", (r.centerx, r.y + 300), 20, 'negrita',
+                    ancla='center')
+            M.boton(screen, pygame.Rect(r.x + 20, r.bottom - 68, r.width - 40, 48), "FIRMAR", activo and i != sel,
+                    principal=i == sel)
         if m == 'renovacion':
             draw_button(screen, R_RECHAZAR, "RECHAZAR (ver otras ofertas)" if estado.get('renovacion_tardia')
                         else "RECHAZAR (me voy al final)", R_RECHAZAR.collidepoint(mouse_pos))

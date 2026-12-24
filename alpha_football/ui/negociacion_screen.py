@@ -7,7 +7,7 @@ Las renovaciones usan solo el paso 2. Estado en estado['neg'] (negociacion.inici
 """
 from __future__ import annotations
 
-from alpha_football.ui import navegacion
+from alpha_football.ui import manga as M, navegacion
 import logging
 from typing import Optional
 import pygame
@@ -32,9 +32,9 @@ from alpha_football.ui.entrada_monto import editar_valor   # v3.5.0
 
 logger = logging.getLogger(__name__)
 
-R_INFO = pygame.Rect(16, 76, 400, 620)          # v3.9.0: termina en y=696 (antes 704, bajo la barra)
-R_CLUB = pygame.Rect(432, 76, 832, 262)
-R_JUG = pygame.Rect(432, 350, 832, 296)
+R_INFO = pygame.Rect(24, 64, 392, 632)          # v3.9.0: termina en y=696 (antes 704, bajo la barra)
+R_CLUB = pygame.Rect(428, 64, 828, 266)
+R_JUG = pygame.Rect(428, 342, 828, 296)
 CLAUSULAS = [1.5, 2.0, 3.0]
 
 
@@ -60,7 +60,7 @@ def _rects() -> dict:
         'anios_mas': pygame.Rect(jx + 620, R_JUG.y + 70, 44, 44),
         'clau_ciclo': pygame.Rect(jx, R_JUG.y + 140, 364, 44),
         'proponer': pygame.Rect(jx, R_JUG.y + 214, 364, 52),
-        'volver': pygame.Rect(1016, 650, 248, 44),         # v3.9.0: termina en y=694 (antes 704)
+        'volver': pygame.Rect(M.R_VOLVER),                  # en el encabezado (VOLVER / CANCELAR)
         'favorito': pygame.Rect(R_INFO.x + 20, R_INFO.bottom - 76, R_INFO.width - 40, 52),   # v0.4.27.0 (tecla F)
         'monto': pygame.Rect(cx + 50, R_CLUB.y + 110, 264, 44),          # v3.9.0: cajas expuestas (ayuda H)
         'salario': pygame.Rect(jx + 50, R_JUG.y + 70, 264, 44),
@@ -81,10 +81,14 @@ def _favorito(estado: dict, neg: dict, j) -> None:
 
 
 def _caja(screen, rect, texto, color='blanco'):
-    pygame.draw.rect(screen, COLORS['caja'], rect)
-    pygame.draw.rect(screen, COLORS['azul'], rect, width=1)
-    s = get_font('md').render(texto, True, COLORS[color])
-    screen.blit(s, s.get_rect(center=rect.center))
+    pygame.draw.rect(screen, M.TINTA if color == 'verde' else M.TONO, rect)
+    pygame.draw.rect(screen, M.TINTA, rect, 2)
+    M.texto(screen, texto, rect.center, 30, 'titulo', M.PAPEL if color == 'verde' else M.TINTA, 'center', rect.width - 12)
+
+
+def _paso(screen, caja, titulo: str, activo: bool, hecho: bool) -> None:
+    M.vineta(screen, caja)
+    M.titulo_bloque(screen, caja, titulo, "Tu turno" if activo else "Hecho" if hecho else "En espera", 40)
 
 
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
@@ -222,134 +226,137 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
 
         # --- Dibujo ---
         draw_gradient_bg(screen)
-        titulo = {"renovar": "RENOVACIÓN", "prestamo": "PRÉSTAMO"}.get(modo, "NEGOCIACIÓN")
-        draw_text(screen, f"{titulo}: {j.nombre_completo}"[:52], (16, 14), size='lg', color='dorado')
-        draw_text(screen, f"Tu presupuesto {_m(mi.balance)}  ·  Masa salarial {_m(F.masa_salarial(mi, estado))}/año",
-                  (16, 50), size='sm', color='verde' if mi.balance >= 0 else 'rojo')
+        titulo = {"renovar": "Renovación", "prestamo": "Préstamo"}.get(modo, "Negociación")
+        M.cabecera(screen, titulo, mouse_pos,
+                   f"Presupuesto {_m(mi.balance)}  ·  Masa salarial {_m(F.masa_salarial(mi, estado))}/año", mi, None,
+                   rects['volver'].x - 12)
+        cancelar = rects['volver']
+        M.boton(screen, cancelar, "VOLVER" if neg['etapa'] == 'hecho' else "CANCELAR", cancelar.collidepoint(mouse_pos))
 
-        draw_panel(screen, R_INFO)
-        x, y = R_INFO.x + 20, R_INFO.y + 16
-        for texto, size, color in (
-                (getattr(club, 'nombre', mi.nombre if modo == 'renovar' else 'Agente libre')[:26], 'md', 'azul'),
-                (f"{j.posicion}  ·  {j.edad} años", 'md', 'blanco'),
-                (f"MEDIA {j.overall}  ·  POT {getattr(j, 'potencial', 0) or '?'}", 'lg', 'verde'),
-                (f"Valor {_m(F._valor(j))}", 'sm', 'blanco'),
-                (f"Precio de mercado {_m(precio)}", 'sm', 'blanco'),
-                ("", 'sm', 'blanco'),
-                ("CONTRATO ACTUAL", 'sm', 'dorado'),
-                (f"Salario {_m(j.salario)} / año", 'sm', 'blanco'),
-                (f"Le quedan {j.contrato_anios} año{'s' if j.contrato_anios != 1 else ''}", 'sm', 'blanco'),
-                (f"Cláusula {_m(j.clausula)}", 'sm', 'blanco')):
-            if texto:
-                draw_text(screen, texto, (x, y), size=size, color=color)
-            y += 44 if size == 'lg' else 32
+        M.vineta(screen, R_INFO)
+        M.titulo_bloque(screen, R_INFO, j.nombre_completo, j.posicion, 44)
+        x, ancho = R_INFO.x + 20, R_INFO.width - 40
+        y = R_INFO.y + 78
+        dueno = club or (mi if modo == 'renovar' else None)
+        M.insignia(screen, dueno, (x + 18, y), 44)
+        M.texto(screen, getattr(dueno, 'nombre', 'Agente libre'), (x + (46 if dueno else 0), y - 10), 23, 'negrita',
+                ancla='midleft', ancho=ancho - 46)
+        M.texto(screen, f"{j.edad} años", (x + (46 if dueno else 0), y + 14), 18, 'texto', M.GRIS, 'midleft')
+        y += 36
+        for k, (rotulo, valor) in enumerate((("MEDIA", j.overall), ("TECHO", getattr(j, 'potencial', 0) or '?'))):
+            c = pygame.Rect(x + k * (ancho // 2 + 4), y, ancho // 2 - 4, 82)
+            pygame.draw.rect(screen, M.TINTA if k == 0 else M.TONO, c)
+            tinta = M.PAPEL if k == 0 else M.TINTA
+            M.texto(screen, rotulo, (c.x + 12, c.centery), 17, 'negrita', tinta, 'midleft')
+            M.texto(screen, valor, (c.right - 14, c.centery + 2), 56, 'titulo', tinta, 'midright')
+        y += 100
+
+        def dato(rotulo, valor, y):
+            M.texto(screen, rotulo, (x, y), 18, 'texto', M.GRIS, 'midleft', 150)
+            M.texto(screen, valor, (x + ancho, y), 20, 'negrita', ancla='midright', ancho=ancho - 155)
+            pygame.draw.line(screen, M.TONO, (x, y + 15), (x + ancho, y + 15), 2)
+        dato("Valor", _m(F._valor(j)), y)
+        dato("Precio de mercado", _m(precio), y + 32)
+        M.texto(screen, "Contrato actual", (x, y + 74), 26, 'titulo', ancla='midleft')
+        dato("Salario", f"{_m(j.salario)} / año", y + 104)
+        dato("Le queda", f"{j.contrato_anios} año{'s' if j.contrato_anios != 1 else ''}", y + 136)
+        dato("Cláusula", _m(j.clausula), y + 168)
         # v0.4.27.0: AGREGAR A / QUITAR DE FAVORITOS (solo si el jugador no es de tu plantilla)
         from alpha_football.ui.ficha_jugador import dibujar_boton_favorito, puede_ser_favorito
         dibujar_boton_favorito(screen, rects['favorito'], estado, j, mouse_pos)
         aviso_fav = neg.get('msg_fav')
         if aviso_fav and pygame.time.get_ticks() < aviso_fav[1]:
-            draw_text(screen, str(aviso_fav[0])[:40], (x, rects['favorito'].y - 28), size='sm', color='verde')
+            M.texto(screen, aviso_fav[0], (x, rects['favorito'].y - 14), 16, 'negrita', ancla='midleft', ancho=ancho)
         elif puede_ser_favorito(estado, j):
-            draw_text(screen, "F favorito", (x, rects['favorito'].y - 28), size='sm', color='azul', shadow=False)
+            M.texto(screen, "Tecla F: favorito", (x, rects['favorito'].y - 14), 15, 'texto', M.GRIS, 'midleft')
+
+        def linea(t, pos, px=19, estilo='texto', color=M.TINTA, w=None):
+            M.texto(screen, t, pos, px, estilo, color, 'midleft', w or R_CLUB.right - 20 - pos[0])
 
         # Paso 1: club
-        draw_panel(screen, R_CLUB)
         cx, cy = R_CLUB.x + 20, R_CLUB.y + 14
+        activo = neg['etapa'] == 'club' and modo != 'renovar' and club is not None
+        lo_analiza = neg['etapa'] == 'hecho' and not neg.get('acuerdo_club', True)
         if modo == 'renovar' or club is None:
-            draw_text(screen, "1. CLUB", (cx, cy), size='md', color='azul')
-            draw_text(screen, "Renovación: no hay club con quien negociar." if modo == 'renovar'
-                      else "Agente libre: sin traspaso, solo contrato.", (cx, cy + 40), size='md', color='blanco')
+            _paso(screen, R_CLUB, "1. Club", False, True)
+            M.vacio(screen, (R_CLUB.x, R_CLUB.y + 40, R_CLUB.width, R_CLUB.height - 40), 'sobre',
+                    "Renovación: con el único que hay que pelear es con él." if modo == 'renovar'
+                    else "Agente libre: no hay traspaso que pagar.")
         elif modo == 'prestamo':
             # préstamo: % del sueldo que pagas (de 10 en 10) y duración 6 meses / 1 año
-            activo = neg['etapa'] == 'club'
-            draw_text(screen, f"1. PRÉSTAMO DE {club.nombre.upper()}"[:44], (cx, cy), size='md',
-                      color='dorado' if activo else 'verde')
-            draw_text(screen, f"Sueldo {_m(j.salario)}/año  ·  Tú pagas {neg['pct']}% = {_m(j.salario * neg['pct'] // 100)}",
-                      (cx, cy + 40), size='sm', color='blanco')
-            draw_text(screen, "% del sueldo que pagas tú:" + ("  (− / +)" if activo else ""), (cx, cy + 72),
-                      size='sm', color='azul')
+            _paso(screen, R_CLUB, f"1. Préstamo de {club.nombre}", activo, not lo_analiza)
+            linea(f"Sueldo {_m(j.salario)}/año. Tú pagas el {neg['pct']}% = {_m(j.salario * neg['pct'] // 100)}",
+                  (cx, cy + 52))
+            linea("% del sueldo que pagas tú" + ("  (− / +)" if activo else ""), (cx, cy + 82), 18, color=M.GRIS)
             _caja(screen, rects['monto'], f"{neg['pct']}%", 'verde' if activo else 'blanco')
             if activo:
                 for k, t in (('monto_menos', '−'), ('monto_mas', '+')):
                     draw_button(screen, rects[k], t, rects[k].collidepoint(mouse_pos))
-                draw_button(screen, rects['ofertar'], "PEDIR", rects['ofertar'].collidepoint(mouse_pos))
+                M.boton(screen, rects['ofertar'], "PEDIR", rects['ofertar'].collidepoint(mouse_pos), principal=True)
                 draw_button(screen, rects['clausula'], f"DURACIÓN: {'6 MESES' if neg['meses'] == 6 else '1 AÑO'} (cambiar)",
                             rects['clausula'].collidepoint(mouse_pos))
-            elif neg['etapa'] == 'hecho' and not neg.get('acuerdo_club', True):
-                draw_text(screen, "El club lo analiza: respuesta por correo", (cx + 400, R_CLUB.y + 124), size='sm', color='azul')
             else:
-                draw_text(screen, "Acuerdo cerrado con el club", (cx + 400, R_CLUB.y + 120), size='md', color='verde')
+                M.etiqueta(screen, "El club lo analiza: respuesta por correo" if lo_analiza
+                           else "Acuerdo cerrado con el club", (cx, cy + 184), 19)
         else:
-            activo = neg['etapa'] == 'club'
-            draw_text(screen, f"1. OFERTA A {club.nombre.upper()}"[:44], (cx, cy), size='md',
-                      color='dorado' if activo else 'verde')
-            draw_text(screen, f"Precio de mercado {_m(precio)}  ·  Cláusula {_m(j.clausula)}"
-                      + (f"  ·  Pidieron {_m(neg['contra_club'])}" if neg.get('contra_club') else ""),
-                      (cx, cy + 40), size='sm', color='blanco')
-            draw_text(screen, "Tu oferta:" + ("  (escribe la cifra o usa − / +)" if activo else ""),
-                      (cx, cy + 72), size='sm', color='azul')
-            _caja(screen, rects['monto'], _m(neg['monto']),
-                  'verde' if activo else 'blanco')
+            _paso(screen, R_CLUB, f"1. Oferta a {club.nombre}", activo, not lo_analiza)
+            linea(f"Precio de mercado {_m(precio)}  ·  Cláusula {_m(j.clausula)}"
+                  + (f"  ·  Pidieron {_m(neg['contra_club'])}" if neg.get('contra_club') else ""), (cx, cy + 52))
+            linea("Tu oferta" + ("  (escribe la cifra o usa − / +)" if activo else ""), (cx, cy + 82), 18, color=M.GRIS)
+            _caja(screen, rects['monto'], _m(neg['monto']), 'verde' if activo else 'blanco')
             if activo:
                 for k, t in (('monto_menos', '−'), ('monto_mas', '+')):
                     draw_button(screen, rects[k], t, rects[k].collidepoint(mouse_pos))
-                draw_button(screen, rects['ofertar'], "OFERTAR", rects['ofertar'].collidepoint(mouse_pos))
+                M.boton(screen, rects['ofertar'], "OFERTAR", rects['ofertar'].collidepoint(mouse_pos), principal=True)
                 draw_button(screen, rects['clausula'], f"PAGAR CLÁUSULA ({_m(j.clausula)})",
                             rects['clausula'].collidepoint(mouse_pos))
-            elif neg['etapa'] == 'hecho' and not neg.get('acuerdo_club', True):
-                draw_text(screen, "El club lo analiza: respuesta por correo", (cx + 400, R_CLUB.y + 124), size='sm', color='azul')
             else:
-                draw_text(screen, "Acuerdo cerrado con el club", (cx + 400, R_CLUB.y + 120), size='md', color='verde')
+                M.etiqueta(screen, "El club lo analiza: respuesta por correo" if lo_analiza
+                           else "Acuerdo cerrado con el club", (cx, cy + 184), 19)
 
         # Paso 2: jugador
-        draw_panel(screen, R_JUG)
         jx, jy = R_JUG.x + 20, R_JUG.y + 14
         activo = neg['etapa'] == 'jugador'
-        draw_text(screen, "2. CONTRATO CON EL JUGADOR", (jx, jy), size='md',
-                  color='dorado' if activo else ('verde' if neg['etapa'] == 'hecho' else 'azul'))
+        _paso(screen, R_JUG, "2. Contrato con el jugador", activo,
+              neg['etapa'] == 'hecho' and neg.get('acuerdo_jugador', True) and neg.get('acuerdo_club', True))
         if neg['etapa'] == 'club' or not neg.get('acuerdo_club', True):
-            draw_text(screen, "Primero cierra el acuerdo con el club.", (jx, jy + 44), size='md', color='blanco')
+            M.vacio(screen, (R_JUG.x, R_JUG.y + 40, R_JUG.width, R_JUG.height - 40), 'dormido',
+                    "El jugador espera en el pasillo.", "Primero cierra el acuerdo con el club.")
         elif modo == 'prestamo':
             # préstamo: sigue con su contrato; solo hay que convencer al jugador
-            draw_text(screen, f"Mismo contrato. Duración {'6 meses' if neg['meses'] == 6 else '1 año'}; "
-                              f"pagas el {neg['pct']}% del sueldo.", (jx, jy + 44), size='sm', color='blanco')
+            linea(f"Mismo contrato. Duración {'6 meses' if neg['meses'] == 6 else '1 año'}; "
+                  f"pagas el {neg['pct']}% del sueldo.", (jx, jy + 56))
             if activo:
-                draw_button(screen, rects['proponer'], "PROPONER PRÉSTAMO", rects['proponer'].collidepoint(mouse_pos))
+                M.boton(screen, rects['proponer'], "PROPONER PRÉSTAMO", rects['proponer'].collidepoint(mouse_pos),
+                        principal=True)
         else:
-            draw_text(screen, f"Salario anual (pide {_m(pedido_ref)})", (jx, jy + 36), size='sm', color='azul')
-            draw_text(screen, "Años", (jx + 420, jy + 36), size='sm', color='azul')
-            _caja(screen, rects['salario'], _m(neg['salario']),
-                  'verde' if neg['salario'] >= pedido_ref else 'blanco')
+            linea(f"Salario anual (pide {_m(pedido_ref)})", (jx, jy + 44), 18, color=M.GRIS, w=380)
+            linea("Años", (jx + 420, jy + 44), 18, color=M.GRIS, w=200)
+            _caja(screen, rects['salario'], _m(neg['salario']), 'verde' if neg['salario'] >= pedido_ref else 'blanco')
             _caja(screen, rects['anios'], str(neg['anios']))
             if activo:
                 for k, t in (('sal_menos', '−'), ('sal_mas', '+'), ('anios_menos', '−'), ('anios_mas', '+')):
                     draw_button(screen, rects[k], t, rects[k].collidepoint(mouse_pos))
                 draw_button(screen, rects['clau_ciclo'], f"CLÁUSULA ×{neg['clausula_mult']:g}  ({_m(F._valor(j) * neg['clausula_mult'])})",
                             rects['clau_ciclo'].collidepoint(mouse_pos))
-                draw_button(screen, rects['proponer'], "PROPONER CONTRATO", rects['proponer'].collidepoint(mouse_pos))
-                draw_text(screen, "Cláusula más alta = pide más salario.",
-                          (jx + 400, R_JUG.y + 152), size='sm', color='azul')
-                draw_text(screen, "Con 32+ años firma hasta 2 años.", (jx + 400, R_JUG.y + 176), size='sm', color='azul')
-                costo = neg['salario'] * neg['anios']
-                draw_text(screen, f"Costo total del contrato: {_m(costo)}", (jx + 400, R_JUG.y + 226), size='sm', color='blanco')
+                M.boton(screen, rects['proponer'], "PROPONER CONTRATO", rects['proponer'].collidepoint(mouse_pos),
+                        principal=True)
+                linea("Cláusula más alta = pide más salario.", (jx + 400, R_JUG.y + 152), 17, color=M.GRIS)
+                linea("Con 32+ años firma hasta 2 años.", (jx + 400, R_JUG.y + 176), 17, color=M.GRIS)
+                linea(f"Costo total del contrato: {_m(neg['salario'] * neg['anios'])}", (jx + 400, R_JUG.y + 240), 20,
+                      'negrita')
             elif not neg.get('acuerdo_jugador', True):     # v4.4.0
-                draw_text(screen, "El jugador lo analiza: respuesta por correo", (jx, R_JUG.y + 152), size='md', color='azul')
+                M.etiqueta(screen, "El jugador lo analiza: respuesta por correo", (jx, R_JUG.y + 160), 19)
 
         msg = neg.get('msg')
         if msg:
-            # v3.5.0: montos exactos alargan los mensajes → hasta 2 líneas que no pisan el botón VOLVER
-            fuente, lineas, linea = get_font('sm'), [], ""
-            for palabra in str(msg[0]).split():
-                prueba = (linea + " " + palabra).strip()
-                if fuente.size(prueba)[0] > rects['volver'].x - 448 and linea:
-                    lineas.append(linea)
-                    linea = palabra
-                else:
-                    linea = prueba
-            for k, texto in enumerate((lineas + [linea])[:2]):
-                draw_text(screen, texto, (432, 654 + k * 24), size='sm', color=msg[1])
-        draw_button(screen, rects['volver'], "VOLVER" if neg['etapa'] == 'hecho' else "CANCELAR",
-                    rects['volver'].collidepoint(mouse_pos))
+            # v3.5.0: montos exactos alargan los mensajes → hasta 2 líneas
+            r = pygame.Rect(428, 646, 828, 50)
+            malo = msg[1] == 'rojo'
+            pygame.draw.rect(screen, M.ROJO if malo else M.TINTA, r)
+            ls, px = M.lineas_que_caben(str(msg[0]), r.width - 28, 19, 'negrita', 2, 15)
+            for k, texto in enumerate(ls):
+                M.texto(screen, texto, (r.x + 14, r.centery + (k * 2 - len(ls) + 1) * 11), px, 'negrita', M.PAPEL, 'midleft')
         orden_foco = _orden_foco(neg['etapa'], modo)
         marcar(screen, rects[orden_foco[int(estado.get(f"foco_neg_{neg['etapa']}", 0) or 0) % len(orden_foco)]])
         return None

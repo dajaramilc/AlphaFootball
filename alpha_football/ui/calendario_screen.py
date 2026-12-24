@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 MESES_LARGO = ('ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE',
                'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE')
 DIAS_CABECERA = ('LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM')
-R_GRILLA = pygame.Rect(16, 110, 1248, 586)       # termina en y=696 (barra de atajos)
+R_GRILLA = pygame.Rect(24, 108, 1234, 588)       # termina en y=696 (barra de atajos)
 CABECERA_H = 28
 COLS, FILAS = 7, 6
 MS_PASO_SIM, MS_TRAS_PARTIDO = 500, 1000    # v0.4.14.1: ritmo de la simulación (ms por día y pausa tras un partido); v0.4.18.0: 0,5 s por día (antes 70 y 450)
@@ -46,8 +46,8 @@ MOTIVOS_FIN = {'llego': "Simulación terminada", 'temporada': "Terminó la tempo
 
 
 def _rects() -> dict:
-    return {'volver': pygame.Rect(1116, 12, 148, 40),
-            'prev': pygame.Rect(16, 62, 44, 36), 'next': pygame.Rect(68, 62, 44, 36)}
+    return {'volver': pygame.Rect(M.R_VOLVER),
+            'prev': pygame.Rect(24, 62, 44, 36), 'next': pygame.Rect(74, 62, 44, 36)}
 
 
 def rect_celda(i: int) -> pygame.Rect:
@@ -92,7 +92,7 @@ def _mover(estado: dict, paso: int) -> None:
 
 
 def _texto_evento(ev: dict) -> tuple:
-    """(línea 1, línea 2, color) de un partido dentro de su celda."""
+    """(línea 1, línea 2, color) de un partido dentro de su celda; el color es el resultado o el tipo."""
     l1 = f"{ev['etiqueta']} {'vs' if ev['local'] else 'en'} {ev['rival']}"
     if ev['jugado']:
         gf, gc = int(ev['gf'] or 0), int(ev['gc'] or 0)
@@ -173,23 +173,15 @@ def _paso_sim(estado: dict, sim: dict) -> Optional[str]:
 def _dibujar_dialogo(screen: pygame.Surface, estado: dict, sim: dict, mouse_pos) -> None:
     navegacion.modal()
     hasta = date.fromisoformat(sim['hasta'])
-    velo = pygame.Surface((SCREEN_W, SCREEN_H), pygame.SRCALPHA)
-    velo.fill((0, 0, 0, 170))
-    screen.blit(velo, (0, 0))
-    draw_panel(screen, R_DIALOGO)
-    pygame.draw.rect(screen, COLORS['dorado'], R_DIALOGO, width=2)
-    x, y = R_DIALOGO.x + 28, R_DIALOGO.y + 22
-    draw_text(screen, f"¿SIMULAR HASTA EL {CAL.texto_fecha(hasta).upper()}?", (x, y), size='md', color='dorado')
+    M.ventana(screen, R_DIALOGO, f"¿Simular hasta el {CAL.texto_fecha(hasta)}?")
+    x, y = R_DIALOGO.x + 28, R_DIALOGO.y + 70
     n = SIM.partidos_hasta(estado, hasta)
-    if n:
-        draw_text(screen, f"El segundo entrenador arma el once y dirige {n} partido{'s' if n != 1 else ''}.",
-                  (x, y + 44), size='sm', color='blanco')
-    else:
-        draw_text(screen, "No juegas antes de ese día: solo pasan los días.", (x, y + 44), size='sm', color='blanco')
-    draw_text(screen, "Las ofertas quedan en tu bandeja. Una tecla detiene la simulación.", (x, y + 70), size='sm',
-              color='azul')
+    M.texto(screen, f"El segundo entrenador arma el once y dirige {n} partido{'s' if n != 1 else ''}." if n
+            else "No juegas antes de ese día: solo pasan los días.", (x, y), 20, 'negrita', ancho=R_DIALOGO.width - 56)
+    M.texto(screen, "Las ofertas quedan en tu bandeja. Una tecla detiene la simulación.", (x, y + 32), 18, 'texto',
+            M.GRIS, ancho=R_DIALOGO.width - 56)
     r = rects_dialogo()
-    draw_button(screen, r['si'], "SIMULAR (Enter)", r['si'].collidepoint(mouse_pos))
+    M.boton(screen, r['si'], "SIMULAR (Enter)", r['si'].collidepoint(mouse_pos), principal=True)
     draw_button(screen, r['no'], "CANCELAR (Esc)", r['no'].collidepoint(mouse_pos))
 
 
@@ -256,55 +248,69 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
 
         a, m = estado['cal_mes']
         draw_gradient_bg(screen)
-        draw_text(screen, "CALENDARIO", (16, 14), size='lg', color='dorado')
-        draw_button(screen, r['prev'], "<", r['prev'].collidepoint(mouse_pos))
-        draw_button(screen, r['next'], ">", r['next'].collidepoint(mouse_pos))
-        draw_button(screen, r['volver'], "VOLVER", r['volver'].collidepoint(mouse_pos))
-        draw_text(screen, f"{MESES_LARGO[m - 1]} {a}", (128, 68), size='md', color='blanco')
-        draw_text(screen, f"Hoy: {CAL.texto_fecha(hoy)} · Próximo: {CAL.texto_proximo(estado) or '-'}",
-                  (520, 70), size='sm', color='azul')
+        M.cabecera(screen, "Calendario", mouse_pos,
+                   f"Hoy: {CAL.texto_fecha(hoy)}  ·  Próximo: {CAL.texto_proximo(estado) or '-'}",
+                   estado.get('mi_equipo'), r['volver'])
+        draw_button(screen, r['prev'], "◀", r['prev'].collidepoint(mouse_pos))
+        draw_button(screen, r['next'], "▶", r['next'].collidepoint(mouse_pos))
+        d_mes = M.texto(screen, f"{MESES_LARGO[m - 1]} {a}", (132, 81), 36, 'titulo', ancla='midleft')
         aviso = estado.get('cal_msg')                      # v0.4.14.1: cómo va (o cómo terminó) la simulación
+        texto_av = None
         if sim and sim.get('fase') == 'corriendo':
             ultimo = f" · {sim['ultimo']}" if sim.get('ultimo') else ""
-            draw_text(screen, f"SIMULANDO hasta el {CAL.texto_fecha(destino_sim, False)}{ultimo} · una tecla detiene",
-                      (300, 22), size='sm', color='dorado')
+            texto_av = f"Simulando hasta el {CAL.texto_fecha(destino_sim, False)}{ultimo} · una tecla detiene"
         elif aviso and pygame.time.get_ticks() < aviso[1]:
-            draw_text(screen, str(aviso[0])[:80], (300, 22), size='sm', color='verde')
+            texto_av = str(aviso[0])
+        if texto_av:
+            M.etiqueta(screen, texto_av, (1256, 81), 17, M.TINTA, 'midright', 1256 - d_mes.right - 30)
+        else:
+            M.texto(screen, "Clic en un día futuro para simular hasta ahí.", (1256, 81), 18, 'texto', M.GRIS, 'midright')
 
         por_dia = eventos_por_dia(estado)
         dias_cierre = set(CAL.cierres(CAL.continente(estado), CAL.anio(estado)))
         ancho = R_GRILLA.width // COLS
-        for c, nombre in enumerate(DIAS_CABECERA):
-            draw_text(screen, nombre, (R_GRILLA.x + c * ancho + 8, R_GRILLA.y + 4), size='sm', color='azul', shadow=False)
+        M.encabezados(screen, (R_GRILLA.x, R_GRILLA.y, ancho * COLS - 4, CABECERA_H - 2),
+                      [(nombre, R_GRILLA.x + c * ancho + 8, 'midleft') for c, nombre in enumerate(DIAS_CABECERA)])
         for i, d in enumerate(celdas_mes(a, m)):
             rc = rect_celda(i)
             navegacion.registrar(rc, principal=d == hoy)
             del_mes = d.month == m
-            pygame.draw.rect(screen, COLORS['caja'], rc)
-            pygame.draw.rect(screen, COLORS['azul' if del_mes else 'pista'], rc, width=1)
-            if d == hoy:
-                pygame.draw.rect(screen, COLORS['dorado'], rc, width=4)
-            elif d == destino_sim:                         # v0.4.14.1: hasta dónde se simula
-                pygame.draw.rect(screen, COLORS['rojo'], rc, width=3)
-            draw_text(screen, str(d.day), (rc.x + 6, rc.y + 4), size='sm',
-                      color='blanco' if del_mes else 'azul', shadow=False)
+            encima = rc.collidepoint(mouse_pos) and SIM.puede_simular_hasta(estado, d)
+            pygame.draw.rect(screen, M.TONO if encima or not del_mes else M.PAPEL, rc)
+            pygame.draw.rect(screen, M.TINTA if del_mes else M.PISTA, rc, width=1)
+            M.texto(screen, d.day, (rc.x + 7, rc.y + 15), 22, 'titulo', M.TINTA if del_mes else M.APAGADO, 'midleft')
+            y = rc.y + 26
             try:   # v0.4.13.0: franja de tinta en los días con el mercado abierto; fin de temporada
                 from alpha_football import temporada as _T
                 if _T.ventana_en(estado, d):
-                    pygame.draw.rect(screen, COLORS['verde'], pygame.Rect(rc.x, rc.y, rc.width, 4))
+                    pygame.draw.rect(screen, M.TINTA, pygame.Rect(rc.x, rc.y, rc.width, 5))
                 if d == _T.fin(estado):
-                    draw_text(screen, "FIN TEMPORADA", (rc.x + 6, rc.y + 26), size='sm', color='azul', shadow=False)
+                    M.texto(screen, "FIN TEMPORADA", (rc.right - 6, rc.y + 15), 14, 'negrita', M.GRIS, 'midright')
             except Exception as e_vent:
                 logger.error(f"Error al marcar las ventanas en el calendario: {e_vent}")
-            y = rc.y + 26
             if d in dias_cierre:
-                draw_text(screen, "CIERRE MERCADO", (rc.x + 6, y), size='sm', color='rojo', shadow=False)
-                y += 20
+                M.texto(screen, "CIERRE MERCADO", (rc.x + 6, y), 14, 'negrita', M.ROJO, ancho=rc.width - 10)
+                y += 18
             for ev in por_dia.get(d, [])[:1 if d in dias_cierre else 2]:
                 l1, l2, col = _texto_evento(ev)
-                draw_text(screen, M.recortar(l1, get_font('sm'), rc.width - 10), (rc.x + 6, y), size='sm', color=col, shadow=False)
-                draw_text(screen, l2, (rc.x + 6, y + 20), size='sm', color='blanco', shadow=False)
-                y += 40
+                bloque = pygame.Rect(rc.x + 3, y, rc.width - 6, 32)
+                if ev['jugado']:        # victoria en tinta, derrota en rojo, empate en gris
+                    fondo = {'verde': M.TINTA, 'rojo': M.ROJO}.get(col, M.GRIS)
+                    pygame.draw.rect(screen, fondo, bloque)
+                    tinta = M.PAPEL
+                    M.texto(screen, l2, (bloque.right - 5, bloque.centery), 24, 'titulo', tinta, 'midright')
+                    M.texto(screen, l1, (bloque.x + 4, bloque.centery), 15, 'negrita', tinta, 'midleft', bloque.width - 48, 14)
+                else:
+                    pygame.draw.rect(screen, M.TONO, bloque)
+                    if ev['tipo'] == 'copa':
+                        pygame.draw.rect(screen, M.TINTA, bloque, 2)
+                    M.texto(screen, l1, (bloque.x + 4, bloque.y + 9), 15, 'negrita', M.TINTA, 'midleft', bloque.width - 8, 14)
+                    M.texto(screen, l2, (bloque.x + 4, bloque.y + 24), 14, 'texto', M.GRIS, 'midleft', bloque.width - 8, 14)
+                y += 33
+            if d == hoy:
+                pygame.draw.rect(screen, M.TINTA, rc, width=5)
+            elif d == destino_sim:                         # v0.4.14.1: hasta dónde se simula
+                pygame.draw.rect(screen, M.ROJO, rc, width=4)
         if sim and sim.get('fase') == 'confirmar':
             _dibujar_dialogo(screen, estado, sim, mouse_pos)
         return None

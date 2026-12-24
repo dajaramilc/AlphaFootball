@@ -11,7 +11,7 @@ Agrega sobre todos los jugadores de la liga del usuario.
 """
 from __future__ import annotations
 
-from alpha_football.ui import navegacion
+from alpha_football.ui import manga as M, navegacion
 import logging
 from typing import Optional
 import pygame
@@ -42,15 +42,16 @@ TABS = [
 
 
 # v3.9.0: rects expuestos (ayuda H)
-R_ALCANCE_LIGA = pygame.Rect(760, 20, 230, 40)
-R_ALCANCE_MI = pygame.Rect(1000, 20, 230, 40)
-R_TABLA = pygame.Rect(40, 140, 1200, 510)
-R_VOLVER = pygame.Rect(40, 656, 200, 40)
+R_ALCANCE_LIGA = pygame.Rect(804, 64, 220, 38)
+R_ALCANCE_MI = pygame.Rect(1036, 64, 220, 38)
+R_TABLA = pygame.Rect(24, 114, 1232, 582)
+R_VOLVER = pygame.Rect(M.R_VOLVER)
+FILA_STATS = 41
 
 
 def rect_tab(i: int) -> pygame.Rect:
     """v3.9.0: pestaña i (GOLEADORES, ASISTENCIAS, VALLAS, NOTAS)."""
-    return pygame.Rect(40 + i * 260, 80, 250, 38)
+    return pygame.Rect(24 + i * 188, 64, 180, 38)
 
 
 def _jugadores_con_club(estado: dict) -> list:
@@ -86,47 +87,29 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 key_events.append(event)
 
         draw_gradient_bg(screen)
-        draw_text(screen, "ESTADÍSTICAS DE LA TEMPORADA", (40, 26), size='lg', color='dorado')   # v3.9.0: en xl pisaba TODA LA LIGA
+        M.cabecera(screen, "Estadísticas", mouse_pos, f"Temporada {estado.get('temporada', 1)}",
+                   estado.get('mi_equipo'), R_VOLVER)
 
         # Alcance: TODA LA LIGA (por defecto) / MI EQUIPO
-        sc_liga, sc_mi = R_ALCANCE_LIGA, R_ALCANCE_MI
         # v2.3.3: visualizacion del foco por teclado en scope
         _stats_kbd = int(estado.get('stats_kbd_focus', 0))
-        scope_focus_liga = (_stats_kbd == -1)
-        scope_focus_mi = (_stats_kbd == -2)
-        for r, clave, txt, is_focus in (
-            (sc_liga, 'liga', 'TODA LA LIGA', scope_focus_liga),
-            (sc_mi, 'mi_equipo', 'MI EQUIPO', scope_focus_mi),
-        ):
-            act = (estado['stats_scope'] == clave)
-            try:
-                pygame.draw.rect(screen, COLORS['dorado'] if act else COLORS['caja'], r)
-                pygame.draw.rect(screen, COLORS['dorado'] if (act or is_focus) else COLORS['azul'],
-                                 r, width=3 if is_focus else 1)
-            except Exception:
-                pass
-            s = get_font('sm').render(txt, True, COLORS['caja'] if act else COLORS['blanco'])
-            screen.blit(s, s.get_rect(center=r.center))
+        for r, clave, txt, foco_k in ((R_ALCANCE_LIGA, 'liga', 'TODA LA LIGA', -1),
+                                      (R_ALCANCE_MI, 'mi_equipo', 'MI EQUIPO', -2)):
             if click_pos and r.collidepoint(click_pos):
                 estado['stats_scope'] = clave
+            M.boton(screen, r, txt, r.collidepoint(mouse_pos), marcado=estado['stats_scope'] == clave, registrar=False)
+            if _stats_kbd == foco_k:
+                pygame.draw.rect(screen, M.ROJO, r.inflate(6, 6), 3)
 
         # Pestañas
         tab_rects = {}
-        tx = 40
         for idx_t, (clave, etiqueta, _attr, _h, _m) in enumerate(TABS):
             r = rect_tab(idx_t)
             tab_rects[clave] = r
-            activo = (estado['stats_tab'] == clave)
-            is_kbd = (_stats_kbd == idx_t)
-            try:
-                pygame.draw.rect(screen, COLORS['dorado'] if activo else COLORS['caja'], r)
-                pygame.draw.rect(screen, COLORS['dorado'] if (activo or is_kbd) else COLORS['azul'],
-                                 r, width=3 if is_kbd else 1)
-            except Exception:
-                pass
-            s = get_font('sm').render(etiqueta, True, COLORS['caja'] if activo else COLORS['blanco'])
-            screen.blit(s, s.get_rect(center=r.center))
-            tx += 260
+            M.boton(screen, r, etiqueta, r.collidepoint(mouse_pos), marcado=estado['stats_tab'] == clave, px=19,
+                    registrar=False)
+            if _stats_kbd == idx_t:
+                pygame.draw.rect(screen, M.ROJO, r.inflate(6, 6), 3)
 
         # Configuración de la pestaña activa
         cfg = next((t for t in TABS if t[0] == estado['stats_tab']), TABS[0])
@@ -149,38 +132,34 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
 
         # Tabla
         panel = R_TABLA
-        draw_panel(screen, panel)
-        draw_text(screen, "#", (panel.x + 20, panel.y + 15), size='sm', color='dorado')
-        draw_text(screen, "Jugador", (panel.x + 70, panel.y + 15), size='sm', color='dorado')
-        draw_text(screen, "Club", (panel.x + 520, panel.y + 15), size='sm', color='dorado')
-        draw_text(screen, "Pos", (panel.x + 760, panel.y + 15), size='sm', color='dorado')
-        draw_text(screen, "PJ", (panel.x + 860, panel.y + 15), size='sm', color='dorado')
-        draw_text(screen, header_metric, (panel.x + 1050, panel.y + 15), size='sm', color='dorado')
-        pygame.draw.line(screen, COLORS['azul'], (panel.x + 20, panel.y + 40), (panel.right - 20, panel.y + 40), 1)
-
-        y = panel.y + 52
+        M.vineta(screen, panel)
+        M.encabezados(screen, (panel.x, panel.y, panel.width, 40),
+                      [("#", panel.x + 46, 'midright'), ("Jugador", panel.x + 70, 'midleft'),
+                       ("Club", panel.x + 560, 'midleft'), ("Pos", panel.x + 800, 'midleft'),
+                       ("PJ", panel.x + 940, 'midright'), (header_metric, panel.right - 30, 'midright')])
         if not jugadores:
-            draw_text(screen, "Aún no hay datos. ¡Juega partidos para llenar las tablas!",
-                      (panel.x + 30, y + 10), size='md', color='blanco')
+            M.vacio(screen, panel, 'balon', "Aquí no ha marcado ni el viento.", "Juega partidos para llenar las tablas.")
+        mio = getattr(estado.get('mi_equipo'), 'jugadores', []) or []
         for i, (j, club) in enumerate(jugadores[:13], 1):
             val = _val(j, attr)
             val_txt = f"{val:.2f}" if attr == 'promedio_nota' else str(int(val))
-            col = 'dorado' if i == 1 else 'blanco'
-            draw_text(screen, str(i), (panel.x + 20, y), size='sm', color=col)
-            draw_text(screen, j.nombre_completo[:32], (panel.x + 70, y), size='sm', color=col)
-            draw_text(screen, str(club)[:20], (panel.x + 520, y), size='sm', color='azul')
-            draw_text(screen, j.posicion, (panel.x + 760, y), size='sm', color='blanco')
-            draw_text(screen, str(getattr(j, 'partidos_jugados', 0)), (panel.x + 860, y), size='sm', color='blanco')
-            draw_text(screen, val_txt, (panel.x + 1050, y), size='sm', color='verde')
-            y += 35
+            fila = pygame.Rect(panel.x + 3, panel.y + 40 + (i - 1) * FILA_STATS, panel.width - 6, FILA_STATS)
+            propio = j in mio
+            color, sec = M.franja(screen, fila, i - 1, i == 1)
+            if propio and i > 1:                      # los tuyos, marcados en tinta
+                pygame.draw.rect(screen, M.TINTA, (fila.x, fila.y, 8, fila.height))
+            yc = fila.centery
+            M.texto(screen, i, (panel.x + 46, yc), 26, 'titulo', color, 'midright')
+            M.texto(screen, j.nombre_completo, (panel.x + 70, yc), 22, 'negrita', color, 'midleft', 470)
+            M.texto(screen, club, (panel.x + 560, yc), 19, 'negrita' if propio else 'texto', color, 'midleft', 220)
+            M.texto(screen, j.posicion, (panel.x + 800, yc), 19, 'texto', color, 'midleft')
+            M.texto(screen, getattr(j, 'partidos_jugados', 0), (panel.x + 940, yc), 19, 'texto', color, 'midright')
+            M.texto(screen, val_txt, (panel.right - 30, yc), 32, 'titulo', color, 'midright')
 
-        btn_volver = R_VOLVER   # v3.6.0: sobre la barra de atajos
+        btn_volver = R_VOLVER
         # v2.3.3: foco en volver = -3
-        _kbd_volver = (_stats_kbd == -3)
-        draw_button(screen, btn_volver, "VOLVER", btn_volver.collidepoint(mouse_pos) or _kbd_volver)
-        if _kbd_volver and not btn_volver.collidepoint(mouse_pos):
-            pygame.draw.rect(screen, COLORS.get('dorado', (255, 215, 0)), btn_volver, width=3)
-            draw_text(screen, "▶", (btn_volver.x - 22, btn_volver.y + 14), size='lg', color='dorado')
+        if _stats_kbd == -3:
+            pygame.draw.rect(screen, M.ROJO, btn_volver.inflate(6, 6), 3)
 
         # v2.3.3: navegacion por teclado. Focos:
         #   0..len(TABS)-1 -> pestanas

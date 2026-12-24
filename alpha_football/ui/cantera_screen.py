@@ -6,7 +6,7 @@ SUBIR lo pasa al primer equipo con contrato y LIBERAR (con confirmación) lo sac
 """
 from __future__ import annotations
 
-from alpha_football.ui import navegacion
+from alpha_football.ui import manga as M, navegacion
 import logging
 from typing import Optional
 import pygame
@@ -29,19 +29,19 @@ from alpha_football import cantera as K
 
 logger = logging.getLogger(__name__)
 
-R_LISTA = pygame.Rect(16, 110, 760, 586)       # termina en y=696 (barra de atajos)
-R_FICHA = pygame.Rect(792, 110, 472, 470)
-FILA_Y0, FILA_H = 148, 30
-COLUMNAS = [("POS", 32), ("JUGADOR", 100), ("EDAD", 470), ("MED", 550), ("POT", 620), ("", 690)]
+R_LISTA = pygame.Rect(24, 108, 748, 588)       # termina en y=696 (barra de atajos)
+R_FICHA = pygame.Rect(784, 64, 472, 520)
+FILA_Y0, FILA_H = 142, 30
+COLUMNAS = [("POS", 40), ("JUGADOR", 110), ("EDAD", 520), ("MED", 590), ("POT", 660), ("", 690)]
 
 
 def _rects() -> dict:
-    return {'volver': pygame.Rect(1116, 12, 148, 40),
-            'subir': pygame.Rect(792, 596, 228, 48), 'liberar': pygame.Rect(1036, 596, 228, 48)}
+    return {'volver': pygame.Rect(M.R_VOLVER),
+            'subir': pygame.Rect(784, 596, 228, 48), 'liberar': pygame.Rect(1028, 596, 228, 48)}
 
 
 def _rect_fila(i: int) -> pygame.Rect:
-    return pygame.Rect(24, FILA_Y0 + i * FILA_H - 2, R_LISTA.width - 16, FILA_H - 2)
+    return pygame.Rect(R_LISTA.x + 3, FILA_Y0 + i * FILA_H, R_LISTA.width - 6, FILA_H)
 
 
 def ordenar(jugadores: list) -> list:
@@ -112,40 +112,47 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         estado['cantera_sel'], estado['cantera_confirma'] = sel, confirma
 
         draw_gradient_bg(screen)
-        draw_text(screen, "CANTERA", (16, 12), size='lg', color='dorado')
-        draw_text(screen, f"{len(jugadores)} canteranos  ·  Próximo informe: {K.proximo_informe(estado)}",
-                  (16, 58), size='sm', color='azul')
-        if estado.get('cantera_msg'):
-            draw_text(screen, str(estado['cantera_msg']), (16, 82), size='sm',
-                      color='rojo' if confirma is not None else 'verde')
-        draw_button(screen, rects['volver'], "VOLVER", rects['volver'].collidepoint(mouse_pos))
+        M.cabecera(screen, "Cantera", mouse_pos,
+                   f"{len(jugadores)} canteranos  ·  Próximo informe: {K.proximo_informe(estado)}",
+                   estado.get('mi_equipo'), rects['volver'])
+        M.texto(screen, estado.get('cantera_msg') or "Los chicos del club. SUBIR los manda al primer equipo con contrato.",
+                (24, 84), 19, 'negrita' if estado.get('cantera_msg') else 'texto',
+                M.ROJO if confirma is not None else M.TINTA if estado.get('cantera_msg') else M.GRIS, 'midleft',
+                R_LISTA.width, 14)
 
-        draw_panel(screen, R_LISTA)
-        for titulo, x in COLUMNAS:
-            draw_text(screen, titulo, (x, R_LISTA.y + 10), size='sm', color='dorado')
+        M.vineta(screen, R_LISTA)
+        M.encabezados(screen, (R_LISTA.x, R_LISTA.y, R_LISTA.width, FILA_Y0 - R_LISTA.y),
+                      [("POS", 40, 'midleft'), ("JUGADOR", 110, 'midleft'), ("EDAD", 540, 'midright'),
+                       ("MED", 610, 'midright'), ("POT", 680, 'midright')])
         if not jugadores:
-            draw_text(screen, "No hay canteranos. Llegarán en el próximo informe.", (32, FILA_Y0), size='md', color='blanco')
+            M.vacio(screen, R_LISTA, 'balon', "La cantera está seca. Ni un pibe con pelota.",
+                    "Llegarán con el próximo informe.")
         for i, j in enumerate(jugadores):
             fila = _rect_fila(i)
             navegacion.fila(fila, 'cantera', i, sel, len(jugadores))
-            if i == sel:
-                pygame.draw.rect(screen, COLORS['sel'], fila)
-            color = 'dorado' if getattr(j, 'joya', False) else 'blanco'
-            valores = [j.posicion, j.nombre_completo[:34], str(j.edad), str(j.overall),
-                       str(getattr(j, 'potencial', 0) or '?'), "JOYA" if getattr(j, 'joya', False) else ""]
-            for (_t, x), v in zip(COLUMNAS, valores):
-                draw_text(screen, v, (x, fila.y + 4), size='sm', color=color, shadow=False)
+            color, _sec = M.franja(screen, fila, i, i == sel, fila.collidepoint(mouse_pos))
+            joya = getattr(j, 'joya', False)
+            yc, peso = fila.centery, 'negrita' if joya else 'texto'
+            M.texto(screen, j.posicion, (40, yc), 18, peso, color, 'midleft')
+            M.texto(screen, j.nombre_completo, (110, yc), 19, peso, color, 'midleft', 360)
+            M.texto(screen, j.edad, (540, yc), 19, peso, color, 'midright')
+            M.texto(screen, j.overall, (610, yc), 20, 'negrita', color, 'midright')
+            M.texto(screen, getattr(j, 'potencial', 0) or '?', (680, yc), 20, 'negrita', color, 'midright')
+            if joya:
+                M.etiqueta(screen, "JOYA", (R_LISTA.right - 14, yc), 14, M.ROJO, 'midright')
 
         if jugadores:
             from alpha_football.ui.ficha_jugador import dibujar_ficha
-            dibujar_ficha(screen, R_FICHA, jugadores[sel], "Cantera")
-            draw_button(screen, rects['subir'], "SUBIR (S)", rects['subir'].collidepoint(mouse_pos))
-            draw_button(screen, rects['liberar'], "CONFIRMAR" if confirma is not None else "LIBERAR (L)",
-                        rects['liberar'].collidepoint(mouse_pos) or confirma is not None)
+            dibujar_ficha(screen, R_FICHA, jugadores[sel], "Cantera", None, estado.get('mi_equipo'))
+            M.boton(screen, rects['subir'], "SUBIR (S)", rects['subir'].collidepoint(mouse_pos),
+                    principal=confirma is None)
+            M.boton(screen, rects['liberar'], "CONFIRMAR" if confirma is not None else "LIBERAR (L)",
+                    rects['liberar'].collidepoint(mouse_pos), principal=confirma is not None)
             if confirma is not None:
                 navegacion.registrar(rects['liberar'], forzar=True, principal=True)
         else:
-            draw_panel(screen, R_FICHA)
+            M.vineta(screen, R_FICHA)
+            M.vacio(screen, R_FICHA, 'dormido', "Sin ficha que mirar.")
         return None
     except Exception as e:
         logger.error(f"Error en cantera_screen: {e}", exc_info=True)

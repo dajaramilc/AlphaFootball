@@ -7,7 +7,7 @@ Teclado: ↑ ↓ elegir · Enter negociar · Supr quitar · clic en la caja para
 """
 from __future__ import annotations
 
-from alpha_football.ui import navegacion
+from alpha_football.ui import manga as M, navegacion
 import logging
 from typing import Optional
 
@@ -16,18 +16,17 @@ import pygame
 from alpha_football import negociacion as N
 from alpha_football.ui import buscador_screen as B
 from alpha_football.ui.buscador_screen import (
-    COLORS, SCREEN_W, get_font, draw_gradient_bg, draw_panel, draw_button, draw_text,
+    SCREEN_W, draw_gradient_bg, draw_button,
     R_LISTA, R_FICHA, FILA_H, dibujar_estrella, dibujar_boton_favorito,
 )
 
 logger = logging.getLogger(__name__)
 
-R_VOLVER = pygame.Rect(1116, 12, 148, 40)
-R_NOMBRE = pygame.Rect(16, 64, 400, 36)
-FILA_Y0 = 228
-FILAS_VISIBLES = (R_LISTA.bottom - 6 - FILA_Y0) // FILA_H
-COLUMNAS = [("JUGADOR", 50), ("POS", 250), ("EDAD", 300), ("MED", 358), ("POT", 406),
-            ("CLUB", 452), ("LIGA", 636), ("PRECIO", 712)]
+R_VOLVER = pygame.Rect(M.R_VOLVER)
+R_NOMBRE = pygame.Rect(24, 64, 400, 36)
+FILA_Y0 = B.FILA_Y0
+FILAS_VISIBLES = B.FILAS_VISIBLES
+COLUMNAS = B.COLUMNAS
 
 
 def _rect_fila(i: int) -> pygame.Rect:
@@ -167,23 +166,16 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
 
         # --- Dibujo ---
         draw_gradient_bg(screen)
-        draw_text(screen, "FAVORITOS · JUGADORES QUE SIGUES", (16, 10), size='md', color='dorado')
-        draw_text(screen, f"{mi.nombre}  ·  Presupuesto {B._dinero(mi.balance)}  ·  {len(N._favs(estado))} favoritos",
-                  (16, 38), size='sm', color='verde')
-        draw_button(screen, R_VOLVER, "VOLVER", R_VOLVER.collidepoint(mouse_pos))
+        M.cabecera(screen, "Favoritos", mouse_pos,
+                   f"Presupuesto {B._dinero(mi.balance)}  ·  {len(N._favs(estado))} en la mira", mi, R_VOLVER)
         navegacion.registrar(R_NOMBRE, campo='texto', ok_enter=True)
-        pygame.draw.rect(screen, COLORS['caja'], R_NOMBRE)
-        pygame.draw.rect(screen, COLORS['dorado'] if f['texto_activo'] else COLORS['azul'], R_NOMBRE, width=2)
-        cursor = "|" if f['texto_activo'] and (pygame.time.get_ticks() // 500) % 2 == 0 else ""
-        texto = f['nombre'] + cursor if (f['nombre'] or f['texto_activo']) else "Buscar entre tus favoritos..."
-        draw_text(screen, texto, (R_NOMBRE.x + 10, R_NOMBRE.y + 8), size='sm',
-                  color='blanco' if f['nombre'] else 'azul', shadow=False)
-        draw_text(screen, "Marca jugadores con AGREGAR A FAVORITOS en NEGOCIAR.  Enter negocia · Supr quita · Esc vuelve",
-                  (16, 158), size='sm', color='azul')
+        M.campo(screen, R_NOMBRE, f['nombre'], f['texto_activo'], "Buscar entre tus favoritos...", registrar=False)
+        M.texto(screen, "Enter negocia, Supr quita. Se agregan desde el buscador y la ficha del jugador.",
+                (24, 150), 18, 'texto', M.GRIS, 'midleft')
 
-        draw_panel(screen, R_LISTA)
-        for titulo, x in COLUMNAS:
-            draw_text(screen, titulo, (x, R_LISTA.y + 8), size='sm', color='dorado')
+        M.vineta(screen, B.R_LISTA)
+        M.encabezados(screen, (B.R_LISTA.x, B.R_LISTA.y, B.R_LISTA.width, FILA_Y0 - B.R_LISTA.y),
+                      [c[:3] for c in COLUMNAS])
         for i in range(FILAS_VISIBLES):
             k = f['scroll'] + i
             if k >= len(res):
@@ -191,25 +183,28 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             j, club, etiqueta = res[k]
             fila = _rect_fila(i)
             navegacion.fila(fila, 'favoritos', k, f['sel'], len(res), enter=True)
-            if k == f['sel']:
-                pygame.draw.rect(screen, COLORS['sel'], fila)
-                pygame.draw.rect(screen, COLORS['dorado'], fila, width=1)
-            dibujar_estrella(screen, (fila.x + 12, fila.centery), 7, COLORS['dorado'])
-            valores = [f"{j.nombre[:1]}. {j.apellido}"[:22], j.posicion, str(j.edad), str(j.overall),
-                       str(getattr(j, 'potencial', 0) or '?'), getattr(club, 'nombre', 'Libre')[:20],
+            color, _sec = M.franja(screen, fila, i, k == f['sel'], fila.collidepoint(mouse_pos))
+            dibujar_estrella(screen, (fila.x + 16, fila.centery), 7, color)
+            valores = [f"{j.nombre[:1]}. {j.apellido}", j.posicion, str(j.edad), str(j.overall),
+                       str(getattr(j, 'potencial', 0) or '?'), getattr(club, 'nombre', 'Libre'),
                        etiqueta, B._dinero(N.precio_fichaje(j))]
-            for (_t, x), v in zip(COLUMNAS, valores):
-                draw_text(screen, v, (x, fila.y + 2), size='sm', color='blanco', shadow=False)
+            for n, ((t, x, ancla), w, v) in enumerate(zip(COLUMNAS, B.ANCHOS, valores)):
+                M.texto(screen, v, (x + (14 if n == 0 else 0), fila.centery), 17,
+                        'negrita' if t in ('JUGADOR', 'MED', 'PRECIO') else 'texto', color, ancla, w - (14 if n == 0 else 0))
+        M.deslizador(screen, (B.R_LISTA.right - 8, FILA_Y0, 5, FILAS_VISIBLES * FILA_H), f['scroll'], FILAS_VISIBLES, len(res))
         if not res:
-            vacio = ("Ningún favorito coincide con la búsqueda." if f['nombre'].strip()
-                     else "Todavía no tienes favoritos.")
-            draw_text(screen, vacio, (R_LISTA.x + 20, FILA_Y0), size='md', color='blanco')
+            if f['nombre'].strip():
+                M.vacio(screen, B.R_LISTA, 'lupa', "Ese nombre no está en tu lista negra ni en la rosa.",
+                        "Borra la búsqueda para ver todos.")
+            else:
+                M.vacio(screen, B.R_LISTA, 'balon', "Todavía no le echas el ojo a nadie.",
+                        "Ve al buscador y pulsa AGREGAR A FAVORITOS.")
 
         item = res[f['sel']] if res else None
         B._dibujar_ficha(screen, estado, item, mouse_pos)
         if item is not None:
             r = rects['fichar']
-            draw_button(screen, r, "FICHAR", r.collidepoint(mouse_pos))   # PRÉSTAMO lo dibuja B._dibujar_ficha
+            M.boton(screen, r, "FICHAR", r.collidepoint(mouse_pos), principal=True)   # PRÉSTAMO lo dibuja B._dibujar_ficha
             dibujar_boton_favorito(screen, rects['favorito'], True, mouse_pos)
 
         if estado.get('ficha_mercado'):
@@ -217,10 +212,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
 
         msg = estado.get('fav_msg')
         if msg and pygame.time.get_ticks() < msg[1]:
-            s = get_font('md').render(msg[0], True, COLORS['bg'])
-            caja = s.get_rect(center=(SCREEN_W // 2, 40)).inflate(40, 16)
-            pygame.draw.rect(screen, COLORS.get(msg[2], COLORS['verde']), caja)
-            screen.blit(s, s.get_rect(center=caja.center))
+            M.aviso(screen, msg[0], (SCREEN_W // 2, 668), msg[2] == 'rojo')
         return None
     except Exception as e:
         logger.error(f"Error en favoritos_screen: {e}", exc_info=True)

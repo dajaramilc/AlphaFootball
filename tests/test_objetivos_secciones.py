@@ -168,12 +168,12 @@ def test_pantalla_objetivos_por_secciones():
     from alpha_football.ui import objetivos_screen as O
     from alpha_football.ui import ayuda
     e = estado_carrera(); D.definir_objetivo(e)
-    textos, orig = [], O.draw_text
-    O.draw_text = lambda s, t, *a, **k: textos.append(str(t))
+    textos, orig = [], O.M.texto
+    O.M.texto = lambda s, t, pos, *a, **k: (textos.append(str(t).upper()), orig(s, t, pos, *a, **k))[1]
     try:
         pygame.event.clear(); assert O.render(screen, e) is None
     finally:
-        O.draw_text = orig
+        O.M.texto = orig
     for s in ("LOCAL", "INTERNACIONAL", "FINANZAS", "MARCA", "JUVENILES", "CALIFICACIÓN DE DT"):
         assert any(s in t for t in textos), s
     assert not any("HISTORIAL" in t for t in textos) and not any("OFERTA" in t for t in textos)
