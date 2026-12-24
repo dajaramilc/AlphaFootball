@@ -28,6 +28,7 @@ CLASICOS = [
     ('vélez sarsfall', 'ferro carril'),
     ('montaña rusa', 'narconal'), ('matecaña', 'once faldas'), ('leopardos', 'cúcuta motilón'),
     ('huila opita', 'llorima'), ('patriotas sin patria', 'chicó'),
+    ('ceará sin cera', 'fortaleza de naipes'), ('torito de mataderos', 'deportivo morrón'),
     # v3.7.0 Uruguay/Ecuador: ligas de 12 (Liga AUF, LigaPro y sus 2ª).
     ('penarol roto', 'nacionall'), ('defensor esporting', 'danubio seco'),
     ('wanderers perdidos', 'river platita'), ('liverpul uruguayo', 'cerro bajo'),
