@@ -488,20 +488,20 @@ def _ayuda_prepartido(estado: dict) -> list:
         pen = res.get('penales') if isinstance(res, dict) else None
         r = P.rects_resultado(bool(pen and pen.get('secuencia')))
         its = [(r['marcador'], "Marcador", "Resultado final del partido simulado."),
-               (r['goles'], "Goles", "Minuto, autor y equipo de cada gol.")]
+               (r['goles'], "Cómo fue", "Goles, tarjetas, lesiones y cambios por minuto. ↑ ↓ desplazan.")]
         if 'penales' in r:
             its.append((r['penales'], "Penales", "Cobradores y secuencia de la tanda: punto negro = gol, cruz roja = falla."))
-        its.append((r['continuar'], "Continuar", "Vuelve al hub (o a la copa) con el resultado ya registrado."))
+        its.append((r['continuar'], "Continuar", "Pasa a las notas y la tabla (también Enter)."))
         return its
     b = P.botones_menu()
     return [
-        (P.R_CARTEL, "Enfrentamiento", "Local y visitante con su media, DT y avisos de cansancio o clásico."),
+        (P.R_CARTEL, "Enfrentamiento", "La figura de cada equipo, la media de su once, la fecha y si es clásico."),
         (b[0][1], "Jugar en vivo", "Juega el partido minuto a minuto con cambios y táctica. Tecla 1."),
         (b[1][1], "Simular", "Resultado instantáneo sin ver el partido. Tecla 2."),
         (b[2][1], "Dirección de equipo", "Ajusta once, banco, formación y táctica antes de jugar. Tecla 3."),
         (b[3][1], "Once rival", "Mira la alineación probable del rival. Tecla 4."),
         (b[4][1], "Volver", "Regresa al hub sin jugar (también ESC). ↑ ↓ y Enter recorren los botones."),
-        (P.R_PREVIA, "La previa", "Árbitro, clima, si el rival es ENEMIGO y su defensor más flojo: por ahí le entran más."),
+        (P.R_PREVIA, "La previa", "Últimos cinco resultados, DT y estilo. Debajo: árbitro, clima, si es ENEMIGO, su lado flojo y tus cansados."),
     ]
 
 
@@ -1201,6 +1201,14 @@ AYUDA['team_screen'] = _ayuda_team
 def _ayuda_partido(estado: dict) -> list:
     from alpha_football.ui import match_screen as M
     sim = estado.get('sim_estado', 'jugando')
+    if sim == 'medio_tiempo' and not estado.get('sim_descanso_equipo') and not estado.get('sim_tactico_abierto'):
+        return [
+            (M.R_MARCADOR, "Marcador", "Cómo va el partido y quién ha marcado."),
+            (M.R_DESCANSO_DATOS, "Primer tiempo", "Remates, atajadas, faltas, tarjetas y los mejores de cada equipo hasta ahora."),
+            (M.R_DESCANSO_EQUIPO, "Ajustar mi equipo", "Abre la dirección: formación, estilo y cambios para el segundo tiempo (tecla T)."),
+            (M.R_DESCANSO_RIVAL, "Ver al rival", "Quién sigue en cancha y con qué nota (tecla R)."),
+            (M.R_DESCANSO_SEGUIR, "Al segundo tiempo", "Sigue con lo que ya tienes puesto (Enter)."),
+        ]
     if sim == 'medio_tiempo' or estado.get('sim_tactico_abierto'):
         return _items_direccion(estado, True)          # dirección en vivo (misma pantalla que DIRECCIÓN)
     if (sim == 'finalizado' and estado.get('sim_penales_sel') is not None
@@ -1208,7 +1216,7 @@ def _ayuda_partido(estado: dict) -> list:
         return [
             (R(M.R_PENALES.x, M.R_PENALES.y, M.R_PENALES.width, 90), "Definición por penales",
              "El partido terminó empatado y se define desde el punto penal."),
-            (R(M.R_PENALES.x + 30, M.R_PENALES.y + 95, 580, M.FILAS_PENALES * 36 - 4), "Cobradores",
+            (M.R_PENALES_LISTA, "Cobradores",
              "Ordenados por penales. Clic para elegir o quitar (máx. 5); el número es el orden de tiro."),
             (M.R_PENALES_DEFINIR, "Definir en penales", "Lanza la tanda con los cobradores elegidos."),
         ]
@@ -1218,14 +1226,17 @@ def _ayuda_partido(estado: dict) -> list:
             (_union([PP.R_TAB_CALIF, PP.R_TAB_TABLA, PP.R_TAB_RES]), "Pestañas",
              "← → cambian: notas, cómo queda tu liga o copa y los demás resultados de la fecha."),
             (PP.R_PANEL, "Detalle", "Nota de cada jugador con goles, asistencias, tarjetas, lesiones y cambios. ↑ ↓ desplazan."),
+            (PP.R_CONSECUENCIAS, "Lo que te deja", "Tu puesto en la tabla y las bajas de tu equipo."),
             (PP.R_CONTINUAR, "Continuar", "Vuelve al hub (también Enter)."),
         ]
     if estado.get('sim_cambio_forzado') is not None:
         return [(M.R_SELECTOR, "Cambio por lesión", "Se lesionó un jugador tuyo: elige quién entra (↑ ↓ + Enter o clic).")]
     its = [
         (M.R_MARCADOR, "Marcador", "Equipos, mentalidades, goles y minuto. Con esta ayuda abierta el reloj se detiene."),
-        (M.R_TRANSMISION, "Transmisión", "Minuto a minuto. Goles, tarjetas y lesiones detienen el reloj un momento (Enter sigue)."),
-        (M.R_VELOCIDAD, "Velocidad", "Cambia el ritmo del reloj: x1, x2 o x5 (tecla V)."),
+        (M.R_VINETA, "La jugada", "Lo que está pasando y su protagonista, con su cara y su dorsal."),
+        (M.R_TRANSMISION, "Relato", "Lo último, en grande. Goles, tarjetas y lesiones detienen el reloj un momento (Enter sigue)."),
+        (M.R_VELOCIDAD, "Velocidad", "El ritmo del reloj: x1, x2 o x5 (la tecla V pasa de uno a otro)."),
+        (M.R_NUMEROS, "Así va el partido", "Remates, atajadas, faltas y tarjetas de lo que ya se jugó."),
     ]
     if estado.get('mi_equipo') is not None or estado.get('amis_local') is not None:
         its += [

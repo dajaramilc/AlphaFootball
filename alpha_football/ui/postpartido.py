@@ -1,46 +1,38 @@
 # -*- coding: utf-8 -*-
 """
 ALPHA FOOTBALL — PANTALLA POST-PARTIDO (v4.1.0)
-Antes de CONTINUAR (partido en vivo o simulado): pestañas CALIFICACIONES (notas de ambos equipos
-con goles, asistencias, tarjetas, lesiones y cambios) y TABLA (liga: tu posición y si subiste o
-bajaste; copa: tu grupo / fase de liga o la llave a la que pasas). La usan match_screen y
-prepartido_screen: arman los datos con `armar_datos` y dibujan con `render`.
+Antes de CONTINUAR (partido en vivo o simulado): el resultado con sus goles, la figura del partido y tres pestañas:
+notas de los dos equipos, tabla (liga o copa) y los demás resultados; abajo, lo que te deja el partido. La usan
+match_screen y prepartido_screen: arman los datos con `armar_datos` y dibujan con `render`.
 """
 from __future__ import annotations
 
-from alpha_football.ui import navegacion
 import logging
 from typing import Optional
 
 import pygame
 
 from alpha_football.partido_ctx import clave, minutos_jugados, nota_en_vivo
-
-try:
-    from alpha_football.ui.theme import SCREEN_W, COLORS, get_font, draw_gradient_bg, draw_panel, draw_button, draw_text
-except Exception:
-    SCREEN_W = 1280
-    COLORS = {'verde': (0, 255, 136), 'rojo': (255, 68, 68), 'azul': (0, 191, 255), 'dorado': (255, 215, 0),
-              'blanco': (255, 255, 255), 'panel': (20, 26, 46)}
-    def get_font(size): return pygame.font.Font(None, 24)
-    def draw_gradient_bg(screen): screen.fill((10, 14, 26))
-    def draw_panel(screen, rect): pygame.draw.rect(screen, (20, 26, 46), rect, border_radius=8)
-    def draw_button(screen, rect, text, hover): pygame.draw.rect(screen, (20, 26, 46), rect); return rect
-    def draw_text(screen, text, pos, size='md', color='blanco', shadow=True): pass
+from alpha_football.ui import manga as M
+from alpha_football.ui import navegacion
 
 logger = logging.getLogger(__name__)
 
-R_TAB_CALIF = pygame.Rect(SCREEN_W // 2 - 380, 128, 240, 34)
-R_TAB_TABLA = pygame.Rect(SCREEN_W // 2 - 120, 128, 240, 34)
-R_TAB_RES = pygame.Rect(SCREEN_W // 2 + 140, 128, 240, 34)
+R_MARCADOR = pygame.Rect(20, 12, 1240, 132)
+R_TAB_CALIF = pygame.Rect(20, 154, 200, 36)
+R_TAB_TABLA = pygame.Rect(226, 154, 200, 36)
+R_TAB_RES = pygame.Rect(432, 154, 200, 36)
 PESTANAS = ('calificaciones', 'tabla', 'resultados')
-R_PANEL = pygame.Rect(40, 172, 1200, 462)
-R_CONTINUAR = pygame.Rect(SCREEN_W // 2 - 120, 648, 240, 44)
+R_PANEL = pygame.Rect(20, 198, 1240, 440)
+R_FIGURA = pygame.Rect(R_PANEL.x, R_PANEL.y, 290, R_PANEL.height)
+R_CONTINUAR = pygame.Rect(980, 646, 280, 46)
+R_CONSECUENCIAS = pygame.Rect(20, 646, 948, 46)
 
 TIPOS_LINEA = ('gol', 'amarilla', 'roja', 'lesion', 'cambio', 'penal_fallado')
 _ORDEN_POS = {'POR': 0, 'DEF': 1, 'MED': 2, 'DEL': 3}
 FILAS_VISIBLES = 16
-FILA_H = 26
+FILA_H = 25
+AMARILLO = (255, 214, 0)          # la tarjeta: el único color que no es de la tinta
 
 
 def _nombre(j) -> str:
@@ -54,10 +46,6 @@ def fmt_minuto(minuto) -> str:
     except (TypeError, ValueError):
         return f"{minuto}'"
     return f"90+{m - 90}'" if m > 90 else f"{m}'"
-
-
-def _rgb(nombre, defecto=(0, 0, 0)):
-    return COLORS.get(nombre, defecto)
 
 
 # ------------------------------------------------------------------ datos
@@ -91,6 +79,41 @@ def linea_de_tiempo(eventos: list, local, visitante) -> list:
             logger.error(f"linea_de_tiempo: evento inválido {ev.get('tipo')}: {e}")
     out.sort(key=lambda x: x['minuto'])
     return out
+
+
+def _goles(eventos: list, local, lado: str) -> str:
+    """«Haaland 12', 40' · De Bruyne 63'» del equipo de ese lado."""
+    r: dict = {}
+    for ev in sorted((e for e in eventos or [] if e.get('tipo') == 'gol'), key=lambda e: e.get('minuto', 0)):
+        if (ev.get('lado') or ('l' if ev.get('equipo_id') == getattr(local, 'id', None) else 'v')) == lado:
+            j = ev.get('jugador')
+            r.setdefault(getattr(j, 'apellido', None) or _nombre(j), []).append(fmt_minuto(ev.get('minuto')) + (" (p)" if ev.get('penal') else ""))
+    return " · ".join(f"{n} {', '.join(ms)}" for n, ms in r.items())
+
+
+def consecuencias(estado: dict, datos: dict) -> list:
+    """Lo que te deja el partido, en frases cortas: el puesto en la tabla y las bajas de tu equipo."""
+    if datos.get('modo') == 'amistoso':
+        return ["Era amistoso: ni puntos, ni bajas, ni excusas."]
+    out, mi = [], estado.get('mi_equipo')
+    try:
+        antes = datos.get('pos_antes')
+        if antes and mi is not None and datos.get('modo') == 'liga':
+            ahora = posicion_liga(estado.get('liga'), mi.id)
+            out.append(f"Subes del {antes}.º al {ahora}.º" if ahora < antes else f"Bajas del {antes}.º al {ahora}.º" if ahora > antes
+                       else f"Sigues {ahora}.º")
+        elif datos.get('modo') == 'copa':
+            from alpha_football import competiciones as K
+            out.append(K.linea_estado_user(estado))
+        equipos = datos.get('equipos') or (None, None)
+        lado = 'filas_l' if getattr(equipos[0], 'id', None) == getattr(mi, 'id', -1) else 'filas_v'
+        for clave_, frase in (('lesion', "Lesión: "), ('roja', "Suspendidos: ")):
+            nombres = [f['nombre'] for f in datos.get(lado, []) if f[clave_]]
+            if nombres:
+                out.append(frase + ", ".join(nombres))
+    except Exception as e:
+        logger.error(f"No se pudieron leer las consecuencias del partido: {e}")
+    return [x for x in out if x]
 
 
 def filas_calificaciones(ctx, notas: dict, lado: str) -> list:
@@ -144,6 +167,9 @@ def armar_datos(estado: dict, modo: str, local, visitante, gl: int, gv: int, ctx
             'local': getattr(local, 'nombre', ''), 'visitante': getattr(visitante, 'nombre', ''),
             'filas_l': filas_l, 'filas_v': filas_v,
             'figura': (fig['nombre'], fig['nota']) if fig else None,
+            'equipos': (local, visitante), 'marcador': (gl, gv), 'penales': penales,
+            'figura_fila': dict(fig, lado='l' if any(f is fig for f in filas_l) else 'v', jugador=ctx.jugadores.get(fig['clave'])) if fig else None,
+            'goles': tuple(_goles(eventos, local, lado) for lado in 'lv'),
             'linea': linea_de_tiempo(eventos, local, visitante),
             'pos_antes': pos_antes,
             'resultados_ref': _ref_resultados(estado, modo, local, visitante),
@@ -220,122 +246,146 @@ def dibujar_icono(screen, tipo: str, centro: tuple) -> None:
     try:
         x, y = int(centro[0]), int(centro[1])
         if tipo == 'gol':
-            pygame.draw.circle(screen, (255, 255, 255), (x, y), 7)
-            pygame.draw.circle(screen, (0, 0, 0), (x, y), 7, 2)
-            pygame.draw.circle(screen, (0, 0, 0), (x, y), 2)
+            pygame.draw.circle(screen, M.PAPEL, (x, y), 8)
+            pygame.draw.circle(screen, M.TINTA, (x, y), 8, 2)
+            pygame.draw.circle(screen, M.TINTA, (x, y), 3)
         elif tipo in ('amarilla', 'roja'):
             r = pygame.Rect(x - 5, y - 7, 11, 15)
-            pygame.draw.rect(screen, (255, 255, 255) if tipo == 'amarilla' else COLORS['rojo'], r)
-            pygame.draw.rect(screen, COLORS['blanco'], r, 2)
+            pygame.draw.rect(screen, AMARILLO if tipo == 'amarilla' else M.ROJO, r)
+            pygame.draw.rect(screen, M.TINTA, r, 2)
         elif tipo == 'lesion':
-            pygame.draw.circle(screen, (0, 0, 0), (x, y), 9)
-            pygame.draw.circle(screen, (255, 255, 255), (x, y), 8)
-            pygame.draw.rect(screen, COLORS['rojo'], pygame.Rect(x - 5, y - 1, 10, 3))
-            pygame.draw.rect(screen, COLORS['rojo'], pygame.Rect(x - 1, y - 5, 3, 10))
+            pygame.draw.circle(screen, M.TINTA, (x, y), 9)
+            pygame.draw.circle(screen, M.PAPEL, (x, y), 8)
+            pygame.draw.rect(screen, M.ROJO, pygame.Rect(x - 5, y - 1, 10, 3))
+            pygame.draw.rect(screen, M.ROJO, pygame.Rect(x - 1, y - 5, 3, 10))
         elif tipo == 'cambio':
-            pygame.draw.polygon(screen, COLORS['verde'], [(x - 7, y), (x - 3, y - 7), (x + 1, y)])
-            pygame.draw.polygon(screen, COLORS['rojo'], [(x - 1, y), (x + 3, y + 7), (x + 7, y)])
+            M.poligono(screen, [(x - 8, y), (x - 3, y - 7), (x + 2, y)], M.TINTA)
+            M.poligono(screen, [(x - 2, y + 1), (x + 3, y + 8), (x + 8, y + 1)], M.ROJO)
         elif tipo == 'penal_fallado':
-            pygame.draw.line(screen, COLORS['rojo'], (x - 6, y - 6), (x + 6, y + 6), 3)
-            pygame.draw.line(screen, COLORS['rojo'], (x - 6, y + 6), (x + 6, y - 6), 3)
+            pygame.draw.line(screen, M.ROJO, (x - 6, y - 6), (x + 6, y + 6), 3)
+            pygame.draw.line(screen, M.ROJO, (x - 6, y + 6), (x + 6, y - 6), 3)
     except Exception as e:
         logger.error(f"No se pudo dibujar el ícono {tipo}: {e}")
 
 
-def _color_nota(n: float) -> str:
-    return 'verde' if n >= 8.0 else 'blanco' if n >= 6.5 else 'dorado' if n >= 5.5 else 'rojo'
+def _persona(datos: dict, estado: dict):
+    """El muñeco de la figura del partido (se viste una sola vez)."""
+    if '_persona' not in datos:
+        from alpha_football.ui import vinetas as V
+        f = datos['figura_fila']
+        datos['_persona'] = V.Reparto(*datos['equipos'], estado).de(f['jugador'], f['lado'])
+    return datos['_persona']
 
 
-def _dibujar_calificaciones(screen, datos: dict, scroll: int) -> None:
-    draw_panel(screen, R_PANEL)
-    ancho = (R_PANEL.width - 30) // 2
+def _dibujar_figura(screen, estado: dict, datos: dict) -> None:
+    from alpha_football.ui import vinetas as V
+    r, f = R_FIGURA, datos.get('figura_fila')
+    M.vineta(screen, r, M.TONO)
+    if not f or f.get('jugador') is None:
+        M.texto(screen, "Nadie se lució.", r.center, 20, 'negrita', ancla='center')
+        return
+    M.velocidad(screen, r.inflate(-6, -6), (142, 190), 9, 26, M.PAPEL, .45)
+    img = V.figura(_persona(datos, estado), 'puño', 352)
+    antes = screen.get_clip()
+    screen.set_clip(r.inflate(-6, -6))
+    screen.blit(img, img.get_rect(midtop=(r.centerx - 6, r.y + 52)))
+    screen.set_clip(antes)
+    M.tira(screen, (r.x - 6, r.y + 12, 222, 34), M.TINTA, 10)
+    M.texto(screen, "Figura del partido", (r.x + 14, r.y + 29), 19, 'negrita', M.PAPEL, 'midleft', 190)
+    pie = pygame.Rect(r.x, r.bottom - 84, r.width, 84)
+    pygame.draw.rect(screen, M.TINTA, pie)
+    M.texto(screen, f"{f['nota']:.1f}", (pie.right - 14, pie.centery + 4), 62, 'titulo', M.PAPEL, 'midright')
+    ls, px = M.lineas_que_caben(f['nombre'], 176, 24, 'negrita', 2, 16)
+    logros = " · ".join(t for t in (f"{f['g']} gol{'es' if f['g'] > 1 else ''}" if f['g'] else "", f"{f['a']} asist." if f['a'] else "",
+                                    f"{f['atj']} atajada{'s' if f['atj'] > 1 else ''}" if f.get('atj') else "") if t)
+    y = pie.centery - (len(ls) * round(px * 1.12) + (18 if logros else 0)) // 2
+    for ln in ls:
+        M.texto(screen, ln, (pie.x + 14, y), px, 'negrita', M.PAPEL)
+        y += round(px * 1.12)
+    if logros:
+        M.texto(screen, logros, (pie.x + 14, y), 16, 'texto', M.GRIS_CLARO, ancho=176, minimo=14)
+
+
+def _dibujar_calificaciones(screen, estado: dict, datos: dict, scroll: int) -> None:
+    from alpha_football.ui import vinetas as V
+    _dibujar_figura(screen, estado, datos)
+    x_ini = R_FIGURA.right + 14
+    ancho = (R_PANEL.right - x_ini - 18) // 2
+    fig = (datos.get('figura_fila') or {}).get('clave')
     for i, (titulo, filas) in enumerate(((datos.get('local', ''), datos.get('filas_l', [])),
                                          (datos.get('visitante', ''), datos.get('filas_v', [])))):
-        x0 = R_PANEL.x + 10 + i * (ancho + 10)
-        draw_text(screen, str(titulo)[:40].upper(), (x0 + 6, R_PANEL.y + 8), size='sm', color='azul')
-        y = R_PANEL.y + 38
+        x0, y = x_ini + i * (ancho + 18), R_PANEL.y
+        pygame.draw.rect(screen, M.TINTA, (x0, y, ancho, 32))
+        if datos.get('equipos'):
+            screen.blit(V.insignia(datos['equipos'][i], 24), (x0 + 8, y + 4))
+        M.texto(screen, titulo, (x0 + 38, y + 16), 18, 'negrita', M.PAPEL, 'midleft', ancho - 100)
+        M.texto(screen, "Nota", (x0 + ancho - 10, y + 16), 16, 'texto', M.GRIS_CLARO, 'midright')
+        y += 34
         for f in filas[scroll:scroll + FILAS_VISIBLES]:
-            draw_text(screen, f['pos'], (x0 + 6, y), size='sm', color='azul', shadow=False)
-            nombre = f['nombre'][:24]
-            if f['entro']:
-                nombre = f"{nombre[:18]} ({fmt_minuto(f['entro'])})"
-            draw_text(screen, nombre, (x0 + 54, y), size='sm', color='blanco', shadow=False)
-            ix = x0 + 360
-            for _ in range(min(3, f['g'])):
-                dibujar_icono(screen, 'gol', (ix, y + 10)); ix += 18
-            if f.get('atj'):
-                t_atj = f"{f['atj']} atj."
-                draw_text(screen, t_atj, (ix - 4, y), size='sm', color='azul', shadow=False)
-                ix += get_font('sm').size(t_atj)[0] + 8
-            if f['a']:
-                draw_text(screen, f"A{f['a']}", (ix - 4, y), size='sm', color='verde', shadow=False); ix += 28
-            if f['amar'] and not f['roja']:
-                dibujar_icono(screen, 'amarilla', (ix, y + 10)); ix += 16
-            if f['roja']:
-                dibujar_icono(screen, 'roja', (ix, y + 10)); ix += 16
-            if f['lesion']:
-                dibujar_icono(screen, 'lesion', (ix, y + 10)); ix += 20
-            if f['salio']:
-                dibujar_icono(screen, 'cambio', (ix, y + 10))
-            nota = f"{f['nota']:.1f}"
-            draw_text(screen, nota, (x0 + ancho - 14 - get_font('sm').size(nota)[0], y), size='sm',
-                      color=_color_nota(f['nota']), shadow=False)
+            cy = y + FILA_H // 2
+            if f['clave'] == fig:
+                pygame.draw.rect(screen, M.TONO, (x0, y, ancho, FILA_H - 1))
+            M.texto(screen, f['pos'], (x0 + 6, cy), 14, 'negrita', M.GRIS, 'midleft')
+            nombre = f['nombre'] + (f" ({fmt_minuto(f['entro'])})" if f['entro'] else "")
+            iconos = (['gol'] * min(3, f['g']) + (['amarilla'] if f['amar'] and not f['roja'] else []) + (['roja'] if f['roja'] else [])
+                      + (['lesion'] if f['lesion'] else []) + (['cambio'] if f['salio'] else []))
+            extra = " ".join(t for t in (f"{f['atj']} atj." if f.get('atj') else "", f"{f['a']} as." if f['a'] else "") if t)
+            ix = x0 + ancho - 62
+            for t in reversed(iconos):
+                dibujar_icono(screen, t, (ix, cy))
+                ix -= 20
+            if extra:
+                ix = M.texto(screen, extra, (ix + 8, cy), 15, 'negrita', M.GRIS, 'midright').x - 8
+            M.texto(screen, nombre, (x0 + 44, cy), 17, 'negrita' if f['clave'] == fig else 'texto', ancla='midleft', ancho=ix - x0 - 44, minimo=14)
+            M.texto(screen, f"{f['nota']:.1f}", (x0 + ancho - 10, cy), 19, 'negrita', M.ROJO if f['nota'] < 5.5 else M.TINTA, 'midright')
+            pygame.draw.line(screen, M.PISTA, (x0, y + FILA_H - 1), (x0 + ancho, y + FILA_H - 1))
             y += FILA_H
     total = max(len(datos.get('filas_l', [])), len(datos.get('filas_v', [])))
-    if total > FILAS_VISIBLES:
-        draw_text(screen, "↑ ↓ para ver más", (R_PANEL.right - 170, R_PANEL.bottom - 26), size='sm', color='azul')
+    M.deslizador(screen, (R_PANEL.right - 5, R_PANEL.y + 34, 5, FILAS_VISIBLES * FILA_H), scroll, FILAS_VISIBLES, total)
+
+
+def _vacio(screen, t: str) -> None:
+    M.vineta(screen, R_PANEL, con_trama=True)
+    M.texto(screen, t, (R_PANEL.x + 24, R_PANEL.y + 36), 22, 'negrita', ancla='midleft')
 
 
 def _dibujar_tabla_liga(screen, estado: dict, datos: dict) -> None:
-    liga = estado.get('liga')
-    mi = estado.get('mi_equipo')
-    draw_panel(screen, R_PANEL)
+    liga, mi = estado.get('liga'), estado.get('mi_equipo')
     if liga is None or not getattr(liga, 'equipos', None):
-        draw_text(screen, "Sin tabla disponible.", (R_PANEL.x + 20, R_PANEL.y + 20), size='md')
+        _vacio(screen, "Todavía no hay tabla.")
         return
     orden = sorted(liga.equipos, key=lambda e: (getattr(e, 'puntos', 0), getattr(e, 'gf', 0) - getattr(e, 'gc', 0),
                                                 getattr(e, 'gf', 0)), reverse=True)
-    cols = [('#', 20), ('CLUB', 70), ('PJ', 520), ('GF', 610), ('GC', 700), ('DG', 790), ('PTS', 880)]
-    y = R_PANEL.y + 10
-    for t, dx in cols:
-        draw_text(screen, t, (R_PANEL.x + dx, y), size='sm', color='azul', shadow=False)
-    fila_h = min(34, (R_PANEL.height - 44) // max(1, len(orden)))
-    y += 30
-    pos_antes = datos.get('pos_antes')
-    for i, eq in enumerate(orden):
-        es_mio = mi is not None and eq.id == mi.id
-        if es_mio:
-            pygame.draw.rect(screen, COLORS['sel'], pygame.Rect(R_PANEL.x + 8, y - 3, R_PANEL.width - 16, fila_h))
-        col = 'verde' if es_mio else 'blanco'
-        vals = [str(i + 1), str(eq.nombre)[:34], str(getattr(eq, 'pj', 0)), str(getattr(eq, 'gf', 0)),
-                str(getattr(eq, 'gc', 0)), str(getattr(eq, 'gf', 0) - getattr(eq, 'gc', 0)), str(getattr(eq, 'puntos', 0))]
-        for (t, dx), v in zip(cols, vals):
-            draw_text(screen, v, (R_PANEL.x + dx, y), size='sm', color=col, shadow=False)
-        if es_mio and pos_antes:
-            cx, cy = R_PANEL.x + 960, y + 10
-            if i + 1 < pos_antes:
-                pygame.draw.polygon(screen, _rgb('verde'), [(cx - 7, cy + 5), (cx + 7, cy + 5), (cx, cy - 6)])
-            elif i + 1 > pos_antes:
-                pygame.draw.polygon(screen, _rgb('rojo'), [(cx - 7, cy - 5), (cx + 7, cy - 5), (cx, cy + 6)])
-            else:
-                pygame.draw.rect(screen, _rgb('azul'), pygame.Rect(cx - 7, cy - 2, 14, 4))
-            txt = "Subes" if i + 1 < pos_antes else "Bajas" if i + 1 > pos_antes else "Sin cambios"
-            draw_text(screen, f"{txt} (antes {pos_antes}º)", (cx + 14, y), size='sm', color=col, shadow=False)
-        y += fila_h
+    M.vineta(screen, R_PANEL)
+    antes, mia, filas = datos.get('pos_antes'), -1, []
+    for i, e in enumerate(orden):
+        cambio = ""
+        if mi is not None and e.id == mi.id:
+            mia = i
+            if antes:
+                cambio = f"▲ antes {antes}.º" if i + 1 < antes else f"▼ antes {antes}.º" if i + 1 > antes else "= igual"
+        gf, gc = getattr(e, 'gf', 0), getattr(e, 'gc', 0)
+        filas.append([i + 1, e.nombre, cambio, getattr(e, 'pj', 0), getattr(e, 'pg', 0), getattr(e, 'pe', 0), getattr(e, 'pp', 0), gf, gc,
+                      f"{gf - gc:+d}" if gf != gc else "0", getattr(e, 'puntos', 0)])
+    alto = min(30, (R_PANEL.height - 40) // max(1, len(orden)))
+    M.tabla(screen, (R_PANEL.x + 16, R_PANEL.y + 6, R_PANEL.width - 32, R_PANEL.height - 12),
+            [("#", 44, 'centro'), ("Club", 400, 'izq'), ("", 164, 'izq'), ("PJ", 70, 'centro'), ("G", 70, 'centro'), ("E", 70, 'centro'),
+             ("P", 70, 'centro'), ("GF", 80, 'centro'), ("GC", 80, 'centro'), ("Dif.", 80, 'centro'), ("Pts.", 80, 'der')],
+            filas, alto, min(18, alto - 4), mia)
 
 
 def _dibujar_tabla_copa(screen, estado: dict) -> None:
-    draw_panel(screen, R_PANEL)
     try:
         from alpha_football import competiciones as K
         from alpha_football.ui import copa_screen as CS
         t = K.tipo_copa_user(estado)
         if not t:
-            draw_text(screen, "Sin copa esta temporada.", (R_PANEL.x + 20, R_PANEL.y + 20), size='md')
+            _vacio(screen, "Esta temporada no juegas copa.")
             return
+        M.vineta(screen, R_PANEL)
         c, user = K.copa(estado, t), K._nombre_user(estado)
-        draw_text(screen, K.linea_estado_user(estado)[:90], (R_PANEL.x + 16, R_PANEL.y + 10), size='md', color='dorado')
-        interior = pygame.Rect(R_PANEL.x + 10, R_PANEL.y + 48, R_PANEL.width - 20, R_PANEL.height - 58)
+        M.texto(screen, K.linea_estado_user(estado), (R_PANEL.x + 18, R_PANEL.y + 24), 21, 'negrita', ancla='midleft', ancho=R_PANEL.width - 36)
+        interior = pygame.Rect(R_PANEL.x + 12, R_PANEL.y + 46, R_PANEL.width - 24, R_PANEL.height - 56)
         if c.get('llaves'):
             CS.dibujar_llaves(screen, interior, c, user, compacto=True)
         elif t == 'champions':
@@ -348,34 +398,27 @@ def _dibujar_tabla_copa(screen, estado: dict) -> None:
 
 def _dibujar_resultados(screen, estado: dict, datos: dict) -> None:
     """Los demás partidos de la jornada (liga) o de la fecha (copa); el tuyo resaltado."""
-    draw_panel(screen, R_PANEL)
     ref = datos.get('resultados_ref') or {}
     filas = resultados_fecha(estado, ref)
-    titulo = (f"RESULTADOS DE LA JORNADA {ref['jornada']}" if ref.get('tipo') == 'liga'
-              else "RESULTADOS DE LA FECHA DE COPA" if ref else "RESULTADOS")
-    draw_text(screen, titulo, (R_PANEL.x + 20, R_PANEL.y + 10), size='md', color='dorado')
     if not filas:
-        draw_text(screen, "No hay otros resultados para mostrar.", (R_PANEL.x + 20, R_PANEL.y + 56), size='md')
+        _vacio(screen, "No hay otros resultados para mostrar.")
         return
-    fila_h, y0 = 30, R_PANEL.y + 50
-    por_col = max(1, (R_PANEL.bottom - 10 - y0) // fila_h)
-    cols = 1 if len(filas) <= por_col else 2
-    ancho = (R_PANEL.width - 40) // cols
-    f = get_font('sm')
-    for i, (loc, gl, gv, vis, jugado, mio) in enumerate(filas[:por_col * cols]):
-        cx = R_PANEL.x + 20 + (i // por_col) * ancho + ancho // 2
-        y = y0 + (i % por_col) * fila_h
-        if mio:
-            pygame.draw.rect(screen, COLORS['sel'], pygame.Rect(cx - ancho // 2 + 4, y - 3, ancho - 8, fila_h - 2),
-                             border_radius=4)
-        col = 'verde' if mio else 'blanco'
-        marcador = f"{gl} - {gv}" if jugado else "vs"
-        corte = max(8, (ancho // 2 - 60) // 9)                 # nombres que entran a cada lado
-        izq, der = str(loc)[:corte], str(vis)[:corte]
-        draw_text(screen, izq, (cx - 42 - f.size(izq)[0], y), size='sm', color=col, shadow=False)
-        draw_text(screen, marcador, (cx - f.size(marcador)[0] // 2, y), size='sm',
-                  color='dorado' if jugado else 'azul', shadow=False)
-        draw_text(screen, der, (cx + 42, y), size='sm', color=col, shadow=False)
+    M.vineta(screen, R_PANEL)
+    titulo = f"Jornada {ref['jornada']}" if ref.get('tipo') == 'liga' else "Fecha de copa"
+    M.texto(screen, titulo, (R_PANEL.x + 18, R_PANEL.y + 28), 32, 'titulo', ancla='midleft')
+    y0 = R_PANEL.y + 50
+    libre = R_PANEL.bottom - 10 - y0
+    cols = 1 if len(filas) <= 10 else 2
+    por_col = -(-len(filas) // cols)
+    fila_h = min(58, libre // por_col)
+    ancho = (R_PANEL.width - 36 - (cols - 1) * 24) // cols
+    for i, (loc, gl, gv, vis, jugado, mio) in enumerate(filas):
+        r = pygame.Rect(R_PANEL.x + 18 + (i // por_col) * (ancho + 24), y0 + (i % por_col) * fila_h, ancho, fila_h)
+        color, _s = M.fila(screen, r, mio)
+        px, estilo = min(19, fila_h - 5), 'negrita' if mio else 'texto'
+        M.texto(screen, loc, (r.centerx - 46, r.centery), px, estilo, color, 'midright', ancho // 2 - 56, 14)
+        M.texto(screen, f"{gl} - {gv}" if jugado else "por jugar", r.center, px if jugado else 14, 'negrita', color, 'center')
+        M.texto(screen, vis, (r.centerx + 46, r.centery), px, estilo, color, 'midleft', ancho // 2 - 56, 14)
 
 
 def render(screen, estado: dict, mouse_pos, click_pos, teclas: list) -> Optional[str]:
@@ -411,17 +454,19 @@ def render(screen, estado: dict, mouse_pos, click_pos, teclas: list) -> Optional
                 tab = 'resultados'
         estado['postpartido_tab'] = tab
 
-        draw_gradient_bg(screen)
-        titulo = datos.get('titulo', '')
-        tw = get_font('xl').size(titulo)[0]
-        draw_text(screen, titulo, (SCREEN_W // 2 - tw // 2, 30), size='xl', color='verde')
-        if datos.get('figura'):
-            fig = f"FIGURA: {datos['figura'][0]} ({datos['figura'][1]:.1f})"
-            draw_text(screen, fig, (SCREEN_W // 2 - get_font('sm').size(fig)[0] // 2, 94), size='sm', color='dorado')
-        draw_button(screen, R_TAB_CALIF, "CALIFICACIONES", tab == 'calificaciones')
+        M.papel(screen)
+        if datos.get('equipos'):
+            from alpha_football.ui import partido_visual as PV
+            pen = str(datos.get('penales') or '')
+            PV.marcador(screen, *datos['equipos'], *datos['marcador'], f"{pen.replace(' ', '')} pen." if pen else "FINAL", ('', ''),
+                        datos.get('goles') or ('', ''), rect=R_MARCADOR)
+        else:
+            M.vineta(screen, R_MARCADOR)
+            M.texto(screen, datos.get('titulo', ''), R_MARCADOR.center, 60, 'titulo', ancla='center', ancho=R_MARCADOR.width - 60)
+        opciones = [('calificaciones', "Notas", R_TAB_CALIF)]
         if con_tabla:
-            draw_button(screen, R_TAB_TABLA, "TABLA" if datos.get('modo') != 'copa' else "COPA", tab == 'tabla')
-            draw_button(screen, R_TAB_RES, "RESULTADOS", tab == 'resultados')
+            opciones += [('tabla', "Tabla" if datos.get('modo') != 'copa' else "Copa", R_TAB_TABLA), ('resultados', "Resultados", R_TAB_RES)]
+        M.pestanas(screen, opciones, tab, mouse_pos, 19, 'postpartido')
         if tab == 'resultados' and con_tabla:
             _dibujar_resultados(screen, estado, datos)
         elif tab == 'tabla' and con_tabla:
@@ -430,8 +475,14 @@ def render(screen, estado: dict, mouse_pos, click_pos, teclas: list) -> Optional
             else:
                 _dibujar_tabla_liga(screen, estado, datos)
         else:
-            _dibujar_calificaciones(screen, datos, estado.get('postpartido_scroll', 0))
-        draw_button(screen, R_CONTINUAR, "CONTINUAR", True)
+            _dibujar_calificaciones(screen, estado, datos, estado.get('postpartido_scroll', 0))
+        if '_consecuencias' not in datos:
+            datos['_consecuencias'] = " · ".join(consecuencias(estado, datos))
+        ls, px = M.lineas_que_caben(datos['_consecuencias'], R_CONSECUENCIAS.width - 12, 20, 'negrita', 2, 15)
+        for i, ln in enumerate(ls):
+            M.texto(screen, ln, (R_CONSECUENCIAS.x + 2, R_CONSECUENCIAS.centery + round((i - (len(ls) - 1) / 2) * px * 1.15)), px, 'negrita',
+                    ancla='midleft', ancho=R_CONSECUENCIAS.width - 12)
+        M.boton(screen, R_CONTINUAR, "Continuar", R_CONTINUAR.collidepoint(mouse_pos), principal=True, px=24)
         if _po.activo(estado, 'post'):
             _po.dibujar(screen, estado, mouse_pos)
         return None
