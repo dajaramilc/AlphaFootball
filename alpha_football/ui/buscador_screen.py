@@ -333,6 +333,16 @@ def dibujar_ficha_grande(screen, estado: dict, item, mouse_pos) -> None:
                        f"Precio {_dinero(N.precio_fichaje(j))}, {etiqueta}", None, club or "Agente libre")
 
 
+def _opinion(estado, j, club) -> dict:
+    """Si querría venir y con qué sueldo; se recuerda mientras no cambie tu plantilla."""
+    from alpha_football.voluntad import opinion
+    mi = estado.get('mi_equipo')
+    clave = (id(j), id(club), len(getattr(mi, 'jugadores', [])), estado.get('temporada'))
+    if (estado.get('_opinion') or (None,))[0] != clave:
+        estado['_opinion'] = (clave, opinion(estado, j, club))
+    return estado['_opinion'][1]
+
+
 def _dibujar_ficha(screen, estado, item, mouse_pos, nota: tuple = None) -> None:
     """La ficha del elegido. `nota`: (rótulo, texto) de más (lo que cambió desde que lo sigues)."""
     if item is None:
@@ -379,11 +389,13 @@ def _dibujar_ficha(screen, estado, item, mouse_pos, nota: tuple = None) -> None:
             (x, y), 19, 'negrita', M.ROJO if falta > 0 else M.TINTA, 'midleft', ancho)
     y += 24
     try:
+        op = _opinion(estado, j, club)
         sueldo = N.salario_pedido(j, 'fichaje', 2.0)
+        M.texto(screen, op['texto'], (x, y + 22), 17, 'negrita', M.TINTA if op['quiere'] else M.ROJO, 'midleft', ancho)
         M.texto(screen, f"Pide {_dinero(sueldo)} al año de sueldo", (x, y), 17, ancla='midleft', ancho=ancho)
     except Exception as e:
         logger.error(f"No se pudo calcular el sueldo que pide: {e}")
-    y += 22
+    y += 44
     try:
         from alpha_football.market import puede_fichar
         ok, motivo = puede_fichar(mi, j, precio)

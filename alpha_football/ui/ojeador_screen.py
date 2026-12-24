@@ -55,7 +55,7 @@ def _volver() -> pygame.Rect:
     return pygame.Rect(M.R_VOLVER)
 
 
-def riesgos(estado: dict, j, precio: int) -> list:
+def riesgos(estado: dict, j, precio: int, club=None) -> list:
     """[(qué, nivel, detalle)] para decidir: edad, precio contra tu caja y contrato. Solo informa."""
     mi = estado.get('mi_equipo')
     caja = max(1, int(getattr(mi, 'balance', 0) or 0))
@@ -64,6 +64,13 @@ def riesgos(estado: dict, j, precio: int) -> list:
     plata = "Alto" if pct > 60 else "Medio" if pct > 30 else "Bajo"
     r = [("Edad", edad, f"{j.edad} años" + (", ya cruje" if edad == "Alto" else "")),
          ("Precio", plata, f"se lleva el {pct}% de tu caja")]
+    try:
+        from alpha_football.voluntad import opinion
+        op = opinion(estado, j, club)
+        r.append(("Ganas", "Alto" if not op['quiere'] or op['exigencia'] >= 1.5 else
+                  "Medio" if op['exigencia'] > 1.05 else "Bajo", op['texto'][0].lower() + op['texto'][1:]))
+    except Exception as e:
+        logger.error(f"No se pudo saber si quiere venir: {e}")
     anios = int(getattr(j, 'contrato_anios', 0) or 0)
     try:
         sueldo = f"pide {MC.M_dinero(N.salario_pedido(j, 'fichaje', 2.0))} al año"
@@ -83,14 +90,14 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
     return destino
 
 
-def _riesgos(estado: dict, j, precio: int) -> list:
+def _riesgos(estado: dict, j, precio: int, club=None) -> list:
     """Los riesgos de cada informe, calculados una vez."""
     clave = (id(j), precio, int(getattr(estado.get('mi_equipo'), 'balance', 0) or 0))
     cache = estado.setdefault('_ojeador_riesgos', {})
     if clave not in cache:
         if len(cache) > 12:
             cache.clear()
-        cache[clave] = riesgos(estado, j, precio)
+        cache[clave] = riesgos(estado, j, precio, club)
     return cache[clave]
 
 
@@ -172,13 +179,13 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             pygame.draw.line(screen, M.TINTA, (x, y + 16), (x + ancho, y + 16), 2)
             M.texto(screen, MC.comparacion(estado, j)[0], (x, y + 36), 20, 'negrita', ancla='midleft', ancho=ancho)
             M.parrafo(screen, motivo, (x, y + 49, ancho, 40), 16, color=M.GRIS)
-            y += 104
+            y += 98
             M.texto(screen, "Riesgo", (x, y), 26, 'titulo', ancla='midleft')
             pygame.draw.line(screen, M.TINTA, (x, y + 16), (x + ancho, y + 16), 2)
-            for k, (que, nivel, detalle) in enumerate(_riesgos(estado, j, precio)):
-                yf = y + 34 + k * 25
+            for k, (que, nivel, detalle) in enumerate(_riesgos(estado, j, precio, club)):
+                yf = y + 30 + k * 21
                 M.texto(screen, que, (x, yf), 16, 'negrita', ancla='midleft')
-                marca = pygame.Rect(x + 74, yf - 10, 62, 21)
+                marca = pygame.Rect(x + 74, yf - 9, 62, 19)
                 pygame.draw.rect(screen, M.TINTA if nivel == "Alto" else M.TONO, marca)
                 M.texto(screen, nivel, marca.center, 15, 'negrita', M.PAPEL if nivel == "Alto" else M.TINTA, 'center')
                 M.texto(screen, detalle, (marca.right + 10, yf), 16, ancla='midleft', ancho=x + ancho - marca.right - 10)
