@@ -76,9 +76,10 @@ def traducir_eventos(estado: dict, clave: str, rects: list, eventos: list, colum
         return 0, eventos
 
 
-def marcar(screen, rect, color=(255, 215, 0)) -> None:
-    """Marco del botón con foco de teclado."""
+def marcar(screen, rect, color=(179, 0, 36)) -> None:
+    """Marco del botón con foco: anillo rojo con filo blanco, se ve sobre papel y sobre tinta."""
     try:
-        pygame.draw.rect(screen, color, rect.inflate(6, 6), width=2, border_radius=8)
+        pygame.draw.rect(screen, (255, 255, 255), rect.inflate(10, 10), width=2)
+        pygame.draw.rect(screen, color, rect.inflate(6, 6), width=3)
     except Exception:
         pass

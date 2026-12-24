@@ -207,7 +207,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             r = _rect_fila(i)
             navegacion.fila(r, 'correo', inicio + i, sel, len(mensajes), enter=True)
             if inicio + i == sel:
-                pygame.draw.rect(screen, (40, 60, 95), r, border_radius=6)
+                pygame.draw.rect(screen, COLORS['sel'], r)
             col = 'dorado' if not m.get('leido') else 'blanco'
             draw_text(screen, f"{C.REMITENTES.get(m['remitente'], m['remitente'])}  ·  {C.texto_fecha(m)}",   # v0.4.14.1
                       (r.x + 8, r.y + 2), size='sm', color='azul', shadow=False)

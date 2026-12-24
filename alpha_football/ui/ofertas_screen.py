@@ -140,7 +140,7 @@ def _dibujar_tarjeta(screen, r: pygame.Rect, of: dict, seleccionada: bool, mouse
     draw_panel(screen, r)
     if seleccionada or r.collidepoint(mouse_pos):
         pygame.draw.rect(screen, COLORS.get('dorado', (255, 215, 0)) if seleccionada else COLORS.get('azul', (0, 191, 255)),
-                         r, width=2, border_radius=8)
+                         r, width=2)
     jug, comp, monto = of.get('jugador'), of.get('comprador'), of.get('monto', 0)
     es_ext = of.get('exterior')
     draw_text(screen, "EXTERIOR" if es_ext else "LOCAL", (r.x + 14, r.y + 6), size='sm',
@@ -186,14 +186,14 @@ def _texto_respuesta_club(of: dict) -> str:
 
 def _dibujar_panel_contra(screen, estado: dict, of: dict, mouse_pos) -> None:
     navegacion.modal()
-    pygame.draw.rect(screen, (14, 20, 38), R_PANEL, border_radius=10)
-    pygame.draw.rect(screen, COLORS.get('dorado', (255, 215, 0)), R_PANEL, width=2, border_radius=10)
+    pygame.draw.rect(screen, COLORS['caja'], R_PANEL)
+    pygame.draw.rect(screen, COLORS.get('dorado', (255, 215, 0)), R_PANEL, width=2)
     pr = of.get('prestamo')
     titulo = (f"CONTRAOFERTA DE PRÉSTAMO (pagan {pr['pct_ellos']}%)" if pr
               else f"CONTRAOFERTA (ofrecen {_dinero(of.get('monto', 0))})")
     draw_text(screen, titulo, (R_PANEL.x + 24, R_PANEL.y + 12), size='sm', color='dorado')
-    pygame.draw.rect(screen, (15, 22, 40), R_MONTO, border_radius=6)
-    pygame.draw.rect(screen, COLORS.get('azul', (0, 191, 255)), R_MONTO, width=1, border_radius=6)
+    pygame.draw.rect(screen, COLORS['caja'], R_MONTO)
+    pygame.draw.rect(screen, COLORS.get('azul', (0, 191, 255)), R_MONTO, width=1)
     valor = f"{estado.get('contra_monto', 0)}%" if pr else _dinero(estado.get('contra_monto', 0))
     s = get_font('md').render(valor, True, COLORS.get('verde', (0, 255, 136)))
     screen.blit(s, s.get_rect(center=R_MONTO.center))
@@ -296,7 +296,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
 
         # --- Dibujo ---
         draw_gradient_bg(screen)
-        draw_text(screen, "OFERTAS RECIBIDAS", (40, 25), size='xl', color='dorado')
+        draw_text(screen, "OFERTAS RECIBIDAS", (40, 14), size='xl', color='dorado')
         draw_text(screen, f"Pendientes: {len(ofertas)}  ·  Presupuesto: {_dinero(getattr(mi_equipo, 'balance', 0))}"
                           f"  ·  ↑/↓ elegir · A aceptar · R rechazar · C contraofertar · Esc volver",
                   (40, 70), size='sm', color='azul')

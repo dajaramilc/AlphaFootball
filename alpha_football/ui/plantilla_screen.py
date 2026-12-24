@@ -49,7 +49,7 @@ FILA_H = (R_LISTA.bottom - 30 - FILA_Y0) // FILAS_VISIBLES   # deja lugar a la a
 COLUMNAS = [('pos', "POS", 32), ('nombre', "JUGADOR", 92), ('edad', "EDAD", 316), ('media', "MED", 378),
             ('pot', "POT", 436), ('valor', "VALOR", 496), ('contrato', "CONT.", 612), ('moral', "MOR", 684),
             ('energia', "ENE", 744), (None, "", 796)]
-_COLOR_POS = {'POR': (150, 110, 20), 'DEF': (30, 100, 170), 'MED': (30, 130, 80), 'DEL': (170, 50, 50)}   # v0.4.18.0
+_COLOR_POS = {'POR': (179, 0, 36), 'DEF': (0, 0, 0), 'MED': (84, 84, 84), 'DEL': (0, 0, 0)}   # v0.4.18.0
 
 
 def _rects() -> dict:
@@ -116,8 +116,8 @@ def _filas_prestamos(estado: dict) -> list:
 
 def _dibujar_overlay_prestamos(screen, estado: dict, mouse_pos) -> None:
     navegacion.modal()
-    pygame.draw.rect(screen, (14, 20, 38), R_OVERLAY_PR, border_radius=10)
-    pygame.draw.rect(screen, COLORS['dorado'], R_OVERLAY_PR, width=2, border_radius=10)
+    pygame.draw.rect(screen, COLORS['caja'], R_OVERLAY_PR)
+    pygame.draw.rect(screen, COLORS['dorado'], R_OVERLAY_PR, width=2)
     draw_text(screen, "PRÉSTAMOS", (R_OVERLAY_PR.x + 20, R_OVERLAY_PR.y + 16), size='lg', color='dorado')
     draw_text(screen, "CONCLUIR PRÉSTAMO: vuelve a su club (ya, o al abrir el mercado)  ·  Esc cierra",
               (R_OVERLAY_PR.x + 250, R_OVERLAY_PR.y + 24), size='sm', color='azul')
@@ -127,7 +127,7 @@ def _dibujar_overlay_prestamos(screen, estado: dict, mouse_pos) -> None:
     ini = _scroll_prestamos(estado, len(filas))
     visibles = filas[ini:ini + FILAS_PR]
     for (j, texto), (fila, boton) in zip(visibles, rects_overlay_prestamos(len(visibles))):
-        pygame.draw.rect(screen, (24, 32, 54), fila, border_radius=4)
+        pygame.draw.rect(screen, COLORS['sel'], fila)
         color = 'verde' if texto.startswith("A PRÉSTAMO") else 'dorado' if isinstance(j, dict) else 'azul'
         draw_text(screen, texto, (fila.x + 10, fila.y + 7), size='sm', color=color, shadow=False)
         draw_button(screen, boton, "CANCELAR" if isinstance(j, dict) else "CONCLUIR", boton.collidepoint(mouse_pos))
@@ -289,8 +289,8 @@ def _dibujar_overlay_liberar(screen, estado: dict, jugadores: list, mouse_pos) -
     velo.fill((0, 0, 0, 160))
     screen.blit(velo, (0, 0))
     r = R_OVERLAY_LIB
-    pygame.draw.rect(screen, (14, 20, 38), r, border_radius=10)
-    pygame.draw.rect(screen, COLORS['dorado'], r, width=2, border_radius=10)
+    pygame.draw.rect(screen, COLORS['caja'], r)
+    pygame.draw.rect(screen, COLORS['dorado'], r, width=2)
     x, y = r.x + 28, r.y + 20
     draw_text(screen, "LIBERAR JUGADOR", (x, y), size='lg', color='dorado')
     y += 54
@@ -321,11 +321,11 @@ def _boton_chico(screen, rect: pygame.Rect, texto: str, hover: bool, size: str =
     navegacion.registrar(rect, texto)
     try:
         if hover:
-            fondo, borde, color = (30, 40, 70), COLORS['verde'], COLORS['verde']
+            fondo, borde, color = COLORS['sel'], COLORS['verde'], COLORS['verde']
         else:
             fondo, borde, color = COLORS['panel'], COLORS['azul'], COLORS['blanco']
-        pygame.draw.rect(screen, fondo, rect, border_radius=6)
-        pygame.draw.rect(screen, borde, rect, width=2, border_radius=6)
+        pygame.draw.rect(screen, fondo, rect)
+        pygame.draw.rect(screen, borde, rect, width=2)
         img = get_font(size).render(texto, True, color)
         ancho = min(img.get_width(), rect.width - 8)
         screen.blit(img, (rect.centerx - ancho // 2, rect.centery - img.get_height() // 2),
@@ -550,7 +550,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             if r_col is not None:
                 navegacion.registrar(r_col, titulo)
             if r_col is not None and r_col.collidepoint(mouse_pos):
-                pygame.draw.rect(screen, (24, 32, 54), r_col, border_radius=4)
+                pygame.draw.rect(screen, COLORS['sel'], r_col)
             draw_text(screen, titulo, (x, R_LISTA.y + 10), size='sm', color='verde' if activo else 'dorado')
             if activo:                                                  # v3.6.0: flecha ▲/▼ dibujada
                 ax = x + get_font('sm').size(titulo)[0] + 3
@@ -576,10 +576,10 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             fila = _rect_fila(i)
             navegacion.fila(fila, 'plantilla', k, pos_sel, len(orden))
             if k == pos_sel:
-                pygame.draw.rect(screen, (30, 45, 75), fila, border_radius=4)
-                pygame.draw.rect(screen, COLORS['dorado'], fila, width=1, border_radius=4)
+                pygame.draw.rect(screen, COLORS['sel'], fila)
+                pygame.draw.rect(screen, COLORS['dorado'], fila, width=1)
             elif fila.collidepoint(mouse_pos):
-                pygame.draw.rect(screen, (24, 32, 54), fila, border_radius=4)
+                pygame.draw.rect(screen, COLORS['sel'], fila)
             nota = float(getattr(j, 'promedio_nota', 0.0) or 0.0)
             marca, c_marca = ("T", 'dorado') if getattr(j, 'transferible', False) else ("", 'blanco')
             if j.lesion_dias > 0:
@@ -589,7 +589,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             # v0.4.18.0: dos líneas por jugador. Arriba: posición, nombre y los números; abajo: sus partidos.
             x_pos, x_nombre = COLUMNAS[0][2], COLUMNAS[1][2]
             ins = pygame.Rect(x_pos, fila.y + (fila.height - 28) // 2, 46, 28)
-            pygame.draw.rect(screen, _COLOR_POS.get(j.posicion, (60, 70, 90)), ins, border_radius=6)
+            pygame.draw.rect(screen, _COLOR_POS.get(j.posicion, (60, 70, 90)), ins)
             draw_text(screen, j.posicion, (ins.x + (ins.width - get_font('sm').size(j.posicion)[0]) // 2, ins.y + 4),
                       size='sm', color='blanco', shadow=False)
             draw_text(screen, f"{j.nombre[:1]}. {j.apellido}"[:18], (x_nombre, fila.y + 8), size='md',
@@ -605,7 +605,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             if marca:
                 draw_text(screen, marca, (COLUMNAS[-1][2], fila.y + (fila.height - 18) // 2), size='sm',
                           color=c_marca, shadow=False)
-        draw_text(screen, "↑↓ elegir · T transferible · R renovar · P préstamo · L liberar · clic encabezado ordena · verde = titular",
+        draw_text(screen, "↑↓ elegir · T transferible · R renovar · P préstamo · L liberar · clic encabezado ordena · negrita = titular",
                   (R_LISTA.x + 12, R_LISTA.bottom - 22), size='sm', color='azul', shadow=False)
 
         _dibujar_ficha(screen, jugadores[orden[pos_sel]], orden[pos_sel] in titulares, mouse_pos, estado)

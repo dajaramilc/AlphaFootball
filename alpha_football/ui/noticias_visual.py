@@ -2,9 +2,9 @@
 """
 ALPHA FOOTBALL — Tarjetas visuales de noticias (v0.4.23.0).
 
-Una sola fuente para el feed del hub, la pantalla Noticias y la carga de temporada: la imagen 9:16 de la
-categoría (`noticias.imagen`) recortada para cubrir la tarjeta, o el color de la categoría si no hay imagen;
-la etiqueta del tipo arriba y el titular sobre un degradado oscuro en el tercio inferior.
+Una sola fuente para el feed del hub, la pantalla Noticias y la carga de temporada: `foto` es la imagen de tinta de
+la categoría (`noticias.imagen`) recortada para llenar w × h, o el color de la categoría si no hay imagen;
+`tarjeta` le suma la etiqueta del tipo y el titular sobre un bloque de tinta.
 Las Surfaces se cachean por (id, ancho, alto, ...): el id de una noticia nunca se reutiliza, así que la
 caché es segura y el dibujo por cuadro no hace trabajo.
 """
@@ -17,38 +17,23 @@ from typing import Optional
 import pygame
 
 from alpha_football import noticias as N
+from alpha_football.ui import manga as M
 
 logger = logging.getLogger(__name__)
 
 _CACHE: dict = {}
 _MAX_CACHE = 160
 _COLOR_POR_DEFECTO = (58, 66, 82)
-_DORADO = (255, 215, 0)
 
 
 def vaciar_cache() -> None:
     _CACHE.clear()
 
 
-_NEGRITAS: dict = {}
-
-
 def fuente_negrita(nombre: str):
-    """v0.4.27.0: la fuente en negrita del tamaño `nombre` ('xs'/'sm'/'md'...). Es una fuente propia (la de
-    theme.get_font se comparte y no se toca), cacheada por tamaño en píxeles."""
-    from alpha_football.ui.theme import FONT_SIZES, get_font
-    get_font(nombre)                                  # asegura pygame.font inicializado
-    px = FONT_SIZES.get(nombre, 24)
-    f = _NEGRITAS.get(px)
-    if f is None:
-        try:
-            f = pygame.font.SysFont("arial", px, bold=True)
-        except Exception as e:
-            logger.error(f"No se pudo crear la fuente en negrita de {px} px: {e}")
-            f = pygame.font.Font(None, px)
-            f.set_bold(True)
-        _NEGRITAS[px] = f
-    return f
+    """v0.4.27.0: la negrita del tamaño `nombre` ('xs'/'sm'/'md'...)."""
+    from alpha_football.ui.theme import FONT_SIZES
+    return M.fuente(FONT_SIZES.get(nombre, 24), 'negrita')
 
 
 def _negrita_de(fuente):
@@ -149,8 +134,6 @@ def dibujar_linea(screen, linea, pos: tuple, size: str = 'sm', color: str = 'bla
         x, y = pos
         for texto, neg in tramos(linea):
             f = f_b if neg else f_n
-            if shadow:
-                screen.blit(f.render(texto, True, (0, 0, 0)), (x + 2, y + 2))
             screen.blit(f.render(texto, True, rgb), (x, y))
             x += f.size(texto)[0]
     except Exception as e:
@@ -221,7 +204,7 @@ def _fondo(noticia: dict, w: int, h: int) -> pygame.Surface:
         logger.error(f"No se pudo elegir la imagen de la noticia {noticia.get('id')}: {e}")
     if ruta:
         try:
-            img = pygame.image.load(ruta)
+            img = pygame.image.load(ruta).convert(24)      # las de tinta vienen con paleta: así se suavizan
             iw, ih = img.get_size()
             k = max(w / iw, h / ih)
             img = pygame.transform.smoothscale(img, (max(w, int(iw * k) + 1), max(h, int(ih * k) + 1)))
@@ -233,54 +216,77 @@ def _fondo(noticia: dict, w: int, h: int) -> pygame.Surface:
     return s
 
 
-def _degradado(s: pygame.Surface, y0: int) -> None:
-    """Oscurece de y0 al borde inferior (alfa 0 → 215) para que el titular se lea sobre cualquier imagen."""
-    w, h = s.get_size()
-    alto = max(1, h - y0)
-    velo = pygame.Surface((w, alto), pygame.SRCALPHA)
-    for i in range(alto):
-        pygame.draw.line(velo, (0, 0, 0, int(215 * i / max(1, alto - 1))), (0, i), (w, i))
-    s.blit(velo, (0, y0))
+def _guardar(clave, s: pygame.Surface) -> pygame.Surface:
+    if len(_CACHE) >= _MAX_CACHE:
+        _CACHE.clear()
+    _CACHE[clave] = s
+    return s
 
 
-def _etiqueta(s: pygame.Surface, noticia: dict, fuente) -> None:
-    texto = N.etiqueta(noticia)
-    img = fuente.render(texto, True, _DORADO)
-    chip = pygame.Rect(8, 8, min(s.get_width() - 16, img.get_width() + 14), img.get_height() + 6)
-    pygame.draw.rect(s, (8, 12, 24), chip, border_radius=4)
-    pygame.draw.rect(s, _DORADO, chip, width=1, border_radius=4)
-    s.blit(img, (chip.x + 7, chip.y + 3), pygame.Rect(0, 0, chip.width - 10, img.get_height()))
+def foto(noticia: dict, w: int, h: int) -> pygame.Surface:
+    """Solo la imagen de la noticia a w × h (cacheada)."""
+    clave = ('foto', noticia.get('id'), w, h)
+    return _CACHE.get(clave) or _guardar(clave, _fondo(noticia, w, h))
 
 
 def tarjeta(noticia: dict, w: int, h: int, titular: bool = True, dim: bool = False,
             fuente: str = 'sm', max_lineas: int = 5) -> pygame.Surface:
-    """Tarjeta w × h de la noticia (cacheada). `titular=False` deja solo imagen y etiqueta; `dim` la atenúa.
-    v0.4.25.0: el titular va en letra pequeña y, si aun así no cabe, en la más pequeña."""
+    """Tarjeta w × h de la noticia (cacheada). `titular=False` deja solo imagen y etiqueta; `dim` la atenúa."""
     clave = (noticia.get('id'), w, h, bool(titular), bool(dim), fuente, max_lineas)
     s = _CACHE.get(clave)
     if s is not None:
         return s
-    from alpha_football.ui.theme import get_font
     s = _fondo(noticia, w, h)
     try:
         if titular:
-            _degradado(s, h * 2 // 3)
-        if titular:
-            _n, f_t, lineas = ajustar(noticia.get('titular'), w - 24, max_lineas, fuente)
-            alto_l = f_t.get_linesize()
-            y = h - 12 - alto_l * len(lineas)
+            lineas, px = M.lineas_que_caben(N.sin_marcas(noticia.get('titular')), w - 24, 26, 'titulo', max_lineas, 17)
+            alto_l = M.fuente(px, 'titulo').get_linesize()
+            y = h - 10 - alto_l * len(lineas)
+            pygame.draw.rect(s, M.TINTA, (0, y - 10, w, h - y + 10))
             for ln in lineas:
-                s.blit(f_t.render(ln, True, (0, 0, 0)), (13, y + 1), pygame.Rect(0, 0, w - 14, alto_l))
-                s.blit(f_t.render(ln, True, (255, 255, 255)), (12, y), pygame.Rect(0, 0, w - 14, alto_l))
+                M.texto(s, ln, (12, y), px, 'titulo', M.PAPEL)
                 y += alto_l
-        _etiqueta(s, noticia, get_font('sm'))
+        M.etiqueta(s, N.etiqueta(noticia), (0, 0), 14, ancho=w)
         if dim:
             velo = pygame.Surface((w, h), pygame.SRCALPHA)
             velo.fill((0, 0, 0, 150))
             s.blit(velo, (0, 0))
     except Exception as e:
         logger.error(f"No se pudo dibujar la tarjeta de la noticia {noticia.get('id')}: {e}")
-    if len(_CACHE) >= _MAX_CACHE:
-        _CACHE.clear()
-    _CACHE[clave] = s
-    return s
+    return _guardar(clave, s)
+
+
+def destacada(noticia: dict, w: int, h: int) -> pygame.Surface:
+    """La noticia grande de Inicio: la foto a lo ancho y el titular sobre una tira de papel (cacheada)."""
+    clave = ('destacada', noticia.get('id'), w, h)
+    if clave in _CACHE:
+        return _CACHE[clave]
+    s = foto(noticia, w, h).copy()
+    ls, px = M.lineas_que_caben(N.sin_marcas(noticia.get('titular')), w - 130, 34, 'titulo', 2, 22)
+    paso = int(px * .98)
+    alto = paso * len(ls) + 14
+    y, ancho = h - alto, max(M.fuente(px, 'titulo').size(ln)[0] for ln in ls) + 56
+    M.poligono(s, [(0, y), (ancho, y), (ancho - 24, h), (0, h)], M.PAPEL)
+    for k, ln in enumerate(ls):
+        M.texto(s, ln, (14, y + 8 + paso * k + paso // 2), px, 'titulo', ancla='midleft')
+    M.etiqueta(s, N.etiqueta(noticia), (0, 0), 16, ancho=w)
+    pygame.draw.rect(s, M.TINTA, s.get_rect(), M.BORDE)
+    return _guardar(clave, s)
+
+
+def breve(noticia: dict, w: int, h: int) -> pygame.Surface:
+    """La noticia pequeña de Inicio: foto a la izquierda, etiqueta y titular a la derecha (cacheada)."""
+    clave = ('breve', noticia.get('id'), w, h)
+    if clave in _CACHE:
+        return _CACHE[clave]
+    s = pygame.Surface((w, h))
+    s.fill(M.PAPEL)
+    lado = min(h + 6, w // 2)
+    s.blit(foto(noticia, lado, h), (0, 0))
+    pygame.draw.line(s, M.TINTA, (lado, 0), (lado, h), 2)
+    M.etiqueta(s, N.etiqueta(noticia), (lado + 9, 8), 14, ancho=w - lado - 16)
+    ls, px = M.lineas_que_caben(N.sin_marcas(noticia.get('titular')), w - lado - 18, 22, 'titulo', 3, 16)
+    for k, ln in enumerate(ls):
+        M.texto(s, ln, (lado + 10, 32 + int(px * 1.02) * k), px, 'titulo')
+    pygame.draw.rect(s, M.TINTA, s.get_rect(), M.BORDE_FINO)
+    return _guardar(clave, s)

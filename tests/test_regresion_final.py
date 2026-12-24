@@ -92,8 +92,8 @@ def _correr_evento_en_vivo(tipo, detalle):
 
 
 def test_fila_de_gol_en_verde():
-    assert _correr_evento_en_vivo('gol', "¡Golazo de prueba!") == (0, 255, 136)
-    assert _correr_evento_en_vivo('caotico', "Un perro en la cancha") == (255, 68, 68)
+    assert _correr_evento_en_vivo('gol', "¡Golazo de prueba!") == (0, 0, 0)            # tinta
+    assert _correr_evento_en_vivo('caotico', "Un perro en la cancha") == (179, 0, 36)   # rojo
     print("  test_fila_de_gol_en_verde: OK")
 
 

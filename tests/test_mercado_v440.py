@@ -506,18 +506,15 @@ def test_cartel_espera_a_la_ayuda():
 
 def test_franja_no_choca_y_render():
     from alpha_football.ui import aviso_mercado as AM
-    from alpha_football.ui.league_screen import R_SOBRE
-    from alpha_football.ui.theme import get_font
+    from alpha_football.ui.league_screen import R_RIVAL, R_SOBRE
     e = estado_carrera(); e['liga'].jornada_actual = 12             # v0.4.11.0: invierno (ya no hay cierre)
     r = AM.rect_franja(e)
-    assert r is not None and r.top >= 76 and not r.colliderect(R_SOBRE) and r.bottom <= 106
-    assert 16 + AM._ancho_cabecera(e) + 8 <= r.left                 # la cabecera real de este club
+    assert r is not None and r.top > R_SOBRE.bottom and r.bottom <= R_RIVAL.top
+    assert 22 + AM._ancho_cabecera(e) + 8 <= r.left                 # la cabecera real de este club
     # v4.4.0: peor caso (liga y club con el nombre más largo): pasa al texto corto y sigue sin chocar
-    cab = ("PREMIER LEAGUE PARODIA LARGA XX  ·  Manchester City Parodia  ·  1ª División  ·  T12  ·  "
-           "Jornada 21/22  ·  $999.9M")
-    w = get_font('sm').size(cab)[0]
+    w = 1000                                                        # más que la cabecera más larga posible
     r2 = AM.rect_franja(e, ancho_cabecera=w)
-    assert 16 + w + 8 <= r2.left and r2.width < r.width
+    assert 22 + w + 8 <= r2.left and r2.width < r.width
     e['liga'].jornada_actual = 8
     assert AM.rect_franja(e) is None                                # ventana cerrada
     e['liga'].jornada_actual = 1

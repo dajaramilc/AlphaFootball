@@ -27,13 +27,13 @@ except Exception:
 logger = logging.getLogger(__name__)
 
 # v3.6.0: elementos navegables con ↑/↓ (orden visual). ←/→ ajustan el volumen, Enter activa.
-ITEMS_OPCIONES = ['volumen', 'pantalla', 'importar', 'volver', 'playlist']   # v4.7.0: + pantalla completa
+ITEMS_OPCIONES = ['volumen', 'pantalla', 'animaciones', 'importar', 'volver', 'playlist']
 
 
 def items_opciones(estado: dict) -> list:
     """v4.2.0: en carrera (no en amistoso) se suma GUARDAR PARTIDA (antes estaba en la barra del hub)."""
     if estado.get('mi_equipo') is not None and estado.get('match_mode') != 'amistoso':
-        return ITEMS_OPCIONES[:4] + ['guardar'] + ITEMS_OPCIONES[4:]
+        return ITEMS_OPCIONES[:-1] + ['guardar'] + ITEMS_OPCIONES[-1:]
     return list(ITEMS_OPCIONES)
 
 
@@ -47,7 +47,8 @@ def rects_opciones() -> dict:
         'mute': pygame.Rect(panel.left + 130, 210, 70, 50),
         'mas': pygame.Rect(panel.left + 210, 210, 60, 50),
         'barra': pygame.Rect(panel.left + 290, 225, 360, 16),
-        'pantalla': pygame.Rect(panel.right - 392, 274, 344, 38),     # v4.7.0
+        'pantalla': pygame.Rect(panel.left + 60, 276, 340, 38),     # v4.7.0
+        'animaciones': pygame.Rect(panel.left + 412, 276, 248, 38),
         'input': pygame.Rect(panel.left + 60, 360, 470, 50),      # v3.9.0: "BUSCAR" no cabía en 90 px
         'descargar': pygame.Rect(panel.left + 545, 360, 120, 50),
         'resultados': pygame.Rect(panel.left + 60, 438, 605, 5 * 24),
@@ -162,7 +163,7 @@ def render(screen, estado: dict):
         # Dibujo Playlist
         draw_gradient_bg(screen)
         draw_panel(screen, panel)
-        draw_text(screen, "PLAYLIST DEL JUEGO 🎵", (panel.left + 40, 110), size='xl', color='dorado')
+        draw_text(screen, "PLAYLIST DEL JUEGO", (panel.left + 40, 110), size='xl', color='dorado')
         
         if not canciones:
             draw_text(screen, "No se encontraron canciones en la carpeta 'music/'.", (panel.left + 60, 200), size='md', color='blanco')
@@ -172,8 +173,8 @@ def render(screen, estado: dict):
                 row_rect = pygame.Rect(panel.left + 60, y_pos, 600, 40)
                 
                 # Dibujar fondo de fila
-                pygame.draw.rect(screen, (15, 22, 42), row_rect, border_radius=6)
-                pygame.draw.rect(screen, (35, 45, 80), row_rect, width=1, border_radius=6)
+                pygame.draw.rect(screen, COLORS['caja'], row_rect)
+                pygame.draw.rect(screen, COLORS['sel'], row_rect, width=1)
                 
                 # Nombre legible de la canción
                 legible = ""
@@ -188,8 +189,8 @@ def render(screen, estado: dict):
                 r_del = next(r for r, p in del_rects if p == p_path)
                 navegacion.registrar(r_del, 'BORRAR')
                 hov_del = r_del.collidepoint(mouse_pos)
-                pygame.draw.rect(screen, (60, 20, 25) if hov_del else (20, 26, 46), r_del, border_radius=6)
-                pygame.draw.rect(screen, COLORS['rojo'], r_del, width=1, border_radius=6)
+                pygame.draw.rect(screen, COLORS['sel'] if hov_del else COLORS['caja'], r_del)
+                pygame.draw.rect(screen, COLORS['rojo'], r_del, width=1)
                 
                 font_btn = get_font('sm')
                 txt_surf = font_btn.render("BORRAR", True, COLORS['rojo'])
@@ -243,6 +244,8 @@ def render(screen, estado: dict):
                 estado['playlist_page'] = 0
             elif _r['pantalla'].collidepoint(cp):      # v4.7.0
                 alternar_pantalla_completa(estado)
+            elif _r['animaciones'].collidepoint(cp):
+                alternar_animaciones(estado)
             elif rect_volver.collidepoint(cp):
                 _persistir(audio, estado)
                 return estado.get('options_return', 'menu')
@@ -277,6 +280,8 @@ def render(screen, estado: dict):
                     estado['opt_input_activo'] = True
                 elif item == 'pantalla':                              # v4.7.0
                     alternar_pantalla_completa(estado)
+                elif item == 'animaciones':
+                    alternar_animaciones(estado)
                 elif item == 'playlist':
                     estado['opt_view'] = 'playlist'
                     estado['playlist_page'] = 0
@@ -327,20 +332,22 @@ def render(screen, estado: dict):
     draw_button(screen, rect_mas, "+", rect_mas.collidepoint(mouse_pos))
     # Barra de volumen
     barra = pygame.Rect(panel.left + 290, 225, 360, 16)
-    pygame.draw.rect(screen, (40, 50, 75), barra, border_radius=4)
+    pygame.draw.rect(screen, COLORS['pista'], barra)
     relleno = pygame.Rect(barra.left, barra.top, int(barra.width * volumen), barra.height)
-    pygame.draw.rect(screen, COLORS.get('verde', (0, 255, 136)), relleno, border_radius=4)
-    draw_text(screen, "Atajos globales en el juego: + / -", (panel.left + 60, 280), size='sm', color='azul')
+    pygame.draw.rect(screen, COLORS.get('verde', (0, 255, 136)), relleno)
+    draw_text(screen, "También con + y - en todo el juego", (panel.left + 290, 180), size='sm', color='azul')
     completa = bool(estado.get('pantalla_completa'))                  # v4.7.0
     draw_button(screen, _r['pantalla'], "PANTALLA COMPLETA: " + ("SÍ" if completa else "NO"),
                 _r['pantalla'].collidepoint(mouse_pos))
+    draw_button(screen, _r['animaciones'], "ANIMACIONES: " + ("SÍ" if estado.get('animaciones', True) else "NO"),
+                _r['animaciones'].collidepoint(mouse_pos))
 
     # Importador de música
     draw_text(screen, "IMPORTAR MÚSICA (URL o nombre de canción)", (panel.left + 60, 320), size='md', color='blanco')
     borde_input = COLORS.get('verde', (0, 255, 136)) if estado['opt_input_activo'] else COLORS.get('azul', (0, 191, 255))
     navegacion.registrar(rect_input, 'IMPORTAR', campo='texto', ok_enter=True)
-    pygame.draw.rect(screen, (12, 18, 36), rect_input, border_radius=6)
-    pygame.draw.rect(screen, borde_input, rect_input, width=2, border_radius=6)
+    pygame.draw.rect(screen, COLORS['caja'], rect_input)
+    pygame.draw.rect(screen, borde_input, rect_input, width=2)
     txt = estado['opt_url'] or "Pega una URL (Ctrl+V) o escribe una canción…"
     txt_color = 'blanco' if estado['opt_url'] else 'azul'
     mostrado = txt[-46:] if len(txt) > 46 else txt
@@ -367,9 +374,9 @@ def render(screen, estado: dict):
         navegacion.registrar(rr, 'RESULTADO')
         hov = rr.collidepoint(mouse_pos)
         try:
-            pygame.draw.rect(screen, (22, 40, 30) if hov else (14, 20, 38), rr, border_radius=4)
+            pygame.draw.rect(screen, COLORS['sel'] if hov else COLORS['caja'], rr)
             pygame.draw.rect(screen, COLORS.get('verde', (0, 255, 136)) if hov else COLORS.get('azul', (0, 191, 255)),
-                             rr, width=1, border_radius=4)
+                             rr, width=1)
         except Exception:
             pass
         dur = r.get('duration')
@@ -389,12 +396,11 @@ def render(screen, estado: dict):
     # v3.6.0: resaltado dorado del elemento con foco de teclado
     try:
         zonas = {'volumen': pygame.Rect(panel.left + 48, 168, 624, 102), 'importar': rect_input.inflate(10, 10),
-                 'pantalla': _r['pantalla'].inflate(10, 10),
+                 'pantalla': _r['pantalla'].inflate(10, 10), 'animaciones': _r['animaciones'].inflate(10, 10),
                  'volver': rect_volver.inflate(10, 10), 'playlist': rect_playlist.inflate(10, 10),
                  'guardar': rects_opciones()['guardar'].inflate(10, 10)}
         if not navegacion.activa(estado):
-            pygame.draw.rect(screen, COLORS.get('dorado', (255, 215, 0)), zonas[items[estado['opt_foco']]],
-                             width=2, border_radius=8)
+            pygame.draw.rect(screen, COLORS['rojo'], zonas[items[estado['opt_foco']]], width=3)
         draw_text(screen, "Flechas mover · Enter elegir · Esc volver",
                   (panel.left + 330, 126), size='sm', color='azul', shadow=False)
     except Exception as e_foco:
@@ -417,6 +423,16 @@ def alternar_pantalla_completa(estado: dict) -> bool:
     except Exception as e:
         logger.debug(f"No se pudo guardar la preferencia de pantalla completa: {e}")
     return nuevo
+
+
+def alternar_animaciones(estado: dict) -> None:
+    """Enciende o apaga el corte de tinta entre pantallas y lo guarda en preferencias."""
+    estado['animaciones'] = not estado.get('animaciones', True)
+    try:
+        from alpha_football import audio
+        audio.guardar_preferencias({'animaciones': estado['animaciones']})
+    except Exception as e:
+        logger.debug(f"No se pudo guardar la preferencia de animaciones: {e}")
 
 
 def _abrir_guardar(estado: dict) -> str:

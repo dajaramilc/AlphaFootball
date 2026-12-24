@@ -6,7 +6,7 @@ Implementa una interfaz alineada a la izquierda, efectos de fútbol alegre en el
 sistema de partículas animadas y soporte para el nuevo logotipo.
 """
 
-from alpha_football.ui import inicio, navegacion
+from alpha_football.ui import inicio, manga, navegacion
 import pygame
 import sys
 import logging
@@ -424,515 +424,91 @@ def _ligas_por_division(liga_user, primeras: dict, segunda: dict):
 
 
 def _dibujar_balon_decorativo(screen: pygame.Surface, cx: int, cy: int, radio: int, angulo: float):
-    """
-    Dibuja un balón de fútbol alegre dinámicamente usando comandos de dibujo de Pygame.
-    El balón se compone de un círculo blanco y pentágonos internos orientados según el ángulo.
-    """
-    try:
-        # Dibujar círculo exterior blanco con borde negro
-        pygame.draw.circle(screen, (255, 255, 255), (cx, cy), radio)
-        pygame.draw.circle(screen, (10, 14, 26), (cx, cy), radio, width=2)
-        
-        # Pentágono central
-        largo_pent = radio * 0.35
-        puntos_pent = []
-        for i in range(5):
-            ang = i * 2 * math.pi / 5 + angulo
-            x = cx + int(largo_pent * math.cos(ang))
-            y = cy + int(largo_pent * math.sin(ang))
-            puntos_pent.append((x, y))
-        
-        try:
-            pygame.draw.polygon(screen, (20, 26, 46), puntos_pent)
-        except Exception:
-            # Fallback si falla el polígono
-            pass
-        
-        # Conectar vértices centrales a la periferia y dibujar gajos externos
-        for i in range(5):
-            x_centro, y_centro = puntos_pent[i]
-            # Dirección radial
-            ang_per = i * 2 * math.pi / 5 + angulo
-            x_per = cx + int(radio * math.cos(ang_per))
-            y_per = cy + int(radio * math.sin(ang_per))
-            pygame.draw.line(screen, (10, 14, 26), (x_centro, y_centro), (x_per, y_per), 2)
-            
-            # Dibujar pequeños triángulos en la periferia para simular los gajos del balón
-            ang_der = ang_per + math.pi / 5
-            x_der = cx + int(radio * math.cos(ang_der))
-            y_der = cy + int(radio * math.sin(ang_der))
-            
-            ang_izq = ang_per - math.pi / 5
-            x_izq = cx + int(radio * math.cos(ang_izq))
-            y_izq = cy + int(radio * math.sin(ang_izq))
-            
-            # Líneas del gajo externo
-            try:
-                pygame.draw.polygon(screen, (10, 14, 26), [puntos_pent[i], (x_der, y_der), (x_izq, y_izq)], width=1)
-            except Exception:
-                pass
-    except Exception as e:
-        logger.error(f"Error al dibujar balón decorativo: {e}")
+    """Balón de tinta que gira."""
+    pygame.draw.circle(screen, manga.PAPEL, (cx, cy), radio)
+    pent = [(cx + radio * .36 * math.cos(i * 2 * math.pi / 5 + angulo),
+             cy + radio * .36 * math.sin(i * 2 * math.pi / 5 + angulo)) for i in range(5)]
+    manga.poligono(screen, pent, manga.TINTA)
+    for i, (x, y) in enumerate(pent):
+        a = i * 2 * math.pi / 5 + angulo
+        pygame.draw.line(screen, manga.TINTA, (x, y), (cx + radio * .72 * math.cos(a), cy + radio * .72 * math.sin(a)), 2)
+        gajo = [(cx + radio * k * math.cos(a + d), cy + radio * k * math.sin(a + d))
+                for k, d in ((.72, 0), (.97, -.34), (.97, .34))]
+        manga.poligono(screen, gajo, manga.TINTA)
+    pygame.draw.circle(screen, manga.TINTA, (cx, cy), radio, width=max(2, radio // 22))
 
 
-def _dibujar_logo_fallback(screen: pygame.Surface, x: int, y: int):
-    """
-    Dibuja un logo dinámico y alegre directamente en pantalla con Pygame
-    si no está disponible el archivo logo.png.
-    """
-    try:
-        # Caja contenedora del logo (estilo mini campo de fútbol)
-        ancho, alto = 400, 100
-        rect_caja = pygame.Rect(x, y, ancho, alto)
-        
-        # Fondo verde césped y borde brillante con esquinas redondeadas
-        try:
-            pygame.draw.rect(screen, (15, 80, 45), rect_caja, border_radius=10)
-            pygame.draw.rect(screen, COLORS.get('verde', (0, 255, 136)), rect_caja, width=3, border_radius=10)
-        except TypeError:
-            pygame.draw.rect(screen, (15, 80, 45), rect_caja)
-            pygame.draw.rect(screen, COLORS.get('verde', (0, 255, 136)), rect_caja, width=3)
-        
-        # Líneas de campo de fútbol de adorno
-        pygame.draw.line(screen, (255, 255, 255), (x + ancho // 2, y), (x + ancho // 2, y + alto), 2)
-        try:
-            pygame.draw.circle(screen, (255, 255, 255), (x + ancho // 2, y + alto // 2), 22, width=2)
-        except Exception:
-            pass
-        
-        # Balón animado en el centro
-        _dibujar_balon_decorativo(screen, x + ancho // 2, y + alto // 2, 12, pygame.time.get_ticks() / 1000.0)
-        
-        # Textos a los lados
-        font = get_font('lg')
-        # Lado izquierdo
-        texto_izq = font.render("ALPHA", True, COLORS.get('blanco', (255, 255, 255)))
-        rect_izq = texto_izq.get_rect(center=(x + ancho // 4, y + alto // 2))
-        screen.blit(texto_izq, rect_izq)
-        
-        # Lado derecho
-        texto_der = font.render("FOOTBALL", True, COLORS.get('verde', (0, 255, 136)))
-        rect_der = texto_der.get_rect(center=(x + 3 * ancho // 4, y + alto // 2))
-        screen.blit(texto_der, rect_der)
-        
-    except Exception as e:
-        logger.error(f"Error al dibujar logo fallback: {e}")
-        # Dibujar un texto de respaldo básico si todo falla
-        draw_text(screen, "ALPHA FOOTBALL", (x, y), size='xl', color='verde')
+
 
 
 def _dibujar_logo_principal(screen: pygame.Surface, x: int, y: int, estado: dict):
-    """
-    Intenta cargar y dibujar el logotipo oficial en formato imagen PNG.
-    Si el archivo no está en disco, delega en el renderizado vectorial de respaldo.
-    """
-    try:
-        # Cachear en el estado para optimizar lecturas de disco
-        if 'cached_logo' in estado:
-            if estado['cached_logo'] is not None:
-                screen.blit(estado['cached_logo'], (x, y))
-                return
-            else:
-                _dibujar_logo_fallback(screen, x, y)
-                return
-                
-        # Ruta de búsqueda de la imagen
-        ruta_logo = os.path.join("alpha_football", "assets", "logo.png")
-        
-        if os.path.exists(ruta_logo):
-            try:
-                logo_img = pygame.image.load(ruta_logo).convert_alpha()
-                # Escalar suavemente al tamaño de la interfaz a la izquierda (400x100)
-                logo_img = pygame.transform.smoothscale(logo_img, (400, 100))
-                estado['cached_logo'] = logo_img
-                screen.blit(logo_img, (x, y))
-                return
-            except Exception as e_load:
-                logger.error(f"Error cargando imagen del logo: {e_load}. Usando fallback.")
-                estado['cached_logo'] = None
-        else:
-            logger.info("El archivo de logotipo no se encuentra en disco. Usando fallback vectorial.")
-            estado['cached_logo'] = None
-            
-        _dibujar_logo_fallback(screen, x, y)
-        
-    except Exception as e:
-        logger.error(f"Error general en _dibujar_logo_principal: {e}. Dibujando texto básico.")
-        draw_text(screen, "ALPHA FOOTBALL", (x, y), size='xl', color='verde')
+    """El logo «Balón de impacto» (manga.logo)."""
+    screen.blit(manga.logo(110), (x, y))
 
 
-def _inicializar_y_dibujar_particulas(screen: pygame.Surface, estado: dict):
-    """
-    Actualiza y dibuja partículas alegres flotantes de fondo para ambientar el juego.
-    Las partículas pueden ser balones pequeños, estrellas doradas o confeti multicolor.
-    """
-    try:
-        # Inicializar partículas si no existen en el estado
-        if 'particulas' not in estado or not estado['particulas']:
-            particulas = []
-            for _ in range(25):  # 25 partículas es un buen balance de rendimiento
-                particulas.append({
-                    'x': random.randint(0, SCREEN_W),
-                    'y': random.randint(0, SCREEN_H),
-                    'vx': random.uniform(-0.8, 0.8),
-                    'vy': random.uniform(0.4, 1.2),  # Movimiento hacia abajo
-                    'tipo': random.choice(['balon', 'estrella', 'confeti']),
-                    'tamano': random.randint(8, 14),
-                    'angulo': random.uniform(0, 360),
-                    'rotacion': random.uniform(-1.5, 1.5),
-                    'color': random.choice([COLORS['verde'], COLORS['azul'], COLORS['dorado'], COLORS['rojo']])
-                })
-            estado['particulas'] = particulas
-            
-        # Actualizar y dibujar cada partícula
-        for p in estado['particulas']:
-            p['x'] += p['vx']
-            p['y'] += p['vy']
-            p['angulo'] += p['rotacion']
-            
-            # Reposicionar si sale de la pantalla
-            if p['y'] > SCREEN_H + 20:
-                p['y'] = -20
-                p['x'] = random.randint(0, SCREEN_W)
-                p['vy'] = random.uniform(0.4, 1.2)
-            if p['x'] < -20 or p['x'] > SCREEN_W + 20:
-                p['x'] = random.randint(0, SCREEN_W)
-                
-            px, py = int(p['x']), int(p['y'])
-            tam = p['tamano']
-            
-            if p['tipo'] == 'balon':
-                # Dibujar un pequeño balón de fútbol
-                pygame.draw.circle(screen, (255, 255, 255), (px, py), tam)
-                pygame.draw.circle(screen, (10, 14, 26), (px, py), tam, width=1)
-                for i in range(3):
-                    rad = i * math.pi / 3 + p['angulo']
-                    ex = px + int(tam * math.cos(rad))
-                    ey = py + int(tam * math.sin(rad))
-                    pygame.draw.line(screen, (10, 14, 26), (px, py), (ex, ey), 1)
-            elif p['tipo'] == 'estrella':
-                # Dibujar estrella de 5 puntas
-                puntos = []
-                for i in range(10):
-                    r = tam if i % 2 == 0 else tam // 2
-                    rad = i * math.pi / 5 + p['angulo']
-                    puntos.append((px + r * math.cos(rad), py + r * math.sin(rad)))
-                try:
-                    pygame.draw.polygon(screen, p['color'], puntos)
-                except Exception:
-                    pass
-            else:
-                # Dibujar confeti rectangular
-                ancho_c, alto_c = tam, tam // 2
-                rad = p['angulo']
-                cos_a, sin_a = math.cos(rad), math.sin(rad)
-                puntos_rect = [
-                    (px + int(-ancho_c*cos_a - -alto_c*sin_a), py + int(-ancho_c*sin_a + -alto_c*cos_a)),
-                    (px + int(ancho_c*cos_a - -alto_c*sin_a), py + int(ancho_c*sin_a + -alto_c*cos_a)),
-                    (px + int(ancho_c*cos_a - alto_c*sin_a), py + int(ancho_c*sin_a + alto_c*cos_a)),
-                    (px + int(-ancho_c*cos_a - alto_c*sin_a), py + int(-ancho_c*sin_a + alto_c*cos_a))
-                ]
-                try:
-                    pygame.draw.polygon(screen, p['color'], puntos_rect)
-                except Exception:
-                    pass
-                
-    except Exception as e:
-        logger.error(f"Error al procesar partículas en el menú: {e}. Limpiando lista para evitar caídas.")
-        estado['particulas'] = []
+
 
 
 def _dibujar_fondo_futbol(screen: pygame.Surface):
-    """
-    Dibuja un fondo futbolístico alegre con bandas de césped verde alternantes y líneas de campo
-    sobre el gradiente azul base para mantener una atmósfera de estadio premium.
-    """
-    try:
-        # 1. Dibujar el gradiente azul base de fondo
-        draw_gradient_bg(screen)
-        
-        # 2. Dibujar franjas de césped semi-transparentes
-        ancho_franja = 80
-        surf_patron = pygame.Surface((SCREEN_W, SCREEN_H), pygame.SRCALPHA)
-        
-        # Bandas verdes neón extremadamente sutiles
-        for x in range(0, SCREEN_W, ancho_franja * 2):
-            pygame.draw.rect(surf_patron, (0, 255, 136, 8), (x, 0, ancho_franja, SCREEN_H))
-            
-        # 3. Dibujar líneas de cal del campo de fútbol con brillo semi-transparente
-        color_linea = (255, 255, 255, 20)
-        
-        # Línea de medio campo
-        pygame.draw.line(surf_patron, color_linea, (SCREEN_W // 2, 0), (SCREEN_W // 2, SCREEN_H), 2)
-        # Círculo central
-        try:
-            pygame.draw.circle(surf_patron, color_linea, (SCREEN_W // 2, SCREEN_H // 2), 160, width=2)
-            pygame.draw.circle(surf_patron, color_linea, (SCREEN_W // 2, SCREEN_H // 2), 6)
-        except Exception:
-            pass
-        
-        # Área de portería izquierda (cerca de los menús alineados a la izquierda)
-        try:
-            pygame.draw.rect(surf_patron, color_linea, (-2, SCREEN_H // 2 - 200, 220, 400), width=2)
-            pygame.draw.rect(surf_patron, color_linea, (-2, SCREEN_H // 2 - 100, 80, 200), width=2)
-            pygame.draw.arc(surf_patron, color_linea, (120, SCREEN_H // 2 - 80, 200, 160), -math.pi/2, math.pi/2, width=2)
-        except Exception:
-            pass
-        
-        # Área de portería derecha
-        try:
-            pygame.draw.rect(surf_patron, color_linea, (SCREEN_W - 218, SCREEN_H // 2 - 200, 220, 400), width=2)
-            pygame.draw.rect(surf_patron, color_linea, (SCREEN_W - 78, SCREEN_H // 2 - 100, 80, 200), width=2)
-            pygame.draw.arc(surf_patron, color_linea, (SCREEN_W - 320, SCREEN_H // 2 - 80, 200, 160), math.pi/2, 3*math.pi/2, width=2)
-        except Exception:
-            pass
-        
-        screen.blit(surf_patron, (0, 0))
-        
-    except Exception as e:
-        logger.error(f"Error al dibujar fondo de fútbol alegre: {e}. Usando color de fondo plano como fallback.")
-        try:
-            screen.fill(COLORS.get('bg', (10, 14, 26)))
-        except Exception:
-            pass
+    """Papel con el círculo central de una cancha asomando a la derecha."""
+    draw_gradient_bg(screen)
+    pygame.draw.circle(screen, manga.TONO, (SCREEN_W, SCREEN_H // 2), 330, width=4)
 
 
 def _dibujar_boton_premium(screen: pygame.Surface, rect: pygame.Rect, texto: str, hover: bool) -> pygame.Rect:
-    """
-    Dibuja un botón interactivo elegante y premium con bordes redondeados y efectos interactivos.
-    Si hay hover, el botón se desplaza ligeramente, el borde brilla en verde neón y aparece un balón alegre girando.
-    """
-    navegacion.registrar(rect, texto)
-    button_rect = pygame.Rect(rect)
-    try:
-        # Desplazamiento interactivo suave cuando hay hover
-        if hover:
-            dibujo_rect = pygame.Rect(button_rect.left + 8, button_rect.top, button_rect.width - 8, button_rect.height)
-            bg_color = (25, 38, 70)          # Fondo azulado/verde brillante
-            border_color = COLORS.get('verde', (0, 255, 136))   # Borde verde neón
-            text_color = COLORS.get('verde', (0, 255, 136))     # Texto verde
-        else:
-            dibujo_rect = button_rect
-            bg_color = COLORS.get('panel', (20, 26, 46))       # Fondo azul oscuro
-            border_color = COLORS.get('azul', (0, 191, 255))    # Borde azul celeste
-            text_color = COLORS.get('blanco', (255, 255, 255))  # Texto blanco
-            
-        # Dibujar sombra del botón para efecto tridimensional
-        sombra_rect = pygame.Rect(dibujo_rect.left + 3, dibujo_rect.top + 3, dibujo_rect.width, dibujo_rect.height)
-        try:
-            pygame.draw.rect(screen, (5, 8, 15), sombra_rect, border_radius=8)
-        except TypeError:
-            pygame.draw.rect(screen, (5, 8, 15), sombra_rect)
-            
-        # Dibujar el cuerpo del botón
-        try:
-            pygame.draw.rect(screen, bg_color, dibujo_rect, border_radius=8)
-            pygame.draw.rect(screen, border_color, dibujo_rect, width=2, border_radius=8)
-        except TypeError:
-            pygame.draw.rect(screen, bg_color, dibujo_rect)
-            pygame.draw.rect(screen, border_color, dibujo_rect, width=2)
-            
-        # Dibujo del texto e iconos
-        font = get_font('md')
-        text_surf = font.render(texto, True, text_color)
-        text_rect = text_surf.get_rect()
-        
-        if hover:
-            # Dibujar el balón flotando y girando al lado del texto
-            angulo_balon = pygame.time.get_ticks() / 200.0
-            bx = dibujo_rect.left + 25
-            by = dibujo_rect.centery
-            _dibujar_balon_decorativo(screen, bx, by, 10, angulo_balon)
-            # Centrar texto en el espacio restante del botón
-            text_rect.center = (dibujo_rect.left + (dibujo_rect.width + 35) // 2, dibujo_rect.centery)
-        else:
-            text_rect.center = dibujo_rect.center
-            
-        screen.blit(text_surf, text_rect)
-        
-    except Exception as e:
-        logger.error(f"Error en _dibujar_boton_premium para '{texto}': {e}. Usando fallback.")
-        # Fallback a draw_button de theme.py
-        try:
-            draw_button(screen, rect, texto, hover)
-        except Exception:
-            pass
-            
-    return button_rect
+    """Botón del menú: con el foco se corre a la derecha y muestra una punta roja."""
+    r = pygame.Rect(rect)
+    if hover:
+        manga.poligono(screen, [(r.x - 4, r.y + 6), (r.x - 4, r.bottom - 7), (r.x + 12, r.centery)], manga.ROJO)
+        manga.boton(screen, (r.x + 14, r.y, r.width - 14, r.height), texto, True, px=24, registrar=False)
+        navegacion.registrar(r, texto)
+        return r
+    return manga.boton(screen, r, texto, px=24)
 
 
 def _dibujar_boton_rojo(screen: pygame.Surface, rect: pygame.Rect, texto: str, hover: bool) -> pygame.Rect:
-    """
-    Dibuja un botón rojo premium interactivo con bordes redondeados y efectos interactivos.
-    Utilizado para confirmación y acciones destructivas (p.ej. eliminar slots de guardado).
-    """
-    navegacion.registrar(rect, texto)
-    button_rect = pygame.Rect(rect)
-    try:
-        if hover:
-            dibujo_rect = pygame.Rect(button_rect.left, button_rect.top - 2, button_rect.width, button_rect.height)
-            bg_color = (60, 20, 25)
-            border_color = COLORS.get('rojo', (255, 68, 68))
-            text_color = COLORS.get('rojo', (255, 68, 68))
-        else:
-            dibujo_rect = button_rect
-            bg_color = COLORS.get('panel', (20, 26, 46))
-            border_color = COLORS.get('rojo', (255, 68, 68))
-            text_color = COLORS.get('blanco', (255, 255, 255))
-            
-        sombra_rect = pygame.Rect(dibujo_rect.left + 3, dibujo_rect.top + 3, dibujo_rect.width, dibujo_rect.height)
-        try:
-            pygame.draw.rect(screen, (5, 8, 15), sombra_rect, border_radius=8)
-        except TypeError:
-            pygame.draw.rect(screen, (5, 8, 15), sombra_rect)
-            
-        try:
-            pygame.draw.rect(screen, bg_color, dibujo_rect, border_radius=8)
-            pygame.draw.rect(screen, border_color, dibujo_rect, width=2, border_radius=8)
-        except TypeError:
-            pygame.draw.rect(screen, bg_color, dibujo_rect)
-            pygame.draw.rect(screen, border_color, dibujo_rect, width=2)
-            
-        font = get_font('sm')
-        text_surf = font.render(texto, True, text_color)
-        text_rect = text_surf.get_rect(center=dibujo_rect.center)
-        screen.blit(text_surf, text_rect)
-    except Exception as e:
-        logger.error(f"Error al dibujar boton rojo: {e}")
-    return button_rect
+    """Botón de confirmar o borrar."""
+    return manga.boton(screen, rect, texto, hover, principal=True, px=18)
 
+
+FRASES_MENU = [
+    "¡El fútbol se juega con la mente, pero se siente con el corazón!",
+    "¡Diseña la táctica perfecta, domina el mediocampo y alcanza la copa!",
+    "¡El verdadero estratega ve el espacio donde otros solo ven rivales!",
+    "¡Precios reales en el mercado! Ficha con inteligencia y cabeza.",
+    "¡Las copas internacionales te esperan para escribir tu nombre en la gloria!",
+    "¡Alinea tu equipo con alegría y entrena a las futuras estrellas mundiales!",
+    "¡El grito de gol es el idioma universal de la alegría táctica!",
+]
 
 
 def _dibujar_panel_derecho(screen: pygame.Surface, estado: dict):
-    """
-    Dibuja un panel informativo premium y alegre sobre el fútbol en el lado derecho de la pantalla
-    para equilibrar visualmente el menú principal alineado a la izquierda.
-    """
+    """Viñeta de la derecha del menú: el balón que flota y una frase que cambia cada 8 segundos."""
     try:
-        panel_rect = R_PANEL_DERECHO
-        
-        # Dibujar panel con esquinas redondeadas y brillo dual
-        try:
-            pygame.draw.rect(screen, (15, 22, 40, 200), panel_rect, border_radius=15) # Fondo semi-transparente
-            pygame.draw.rect(screen, COLORS.get('azul', (0, 191, 255)), panel_rect, width=2, border_radius=15) # Borde exterior
-            
-            borde_interno = pygame.Rect(panel_rect.left + 4, panel_rect.top + 4, panel_rect.width - 8, panel_rect.height - 8)
-            pygame.draw.rect(screen, (0, 255, 136, 40), borde_interno, width=1, border_radius=12)
-        except TypeError:
-            pygame.draw.rect(screen, COLORS.get('panel', (20, 26, 46)), panel_rect)
-            pygame.draw.rect(screen, COLORS.get('azul', (0, 191, 255)), panel_rect, width=2)
-
-        # Frases de fútbol alegres y tácticas
-        frases = [
-            "¡El fútbol se juega con la mente, pero se siente con el corazón!",
-            "¡Diseña la táctica perfecta, domina el mediocampo y alcanza la copa!",
-            "¡El verdadero estratega ve el espacio donde otros solo ven rivales!",
-            "¡Precios reales en el mercado! Ficha con inteligencia y cabeza.",
-            "¡Las copas internacionales te esperan para escribir tu nombre en la gloria!",
-            "¡Alinea tu equipo con alegría y entrena a las futuras estrellas mundiales!",
-            "¡El grito de gol es el idioma universal de la alegría táctica!"
-        ]
-        
-        # Elegir frase basándose en los ticks de pygame
-        indice_frase = (pygame.time.get_ticks() // 8000) % len(frases)
-        frase_actual = frases[indice_frase]
-        
-        # Dibujar título del panel
-        draw_text(screen, "DIARIO DE ESTRATEGIA", (670, 130), size='lg', color='verde')
-        
-        # Dibujar gran balón de fútbol alegre en el centro del panel con levitación suave
-        levitacion = int(10 * math.sin(pygame.time.get_ticks() / 500.0))
-        cx, cy = 900, 310 + levitacion
-        angulo_giro = pygame.time.get_ticks() / 1000.0
-        
-        # Sombra del balón
-        try:
-            pygame.draw.ellipse(screen, (5, 8, 15), (cx - 60, 410, 120, 20))
-        except Exception:
-            pass
-        
-        # Balón principal
-        _dibujar_balon_decorativo(screen, cx, cy, 70, angulo_giro)
-        
-        # Dibujar la frase motivadora envuelta
-        font_sm = get_font('sm')
-        
-        # Envoltura de texto
-        palabras = frase_actual.split(' ')
-        lineas = []
-        linea_actual = ""
-        for palabra in palabras:
-            test_linea = linea_actual + palabra + " "
-            if font_sm.size(test_linea)[0] > 440:
-                lineas.append(linea_actual.strip())
-                linea_actual = palabra + " "
-            else:
-                linea_actual = test_linea
-        if linea_actual:
-            lineas.append(linea_actual.strip())
-            
-        # Dibujar líneas de texto
-        y_texto = 450
-        for linea in lineas:
-            text_surf = font_sm.render(linea, True, COLORS.get('blanco', (255, 255, 255)))
-            text_rect = text_surf.get_rect(center=(900, y_texto))
-            screen.blit(text_surf, text_rect)
-            y_texto += 22
-            
+        r = R_PANEL_DERECHO
+        manga.vineta(screen, r, manga.TONO, con_trama=True)
+        manga.velocidad(screen, r, (r.width // 2, 210), 5, 22)
+        cab = pygame.Rect(r.x, r.y, 330, 48)
+        pygame.draw.rect(screen, manga.TINTA, cab)
+        manga.texto(screen, "DIARIO DE ESTRATEGIA", (cab.x + 18, cab.centery), 28, 'titulo', manga.PAPEL, 'midleft', 300)
+        sube = int(10 * math.sin(pygame.time.get_ticks() / 500.0))
+        pygame.draw.ellipse(screen, manga.TINTA, (r.centerx - 70 + sube, r.y + 322, 140 - 2 * sube, 16))
+        _dibujar_balon_decorativo(screen, r.centerx, r.y + 210 + sube, 92, pygame.time.get_ticks() / 1000.0)
+        caja = pygame.Rect(r.x + 24, r.bottom - 142, r.width - 48, 118)
+        manga.vineta(screen, caja, borde=manga.BORDE_FINO)
+        frase = FRASES_MENU[(pygame.time.get_ticks() // 8000) % len(FRASES_MENU)]
+        ls = manga.lineas(frase, caja.width - 40, 22, 'negrita', 3)
+        for i, ln in enumerate(ls):
+            manga.texto(screen, ln, (caja.centerx, caja.centery + round((i - (len(ls) - 1) / 2) * 27)), 22, 'negrita',
+                        ancla='center')
     except Exception as e:
-        logger.error(f"Error al dibujar panel derecho decorativo: {e}")
+        logger.error(f"Error al dibujar la viñeta del menú: {e}")
 
 
 def _dibujar_estrellas_prestigio(screen: pygame.Surface, x: int, y: int, estrellas_count: float, estado: dict):
-    """
-    Dibuja el prestigio del equipo usando las imágenes de estrellas de st-1,
-    o cae a caracteres dorados si los assets no están disponibles.
-    """
-    try:
-        # Carga perezosa de imágenes de estrella en el estado
-        if 'star_active' not in estado:
-            import os
-            ruta_act = os.path.join("alpha_football", "assets", "star_active.png")
-            ruta_inact = os.path.join("alpha_football", "assets", "star_inactive.png")
-            
-            estado['star_active'] = None
-            estado['star_inactive'] = None
-            
-            if os.path.exists(ruta_act):
-                try:
-                    estado['star_active'] = pygame.image.load(ruta_act).convert_alpha()
-                except Exception:
-                    pass
-            if os.path.exists(ruta_inact):
-                try:
-                    estado['star_inactive'] = pygame.image.load(ruta_inact).convert_alpha()
-                except Exception:
-                    pass
-                    
-        img_act = estado.get('star_active')
-        img_inact = estado.get('star_inactive')
-        
-        # Dibujar las estrellas
-        if img_act and img_inact:
-            pos_x = x
-            for i in range(5):
-                # Decidir si la estrella se muestra activa
-                if i < estrellas_count:
-                    screen.blit(img_act, (pos_x, y))
-                else:
-                    screen.blit(img_inact, (pos_x, y))
-                pos_x += 36
-        else:
-            # Fallback a caracteres unicode dorados "★"
-            stars_int = int(estrellas_count)
-            stars_str = "★" * stars_int
-            if estrellas_count % 1 >= 0.5:
-                stars_str += "½"
-            stars_str += "☆" * (5 - len(stars_str))
-            draw_text(screen, stars_str, (x, y), size='md', color='dorado')
-            
-    except Exception as e:
-        logger.error(f"Error al dibujar estrellas de prestigio: {e}")
+    """Prestigio del club en estrellas (la media estrella se redondea hacia arriba)."""
+    llenas = max(0, min(5, int(estrellas_count + .5)))
+    manga.texto(screen, "★" * llenas + "☆" * (5 - llenas), (x, y), 30, 'texto')
 
 
 def _aplicar_estado_cargado(estado: dict, loaded) -> bool:
@@ -1152,7 +728,6 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
     # 3. Dibujar fondo de fútbol y partículas alegres (la pantalla principal trae el suyo)
     if estado['menu_step'] != 'main':
         _dibujar_fondo_futbol(screen)
-        _inicializar_y_dibujar_particulas(screen, estado)
 
     # --- PANTALLA PRINCIPAL DEL MENÚ ---
     if estado['menu_step'] == 'main':
@@ -1246,12 +821,12 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
             try:
                 # Fondo del botón (hover o teclado tienen prioridad)
                 if kb_selected and not hover:
-                    bg = (50, 60, 100)  # azul-violeta para teclado
+                    bg = COLORS['sel']  # azul-violeta para teclado
                 elif hover:
-                    bg = (30, 45, 75)
+                    bg = COLORS['sel']
                 else:
-                    bg = (12, 18, 36)
-                pygame.draw.rect(screen, bg, btn_rect, border_radius=8)
+                    bg = COLORS['caja']
+                pygame.draw.rect(screen, bg, btn_rect)
                 # Borde (dorado si está resaltado por teclado, verde si es hover, azul normal)
                 if kb_selected and not hover:
                     borde = COLORS.get('dorado', (255, 215, 0))
@@ -1262,12 +837,12 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                 else:
                     borde = COLORS.get('azul', (0, 191, 255))
                     borde_w = 2
-                pygame.draw.rect(screen, borde, btn_rect, width=borde_w, border_radius=8)
+                pygame.draw.rect(screen, borde, btn_rect, width=borde_w)
                 # Pill del emoji a la izquierda
                 pill = pygame.Rect(btn_rect.x + 6, btn_rect.y + 6, 38, btn_rect.height - 12)   # v3.7.0: más angosta
-                pygame.draw.rect(screen, COLORS.get('dorado', (255, 215, 0)), pill, border_radius=6)
-                draw_text(screen, pais['emoji'], (pill.x + 4, pill.y + 12), size='md',
-                          color='azul', shadow=False)
+                pygame.draw.rect(screen, COLORS.get('dorado', (255, 215, 0)), pill)
+                draw_text(screen, pais['emoji'], (pill.x + 6, pill.y + 9), size='md',
+                          color='bg', shadow=False)
                 # Indicador de selección por teclado
                 if kb_selected and not hover:
                     draw_text(screen, "▶", (btn_rect.x + btn_rect.width - 30, btn_rect.y + 18),
@@ -1276,12 +851,12 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                 pass
             # Nombre del país en grande
             draw_text(screen, pais['nombre'].upper(),
-                      (btn_rect.x + 52, btn_rect.y + 6), size='lg',
+                      (btn_rect.x + 52, btn_rect.y + 3), size='lg',
                       color='dorado' if (kb_selected and not hover) else ('verde' if hover else 'blanco'))
             # Subtítulo: nombre de la liga
             nombre_1a = _paises.nombre_liga(pais['liga_id'], 1)   # v3.7.0: con el nombre del editor
             draw_text(screen, nombre_1a if len(nombre_1a) <= 23 else nombre_1a[:22] + "…",
-                      (btn_rect.x + 52, btn_rect.y + 34), size='sm', color='azul')
+                      (btn_rect.x + 52, btn_rect.y + 36), size='sm', color='azul')
 
             if click_pos and btn_rect.collidepoint(click_pos):
                 estado['selected_country_id'] = pais['codigo']
@@ -1293,7 +868,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
         draw_panel(screen, panel_rect)
         if hovered_pais:
             try:
-                draw_text(screen, hovered_pais['nombre'].upper(), (760, 300),
+                draw_text(screen, hovered_pais['nombre'].upper(), (760, 292),
                           size='xl', color='dorado')
                 _tid = hovered_pais['liga_id']   # v3.7.0: nombres del editor + equipos/jornadas calculados
                 draw_text(screen, f"1ª: {_paises.nombre_liga(_tid, 1)[:40]}", (760, 350), size='sm', color='verde')
@@ -1384,13 +959,13 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
 
         def _draw_div_btn(rect, titulo, color_acc, hover, info_lines):
             try:
-                pygame.draw.rect(screen, (12, 18, 36), rect, border_radius=10)
+                pygame.draw.rect(screen, COLORS['caja'], rect)
                 pygame.draw.rect(screen,
                                  color_acc if hover else COLORS.get('azul', (0, 191, 255)),
-                                 rect, width=3, border_radius=10)
+                                 rect, width=3)
             except Exception:
                 pass
-            draw_text(screen, titulo, (rect.x + 22, rect.y + 14), size='xl', color=color_acc)
+            draw_text(screen, titulo, (rect.x + 22, rect.y + 6), size='xl', color=color_acc)
             for j, line in enumerate(info_lines):
                 draw_text(screen, line, (rect.x + 22, rect.y + 62 + j * 22),
                           size='sm', color='blanco')
@@ -1555,9 +1130,9 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
         name_rect = R_DT_NOMBRE
         foco_name = (estado['dt_focus'] == 'name')
         navegacion.registrar(name_rect, campo='texto', principal=True)
-        pygame.draw.rect(screen, (12, 18, 36), name_rect, border_radius=6)
+        pygame.draw.rect(screen, COLORS['caja'], name_rect)
         pygame.draw.rect(screen, COLORS.get('verde', (0, 255, 136)) if foco_name else COLORS.get('azul', (0, 191, 255)),
-                         name_rect, width=2, border_radius=6)
+                         name_rect, width=2)
         nombre_txt = estado.get('dt_nombre', '') or "Escribe tu nombre…"
         draw_text(screen, nombre_txt[:30], (name_rect.x + 10, name_rect.y + 12), size='sm',
                   color='blanco' if estado.get('dt_nombre') else 'azul')
@@ -1578,9 +1153,9 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
         nac_rect = R_DT_NAC_LIBRE
         foco_nac = (estado['dt_focus'] == 'nac')
         navegacion.registrar(nac_rect, campo='texto')
-        pygame.draw.rect(screen, (12, 18, 36), nac_rect, border_radius=6)
+        pygame.draw.rect(screen, COLORS['caja'], nac_rect)
         pygame.draw.rect(screen, COLORS.get('verde', (0, 255, 136)) if foco_nac else COLORS.get('azul', (0, 191, 255)),
-                         nac_rect, width=2, border_radius=6)
+                         nac_rect, width=2)
         nac_txt = estado.get('dt_nac_custom', '') or "Escribe otra…"
         draw_text(screen, nac_txt[:24], (nac_rect.x + 8, nac_rect.y + 11), size='sm',
                   color='blanco' if estado.get('dt_nac_custom') else 'azul')
@@ -1836,12 +1411,12 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
         if slot_a_borrar:
             # Dibujamos un overlay oscuro translúcido
             overlay = pygame.Surface((SCREEN_W, SCREEN_H), pygame.SRCALPHA)
-            overlay.fill((10, 14, 26, 210))
+            overlay.fill((0, 0, 0, 165))
             screen.blit(overlay, (0, 0))
             
             modal_rect = pygame.Rect(SCREEN_W // 2 - 220, SCREEN_H // 2 - 100, 440, 200)
-            pygame.draw.rect(screen, COLORS.get('panel', (20, 26, 46)), modal_rect, border_radius=12)
-            pygame.draw.rect(screen, COLORS.get('rojo', (255, 68, 68)), modal_rect, width=2, border_radius=12)
+            pygame.draw.rect(screen, COLORS.get('panel', (20, 26, 46)), modal_rect)
+            pygame.draw.rect(screen, COLORS.get('rojo', (255, 68, 68)), modal_rect, width=2)
             
             draw_text(screen, "CONFIRMAR BORRADO", (modal_rect.centerx - 120, modal_rect.y + 20), size='md', color='rojo')
             draw_text(screen, f"¿Deseas eliminar la partida del Slot {slot_a_borrar}?", (modal_rect.centerx - 170, modal_rect.y + 70), size='sm', color='blanco')
@@ -1877,7 +1452,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
         _dibujar_logo_principal(screen, 100, 80, estado)
         fase = estado.get('amis_phase', 'local')
         equipo_paso = "LOCAL" if fase == 'local' else "VISITANTE"
-        draw_text(screen, f"AMISTOSO — PAÍS DEL EQUIPO {equipo_paso}", (100, 195), size='lg', color='verde')
+        draw_text(screen, f"AMISTOSO — PAÍS DEL {equipo_paso}", (100, 195), size='lg', color='verde')
         if fase == 'visitante' and estado.get('amis_local'):
             draw_text(screen, f"Local: {estado['amis_local'].nombre}", (100, 235), size='sm', color='dorado')
         # Hint teclado
@@ -1915,12 +1490,12 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                 pass
             try:
                 if kb_selected and not hover:
-                    bg = (50, 60, 100)
+                    bg = COLORS['sel']
                 elif hover:
-                    bg = (30, 45, 75)
+                    bg = COLORS['sel']
                 else:
-                    bg = (12, 18, 36)
-                pygame.draw.rect(screen, bg, btn_rect, border_radius=8)
+                    bg = COLORS['caja']
+                pygame.draw.rect(screen, bg, btn_rect)
                 if kb_selected and not hover:
                     borde = COLORS.get('dorado', (255, 215, 0))
                     borde_w = 3
@@ -1930,11 +1505,11 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                 else:
                     borde = COLORS.get('azul', (0, 191, 255))
                     borde_w = 2
-                pygame.draw.rect(screen, borde, btn_rect, width=borde_w, border_radius=8)
+                pygame.draw.rect(screen, borde, btn_rect, width=borde_w)
                 pill = pygame.Rect(btn_rect.x + 6, btn_rect.y + 6, 38, btn_rect.height - 12)   # v3.7.0
-                pygame.draw.rect(screen, COLORS.get('dorado', (255, 215, 0)), pill, border_radius=6)
-                draw_text(screen, pais['emoji'], (pill.x + 4, pill.y + 12), size='md',
-                          color='azul', shadow=False)
+                pygame.draw.rect(screen, COLORS.get('dorado', (255, 215, 0)), pill)
+                draw_text(screen, pais['emoji'], (pill.x + 6, pill.y + 9), size='md',
+                          color='bg', shadow=False)
             except Exception:
                 pass
             draw_text(screen, pais['nombre'].upper(),
@@ -1994,13 +1569,13 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
 
         def _draw_amis_div(rect, titulo, color_acc, hover, info_lines):
             try:
-                pygame.draw.rect(screen, (12, 18, 36), rect, border_radius=10)
+                pygame.draw.rect(screen, COLORS['caja'], rect)
                 pygame.draw.rect(screen,
                                  color_acc if hover else COLORS.get('azul', (0, 191, 255)),
-                                 rect, width=3, border_radius=10)
+                                 rect, width=3)
             except Exception:
                 pass
-            draw_text(screen, titulo, (rect.x + 22, rect.y + 14), size='xl', color=color_acc)
+            draw_text(screen, titulo, (rect.x + 22, rect.y + 6), size='xl', color=color_acc)
             for j, line in enumerate(info_lines):
                 draw_text(screen, line, (rect.x + 22, rect.y + 56 + j * 22),
                           size='sm', color='blanco')

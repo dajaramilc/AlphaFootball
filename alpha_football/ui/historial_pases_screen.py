@@ -124,7 +124,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             draw_button(screen, rects[t], nombre, rects[t].collidepoint(mouse_pos) or t == tab)
             navegacion.registrar(rects[t], nombre, pestana='tipo', activa=t == tab)
             if t == tab:
-                pygame.draw.rect(screen, COLORS['dorado'], rects[t], width=2, border_radius=8)
+                pygame.draw.rect(screen, COLORS['dorado'], rects[t], width=2)
         paginas = max(1, -(-len(pases) // FILAS_VISIBLES))
         draw_text(screen, f"{len(pases)} pases  ·  pág. {scroll // FILAS_VISIBLES + 1}/{paginas}  ·  "
                           f"rueda ↑↓ RePág AvPág  ·  ←→ pestaña  ·  clic en columna ordena",
@@ -136,7 +136,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             activa = CLAVES[i] == orden_col
             navegacion.registrar(_rect_columna(i), titulo)
             if _rect_columna(i).collidepoint(mouse_pos) or activa:
-                pygame.draw.rect(screen, (30, 45, 75), _rect_columna(i), border_radius=4)
+                pygame.draw.rect(screen, COLORS['sel'], _rect_columna(i))
             draw_text(screen, titulo + ((" ↓" if orden_desc else " ↑") if activa else ""),
                       (x, R_LISTA.y + 10), size='sm', color='verde' if activa else 'dorado')
         mi_nombre = getattr(estado.get('mi_equipo'), 'nombre', '')
@@ -146,8 +146,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             y = FILA_Y0 + i * FILA_H
             # v0.4.18.0: cada pase en su franja (tuyos más claros) con una línea fina de separación
             franja = pygame.Rect(24, y, R_LISTA.width - 16, FILA_H - 4)
-            pygame.draw.rect(screen, (30, 45, 75) if h.get('propio') else (24, 32, 54) if i % 2 == 0 else (18, 24, 42),
-                             franja, border_radius=6)
+            pygame.draw.rect(screen, COLORS['sel'] if h.get('propio') else COLORS['sel'] if i % 2 == 0 else COLORS['caja'],
+                             franja)
             color = 'verde' if h.get('a') == mi_nombre else ('rojo' if h.get('de') == mi_nombre else 'blanco')
             m = int(h.get('monto', 0) or 0)
             y1 = y + (FILA_H - 4 - 24) // 2                       # una sola línea: centrada en la franja

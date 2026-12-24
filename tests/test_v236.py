@@ -227,12 +227,12 @@ def test_reserva_por_jugador_del_banco():
     alin = estado['alineacion_activa']
     team_screen.render(screen, estado)
     banco0 = alin.convocados[0]
-    click((16 + 10, team_screen._BANCO_Y + 40))           # selecciona el 1er suplente
+    click(team_screen.rect_tarjeta_banco(0).center)           # selecciona el 1er suplente
     team_screen.render(screen, estado)
-    click((1050 + 100, team_screen._BANCO_Y - 5))         # VER RESERVAS
+    click(team_screen.R_BANCO_TOGGLE.center)         # VER RESERVAS
     team_screen.render(screen, estado)
     assert estado.get('team_sel') == ('banco', 0), "la selección debe sobrevivir al cambio de vista"
-    click((16 + 10, team_screen._BANCO_Y + 40))           # 1ª reserva
+    click(team_screen.rect_tarjeta_banco(0).center)           # 1ª reserva
     team_screen.render(screen, estado)
     assert alin.convocados[0] != banco0, "la reserva debe entrar al banco"
     assert banco0 not in alin.convocados and banco0 not in alin.titulares

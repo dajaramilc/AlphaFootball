@@ -117,8 +117,8 @@ def _dibujar_historial(screen: pygame.Surface, estado: dict, mi, liga, mouse_pos
         pista = pygame.Rect(R_LISTA.right - 16, y, 6, FILAS_HISTORIAL * ALTO_FILA)
         alto_dedo = max(24, int(pista.height * FILAS_HISTORIAL / len(movs)))
         dedo = pygame.Rect(pista.x, pista.y + int((pista.height - alto_dedo) * desde / maximo), pista.width, alto_dedo)
-        pygame.draw.rect(screen, (30, 40, 60), pista, border_radius=3)
-        pygame.draw.rect(screen, COLORS['azul'], dedo, border_radius=3)
+        pygame.draw.rect(screen, COLORS['pista'], pista)
+        pygame.draw.rect(screen, COLORS['azul'], dedo)
     draw_text(screen, "↑ ↓ RePág AvPág o la rueda del ratón desplazan  ·  T o ESC para volver a FINANZAS",
               (x, R_LISTA.bottom - 30), size='sm', color='azul')
 
@@ -244,8 +244,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                     ("Directiva", lib.get('directiva', 0))]      # v3.2.0: espaldarazo
         gastos = [("Salarios", lib['salarios']), ("Fichajes", lib['fichajes'])]
         for i, (t, v) in enumerate(ingresos):      # v0.4.26.0: paso 24 para que quepan 6 líneas
-            draw_text(screen, t, (lx, ly + 34 + i * 24), size='md', color='blanco')
-            draw_text(screen, "+" + _m(v), (lx + 180, ly + 34 + i * 24), size='md', color='verde')
+            draw_text(screen, t, (lx, ly + 30 + i * 23), size='md', color='blanco')
+            draw_text(screen, "+" + _m(v), (lx + 180, ly + 30 + i * 23), size='md', color='verde')
         for i, (t, v) in enumerate(gastos):
             draw_text(screen, t, (lx + 420, ly + 34 + i * 30), size='md', color='blanco')
             draw_text(screen, "−" + _m(v), (lx + 600, ly + 34 + i * 30), size='md', color='rojo')
@@ -305,14 +305,14 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             navegacion.modal()
             _velo(screen)
             draw_panel(screen, R_OVERLAY)
-            pygame.draw.rect(screen, COLORS['dorado'], R_OVERLAY, width=2, border_radius=8)
+            pygame.draw.rect(screen, COLORS['dorado'], R_OVERLAY, width=2)
             draw_text(screen, "PEDIR ESPALDARAZO FINANCIERO", (R_OVERLAY.x + 20, R_OVERLAY.y + 18),
                       size='md', color='dorado')
             for op, r in zip(D.opciones_espaldarazo(estado), _rects_espaldarazo()):
                 disp = op['disponible']
                 navegacion.registrar(r, principal=op['nivel'] == 0)
                 if disp and r.collidepoint(mouse_pos):
-                    pygame.draw.rect(screen, COLORS['dorado'], r, width=2, border_radius=6)
+                    pygame.draw.rect(screen, COLORS['dorado'], r, width=2)
                 t = (f"{op['nivel'] + 1}) +{int(op['pct'] * 100)}% (${op['monto'] / 1_000_000:.1f}M) → meta "
                      f"{op['puestos']} puesto{'s' if op['puestos'] > 1 else ''} más alta"
                      + ("" if disp else " (no disponible)"))

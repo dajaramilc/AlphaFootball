@@ -117,7 +117,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 ri = rect_item(p, i)
                 navegacion.registrar(ri)
                 if foco == [p, i] or ri.collidepoint(mouse_pos):
-                    pygame.draw.rect(screen, (40, 60, 95), ri, border_radius=6)
+                    pygame.draw.rect(screen, (229, 229, 229), ri)
                 cab = f"{C.REMITENTES.get(m['remitente'], m['remitente'])}  ·  {C.texto_fecha(m)}"   # v0.4.14.1
                 if _pendiente(m):
                     cab += "  ·  DECISIÓN PENDIENTE"

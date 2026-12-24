@@ -129,7 +129,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             fila = _rect_fila(i)
             navegacion.fila(fila, 'cantera', i, sel, len(jugadores))
             if i == sel:
-                pygame.draw.rect(screen, (30, 45, 75), fila, border_radius=4)
+                pygame.draw.rect(screen, COLORS['sel'], fila)
             color = 'dorado' if getattr(j, 'joya', False) else 'blanco'
             valores = [j.posicion, j.nombre_completo[:34], str(j.edad), str(j.overall),
                        str(getattr(j, 'potencial', 0) or '?'), "JOYA" if getattr(j, 'joya', False) else ""]

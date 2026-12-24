@@ -711,7 +711,7 @@ def buscar_canciones_async(query: str, n: int = 5) -> None:
 _PREFS_PATH = os.path.join(PROJECT_ROOT, "preferencias.json")
 _PREFS_DEFECTO = {"volumen": 0.5, "musica_activada": True, "liga_por_defecto": None,
                   "pantalla_completa": False,     # v4.7.0
-                  "animaciones": True,            # apagadas: el menú muestra un jugador quieto y no hay entrada
+                  "animaciones": True,            # apagadas: sin corte de tinta, el menú muestra un jugador quieto y no hay entrada
                   "ultima_intro": None}           # la variante de la intro que salió la última vez
 
 def cargar_preferencias() -> dict:

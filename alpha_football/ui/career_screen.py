@@ -103,28 +103,8 @@ except Exception as error_import_theme:
             logger.error(f"Error en draw_text fallback local: {error_local_txt}")
 
 def draw_pitch_lines(screen: pygame.Surface) -> None:
-    """
-    Dibuja de forma sutil las marcas de un campo de fútbol en el fondo.
-    Proporciona un ambiente alegre y deportivo sin interferir con la interfaz.
-    """
-    try:
-        # Color verde azulado muy tenue sobre el fondo azul marino profundo
-        pitch_color = (20, 38, 62)
-        
-        # Círculo central en la parte derecha
-        pygame.draw.circle(screen, pitch_color, (750, 360), 120, 2)
-        pygame.draw.circle(screen, pitch_color, (750, 360), 6)
-        
-        # Línea divisoria de centro de campo
-        pygame.draw.line(screen, pitch_color, (750, 20), (750, 700), 2)
-        
-        # Áreas grandes de juego de ambos lados
-        pygame.draw.rect(screen, pitch_color, pygame.Rect(260, 110, 160, 500), 2)
-        pygame.draw.rect(screen, pitch_color, pygame.Rect(1080, 110, 160, 500), 2)
-        
-    except Exception as error_pitch:
-        # En caso de error, capturamos para no interrumpir el flujo visual
-        logger.error(f"Error al dibujar líneas del campo en carrera: {error_pitch}. Continuando con ejecución.")
+    """Se conserva por las llamadas viejas: en papel no hay marcas de cancha de fondo."""
+
 
 from alpha_football.ui import navegacion   # noqa: E402
 
@@ -144,7 +124,7 @@ def draw_styled_button(screen: pygame.Surface, rect: pygame.Rect, text: str, hov
             try:
                 real_accent = (int(accent_color[1:3], 16), int(accent_color[3:5], 16), int(accent_color[5:7], 16))
             except Exception:
-                real_accent = (0, 191, 255) # Fallback azul celeste
+                real_accent = COLORS['azul'] # Fallback azul celeste
         
         # Obtener los colores básicos RGB
         color_panel = COLORS.get('panel', (20, 26, 46))
@@ -153,12 +133,12 @@ def draw_styled_button(screen: pygame.Surface, rect: pygame.Rect, text: str, hov
 
         if not enabled:
             # Color gris oscuro apagado para botones deshabilitados o bloqueados
-            bg_color = (25, 25, 35)
-            border_color = (75, 75, 85)
-            text_color = (110, 110, 120)
+            bg_color = COLORS['pista']
+            border_color = COLORS['pista']
+            text_color = COLORS['azul']
         elif hover:
             # Estilo hover activo con el color de acento asignado al botón
-            bg_color = (30, 45, 75)
+            bg_color = COLORS['sel']
             border_color = real_accent
             text_color = real_accent
         else:
@@ -169,8 +149,8 @@ def draw_styled_button(screen: pygame.Surface, rect: pygame.Rect, text: str, hov
             
         # Dibujar fondo y borde con esquinas redondeadas
         try:
-            pygame.draw.rect(screen, bg_color, button_rect, border_radius=8)
-            pygame.draw.rect(screen, border_color, button_rect, width=2, border_radius=8)
+            pygame.draw.rect(screen, bg_color, button_rect)
+            pygame.draw.rect(screen, border_color, button_rect, width=2)
         except TypeError:
             pygame.draw.rect(screen, bg_color, button_rect)
             pygame.draw.rect(screen, border_color, button_rect, width=2)
@@ -188,7 +168,7 @@ def draw_styled_button(screen: pygame.Surface, rect: pygame.Rect, text: str, hov
     except Exception as error_btn:
         logger.error(f"Error general en draw_styled_button: {error_btn}. Utilizando dibujo plano de emergencia.")
         try:
-            pygame.draw.rect(screen, (50, 50, 50), rect)
+            pygame.draw.rect(screen, COLORS['pista'], rect)
         except Exception:
             pass
         return rect
@@ -235,7 +215,7 @@ R_LOGROS = pygame.Rect(SCREEN_W - 440, 22, 200, 48)
 R_PANEL_LOGROS = pygame.Rect(240, 100, 800, 540)
 FILAS_LOGROS = 8
 ALTO_FILA_LOGRO = 52
-_GRIS_LOGRO = (128, 134, 150)
+_GRIS_LOGRO = COLORS['azul']
 _velo_logros = None
 
 
@@ -289,19 +269,19 @@ def _dibujar_logros(screen: pygame.Surface, estado: dict) -> None:
     dorado = COLORS.get('dorado', (255, 215, 0))
     for k, f in enumerate(filas[scroll:scroll + FILAS_LOGROS]):
         r = rect_fila_logro(k)
-        pygame.draw.rect(screen, (28, 38, 66) if f['obtenido'] else (18, 22, 38), r, border_radius=6)
+        pygame.draw.rect(screen, COLORS['sel'] if f['obtenido'] else COLORS['caja'], r)
         if f['obtenido']:
-            pygame.draw.rect(screen, dorado, r, width=1, border_radius=6)
+            pygame.draw.rect(screen, dorado, r, width=1)
             pygame.draw.lines(screen, dorado, False, [(r.x + 14, r.centery), (r.x + 22, r.centery + 8),
                                                       (r.x + 36, r.centery - 8)], 4)
-            draw_text(screen, f['titulo'], (r.x + 52, r.y + 4), size='md', color='dorado', shadow=False)
+            draw_text(screen, f['titulo'], (r.x + 52, r.y), size='md', color='dorado', shadow=False)
             draw_text(screen, f['descripcion'], (r.x + 52, r.y + 26), size='sm', color='blanco', shadow=False)
             cuando = f"T{f['temporada']} · J{f['jornada']}"
             draw_text(screen, cuando, (r.right - 14 - get_font('sm').size(cuando)[0], r.y + 14), size='sm',
                       color='azul', shadow=False)
         else:
             pygame.draw.circle(screen, _GRIS_LOGRO, (r.x + 25, r.centery), 9, 2)
-            screen.blit(get_font('md').render(f['titulo'], True, _GRIS_LOGRO), (r.x + 52, r.y + 4))
+            screen.blit(get_font('md').render(f['titulo'], True, _GRIS_LOGRO), (r.x + 52, r.y))
             screen.blit(get_font('sm').render(f['descripcion'], True, _GRIS_LOGRO), (r.x + 52, r.y + 26))
     draw_text(screen, "↑ ↓ o rueda: desplazar · Esc o clic fuera: cerrar",
               (R_PANEL_LOGROS.x + 18, R_PANEL_LOGROS.bottom - 34), size='sm', color='azul', shadow=False)
@@ -355,7 +335,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                     estado['career_logros'], estado['career_logros_scroll'] = True, 0
 
         draw_gradient_bg(screen)
-        draw_text(screen, "HISTORIAL DE CARRERA", (30, 18), size='xl', color='dorado')
+        draw_text(screen, "HISTORIAL DE CARRERA", (30, 12), size='xl', color='dorado')
         draw_text(screen, f"{estado.get('dt_nombre', 'Mister')[:20]} con {mi_equipo.nombre[:28]}  ·  "
                           f"Temporada actual {estado.get('temporada', 1)}", (32, 70), size='sm', color='azul')
         btn_volver = R_VOLVER

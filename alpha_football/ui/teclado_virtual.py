@@ -152,6 +152,6 @@ def dibujar(screen, estado: dict) -> None:
                                           COLORS['verde' if foco else 'blanco'])
                 screen.blit(s, s.get_rect(center=r.center))
                 if foco:
-                    pygame.draw.rect(screen, COLORS['dorado'], r, width=3, border_radius=6)
+                    pygame.draw.rect(screen, COLORS['dorado'], r, width=3)
     except Exception as e:
         logger.error(f"No se pudo dibujar el teclado en pantalla: {e}")

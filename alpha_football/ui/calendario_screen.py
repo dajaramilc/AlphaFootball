@@ -8,7 +8,7 @@ de a uno en esta misma pantalla, con el segundo entrenador dirigiendo tus partid
 """
 from __future__ import annotations
 
-from alpha_football.ui import navegacion
+from alpha_football.ui import manga as M, navegacion
 import logging
 from datetime import date, timedelta
 from typing import Optional
@@ -93,7 +93,7 @@ def _mover(estado: dict, paso: int) -> None:
 
 def _texto_evento(ev: dict) -> tuple:
     """(línea 1, línea 2, color) de un partido dentro de su celda."""
-    l1 = f"{ev['etiqueta']} {'vs' if ev['local'] else 'en'} {str(ev['rival'])[:13]}"
+    l1 = f"{ev['etiqueta']} {'vs' if ev['local'] else 'en'} {ev['rival']}"
     if ev['jugado']:
         gf, gc = int(ev['gf'] or 0), int(ev['gc'] or 0)
         return l1, f"{gf}-{gc}", 'verde' if gf > gc else 'rojo' if gf < gc else 'blanco'
@@ -177,7 +177,7 @@ def _dibujar_dialogo(screen: pygame.Surface, estado: dict, sim: dict, mouse_pos)
     velo.fill((0, 0, 0, 170))
     screen.blit(velo, (0, 0))
     draw_panel(screen, R_DIALOGO)
-    pygame.draw.rect(screen, COLORS['dorado'], R_DIALOGO, width=2, border_radius=8)
+    pygame.draw.rect(screen, COLORS['dorado'], R_DIALOGO, width=2)
     x, y = R_DIALOGO.x + 28, R_DIALOGO.y + 22
     draw_text(screen, f"¿SIMULAR HASTA EL {CAL.texto_fecha(hasta).upper()}?", (x, y), size='md', color='dorado')
     n = SIM.partidos_hasta(estado, hasta)
@@ -280,17 +280,18 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             rc = rect_celda(i)
             navegacion.registrar(rc, principal=d == hoy)
             del_mes = d.month == m
-            pygame.draw.rect(screen, (20, 26, 46) if del_mes else (14, 18, 32), rc, border_radius=6)
+            pygame.draw.rect(screen, COLORS['caja'], rc)
+            pygame.draw.rect(screen, COLORS['azul' if del_mes else 'pista'], rc, width=1)
             if d == hoy:
-                pygame.draw.rect(screen, COLORS['dorado'], rc, width=2, border_radius=6)
+                pygame.draw.rect(screen, COLORS['dorado'], rc, width=4)
             elif d == destino_sim:                         # v0.4.14.1: hasta dónde se simula
-                pygame.draw.rect(screen, COLORS['verde'], rc, width=2, border_radius=6)
+                pygame.draw.rect(screen, COLORS['rojo'], rc, width=3)
             draw_text(screen, str(d.day), (rc.x + 6, rc.y + 4), size='sm',
                       color='blanco' if del_mes else 'azul', shadow=False)
-            try:   # v0.4.13.0: franja verde en los días con el mercado abierto; fin de temporada
+            try:   # v0.4.13.0: franja de tinta en los días con el mercado abierto; fin de temporada
                 from alpha_football import temporada as _T
                 if _T.ventana_en(estado, d):
-                    pygame.draw.rect(screen, (0, 140, 80), pygame.Rect(rc.x, rc.y, rc.width, 4), border_radius=2)
+                    pygame.draw.rect(screen, COLORS['verde'], pygame.Rect(rc.x, rc.y, rc.width, 4))
                 if d == _T.fin(estado):
                     draw_text(screen, "FIN TEMPORADA", (rc.x + 6, rc.y + 26), size='sm', color='azul', shadow=False)
             except Exception as e_vent:
@@ -301,7 +302,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 y += 20
             for ev in por_dia.get(d, [])[:1 if d in dias_cierre else 2]:
                 l1, l2, col = _texto_evento(ev)
-                draw_text(screen, l1, (rc.x + 6, y), size='sm', color=col, shadow=False)
+                draw_text(screen, M.recortar(l1, get_font('sm'), rc.width - 10), (rc.x + 6, y), size='sm', color=col, shadow=False)
                 draw_text(screen, l2, (rc.x + 6, y + 20), size='sm', color='blanco', shadow=False)
                 y += 40
         if sim and sim.get('fase') == 'confirmar':

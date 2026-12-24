@@ -195,7 +195,7 @@ def _dibujar_overlay(screen, estado, b, mouse_pos) -> None:
     velo.fill((0, 0, 0, 170))
     screen.blit(velo, (0, 0))
     draw_panel(screen, R_OVERLAY)
-    pygame.draw.rect(screen, COLORS['dorado'], R_OVERLAY, width=2, border_radius=8)
+    pygame.draw.rect(screen, COLORS['dorado'], R_OVERLAY, width=2)
     draw_text(screen, "FILTROS", (R_OVERLAY.x + 24, R_OVERLAY.y + 16), size='md', color='dorado')
     draw_text(screen, "MÍNIMO", (rect_campo('edad_min').x + 50, 184), size='sm', color='azul')
     draw_text(screen, "MÁXIMO", (rect_campo('edad_max').x + 50, 184), size='sm', color='azul')
@@ -210,9 +210,9 @@ def _dibujar_overlay(screen, estado, b, mouse_pos) -> None:
             caja = rect_campo(clave)
             activo = b.get('campo') == clave
             navegacion.registrar(caja, campo='num')
-            pygame.draw.rect(screen, (15, 22, 40), caja, border_radius=6)
+            pygame.draw.rect(screen, COLORS['caja'], caja)
             pygame.draw.rect(screen, COLORS['dorado'] if activo else COLORS['azul'], caja,
-                             width=2 if activo else 1, border_radius=6)
+                             width=2 if activo else 1)
             cursor = "|" if activo and (pygame.time.get_ticks() // 500) % 2 == 0 else ""
             s = get_font('sm').render(_texto_campo(clave, d.get(clave)) + cursor, True, COLORS['blanco'])
             screen.blit(s, s.get_rect(center=caja.center))
@@ -283,10 +283,10 @@ def _dibujar_ficha(screen, estado, item, mouse_pos) -> None:
                         ("Técnica", j.tecnica), ("Mental", j.mental)):
         draw_text(screen, nombre, (x, y), size='sm', color='blanco')
         barra = pygame.Rect(x + 100, y + 4, 220, 12)
-        pygame.draw.rect(screen, (30, 40, 60), barra, border_radius=4)
+        pygame.draw.rect(screen, COLORS['pista'], barra)
         lleno = barra.copy(); lleno.width = int(barra.width * max(0, min(99, int(val))) / 99)
         pygame.draw.rect(screen, COLORS['verde'] if val >= 80 else COLORS['dorado'] if val >= 65 else COLORS['rojo'],
-                         lleno, border_radius=4)
+                         lleno)
         draw_text(screen, str(val), (barra.right + 12, y), size='sm', color='blanco')
         y += 26
     y += 8
@@ -465,8 +465,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
 
         caja = rects['nombre']
         navegacion.registrar(caja, campo='texto', ok_enter=True)
-        pygame.draw.rect(screen, (15, 22, 40), caja, border_radius=6)
-        pygame.draw.rect(screen, COLORS['dorado'] if b['texto_activo'] else COLORS['azul'], caja, width=2, border_radius=6)
+        pygame.draw.rect(screen, COLORS['caja'], caja)
+        pygame.draw.rect(screen, COLORS['dorado'] if b['texto_activo'] else COLORS['azul'], caja, width=2)
         cursor = "|" if b['texto_activo'] and (pygame.time.get_ticks() // 500) % 2 == 0 else ""
         texto = f['nombre'] + cursor if (f['nombre'] or b['texto_activo']) else "Nombre del jugador..."
         draw_text(screen, texto, (caja.x + 10, caja.y + 8), size='sm',
@@ -506,8 +506,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             fila = _rect_fila(i)
             navegacion.fila(fila, 'buscador', k, b['sel'], len(res))
             if k == b['sel']:
-                pygame.draw.rect(screen, (30, 45, 75), fila, border_radius=4)
-                pygame.draw.rect(screen, COLORS['dorado'], fila, width=1, border_radius=4)
+                pygame.draw.rect(screen, COLORS['sel'], fila)
+                pygame.draw.rect(screen, COLORS['dorado'], fila, width=1)
             valores = [f"{j.nombre[:1]}. {j.apellido}"[:24], j.posicion, str(j.edad), str(j.overall),
                        str(getattr(j, 'potencial', 0) or '?'), getattr(club, 'nombre', 'Libre')[:20],
                        etiqueta, _dinero(N.precio_fichaje(j))]
@@ -526,7 +526,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         if msg and pygame.time.get_ticks() < msg[1]:
             s = get_font('md').render(msg[0], True, COLORS['bg'])
             caja = s.get_rect(center=(SCREEN_W // 2, 40)).inflate(40, 16)
-            pygame.draw.rect(screen, COLORS.get(msg[2], COLORS['verde']), caja, border_radius=8)
+            pygame.draw.rect(screen, COLORS.get(msg[2], COLORS['verde']), caja)
             screen.blit(s, s.get_rect(center=caja.center))
         return None
     except Exception as e:

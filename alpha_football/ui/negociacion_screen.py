@@ -81,8 +81,8 @@ def _favorito(estado: dict, neg: dict, j) -> None:
 
 
 def _caja(screen, rect, texto, color='blanco'):
-    pygame.draw.rect(screen, (15, 22, 40), rect, border_radius=6)
-    pygame.draw.rect(screen, COLORS['azul'], rect, width=1, border_radius=6)
+    pygame.draw.rect(screen, COLORS['caja'], rect)
+    pygame.draw.rect(screen, COLORS['azul'], rect, width=1)
     s = get_font('md').render(texto, True, COLORS[color])
     screen.blit(s, s.get_rect(center=rect.center))
 

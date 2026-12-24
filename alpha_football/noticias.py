@@ -370,7 +370,7 @@ def etiqueta(noticia: dict) -> str:
 
 
 def imagen(noticia: dict) -> Optional[str]:
-    """Ruta de la imagen que le toca: `<categoria><n>.jpg` de RUTA_IMAGENES, siempre la misma para ese id.
+    """Ruta de la imagen que le toca: `<categoria><n>.png` de RUTA_IMAGENES, siempre la misma para ese id.
     None si la categoría no tiene imágenes (la tarjeta usa entonces COLOR)."""
     cat = noticia.get('categoria') or CATEGORIA.get(noticia.get('tipo'))
     if not cat:

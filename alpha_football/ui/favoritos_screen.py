@@ -158,8 +158,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                   (16, 38), size='sm', color='verde')
         draw_button(screen, R_VOLVER, "VOLVER", R_VOLVER.collidepoint(mouse_pos))
         navegacion.registrar(R_NOMBRE, campo='texto', ok_enter=True)
-        pygame.draw.rect(screen, (15, 22, 40), R_NOMBRE, border_radius=6)
-        pygame.draw.rect(screen, COLORS['dorado'] if f['texto_activo'] else COLORS['azul'], R_NOMBRE, width=2, border_radius=6)
+        pygame.draw.rect(screen, COLORS['caja'], R_NOMBRE)
+        pygame.draw.rect(screen, COLORS['dorado'] if f['texto_activo'] else COLORS['azul'], R_NOMBRE, width=2)
         cursor = "|" if f['texto_activo'] and (pygame.time.get_ticks() // 500) % 2 == 0 else ""
         texto = f['nombre'] + cursor if (f['nombre'] or f['texto_activo']) else "Buscar entre tus favoritos..."
         draw_text(screen, texto, (R_NOMBRE.x + 10, R_NOMBRE.y + 8), size='sm',
@@ -178,8 +178,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             fila = _rect_fila(i)
             navegacion.fila(fila, 'favoritos', k, f['sel'], len(res), enter=True)
             if k == f['sel']:
-                pygame.draw.rect(screen, (30, 45, 75), fila, border_radius=4)
-                pygame.draw.rect(screen, COLORS['dorado'], fila, width=1, border_radius=4)
+                pygame.draw.rect(screen, COLORS['sel'], fila)
+                pygame.draw.rect(screen, COLORS['dorado'], fila, width=1)
             dibujar_estrella(screen, (fila.x + 12, fila.centery), 7, COLORS['dorado'])
             valores = [f"{j.nombre[:1]}. {j.apellido}"[:22], j.posicion, str(j.edad), str(j.overall),
                        str(getattr(j, 'potencial', 0) or '?'), getattr(club, 'nombre', 'Libre')[:20],
@@ -202,7 +202,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         if msg and pygame.time.get_ticks() < msg[1]:
             s = get_font('md').render(msg[0], True, COLORS['bg'])
             caja = s.get_rect(center=(SCREEN_W // 2, 40)).inflate(40, 16)
-            pygame.draw.rect(screen, COLORS.get(msg[2], COLORS['verde']), caja, border_radius=8)
+            pygame.draw.rect(screen, COLORS.get(msg[2], COLORS['verde']), caja)
             screen.blit(s, s.get_rect(center=caja.center))
         return None
     except Exception as e:

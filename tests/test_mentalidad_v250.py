@@ -153,7 +153,7 @@ def test_direccion_cambia_y_cancela_mentalidad():
     pygame.event.clear()
     team_screen.render(screen, e)
     r = team_screen._rects_cabecera()
-    click(r['ment_next'].center)
+    click(r['ment_ofensiva'].center)
     team_screen.render(screen, e)
     assert mi.mentalidad == 'ofensiva'
     click(r['cancel'].center)
