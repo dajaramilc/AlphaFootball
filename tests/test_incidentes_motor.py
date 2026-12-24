@@ -65,7 +65,12 @@ def test_factor_dura_lo_que_dice():
     try:
         for minuto, anulado in ((40, True), (41, False)):
             del vistos[:]
-            E.procesar_minuto(minuto, a, b, [], [], 0, 0, False, eventos_acumulados=[], probs=(2.0, 0.0), ctx=ctx)
+            for k in range(40):                     # hay ataques que acaban en balón parado, sin choque
+                random.seed(k)
+                E.procesar_minuto(minuto, a, b, [], [], 0, 0, False, eventos_acumulados=[], probs=(2.0, 0.0),
+                                  ctx=ctx.copia())
+                if vistos:
+                    break
             assert vistos and (vistos[0] <= 1.0) == anulado, (minuto, vistos)
     finally:
         E.resolver_choque = real
