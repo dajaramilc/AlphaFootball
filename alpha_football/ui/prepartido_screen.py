@@ -254,6 +254,17 @@ def botones_menu(dir_hab: bool = True, rival_disponible: bool = True) -> list:
     ]
 
 
+def texto_lado_flojo(rival) -> str:
+    """'Su lado flojo: la izquierda (Fulano, 68)' con el once y la formación del rival ('' si no hay)."""
+    from alpha_football.duelos import lado_flojo
+    from alpha_football.engine import _once_titular
+    if rival is None:
+        return ""
+    formacion = getattr(getattr(rival, 'alineacion_activa', None), 'formacion', None) or '4-3-3'
+    res = lado_flojo(_once_titular(rival), formacion)
+    return f"Su lado flojo: {res[0]} ({res[1].apellido}, {res[1].overall})" if res else ""
+
+
 # v3.9.0: rects expuestos (ayuda H)
 R_CARTEL = pygame.Rect(SCREEN_W // 2 - 320, 140, 640, 160)
 
@@ -691,6 +702,17 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
 
         draw_button(screen, btn_volver, t_volver,
                     btn_volver.collidepoint(mouse_pos) or _pp_kbd == 4)
+
+        # el dato del ojeador: por dónde se le puede entrar al rival
+        try:
+            controlado = estado.get('amis_local') if match_mode == 'amistoso' else mi_equipo
+            rival = visitante if getattr(controlado, 'id', None) == getattr(local, 'id', None) else local
+            txt = texto_lado_flojo(rival)
+            if txt:
+                draw_text(screen, txt, (SCREEN_W // 2 - get_font('sm').size(txt)[0] // 2, 608),
+                          size='sm', color='dorado')
+        except Exception as e_flojo:
+            logger.error(f"No se pudo calcular el lado flojo del rival: {e_flojo}")
 
         # v2.3.3: indicador visual de foco por teclado
         try:

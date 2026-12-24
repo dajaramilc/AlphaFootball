@@ -13,6 +13,7 @@ import logging
 from typing import Optional, Any, Dict, List
 
 from alpha_football import formaciones as F
+from alpha_football import duelos as D
 from alpha_football import forma as FORMA            # v0.4.26.0
 from alpha_football import posiciones as PS          # los 15 puestos
 from alpha_football.energia import texto_lesion      # v0.4.19.0
@@ -335,6 +336,11 @@ R_VISOR_CAMPO = pygame.Rect(500, 100, 740, 480)
 R_BANCO_TOGGLE = pygame.Rect(1050, _BANCO_Y - 20, 214, 34)
 R_BANCO_PREV = pygame.Rect(958, _BANCO_Y - 20, 40, 34)
 R_BANCO_NEXT = pygame.Rect(1004, _BANCO_Y - 20, 40, 34)
+# balón parado: botones al pie de la ficha (atributo del equipo, texto)
+R_COBRA_LIBRES = pygame.Rect(_FICHA.x + 12, _FICHA.bottom - 36, 134, 28)
+R_COBRA_CORNERS = pygame.Rect(_FICHA.x + 156, _FICHA.bottom - 36, 134, 28)
+_COBRADORES = (("cobra_libres", R_COBRA_LIBRES, "TIRO LIBRE", "Tiros libres"),
+               ("cobra_corners", R_COBRA_CORNERS, "CÓRNERS", "Córners"))
 
 
 def rect_tarjeta_banco(n: int) -> pygame.Rect:
@@ -343,7 +349,7 @@ def rect_tarjeta_banco(n: int) -> pygame.Rect:
 
 
 def _salir_direccion(estado, es_amistoso, modo_prepartido):
-    for k in ('_original_alignment', '_original_convocados', '_original_formacion',
+    for k in ('_original_cobradores', '_original_alignment', '_original_convocados', '_original_formacion',
               '_original_estilo', '_original_mentalidad', '_original_subs', '_original_salieron',
               'team_sel', 'team_res_page', 'team_view'):
         estado.pop(k, None)
@@ -723,6 +729,15 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
                 draw_text(screen, l_, (_FICHA.x + 16, _FICHA.y + 276 + n * 24), size='sm', color='blanco', shadow=False)
         except Exception as e_est:
             logger.error(f"Error al dibujar la descripción del estilo: {e_est}")
+        try:
+            once = [jugadores[i] for i in alin.titulares if 0 <= i < len(jugadores)]
+            for n, (attr, _r, _t, nombre_c) in enumerate(_COBRADORES):
+                c = D.cobrador(mi_equipo, once, attr)
+                puesto_a_mano = getattr(mi_equipo, attr, 0) == c.id
+                draw_text(screen, _truncar(f"{nombre_c}: {c.apellido}{'' if puesto_a_mano else ' (auto)'}", 32),
+                          (_FICHA.x + 16, _FICHA.y + 392 + n * 24), size='sm', color='verde', shadow=False)
+        except Exception as e_cob:
+            logger.error(f"Error al mostrar los cobradores: {e_cob}")
     else:
         zona_txt = {'campo': "TITULAR", 'banco': "BANCO", 'reserva': "RESERVA"}[sel[0]]
         draw_text(screen, _truncar(f"{jsel.nombre} {jsel.apellido}", 20), (_FICHA.x + 16, _FICHA.y + 14), size='md', color='dorado')
@@ -759,7 +774,14 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
         elif getattr(jsel, 'lesion_dias', 0) > 0 or baja_sel == 'lesion':
             draw_text(screen, f"LESIONADO ({texto_lesion(jsel.lesion_dias)})" if jsel.lesion_dias else "LESIONADO en el partido",
                       (_FICHA.x + 16, _FICHA.bottom - 60), size='sm', color='rojo')
-        draw_text(screen, "Clic de nuevo para soltarlo", (_FICHA.x + 16, _FICHA.bottom - 30), size='sm', color='azul', shadow=False)
+        if jsel.posicion != 'POR':      # quién cobra: otro clic en el marcado vuelve a automático
+            for attr, r, texto, _n in _COBRADORES:
+                suyo = getattr(mi_equipo, attr, 0) == jsel.id
+                pygame.draw.rect(screen, (30, 90, 60) if suyo else (15, 22, 40), r, border_radius=6)
+                pygame.draw.rect(screen, COLORS['verde'] if suyo else (60, 80, 110), r, width=2, border_radius=6)
+                s = get_font('sm').render(texto, True, BLANCO)
+                screen.blit(s, s.get_rect(center=r.center))
+                navegacion.registrar(r, texto)
 
     # --- Banco (10) o reservas abajo ---
     en_listas = set(alin.titulares) | set(alin.convocados)
@@ -908,6 +930,11 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
             accion = ('ment', -1 if r_m_prev.collidepoint(click_pos) else 1)
         elif b_auto.collidepoint(click_pos) and not en_partido:
             accion = 'auto'
+        elif jsel is not None and jsel.posicion != 'POR' and any(c[1].collidepoint(click_pos) for c in _COBRADORES):
+            attr, _r, _t, nombre_c = next(c for c in _COBRADORES if c[1].collidepoint(click_pos))
+            nuevo = 0 if getattr(mi_equipo, attr, 0) == jsel.id else jsel.id
+            setattr(mi_equipo, attr, nuevo)
+            _flash(estado, f"{nombre_c}: {jsel.apellido}" if nuevo else f"{nombre_c}: el de mejor técnica", 1.5)
         elif b_ok.collidepoint(click_pos):
             accion = 'confirmar'
         elif b_cancel.collidepoint(click_pos):
@@ -979,6 +1006,8 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
         alin.formacion = estado.get('_original_formacion', alin.formacion)
         mi_equipo.estilo_dt = estado.get('_original_estilo', mi_equipo.estilo_dt)
         mi_equipo.mentalidad = estado.get('_original_mentalidad', ment)
+        mi_equipo.cobra_libres, mi_equipo.cobra_corners = estado.get(
+            '_original_cobradores', (mi_equipo.cobra_libres, mi_equipo.cobra_corners))
         estado['sim_subs_realizadas'] = int(estado.get('_original_subs', subs_hechas) or 0)
         estado['sim_salieron'] = list(estado.get('_original_salieron', []) or [])
         estado['team_sel'] = None
@@ -996,6 +1025,8 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
         alin.formacion = estado.get('_original_formacion', alin.formacion)
         mi_equipo.estilo_dt = estado.get('_original_estilo', mi_equipo.estilo_dt)
         mi_equipo.mentalidad = estado.get('_original_mentalidad', ment)
+        mi_equipo.cobra_libres, mi_equipo.cobra_corners = estado.get(
+            '_original_cobradores', (mi_equipo.cobra_libres, mi_equipo.cobra_corners))
         _salir_direccion(estado, es_amistoso, modo_prepartido)
         return ret_screen
     return None
@@ -1135,6 +1166,8 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             estado['_original_convocados'] = list(getattr(alin, 'convocados', []) or [])
             estado['_original_mentalidad'] = getattr(mi_equipo, 'mentalidad', 'normal')
             estado['_original_estilo'] = mi_equipo.estilo_dt
+            estado['_original_cobradores'] = (getattr(mi_equipo, 'cobra_libres', 0),
+                                              getattr(mi_equipo, 'cobra_corners', 0))
             F.normalizar_convocados(alin, mi_equipo.jugadores)
             if len(set(alin.titulares)) != 11 or not all(0 <= i < len(mi_equipo.jugadores) for i in alin.titulares):
                 alin.titulares = F.mejor_once(mi_equipo.jugadores, alin.formacion)

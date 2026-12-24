@@ -501,6 +501,7 @@ def _ayuda_prepartido(estado: dict) -> list:
         (b[2][1], "Dirección de equipo", "Ajusta once, banco, formación y táctica antes de jugar. Tecla 3."),
         (b[3][1], "Once rival", "Mira la alineación probable del rival. Tecla 4."),
         (b[4][1], "Volver", "Regresa al hub sin jugar (también ESC). ↑ ↓ y Enter recorren los botones."),
+        (R(340, 604, 600, 26), "Lado flojo", "El defensor más flojo del rival y su banda: por ahí le entran más los ataques."),
     ]
 
 
@@ -1090,6 +1091,8 @@ def _items_direccion(estado: dict, en_partido: bool) -> list:
             (rc['ok'], "Reanudar", "Vuelve al partido con los cambios hechos (Enter)."),
             (rc['cancel'], "Deshacer", "Revierte lo hecho desde que abriste la dirección (ESC)."),
             (T._CAMPO, "Campo", "Clic en un titular y luego en otro para cambiarlos de puesto."),
+        (_union([T.R_COBRA_LIBRES, T.R_COBRA_CORNERS]), "Balón parado",
+         "Elige un jugador y márcalo para que cobre tiros libres o córners; sin marca, cobra el de mejor técnica."),
             (T._FICHA, "Ficha", "Datos y nota en vivo del jugador."),
             (T._FICHA, "Energía", "Verde bien, amarilla (<70) rinde menos, roja (<55) se cansa el doble."),
             (T._FICHA, "Forma", "Pésima, mala, normal, buena o imparable (últimas 5 notas). El imparable titila blanco en el campo."),   # v0.4.26.0
@@ -1102,6 +1105,8 @@ def _items_direccion(estado: dict, en_partido: bool) -> list:
         (rc['ok'], "Confirmar", "Guarda la alineación y vuelve (Enter)."),
         (rc['cancel'], "Cancelar", "Descarta los cambios y vuelve (ESC)."),
         (T._CAMPO, "Campo", "Clic en un jugador y luego en otro para intercambiarlos (puesto o banco)."),
+        (_union([T.R_COBRA_LIBRES, T.R_COBRA_CORNERS]), "Balón parado",
+         "Elige un jugador y márcalo para que cobre tiros libres o córners; sin marca, cobra el de mejor técnica."),
         (T._FICHA, "Ficha", "Atributos y estado del jugador."),
         (T._FICHA, "Energía", "Verde bien, amarilla (<70) rinde menos, roja (<55) se cansa el doble."),
         (T._FICHA, "Forma", "Pésima, mala, normal, buena o imparable (últimas 5 notas). El imparable titila blanco en el campo."),   # v0.4.26.0

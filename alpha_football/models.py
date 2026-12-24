@@ -356,6 +356,9 @@ class Equipo:
     tactica_familiaridad: dict[str, float] = field(default_factory=dict)
     # v2.5.0: mentalidad por defecto del equipo (autobus/defensiva/normal/ofensiva/todo_o_nada).
     mentalidad: str = "normal"
+    # balón parado: id del jugador que cobra (0 = el de mejor técnica)
+    cobra_libres: int = 0
+    cobra_corners: int = 0
     # v2.3 (Fase 6): división actual del equipo (1 o 2). Se setea en el swap
     # de promoción/relegación. Default 1 (1ª división) para retrocompatibilidad.
     division: int = 1
@@ -474,6 +477,8 @@ class Equipo:
                 tactica_familiaridad=dict(datos.get("tactica_familiaridad", {}) or {}),
                 mentalidad=(datos.get("mentalidad") if datos.get("mentalidad") in
                             ("autobus", "defensiva", "normal", "ofensiva", "todo_o_nada") else "normal"),
+                cobra_libres=int(datos.get("cobra_libres", 0) or 0),
+                cobra_corners=int(datos.get("cobra_corners", 0) or 0),
                 puntos=int(datos.get("puntos", 0)),
                 pj=int(datos.get("pj", 0)),
                 pg=int(datos.get("pg", 0)),

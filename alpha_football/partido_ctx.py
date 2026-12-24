@@ -72,6 +72,8 @@ class EstadoPartido:
     efectos: list = field(default_factory=list)     # (lado, 'ataque'|'defensa', factor, último minuto)
     energia: dict = field(default_factory=dict)     # jid -> energía ganada o perdida en el partido
     moral: dict = field(default_factory=dict)       # jid -> moral que se escribe al cierre
+    envion: dict = field(default_factory=dict)      # lado -> (factor de ataque, último minuto)
+    atajadas: dict = field(default_factory=dict)    # jid del arquero -> atajadas
 
     def copia(self) -> 'EstadoPartido':
         """Copia independiente (listas/dicts nuevos; los Jugador son los mismos objetos)."""
@@ -85,7 +87,8 @@ class EstadoPartido:
             lado_jugador=dict(self.lado_jugador), jugadores=dict(self.jugadores),
             objetivo_cambios=dict(self.objetivo_cambios), fin=self.fin, factor_tarjetas=self.factor_tarjetas,
             incidentes_usados=set(self.incidentes_usados), efectos=list(self.efectos),
-            energia=dict(self.energia), moral=dict(self.moral))
+            energia=dict(self.energia), moral=dict(self.moral),
+            envion=dict(self.envion), atajadas=dict(self.atajadas))
 
     def lado_de_equipo(self, equipo_id) -> Optional[str]:
         for lado, eid in self.ids_equipo.items():
@@ -154,6 +157,12 @@ def aplicar_evento(ctx: EstadoPartido, ev: dict) -> None:
                 ctx.asist[a] = ctx.asist.get(a, 0) + 1
                 _sumar(ctx, a, 'asistencia')
             _sumar(ctx, clave(ev.get('defensor')), 'batido')
+            _sumar(ctx, clave(ev.get('portero')), 'batido')
+            if ev.get('envion') and lado in ('l', 'v'):
+                nuevo = tuple(ev['envion'])      # no se acumula: queda el más fuerte que siga vivo
+                actual = ctx.envion.get(lado)
+                if not actual or actual[1] < m or nuevo[0] >= actual[0]:
+                    ctx.envion[lado] = nuevo
             if lado in ('l', 'v'):
                 for lado_j, signo in ((lado, 1), ('v' if lado == 'l' else 'l', -1)):
                     for j in ctx.en_cancha.get(lado_j, []):
@@ -161,6 +170,8 @@ def aplicar_evento(ctx: EstadoPartido, ev: dict) -> None:
                         ctx.notas[k] = ctx.notas.get(k, 0.0) + signo * GOL_EQUIPO
         elif t in ('tiro', 'ocasion', 'atajada', 'defensa', 'penal_fallado', 'amarilla'):
             _sumar(ctx, jid, t)
+            if t == 'atajada':
+                ctx.atajadas[jid] = ctx.atajadas.get(jid, 0) + 1
             if t == 'amarilla':
                 ctx.amarillas[jid] = ctx.amarillas.get(jid, 0) + 1
         elif t == 'roja':

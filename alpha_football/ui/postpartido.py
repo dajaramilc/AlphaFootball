@@ -108,7 +108,7 @@ def filas_calificaciones(ctx, notas: dict, lado: str) -> list:
         filas.append({
             'clave': k, 'nombre': _nombre(j), 'pos': ctx.posicion.get(k, getattr(j, 'posicion', 'MED')),
             'nota': float(notas.get(k, nota_en_vivo(ctx, k))), 'g': ctx.goles.get(k, 0), 'a': ctx.asist.get(k, 0),
-            'amar': ctx.amarillas.get(k, 0), 'roja': inc.get(k) == 'sancion', 'lesion': inc.get(k) == 'lesion',
+            'atj': ctx.atajadas.get(k, 0), 'amar': ctx.amarillas.get(k, 0), 'roja': inc.get(k) == 'sancion', 'lesion': inc.get(k) == 'lesion',
             'entro': entro if entro > 0 else None,
             'salio': ctx.salida.get(k) if k in ctx.salida and k not in ctx.fuera else None,
         })
@@ -261,6 +261,10 @@ def _dibujar_calificaciones(screen, datos: dict, scroll: int) -> None:
             ix = x0 + 360
             for _ in range(min(3, f['g'])):
                 dibujar_icono(screen, 'gol', (ix, y + 10)); ix += 18
+            if f.get('atj'):
+                t_atj = f"{f['atj']} atj."
+                draw_text(screen, t_atj, (ix - 4, y), size='sm', color='azul', shadow=False)
+                ix += get_font('sm').size(t_atj)[0] + 8
             if f['a']:
                 draw_text(screen, f"A{f['a']}", (ix - 4, y), size='sm', color='verde', shadow=False); ix += 28
             if f['amar'] and not f['roja']:

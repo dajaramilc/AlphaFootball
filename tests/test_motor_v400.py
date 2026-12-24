@@ -86,7 +86,7 @@ def test_copia_independiente():
 
 
 # ---------------------------------------------------------------- Task 2: el motor genera incidencias
-MEDIA_GOLES_BASE = 2.88    # con adición v4.4.0 (2.725 sin adición, v3.9.1), 600 partidos premier, seed 7
+MEDIA_GOLES_BASE = 2.65    # motor con arquero y duelos por banda, 600 partidos premier, seed 7
 TIEMPO_BASE = 2.32         # 2.16 s del motor v3.9.1 × 96.5/90 (minutos promedio con la adición v4.4.0)
 
 
