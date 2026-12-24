@@ -443,10 +443,10 @@ def _cargar_durante_la_intro() -> None:
 def main():
     try:
         # Buffer de audio GRANDE antes de inicializar: el buffer por defecto de pygame
-        # (512 muestras) provoca underruns y CORTA las canciones antes de terminar. 4096
-        # da reproducción estable de MP3 completos. pre_init debe ir ANTES de pygame.init().
+        # (512 muestras) provoca underruns y CORTA las canciones antes de terminar. 2048
+        # da reproducción estable de MP3 completos y los sonidos del menú responden a tiempo (46 ms). pre_init debe ir ANTES de pygame.init().
         try:
-            pygame.mixer.pre_init(44100, -16, 2, 4096)
+            pygame.mixer.pre_init(44100, -16, 2, 2048)
         except Exception as e_preinit:
             logger.warning(f"No se pudo prefijar el buffer de audio: {e_preinit}")
 
@@ -568,6 +568,7 @@ def main():
             _atajos = None
 
         from alpha_football.ui import capas, manga, navegacion, teclado_virtual
+        from alpha_football import sonidos
         pantalla_vista = None
 
         running = True
@@ -594,6 +595,7 @@ def main():
             pantalla_ev = estado.get('current_screen', 'menu')
             try:
                 _cached_frame_events = mando.procesar(_cached_frame_events, estado, pantalla_ev)
+                sonidos.eventos(estado, _cached_frame_events)
                 if not estado.get('ayuda_abierta'):
                     _cached_frame_events = teclado_virtual.procesar(estado, _cached_frame_events, pantalla_ev)
                 if not estado.get('anim_horas'):
@@ -675,6 +677,7 @@ def main():
 
             capas.dibujar(screen, estado)
             navegacion.terminar(screen, estado, current_screen)
+            sonidos.pantalla(navegacion.clave())
             capas.dibujar_avisos(screen, estado)
             teclado_virtual.dibujar(screen, estado)
 

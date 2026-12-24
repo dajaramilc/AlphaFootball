@@ -31,7 +31,7 @@ VARIANTES = ('A', 'B', 'C')
 FUNDIDO_NEGRO = 1.0            # del negro a la primera toma
 FUNDIDO_FINAL = 1.1            # lo que tarda en apagarse el sonido al terminar
 FUNDIDO_SALTO = 0.25           # y al saltarla; también, lo que tarda el último cuadro en dejar ver el menú
-RETRASO_AUDIO = 4096 / 44100   # lo que tarda en oírse el sonido (el buffer que pide main.py)
+RETRASO_AUDIO = 2048 / 44100   # lo que tarda en oírse el sonido (el buffer que pide main.py)
 
 _cierre: Optional[dict] = None     # último cuadro visto, que falta apagar para que salga el menú
 

@@ -273,6 +273,11 @@ def procesar(estado: dict, eventos: list, pantalla: str) -> list:
         return list(eventos)
 
 
+def clave() -> str:
+    """Qué hay en pantalla: 'pantalla|paso del menú|1 si hay una ventana encima'."""
+    return _vista.get('clave', '')
+
+
 def enfocado() -> dict | None:
     """El blanco que tiene el foco (None en pantallas con foco propio)."""
     if _vista['propio']:

@@ -217,7 +217,10 @@ def test_el_spec_lleva_todo_lo_necesario():
     for pieza in ('hiddenimports=MODULOS', "rglob('*.py')", "'assets'", "'VERSION'", 'console=False',
                   'alpha_football_edited_db.json', 'musica.txt', 'icono.png', 'icono.ico'):
         assert pieza in spec, pieza
-    assert (RAIZ / 'requirements.txt').read_text(encoding='utf-8').startswith('pygame-ce')
+    # el ejecutable se arma con pygame-ce; requirements.txt no cambia: con otro texto, el actualizador de quien ya
+    # juega instalaría pygame-ce encima de su pygame (en Windows, con los archivos en uso)
+    assert 'pygame-ce' in (RAIZ / '.github' / 'workflows' / 'compilar.yml').read_text(encoding='utf-8')
+    assert (RAIZ / 'requirements.txt').read_text(encoding='utf-8').split() == ['pygame>=2.6']
 
 
 if __name__ == '__main__':

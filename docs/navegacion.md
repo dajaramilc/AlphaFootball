@@ -20,6 +20,9 @@ El mouse, al moverse, oculta el foco y Enter vuelve a hacer lo de antes.
 
 ## Cómo está hecho
 
+El sonido de moverse, elegir, entrar y volver lo pone `alpha_football/sonidos.py` con lo que registran los
+botones: una pantalla nueva no tiene que pedirlo.
+
 `alpha_football/mando.py` traduce el control a teclas, `ui/navegacion.py` mueve el foco sobre los botones
 que se dibujan y `ui/teclado_virtual.py` es el teclado en pantalla. Un botón nuevo hecho con `draw_button`
 ya entra; uno dibujado a mano necesita `navegacion.registrar(rect)`. Una pantalla con foco propio llama a

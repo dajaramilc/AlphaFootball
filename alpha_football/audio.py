@@ -48,10 +48,10 @@ def init_audio() -> None:
     try:
         if not pygame.mixer.get_init():
             try:
-                # Buffer grande (4096) para que los MP3 suenen COMPLETOS (evita underruns que
+                # Buffer grande (2048) para que los MP3 suenen COMPLETOS (evita underruns que
                 # cortan la canción). Si pygame.init() ya inicializó el mixer, esto se omite.
                 try:
-                    pygame.mixer.pre_init(44100, -16, 2, 4096)
+                    pygame.mixer.pre_init(44100, -16, 2, 2048)
                 except Exception:
                     pass
                 pygame.mixer.init()
@@ -712,6 +712,7 @@ _PREFS_PATH = os.path.join(PROJECT_ROOT, "preferencias.json")
 _PREFS_DEFECTO = {"volumen": 0.5, "musica_activada": True, "liga_por_defecto": None,
                   "pantalla_completa": False,     # v4.7.0
                   "explicaciones": True,          # el cartel al quedarse quieto sobre un dato
+                  "sonidos": True,                # efectos al moverse, elegir, entrar y volver
                   "animaciones": True,            # apagadas: sin corte de tinta, el menú muestra un jugador quieto y no hay entrada
                   "texto_grande": False,          # lectura fácil: letra chica más grande
                   "daltonicos": False,            # lectura fácil: símbolo o trama además del color

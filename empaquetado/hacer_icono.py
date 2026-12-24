@@ -1,40 +1,44 @@
 # -*- coding: utf-8 -*-
-"""Genera el icono provisional (escudo «AF» rojo, negro y blanco): icono.png (256) e icono.ico.
+"""Genera el icono del juego (el balón de impacto del logo sobre tinta): icono.png (256) e icono.ico.
 Solo hace falta correrlo si se cambia el dibujo (necesita Pillow): python empaquetado/hacer_icono.py"""
+import math
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
 AQUI = Path(__file__).resolve().parent
 E = 4                       # se dibuja 4 veces más grande y se reduce (bordes suaves)
-ROJO, NEGRO, BLANCO = (214, 25, 38, 255), (14, 14, 16, 255), (255, 255, 255, 255)
+ROJO, TINTA, PAPEL = (214, 0, 43, 255), (14, 14, 16, 255), (255, 255, 255, 255)
 
-# Coordenadas sobre un lienzo de 256×256
-ESCUDO = [(24, 14), (232, 14), (232, 132), (214, 184), (176, 222), (128, 248), (80, 222), (42, 184), (24, 132)]
-LETRA_A = [(42, 180), (74, 66), (108, 66), (140, 180), (112, 180), (106, 156), (76, 156), (70, 180)]
-HUECO_A = [(82, 132), (91, 94), (100, 132)]
-LETRA_F = [(148, 66), (214, 66), (214, 92), (176, 92), (176, 112), (206, 112), (206, 137), (176, 137),
-           (176, 180), (148, 180)]
+# El símbolo del logo, sobre un lienzo de 200×200 (las mismas formas que ui/manga.py)
+PUNTAS = [(35, 162), (65, 145), (12, 133), (52, 111), (10, 100), (52, 89), (12, 67), (65, 55), (35, 38)]
+HEXAGONO = [(140, 129), (118, 129), (105, 109), (63, 100), (105, 91), (118, 71), (140, 71)]
 
 
-def _escalar(puntos, factor=1.0):
-    return [((128 + (x - 128) * factor) * E, (128 + (y - 128) * factor) * E) for x, y in puntos]
+def _arco(desde: float, hasta: float, pasos: int = 60) -> list:
+    """Puntos del borde del balón (centro 100,100 y radio 76) entre dos ángulos en grados."""
+    return [(100 + 76 * math.cos(math.radians(desde + (hasta - desde) * i / pasos)),
+             100 + 76 * math.sin(math.radians(desde + (hasta - desde) * i / pasos))) for i in range(pasos + 1)]
 
 
-def dibujar() -> Image.Image:
-    img = Image.new('RGBA', (256 * E, 256 * E), (0, 0, 0, 0))
+def dibujar(lado: int = 256) -> Image.Image:
+    n = lado * E
+    img = Image.new('RGBA', (n, n), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.polygon(_escalar(ESCUDO), fill=NEGRO)
-    d.polygon(_escalar(ESCUDO, 0.93), fill=BLANCO)
-    d.polygon(_escalar(ESCUDO, 0.86), fill=ROJO)
-    d.polygon(_escalar(LETRA_A), fill=BLANCO)
-    d.polygon(_escalar(HUECO_A), fill=ROJO)
-    d.polygon(_escalar(LETRA_F), fill=BLANCO)
-    return img.resize((256, 256), Image.LANCZOS)
+    d.rounded_rectangle((0, 0, n - 1, n - 1), radius=int(n * .2), fill=TINTA)
+    k = n * .92 / 200                       # el símbolo ocupa casi todo: se tiene que leer a 16 px
+    dx, dy = n / 2 - 93 * k, n / 2 - 100 * k    # 93: centro real del dibujo, contando las puntas
+
+    def poner(puntos, color):
+        d.polygon([(dx + x * k, dy + y * k) for x, y in puntos], fill=color)
+    a1 = math.degrees(math.acos((136 - 100) / 76))
+    a2 = math.degrees(math.acos((147 - 100) / 76))
+    poner(_arco(-90, 90) + PUNTAS, ROJO)
+    poner(_arco(-a1, -a2, 8) + [(151, 75), (164, 100), (151, 125)] + _arco(a2, a1, 8) + HEXAGONO, PAPEL)
+    return img.resize((lado, lado), Image.LANCZOS)
 
 
 if __name__ == '__main__':
-    icono = dibujar()
-    icono.save(AQUI / 'icono.png')
-    icono.save(AQUI / 'icono.ico', sizes=[(n, n) for n in (16, 24, 32, 48, 64, 128, 256)])
+    dibujar().save(AQUI / 'icono.png')
+    dibujar().save(AQUI / 'icono.ico', sizes=[(t, t) for t in (16, 24, 32, 48, 64, 128, 256)])
     print("Icono generado en", AQUI)

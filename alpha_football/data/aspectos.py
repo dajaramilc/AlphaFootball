@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Aspecto de los jugadores con media mayor de 75: {nombre normalizado: ficha}. Lo lee aspecto.py.
-Archivo generado por .claude/datos/aspectos/generar.py: no se edita a mano. El nombre real (`real`) es solo para
+Archivo generado a partir de las fichas de aspecto: no se edita a mano. El nombre real (`real`) es solo para
 revisar de dónde salió cada cara; no se muestra en el juego."""
 
 FICHAS = {

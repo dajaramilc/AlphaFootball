@@ -491,6 +491,7 @@ def _ayuda_opciones(estado: dict) -> list:
         (r['daltonicos'], "Daltónicos", "Lo que va mal o el puesto ajeno llevan trama, puntos o letra además del color."),
         (r['animaciones'], "Menos movimiento", "Sin transiciones, temblores ni parpadeos."),
         (r['explicaciones'], "Explicaciones", "El cartel que explica un dato al quedarte quieto encima."),
+        (r['sonidos'], "Sonidos del menú", "Los efectos al moverte, elegir, entrar y volver. Siguen el volumen del juego."),
         (r['input'], "Importar canción", "Pega (Ctrl+V) un enlace o escribe un nombre para buscar y descargar."),
         (r['descargar'], "Descargar", "Descarga el enlace o busca por nombre (también Enter en el campo)."),
         (r['resultados'], "Resultados", "Si buscaste por nombre, clic en un resultado para descargarlo."),

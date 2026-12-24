@@ -7,6 +7,7 @@ música y el importador de música de YouTube (yt-dlp asíncrono). Persiste pref
 from __future__ import annotations
 
 from alpha_football.ui import rueda
+from alpha_football import sonidos
 from alpha_football.ui import explicaciones, manga as M, navegacion, volumen as V
 import logging
 import pygame
@@ -29,13 +30,14 @@ logger = logging.getLogger(__name__)
 
 # v3.6.0: elementos navegables con ↑/↓ (orden visual). ←/→ ajustan el volumen, Enter activa.
 ITEMS_OPCIONES = ['volumen', 'importar', 'pantalla', 'texto_grande', 'daltonicos', 'animaciones', 'explicaciones',
-                  'volver', 'playlist']
+                  'sonidos', 'volver', 'playlist']
 # columna «Lectura fácil»: (clave, rótulo, para qué sirve)
 AJUSTES = (('pantalla', "PANTALLA COMPLETA", "Ocupa todo el monitor, como los grandes."),
            ('texto_grande', "TEXTO GRANDE", "La letra chica sube un par de puntos."),
            ('daltonicos', "COLORES PARA DALTÓNICOS", "Lo rojo lleva además trama, puntos o letra."),
            ('animaciones', "MENOS MOVIMIENTO", "Sin temblores, parpadeos ni transiciones."),
-           ('explicaciones', "EXPLICACIONES", "Un cartel al quedarte quieto sobre un dato."))
+           ('explicaciones', "EXPLICACIONES", "Un cartel al quedarte quieto sobre un dato."),
+           ('sonidos', "SONIDOS DEL MENÚ", "Al moverte, elegir, entrar y volver."))
 
 
 def items_opciones(estado: dict) -> list:
@@ -72,7 +74,7 @@ def rects_opciones() -> dict:
         'next': pygame.Rect(lista.right - 180, lista.bottom - 115, 120, 36),
     }
     for i, (clave, _t, _d) in enumerate(AJUSTES):
-        r[clave] = pygame.Rect(lectura.x + 24, 120 + i * 108, lectura.width - 48, 48)
+        r[clave] = pygame.Rect(lectura.x + 24, 118 + i * 94, lectura.width - 48, 48)
     return r
 
 
@@ -83,6 +85,8 @@ def _encendido(estado: dict, clave: str) -> bool:
         return not estado.get('animaciones', True)
     if clave == 'explicaciones':
         return explicaciones.activas(estado)
+    if clave == 'sonidos':
+        return sonidos.activos()
     return M.LECTURA[clave]
 
 
@@ -95,6 +99,8 @@ def _alternar(estado: dict, clave: str) -> None:
         nuevo = not _encendido(estado, clave)
         if clave == 'explicaciones':
             estado['explicaciones'] = nuevo
+        elif clave == 'sonidos':
+            sonidos.activar(nuevo)
         else:
             M.fijar_lectura(**{clave: nuevo})
         try:
@@ -371,7 +377,7 @@ def render(screen, estado: dict):
     M.titulo_bloque(screen, panel, "Sonido y música", "", 40)
     lectura = _r['lectura']
     draw_panel(screen, lectura)
-    M.titulo_bloque(screen, lectura, "Lectura fácil", "", 40)
+    M.titulo_bloque(screen, lectura, "Ajustes", "", 40)
     for clave, rotulo, ayuda in AJUSTES:
         r = _r[clave]
         si = _encendido(estado, clave)
