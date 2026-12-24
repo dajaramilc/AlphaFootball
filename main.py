@@ -555,7 +555,7 @@ def main():
             logger.error(f"No se pudo cargar la barra de atajos: {e_atajos}")
             _atajos = None
 
-        from alpha_football.ui import manga, navegacion, teclado_virtual
+        from alpha_football.ui import capas, manga, navegacion, teclado_virtual
         pantalla_vista = None
 
         running = True
@@ -588,6 +588,7 @@ def main():
             # no recibe eventos (tampoco los atajos de volumen).
             # v0.4.24.0: el aviso de música no instalada va antes que la ayuda (es modal).
             _cached_frame_events = filtrar_eventos_musica(estado, _cached_frame_events)
+            _cached_frame_events = capas.filtrar(estado, _cached_frame_events)     # salto rápido y comparar
             _cached_frame_events = filtrar_eventos_ayuda(estado, _cached_frame_events)
             # v4.2.0: M = correo, O = opciones (en carrera)
             _cached_frame_events = procesar_atajos_globales(estado, _cached_frame_events)
@@ -655,7 +656,9 @@ def main():
                 except Exception as e_musica:
                     logger.error(f"Error al dibujar el aviso de música: {e_musica}")
 
+            capas.dibujar(screen, estado)
             navegacion.terminar(screen, estado, current_screen)
+            capas.dibujar_avisos(screen, estado)
             teclado_virtual.dibujar(screen, estado)
 
             # v0.4.11.0: lo que se abrió desde un mensaje vuelve a ese mensaje

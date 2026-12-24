@@ -14,7 +14,8 @@ import pygame
 
 from alpha_football import forma as FO, posiciones as PS, sanciones as S
 from alpha_football.energia import texto_lesion
-from alpha_football.ui import entrenamiento_screen as ENT, ficha_jugador as FJ, manga as M, navegacion
+from alpha_football.ui import comparar, entrenamiento_screen as ENT, explicaciones as EXP, ficha_jugador as FJ
+from alpha_football.ui import manga as M, navegacion
 from alpha_football.ui.theme import draw_gradient_bg
 
 logger = logging.getLogger(__name__)
@@ -35,6 +36,9 @@ AVISO_MS = 3500
 R_CABECERA = pygame.Rect(20, 10, 1240, 42)
 R_LISTA = pygame.Rect(20, 104, 820, 590)
 R_FICHA = pygame.Rect(852, 104, 408, 590)
+R_COMPARAR = pygame.Rect(942, 15, 162, 32)          # Jugadores y Contratos: el elegido contra otro
+EXPLICA_COLUMNA = {'pos': 'puesto', 'media': 'media', 'pot': 'potencial', 'forma': 'forma', 'energia': 'energia',
+                   'moral': 'moral'}
 FILA_Y0 = 140
 FILAS_VISIBLES = 8                                   # v0.4.18.0: 8 por página
 FILA_H = 66
@@ -397,7 +401,11 @@ def _dibujar_cabecera(screen, estado, jugadores: list, tab: str, mouse_pos) -> N
         if n:
             partes.append(f"{n} {uno if n == 1 else varios}")
     r = _rects()['volver']
-    M.texto(screen, ", ".join(partes), (R_CABECERA.x + 200, R_CABECERA.centery), 19, 'negrita', M.PAPEL, 'midleft', r.x - R_CABECERA.x - 220)
+    fin = r.x
+    if tab in ('jugadores', 'contratos'):
+        M.boton(screen, R_COMPARAR, "COMPARAR (X)", R_COMPARAR.collidepoint(mouse_pos), px=17)
+        fin = R_COMPARAR.x
+    M.texto(screen, ", ".join(partes), (R_CABECERA.x + 200, R_CABECERA.centery), 19, 'negrita', M.PAPEL, 'midleft', fin - R_CABECERA.x - 220)
     M.boton(screen, r, "VOLVER", r.collidepoint(mouse_pos))
     try:
         n_pr = len(_filas_prestamos(estado))
@@ -451,6 +459,7 @@ def _dibujar_lista(screen, estado, jugadores: list, orden: list, sel: int, scrol
     for clave, titulo, x in COLUMNAS:
         r = rect_columna(clave)
         navegacion.registrar(r, titulo)
+        EXP.registrar(r, EXPLICA_COLUMNA.get(clave))
         activo = clave == clave_o
         if r.collidepoint(mouse_pos):
             pygame.draw.rect(screen, M.TONO, r)
@@ -500,6 +509,9 @@ def _dibujar_lista(screen, estado, jugadores: list, orden: list, sel: int, scrol
         mala = nivel in ('pesima', 'mala')
         M.texto(screen, FO.TEXTO[nivel].capitalize(), (xs['forma'], yc), 17, 'texto' if nivel == 'normal' else 'negrita',
                 (M.ROJO_CLARO if tinta else M.ROJO) if mala else color, 'midleft', 78)
+        for clave_exp in EXPLICA_COLUMNA.values():
+            c = next(k_ for k_, v_ in EXPLICA_COLUMNA.items() if v_ == clave_exp)
+            EXP.registrar((xs[c], r.y + 8, rect_columna(c).width - 8, r.height - 16), clave_exp)
         energia, moral = _num(getattr(j, 'energia', 100)), _num(getattr(j, 'moral', 70))
         _barrita(screen, xs['energia'], yc, energia, 50, color, energia < UMBRAL_ROJO)
         _barrita(screen, xs['moral'], yc, moral, 48, color, moral < UMBRAL_MORAL_SALIR)
@@ -876,6 +888,9 @@ def _atender(estado: dict, mi_equipo, tab: str, teclas: list, click, rueda: int)
         return 'league_screen' if ENT.manejar(estado, teclas, click, rueda) == 'salir' else None
     if pygame.K_ESCAPE in teclas or pygame.K_BACKSPACE in teclas:
         return 'league_screen'
+    if orden and tab in ('jugadores', 'contratos') and (pygame.K_x in teclas or (click and R_COMPARAR.collidepoint(click))):
+        comparar.abrir(estado, jugadores[sel])
+        return None
     if tab == 'prestamos':
         estado['prestamos_scroll'] = (int(estado.get('prestamos_scroll', 0) or 0) + rueda
                                       + teclas.count(pygame.K_DOWN) - teclas.count(pygame.K_UP))

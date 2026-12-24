@@ -74,6 +74,8 @@ def propio() -> None:
 
 def modal() -> None:
     """Empieza un diálogo encima de la pantalla: lo de abajo deja de poder enfocarse."""
+    from alpha_football.ui import explicaciones      # tampoco se explica lo tapado
+    explicaciones.limpiar()
     _cuadro.blancos = []
     _cuadro.es_modal = True
     _cuadro.es_propio = False      # el diálogo pide `propio()` otra vez si mueve su foco
@@ -95,6 +97,11 @@ def olvidar(estado: dict, pantalla: str) -> None:
     memoria = estado.get('nav_memoria') or {}
     for clave in [c for c in memoria if c.startswith(pantalla + '|')]:
         memoria.pop(clave)
+
+
+def hay_ventana() -> bool:
+    """¿Lo último dibujado tenía un diálogo encima?"""
+    return str(_vista.get('clave', '')).endswith('|1')
 
 
 def activa(estado: dict) -> bool:

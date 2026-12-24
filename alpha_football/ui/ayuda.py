@@ -420,6 +420,8 @@ def _ayuda_hub(estado: dict) -> list:
             (L.R_JORNADA, "Jornada", "Partidos de la jornada. < > cambian de fecha; R abre los resultados."),
             (_union([prev, nxt]), "< >", "Jornada anterior / siguiente en el panel."),
             (L.R_CLUB, "Tu club", "Saldo, plantilla, confianza, calificación DT, objetivo de la directiva, forma y goleador."),
+            (_union(barra), "Salto rápido",
+             "Ctrl+K (o pulsar la palanca derecha) y escribe: vas a cualquier pantalla, jugador o club."),
         ]
         return its
     rects = L._rects_tarjetas(len(L.TARJETAS.get(tab, [])))
@@ -733,6 +735,7 @@ def _ayuda_plantilla(estado: dict) -> list:
              "Lo que pagas al año (con préstamos) y el contrato del elegido frente a lo que vale."),
             (c['renovar'], "Renovar contrato", "Abre la negociación para extender su contrato (tecla R)."),
             (c['ficha'], "Ver ficha", "La ficha completa del jugador (Enter)."),
+            (P.R_COMPARAR, "Comparar", "El elegido contra otro de tu plantilla o de favoritos, lado a lado (tecla X)."),
             (c['liberar'], "Liberar jugador", "Queda libre y pagas la mitad de sus sueldos pendientes (tecla L; antes confirmas)."),
             volver]
     if tab == 'prestamos':
@@ -762,6 +765,7 @@ def _ayuda_plantilla(estado: dict) -> list:
         (ficha, "Energía", "Recupera ≈ 30-35 por semana (según resistencia); un partido gasta ~29. Cada 3-4 días, rota."),
         (ficha, "Moral", "Ganar tras 3 sin ganar sube +10 a toda la plantilla; un título, +25; pasar de fase en copa, +8."),
         (r['ficha'], "Ver ficha", "La ficha grande: dónde rinde, atributos, contrato y todas sus acciones (Enter o V)."),
+        (P.R_COMPARAR, "Comparar", "El elegido contra otro de tu plantilla o de favoritos, lado a lado (tecla X)."),
         (r['curso'], "Curso especial", "Lo manda a aprender un atributo, un puesto o un rasgo (tecla C)."),
         (r['renovar'], "Renovar contrato", "Abre la negociación para extender su contrato (tecla R)."),
         (r['transferible'], "Transferible", "Lo pone en venta o lo quita (tecla T). Ponerlo baja su moral."),
@@ -779,7 +783,8 @@ def _ayuda_ficha_grande(FJ, n: int) -> list:
             (R(g.x + 326, g.y + 58, 452, alto), "Qué sabe hacer", "Atributos, energía, moral, su temporada, rasgo y carácter."),
             (R(g.x + 792, g.y + 58, 414, alto), "Dónde rinde",
              "Negro: su puesto. Blanco: también lo juega. Amarillo cumple, naranja sufre, rojo ni lo intentes."),
-            (_union(pie), "Acciones", "Lo que puedes hacer con él. Esc o un clic fuera cierra la ficha.")]
+            (_union(pie), "Acciones", "Lo que puedes hacer con él. Esc o un clic fuera cierra la ficha."),
+            (FJ.R_COMPARAR, "Comparar", "Lo pone al lado de otro de tu plantilla o de favoritos (tecla X).")]
 
 
 AYUDA['plantilla_screen'] = _ayuda_plantilla
@@ -1178,6 +1183,9 @@ def _items_direccion(estado: dict, en_partido: bool) -> list:
         (_union(T.rect_tarjeta_banco(n) for n in range(10)), "Banco / reservas", "Los 10 convocados; con VER RESERVAS, el resto de la plantilla."),
         (T.R_BANCO_TOGGLE, "Ver reservas", "Alterna entre el banco y las reservas (tecla R); ◀ ▶ pasan de página."),
     ]
+    if estado.get('team_contexto') != 'amistoso':
+        its.append((T.R_TACTICAS, "Tácticas guardadas",
+                    "Tres casillas con formación, estilo, mentalidad, once y cobradores: guardar y aplicar (tecla T)."))
     return its
 
 
@@ -1191,6 +1199,12 @@ def _ayuda_team(estado: dict) -> list:
             (T.R_VISOR_CAMPO, "Once probable", "Los 11 mejores del rival por posición en su formación."),
             (T.R_VISOR_VOLVER, "Volver a mi once", "Sale del visor y vuelve al prepartido."),
         ]
+    if estado.get('team_tacticas') is not None:
+        from alpha_football.ui import tacticas_ventana as V
+        return [(V.rect_nombre(0), "Nombre", "Clic y escribe; Enter lo deja."),
+                (V.rect_boton(0, 'aplicar'), "Aplicar", "Pone esa táctica (teclas 1, 2 y 3). Si falta alguien, entra el mejor de su puesto."),
+                (V.rect_boton(0, 'guardar'), "Guardar aquí", "Guarda en la casilla lo que tienes puesto ahora."),
+                (V.R_CERRAR, "Cerrar", "Vuelve a Dirección (Esc).")]
     return _items_direccion(estado, False)
 
 
