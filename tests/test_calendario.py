@@ -304,8 +304,9 @@ def test_hub_y_prepartido_dibujan_la_fecha_sin_errores():
         def emit(self, record):
             self.vistos.append(record.getMessage())
     h = _Errores(); logging.getLogger().addHandler(h)
-    dibujados, original = [], L.draw_text
-    L.draw_text = lambda scr, txt, *a, **k: (dibujados.append(txt), original(scr, txt, *a, **k))[1]
+    from alpha_football.ui import manga
+    dibujados, original = [], manga.imagen_texto
+    manga.imagen_texto = lambda txt, *a, **k: (dibujados.append(txt), original(txt, *a, **k))[1]
     try:
         e = _e(); _con_copa(e, fecha=0)
         from alpha_football import dias as _D0                             # v0.4.13.0: el cartel de apertura es por fecha
@@ -313,7 +314,7 @@ def test_hub_y_prepartido_dibujan_la_fecha_sin_errores():
         pygame.event.clear(); L.render(screen, e)
         pygame.event.clear(); L.render(screen, e)
     finally:
-        L.draw_text = original
+        manga.imagen_texto = original
         logging.getLogger().removeHandler(h)
     assert not [m for m in h.vistos if 'fecha' in m.lower() or 'calendario' in m.lower()], h.vistos
     assert CAL.texto_proximo(e).startswith(('sáb', 'dom', 'lun'))
