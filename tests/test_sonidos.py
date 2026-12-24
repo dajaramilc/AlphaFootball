@@ -66,6 +66,8 @@ def test_entrar_y_volver():
     for c in ('menu||0', 'menu||0', 'hub||0', 'finanzas||0', 'finanzas||1', 'finanzas||0', 'hub||0', 'menu||0', 'hub||0'):
         S.pantalla(c)
     assert oidos == ['entrar', 'entrar', 'entrar', 'volver', 'volver', 'volver', 'entrar'], oidos
+    limpio(); S.pantalla('menu||1'); S.pantalla('menu||0')
+    assert oidos == ['volver'], 'cerrar el aviso con el que abre el juego'
 
 
 def test_volumen_y_apagado():

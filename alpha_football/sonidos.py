@@ -111,6 +111,8 @@ def pantalla(clave) -> None:
     if clave in camino:
         del camino[camino.index(clave):]
         tocar('volver')
+    elif antes == clave[:-1] + '1':        # se cerró la ventana con la que se abrió el juego
+        tocar('volver')
     else:
         camino.append(antes)
         del camino[:-MAX_CAMINO]
