@@ -28,13 +28,14 @@ def _clic(pos):
 
 
 def _textos(modulo, funcion, *args):
-    """Lo que dibuja `funcion` con draw_text de `modulo` capturado: lista de textos."""
-    textos, orig = [], modulo.draw_text
-    modulo.draw_text = lambda s, t, *a, **k: textos.append(str(t))
+    """Los textos que dibuja `funcion` con el estilo Manga."""
+    from alpha_football.ui import manga
+    textos, orig = [], manga.imagen_texto
+    manga.imagen_texto = lambda t, *a, **k: (textos.append(str(t)), orig(t, *a, **k))[1]
     try:
         funcion(*args)
     finally:
-        modulo.draw_text = orig
+        manga.imagen_texto = orig
     return textos
 
 
@@ -124,7 +125,7 @@ def test_la_pantalla_del_historial_abre_con_t_y_boton_y_se_cierra_con_esc_y_volv
     _tecla(pygame.K_t); assert FS.render(screen, e) is None
     assert e.get('historial_trans_abierto')
     textos = _textos(FS, FS.render, screen, e)
-    assert "HISTORIAL DE TRANSACCIONES" in textos and "CONCEPTO" in textos
+    assert "Historial de transacciones" in textos and "CONCEPTO" in textos
     assert any("Taquilla · jornada 39" in t for t in textos)               # el más reciente arriba
     _tecla(pygame.K_END); FS.render(screen, e)                             # al fondo de la lista
     assert e['historial_trans_scroll'] == 40 - FS.FILAS_HISTORIAL
@@ -142,7 +143,7 @@ def test_el_historial_vacio_se_dibuja_sin_romper():
     e['historial_trans_abierto'] = True
     pygame.event.clear()
     textos = _textos(FS, FS.render, screen, e)
-    assert any("Aún no hay movimientos" in t for t in textos)
+    assert any("La caja no se ha movido" in t for t in textos)
 
 
 # ---------------------------------------------------------------- A: FINANZAS sin los textos de abajo de camisetas
@@ -151,7 +152,7 @@ def test_venta_de_camisetas_sin_los_textos_de_abajo():
     e = estado_carrera()
     pygame.event.clear()
     textos = _textos(FS, FS.render, screen, e)
-    assert "VENTA DE CAMISETAS" in textos and any(t.startswith("Popularidad") for t in textos)
+    assert "Venta de camisetas" in textos and any(t.startswith("Popularidad") for t in textos)
     assert not any(t.startswith("Suma ") and "al valor del club" in t for t in textos)
     assert not any("Se dispara" in t for t in textos)
 

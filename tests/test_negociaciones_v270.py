@@ -48,8 +48,8 @@ def test_pool_excluye_al_user_y_mejores_ordenados():
     etiquetas = {et for _j, _c, et in pool}
     assert 'COL 1ª' in etiquetas and 'ING 1ª' in etiquetas
     # 12 países × 2 (Arabia y MLS sin 2ª) + agentes libres + clubes internacionales de relleno (UCL y Libertadores)
-    assert etiquetas == {et for et in etiquetas if et[-2:] in ('1ª', '2ª')} | {N.LIBRES, 'INT EUR', 'INT SUD'}
-    assert len(etiquetas) == 22 + 3
+    assert etiquetas == {et for et in etiquetas if et[-2:] in ('1ª', '2ª')} | {N.LIBRES, 'INT EUR', 'INT SUD', 'OTROS'}
+    assert len(etiquetas) == 22 + 4
     top = N.mejores(pool)
     assert len(top) == N.N_MEJORES
     medias = [j.overall for j, _c, _e in top]

@@ -16,7 +16,7 @@ from alpha_football.models import Equipo, Jugador                # noqa: E402
 
 with open('alpha_football_edited_db.json', encoding='utf-8') as f:
     DB = json.load(f)
-CLUBES = [c for k, v in DB.items() if k != '_ligas' for c in v]
+CLUBES = [c for k, v in DB.items() if not k.startswith('_') for c in v]      # '_otros' son jugadores sueltos
 
 
 def _color_ok(c):

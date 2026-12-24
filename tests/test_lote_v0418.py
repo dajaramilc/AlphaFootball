@@ -263,7 +263,7 @@ def test_historial_de_pases_muestra_8_por_pagina_con_la_fecha():
          'posicion': 'MED', 'media': 70, 'de': 'Club A', 'a': 'Club B', 'monto': 2_000_000 + i, 'propio': False}
         for i in range(20)]
     assert H.FILAS_VISIBLES == 8 and H.FILA_Y0 + 8 * H.FILA_H <= H.R_LISTA.bottom
-    dibujado, restaurar = _capturar_texto(H)
+    dibujado, restaurar = _capturar_texto(H.M, 'texto')
     try:
         pygame.event.clear(); assert H.render(screen, e) is None
     finally:

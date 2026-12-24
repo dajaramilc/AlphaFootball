@@ -74,7 +74,7 @@ def test_rina_domina_con_polemico_y_mala_racha():
         if m:
             cuenta[m['evento']['id']] += 1
     (top, n_top), (_otro, n_otro) = cuenta.most_common(2)
-    assert top == 'rina' and n_top >= 3 * n_otro, cuenta
+    assert top == 'rina' and n_top >= 2 * n_otro, cuenta      # el catálogo creció: la riña se reparte con más eventos
 
 
 def test_sin_polemico_no_hay_rina_y_no_rompe():

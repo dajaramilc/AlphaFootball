@@ -163,13 +163,13 @@ def test_el_dialogo_dice_hasta_cuando_y_cuantos_partidos():
     e = _e(); KS = _abrir(e)
     destino = D.hoy(e) + timedelta(days=3)
     _clic_en(KS, e, destino); KS.render(screen, e)
-    dib, original = [], KS.draw_text
-    KS.draw_text = lambda scr, txt, *a, **k: (dib.append(txt), original(scr, txt, *a, **k))[1]
+    dib, original = [], KS.M.imagen_texto
+    KS.M.imagen_texto = lambda txt, *a, **k: (dib.append(txt), original(txt, *a, **k))[1]
     try:
         pygame.event.clear(); KS.render(screen, e)
     finally:
-        KS.draw_text = original
-    assert any(CAL.texto_fecha(destino).upper() in t for t in dib), dib    # el título va en mayúsculas
+        KS.M.imagen_texto = original
+    assert any(CAL.texto_fecha(destino) in t for t in dib), dib
     assert any("segundo entrenador" in t and "1 partido" in t for t in dib), dib
 
 

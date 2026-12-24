@@ -286,12 +286,12 @@ def test_guardar_sin_salir():
     try:
         e = estado_carrera()
         e['save_slots_return'] = 'league_screen'
-        click((140 + 260, 190 + 26))                     # slot 1
+        click((save_slots_screen.rect_slot(0).x + 200, save_slots_screen.rect_slot(0).centery))   # slot 1
         assert save_slots_screen.render(screen, e) == 'league_screen'
         assert llamados and llamados[0][0] == 1, llamados
         assert e['hub_toast'][0] == "Guardado en slot 1"
         assert e['slot_activo'] == 1
-        click((360 + 120, 560 + 24))                     # SALIR AL MENÚ
+        click(save_slots_screen.R_SALIR.center)                     # SALIR AL MENÚ
         assert save_slots_screen.render(screen, e) == 'menu'
     finally:
         save.guardar_en_slot, save.guardar_partida = orig_slot, orig_partida

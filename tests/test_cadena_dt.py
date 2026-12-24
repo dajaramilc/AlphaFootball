@@ -444,7 +444,9 @@ def test_noticias_de_despido_y_fichaje():
         antes = len(N.lista(e))
         _vacante(e, nombre, RngFijo(0.99))
         n = N.lista(e)[0]
-        assert len(N.lista(e)) == antes + 1 and n['titular'].endswith(f"reemplaza a DT {nombre} en el {nombre}")
+        assert len(N.lista(e)) == antes + 1 and (     # con nombre largo, la forma corta
+            n['titular'].endswith(f"reemplaza a DT {nombre} en el {nombre}")
+            or n['titular'].startswith(f"{nombre}: ") and n['titular'].endswith(f"por DT {nombre}")), n['titular']
         assert n['importancia'] == imp, nombre
     assert all(len(n['titular']) <= 60 for n in N.lista(e))
     print("  test_noticias_de_despido_y_fichaje: OK")

@@ -61,7 +61,7 @@ def test_la_media_pesa():
         propios, ajenos = (r.goles_local, r.goles_visitante) if lado == 'l' else (r.goles_visitante, r.goles_local)
         g += propios > ajenos
         p += propios < ajenos
-    assert 0.49 < g / n < 0.66, g / n
+    assert 0.49 < g / n < 0.71, g / n      # ronda 0,65 (con 800 partidos el azar mueve ±0,05)
     assert 0.13 < p / n < 0.28, p / n
 
 

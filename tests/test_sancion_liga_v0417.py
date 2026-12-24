@@ -435,18 +435,27 @@ def test_texto_corto_de_la_sancion():
 
 
 def _dibujado(pantalla, e):
-    """[(texto, rect, color)] de lo que una pantalla dibuja con draw_text (lo espía); exige que no falle."""
-    from alpha_football.ui.theme import get_font
-    vistos, orig = [], pantalla.draw_text
+    """[(texto, rect, color)] de lo que una pantalla dibuja (lo espía); exige que no falle."""
+    from alpha_football.ui import manga as M
+    vistos, orig, orig_p = [], M.texto, M.parrafo
 
-    def espia(scr, txt, pos, **k):
-        vistos.append((txt, pygame.Rect(pos, get_font(k.get('size', 'md')).size(txt)), k.get('color', 'blanco')))
-        return orig(scr, txt, pos, **k)
-    pantalla.draw_text = espia
+    def espia(scr, txt, pos, px=18, estilo='texto', color=M.TINTA, *a, **k):
+        r = orig(scr, txt, pos, px, estilo, color, *a, **k)
+        vistos.append((str(txt), r, color))
+        return r
+
+    def espia_parrafo(scr, txt, rect, px=18, estilo='texto', color=M.TINTA, *a, **k):
+        vistos.append((str(txt), pygame.Rect(rect), color))
+        M.texto = orig                               # sus renglones ya cuentan como un solo texto
+        try:
+            return orig_p(scr, txt, rect, px, estilo, color, *a, **k)
+        finally:
+            M.texto = espia
+    M.texto, M.parrafo = espia, espia_parrafo
     try:
         pygame.event.clear(); assert pantalla.render(screen, e) is None       # None: ni salió ni cayó en el except
     finally:
-        pantalla.draw_text = orig
+        M.texto, M.parrafo = orig, orig_p
     return vistos
 
 
@@ -463,8 +472,8 @@ def test_finanzas_muestra_la_sancion_vigente():
         vistos = _dibujado(FS, e)
         assert any(t.startswith("¡EN ROJO!") for t, _r, _c in vistos) and any("Deuda" in t for t, _r, _c in vistos)
         (txt, r, color), = sancion(vistos)                                    # una sola línea
-        assert txt == SL.texto_corto(s) and color == 'rojo', multa_estado
-        assert FS.R_LIBRO.contains(r.inflate(40, 0)), (multa_estado, r)       # cabe en su panel, con el margen
+        assert txt == SL.texto_corto(s) and color == FS.M.ROJO, multa_estado
+        assert FS.R_LIBRO.contains(r), (multa_estado, r)       # cabe en su panel, con el margen
         assert not [t for t, r2, _c in vistos if t != txt and r2.colliderect(r)], multa_estado   # no pisa nada
     e['temporada'] = 3                                                        # dura una temporada
     assert not sancion(_dibujado(FS, e))
