@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 Alpha Football — ÓRDENES DEL EQUIPO
-El plan de juego fino, encima del estilo y la mentalidad: línea, presión, ritmo y ancho; el papel de cada
+El plan de juego fino, encima del estilo y la mentalidad: línea, presión, ritmo, ancho, qué hacer al robarla y cuánto se mete la pierna; el papel de cada
 jugador; la marca especial al crack rival; el balón parado y una formación distinta sin el balón.
 Cada estilo trae su plan de base (PLAN_ESTILO). El motor solo cuenta la DIFERENCIA entre lo que juegan los dos
 equipos y lo que jugarían sus estilos de base: sin tocar nada, el partido es el de siempre y la matriz de estilos
@@ -14,14 +14,17 @@ from __future__ import annotations
 import random
 from typing import Any, Optional
 
-# ── Las cuatro palancas (-1, 0, 1) ────────────────────────────────────────────
-PALANCAS = ('linea', 'presion', 'ritmo', 'ancho')
-NOMBRE_PALANCA = {'linea': "Línea", 'presion': "Presión", 'ritmo': "Ritmo", 'ancho': "Ancho"}
+# ── Las seis palancas (-1, 0, 1) ────────────────────────────────────────────
+PALANCAS = ('linea', 'presion', 'ritmo', 'ancho', 'contra', 'entradas')
+NOMBRE_PALANCA = {'linea': "Línea", 'presion': "Presión", 'ritmo': "Ritmo", 'ancho': "Ancho",
+                  'contra': "Al robarla", 'entradas': "Entradas"}
 NIVELES = {
     'linea': {-1: "Baja", 0: "Media", 1: "Alta"},
     'presion': {-1: "Esperar", 0: "Media", 1: "Asfixiar"},
     'ritmo': {-1: "Pausado", 0: "Normal", 1: "Directo"},
     'ancho': {-1: "Por dentro", 0: "Normal", 1: "Por fuera"},
+    'contra': {-1: "Guardarla", 0: "Según venga", 1: "Salir volando"},
+    'entradas': {-1: "Suaves", 0: "Normales", 1: "Con todo"},
 }
 DESC = {
     'linea': {-1: "Sin espacio a la espalda, pero sales de lejos.", 0: "Ni lejos ni cerca.",
@@ -32,18 +35,22 @@ DESC = {
               1: "Directo a la espalda: castiga la línea alta y la presión."},
     'ancho': {-1: "Paredes por el centro: contra el que se abre o se adelanta.", 0: "Según venga.",
               1: "Bandas y centros: contra el que se cierra o se encierra."},
+    'contra': {-1: "La cuidas: descansan y al rival le toca correr.", 0: "Según venga.",
+               1: "Contragolpe: castiga al que se adelanta o presiona. Si la pierdes, quedas partido."},
+    'entradas': {-1: "Casi sin tarjetas, pero el rival juega cómodo.", 0: "Las justas.",
+                 1: "Cortas más jugadas y las contras. Llueven tarjetas."},
 }
 
 PLAN_ESTILO: dict[str, dict] = {
-    'haramball': {'linea': -1, 'presion': -1, 'ritmo': 1, 'ancho': 0},
-    'cruyffismo': {'linea': 1, 'presion': 0, 'ritmo': -1, 'ancho': 1},
-    'flickismo': {'linea': 1, 'presion': 1, 'ritmo': 1, 'ancho': 0},
-    'anchelottismo': {'linea': 0, 'presion': 0, 'ritmo': 0, 'ancho': 0},
-    'kloppismo': {'linea': 1, 'presion': 1, 'ritmo': 1, 'ancho': 1},
-    'artetismo': {'linea': 0, 'presion': 1, 'ritmo': -1, 'ancho': 0},
-    'choloismo': {'linea': -1, 'presion': 0, 'ritmo': 0, 'ancho': -1},
-    'dezerbismo': {'linea': 0, 'presion': 0, 'ritmo': -1, 'ancho': -1},
-    'fullbackismo': {'linea': 0, 'presion': 0, 'ritmo': 0, 'ancho': 1},
+    'haramball': {'linea': -1, 'presion': -1, 'ritmo': 1, 'ancho': 0, 'contra': 1, 'entradas': 1},
+    'cruyffismo': {'linea': 1, 'presion': 0, 'ritmo': -1, 'ancho': 1, 'contra': -1, 'entradas': -1},
+    'flickismo': {'linea': 1, 'presion': 1, 'ritmo': 1, 'ancho': 0, 'contra': 0, 'entradas': 0},
+    'anchelottismo': {'linea': 0, 'presion': 0, 'ritmo': 0, 'ancho': 0, 'contra': 0, 'entradas': 0},
+    'kloppismo': {'linea': 1, 'presion': 1, 'ritmo': 1, 'ancho': 1, 'contra': 1, 'entradas': 0},
+    'artetismo': {'linea': 0, 'presion': 1, 'ritmo': -1, 'ancho': 0, 'contra': -1, 'entradas': 0},
+    'choloismo': {'linea': -1, 'presion': 0, 'ritmo': 0, 'ancho': -1, 'contra': 1, 'entradas': 1},
+    'dezerbismo': {'linea': 0, 'presion': 0, 'ritmo': -1, 'ancho': -1, 'contra': -1, 'entradas': 0},
+    'fullbackismo': {'linea': 0, 'presion': 0, 'ritmo': 0, 'ancho': 1, 'contra': 0, 'entradas': 0},
 }
 
 # ── Balón parado ──────────────────────────────────────────────────────────────
@@ -132,6 +139,9 @@ def _cruce(a: dict, d: dict) -> tuple[float, float]:
     oc += -0.03 * d['presion'] + 0.05 * d['presion'] * a['ritmo']     # presionar ahoga al que toca, no al que lanza
     ca += 0.012 * d['linea'] + 0.022 * d['linea'] * a['ritmo']        # balón largo a la espalda / paciencia al encierro
     ca += -0.014 * a['ancho'] * d['ancho']                            # por donde el otro no está
+    oc += -0.010 * a['contra'] + 0.018 * d['contra']                  # salir volando es perderla más, y quedar partido
+    ca += 0.012 * a['contra'] * (d['linea'] + d['presion'])           # la contra mata al que se vino encima
+    oc += -0.055 * d['entradas'] - 0.025 * d['entradas'] * a['contra']   # la pierna fuerte corta, y más a la contra
     ca += -0.012 * a['ancho'] * d['linea']                            # bandas al encerrado, paredes al adelantado
     return oc, ca
 
@@ -205,7 +215,13 @@ def ventajas(eq_a: Any, plan_a: dict, estilo_a: str, once_a: list, eq_d: Any, pl
 def gasto(p: dict, estilo: str) -> float:
     """Cuánto más (o menos) se cansa el equipo que con el plan de su estilo."""
     b = base_de(estilo)
-    return 1.0 + 0.08 * (p['presion'] - b['presion']) + 0.03 * (p['ritmo'] - b['ritmo'])
+    return (1.0 + 0.08 * (p['presion'] - b['presion']) + 0.03 * (p['ritmo'] - b['ritmo'])
+            + 0.03 * (p['contra'] - b['contra']))
+
+
+def tarjetas(p: dict, estilo: str) -> float:
+    """Por cuánto se multiplican tus tarjetas según lo fuerte que entras, frente a lo normal de tu estilo."""
+    return 1.4 ** (p['entradas'] - base_de(estilo)['entradas'])
 
 
 def gasto_de(j: Any, p: dict, marcador: Any = None) -> float:
@@ -253,6 +269,7 @@ def valor(yo: tuple, otro: tuple, ventaja: int = 0, minuto: int = 0) -> float:
     oc_r, ca_r = ventajas(*otro, *yo)
     v = ata * (oc + PESO_CALIDAD * ca) - cui * (oc_r + PESO_CALIDAD * ca_r)
     v -= 0.25 * (gasto(yo[1], yo[2]) - 1.0) * (1.0 + minuto / 90)        # las piernas también cuentan
+    v -= 0.16 * (tarjetas(yo[1], yo[2]) - 1.0)                          # las amarillas suman, y quedarse con diez
     m = marcado(yo[1], otro[3])
     if m is not None:
         v += 0.05 * max(0.0, (m.overall - _media(otro[3])) / 6) - 0.03
@@ -300,6 +317,9 @@ _VERBOS = {
     ('ritmo', 1): "pide balones largos a la espalda", ('ritmo', 0): "le baja un cambio al ritmo",
     ('ritmo', -1): "pide paciencia y pase corto", ('ancho', 1): "abre la cancha por las bandas",
     ('ancho', 0): "recoge a los extremos", ('ancho', -1): "se cierra y ataca por el centro",
+    ('contra', 1): "manda a salir volando apenas la roben", ('contra', 0): "frena un poco las contras",
+    ('contra', -1): "pide guardar el balón", ('entradas', 1): "manda a meter la pierna",
+    ('entradas', 0): "pide calma en las entradas", ('entradas', -1): "pide no hacer ni una falta",
 }
 
 
@@ -360,6 +380,8 @@ def lectura(p: dict, estilo: str, once_mio: Optional[list] = None) -> list:
         'presion': {1: "Presionan como locos la salida.", -1: "Nos dejan tocar tranquilos."},
         'ritmo': {1: "Buscan el balón largo de una.", -1: "Tocan corto y sin afán."},
         'ancho': {1: "Atacan por las bandas.", -1: "Se cierran por el centro."},
+        'contra': {1: "Apenas la roban, salen volando.", -1: "La roban y la esconden."},
+        'entradas': {1: "Están metiendo la pierna fuerte.", -1: "Entran con guante de seda."},
     }
     raras = [k for k in PALANCAS if p[k] != b[k]]
     for k in raras + [k for k in PALANCAS if k not in raras]:
@@ -373,6 +395,9 @@ _ORDEN = {
     ('presion', 1): "Asfixiémoslos arriba", ('presion', 0): "Presión normal", ('presion', -1): "Esperémoslos",
     ('ritmo', 1): "Balón largo a la espalda", ('ritmo', 0): "Ritmo normal", ('ritmo', -1): "Paciencia y pase corto",
     ('ancho', 1): "Abramos la cancha", ('ancho', 0): "Ancho normal", ('ancho', -1): "Ataquemos por dentro",
+    ('contra', 1): "A robar y salir volando", ('contra', 0): "Contras solo si hay espacio",
+    ('contra', -1): "Guardemos el balón", ('entradas', 1): "A meter la pierna",
+    ('entradas', 0): "Bajémosle a las entradas", ('entradas', -1): "Ni una falta más",
 }
 
 
@@ -401,6 +426,14 @@ def _porque(cambio: dict, p: dict, ventaja: int, minuto: int) -> str:
         if v * p['linea'] < 0:
             return "al encerrado se le entra por las bandas" if v > 0 else "una pared los deja sin espalda"
         return "por donde vamos nos esperan"
+    if k == 'contra':
+        if v > 0:
+            return "se vinieron encima y dejaron espacio atrás" if p['linea'] + p['presion'] > 0 else "hay que lastimarlos"
+        return "nos están cortando las salidas" if p['entradas'] > 0 else "cada balón perdido nos parte"
+    if k == 'entradas':
+        if v > 0:
+            return "hay que cortarles la contra" if p['contra'] > 0 else "están jugando muy cómodos"
+        return "nos vamos a quedar con diez"
     return "nos conviene"
 
 

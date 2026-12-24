@@ -947,7 +947,8 @@ def _tactica(ctx, lado: str, eq_a, eq_d) -> Optional[dict]:
             return (_O.peso_ataque(j, pa) * (_O.MARCA_PIDE if j is victima else 1.0)
                     * (_O.MARCADOR_PIDE if j is mio else 1.0))
         ctx.bonos[llave] = {"ocasiones": 1.0 + oc, "calidad": 1.0 + ca, "plan": pa, "victima": victima, "peso": peso,
-                            "perro": _O.perro(jd) if victima is not None else None}
+                            "perro": _O.perro(jd) if victima is not None else None,
+                            "tarjetas": _O.tarjetas(pd, ed)}
     return ctx.bonos[llave]
 
 
@@ -1400,13 +1401,16 @@ def _incidencias_minuto(m: int, local, visitante, ctx, eventos: list) -> None:
             k_tarj *= amb.tarjetas[lado]
             c_penal = _C_LESION + PROB_PENAL_FALLADO * amb.penales[lado]
             c_falta = c_penal + PROB_FALTA_MIN * amb.faltas[lado]
+        otro = "v" if lado == "l" else "l"
+        tac = _tactica(ctx, otro, visitante if lado == "l" else local, eq)
+        if tac is not None:
+            k_tarj *= tac["tarjetas"]            # lo fuerte que este equipo mete la pierna
         if k_tarj != 1.0:     # v0.4.23.0: tono agresivo en la prensa: más tarjetas para los dos equipos
             r = _remapear_sorteo_tarjetas(r, k_tarj)
         if r < c_falta:
             base = {"minuto": m, "equipo_id": ctx.ids_equipo.get(lado), "lado": lado}
             campo = [j for j in cancha if getattr(j, "posicion", "") != "POR"] or cancha
             if r < _C_AMARILLA:
-                tac = _tactica(ctx, "v" if lado == "l" else "l", visitante if lado == "l" else local, eq)
                 perro = tac["perro"] if tac is not None else None        # el que marca al crack pega más
                 j = random.choices(campo, weights=[(2 if getattr(x, "posicion", "") in ("DEF", "MED") else 1)
                                                    * (_O.MARCADOR_TARJETA if x is perro else 1)

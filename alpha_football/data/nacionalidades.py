@@ -32,6 +32,14 @@ _POR_PAIS: dict[str, list[str]] = {
         "Aissa Mandi-mandarina", "Nabil Bentaleb-talento", "Anis Hadj Moussa-musaka", "Monsef Bakrar-bacalao",
     ],
     "Argentina": [
+        "Juan Martín Lucerito",
+        "Tomás Pochoclo",
+        "Pol Fernet",
+        "Eros Mansedumbre",
+        "Alejandro Martillazo",
+        "Lucas Mugre",
+        "Cristian Ortopedia",
+        "Leonel Di Plástico",
         "Éver Banegado",
         "Sergio Agüerito",
         "Javier Mascherazo",
@@ -129,6 +137,7 @@ _POR_PAIS: dict[str, list[str]] = {
         "Alistair Johnston-juanito",
     ],
     "Chile": [
+        "Benjamín Cuscús",
         "Gary Medelón",
         "Claudio Bravísimo",
         "Erick Pulgar Fuerte", "Paulo Diaz Pegador", "Gabriel Arias Volador", "Gabriel Suazorro",
@@ -394,6 +403,8 @@ _POR_PAIS: dict[str, list[str]] = {
         "Luis Mejia", "Jose Cordobazo", "Cecilio Waterman-aguado", "Ismael Diaz-panameno", "Amir Murillo-murcielago",
     ],
     "Paraguay": [
+        "Diego Vieira de Mar",
+        "Jorge Recalde Recalentado",
         "Diego Gomezclado", "Gustavo Gominola", "Gatito Fernandez", "Villasanti Pulmon", "Junior Alonso Muro",
         "Damian Bobadilla", "Adam Bareiro", "Lucas Villalba Muro", "Oscar Romero Paraguayo", "Angel Romero Viejo",
         "Ramon Sosa Vendido", "Blas Riveros", "Juan Carlos Portillo", "Matias Galarza", "Alex Arce-gol",
@@ -425,6 +436,9 @@ _POR_PAIS: dict[str, list[str]] = {
         "Yarek Gasiorowski-gas", "Jakub Moder-moda", "Przemyslaw Frankowski-franco",
     ],
     "Portugal": [
+        "Rafael Racimos",
+        "Gonçalo Paciencia Poca",
+        "João Silbido",
         "Ricardo Cuaresma",
         "Pepe Patadón",
         "Ruben Murallas", "Bernardo Bosquecito", "Matheus Nuñito", "Diogo Jotas", "Diogo Corredor", "Bruno Penaldes",
@@ -463,6 +477,7 @@ _POR_PAIS: dict[str, list[str]] = {
         "John Mellberg-mel",
     ],
     "Suiza": [
+        "Dylan Guiso",
         "Manuel Alkansio", "Fabian Schartazo", "Dan Ndoyito", "Ricardo Rodriguezuela", "Eray Comercial",
         "Ruben Vargasolina", "Djibril Sowtware", "Gregor Kobel-muro", "Yann Sommer-gato", "Zeki Amdouni",
         "Zeki Amdounidos", "Simon Sohmnoliento", "Remo Freulerazo", "Benjamin Siegristo", "Aurele Amenda-enmienda",
@@ -481,6 +496,9 @@ _POR_PAIS: dict[str, list[str]] = {
         "Anatoliy Trubin", "Nazariy Rusnak", "Artem Dovbykazo", "Ruslan Malinovskazo", "Ilya Zabarnyi-ucraniano",
     ],
     "Uruguay": [
+        "Franco Fogata",
+        "Felipe Cairel",
+        "Fabricio Dominguero",
         "Fernando Muslerazo",
         "Edinson Cavanito",
         "Diego Godínez",
@@ -500,6 +518,7 @@ _POR_PAIS: dict[str, list[str]] = {
         "Alejandro Silva-uruguayo", "Martin Cauteruccio-paceno",
     ],
     "Venezuela": [
+        "Wilker Angelical",
         "Jefferson Savarino", "Yeferson Soteldo Enano", "Ferraresi Vinotinto", "Jose Martinez Tanque",
         "Yangel Guerrero", "Miguel Navarro", "Eric Ramirez Ramillete", "Yangel Piedra", "Tomas Rincon",
         "Soteldo Chico", "Otero Vinotinto", "Otero Cruzmaltino", "Romulo Otero-bombazo", "Roberto Rosales-rosa",

@@ -1,0 +1,731 @@
+# -*- coding: utf-8 -*-
+"""
+ALPHA FOOTBALL — LA PÁGINA DEL GOL
+Un gol en cinco tiempos sin cortes: anticipación (el remate en cámara lenta), vuelo del balón, impacto en la red, el grito
+y el festejo del que marcó con el marcador que cambia. Todo sale del reloj: `dibujar` recibe los milisegundos y pinta ese
+instante, así que se puede mirar cualquier cuadro.
+
+- plan(ev, ...): qué gol fue (clase), con qué ánimo se cuenta (tono), cuánto dura y qué dice. No dibuja: es un dict.
+- preparar(p, reparto, equipos): pinta las piezas pesadas antes (en el hilo de vinetas.py).
+- dibujar(screen, p, reparto, equipos, ms, animada): el cuadro del instante `ms`.
+- tapa(p, ms): si ya cubre toda la pantalla (el partido de abajo no hace falta dibujarlo).
+"""
+from __future__ import annotations
+
+import math
+from typing import Any, Optional
+
+import pygame
+
+from alpha_football.ui import esqueleto as E
+from alpha_football.ui import manga as M
+from alpha_football.ui import marioneta
+from alpha_football.ui import muneco as Y
+from alpha_football.ui import vinetas as V
+from alpha_football.ui.esqueleto import POSES, _pose, corriendo
+from alpha_football.ui.muneco import PAPEL, TINTA, ruido
+
+ROJO = M.ROJO
+W, H = M.ANCHO, M.ALTO
+# tono -> ms de cada tiempo: anticipación, vuelo, impacto, grito y festejo (a velocidad x1)
+TIEMPOS = {
+    'normal': (1150, 430, 560, 900, 2600),
+    'epico': (1300, 450, 620, 1000, 2370),
+    'rival': (900, 380, 420, 600, 1900),
+    'corto': (560, 320, 380, 560, 1500),
+}
+RITMO = {1: 1.0, 2: .8, 5: .5}          # con el reloj rápido el gol también corre
+MS_QUIETO = 2600                        # con las animaciones apagadas: una sola estampa
+MS_ENTRA, MS_SALE = 240, 260            # la mancha de tinta que tapa el partido y el barrido que lo devuelve
+MS_CONGELA = 50                         # los 3 cuadros quietos del golpe
+AGONICO = 85
+PISO = 640
+GRITOS = {'normal': "¡GOOOOL!", 'epico': "¡GOOOOOL!", 'rival': "GOL", 'corto': "¡GOOL!", 'contra': "¡EN CONTRA!"}
+SELLOS = {'cabezazo': "De cabeza", 'chilena': "De chilena", 'volea': "De volea", 'penal': "De penal", 'libre': "De tiro libre",
+          'contra': "En contra"}
+
+
+# ════════════════════════════════════════════════════════════ curvas
+def _01(t: float) -> float:
+    return 0.0 if t < 0 else 1.0 if t > 1 else t
+
+
+def _frena(t: float) -> float:
+    return 1 - (1 - _01(t)) ** 3
+
+
+def _acelera(t: float) -> float:
+    return _01(t) ** 3
+
+
+def _suave(t: float) -> float:
+    t = _01(t)
+    return t * t * (3 - 2 * t)
+
+
+def _rebote(t: float) -> float:
+    """Llega pasándose un poco y vuelve."""
+    t = _01(t) - 1
+    return 1 + 2.4 * t ** 3 + 1.4 * t ** 2
+
+
+def _mix(a, b, t):
+    return a + (b - a) * t
+
+
+def _entre_poses(claves: list, t: float) -> dict:
+    """La pose del instante `t` en [(t, pose, curva)]: la curva es la del tramo que llega a esa pose."""
+    if t <= claves[0][0]:
+        return claves[0][1]
+    for (t0, a, _), (t1, b, curva) in zip(claves, claves[1:]):
+        if t < t1:
+            return E.intermedia(a, b, curva((t - t0) / (t1 - t0)))
+    return claves[-1][1]
+
+
+# ════════════════════════════════════════════════════════════ poses propias del gol
+_AB, _PIE = dict(a1=1, a2=1), dict(d1=1, d2=1)
+_ABIERTAS, _PUNOS = ('abierta', 'abierta'), ('puño', 'puño')
+ARMADO = _pose(('pie2',), to=10, pe=6, gi=54, gp=28, ca=14, bo=.5, **_AB, **_PIE, b1=-34, c1=-20, b2=64, c2=40, m1=-34, r1=104, t1=70,
+               m2=16, r2=26, manos=_ABIERTAS)
+PASADO = _pose(('pie2',), to=-26, pe=-18, gi=12, gp=60, ca=2, bo=1, **_AB, **_PIE, b1=-58, c1=-34, b2=70, c2=40, m1=112, r1=14, t1=-28,
+               m2=-8, r2=10, t2=14, manos=_ABIERTAS)
+AGACHADO = _pose(pies=(-50, 60, 74), to=26, pe=14, gi=40, gp=50, ca=-12, bo=.3, **_AB, **_PIE, b1=-58, c1=-20, b2=-20, c2=30, manos=_PUNOS)
+ARQUEADO = _pose((), altura=96, to=-26, pe=-8, gi=36, gp=50, ca=-26, bo=.6, **_AB, **_PIE, b1=-88, c1=-50, b2=88, c2=60, m1=-26, r1=88,
+                 t1=112, m2=-6, r2=70, t2=90, manos=_PUNOS)
+VOLTEO = _pose((), altura=90, to=-78, pe=-60, gi=34, gp=58, ca=-40, bo=.7, **_AB, **_PIE, b1=-40, c1=-30, b2=120, c2=30, m1=62, r1=88,
+               t1=20, m2=122, r2=46, t2=-10, manos=_ABIERTAS)
+ESPERA = _pose(pies=(-76, 80, 40), to=16, pe=8, gi=16, gp=30, ca=4, bo=0, **_AB, b1=-60, c1=-30, b2=60, c2=40, manos=_ABIERTAS)
+ALZA_PUNO = _pose(pies=(-80, 84, 20), to=-10, pe=-4, gi=18, gp=34, ca=-16, bo=1, a1=0, a2=1, b1=-34, c1=104, b2=164, c2=12, manos=_PUNOS)
+BAJA_PUNO = _pose(pies=(-88, 92, 46), to=12, pe=8, gi=20, gp=36, ca=8, bo=1, a1=0, a2=1, b1=-40, c1=120, b2=70, c2=96, manos=_PUNOS)
+ABRE = _pose(pies=(-70, 74, 8), to=-14, pe=-6, gi=14, gp=30, ca=-22, bo=1, **_AB, b1=-104, c1=-14, b2=104, c2=14, manos=_ABIERTAS)
+ABRE2 = _pose(pies=(-70, 74, 24), to=-6, pe=-2, gi=16, gp=30, ca=-10, bo=1, **_AB, b1=-124, c1=-34, b2=124, c2=34, manos=_ABIERTAS)
+APUNTA = _pose(pies=(-64, 70, 10), to=-6, pe=-2, gi=22, gp=34, ca=-18, bo=.8, a1=1, a2=1, b1=-150, c1=-10, b2=166, c2=6,
+               manos=('índice', 'índice'))
+APUNTA2 = _pose(pies=(-64, 70, 26), to=-2, pe=0, gi=24, gp=34, ca=-10, bo=1, a1=1, a2=1, b1=-132, c1=-30, b2=142, c2=30,
+                manos=('índice', 'índice'))
+LAMENTO2 = {**POSES['lamento'], 'ca': 26, 'to': 12, 'bo': .25}
+# los festejos: entra corriendo, un gesto grande y luego dos poses que van y vienen
+FESTEJOS = (('salto', ALZA_PUNO, BAJA_PUNO), ('festejo', ABRE, ABRE2), ('salto', APUNTA, APUNTA2), ('festejo', BAJA_PUNO, ALZA_PUNO))
+
+
+# ════════════════════════════════════════════════════════════ plan
+def clase_de(ev: dict, n: int) -> str:
+    """Cómo fue: lo que diga el motor; si no dice nada, un remate, una volea o (de vez en cuando) una chilena."""
+    t = str(ev.get('detalle', '')).lower()
+    if ev.get('en_contra'):
+        return 'contra'
+    if ev.get('penal'):
+        return 'penal'
+    if ev.get('jugada') == 'libre':
+        return 'libre'
+    if ev.get('jugada') == 'corner' or 'cabece' in t or 'de cabeza' in t:
+        return 'cabezazo'
+    if 'chilena' in t:
+        return 'chilena'
+    if 'remate seco' in t or 'segundo palo' in t:
+        return 'volea'
+    return ('remate', 'volea', 'remate', 'remate', 'chilena', 'remate')[n % 6]
+
+
+def tono_de(lado: str, mio: Optional[str], antes: tuple, minuto: int) -> str:
+    """El ánimo: `mio` es el lado del usuario (None si mira de afuera) y `antes`, el marcador previo (local, visitante)."""
+    if mio is not None and lado != mio:
+        return 'rival'
+    a, b = antes if lado == 'l' else antes[::-1]
+    if a >= 3:
+        return 'corto'
+    return 'epico' if minuto >= AGONICO and -1 <= a - b <= 0 else 'normal'
+
+
+def lema(lado: str, antes: tuple, minuto: int, maximo_en_contra: int, goles_suyos: int, en_contra: bool = False) -> str:
+    """Lo que hace especial al gol, si algo lo hace especial."""
+    a, b = antes if lado == 'l' else antes[::-1]
+    reloj = f"90+{minuto - 90}'" if minuto > 90 else f"{minuto}'"
+    if a == b and maximo_en_contra >= 2:
+        return "¡REMONTADA COMPLETA!"
+    if minuto >= AGONICO and a == b:
+        return f"¡LO GANA EN EL {reloj}!"
+    if minuto >= AGONICO and a == b - 1:
+        return f"¡EMPATE AL {reloj}!"
+    if not en_contra and goles_suyos >= 3:
+        return "¡TRIPLETE!" if goles_suyos == 3 else f"¡LLEVA {goles_suyos}!"
+    if a == b and maximo_en_contra >= 1:
+        return "¡LE DA LA VUELTA!"
+    if not en_contra and goles_suyos == 2:
+        return "¡DOBLETE!"
+    return ""
+
+
+def plan(ev: dict, quien: Optional[tuple], lado: str, antes: tuple, mio: Optional[str] = None, velocidad: int = 1,
+         maximo_en_contra: int = 0, goles_suyos: int = 1, n: int = 0,
+         barrera: tuple = ()) -> dict:
+    """`quien`: (jugador, lado de su camiseta) del que marcó; `lado`: a quién le vale el gol."""
+    minuto = int(ev.get('minuto', 0) or 0)
+    clase, tono = clase_de(ev, n), tono_de(lado, mio, antes, minuto)
+    k = RITMO.get(velocidad, 1.0)
+    tiempos = tuple(round(t * k) for t in TIEMPOS[tono])
+    despues = (antes[0] + (lado == 'l'), antes[1] + (lado == 'v'))
+    otro = 'v' if lado == 'l' else 'l'
+    barrera = [(j, otro) for j in barrera][:3] if clase == 'libre' else []
+    portero = ev.get('portero')
+    return {'clase': clase, 'tono': tono, 'tiempos': tiempos, 'ms': sum(tiempos) + round(MS_SALE * k), 'k': k, 'a': quien,
+            'portero': (portero, otro) if portero is not None and (quien is None or portero is not quien[0]) else None,
+            'asistente': ev.get('asistente'), 'barrera': barrera, 'lado': lado, 'antes': tuple(antes), 'despues': despues, 'minuto': minuto, 'n': n,
+            'lema': lema(lado, antes, minuto, maximo_en_contra, goles_suyos, clase == 'contra')}
+
+
+def duracion(p: dict, animada: bool = True) -> int:
+    return p['ms'] if animada else min(MS_QUIETO, p['ms'])
+
+
+def tapa(p: dict, ms: float, animada: bool = True) -> bool:
+    return not animada or MS_ENTRA / 2 * p['k'] <= ms < p['ms'] - MS_SALE * p['k']
+
+
+# ════════════════════════════════════════════════════════════ el remate: qué hace el cuerpo de 0 a 1 (1 = le pega)
+GOLPE = .74             # en qué momento de la anticipación le pega; el resto es cámara lenta tras el golpe
+
+
+def _claves(clase: str) -> list:
+    if clase in ('remate', 'penal', 'libre'):
+        return [(0, corriendo(.62), _suave), (.22, corriendo(.90), _suave), (.52, ARMADO, _suave),
+                (GOLPE, POSES['zapatazo'], _acelera), (1, PASADO, _frena)]
+    if clase == 'volea':
+        return [(0, corriendo(.62), _suave), (.2, corriendo(.92), _suave), (.52, ARMADO, _suave), (GOLPE, POSES['volea'], _acelera),
+                (1, {**POSES['volea'], 'm1': 112, 'to': -50}, _frena)]
+    if clase == 'cabezazo':
+        return [(0, corriendo(.9), _suave), (.22, AGACHADO, _suave), (.54, ARQUEADO, _frena), (GOLPE, POSES['cabezazo'], _acelera),
+                (1, {**POSES['cabezazo'], 'to': 30, 'ca': 34, 'altura': 40}, _frena)]
+    if clase == 'chilena':
+        return [(0, AGACHADO, _suave), (.12, AGACHADO, _suave), (.5, VOLTEO, _suave), (GOLPE, POSES['chilena'], _acelera),
+                (1, {**POSES['chilena'], 'to': -122, 'pe': -108, 'altura': 60, 'm1': 176, 'm2': 60}, _frena)]
+    return [(0, corriendo(.62), _suave), (.24, corriendo(.92), _suave), (GOLPE, POSES['barrida'], _frena),          # en contra
+            (1, {**POSES['barrida'], 'bo': 1}, _frena)]
+
+
+_CON = {'cabezazo': 'coronilla', 'chilena': 'suela1'}
+_PEGA = {'remate': (40, -46), 'penal': (40, -46), 'libre': (40, -46), 'volea': (26, -56), 'cabezazo': (70, 0), 'chilena': (-44, -26),
+         'contra': (52, -30)}
+X_REMATE, X_ARCO = 560, 1980            # en el mundo: dónde le pega y el centro del arco
+Y_CLAVA = {'cabezazo': 250, 'chilena': 230, 'volea': 210, 'remate': 260, 'penal': 330, 'libre': 170, 'contra': 440}
+CORRE = {'remate': 330, 'penal': 250, 'libre': 330, 'volea': 300, 'cabezazo': 240, 'chilena': 60, 'contra': 380}
+_GUARDADAS: dict = {}
+
+
+def _de_clase(clase: str) -> list:
+    if clase not in _GUARDADAS:
+        _GUARDADAS[clase] = _claves(clase)
+    return _GUARDADAS[clase]
+
+
+def _x_remate(clase: str, u: float) -> float:
+    """Dónde va el que remata: frena al llegar al balón."""
+    return X_REMATE - CORRE[clase] * (1 - _frena(u / GOLPE)) + 40 * max(0, u - GOLPE)
+
+
+def _pose_vuelo(clase: str, u: float) -> dict:
+    """El arquero: espera, se tira y no llega."""
+    return _entre_poses([(0, ESPERA, _suave), (.25, AGACHADO, _suave), (1, {**POSES['vuelo'], 'altura': 250 if clase != 'contra' else 120}, _frena)], u)
+
+
+def _festejo(p: dict) -> tuple:
+    gesto, a, b = FESTEJOS[p['n'] % len(FESTEJOS)]
+    return POSES[gesto], a, b
+
+
+def _pose_festejo(p: dict, ms: float) -> tuple:
+    """(pose, cuánto le falta para llegar a su sitio de 1 a 0) a `ms` de empezar a entrar."""
+    k = p['k']
+    if p['clase'] == 'contra':                             # el que se la metió solo no celebra
+        u, z = _01(ms / (520 * k)), .5 + .5 * math.sin(ms / (620 * k) * math.pi - math.pi / 2)
+        if ms < 520 * k:
+            return E.intermedia(POSES['camina'], POSES['lamento'], _suave(u)), 1 - _frena(u)
+        return E.intermedia(POSES['lamento'], LAMENTO2, _suave(z)), 0.0
+    gesto, a, b = _festejo(p)
+    corre, sube, cae = 620 * k, 260 * k, 260 * k
+    if ms < corre:
+        u = ms / corre
+        return corriendo(.35 + u * 1.55, bo=1, ca=-6, to=16 - 8 * u), 1 - _frena(u)
+    ms -= corre
+    if ms < sube:
+        return E.intermedia(corriendo(.90, bo=1, ca=-6, to=8), gesto, _frena(ms / sube)), 0.0
+    ms -= sube
+    if ms < cae:
+        return E.intermedia(gesto, a, _suave(ms / cae)), 0.0
+    z = .5 - .5 * math.cos((ms - cae) / (330 * max(.7, k)) * math.pi)
+    return E.intermedia(a, b, z), 0.0
+
+
+# ════════════════════════════════════════════════════════════ lo que se pinta una vez
+_capas: dict = {}                       # aparte de las de manga.py, que se vacían todas juntas: en pleno gol se notaría
+
+
+def _capa(clave: tuple, crear):
+    s = _capas.get(clave)
+    if s is None:
+        while len(_capas) > 90:
+            _capas.pop(next(iter(_capas)), None)
+        s = _capas[clave] = crear()
+    return s
+
+
+def _fondo() -> pygame.Surface:
+    """La tribuna y la cancha, más anchas que la pantalla: la cámara las recorre."""
+    def crear():
+        w = 2300
+        c = Y.Tinta((w, H), (1, 0, 0, 1, 0, 0), 14, 3)
+        c.s.fill((236, 236, 236))
+        for f in range(5):
+            for i in range(44):
+                x, y, s = i * 56 + (f % 2) * 28, 90 + f * 66, ruido(i + f * 71)
+                g = (150, 172, 198, 184)[int(s * 4)]
+                c.poli([(x - 26, y + 76), (x - 19, y + 8 - s * 10), (x + 19, y + 8 - s * 10), (x + 26, y + 76)], g)
+                c.elipse(x, y - 8 - s * 12, 14, 16, g)
+                if s > .72:
+                    c.linea((x - 14, y + 8), (x - 26, y - 46), g, 9)
+                    c.linea((x + 14, y + 8), (x + 28, y - 42), g, 9)
+        c.poli([(0, 404), (w, 404), (w, 474), (0, 474)], PAPEL)
+        for i in range(12):
+            c.poli([(i * 200 + 10, 416), (i * 200 + 186, 416), (i * 200 + 186, 462), (i * 200 + 10, 462)], 30 if i % 2 else 214)
+        c.linea((0, 404), (w, 404), TINTA, 5)
+        c.poli([(0, 474), (w, 474), (w, H), (0, H)], 246)
+        for i in range(-2, 14):
+            c.poli([(i * 260, 474), (i * 260 + 120, 474), (i * 260 + 70, H), (i * 260 - 110, H)], 226)
+        c.linea((0, 474), (w, 474), TINTA, 5)
+        for i in range(90):
+            u = ruido(i + 290)
+            x, y = ruido(i + 100) * w, 490 + u * 220
+            c.linea((x, y), (x + 14 + ruido(i) * 40, y - 2), 150, 2 + u * 2)
+        return c.s.convert()
+    return _capa(('fondo'), crear)
+
+
+def _bola() -> pygame.Surface:
+    def crear():
+        c = Y.Tinta((280, 280), (2, 0, 0, 2, 140, 140))
+        Y.balon(c, 0, 0, 62)
+        return pygame.transform.smoothscale(Y.filo(c.s, 8), (140, 140))
+    return _capa(('balon'), crear)
+
+
+def _letra(t: str, px: int, dentro, fuera, borde) -> pygame.Surface:
+    def crear():
+        f = M.fuente(px, 'titulo')
+        a, b, c = (f.render(t, True, x) for x in (dentro, fuera, borde))
+        r = max(4, px // 11)
+        s = pygame.Surface((a.get_width() + r * 4, a.get_height() + r * 4), pygame.SRCALPHA)
+        for img, radio in ((c, r * 1.45), (b, r)):
+            for i in range(24):
+                s.blit(img, (r * 2 + round(math.cos(i * math.pi / 12) * radio), r * 2 + round(math.sin(i * math.pi / 12) * radio)))
+        s.blit(a, (r * 2, r * 2))
+        return s
+    return _capa(('letra', t, px, dentro, fuera, borde), crear)
+
+
+def _grito(p: dict) -> tuple:
+    """(texto, tamaño de la letra, color de dentro)."""
+    t = GRITOS['contra'] if p['clase'] == 'contra' else GRITOS[p['tono']]
+    return t, {'rival': 230, 'corto': 210, 'epico': 230}.get(p['tono'], 220) if p['clase'] != 'contra' else 150, PAPEL
+
+
+def _letras(p: dict) -> list:
+    """[(imagen, x del centro)] del grito, con el origen en su centro."""
+    t, px, color = _grito(p)
+    f, x, r = M.fuente(px, 'titulo'), 0, []
+    for ch in t:
+        a = f.size(ch)[0]
+        if ch != ' ':
+            r.append((_letra(ch, px, color, TINTA, PAPEL), x + a / 2))
+        x += a + 2
+    return [(img, cx - x / 2) for img, cx in r]
+
+
+def _personas(p: dict, reparto) -> tuple:
+    """(el que marcó, el arquero) ya vestidos."""
+    a = reparto.de(*p['a']) if p.get('a') else None
+    return a, reparto.de(p['portero'][0], p['portero'][1], True) if p.get('portero') else None
+
+
+def preparar(p: dict, reparto) -> None:
+    """Pinta las piezas de los dos muñecos y los fondos: es lo que tarda."""
+    a, g = _personas(p, reparto)
+    if a is not None:
+        m = marioneta.de(a)
+        m.preparar([_entre_poses(_de_clase(p['clase']), i / 40) for i in range(41)])
+        m.preparar([_pose_festejo(p, i * 1000 / 45 * p['k'])[0] for i in range(110)])
+    if g is not None:
+        marioneta.de(g, True).preparar([_pose_vuelo(p['clase'], i / 24) for i in range(25)])
+    _fondo(), _bola(), _letras(p), _fila_barrera(p, reparto)
+
+
+# ════════════════════════════════════════════════════════════ piezas de cada cuadro
+def _poli(s, pts, color) -> None:
+    pygame.draw.polygon(s, color, pts)
+
+
+def _rayos(s, x, y, color, cuantos, desde, giro, ancho=1.0, largo=1500) -> None:
+    for i in range(cuantos):
+        a = (i + ruido(i + 5) * .6) * math.tau / cuantos + giro
+        g, d = (.014 + ruido(i + 28) * .036) * ancho, desde * (.8 + ruido(i + 10) * .8)
+        _poli(s, [(x + math.cos(a) * d, y + math.sin(a) * d), (x + math.cos(a - g) * largo, y + math.sin(a - g) * largo),
+                  (x + math.cos(a + g) * largo, y + math.sin(a + g) * largo)], color)
+
+
+def _rafagas(s, fuerza: float, t: float, color) -> None:
+    """Líneas de velocidad que cruzan la pantalla de derecha a izquierda."""
+    if fuerza <= .02:
+        return
+    for i in range(22):
+        v, largo = 1.6 + ruido(i + 3) * 2.4, (160 + ruido(i + 40) * 620) * fuerza
+        x = W + 300 - (ruido(i * 3 + 1) * 1900 + t * v) % 2200
+        y, g = ruido(i + 9) * 600 - 10, 1 + (1.5 + ruido(i + 80) * 4) * fuerza
+        _poli(s, [(x, y), (x + largo, y - g), (x + largo * 1.04, y), (x + largo, y + g)], color)
+
+
+def _estrella(s, x, y, r, color, puntas=15, giro=0.0, borde=0) -> None:
+    pts = []
+    for i in range(puntas * 2):
+        a = i * math.pi / puntas + giro
+        k = (.82 + ruido(i + 16) * .4) if i % 2 == 0 else .55
+        pts.append((x + math.cos(a) * r * k, y + math.sin(a) * r * k))
+    _poli(s, pts, color)
+    if borde:
+        pygame.draw.lines(s, TINTA, True, pts, borde)
+
+
+def _gotas(s, x, y, t: float, color, semilla=0, cuantas=26, fuerza=1.0) -> None:
+    """Salpicadura de tinta desde (x, y); `t`: de 0 a 1."""
+    if not 0 < t < 1:
+        return
+    d = _frena(t)
+    for i in range(cuantas):
+        a, v = ruido(i + semilla) * math.tau, (160 + ruido(i + semilla + 30) * 560) * fuerza
+        r = (5 + ruido(i + semilla + 60) * 20) * (1 - t) ** .7
+        if r > 1:
+            px, py = x + math.cos(a) * v * d, y + math.sin(a) * v * d + 260 * t * t
+            pygame.draw.circle(s, color, (px, py), r)
+            pygame.draw.circle(s, color, (px - math.cos(a) * r, py - math.sin(a) * r), r * .6)
+
+
+def _red(s, cx: float, z: float, golpe: tuple, infla: float, color) -> None:
+    """El arco de frente; la red se hunde donde pega el balón."""
+    x0, x1, y0, y1 = cx - 520 * z, cx + 520 * z, PISO - 560 * z, PISO
+    if x0 > W + 60 or x1 < -60:
+        return
+    gx, gy = golpe
+
+    def p(x, y):
+        dx, dy = x - gx, y - gy
+        k = infla * math.exp(-(dx * dx + dy * dy) / (2 * (170 * z) ** 2))
+        return x + dx * k * .85 + 26 * k, y + dy * k * .85 - 34 * k
+    nx, ny = 19, 11
+    for i in range(nx + 1):
+        x = x0 + (x1 - x0) * i / nx
+        pygame.draw.lines(s, color, False, [p(x, y0 + (y1 - y0) * j / 14) for j in range(15)], 3)
+    for j in range(ny + 1):
+        y = y0 + (y1 - y0) * j / ny
+        pygame.draw.lines(s, color, False, [p(x0 + (x1 - x0) * i / 22, y) for i in range(23)], 3)
+    g = 15 * z
+    for ancho, c in ((g + 6, TINTA), (g, PAPEL)):
+        _poli(s, [(x0 - ancho, y0 - ancho), (x1 + ancho, y0 - ancho), (x1 + ancho, y0 + ancho), (x0 - ancho, y0 + ancho)], c)
+    for x in (x0, x1):
+        for ancho, c in ((g + 6, TINTA), (g, PAPEL)):
+            _poli(s, [(x - ancho, y0 - ancho * .9), (x + ancho, y0 - ancho * .9), (x + ancho, y1), (x - ancho, y1)], c)
+
+
+def _balon(s, x, y, r, giro) -> None:
+    img = pygame.transform.rotozoom(_bola(), -giro, r / 62)
+    s.blit(img, img.get_rect(center=(round(x), round(y))))
+
+
+def _sombra(s, x, r) -> None:
+    pygame.draw.ellipse(s, (120, 120, 120), (x - r, PISO - 8, r * 2, 20))
+    pygame.draw.ellipse(s, TINTA, (x - r * .7, PISO - 3, r * 1.4, 10))
+
+
+def _fila_barrera(p: dict, reparto) -> list:
+    """Los rivales de la barrera, ya dibujados y con las manos donde duele."""
+    r = []
+    for j, lado in p['barrera']:
+        quien = reparto.de(j, lado, False)
+        r.append(_capa(('barrera', quien.clave), lambda q=quien: V.figura(q, 'muestra', 460, espejo=True)))
+    return r
+
+
+def _barrera(s, ver, z: float, salta: float, imagenes: list) -> None:
+    for i, img in enumerate(imagenes):
+        x, y = ver(1090 + i * 128, 0)[0], PISO + 6 - 64 * salta * (1 - .22 * i)
+        if -160 < x < W + 160:
+            r = pygame.transform.rotozoom(img, 0, z * 1.36)
+            s.blit(r, r.get_rect(midbottom=(round(x), round(y))))
+
+
+# ════════════════════════════════════════════════════════════ los tiempos
+def _jugada(s, p: dict, personas: tuple, reparto, ms: float) -> tuple:
+    """Anticipación, vuelo e impacto en un solo mundo que la cámara recorre. Devuelve dónde está el balón en la pantalla."""
+    antes, vuelo, impacto = p['tiempos'][:3]
+    clase, (a, g) = p['clase'], personas
+    u = _01(ms / antes)
+    pega = antes * GOLPE
+    v = _01((ms - pega) / (antes - pega + vuelo))                       # el balón, desde que le pegan hasta la red
+    dentro = max(0.0, ms - antes - vuelo)
+    alto = {'chilena': .7, 'cabezazo': .7}.get(clase, .76)              # los que saltan necesitan más cielo
+    z = alto + .08 * _suave(u / GOLPE) - (alto - .72) * _suave((v - .1) / .5) - .08 * _suave((v - .1) / .5)
+    ida = _suave((v - .08) / .84)
+    cam = _mix(X_REMATE - 560 - 60 * (1 - _suave(u / GOLPE)), X_ARCO - 690, ida)
+    s.blit(_fondo(), (-round(_01(cam / (X_ARCO - 690)) * 900 + 60), 0))
+    _rafagas(s, max(.25 * _suave(u / GOLPE), math.sin(math.pi * _01(v)) ** .6 if 0 < v < 1 else 0), ms, TINTA)
+
+    # de dónde sale el balón: de la parte del cuerpo que le pega
+    pose = _entre_poses(_de_clase(clase), u)
+    fig = marioneta.de(a) if a is not None else None
+    xr = _x_remate(clase, u)
+    if fig is not None:
+        h = fig.huesos(_entre_poses(_de_clase(clase), GOLPE), _x_remate(clase, GOLPE), PISO, 1.0)
+        q = h[_CON.get(clase, 'suela1')]
+        q = q if clase == 'cabezazo' else q[1]
+    else:
+        q = (X_REMATE + 80, PISO - 120)
+    b0 = (q[0] + _PEGA[clase][0], q[1] + _PEGA[clase][1])
+    meta = (X_ARCO + (60 if clase != 'penal' else 250), Y_CLAVA[clase])
+    arco = {'libre': 420, 'cabezazo': 40, 'contra': 150}.get(clase, 90)
+    if v <= 0:                                                         # viene (o espera quieto)
+        k = _01(u / GOLPE)
+        if clase in ('penal', 'libre', 'remate', 'contra'):
+            quieto = (b0[0], PISO - 40)
+            sube = _acelera((k - .86) / .14)
+            bx, by = (quieto[0] if clase != 'contra' else _mix(b0[0] + 620, b0[0], k)), _mix(quieto[1], b0[1], sube)
+        else:
+            bx = b0[0] + 620 * (1 - k)                                 # el centro viene de frente
+            by = b0[1] + (-300 if clase == 'volea' else 90) * (1 - k) - 120 * k * (1 - k)
+    else:
+        w = v if clase != 'libre' else _mix(v, _suave(v), .4)
+        bx, by = _mix(b0[0], meta[0], w), _mix(b0[1], meta[1], w) - arco * 2 * w * (1 - w)
+    asienta = _frena(dentro / max(1, impacto * .9))
+    if dentro:
+        bx, by = meta[0] + 34 * asienta, meta[1] + 70 * asienta ** 2
+
+    def ver(x, y):                                                      # del mundo a la pantalla, con el suelo quieto
+        return W / 2 + (x - cam - W / 2) * z, PISO + (y - PISO) * z
+    px, py = ver(bx, by)
+    infla = 0.0
+    if dentro:
+        t = dentro / (260 * p['k'])
+        infla = 1.25 * math.exp(-t * .9) * math.cos(t * 2.2) + .35 * asienta
+    if v > .12:
+        if dentro:
+            _estrella(s, px, py, 420 * _rebote(dentro / (170 * p['k'])), _telon(p)[0], 15, .1, 7)
+        _red(s, ver(X_ARCO, 0)[0], z, (px, py), infla, (150, 150, 150) if not dentro else TINTA)
+    if clase == 'libre':
+        _barrera(s, ver, z, math.sin(math.pi * _01(v * 2.2)), _fila_barrera(p, reparto))
+    if g is not None and v > .1:
+        du = _01((v - (.05 if clase == 'penal' else .3)) / .7) * .86 + .14 * asienta
+        gx, gy = ver(X_ARCO + (-40 if clase != 'penal' else -60) - 200 * _frena(du), PISO)
+        marioneta.de(g, True).dibujar(s, _pose_vuelo(clase, du), gx + 30, gy, z * .95)
+    if fig is not None:
+        fx, fy = ver(xr, PISO)
+        if -500 < fx < W + 500:
+            _sombra(s, fx, 120 * z)
+            fig.dibujar(s, pose, fx, fy, z)
+    if 0 < v < 1:                                                       # la estela, de la cola a la punta
+        cola = max(0.0, v - .2)
+        qx, qy = ver(_mix(b0[0], meta[0], cola), _mix(b0[1], meta[1], cola) - arco * 2 * cola * (1 - cola))
+        dx, dy = px - qx, py - qy
+        d = math.hypot(dx, dy) or 1
+        nx, ny = -dy / d * 34 * z, dx / d * 34 * z
+        _poli(s, [(qx, qy), (px + nx, py + ny), (px - nx, py - ny)], PAPEL)
+        _poli(s, [(qx, qy), (px + nx * .7, py + ny * .7), (px - nx * .7, py - ny * .7)], TINTA)
+    tras = (ms - pega) / (190 * p['k'])
+    if 0 <= tras < 1:                                                   # el chasquido del golpe
+        cx, cy = ver(*b0)
+        r = 230 * _rebote(tras * 1.6) * (1 - _acelera(tras))
+        if r > 8:
+            _estrella(s, cx, cy, r, PAPEL, 12, .2, 6)
+    _balon(s, px, py, 46 * z * (1 + .1 * math.sin(ms / 90)) if v <= 0 else 48 * z, ms * (.9 if v > 0 else .25))
+    if dentro:
+        _gotas(s, px, py, dentro / (700 * p['k']), TINTA, 7)
+    return px, py
+
+
+def _telon(p: dict) -> tuple:
+    """(color de fondo, color de los rayos) del festejo."""
+    if p['clase'] == 'contra':                             # gris: aquí nadie se luce
+        return (196, 196, 196), TINTA
+    return (TINTA, (70, 70, 70)) if p['tono'] == 'rival' else (ROJO, TINTA)
+
+
+def _celebra(s, p: dict, personas: tuple, equipos: tuple, reparto, ms: float, origen: tuple) -> None:
+    """El grito y el festejo; `ms` desde que la mancha del impacto empieza a llenar la pantalla."""
+    k, grito = p['k'], p['tiempos'][3]
+    fondo, raya = _telon(p)
+    llena = _acelera(ms / (300 * k)) if ms < 300 * k else 1.0
+    if llena < 1:
+        _estrella(s, *origen, 380 + 2200 * llena, fondo, 15, .1 + llena * .5, 7)
+    else:
+        s.fill(fondo)
+    if ms > 200 * k:
+        abre = _frena((ms - 200 * k) / (420 * k))
+        cx, cy = _mix(640, 420, _suave((ms - grito * .6) / (500 * k))), 330
+        _rayos(s, cx, cy, raya, 30, _mix(1300, 420, abre), ms / 5200, 1.0 if p['tono'] != 'epico' else 1.35)
+
+    t_fig = ms - grito * .55
+    if personas[0] is not None and t_fig > 0:
+        pose, falta = _pose_festejo(p, t_fig)
+        x = 330 - 620 * falta if p['clase'] != 'contra' else 330 - 420 * falta
+        marioneta.de(personas[0]).dibujar(s, pose, x, 640, .80 + .04 * _suave(t_fig / (2600 * k)))
+
+    if p['tono'] in ('normal', 'epico', 'corto') and p['clase'] != 'contra' and ms > 260 * k:
+        _papelitos(s, ms - 260 * k, 34 if p['tono'] != 'epico' else 60, reparto.fichas[p['lado']])
+
+    # el grito: letra por letra, cada una con su rebote; luego se corre para dejarle sitio al que marcó
+    corre = _suave((ms - grito * .62) / (420 * k))
+    letras = _letras(p)
+    debajo = bool(p['lema']) + (p['clase'] in SELLOS and p['clase'] != 'contra')
+    achica, sube = (.78, 175) if debajo == 2 else (.84, 215) if debajo else (.92, 290)
+    achica = min(achica, 730 / max(1, letras[-1][1] - letras[0][1] + 60))                     # que quepa junto al que marcó
+    for i, (img, cx) in enumerate(letras):
+        t = (ms - (60 + i * 42) * k) / (300 * k)
+        if t <= 0:
+            continue
+        esc = _mix(1.75, 1, _rebote(t)) * _mix(1, achica, corre)
+        late = 1 + .025 * math.sin(ms / (170 * k) - i * .6) * _01((t - 1) / 2)
+        r = pygame.transform.rotozoom(img, 5 + 7 * (1 - _01(t)) * (1 if i % 2 else -1), esc * late)
+        x = _mix(640, 866, corre) + cx * _mix(1, achica, corre)
+        y = _mix(330, sube, corre) - cx * .087 * _mix(1, achica, corre) - 110 * (1 - _frena(t * 1.4))
+        s.blit(r, r.get_rect(center=(round(x), round(y))))
+
+    # sello y lema, a la derecha
+    y, t = sube + 140, ms - grito * 1.02
+    for texto, color, letra in ((SELLOS.get(p['clase'], '') if p['clase'] != 'contra' else '', PAPEL, TINTA), (p['lema'], TINTA, PAPEL)):
+        if texto and t > 0:
+            ancho = M.fuente(46, 'titulo').size(texto)[0] + 60
+            x = 866 - ancho // 2 + round((1 - _rebote(t / (320 * k))) * 700)
+            M.tira(s, (x, y, ancho, 58), TINTA if color == PAPEL else PAPEL, 18)
+            M.tira(s, (x + 5, y + 5, ancho - 10, 48), color, 16)
+            M.texto(s, texto, (x + ancho // 2, y + 32), 46, 'titulo', letra, 'center')
+            y += 68
+            t -= 140 * k
+    _banda(s, p, equipos, reparto, ms - grito * .8)
+
+
+def _papelitos(s, ms: float, cuantos: int, ficha: dict) -> None:
+    """Caen papelitos de los colores del club."""
+    colores = (PAPEL, tuple(ficha['principal']), tuple(ficha['secundario']), TINTA)
+    for i in range(cuantos):
+        v = .16 + ruido(i + 3) * .2
+        y = -30 - ruido(i + 60) * 420 + ms * v
+        if -20 < y < 600:
+            x = ruido(i + 11) * W + math.sin(ms / 420 + i) * 26
+            g, r = ms / 260 + i, 6 + ruido(i + 90) * 7
+            c, n = math.cos(g) * r, math.sin(g) * r
+            pts = [(x + c, y + n), (x - n * .5, y + c * .5), (x - c, y - n), (x + n * .5, y - c * .5)]
+            _poli(s, pts, colores[i % 4])
+            pygame.draw.lines(s, TINTA, True, pts, 1)
+
+
+def _banda(s, p: dict, equipos: tuple, reparto, ms: float) -> None:
+    """Quién, cuándo, con quién y el número que cambia."""
+    if ms <= 0:
+        return
+    k = p['k']
+    dy = round((1 - _rebote(ms / (340 * k))) * 170)
+    M.poligono(s, [(0, 566 + dy), (W, 544 + dy), (W, H + 60), (0, H + 60)], PAPEL)
+    M.poligono(s, [(0, 577 + dy), (W, 555 + dy), (W, H + 60), (0, H + 60)], TINTA)
+    j, lado = p['a'] if p.get('a') else (None, p['lado'])
+    eq = equipos[0] if lado == 'l' else equipos[1]
+    nombre_eq = getattr(eq, 'corto', None) or getattr(eq, 'nombre', '')
+    esc = V.insignia(eq, 100)
+    s.blit(esc, (28, 594 + dy))
+    x = 142
+    num = reparto.dorsal(j, lado) if j is not None else ''
+    if num:
+        z = M.texto(s, num, (x, 632 + dy), 92, 'titulo', M.GRIS_CLARO, 'midleft')
+        x = z.right + 18
+    M.texto(s, getattr(j, 'nombre_completo', '') or nombre_eq, (x, 626 + dy), 62, 'titulo', PAPEL, 'midleft', 900 - x, 30)
+    asis = p.get('asistente')
+    m = p['minuto']
+    partes = [nombre_eq, f"minuto {f'90+{m - 90}' if m > 90 else m}"]
+    if p['clase'] == 'contra':
+        partes.append("en contra")
+    elif asis is not None:
+        partes.append(f"asistencia de {getattr(asis, 'apellido', '') or getattr(asis, 'nombre_completo', '')}")
+    M.texto(s, " · ".join(partes), (x + 2, 676 + dy), 22, 'negrita', M.GRIS_CLARO, 'midleft', 900 - x, 15)
+
+    # el marcador: el número del que anota rueda hacia arriba
+    t = _rebote((ms - 420 * k) / (380 * k)) if ms > 420 * k else 0.0
+    cy = 640 + dy
+    M.texto(s, "-", (1088, cy + 2), 90, 'titulo', PAPEL, 'center')
+    for i, xx in enumerate((996, 1180)):
+        viejo, nuevo = p['antes'][i], p['despues'][i]
+        caja = pygame.Rect(xx - 58, 586 + dy, 116, 114)
+        if viejo == nuevo:
+            M.texto(s, nuevo, (xx, cy + 4), 112, 'titulo', PAPEL, 'center', 124)
+            continue
+        clip = s.get_clip()
+        s.set_clip(caja.clip(clip))
+        if ms > 420 * k:
+            pygame.draw.rect(s, PAPEL, caja)
+        c = TINTA if ms > 420 * k else PAPEL
+        M.texto(s, viejo, (xx, round(cy + 4 - 122 * t)), 112, 'titulo', c, 'center', 124)
+        if t:
+            M.texto(s, nuevo, (xx, round(cy + 126 - 122 * t)), 112, 'titulo', c, 'center', 124)
+        s.set_clip(clip)
+
+
+# ════════════════════════════════════════════════════════════ el cuadro
+_LIENZO: dict = {'s': None, 'fin': None}
+
+
+def _reloj(p: dict, ms: float) -> tuple:
+    """(instante contado sin los congelados, 0 a 1 de cuánto sacude). El golpe del pie y el de la red paran el tiempo."""
+    antes, vuelo = p['tiempos'][:2]
+    c = MS_CONGELA if p['tono'] != 'corto' else MS_CONGELA * .7
+    sacude = 0.0
+    for cuando, fuerza in ((antes * GOLPE, .35), (antes + vuelo, 1.0 if p['tono'] != 'rival' else .6)):
+        if ms >= cuando:
+            parado = min(c, ms - cuando)
+            sacude = max(sacude, fuerza * (1 - _01((ms - cuando) / (380 * p['k']))) ** 2)
+            ms -= parado
+    return ms, sacude
+
+
+def _escena(s, p: dict, personas: tuple, equipos: tuple, reparto, ms: float) -> None:
+    antes, vuelo, impacto = p['tiempos'][:3]
+    corte = antes + vuelo + impacto
+    t, sacude = _reloj(p, ms)
+    if t < corte + 300 * p['k']:
+        origen = _jugada(s, p, personas, reparto, min(t, corte))
+    else:
+        origen = (640, 330)
+    if t >= corte:
+        _celebra(s, p, personas, equipos, reparto, t - corte, origen)
+    if sacude > .02:
+        dx, dy = math.sin(ms * .11) * 20 * sacude, math.cos(ms * .147) * 13 * sacude
+        s.scroll(round(dx), round(dy))
+
+
+def dibujar(screen, p: dict, reparto, equipos: tuple, ms: float, animada: bool = True) -> None:
+    personas = _personas(p, reparto)
+    k, total = p['k'], sum(p['tiempos'])
+    if not animada:
+        _escena(screen, p, personas, equipos, reparto, total - 1)
+        return
+    entra, sale = MS_ENTRA * k, MS_SALE * k
+    if ms >= p['ms'] - sale:                                            # el último cuadro se va de lado y deja ver el partido
+        if _LIENZO['s'] is None:
+            _LIENZO['s'] = pygame.Surface((W, H)).convert()
+        if _LIENZO['fin'] != id(p):
+            _escena(_LIENZO['s'], p, personas, equipos, reparto, p['ms'] - sale)
+            _LIENZO['fin'] = id(p)
+        u = _acelera((ms - p['ms'] + sale) / sale) ** .6
+        x = -round((W + 160) * u)
+        screen.blit(_LIENZO['s'], (x, 0))
+        _poli(screen, [(x + W, 0), (x + W + 150, 0), (x + W + 50, H), (x + W, H)], TINTA)
+        return
+    if ms >= entra / 2:
+        _escena(screen, p, personas, equipos, reparto, ms)
+    if ms < entra:                                                      # una mancha de tinta cruza y detrás ya está la jugada
+        u = ms / entra
+        a, b = _frena(min(1, u * 2)) * (W + 260), _acelera(max(0, u * 2 - 1)) * (W + 260)
+        _poli(screen, [(b - 160, 0), (a, 0), (a - 130, H), (b - 160, H)], TINTA)

@@ -11,6 +11,7 @@ Decide qué cara lleva cada uno; dibujarla es cosa de ui/personajes.py.
   estable a cada persona, así dos jugadores con el mismo peinado no llevan la misma cara. Desde los 33 salen arrugas.
 
 - de(jugador, n): los rasgos. `n` pasa a la siguiente genérica; con ficha no cambia nada.
+- salto_guardado(estado, jugador): el `n` que ya le tocó en esta partida (por id y nombre: el id se repite entre clubes).
 - origen(jugador, n): de dónde salió la cara: 'ficha:<nombre real>:<confianza>' o 'generico:<número>'. Es para revisar
   los datos: no se muestra en el juego.
 """
@@ -210,6 +211,25 @@ def de(jugador: Any, n: int = 0) -> dict:
     r['boca'] = _boca(quien, r['mirada'], r['labios'])
     r['anos'] = _anos(jugador)
     return r
+
+
+def _entero(x: Any) -> int:
+    try:
+        return max(0, int(x))
+    except (TypeError, ValueError):
+        return 0
+
+
+def llave(jugador: Any) -> str:
+    """Con qué se recuerda su cara en la partida: el id solo no alcanza, se repite entre clubes."""
+    return f"{getattr(jugador, 'id', '')}|{normal(_nombre(jugador))}"
+
+
+def salto_guardado(estado: Optional[dict], jugador: Any) -> int:
+    """El salto que ya se le decidió a esa persona (ui/personajes.salto); 0 si ninguno o si tiene ficha."""
+    dc = (estado or {}).get('datos_carrera')
+    guardados = dc.get('caras_salto') if isinstance(dc, dict) else None
+    return _entero(guardados.get(llave(jugador))) if isinstance(guardados, dict) and not ficha(jugador) else 0
 
 
 def origen(jugador: Any, n: int = 0) -> str:

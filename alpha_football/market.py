@@ -938,10 +938,16 @@ def _retirar_oferta(estado: Any, oferta: OfertaMercado) -> None:
 
 def nivel_club(equipo: Any) -> int:
     """Nivel del club = promedio de OVR de su mejor XI (referencia para fichar)."""
-    js = sorted(_campo(equipo, "jugadores", []), key=lambda j: _campo(j, "overall", 50), reverse=True)[:11]
-    if not js:
+    js = _campo(equipo, "jugadores", [])
+    try:
+        medias = [j.overall for j in js]          # el mercado de la IA pregunta esto cientos de miles de veces
+    except AttributeError:
+        medias = [_campo(j, "overall", 50) for j in js]
+    if not medias:
         return 50
-    return sum(_campo(j, "overall", 50) for j in js) // len(js)
+    medias.sort(reverse=True)
+    medias = medias[:11]
+    return sum(medias) // len(medias)
 
 
 def puede_fichar(equipo: Any, jugador: Any, precio: Optional[int] = None) -> tuple[bool, str]:

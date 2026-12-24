@@ -141,12 +141,17 @@ FICHAS = {
     'Catanzaro Lejano': ('#FFD800', '#D50000', 'rayas', '#D50000', '#D50000', 9),  # Catanzaro: Iemmello
     'Cesena Cenita': ('#FFFFFF', '#111111', 'liso', '#111111', '#FFFFFF', 9),  # Cesena: Shpendi
     'Padova Doctorado': ('#FFFFFF', '#C8102E', 'liso', '#C8102E', '#FFFFFF', 10),  # Padova: Caprari
-    # Segunda brasileña (filiales)
+    # Segunda brasileña (las claves de las filiales viejas siguen para las partidas guardadas)
+    'Sport Sin Arrecife': ('#C8102E', '#111111', 'franjas', '#111111', '#C8102E', 10),  # Sport Recife: Lucas Lima
     'Palmeiras de Sao Paulo B': ('#006437', '#FFFFFF', 'liso', '#FFFFFF', '#006437', 9),  # Palmeiras: Vitor Roque
     'Santos Dumont B': ('#FFFFFF', '#111111', 'liso', '#FFFFFF', '#FFFFFF', 10),  # Santos: Neymar
+    'Ceará Sin Cera': ('#111111', '#FFFFFF', 'rayas', '#111111', '#111111', 10),  # Ceará: Lucas Mugni
     'Cruzeiro do Sul B': ('#0033A0', '#FFFFFF', 'liso', '#FFFFFF', '#FFFFFF', 10),  # Cruzeiro: Matheus Pereira
+    'Fortaleza de Naipes': ('#1B3A8C', '#D50000', 'franjas', '#1B3A8C', '#FFFFFF', 10),  # Fortaleza: Pochettino
     'Corithians-SP B': ('#FFFFFF', '#111111', 'liso', '#111111', '#FFFFFF', 10),  # Corinthians: Memphis Depay
+    'Juventude Jubilada': ('#00703C', '#FFFFFF', 'rayas', '#FFFFFF', '#00703C', 10),  # Juventude: Jádson
     'Atletico Minera B': ('#111111', '#FFFFFF', 'rayas', '#111111', '#FFFFFF', 10),  # Atlético Mineiro: Scarpa
+    'Avaí que Voy': ('#0055B8', '#FFFFFF', 'rayas', '#FFFFFF', '#0055B8', 9),  # Avaí: Vágner Love
     'Vasco da Gama B': ('#111111', '#FFFFFF', 'banda', '#111111', '#111111', 10),  # Vasco da Gama: Johan Rojas
     'Furacão Paranaense Apagado': ('#C8102E', '#111111', 'rayas', '#111111', '#111111', 10),  # Athletico Paranaense: Zapelli
     'Coxa Branca Flaca': ('#FFFFFF', '#00573F', 'franjas', '#111111', '#FFFFFF', 10),  # Coritiba: Josué
@@ -155,8 +160,11 @@ FICHAS = {
     'Coelho Mineiro Cansado': ('#00843D', '#111111', 'rayas', '#111111', '#00843D', 10),  # América Mineiro: la figura de turno
     'Chapecoense Verdinha': ('#007744', '#FFFFFF', 'liso', '#FFFFFF', '#007744', 10),  # Chapecoense: Giovanni Augusto
     # Segunda argentina (filiales y ascenso)
+    'Godoy Cruz y Raya': ('#1B3A8C', '#FFFFFF', 'rayas', '#1B3A8C', '#1B3A8C', 9),  # Godoy Cruz: Martín Pino
     'San Lorenzo de Boedo B': ('#1B2F7A', '#C8102E', 'rayas', '#1B2F7A', '#1B2F7A', 10),  # San Lorenzo: Gulli
+    'Torito de Mataderos': ('#111111', '#00843D', 'rayas', '#111111', '#111111', 10),  # Nueva Chicago: Alejo González
     'Velez Sarfield Junior': ('#FFFFFF', '#0B3D91', 'banda', '#FFFFFF', '#FFFFFF', 22),  # Vélez: Lanzini
+    'Deportivo Morrón': ('#FFFFFF', '#D50000', 'liso', '#FFFFFF', '#D50000', 9),  # Deportivo Morón: Contreras
     'Estudiantes de la Plata B': ('#D50000', '#FFFFFF', 'rayas', '#111111', '#FFFFFF', 9),  # Estudiantes: Carrillo
     'Newells Old Boys B': ('#C8102E', '#111111', 'mitades', '#111111', '#111111', 10),  # Newell's Old Boys: Acuña
     'Tigre de Victoria B': ('#1B3A8C', '#D50000', 'banda', '#1B3A8C', '#1B3A8C', 10),  # Tigre: Saralegui
@@ -371,11 +379,15 @@ FIGURAS = {
     'Torino Granate Triste': ('Nikola Vlasicazo',),
     'Genoa Pesto': ('Morten Frendrupazo',),
     'Monza Pit Stop': ('Massimo Pesebre',),
-    'Cruzeiro do Sul B': ('Matheus Peral',),
+    'Sport Sin Arrecife': ('Lucas Lima Limón',),
+    'Ceará Sin Cera': ('Lucas Mugre',),
+    'Fortaleza de Naipes': ('Tomás Pochoclo',),
+    'Juventude Jubilada': ('Jádson Jarabe',),
+    'Avaí que Voy': ('Vágner Amorcito',),
+    'Godoy Cruz y Raya': ('Martín Pinocho',),
+    'Torito de Mataderos': ('Alejo Gonzalón',),
+    'Deportivo Morrón': ('Elías Contrataque',),
     'Coxa Branca Flaca': ('Josué Escarpín',),
-    'San Lorenzo de Boedo B': ('Facundo Gulupa',),
-    'Velez Sarfield Junior': ('Manuel Lanzini Lanza', 'Manu Lesionini'),
-    'Estudiantes de la Plata B': ('Guido Carrillazo',),
     'Newells Old Boys B': ('Marcos Huevo Acuna',),
     'Real Cartagenero': ('Alvaro Montero Montaña',),
     'Chicó Filial Sub-23': ('Kenji Cabra',),

@@ -11,10 +11,12 @@ lesiones, cambios y las situaciones absurdas. También hace la insignia de cada 
 """
 from __future__ import annotations
 
+import itertools
 import logging
 import math
 import queue
 import threading
+import time
 from collections import OrderedDict
 from typing import Any, Optional
 
@@ -55,22 +57,12 @@ def _dorsal(n: Any, camiseta: tuple) -> Optional[pygame.Surface]:
     return _DORSALES[clave]
 
 
-def _salto(estado: Optional[dict], j: Any) -> int:
-    """El peinado que ya se le guardó a esa figura (personajes.salto), para que sea la misma cara en todas partes."""
-    dc = (estado or {}).get('datos_carrera')
-    guardados = dc.get('caras_salto') if isinstance(dc, dict) else None
-    try:
-        return max(0, int((guardados or {}).get(str(getattr(j, 'id', '')), 0)))
-    except (TypeError, ValueError, AttributeError):
-        return 0
-
-
 def persona(j: Any, ficha: dict, dorsal: Any = None, estado: Optional[dict] = None, portero: Optional[bool] = None,
             evitar: tuple = ()) -> Y.Persona:
     """El jugador vestido con `ficha` (la de su club en este partido) y su número."""
     portero = getattr(j, 'posicion', '') == 'POR' if portero is None else portero
     ropa = Y.uniforme(ficha, portero, evitar)
-    r = Y.rasgos_de(j, _salto(estado, j))
+    r = Y.rasgos_de(j, PJ.salto_guardado(estado, j))
     return Y.Persona(r, ropa, _dorsal(dorsal, ropa['uno']), (tuple(r.values()), tuple(ropa.values()), str(dorsal)))
 
 
@@ -93,12 +85,14 @@ class Reparto:
         clave = (id(j), lado, portero)
         if clave not in self._hechos:
             otro = self.fichas['v' if lado == 'l' else 'l']
-            self._hechos[clave] = persona(j, self.fichas[lado], self.dorsal(j, lado), self.estado, portero,
-                                          (tuple(otro['principal']),))
-        return self._hechos[clave]
+            # se guarda también al jugador: si se fuera de la memoria, otro podría heredar su id() y su cara
+            self._hechos[clave] = (j, persona(j, self.fichas[lado], self.dorsal(j, lado), self.estado, portero,
+                                              (tuple(otro['principal']),)))
+        return self._hechos[clave][1]
 
     def dorsal(self, j: Any, lado: str) -> Any:
-        return self.dorsales[lado].get(getattr(j, 'id', None), '')
+        """El que lleva puesto; el id solo sirve si aún no tiene (se repite entre clubes)."""
+        return getattr(j, 'dorsal', 0) or self.dorsales[lado].get(getattr(j, 'id', None), '')
 
 
 # ════════════════════════════════════════════════════════════ fondos y objetos
@@ -314,9 +308,7 @@ def _es_gol(t, a, b, n):
 def _es_festejo(t, a, b, n):
     _rayos(t.f, 660, 330, CLARO, 30, 240, 2.4)
     _estallido(t.f, 670, 330, 420)
-    if b is not None:
-        t.figura(b, 'puño', 330, 0, espejo=True)
-    t.figura(a, 'festejo' if n % 2 == 0 else 'puño', -40, 0)
+    t.figura(a, 'festejo' if n % 2 == 0 else 'puño')       # él solo: con otro al lado no se sabía quién lo hizo
 
 
 def _es_tiro(t, a, b, n):
@@ -594,7 +586,7 @@ ESCENAS = {
     'furia': _es_furia, **OBJETOS,
 }
 # (centro x, centro y, zoom) de la cámara en una viñeta apaisada de 300 px de alto
-CAMARA = {'gol': (720, 165, .45), 'atajada': (760, 270, .5), 'lesion': (680, 420, .56), 'falta': (660, 400, .46),
+CAMARA = {'gol': (660, 165, .45), 'atajada': (760, 270, .5), 'lesion': (680, 420, .56), 'falta': (660, 400, .46),
           'defensa': (690, 380, .46), 'tiro': (760, 290, .45), 'ataque': (690, 315, .44), 'remate': (730, 270, .45),
           'amarilla': (690, 170, .43), 'roja': (690, 170, .43), 'dt': (650, 190, .46), 'cambio': (650, 300, .44)}
 CAMARA_NORMAL = (650, 338, .42)
@@ -603,7 +595,9 @@ CAMARA_NORMAL = (650, 338, .42)
 # ════════════════════════════════════════════════════════════ taller (hilo que dibuja)
 _hechas: OrderedDict = OrderedDict()
 _pedidas: set = set()
-_cola: queue.Queue = queue.Queue()
+_cola: queue.PriorityQueue = queue.PriorityQueue()       # (turno, orden de llegada, clave, trabajo)
+_llegada = itertools.count()
+_reposo = [0.0]                         # hasta cuándo el taller no empieza nada nuevo
 _hilo: Optional[threading.Thread] = None
 
 
@@ -623,7 +617,18 @@ def _pintar(nombre: str, tam: tuple, camara: tuple, detalle: float, a, b, n: int
 
 def _trabajar() -> None:
     while True:
-        clave, args = _cola.get()
+        turno, n, clave, args = _cola.get()
+        if time.monotonic() < _reposo[0]:           # la devuelve: al volver puede haber algo más urgente
+            _cola.put((turno, n, clave, args))
+            time.sleep(.02)
+            continue
+        if callable(args):
+            try:
+                args()
+            except Exception as e:
+                logger.error(f"No se pudo adelantar {clave}: {e}", exc_info=True)
+            _pedidas.discard(clave)
+            continue
         try:
             capas = _pintar(*args)
         except Exception as e:
@@ -642,7 +647,6 @@ def _guardar(clave, capas) -> None:
 def escena(nombre: str, tam: tuple, a: Optional[Y.Persona] = None, b: Optional[Y.Persona] = None, n: int = 0,
            camara: Optional[tuple] = None, detalle: float = 1.6, ya: bool = False) -> Optional[tuple]:
     """Las dos capas del dibujo, o None mientras se hace. Con `ya` se dibuja en el acto (pantallas quietas)."""
-    global _hilo
     nombre = nombre if nombre in ESCENAS else 'ataque'
     camara = camara or CAMARA.get(nombre, CAMARA_NORMAL)
     clave = (nombre, tuple(tam), camara, detalle, a.clave if a else None, b.clave if b else None, n)
@@ -661,18 +665,29 @@ def escena(nombre: str, tam: tuple, a: Optional[Y.Persona] = None, b: Optional[Y
             logger.error(f"No se pudo dibujar la viñeta {nombre}: {e}", exc_info=True)
             _guardar(clave, ())
         return _hechas.get(clave) or None
-    if clave not in _pedidas:
-        _pedidas.add(clave)
-        if _hilo is None or not _hilo.is_alive():
-            _hilo = threading.Thread(target=_trabajar, name='vinetas', daemon=True)
-            _hilo.start()
-        _cola.put((clave, args))
+    encargar(clave, args)
     return None
+
+
+def encargar(clave: tuple, trabajo: Any, turno: int = 1) -> None:
+    """Deja en la cola del hilo una escena (los datos de `_pintar`) o cualquier función sin argumentos. Primero va el turno menor."""
+    global _hilo
+    if clave in _pedidas:
+        return
+    _pedidas.add(clave)
+    if _hilo is None or not _hilo.is_alive():
+        _hilo = threading.Thread(target=_trabajar, name='vinetas', daemon=True)
+        _hilo.start()
+    _cola.put((turno, next(_llegada), clave, trabajo))
+
+
+def descansar(segundos: float = .15) -> None:
+    """El taller no empieza otro dibujo en este rato: le deja el procesador a una animación (se llama en cada cuadro)."""
+    _reposo[0] = time.monotonic() + segundos
 
 
 def esperar(limite: float = 5.0) -> None:
     """Espera a que el taller termine (capturas y pruebas)."""
-    import time
     fin = time.monotonic() + limite
     while _pedidas and time.monotonic() < fin:
         time.sleep(.01)
@@ -711,5 +726,5 @@ def figura(p: Y.Persona, pose: str, alto: int, espejo: bool = False, mano: Optio
 
 # ════════════════════════════════════════════════════════════ insignia
 def insignia(equipo: Any, alto: int) -> pygame.Surface:
-    """El escudo del club, con borde de tinta y filo de papel."""
-    return escudos.insignia(equipo, alto)
+    """El escudo del club en el partido: sin las letras de las iniciales."""
+    return escudos.insignia(equipo, alto, letras=False)

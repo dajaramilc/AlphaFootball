@@ -522,7 +522,7 @@ def _buscar_refuerzo(comprador: Any, tipo_c: str, div_c: int, equipos: list, mi_
             precio = precio_compra(j)
             if top3 is None:
                 top3 = sorted(vendedor.jugadores, key=lambda x: x.overall, reverse=True)[:3]
-            if j in top3:
+            if any(j is t for t in top3):
                 # v0.4.26.0: el club vende a sus 3 mejores con ×FACTOR_FIGURA_IA de la probabilidad
                 if rng.random() >= FACTOR_FIGURA_IA:
                     continue
@@ -539,16 +539,16 @@ def _buscar_refuerzo(comprador: Any, tipo_c: str, div_c: int, equipos: list, mi_
                 continue
             if margen is not None and precio + sueldo_j > margen:
                 continue
-            if not quiere_ir(j, vendedor, tipo_v, div_v, comprador, tipo_c, div_c, estado):   # la plata no basta
-                continue
             mejora = j.overall - ovr_flojo
             edad = int(getattr(j, 'edad', 27) or 27)
             puntaje = mejora * 10 - (precio / max(1.0, limite)) * 6 - max(0, edad - 30) * 2 + rng.random() * 4
-            mejores.append((puntaje, j, vendedor, precio))
-    if not mejores:
-        return None
+            mejores.append((puntaje, j, vendedor, precio, tipo_v, div_v))
     mejores.sort(key=lambda m: m[0], reverse=True)
-    return mejores[0][1:]
+    # la plata no basta: el jugador también decide. Se le pregunta del mejor al peor, hasta que uno diga que sí
+    for _p, j, vendedor, precio, tipo_v, div_v in mejores:
+        if quiere_ir(j, vendedor, tipo_v, div_v, comprador, tipo_c, div_c, estado):
+            return j, vendedor, precio
+    return None
 
 
 def _traspasar(jugador: Any, vendedor: Any, comprador: Any, precio: int, tipo_c: str,
