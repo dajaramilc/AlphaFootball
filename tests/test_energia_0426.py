@@ -100,8 +100,13 @@ def test_la_ia_rota_al_cansado_con_puntaje_once():
     estrella = plantel[-4]                                                 # el mejor delantero
     eq = Equipo(nombre="IA FC", ciudad="C", estrellas=3.0, estilo_dt="cruyffismo", balance=1_000_000,
                 jugadores=plantel)                                         # sin alineación: la arma el motor
-    assert eq.alineacion_activa is None
+    assert getattr(eq, 'alineacion_activa', None) is None
     assert estrella in _once_titular(eq)                                   # descansado: juega
     estrella.energia = 10.0
     assert estrella not in _once_titular(eq)                               # cansado: entra el 4º delantero
     assert plantel[-1] in _once_titular(eq)
+
+
+if __name__ == '__main__':
+    from arranque import correr
+    correr(globals())

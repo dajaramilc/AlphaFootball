@@ -246,4 +246,10 @@ def test_ver_copa_lleva_a_otras_ligas_si_no_juegas_la_copa(monkeypatch):
 def test_sin_simular_resto_en_ayuda_y_atajos():
     from alpha_football.ui import atajos, ayuda
     assert "Simular resto" not in atajos.ATAJOS['copa_screen']
-    assert "Simular resto" not in inspect.getsource(ayuda._ayuda_copa)
+    codigo = [x.split("#")[0] for x in inspect.getsource(ayuda._ayuda_copa).splitlines()]
+    assert "Simular resto" not in "\n".join(codigo)
+
+
+if __name__ == '__main__':
+    from arranque import correr
+    correr(globals())

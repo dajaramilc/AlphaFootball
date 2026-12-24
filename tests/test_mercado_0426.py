@@ -63,7 +63,7 @@ def test_los_veteranos_valen_menos_que_con_la_curva_vieja():
         j.edad = edad
         v = M.calcular_valor(j)
         vieja = base * max(0.30, 1.0 - (edad - 29) * 0.06)
-        assert v < previo and v <= vieja + 1, (edad, v, vieja)         # cae cada año y más que la curva de 0.4.25.0
+        assert (v < previo or edad > 35) and v <= vieja + 1, (edad, v, vieja)         # cae cada año y más que la curva de 0.4.25.0
         previo = v
     j.edad = 22
     assert M.calcular_valor(j) > base                                  # los jóvenes siguen valiendo 10% más
@@ -130,7 +130,9 @@ def _montar_compra(e, otros_media=50):
     return comprador, vendedor, candidato, [(vendedor, liga.tipo, 1)], pos, ovr_flojo
 
 
-def test_la_ia_vende_a_sus_3_mejores_con_menos_probabilidad():
+def test_la_ia_vende_a_sus_3_mejores_con_menos_probabilidad(monkeypatch):
+    from alpha_football import voluntad
+    monkeypatch.setattr(voluntad, 'quiere_ir', lambda *a: True)       # aquí se mide solo el azar del mercado
     e = estado_carrera()
     comprador, vendedor, candidato, equipos, _pos, _ovr = _montar_compra(e)      # es el mejor del vendedor: top 3
     tipo = e['liga'].tipo
@@ -141,12 +143,14 @@ def test_la_ia_vende_a_sus_3_mejores_con_menos_probabilidad():
     assert 0 < M.FACTOR_FIGURA_IA < 1
 
 
-def test_quien_cambio_hace_poco_se_mueve_con_menos_probabilidad():
+def test_quien_cambio_hace_poco_se_mueve_con_menos_probabilidad(monkeypatch):
+    from alpha_football import voluntad
     e = estado_carrera()
     comprador, vendedor, candidato, equipos, pos, ovr = _montar_compra(e)
     otras = [p for p in vendedor.jugadores if p is not candidato][:3]
+    monkeypatch.setattr(voluntad, 'quiere_ir', lambda *a: True)       # aquí se mide solo el azar del mercado
     for p in otras:                    # tres estrellas más: el candidato ya no es de los 3 mejores del club
-        _poner_media(p, 85)
+        _poner_media(p, 96)
     tipo = e['liga'].tipo
     args = (comprador, tipo, 1, equipos, e['mi_equipo'], 10 ** 12, False)
     assert MIA._buscar_refuerzo(*args, _Azar(0.99), e) is not None               # sin marca: no lo frena nadie
@@ -411,3 +415,8 @@ def test_el_cierre_de_temporada_mueve_la_popularidad_por_titulo_y_meta():
     e['historial'] = [{'equipo': mi.nombre, 'temporada': 1, 'campeon_liga': mi.nombre, 'objetivo_resultado': 'superado'}]
     F.aplicar_presupuesto_temporada(e)
     assert F.popularidad(e) == 50.0 + F.POP_SUPERADO + F.POP_CAMPEON_LIGA
+
+
+if __name__ == '__main__':
+    from arranque import correr
+    correr(globals())

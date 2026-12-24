@@ -222,3 +222,8 @@ def test_los_campos_de_forma_se_guardan_y_cargan():
     assert (r.forma, r.imparable_partidos, r.racha_notas_altas) == ('imparable', 2, 1)
     assert r.forma_datos == {'media0': 70, 'pot0': 80, 'pot_temp': 2}
     assert FO.nivel(r) == 'imparable' and FO.partidos_restantes(r) == 3
+
+
+if __name__ == '__main__':
+    from arranque import correr
+    correr(globals())
