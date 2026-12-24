@@ -43,6 +43,8 @@ GESTOS = {                                      # opcionales en la ficha: valor 
     'mandibula': {'normal': 2, 'cuadrada': 2, 'puntiaguda': 2, 'redonda': 2, 'hoyuelo': 1, 'pomulos': 2},
     'orejas': {'normales': 4, 'grandes': 2, 'pequenas': 2},
 }
+# Lo que no se le inventa a quien parodia a alguien real: si lo tiene, lo dice su ficha.
+MARCADOS = {'hundidos', 'caidos', 'dientes_separados', 'dientes_salientes', 'pomulos', 'hoyuelo'}
 EXTRAS = ('vincha', 'pecas', 'tatuajes_brazos', 'tatuajes_cuello', 'aretes', 'mascara', 'casco', 'gafas')
 CONFIANZAS = ('alta', 'media', 'baja')
 BOCAS = {'fiera': ('seria', 'dientes'), 'tranquila': ('media', 'seria'), 'risuena': ('risa', 'sonrisa'), 'seria': ('seria',)}
@@ -165,11 +167,14 @@ def _orden(quien: str, pais: str) -> tuple:
 
 
 @lru_cache(maxsize=4096)
-def _gestos(quien: str, pais: str) -> dict:
+def _gestos(quien: str, pais: str, real: bool = False) -> dict:
     """Los GESTOS que le tocan a esa persona cuando su ficha no los dice. No se modifica: es el guardado."""
     azar, r = hashlib.md5(quien.encode('utf8')).digest(), {}
     for i, (campo, pesos) in enumerate(GESTOS.items()):
         pesos = dict(pesos, rasgados=6) if campo == 'ojos' and 'o' in _PAISES.get(pais, '') else pesos
+        if real:
+            pesos = {v: p for v, p in pesos.items() if v not in MARCADOS and (campo, v) != ('orejas', 'grandes')
+                     and (v != 'rasgados' or p > 1)}
         u = int.from_bytes(azar[i * 2:i * 2 + 2], 'big') / 65536 * sum(pesos.values())
         for valor, peso in pesos.items():
             u -= peso
@@ -205,7 +210,7 @@ def de(jugador: Any, n: int = 0) -> dict:
     f = ficha(jugador)
     r = {k: f[k] for k in (*VOCABULARIO, 'extras')} if f else dict(GENERICAS[_numero(jugador, n)][1])
     quien = str(f['real'] if f else getattr(jugador, 'id', 0) or _nombre(jugador))
-    r.update(_gestos(quien, normal(getattr(jugador, 'nacionalidad', ''))))
+    r.update(_gestos(quien, normal(getattr(jugador, 'nacionalidad', '')), bool(f)))
     if f:
         r.update((k, f[k]) for k in GESTOS if k in f)
     r['boca'] = _boca(quien, r['mirada'], r['labios'])
