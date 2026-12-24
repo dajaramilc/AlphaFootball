@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 """
 ALPHA FOOTBALL — Noticias (v0.4.23.0). OFICINA > NOTICIAS.
-Lista de las noticias vigentes a la izquierda (primero las más recientes, dentro del mismo día las más importantes) y el
-detalle a la derecha: imagen 9:16 de la categoría, etiqueta, titular, la fecha real ("sáb 12 sep 2026") y el cuerpo.
+Portada de periódico: a la izquierda la noticia elegida (foto, titular grande, la fecha real "sáb 12 sep 2026" y el
+cuerpo; la foto se encoge si el cuerpo es largo) y a la derecha «Más noticias», las vigentes (primero las más recientes,
+dentro del mismo día las más importantes). Arriba, la barra de secciones del juego.
 Al elegir una noticia se marca leída. Si trae `accion` ({'pantalla', 'texto'}) hay un botón que navega allí.
 v0.4.27.0: si la noticia trata de jugadores hay un botón VER FICHA (Enter): abre su ficha en un overlay
 (`ui/ficha_jugador.dibujar_ficha`; ← → pasan de un jugador a otro cuando son varios). El cuerpo admite negrita
@@ -11,7 +12,7 @@ Teclado: ↑ ↓ elegir · RePág AvPág saltar 10 · Inicio / Fin · Enter ver 
 """
 from __future__ import annotations
 
-from alpha_football.ui import navegacion
+from alpha_football.ui import manga as M, navegacion
 import logging
 from typing import Optional
 
@@ -34,19 +35,23 @@ except Exception:
 
 logger = logging.getLogger(__name__)
 
-R_LISTA = pygame.Rect(16, 76, 500, 620)
-R_DETALLE = pygame.Rect(528, 76, 736, 620)
-R_IMAGEN = pygame.Rect(544, 92, 330, 586)
-R_TEXTO = pygame.Rect(892, 92, 356, 586)
-R_ACCION = pygame.Rect(892, 620, 356, 48)
+R_DETALLE = pygame.Rect(20, 64, 820, 626)
+R_LISTA = pygame.Rect(856, 64, 404, 626)
+ALTO_FOTO = (150, 400)                                 # la foto de portada: mínimo y máximo
+R_TEXTO = pygame.Rect(42, 64 + ALTO_FOTO[0] + 12, 570, 626 - ALTO_FOTO[0] - 24)     # fecha y cuerpo, con la foto mínima
+ALTO_FECHA = 28
+RENGLONES_PROSA = 2                 # hasta aquí el cuerpo es prosa, no una tabla
+R_ACCION = pygame.Rect(636, 634, 184, 42)
 R_OVERLAY_FICHA = pygame.Rect(380, 20, 520, 680)       # v0.4.27.0: la ficha de un jugador de la noticia
-ALTO_FILA = 56
-FILAS_VISIBLES = 10
+ALTO_CABECERA = 42
+ALTO_FILA = 89
+FILAS_VISIBLES = 6
+ANCHO_MINI = 118                                       # la foto de cada fila
 AVISO_MS = 3000
 
 
 def _volver() -> pygame.Rect:
-    return pygame.Rect(SCREEN_W - 196, 16, 180, 44)
+    return pygame.Rect(R_LISTA.right - 134, R_LISTA.bottom - 43, 124, 34)
 
 
 def tiene_jugadores(n: Optional[dict]) -> bool:
@@ -57,7 +62,7 @@ def tiene_jugadores(n: Optional[dict]) -> bool:
 def rect_ver_ficha(n: Optional[dict] = None) -> pygame.Rect:
     """v0.4.27.0: el botón VER FICHA ocupa el sitio del botón de acción; si la noticia trae los dos, va encima."""
     if n and n.get('accion'):
-        return pygame.Rect(R_ACCION.x, R_ACCION.y - 56, R_ACCION.width, R_ACCION.height)
+        return pygame.Rect(R_ACCION.x, R_ACCION.y - 50, R_ACCION.width, R_ACCION.height)
     return pygame.Rect(R_ACCION)
 
 
@@ -95,9 +100,7 @@ def _dibujar_overlay_ficha(screen, estado: dict, mouse_pos) -> None:
         return
     idx = max(0, min(int(datos.get('idx', 0) or 0), len(refs) - 1))
     jugador, club = refs[idx]
-    velo = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
-    velo.fill((0, 0, 0, 175))
-    screen.blit(velo, (0, 0))
+    M.velo(screen)
     try:
         from alpha_football.ui.ficha_jugador import dibujar_ficha
         dibujar_ficha(screen, R_OVERLAY_FICHA, jugador, club)
@@ -165,8 +168,8 @@ def _manejar_overlay_ficha(estado: dict, tecla=None, click=None) -> None:
 
 
 def rect_fila(i: int) -> pygame.Rect:
-    """Fila visible i (0-9) de la lista."""
-    return pygame.Rect(R_LISTA.x + 8, R_LISTA.y + 48 + i * ALTO_FILA, R_LISTA.width - 16, ALTO_FILA - 4)
+    """Fila visible i de la lista."""
+    return pygame.Rect(R_LISTA.x + 3, R_LISTA.y + ALTO_CABECERA + i * ALTO_FILA, R_LISTA.width - 6, ALTO_FILA)
 
 
 def abrir(estado: dict, noticia_id=None) -> str:
@@ -198,42 +201,40 @@ def _a_la_vista(estado: dict, sel: int, total: int) -> None:
     estado['noticias_scroll'] = max(0, min(desde, max(0, total - FILAS_VISIBLES)))
 
 
-def _titular_de_fila(texto: str, ancho: int) -> tuple:
-    """(tamaño, texto) del titular en una sola línea: en 'sm' si cabe y, si no, en 'xs' (recortado solo si
-    tampoco cabe así)."""
-    nombre, _f, lineas = V.ajustar(texto, ancho, 1, 'sm')
-    return nombre, (lineas[0] if lineas else "")
-
-
 def _dibujar_lista(screen, estado: dict, lista: list, sel: int, mouse_pos) -> None:
-    draw_panel(screen, R_LISTA)
-    draw_text(screen, f"NOTICIAS  ·  {len(lista)} vigentes  ·  {sum(1 for n in lista if not n.get('leida'))} sin leer",
-              (R_LISTA.x + 16, R_LISTA.y + 12), size='sm', color='dorado')
+    M.vineta(screen, R_LISTA)
+    cab = pygame.Rect(R_LISTA.x, R_LISTA.y, R_LISTA.width, ALTO_CABECERA)
+    pygame.draw.rect(screen, M.TINTA, cab)
+    M.texto(screen, "Más noticias", (cab.x + 14, cab.centery), 28, 'titulo', M.PAPEL, 'midleft')
+    M.texto(screen, f"{sum(1 for n in lista if not n.get('leida'))} sin leer", (cab.right - 14, cab.centery), 17,
+            'negrita', M.PAPEL, 'midright')
+    draw_button(screen, _volver(), "VOLVER", _volver().collidepoint(mouse_pos))
     if not lista:
-        draw_text(screen, "No hay noticias vigentes.", (R_LISTA.x + 16, R_LISTA.y + 64), size='md', color='blanco')
-        draw_text(screen, "Caducan a las 3 jornadas; llegan con cada jornada.", (R_LISTA.x + 16, R_LISTA.y + 100),
-                  size='sm', color='azul')
+        M.parrafo(screen, "No hay noticias vigentes. Caducan a las 3 jornadas y llegan nuevas con cada jornada.",
+                  (R_LISTA.x + 16, cab.bottom + 18, R_LISTA.width - 32, 120), 19)
         return
-    f_sm = get_font('sm')
     desde = int(estado.get('noticias_scroll', 0) or 0)
     for fila, n in enumerate(lista[desde:desde + FILAS_VISIBLES]):
         r = rect_fila(fila)
-        idx = desde + fila
-        if idx == sel or r.collidepoint(mouse_pos):
-            pygame.draw.rect(screen, (40, 60, 95), r, border_radius=6)
-        pygame.draw.rect(screen, tuple(N.COLOR.get(n.get('categoria')) or N.COLOR['general']),
-                         pygame.Rect(r.x, r.y, 6, r.height), border_radius=3)
-        draw_text(screen, N.etiqueta(n), (r.x + 16, r.y + 3), size='sm', color='azul', shadow=False)
-        fecha = N.fecha_texto(n, largo=False)
-        draw_text(screen, fecha, (r.right - f_sm.size(fecha)[0] - 32, r.y + 3), size='sm', color='azul', shadow=False)
-        tam, titular = _titular_de_fila(n.get('titular', ''), r.width - 52)
-        draw_text(screen, titular, (r.x + 16, r.y + 27 + (2 if tam == 'xs' else 0)), size=tam,
-                  color='blanco' if n.get('leida') else 'dorado', shadow=False)
+        if desde + fila == sel or r.collidepoint(mouse_pos):
+            pygame.draw.rect(screen, M.TONO, r)
+        screen.blit(V.foto(n, ANCHO_MINI, r.height), r.topleft)
+        if desde + fila == sel:
+            pygame.draw.rect(screen, M.ROJO, (r.x, r.y, 7, r.height))
+        pygame.draw.line(screen, M.TINTA, (r.x + ANCHO_MINI, r.y), (r.x + ANCHO_MINI, r.bottom - 1), 2)
+        pygame.draw.line(screen, M.TINTA, (r.x, r.bottom - 1), (r.right - 1, r.bottom - 1), 2)
+        x = r.x + ANCHO_MINI + 10
+        d = M.etiqueta(screen, N.etiqueta(n), (x, r.y + 6), 13, ancho=160)
+        draw_text(screen, N.fecha_texto(n, largo=False), (d.right + 8, r.y + 8), size='xs', color='azul', shadow=False)
+        ls, px = M.lineas_que_caben(N.sin_marcas(n.get('titular')), r.right - x - 10, 21, 'titulo', 2, 16)
+        for i, ln in enumerate(ls):
+            M.texto(screen, ln, (x, r.y + 33 + i * 24), px, 'titulo')
         if not n.get('leida'):
-            pygame.draw.circle(screen, (255, 215, 0), (r.right - 16, r.y + r.height // 2), 5)
-    if len(lista) > FILAS_VISIBLES:
-        draw_text(screen, f"{desde + 1}-{min(len(lista), desde + FILAS_VISIBLES)} de {len(lista)}",
-                  (R_LISTA.right - 140, R_LISTA.y + 12), size='sm', color='azul', shadow=False)
+            pygame.draw.circle(screen, M.ROJO, (r.right - 14, r.y + 17), 6)
+    pie = R_LISTA.bottom - 26
+    M.texto(screen, f"{desde + 1}-{min(len(lista), desde + FILAS_VISIBLES)} de {len(lista)}", (R_LISTA.x + 14, pie), 16,
+            'negrita', ancla='midleft')
+    M.texto(screen, "RePág AvPág: saltar", (R_LISTA.x + 100, pie), 15, 'texto', M.GRIS, 'midleft')
 
 
 def _cuerpo_ajustado(cuerpo, ancho: int, disponible: int) -> tuple:
@@ -241,6 +242,12 @@ def _cuerpo_ajustado(cuerpo, ancho: int, disponible: int) -> tuple:
     px de alto. Prueba 'sm', 'xs' y 'xs' con las líneas en blanco a la mitad: se queda con la primera donde todo
     cabe sin partir ningún renglón; si en ninguna, con la primera donde cabe aunque parta renglones; y si ni así,
     recorta con "…". (Antes: solo 'sm' → 'xs', con las líneas en blanco a altura completa.)"""
+    if len(str(cuerpo or '').splitlines()) <= RENGLONES_PROSA:          # prosa corta: letra cómoda aunque parta renglones
+        for tam in ('md', 'sm'):
+            f = get_font(tam)
+            lineas = V.envolver(cuerpo, f, ancho, 10 ** 4)
+            if len(lineas) * f.get_linesize() <= disponible:
+                return tam, lineas, f.get_linesize()
     primera = None
     for tam, mitad in (('sm', False), ('xs', False), ('xs', True)):
         f = get_font(tam)
@@ -270,42 +277,44 @@ def _cuerpo_ajustado(cuerpo, ancho: int, disponible: int) -> tuple:
 
 
 def _dibujar_detalle(screen, n: Optional[dict], mouse_pos) -> None:
-    draw_panel(screen, R_DETALLE)
+    M.vineta(screen, R_DETALLE)
     if not n:
-        draw_text(screen, "Elige una noticia de la lista.", (R_DETALLE.x + 20, R_DETALLE.y + 24), size='md', color='blanco')
+        M.texto(screen, "Hoy no hay portada.", (R_DETALLE.x + 24, R_DETALLE.y + 24), 34, 'titulo')
+        M.texto(screen, "El periodista se fue a almorzar. Juega una jornada y vuelve.", (R_DETALLE.x + 24, R_DETALLE.y + 74), 19)
         return
-    screen.blit(V.tarjeta(n, R_IMAGEN.width, R_IMAGEN.height, titular=False), R_IMAGEN.topleft)
-    pygame.draw.rect(screen, (0, 191, 255), R_IMAGEN, width=1)
-    x, y, ancho = R_TEXTO.x, R_TEXTO.y, R_TEXTO.width
-    draw_text(screen, N.etiqueta(n), (x, y), size='sm', color='dorado')
-    y += 32
-    # v0.4.25.0: el titular va en 'md' (antes 'lg') y baja a 'sm' o 'xs' si es largo, para que quepa entero
-    tam_t, f_t, lineas_t = V.ajustar(n.get('titular'), ancho, 4, 'md')
-    for ln in lineas_t:
-        draw_text(screen, ln, (x, y), size=tam_t, color='blanco')
-        y += f_t.get_linesize()
-    y += 6
+    ficha, accion = tiene_jugadores(n), n.get('accion')
+    ancho = R_TEXTO.width if ficha or accion else R_DETALLE.width - 44
+    tam_c, lineas, hueco = _cuerpo_ajustado(n.get('cuerpo'), ancho, R_TEXTO.height - ALTO_FECHA)
+    paso = get_font(tam_c).get_linesize()
+    alto_cuerpo = sum(paso if ln else hueco for ln in lineas)
+    sobra = R_TEXTO.height - ALTO_FECHA - alto_cuerpo
+    alto = max(ALTO_FOTO[0], min(ALTO_FOTO[1], ALTO_FOTO[0] + sobra))
+    marco = pygame.Rect(R_DETALLE.x + 3, R_DETALLE.y + 3, R_DETALLE.width - 6, alto)
+    screen.blit(V.foto(n, marco.width, marco.height), marco.topleft)
+    pygame.draw.line(screen, M.TINTA, (marco.x, marco.bottom), (marco.right - 1, marco.bottom), 3)
+    # el titular, en un corte de papel sobre la foto
+    ls, px = M.lineas_que_caben(N.sin_marcas(n.get('titular')), 640, 46 if alto > 230 else 34, 'titulo', 2, 22)
+    renglon = M.fuente(px, 'titulo').get_linesize()
+    ancho_t = max(M.fuente(px, 'titulo').size(x)[0] for x in ls) if ls else 0
+    hoja = pygame.Rect(marco.x, marco.bottom - renglon * len(ls) - 12, ancho_t + 64, renglon * len(ls) + 12)
+    M.poligono(screen, [hoja.topleft, (hoja.right, hoja.y), (hoja.right - 26, hoja.bottom - 1), (hoja.x, hoja.bottom - 1)],
+               M.PAPEL)
+    for i, ln in enumerate(ls):
+        M.texto(screen, ln, (R_TEXTO.x, hoja.y + 8 + i * renglon), px, 'titulo')
+    M.etiqueta(screen, N.etiqueta(n), marco.topleft, 16)
+    x, y = R_TEXTO.x, marco.bottom + 12
     draw_text(screen, N.fecha_texto(n), (x, y), size='sm', color='azul')
-    y += 34
-    ficha = tiene_jugadores(n)
-    if ficha:
-        limite = rect_ver_ficha(n).y - 12
-    else:
-        limite = (R_ACCION.y - 12) if n.get('accion') else (R_TEXTO.bottom - 8)
-    # v0.4.27.0: el cuerpo se ajusta al alto que queda (listas con línea en blanco entre jugadores y negrita)
-    tam_c, lineas, hueco = _cuerpo_ajustado(n.get('cuerpo'), ancho, limite - y)
-    f_c = get_font(tam_c)
+    y += ALTO_FECHA
     for ln in lineas:
         plano = N.sin_marcas(ln)
         es_seccion = N.NEGRITA not in ln and 0 < len(plano) <= 16 and plano.isupper()   # PORTERO, DEFENSAS...
-        V.dibujar_linea(screen, ln, (x, y), size=tam_c, color='dorado' if es_seccion else 'blanco', shadow=False)
-        y += f_c.get_linesize() if ln else hueco
-    accion = n.get('accion')
-    if accion:
-        draw_button(screen, R_ACCION, str(accion.get('texto') or "ABRIR"), R_ACCION.collidepoint(mouse_pos))
+        V.dibujar_linea(screen, f"{N.NEGRITA}{plano}{N.NEGRITA}" if es_seccion else ln, (x, y), size=tam_c)
+        y += paso if ln else hueco
     if ficha:
         r_f = rect_ver_ficha(n)
-        draw_button(screen, r_f, "VER FICHA (Enter)", r_f.collidepoint(mouse_pos))
+        M.boton(screen, r_f, "Ver ficha (Enter)", r_f.collidepoint(mouse_pos), px=18)
+    if accion:
+        M.boton(screen, R_ACCION, str(accion.get('texto') or "Abrir"), R_ACCION.collidepoint(mouse_pos), principal=True, px=18)
 
 
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
@@ -366,6 +375,9 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         if click:
             if _volver().collidepoint(click):
                 return 'league_screen'
+            seccion = M.seccion_en(click)
+            if seccion:
+                return M.ir_a_seccion(estado, seccion, 'noticias_screen')
             desde = int(estado.get('noticias_scroll', 0) or 0)
             for fila in range(min(FILAS_VISIBLES, max(0, total - desde))):
                 if rect_fila(fila).collidepoint(click):
@@ -388,16 +400,13 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             N.marcar_leida(estado, actual['id'])
 
         draw_gradient_bg(screen)
-        draw_text(screen, "NOTICIAS", (16, 12), size='lg', color='dorado')
-        aviso = estado.get('noticias_aviso')
-        if aviso and pygame.time.get_ticks() < aviso[1]:
-            draw_text(screen, str(aviso[0]), (16, 48), size='sm', color='rojo')
-        else:
-            draw_text(screen, "↑ ↓ elegir · RePág AvPág saltar · Enter ver ficha / ir al botón · Esc volver", (16, 48),
-                      size='sm', color='azul')
-        draw_button(screen, _volver(), "VOLVER", _volver().collidepoint(mouse_pos))
+        from alpha_football import correo
+        M.barra_nav(screen, 'oficina', mouse_pos, correo.no_leidos(estado))
         _dibujar_lista(screen, estado, lista, sel, mouse_pos)
         _dibujar_detalle(screen, actual, mouse_pos)
+        aviso = estado.get('noticias_aviso')
+        if aviso and pygame.time.get_ticks() < aviso[1]:
+            M.aviso(screen, aviso[0], (R_DETALLE.centerx, 660), malo=True)
         if estado.get('_noticias_ficha'):
             _dibujar_overlay_ficha(screen, estado, mouse_pos)
         return None

@@ -203,8 +203,8 @@ def _dibujar_dropdown(screen, estado: dict, mouse_pos, aplica: dict) -> None:
         navegacion.propio()      # la lista desplegada se mueve con sus propias flechas
         foco_d = int(estado.get('edit_drop_foco', 0) or 0)   # v4.2.0: opción con foco de teclado
         for i, (_valor, texto, r) in enumerate(_opciones_dropdown(drop, estado)):
-            pygame.draw.rect(screen, (30, 40, 70) if r.collidepoint(mouse_pos) or i == foco_d else (10, 14, 26), r)
-            pygame.draw.rect(screen, (0, 191, 255), r, width=1)
+            pygame.draw.rect(screen, COLORS['sel'] if r.collidepoint(mouse_pos) or i == foco_d else COLORS['caja'], r)
+            pygame.draw.rect(screen, COLORS['azul'], r, width=1)
             draw_text(screen, texto, (r.x + 12, r.y + (5 if r.height >= 30 else 0)), size='sm', color='blanco')
     except Exception as e:
         logger.error(f"No se pudo dibujar el dropdown del editor: {e}")
@@ -213,8 +213,8 @@ def _dibujar_dropdown(screen, estado: dict, mouse_pos, aplica: dict) -> None:
 def _campo(screen, rect, texto: str, activo: bool, size: str = 'md', color: str = 'blanco') -> None:
     """v4.6.0: caja de texto / valor de un formulario."""
     navegacion.registrar(rect)
-    pygame.draw.rect(screen, (10, 14, 26) if activo else (20, 26, 46), rect, border_radius=6)
-    pygame.draw.rect(screen, (0, 255, 136) if activo else (0, 191, 255), rect, width=1, border_radius=6)
+    pygame.draw.rect(screen, COLORS['caja'], rect)
+    pygame.draw.rect(screen, COLORS['verde'] if activo else COLORS['azul'], rect, width=1)
     draw_text(screen, texto, (rect.x + 12, rect.y + 8), size=size, color=color)
 
 
@@ -228,9 +228,9 @@ def _lista(screen, estado: dict, filas_txt: list, sel: int, clave_off: str, clic
         r = fila(k)
         es = idx == sel
         navegacion.fila(r, clave_off, idx, sel, len(filas_txt))
-        pygame.draw.rect(screen, (20, 50, 80) if es else ((20, 26, 46) if r.collidepoint(mouse_pos) else (10, 14, 26)),
-                         r, border_radius=4)
-        pygame.draw.rect(screen, (0, 191, 255), r, width=1, border_radius=4)
+        pygame.draw.rect(screen, COLORS['sel'] if es else COLORS['sel' if r.collidepoint(mouse_pos) else 'caja'],
+                         r)
+        pygame.draw.rect(screen, COLORS['azul'], r, width=1)
         izq, der = filas_txt[idx]
         draw_text(screen, izq, (r.x + 10, r.y + 6), size='sm', color='verde' if es else 'blanco')
         if der:
@@ -239,7 +239,7 @@ def _lista(screen, estado: dict, filas_txt: list, sel: int, clave_off: str, clic
             elegido = idx
     for r, txt in ((up, "▲"), (down, "▼")):
         navegacion.registrar(r, txt)
-        pygame.draw.rect(screen, (20, 26, 46) if r.collidepoint(mouse_pos) else (10, 14, 26), r, border_radius=4)
+        pygame.draw.rect(screen, COLORS['caja'] if r.collidepoint(mouse_pos) else COLORS['caja'], r)
         draw_text(screen, txt, (r.x + 8, r.y + 5), size='sm', color='blanco')
     if click_pos:
         if up.collidepoint(click_pos):
@@ -1041,9 +1041,9 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
             r = rect_seccion(i)
             activa = clave == seccion
             navegacion.registrar(r, texto, pestana='seccion', activa=activa)
-            pygame.draw.rect(screen, (0, 191, 255) if activa else ((20, 26, 46) if r.collidepoint(mouse_pos) else (10, 14, 26)),
-                             r, border_radius=6)
-            pygame.draw.rect(screen, (255, 215, 0) if activa else (0, 191, 255), r, width=1, border_radius=6)
+            pygame.draw.rect(screen, COLORS['dorado'] if activa else COLORS['sel' if r.collidepoint(mouse_pos) else 'caja'],
+                             r)
+            pygame.draw.rect(screen, COLORS['dorado'] if activa else COLORS['azul'], r, width=1)
             t = get_font('sm').render(texto, True, COLORS['bg'] if activa else COLORS['blanco'])
             screen.blit(t, t.get_rect(center=r.center))
             if click_pos and r.collidepoint(click_pos):
@@ -1060,9 +1060,9 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                 tab_rect = rect_tab_liga(i)
                 is_active = (l_id == tipo_sel) and not libres
                 navegacion.registrar(tab_rect, tab_txt)
-                c_bg = (0, 191, 255) if is_active else ((20, 26, 46) if tab_rect.collidepoint(mouse_pos) else (10, 14, 26))
-                pygame.draw.rect(screen, c_bg, tab_rect, border_radius=4)
-                pygame.draw.rect(screen, (255, 215, 0) if is_active else (0, 191, 255), tab_rect, width=1, border_radius=4)
+                c_bg = COLORS['dorado'] if is_active else COLORS['sel' if tab_rect.collidepoint(mouse_pos) else 'caja']
+                pygame.draw.rect(screen, c_bg, tab_rect)
+                pygame.draw.rect(screen, COLORS['dorado'] if is_active else COLORS['azul'], tab_rect, width=1)
                 draw_text(screen, tab_txt, (tab_rect.x + 5, tab_rect.y + 6), size='sm', color='bg' if is_active else 'blanco')
                 if click_pos and tab_rect.collidepoint(click_pos):
                     # v3.7.0: al cambiar de país se conserva la división elegida
@@ -1078,9 +1078,9 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                     r_div = rect_division(k)
                     activo_div = (k == div_sel)
                     navegacion.registrar(r_div)
-                    fondo_div = (0, 191, 255) if activo_div else ((20, 26, 46) if r_div.collidepoint(mouse_pos) else (10, 14, 26))
-                    pygame.draw.rect(screen, fondo_div, r_div, border_radius=4)
-                    pygame.draw.rect(screen, (255, 215, 0) if activo_div else (0, 191, 255), r_div, width=1, border_radius=4)
+                    fondo_div = COLORS['dorado'] if activo_div else COLORS['sel' if r_div.collidepoint(mouse_pos) else 'caja']
+                    pygame.draw.rect(screen, fondo_div, r_div)
+                    pygame.draw.rect(screen, COLORS['dorado'] if activo_div else COLORS['azul'], r_div, width=1)
                     draw_text(screen, f"{k}ª", (r_div.x + 10, r_div.y + 5), size='sm', color='bg' if activo_div else 'blanco')
                     if click_pos and r_div.collidepoint(click_pos) and not activo_div:
                         cambiar_division_editor(estado)
@@ -1088,9 +1088,9 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                 draw_text(screen, "Copa int.", (55, 150), size='sm', color='azul')
             if seccion in ('entrenadores', 'jugadores'):
                 navegacion.registrar(R_LIBRES, 'LIBRES')
-                pygame.draw.rect(screen, (0, 191, 255) if libres else ((20, 26, 46) if R_LIBRES.collidepoint(mouse_pos) else (10, 14, 26)),
-                                 R_LIBRES, border_radius=4)
-                pygame.draw.rect(screen, (255, 215, 0) if libres else (0, 191, 255), R_LIBRES, width=1, border_radius=4)
+                pygame.draw.rect(screen, COLORS['dorado'] if libres else COLORS['sel' if R_LIBRES.collidepoint(mouse_pos) else 'caja'],
+                                 R_LIBRES)
+                pygame.draw.rect(screen, COLORS['dorado'] if libres else COLORS['azul'], R_LIBRES, width=1)
                 t = get_font('sm').render("LIBRES", True, COLORS['bg'] if libres else COLORS['blanco'])
                 screen.blit(t, t.get_rect(center=R_LIBRES.center))
                 if click_pos and R_LIBRES.collidepoint(click_pos) and not libres:
@@ -1180,7 +1180,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                 estado['edit_jugador_idx'] = -1
                 estado['edit_squad_offset'] = 0
                 estado['edit_input_activo'] = None
-            pygame.draw.line(screen, (0, 191, 255), (55, 365), (435, 365), 1)
+            pygame.draw.line(screen, COLORS['azul'], (55, 365), (435, 365), 1)
             draw_text(screen, f"JUGADORES — {_truncar(equipo_sel.get('nombre', 'Equipo'), 18) if equipo_sel else 'Ninguno'}",
                       (55, 375), size='sm', color='dorado')
             # v0.8.1: OVR real (si el dict viene sin 'overall', el promedio de los 5 atributos)
@@ -1360,7 +1360,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                 _campo(screen, R_EQ_PRESUPUESTO, f"{equipo_sel.get('balance', 0):,}", activo == 'team_budget')
                 activar(R_EQ_PRESUPUESTO, 'team_budget')
                 # v4.9.2: patrocinios con los que el club arranca la primera temporada
-                draw_text(screen, "Patrocinios de la 1ª temporada (clic en rubro o marca; dorado = editado):",
+                draw_text(screen, "Patrocinios de la 1ª temporada (clic en rubro o marca; negrita = editado):",
                           (530, 336), size='sm', color='blanco')
                 try:
                     from alpha_football.data.patrocinadores import MARCAS as _MARCAS
@@ -1373,9 +1373,9 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                         for caja, texto, color in ((c_rubro, _truncar(rubro_de.get(marca, "—").capitalize(), 19), 'blanco'),
                                                    (c_marca, "Ninguno" if marca == 'ninguno' else _truncar(marca or "Al azar", 32),
                                                     'dorado' if editado else 'blanco')):
-                            pygame.draw.rect(screen, (20, 26, 46), caja, border_radius=6)      # caja baja: texto 5 px más arriba que _campo
+                            pygame.draw.rect(screen, COLORS['caja'], caja)      # caja baja: texto 5 px más arriba que _campo
                             navegacion.registrar(caja)
-                            pygame.draw.rect(screen, (0, 191, 255), caja, width=1, border_radius=6)
+                            pygame.draw.rect(screen, COLORS['azul'], caja, width=1)
                             draw_text(screen, texto, (caja.x + 12, caja.y + 3), size='sm', color=color)
                         for nivel, caja in (('rubro', c_rubro), ('marca', c_marca)):
                             draw_text(screen, "▼", (caja.right - 24, caja.y + 3), size='sm', color='blanco')

@@ -4,7 +4,7 @@ ALPHA FOOTBALL — AYUDA CON LA TECLA H (overlay)
 v3.9.0: registro de ayuda por pantalla + dibujo del overlay. main.py llama a manejar_evento() con
 cada evento del frame (con la ayuda abierta los consume todos) y a dibujar() tras el render de la
 pantalla y ANTES de la barra de atajos. Cada item es (rect, titulo, texto): el rect se recorta de la
-sombra con borde dorado y un círculo numerado; la leyenda va en el lado con más espacio libre.
+sombra con borde rojo y un círculo numerado; la leyenda va en el lado con más espacio libre.
 """
 from __future__ import annotations
 
@@ -12,6 +12,8 @@ import logging
 from typing import Callable
 
 import pygame
+
+from alpha_football.ui import manga
 
 logger = logging.getLogger(__name__)
 
@@ -22,10 +24,10 @@ PANTALLA = pygame.Rect(0, 0, 1280, 720)
 ZONA_UTIL = pygame.Rect(0, 0, 1280, 698)       # v3.9.0: la barra de atajos ocupa y = 698-720
 ANCHO_LEYENDA = 420
 ANCHOS_LEYENDA = (420, 360, 310)     # v3.9.0: si no hay hueco de 420, se prueba más angosta
-DORADO = (255, 215, 0)
-BLANCO = (255, 255, 255)
-AZUL = (0, 191, 255)
-FONDO_LEYENDA = (10, 14, 26, 235)
+DORADO = (179, 0, 36)       # borde y número de cada zona explicada
+BLANCO = (0, 0, 0)          # texto de la leyenda
+AZUL = (84, 84, 84)         # texto secundario
+FONDO_LEYENDA = (255, 255, 255, 255)
 SIN_AYUDA = "Esta pantalla aún no tiene ayuda detallada. H / ESC para cerrar."
 
 # v3.9.0: nombre de pantalla -> lista de items o función estado -> lista de items (se llena abajo)
@@ -95,17 +97,10 @@ def manejar_evento(estado: dict, ev, nombre_pantalla: str) -> bool:
 
 # ---------------------------------------------------------------- dibujo
 
-_FUENTES: dict = {}
 
 
 def _fuente(tam: int, negrita: bool = False):
-    clave = (tam, negrita)
-    if clave not in _FUENTES:
-        try:
-            _FUENTES[clave] = pygame.font.SysFont("arial", tam, bold=negrita)
-        except Exception:
-            _FUENTES[clave] = pygame.font.Font(None, tam + 4)
-    return _FUENTES[clave]
+    return manga.fuente(tam, 'negrita' if negrita else 'texto')
 
 
 def _envolver(partes: list, fuente, ancho: int) -> list:
@@ -168,9 +163,9 @@ def _elegir_panel(rects: list, alto: int, ancho: int = ANCHO_LEYENDA) -> tuple:
 
 
 def _circulo(screen, centro, n: int) -> None:
-    pygame.draw.circle(screen, (10, 14, 26), centro, 14)
+    pygame.draw.circle(screen, (255, 255, 255), centro, 15)
     pygame.draw.circle(screen, DORADO, centro, 13)
-    s = _fuente(15, True).render(str(n), True, (10, 14, 26))
+    s = _fuente(15, True).render(str(n), True, (255, 255, 255))
     screen.blit(s, s.get_rect(center=centro))
 
 
@@ -201,7 +196,7 @@ def dibujar(screen, nombre_pantalla: str, estado: dict) -> None:
         # agujeros: la zona de cada item se ve sin sombra, con borde dorado
         for r, _t, _x in pagina:
             screen.blit(copia, r, r)
-            pygame.draw.rect(screen, DORADO, r, width=2, border_radius=4)
+            pygame.draw.rect(screen, DORADO, r, width=2)
         for i, (r, _t, _x) in enumerate(pagina):
             cx = max(14, min(PANTALLA.right - 14, r.x + 2))
             cy = max(14, min(PANTALLA.bottom - 14, r.y + 2))
@@ -247,7 +242,7 @@ def _panel_fondo(screen, panel: pygame.Rect) -> None:
     fondo = pygame.Surface(panel.size, pygame.SRCALPHA)
     fondo.fill(FONDO_LEYENDA)
     screen.blit(fondo, panel.topleft)
-    pygame.draw.rect(screen, DORADO, panel, width=2, border_radius=8)
+    pygame.draw.rect(screen, BLANCO, panel, width=3)
 
 
 _PALABRAS: dict = {}      # v3.9.0: caché de palabras renderizadas (la leyenda se dibuja cada frame)
@@ -364,7 +359,7 @@ _TEXTO_TARJETA = {
     'ojeador_screen': "Tres fichajes recomendados por tu ojeador en cada ventana de pases.",
     'correo_screen': "Mensajes de la directiva, jugadores y otros clubes. El número rojo son los no leídos.",
     'notificaciones_screen': "Mensajes de jugadores y presidente a la izquierda; correo del club a la derecha. Últimos 5 de cada uno.",   # v0.4.10.0
-    'noticias_screen': "Titulares vigentes y su detalle; el punto dorado = sin leer. Marca GANGA, TRAICIÓN, RÉCORD...",   # v0.4.23.0; v0.4.27.0
+    'noticias_screen': "Titulares vigentes y su detalle; el punto rojo = sin leer. Marca GANGA, TRAICIÓN, RÉCORD...",   # v0.4.23.0; v0.4.27.0
     'stats_screen': "Goleadores, asistidores, vallas invictas y mejores notas de la liga y tu equipo.",
     'copa_screen': "Tu copa internacional: fase de liga o grupos, llaves y estadísticas.",
     'career_screen': "Tus temporadas anteriores, títulos y récords como DT.",
@@ -377,7 +372,7 @@ _TEXTO_TARJETA = {
     'contratos': "Salarios y vencimientos de tu plantilla ordenados por contrato, para renovar.",
 }
 _TEXTO_PESTANA = {
-    'inicio': "Tablero principal: tabla, JUGAR, jornada y tu club.",
+    'inicio': "Tu próximo rival, JUGAR, noticias, jornada y tu club.",
     'direccion': "Formación, plantilla y cantera.",
     'negociaciones': "Fichajes, ofertas recibidas, historial de pases y ojeador.",
     'oficina': "Notificaciones, noticias, estadísticas, copa, carrera, otras ligas, objetivos y tu contrato.",
@@ -403,25 +398,25 @@ def _ayuda_hub(estado: dict) -> list:
     barra = L._rects_barra()
     its = []
     if tab == 'inicio':
-        up, down = L.rects_historial()
         prev, nxt = L._rects_jornada()
         its += [
             (_union(barra), "Barra de menú", "Pestañas del hub: ← → para moverte, Enter para abrir. OPCIONES (tecla O) trae GUARDAR."),
             (L.R_SOBRE, "Correo", "El número rojo son los mensajes sin leer. Clic o tecla M para abrir el correo."),
-            (L.R_TABLA, "Tabla", "Abre en NOTICIAS; las pestañas NOTICIAS / LIGA / COPA cambian el panel (LIGA: posiciones, tu club resaltado)."),
+            (L.R_RIVAL, "Tu próximo rival", "Contra quién y cuándo juegas, su puesto, su DT, su figura y la media de los dos onces."),
+            (L.R_TABLA, "Panel", "Abre en NOTICIAS; las pestañas lo cambian a la liga (tu club en negro), la copa o tus partidos."),
             (_union([L.rect_tab_tabla('liga'), L.rect_tab_tabla('copa')]), "LIGA / COPA",
              "Liga o tu copa (fase de liga, grupos o llaves). Si no la juegas, VER COPA abre Otras ligas › Copas."),   # v0.4.26.0; v0.4.27.0: llaves
-            (L.rect_tab_tabla('noticias'), "NOTICIAS", "Las 3 más recientes primero; cada 5 s corren a las viejas y reinician al parar (N). Clic: ver."),
-            (L.R_HIST, "Historial", "Tus partidos jugados. Rueda del mouse o ▲ ▼ para desplazarte."),
+            (L.rect_tab_tabla('noticias'), "NOTICIAS", "La más reciente en grande; cada 5 s corren a las viejas y reinician al parar (N). Clic: ver."),
+            (L.rect_tab_tabla('partidos'), "PARTIDOS", "Tus partidos jugados, de liga y copa. Rueda del mouse o ▲ ▼ para desplazarte."),
             (L.R_JUGAR, "JUGAR", "Juega el partido del día. Sin partido es CONTINUAR: los días pasan hasta tu partido, una oferta o un evento."),   # v0.4.14.1
             (L.R_DIA, "+1 DÍA", "Avanza un solo día (tecla D). Solo aparece cuando hoy no hay partido."),
             (L.R_HORA, "AVANZAR 1 HORA", "Solo el último día de fichajes (Enter). Muy justo de hora, un trato aún entra y cierra el mercado."),   # v0.4.26.0
             (L.R_CERRAR, "CERRAR MERCADO", "Cierra el mercado antes de las 0 horas (tecla C); pide confirmación."),
-            (R(L.R_JUGAR.x, L.Y_AVISOS, L.R_JUGAR.width, L.R_JORNADA.y - L.Y_AVISOS - 6), "Avisos",
+            (L.R_AVISOS, "Avisos",
              "Tu situación en la copa y alertas: lesiones, contratos, ofertas y correo."),
             (L.R_JORNADA, "Jornada", "Partidos de la jornada. < > cambian de fecha; R abre los resultados."),
             (_union([prev, nxt]), "< >", "Jornada anterior / siguiente en el panel."),
-            (L.R_CLUB, "Tu club", "Forma, goleador, media, presupuesto, calificación DT y objetivo de la directiva."),
+            (L.R_CLUB, "Tu club", "Saldo, plantilla, confianza, calificación DT, objetivo de la directiva, forma y goleador."),
         ]
         return its
     rects = L._rects_tarjetas(len(L.TARJETAS.get(tab, [])))
@@ -447,7 +442,7 @@ def _ayuda_carrera(estado: dict) -> list:
         (C.R_VOLVER, "Volver", "Regresa al hub (también ESC, Retroceso o Enter)."),
         (C.R_LOGROS, "Logros", "Hitos del DT: los obtenidos con su temporada y jornada, y los que faltan (tecla L)."),
         (C.R_TOTALES, "Totales", "Resumen de toda tu carrera: temporadas, títulos, puntos, goles y récord."),
-        (C.R_BALON_ORO, "Premios", "Balón de Oro y Sudamericano del Año de cada temporada; en verde si es de tu club."),
+        (C.R_BALON_ORO, "Premios", "Balón de Oro y Sudamericano del Año de cada temporada; en negrita si es de tu club."),
         (C.R_TEMPORADAS, "Temporada por temporada", "Posición, puntos, goles y campeones de cada año. ↑ ↓ o rueda para desplazar."),
     ]
 
@@ -468,6 +463,8 @@ def _ayuda_opciones(estado: dict) -> list:
     return [
         (r['volumen'], "Volumen", "Nivel de la música. ← → lo ajustan; también - y + en cualquier pantalla."),
         (_union([r['menos'], r['mute'], r['mas']]), "Botones de volumen", "Baja, silencia / restaura o sube el volumen 10%."),
+        (r['pantalla'], "Pantalla completa", "Alterna entre ventana y pantalla completa."),
+        (r['animaciones'], "Animaciones", "Enciende o apaga el corte de tinta entre pantallas."),
         (r['input'], "Importar canción", "Pega (Ctrl+V) un enlace o escribe un nombre para buscar y descargar."),
         (r['descargar'], "Descargar", "Descarga el enlace o busca por nombre (también Enter en el campo)."),
         (r['resultados'], "Resultados", "Si buscaste por nombre, clic en un resultado para descargarlo."),
@@ -490,7 +487,7 @@ def _ayuda_prepartido(estado: dict) -> list:
         its = [(r['marcador'], "Marcador", "Resultado final del partido simulado."),
                (r['goles'], "Goles", "Minuto, autor y equipo de cada gol.")]
         if 'penales' in r:
-            its.append((r['penales'], "Penales", "Cobradores y secuencia de la tanda: verde = gol, cruz roja = falla."))
+            its.append((r['penales'], "Penales", "Cobradores y secuencia de la tanda: punto negro = gol, cruz roja = falla."))
         its.append((r['continuar'], "Continuar", "Vuelve al hub (o a la copa) con el resultado ya registrado."))
         return its
     b = P.botones_menu()
@@ -702,7 +699,7 @@ def _ayuda_plantilla(estado: dict) -> list:
         (r['orden'], "Orden rápido", "Cicla el orden: posición, media, edad, valor y contrato (tecla S)."),
         (cab, "Encabezados", "Clic en una columna para ordenar por ella; otro clic invierte (flecha ▲ ▼)."),
         (R(P.R_LISTA.x + 8, P.FILA_Y0, P.R_LISTA.width - 16, P.FILAS_VISIBLES * P.FILA_H), "Jugadores",
-         "Clic o ↑ ↓ para ver su ficha. Verde = titular; T transferible; LES lesionado; SAN sancionado."),
+         "Clic o ↑ ↓ para ver su ficha. Negrita = titular; T transferible; LES lesionado; SAN sancionado."),
         (R(P.R_FICHA.x, P.R_FICHA.y, P.R_FICHA.width, r['renovar'].y - P.R_FICHA.y - 6), "Ficha",
          "Estado, media, potencial, valor, contrato, atributos y estadísticas del jugador elegido."),
         (R(P.R_FICHA.x, P.R_FICHA.y, P.R_FICHA.width, r['renovar'].y - P.R_FICHA.y - 6), "Forma",
@@ -793,7 +790,7 @@ def _ayuda_cantera(estado: dict) -> list:
     from alpha_football.ui import cantera_screen as CS
     r = CS._rects()
     return [
-        (CS.R_LISTA, "Canteranos", "Cada 6 meses llegan nuevos, algunos se van y el resto mejora. En dorado, la joya."),
+        (CS.R_LISTA, "Canteranos", "Cada 6 meses llegan nuevos, algunos se van y el resto mejora. En negrita, la joya."),
         (CS.R_FICHA, "Ficha", "Datos del canterano elegido: media, potencial y atributos."),
         (r['subir'], "Subir", "Lo pasa al primer equipo con contrato nuevo (tecla S). Necesita cupo en la plantilla."),
         (r['liberar'], "Liberar", "Lo saca de la cantera; pide confirmación (tecla L, Enter confirma)."),
@@ -806,7 +803,7 @@ def _ayuda_calendario(estado: dict) -> list:
     from alpha_football.ui import calendario_screen as KS
     r = KS._rects()
     return [
-        (KS.R_GRILLA, "Mes", "Clic en un día futuro simula hasta ahí. Franja verde: mercado abierto; rojo: cierre; dorado: hoy."),
+        (KS.R_GRILLA, "Mes", "Clic en un día futuro simula hasta ahí. Franja negra: mercado abierto; en rojo, el cierre; borde grueso: hoy."),
         (r['prev'], "Mes anterior", "También con la flecha izquierda."),
         (r['next'], "Mes siguiente", "También con la flecha derecha."),
         (r['volver'], "Volver", "Regresa al hub (también ESC)."),
@@ -902,7 +899,7 @@ def _ayuda_noticias(estado: dict) -> list:     # v0.4.23.0
                 (rs['favorito'], "Favoritos", "Agrega o quita al jugador de tu lista de FAVORITOS (tecla F); no aparece con tus propios jugadores."),
                 (_union([rs['anterior'], rs['siguiente']]), "Otro jugador", "Con varios jugadores en la noticia: ← → pasan de uno a otro."),
                 (rs['cerrar'], "Cerrar", "Vuelve a la noticia (Esc o Enter).")]
-    return [(NS.R_LISTA, "Lista", "Noticias vigentes, las más recientes primero (mismo día: las importantes). Punto dorado = sin leer."),
+    return [(NS.R_LISTA, "Lista", "Noticias vigentes, las más recientes primero (mismo día: las importantes). Punto rojo = sin leer."),
             (NS.R_DETALLE, "Detalle", "Imagen, titular, fecha y cuerpo de la noticia elegida. Al verla queda leída."),
             (NS.R_ACCION, "Botón", "Algunas noticias traen un atajo (por ejemplo ver los remates): clic o Enter."),
             (NS.rect_ver_ficha(), "Ver ficha",     # v0.4.27.0
@@ -949,7 +946,7 @@ def _ayuda_finanzas(estado: dict) -> list:
     if estado.get('historial_trans_abierto'):      # v0.4.27.0: HISTORIAL DE TRANSACCIONES
         return [
             (F.R_LISTA, "Historial de transacciones",
-             "Cada movimiento con su fecha real, el más reciente arriba. + verde entra, − rojo sale."),
+             "Cada movimiento con su fecha real, el más reciente arriba. + entra, − en rojo sale."),
             (F.R_LISTA, "Qué incluye",
              "Taquilla, camisetas, patrocinio, salarios, fichajes, ventas, premios, multas e indemnizaciones."),
             (F.R_LISTA, "Desplazar", "Rueda del ratón o ↑ ↓ RePág AvPág."),
@@ -990,7 +987,7 @@ def _ayuda_negociacion(estado: dict) -> list:
     elif etapa == 'jugador':
         its += [
             (N.R_CLUB, "Club", "Acuerdo con el club ya cerrado (o agente libre / renovación)."),
-            (_union([r['sal_menos'], r['salario'], r['sal_mas']]), "Salario", "Sueldo anual que ofreces; en verde si llega a lo que pide."),
+            (_union([r['sal_menos'], r['salario'], r['sal_mas']]), "Salario", "Sueldo anual que ofreces; en negrita si llega a lo que pide."),
             (_union([r['anios_menos'], r['anios'], r['anios_mas']]), "Años", "Duración del contrato (con 32+ años, hasta 2)."),
             (r['clau_ciclo'], "Cláusula", "Cicla la cláusula ×1.5 / ×2 / ×3; más alta = pide más salario."),
             (r['proponer'], "Proponer contrato", "Envía la propuesta al jugador."),
@@ -1067,8 +1064,8 @@ def _ayuda_gala(estado: dict) -> list:
     from alpha_football.ui import gala_balon_screen as G
     return [
         (G.R_PREMIO, "Premio", "Qué premio se entrega, de qué temporada y la fecha de la gala."),
-        (G.R_GANADOR, "Ganador", "El ganador con su club, su liga y sus números; en verde si juega en tu club."),
-        (G.R_PODIO, "Podio", "Segundo y tercer puesto; en verde los de tu club."),
+        (G.R_GANADOR, "Ganador", "El ganador con su club, su liga y sus números; en negrita si juega en tu club."),
+        (G.R_PODIO, "Podio", "Segundo y tercer puesto; en negrita los de tu club."),
         (R(12, 652, 300, 36), "Continuar", "Enter, Espacio o clic para seguir."),
     ]
 
@@ -1084,18 +1081,18 @@ def _items_direccion(estado: dict, en_partido: bool) -> list:
         (rc['form_box'], "Formación", "Clic para elegir el dibujo táctico en la lista (también teclas [ y ])."),
         (rc['form_ayuda'], "Tácticas afines", "Las tácticas que encajan con esta formación: con una de ellas rindes un poco más."),
         (_union([rc['tact_prev'], rc['tact_box'], rc['tact_next']]), "Estilo", "Estilo de juego del DT (teclas - y =). La familiaridad sube jugándolo."),
-        (_union([rc['ment_prev'], rc['ment_box'], rc['ment_next']]), "Mentalidad", "De autobús a todo o nada: más ataque = más goles a favor y en contra (, y .)."),
+        (_union(rc['ment_' + m] for m in T.MENTALIDADES), "Mentalidad", "De autobús a todo o nada: más ataque = más goles a favor y en contra (, y .)."),
     ]
     if en_partido:
         its += [
             (rc['ok'], "Reanudar", "Vuelve al partido con los cambios hechos (Enter)."),
             (rc['cancel'], "Deshacer", "Revierte lo hecho desde que abriste la dirección (ESC)."),
-            (T._CAMPO, "Campo", "Clic en un titular y luego en otro para cambiarlos de puesto."),
+            (T._CAMPO, "Campo", "Media, apellido, puesto y energía. ! = rinde menos ahí. Clic en dos titulares: cambian de puesto."),
         (_union([T.R_COBRA_LIBRES, T.R_COBRA_CORNERS]), "Balón parado",
          "Elige un jugador y márcalo para que cobre tiros libres o córners; sin marca, cobra el de mejor técnica."),
             (T._FICHA, "Ficha", "Datos y nota en vivo del jugador."),
-            (T._FICHA, "Energía", "Verde bien, amarilla (<70) rinde menos, roja (<55) se cansa el doble."),
-            (T._FICHA, "Forma", "Pésima, mala, normal, buena o imparable (últimas 5 notas). El imparable titila blanco en el campo."),   # v0.4.26.0
+            (T._FICHA, "Energía", "Negra bien; menos de 70 rinde menos; roja (<55) se cansa el doble."),
+            (T._FICHA, "Forma", "Pésima, mala, normal, buena o imparable (últimas 5 notas). El imparable titila en rojo en el campo."),   # v0.4.26.0
             (_union(T.rect_tarjeta_banco(n) for n in range(10)), "Banco",
              "Titular y luego suplente = cambio (máx. 5; el que sale no vuelve a entrar)."),
         ]
@@ -1104,12 +1101,12 @@ def _items_direccion(estado: dict, en_partido: bool) -> list:
         (rc['auto'], "Auto", "Arma el mejor once para la formación elegida (tecla A)."),
         (rc['ok'], "Confirmar", "Guarda la alineación y vuelve (Enter)."),
         (rc['cancel'], "Cancelar", "Descarta los cambios y vuelve (ESC)."),
-        (T._CAMPO, "Campo", "Clic en un jugador y luego en otro para intercambiarlos (puesto o banco)."),
+        (T._CAMPO, "Campo", "Media, apellido, puesto y energía. ! = rinde menos ahí. Clic en uno y luego en otro: se cambian."),
         (_union([T.R_COBRA_LIBRES, T.R_COBRA_CORNERS]), "Balón parado",
          "Elige un jugador y márcalo para que cobre tiros libres o córners; sin marca, cobra el de mejor técnica."),
         (T._FICHA, "Ficha", "Atributos y estado del jugador."),
-        (T._FICHA, "Energía", "Verde bien, amarilla (<70) rinde menos, roja (<55) se cansa el doble."),
-        (T._FICHA, "Forma", "Pésima, mala, normal, buena o imparable (últimas 5 notas). El imparable titila blanco en el campo."),   # v0.4.26.0
+        (T._FICHA, "Energía", "Negra bien; menos de 70 rinde menos; roja (<55) se cansa el doble."),
+        (T._FICHA, "Forma", "Pésima, mala, normal, buena o imparable (últimas 5 notas). El imparable titila en rojo en el campo."),   # v0.4.26.0
         (_union(T.rect_tarjeta_banco(n) for n in range(10)), "Banco / reservas", "Los 10 convocados; con VER RESERVAS, el resto de la plantilla."),
         (T.R_BANCO_TOGGLE, "Ver reservas", "Alterna entre el banco y las reservas (tecla R); ◀ ▶ pasan de página."),
     ]
@@ -1176,7 +1173,7 @@ AYUDA['match_screen'] = _ayuda_partido
 
 # ---------------------------------------------------------------- copa internacional (por pestaña y tipo)
 _TEXTO_CONTENIDO_COPA = {
-    ('liga_grupos', 'champions'): "Tabla de la fase de liga de 36: verde 1-8 a octavos, azul 9-24 al playoff, gris eliminados.",
+    ('liga_grupos', 'champions'): "Tabla de la fase de liga de 36: barra negra 1-8 a octavos, gris 9-24 al playoff, clara eliminados.",
     ('liga_grupos', 'libertadores'): "Los 8 grupos de 4: pasan a octavos el 1º y el 2º de cada grupo.",
     ('llaves', 'champions'): "Cruces de eliminación directa con el global de ida y vuelta y los penales.",
     ('llaves', 'libertadores'): "Cruces de eliminación directa con el global de ida y vuelta y los penales.",

@@ -20,8 +20,7 @@ logger = logging.getLogger(__name__)
 NIVELES = ('pesima', 'mala', 'normal', 'buena', 'imparable')
 TEXTO = {'pesima': "PÉSIMA", 'mala': "MALA", 'normal': "NORMAL", 'buena': "BUENA", 'imparable': "IMPARABLE"}
 # RGB por nivel (la paleta de theme.py no tiene naranja ni gris): rojo, naranja, gris, verde, dorado
-COLOR = {'pesima': (255, 68, 68), 'mala': (255, 150, 40), 'normal': (170, 175, 190),
-         'buena': (0, 255, 136), 'imparable': (255, 215, 0)}
+COLOR = {'pesima': (179, 0, 36), 'mala': (179, 0, 36), 'normal': (84, 84, 84), 'buena': (0, 0, 0), 'imparable': (0, 0, 0)}
 
 # promedio de las últimas notas -> nivel (imparable no sale del promedio: lo activa la racha de notas)
 UMBRAL_PESIMA = 5.5          # menos que esto: pésima

@@ -56,7 +56,7 @@ def fmt_minuto(minuto) -> str:
     return f"90+{m - 90}'" if m > 90 else f"{m}'"
 
 
-def _rgb(nombre, defecto=(255, 255, 255)):
+def _rgb(nombre, defecto=(0, 0, 0)):
     return COLORS.get(nombre, defecto)
 
 
@@ -221,21 +221,23 @@ def dibujar_icono(screen, tipo: str, centro: tuple) -> None:
         x, y = int(centro[0]), int(centro[1])
         if tipo == 'gol':
             pygame.draw.circle(screen, (255, 255, 255), (x, y), 7)
-            pygame.draw.circle(screen, (20, 20, 20), (x, y), 7, 2)
-            pygame.draw.circle(screen, (20, 20, 20), (x, y), 2)
+            pygame.draw.circle(screen, (0, 0, 0), (x, y), 7, 2)
+            pygame.draw.circle(screen, (0, 0, 0), (x, y), 2)
         elif tipo in ('amarilla', 'roja'):
-            col = (255, 215, 0) if tipo == 'amarilla' else (230, 40, 40)
-            pygame.draw.rect(screen, col, pygame.Rect(x - 5, y - 7, 10, 14), border_radius=2)
+            r = pygame.Rect(x - 5, y - 7, 11, 15)
+            pygame.draw.rect(screen, (255, 255, 255) if tipo == 'amarilla' else COLORS['rojo'], r)
+            pygame.draw.rect(screen, COLORS['blanco'], r, 2)
         elif tipo == 'lesion':
+            pygame.draw.circle(screen, (0, 0, 0), (x, y), 9)
             pygame.draw.circle(screen, (255, 255, 255), (x, y), 8)
-            pygame.draw.rect(screen, (230, 40, 40), pygame.Rect(x - 5, y - 1, 10, 3))
-            pygame.draw.rect(screen, (230, 40, 40), pygame.Rect(x - 1, y - 5, 3, 10))
+            pygame.draw.rect(screen, COLORS['rojo'], pygame.Rect(x - 5, y - 1, 10, 3))
+            pygame.draw.rect(screen, COLORS['rojo'], pygame.Rect(x - 1, y - 5, 3, 10))
         elif tipo == 'cambio':
-            pygame.draw.polygon(screen, (0, 220, 120), [(x - 7, y), (x - 3, y - 7), (x + 1, y)])
-            pygame.draw.polygon(screen, (230, 60, 60), [(x - 1, y), (x + 3, y + 7), (x + 7, y)])
+            pygame.draw.polygon(screen, COLORS['verde'], [(x - 7, y), (x - 3, y - 7), (x + 1, y)])
+            pygame.draw.polygon(screen, COLORS['rojo'], [(x - 1, y), (x + 3, y + 7), (x + 7, y)])
         elif tipo == 'penal_fallado':
-            pygame.draw.line(screen, (230, 40, 40), (x - 6, y - 6), (x + 6, y + 6), 3)
-            pygame.draw.line(screen, (230, 40, 40), (x - 6, y + 6), (x + 6, y - 6), 3)
+            pygame.draw.line(screen, COLORS['rojo'], (x - 6, y - 6), (x + 6, y + 6), 3)
+            pygame.draw.line(screen, COLORS['rojo'], (x - 6, y + 6), (x + 6, y - 6), 3)
     except Exception as e:
         logger.error(f"No se pudo dibujar el ícono {tipo}: {e}")
 
@@ -303,7 +305,7 @@ def _dibujar_tabla_liga(screen, estado: dict, datos: dict) -> None:
     for i, eq in enumerate(orden):
         es_mio = mi is not None and eq.id == mi.id
         if es_mio:
-            pygame.draw.rect(screen, (30, 60, 50), pygame.Rect(R_PANEL.x + 8, y - 3, R_PANEL.width - 16, fila_h))
+            pygame.draw.rect(screen, COLORS['sel'], pygame.Rect(R_PANEL.x + 8, y - 3, R_PANEL.width - 16, fila_h))
         col = 'verde' if es_mio else 'blanco'
         vals = [str(i + 1), str(eq.nombre)[:34], str(getattr(eq, 'pj', 0)), str(getattr(eq, 'gf', 0)),
                 str(getattr(eq, 'gc', 0)), str(getattr(eq, 'gf', 0) - getattr(eq, 'gc', 0)), str(getattr(eq, 'puntos', 0))]
@@ -364,7 +366,7 @@ def _dibujar_resultados(screen, estado: dict, datos: dict) -> None:
         cx = R_PANEL.x + 20 + (i // por_col) * ancho + ancho // 2
         y = y0 + (i % por_col) * fila_h
         if mio:
-            pygame.draw.rect(screen, (30, 60, 50), pygame.Rect(cx - ancho // 2 + 4, y - 3, ancho - 8, fila_h - 2),
+            pygame.draw.rect(screen, COLORS['sel'], pygame.Rect(cx - ancho // 2 + 4, y - 3, ancho - 8, fila_h - 2),
                              border_radius=4)
         col = 'verde' if mio else 'blanco'
         marcador = f"{gl} - {gv}" if jugado else "vs"

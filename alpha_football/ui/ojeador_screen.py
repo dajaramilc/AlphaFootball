@@ -161,7 +161,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         if msg and pygame.time.get_ticks() < msg[1]:
             s = get_font('md').render(msg[0], True, COLORS['bg'])
             caja = s.get_rect(center=(SCREEN_W // 2, 680)).inflate(40, 16)
-            pygame.draw.rect(screen, COLORS.get(msg[2], COLORS['verde']), caja, border_radius=8)
+            pygame.draw.rect(screen, COLORS.get(msg[2], COLORS['verde']), caja)
             screen.blit(s, s.get_rect(center=caja.center))
         return None
     except Exception as e:

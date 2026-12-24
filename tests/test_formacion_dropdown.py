@@ -76,12 +76,12 @@ def test_ayuda_de_afines():
     rc = TS._rects_cabecera()
     _direccion(e, rc['form_ayuda'].center)
     assert e.get('team_afines_abierto')
-    textos, orig = [], TS.draw_text
-    TS.draw_text = lambda s, t, *a, **k: textos.append(str(t))
+    textos, orig = [], TS.M.texto
+    TS.M.texto = lambda s, t, *a, **k: (textos.append(str(t)), orig(s, t, *a, **k))[1]
     try:
         _direccion(e)
     finally:
-        TS.draw_text = orig
+        TS.M.texto = orig
     from alpha_football.estilos import NOMBRE_ESTILO
     f = e['mi_equipo'].alineacion_activa.formacion
     for t in F.afines(f):

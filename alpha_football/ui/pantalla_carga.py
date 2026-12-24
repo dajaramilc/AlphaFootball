@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 # en los tests (SDL dummy) no se espera; el juego real siempre corre con video
 MINIMO = 0.0 if os.environ.get('SDL_VIDEODRIVER') == 'dummy' else 0.4
 R_BARRA = pygame.Rect(340, 400, 600, 22)
-COLOR_BARRA = (0, 255, 136)
+COLOR_BARRA = (179, 0, 36)          # rojo de tinta
 _inicio: Optional[float] = None
 
 # v0.4.23.0: titulares que desfilan (una tarjeta 9:16 a la derecha, fuera del título y de la barra, que ocupan 340-940)
@@ -66,7 +66,7 @@ def _dibujar_titulares(screen, transcurrido: Optional[float] = None) -> None:
         return
     try:
         from alpha_football.ui import noticias_visual as V
-        from alpha_football.ui.theme import draw_text
+        from alpha_football.ui.theme import COLORS, draw_text
         if transcurrido is None:
             transcurrido = time.monotonic() - (_t_titulares if _t_titulares is not None else time.monotonic())
         i, alfa = titular_vigente(len(_titulares), transcurrido)
@@ -75,6 +75,7 @@ def _dibujar_titulares(screen, transcurrido: Optional[float] = None) -> None:
         tarjeta.set_alpha(alfa)
         screen.blit(tarjeta, R_TITULARES.topleft)
         tarjeta.set_alpha(None)
+        pygame.draw.rect(screen, COLORS['blanco'], R_TITULARES.inflate(6, 6), width=3)
     except Exception as e:
         logger.error(f"No se pudo dibujar el titular de la carga: {e}")
 
@@ -87,12 +88,12 @@ def _dibujar(screen, titulo: str, paso: str, avance: Optional[float], transcurri
         if txt:
             draw_text(screen, txt, ((w - get_font(size).size(txt)[0]) // 2, y), size=size, color=color)
     if avance is not None:
-        pygame.draw.rect(screen, (24, 32, 54), R_BARRA, border_radius=6)
+        pygame.draw.rect(screen, COLORS['sel'], R_BARRA)
         lleno = R_BARRA.copy()
         lleno.width = int(R_BARRA.width * max(0.0, min(1.0, float(avance))))
         if lleno.width > 0:
-            pygame.draw.rect(screen, COLOR_BARRA, lleno, border_radius=6)
-        pygame.draw.rect(screen, COLORS['azul'], R_BARRA, width=1, border_radius=6)
+            pygame.draw.rect(screen, COLOR_BARRA, lleno)
+        pygame.draw.rect(screen, COLORS['azul'], R_BARRA, width=1)
     _dibujar_titulares(screen, transcurrido)
 
 

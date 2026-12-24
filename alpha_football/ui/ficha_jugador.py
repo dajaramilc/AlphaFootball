@@ -37,11 +37,10 @@ def _valor(j) -> int:
 
 
 def dibujar_texto_rgb(screen, texto: str, pos: tuple, rgb: tuple, size: str = 'sm') -> None:
-    """v0.4.26.0: texto con un color RGB propio y sombra (la paleta de theme.py no tiene naranja ni gris, que usa la
+    """v0.4.26.0: texto con un color RGB propio (la paleta de theme.py no tiene naranja ni gris, que usa la
     forma). La usan esta ficha y la dirección de equipo."""
     try:
         fuente = get_font(size)
-        screen.blit(fuente.render(texto, True, (0, 0, 0)), (pos[0] + 2, pos[1] + 2))
         screen.blit(fuente.render(texto, True, rgb), pos)
     except Exception as e:
         logger.error(f"No se pudo dibujar el texto '{texto}': {e}")
@@ -127,12 +126,12 @@ def dibujar_ficha(screen, rect: pygame.Rect, j, estado_txt: str = "", extra: Opt
             val = int(val or 0)
             draw_text(screen, nombre, (x, y), size='sm', color='blanco')
             barra = pygame.Rect(x + 100, y + 4, ancho_barra, 12)
-            pygame.draw.rect(screen, (30, 40, 60), barra, border_radius=4)
+            pygame.draw.rect(screen, COLORS['pista'], barra)
             lleno = barra.copy(); lleno.width = int(barra.width * max(0, min(99, val)) / 99)
             color = COLORS['verde'] if val >= 80 else COLORS['dorado'] if val >= 65 else COLORS['rojo']
-            pygame.draw.rect(screen, color, lleno, border_radius=4)
+            pygame.draw.rect(screen, color, lleno)
             draw_text(screen, str(val), (barra.right + 12, y), size='sm', color='blanco')
-            y += 22                      # más juntas: deja lugar a las líneas extra
+            y += 21                      # más juntas: deja lugar a las líneas extra
         y += 4
         nota = float(getattr(j, 'promedio_nota', 0.0) or 0.0)
         goles = j.goles
@@ -143,10 +142,10 @@ def dibujar_ficha(screen, rect: pygame.Rect, j, estado_txt: str = "", extra: Opt
             pass
         stats = f"PJ {j.partidos_jugados}  ·  Goles {goles}  ·  Asist. {getattr(j, 'asistencias', 0)}  ·  Nota {nota:.1f}"
         draw_text(screen, stats, (x, y), size='sm', color='blanco')
-        y += 24
+        y += 22
         if j.posicion == 'POR':
             draw_text(screen, f"Vallas invictas: {getattr(j, 'porterias_cero', 0)}", (x, y), size='sm', color='blanco')
-            y += 24
+            y += 22
         rasgo_txt = f"Rasgo: {str(j.rasgo).replace('_', ' ')}" if getattr(j, 'rasgo', None) else ""
         if getattr(j, 'canterano', ''):             # v0.4.11.0
             rasgo_txt = f"{rasgo_txt}  ·  Canterano" if rasgo_txt else "Canterano"
@@ -155,10 +154,10 @@ def dibujar_ficha(screen, rect: pygame.Rect, j, estado_txt: str = "", extra: Opt
         # v3.9.0: si rasgo + personalidad no caben en el ancho de la ficha, van en dos líneas
         if rasgo_txt and get_font('sm').size(junto)[0] > rect.width - 40:
             draw_text(screen, rasgo_txt, (x, y), size='sm', color='azul')
-            y += 24
+            y += 22
             junto = pers_txt
         draw_text(screen, junto, (x, y), size='sm', color='azul')
-        y += 24
+        y += 22
         for texto, color in extra or []:
             draw_text(screen, _ajustar(str(texto), rect.width - 40), (x, y), size='sm', color=color)
             y += 22

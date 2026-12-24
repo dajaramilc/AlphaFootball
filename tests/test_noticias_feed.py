@@ -71,9 +71,9 @@ def test_rects_feed_centrados_y_dentro_del_panel():
     for n in (2, 3):
         rs = L.rects_feed(n)
         assert len(rs) == n and all(R.contains(r) for r in rs)
-        assert all(a.right < b.left for a, b in zip(rs, rs[1:]))
-        assert abs((rs[0].left + rs[-1].right) / 2 - R.centerx) <= 1
-    assert L.rects_feed(3)[1] == L.R_TARJETA_FEED                        # la del medio es la de siempre
+        assert all(not a.colliderect(b) for i, a in enumerate(rs) for b in rs[i + 1:])
+        assert rs[0] == L.R_TARJETA_FEED and all(r.top > rs[0].bottom for r in rs[1:])      # la grande y, debajo, las otras
+        assert rs[1].left == rs[0].left and abs(rs[-1].right - rs[0].right) <= 1
     assert len(L.rects_feed(9)) == 3
 
 
@@ -127,20 +127,16 @@ def test_n_alterna_y_recuerda_la_pestana():
     L.alternar_noticias({}, 0)                                          # sin pestaña previa: no rompe
 
 
-def test_pestanas_liga_y_copa_no_se_mueven():
-    R = L.R_TABLA
-    assert L.rect_tab_tabla('liga') == pygame.Rect(R.right - 212, R.y + 8, 96, 28)
-    assert L.rect_tab_tabla('copa') == pygame.Rect(R.right - 108, R.y + 8, 96, 28)
-    n = L.rect_tab_tabla('noticias')
-    assert n.right < L.rect_tab_tabla('liga').left and n.top == L.rect_tab_tabla('liga').top
-    assert R.contains(n)
+def test_pestanas_del_panel_en_orden():
+    rs = [L.rect_tab_tabla(c) for c in ('noticias', 'liga', 'copa', 'partidos')]
+    assert all(L.R_TABLA.contains(r) and r.top == rs[0].top for r in rs)
+    assert all(a.right < b.left for a, b in zip(rs, rs[1:]))
 
 
 def test_tarjeta_cabe_bajo_las_pestanas():
     assert L.R_TABLA.contains(L.R_TARJETA_FEED)
-    assert L.R_TARJETA_FEED.size == (198, 352)
     assert L.R_TARJETA_FEED.top >= L.rect_tab_tabla('liga').bottom + 4
-    assert L.R_TARJETA_FEED.centerx == L.R_TABLA.centerx
+    assert abs(L.R_TARJETA_FEED.centerx - L.R_TABLA.centerx) <= 1
 
 
 def test_hub_dibuja_con_y_sin_noticias():

@@ -326,19 +326,19 @@ def test_la_ronda_de_cierre_de_la_ia_ve_el_mercado_abierto_cierres_por_horas_o_a
 
 def test_el_panel_del_ultimo_dia_no_pisa_sus_botones_ni_se_sale_del_boton():
     e, _ = _en_el_ultimo_dia(); L = _hub_ultimo(e)
-    llamadas, original = [], L.draw_text
+    cajas, original = {}, L.M.texto
 
-    def _espia(scr, txt, pos, *a, **k):
-        llamadas.append((txt, pos, k.get('size', a[0] if a else 'md')))
-        return original(scr, txt, pos, *a, **k)
-    L.draw_text = _espia
+    def _espia(scr, txt, *a, **k):
+        r = original(scr, txt, *a, **k)
+        if L.R_JUGAR.collidepoint(r.center):
+            cajas[str(txt)] = r
+        return r
+    L.M.texto = _espia
     try:
         pygame.event.clear(); L.render(screen, e)
     finally:
-        L.draw_text = original
-    cajas = {txt: pygame.Rect(pos, L.get_font(size).size(txt)) for txt, pos, size in llamadas
-             if L.R_JUGAR.collidepoint(pos)}
-    titulo = cajas["ÚLTIMO DÍA"]
+        L.M.texto = original
+    titulo = cajas["ÚLTIMO DÍA"].inflate(0, -16)                          # sin el aire de arriba y abajo de la letra
     linea = next(r for t, r in cajas.items() if "quedan 20 h" in t)        # la fecha y las horas
     assert L.R_JUGAR.contains(linea) and L.R_JUGAR.contains(titulo)
     for boton in (L.R_HORA, L.R_CERRAR):

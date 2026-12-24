@@ -115,11 +115,11 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             hover = r.collidepoint(mouse_pos) or r is rects[foco]
             draw_panel(screen, r)
             if hover:
-                pygame.draw.rect(screen, COLORS['dorado'], r, width=3, border_radius=8)
+                pygame.draw.rect(screen, COLORS['dorado'], r, width=3)
             if eq == RENOVAR:
                 mi = estado.get('mi_equipo')
                 x, y = r.x + 20, r.y + 20
-                pygame.draw.rect(screen, COLORS['verde'], r, width=2, border_radius=8)
+                pygame.draw.rect(screen, COLORS['verde'], r, width=2)
                 draw_text(screen, "RENOVAR", (x, y), size='lg', color='verde')
                 draw_text(screen, getattr(mi, 'nombre', 'Tu club')[:24], (x, y + 46), size='md', color='dorado')
                 draw_text(screen, "Tu club mantiene su oferta.", (x, y + 110), size='sm', color='blanco')

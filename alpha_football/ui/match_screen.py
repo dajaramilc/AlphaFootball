@@ -7,7 +7,7 @@ animación de gol (flash y texto gigante con goleador parodiado), medio tiempo i
 
 from __future__ import annotations
 
-from alpha_football.ui import navegacion
+from alpha_football.ui import manga, navegacion
 import sys
 import os
 import random
@@ -71,17 +71,17 @@ def get_team_color(team_id: str) -> tuple[int, int, int]:
     """
     try:
         if not team_id:
-            return (0, 191, 255)
+            return COLORS['azul']
             
         hash_val = sum(ord(character) for character in team_id)
         # Paleta de colores vivos y alegres de fútbol
         palette = [
-            (255, 68, 68),    # Rojo brillante
+            (230, 40, 40),    # Rojo brillante
             (0, 120, 255),    # Azul vibrante
             (255, 165, 0),    # Naranja energético
             (128, 0, 128),    # Púrpura real
             (0, 180, 180),    # Verde azulado
-            (255, 215, 0),    # Oro campeón
+            (240, 190, 0),    # Oro campeón
             (180, 0, 0),      # Vinotinto clásico
             (0, 100, 80),     # Verde pasto profundo
             (255, 105, 180),  # Rosa alegre
@@ -92,7 +92,7 @@ def get_team_color(team_id: str) -> tuple[int, int, int]:
         return palette[hash_val % len(palette)]
     except Exception as e_color:
         logger.warning(f"Error al calcular color del equipo para '{team_id}': {e_color}. Usando azul por defecto.")
-        return (0, 191, 255)
+        return COLORS['azul']
 
 def draw_team_shield(screen: pygame.Surface, pos: tuple[int, int], color: tuple[int, int, int]) -> None:
     """
@@ -112,7 +112,7 @@ def draw_team_shield(screen: pygame.Surface, pos: tuple[int, int], color: tuple[
         # Dibujar relleno de color de equipo
         pygame.draw.polygon(screen, color, shield_points)
         # Dibujar borde blanco
-        pygame.draw.polygon(screen, (255, 255, 255), shield_points, width=2)
+        pygame.draw.polygon(screen, manga.TINTA, shield_points, width=2)
         # Detalle de línea vertical decorativa en el centro del escudo
         pygame.draw.line(screen, (255, 255, 255), (x + 12, y), (x + 12, y + 26), width=1)
     except Exception as e_shield:
@@ -124,117 +124,26 @@ def draw_team_shield(screen: pygame.Surface, pos: tuple[int, int], color: tuple[
             logger.critical(f"Fallo en fallback de dibujo de escudo: {e_fallback}")
 
 def draw_happy_pitch(screen: pygame.Surface) -> None:
-    """
-    Dibuja un fondo de campo de fútbol alegre y vibrante (cancha verde con rayas y líneas de campo).
-    Usa bloques try-except para asegurar que no falle la simulación del partido.
-    """
-    try:
-        width, height = screen.get_size()
-    except Exception as e_size:
-        logger.error(f"Error al obtener tamaño de pantalla en draw_happy_pitch: {e_size}. Usando dimensiones por defecto.")
-        width, height = 1280, 720
+    """Fondo del partido: papel con las líneas de una cancha en gris."""
+    ancho, alto = screen.get_size()
+    manga.papel(screen)
+    m, linea = 14, manga.PISTA
+    pygame.draw.rect(screen, linea, (m, m, ancho - 2 * m, alto - 2 * m), width=2)
+    pygame.draw.line(screen, linea, (ancho // 2, m), (ancho // 2, alto - m), width=2)
+    pygame.draw.circle(screen, linea, (ancho // 2, alto // 2), 80, width=2)
 
-    try:
-        # Colores vivos inspirados en una temática futbolera alegre
-        color_verde_claro = (46, 204, 113) # Verde brillante
-        color_verde_oscuro = (39, 174, 96) # Verde pasto
-        
-        # 1. Dibujar rayas horizontales en el césped para dar realismo
-        num_rayas = 10
-        alto_raya = height // num_rayas
-        for i in range(num_rayas):
-            color_seleccionado = color_verde_claro if i % 2 == 0 else color_verde_oscuro
-            pygame.draw.rect(screen, color_seleccionado, (0, i * alto_raya, width, alto_raya))
-            
-        # 2. Dibujar líneas de campo clásicas (blanco suave)
-        color_linea = (240, 248, 240)
-        
-        # Borde exterior de la cancha
-        margen = 20
-        pygame.draw.rect(screen, color_linea, (margen, margen, width - 2 * margen, height - 2 * margen), width=2)
-        
-        # Línea central
-        medio_x = width // 2
-        pygame.draw.line(screen, color_linea, (medio_x, margen), (medio_x, height - margen), width=2)
-        
-        # Círculo central y punto central
-        pygame.draw.circle(screen, color_linea, (medio_x, height // 2), 80, width=2)
-        pygame.draw.circle(screen, color_linea, (medio_x, height // 2), 6, width=0)
-        
-        # Áreas grandes e interiores
-        # Área izquierda (Local)
-        pygame.draw.rect(screen, color_linea, (margen, height // 2 - 120, 100, 240), width=2)
-        pygame.draw.rect(screen, color_linea, (margen, height // 2 - 60, 40, 120), width=2)
-        # Área derecha (Visitante)
-        pygame.draw.rect(screen, color_linea, (width - margen - 100, height // 2 - 120, 100, 240), width=2)
-        pygame.draw.rect(screen, color_linea, (width - margen - 40, height // 2 - 60, 40, 120), width=2)
-        
-    except Exception as e_draw:
-        logger.error(f"Error al dibujar la cancha de fútbol: {e_draw}. Reintentando con color de fondo plano.")
-        try:
-            screen.fill((39, 174, 96))
-        except Exception as e_fatal:
-            logger.critical(f"Fallo crítico insalvable en draw_happy_pitch: {e_fatal}")
 
 def draw_glass_panel(screen: pygame.Surface, rect: pygame.Rect, bg_color: tuple[int, int, int], border_color: tuple[int, int, int], alpha: int = 220) -> None:
-    """
-    Dibuja un panel moderno de cristal (glassmorphism) semi-transparente.
-    Si falla, utiliza draw_panel estándar como fallback robusto.
-    """
-    try:
-        rect_obj = pygame.Rect(rect)
-        panel_surf = pygame.Surface((rect_obj.width, rect_obj.height), pygame.SRCALPHA)
-        panel_surf.fill((*bg_color, alpha))
-        screen.blit(panel_surf, rect_obj.topleft)
-        pygame.draw.rect(screen, border_color, rect_obj, width=2, border_radius=8)
-    except Exception as e_glass:
-        logger.warning(f"Error al dibujar panel de cristal en rect {rect}: {e_glass}. Usando panel común.")
-        try:
-            draw_panel(screen, rect)
-        except Exception as e_panel:
-            logger.error(f"Error en fallback draw_panel de panel de cristal: {e_panel}. Dibujando rectángulo plano.")
-            try:
-                pygame.draw.rect(screen, bg_color, rect)
-                pygame.draw.rect(screen, border_color, rect, width=2)
-            except Exception as e_emerg:
-                logger.critical(f"No se pudo completar el renderizado del panel: {e_emerg}")
+    """Viñeta del partido (los colores y `alpha` se conservan por las llamadas viejas)."""
+    manga.vineta(screen, rect)
+
 
 def draw_tactical_board(screen: pygame.Surface, rect: pygame.Rect) -> None:
-    """
-    Dibuja un panel interactivo que imita una pizarra táctica escolar/de entrenador.
-    Fondo verde pizarra, marco de madera y anotaciones de tiza decorativas.
-    """
-    try:
-        rect_obj = pygame.Rect(rect)
-        wood_color = (110, 55, 20)
-        pygame.draw.rect(screen, wood_color, rect_obj, border_radius=12)
-        
-        board_rect = rect_obj.inflate(-20, -20)
-        chalk_color = (33, 90, 50)
-        pygame.draw.rect(screen, chalkboard_color if 'chalkboard_color' in locals() else chalk_color, board_rect, border_radius=8)
-        
-        white_chalk = (210, 230, 215)
-        
-        mid_y = board_rect.centery
-        pygame.draw.line(screen, white_chalk, (board_rect.left, mid_y), (board_rect.right, mid_y), width=1)
-        pygame.draw.circle(screen, white_chalk, board_rect.center, 50, width=1)
-        
-        arrow_start = (board_rect.left + 60, board_rect.bottom - 40)
-        arrow_end = (board_rect.left + 90, board_rect.top + 60)
-        pygame.draw.line(screen, white_chalk, arrow_start, arrow_end, width=2)
-        pygame.draw.polygon(screen, white_chalk, [arrow_end, (arrow_end[0]-5, arrow_end[1]+8), (arrow_end[0]+5, arrow_end[1]+8)])
-        
-        pygame.draw.circle(screen, (230, 90, 90), (board_rect.right - 80, board_rect.top + 80), 8, width=2)
-        px, py = board_rect.right - 110, board_rect.bottom - 80
-        pygame.draw.line(screen, (100, 180, 240), (px - 6, py - 6), (px + 6, py + 6), width=2)
-        pygame.draw.line(screen, (100, 180, 240), (px + 6, py - 6), (px - 6, py + 6), width=2)
-        
-    except Exception as e_board:
-        logger.error(f"Error al dibujar pizarra táctica en rect {rect}: {e_board}. Reintentando con panel básico.")
-        try:
-            draw_panel(screen, rect)
-        except Exception as e_fallback:
-            logger.critical(f"Fallo total al intentar dibujar panel de pizarra: {e_fallback}")
+    """Pizarra del descanso: viñeta gris con una jugada dibujada."""
+    r = manga.vineta(screen, rect, manga.TONO)
+    pygame.draw.line(screen, manga.PAPEL, (r.x + 4, r.centery), (r.right - 5, r.centery), width=2)
+    pygame.draw.circle(screen, manga.PAPEL, r.center, 50, width=2)
+
 
 def draw_tactical_option_button(screen: pygame.Surface, rect: pygame.Rect, text: str, hover: bool, border_color: tuple[int, int, int]) -> pygame.Rect:
     """
@@ -242,13 +151,13 @@ def draw_tactical_option_button(screen: pygame.Surface, rect: pygame.Rect, text:
     """
     try:
         button_rect = pygame.Rect(rect)
-        bg_color = (25, 75, 40) if hover else (18, 55, 30)
-        text_color = (255, 255, 255)
+        bg_color = manga.TINTA if hover else manga.PAPEL
+        text_color = manga.PAPEL if hover else manga.TINTA
         
-        pygame.draw.rect(screen, bg_color, button_rect, border_radius=6)
+        pygame.draw.rect(screen, bg_color, button_rect)
         
         border_width = 3 if hover else 1
-        pygame.draw.rect(screen, border_color, button_rect, width=border_width, border_radius=6)
+        pygame.draw.rect(screen, border_color, button_rect, width=border_width)
         
         font = get_font('md')
         text_surf = font.render(text, True, text_color)
@@ -659,8 +568,8 @@ def _render_rival_en_vivo(screen, estado: dict, rival: Any, lado: str, mouse_pos
     velo.fill((0, 0, 0, 170))
     screen.blit(velo, (0, 0))
     panel = R_RIVAL_PANEL
-    pygame.draw.rect(screen, (12, 18, 36), panel, border_radius=10)
-    pygame.draw.rect(screen, COLORS['rojo'], panel, width=3, border_radius=10)
+    pygame.draw.rect(screen, COLORS['caja'], panel)
+    pygame.draw.rect(screen, COLORS['rojo'], panel, width=3)
     cancha = list(ctx.en_cancha.get(lado, [])) if ctx is not None else []
     filas = {p: [j for j in cancha if getattr(j, 'posicion', 'MED') == p] for p in ('DEL', 'MED', 'DEF', 'POR')}
     otros = [j for j in cancha if getattr(j, 'posicion', 'MED') not in filas]
@@ -672,18 +581,18 @@ def _render_rival_en_vivo(screen, estado: dict, rival: Any, lado: str, mouse_pos
     sub = f"Formación {formacion} · Estilo {NOMBRE_ESTILO.get(estilo, estilo)} · Cambios {ctx.cambios.get(lado, 0) if ctx else 0}/5"
     draw_text(screen, sub, (panel.centerx - get_font('sm').size(sub)[0] // 2, panel.y + 52), size='sm', color='azul')
     campo = pygame.Rect(panel.x + 30, panel.y + 80, panel.width - 60, 440)
-    pygame.draw.rect(screen, (30, 110, 60), campo, border_radius=8)
-    pygame.draw.rect(screen, (220, 220, 220), campo, width=2, border_radius=8)
+    pygame.draw.rect(screen, COLORS['sel'], campo)
+    pygame.draw.rect(screen, COLORS['azul'], campo, width=2)
     for fila, (p, js) in enumerate(filas.items()):
         cy = campo.y + 55 + fila * 110
         for n, j in enumerate(js):
             cx = campo.x + int(campo.width * (n + 1) / (len(js) + 1))
             k = clave(j)
             nota = nota_en_vivo(ctx, k) if ctx else 6.0
-            color = COLORS['verde'] if nota >= 7.5 else ((235, 235, 235) if nota >= 6 else COLORS['rojo'])
+            color = COLORS['verde'] if nota >= 7.5 else (COLORS['blanco'] if nota >= 6 else COLORS['rojo'])
             pygame.draw.circle(screen, color, (cx, cy), 24)
-            pygame.draw.circle(screen, (10, 14, 26), (cx, cy), 24, width=2)
-            s = get_font('sm').render(f"{nota:.1f}", True, (10, 14, 26))
+            pygame.draw.circle(screen, COLORS['caja'], (cx, cy), 24, width=2)
+            s = get_font('sm').render(f"{nota:.1f}", True, COLORS['caja'])
             screen.blit(s, s.get_rect(center=(cx, cy)))
             extra = ""
             if ctx is not None and ctx.goles.get(k):
@@ -691,7 +600,7 @@ def _render_rival_en_vivo(screen, estado: dict, rival: Any, lado: str, mouse_pos
             nombre = f"{getattr(j, 'posicion', '')} {getattr(j, 'apellido', '')[:11]}{extra}"
             draw_text(screen, nombre, (cx - get_font('sm').size(nombre)[0] // 2, cy + 27), size='sm', color='blanco')
             if ctx is not None and ctx.amarillas.get(k):
-                pygame.draw.rect(screen, (255, 215, 0), pygame.Rect(cx + 18, cy - 26, 9, 13))
+                manga.vineta(screen, (cx + 18, cy - 26, 10, 14), borde=2)
     if ctx is not None:
         salieron = [ctx.jugadores[k] for k in ctx.salida if ctx.lado_jugador.get(k) == lado and k in ctx.jugadores]
         if salieron:
@@ -834,7 +743,7 @@ def _siguiente_aviso(estado: dict) -> bool:
 def _dibujar_aviso(screen: pygame.Surface, estado: dict) -> None:
     try:
         av = estado.get('sim_aviso') or {}
-        draw_glass_panel(screen, R_AVISO, bg_color=(15, 20, 35), border_color=(255, 215, 0), alpha=235)
+        draw_glass_panel(screen, R_AVISO, bg_color=COLORS['caja'], border_color=COLORS['dorado'], alpha=235)
         from alpha_football.ui.postpartido import dibujar_icono
         dibujar_icono(screen, av.get('tipo', ''), (R_AVISO.x + 44, R_AVISO.centery))
         titulo = {'gol': "¡GOL!", 'amarilla': "TARJETA AMARILLA", 'roja': "¡EXPULSADO!",
@@ -879,7 +788,7 @@ def _selector_cambio(screen: pygame.Surface, estado: dict, user_eq: Any, local: 
             elegido = cands[i]
     estado['sim_cambio_sel'] = sel
     navegacion.modal()
-    draw_glass_panel(screen, R_SELECTOR, bg_color=(15, 20, 35), border_color=(255, 68, 68), alpha=240)
+    draw_glass_panel(screen, R_SELECTOR, bg_color=COLORS['caja'], border_color=COLORS['rojo'], alpha=240)
     draw_text(screen, f"LESIÓN: {lesionado.nombre_completo}"[:44], (R_SELECTOR.x + 20, R_SELECTOR.y + 16),
               size='lg', color='rojo')
     draw_text(screen, "Elige quién entra (↑ ↓ + Enter o clic)", (R_SELECTOR.x + 20, R_SELECTOR.y + 60),
@@ -888,7 +797,7 @@ def _selector_cambio(screen: pygame.Surface, estado: dict, user_eq: Any, local: 
         j = cands[i]
         navegacion.registrar(r, principal=i == sel)
         foco = i == sel or r.collidepoint(mouse_pos)
-        pygame.draw.rect(screen, (40, 60, 90) if foco else (20, 26, 46), r, border_radius=6)
+        pygame.draw.rect(screen, COLORS['pista'] if foco else COLORS['caja'], r)
         draw_text(screen, f"{j.posicion}  {j.nombre_completo}"[:40], (r.x + 10, r.y + 4), size='sm',
                   color='verde' if foco else 'blanco', shadow=False)
         draw_text(screen, f"OVR {j.overall}", (r.right - 90, r.y + 4), size='sm', color='dorado', shadow=False)
@@ -959,14 +868,14 @@ def _menu_penales(screen: pygame.Surface, estado: dict, user_eq: Any,
     """
     try:
         ov = pygame.Surface((SCREEN_W, SCREEN_H), pygame.SRCALPHA)
-        ov.fill((20, 8, 8, 210))
+        ov.fill((0, 0, 0, 170))
         screen.blit(ov, (0, 0))
     except Exception:
         pass
 
     navegacion.modal()
     panel = R_PENALES
-    draw_glass_panel(screen, panel, bg_color=(28, 14, 14), border_color=(255, 215, 0), alpha=235)
+    draw_glass_panel(screen, panel, bg_color=COLORS['caja'], border_color=COLORS['dorado'], alpha=235)
     # v3.8.0: en una vuelta puede haber penales sin empate en el partido (global empatado)
     _empate = estado.get('sim_goles_l') == estado.get('sim_goles_v')
     draw_text(screen, f"{'EMPATE' if _empate else 'GLOBAL EMPATADO'} — ELIGE TUS 5 COBRADORES",
@@ -990,10 +899,10 @@ def _menu_penales(screen: pygame.Surface, estado: dict, user_eq: Any,
         j = jugadores[idx]
         r = pygame.Rect(panel.x + 30, y, 580, 32)
         elegido = idx in sel
-        bg = (30, 65, 45) if elegido else (24, 26, 40)
+        bg = COLORS['sel'] if elegido else COLORS['caja']
         try:
-            pygame.draw.rect(screen, bg, r, border_radius=5)
-            pygame.draw.rect(screen, (0, 255, 136) if elegido else (60, 70, 95), r, width=1, border_radius=5)
+            pygame.draw.rect(screen, bg, r)
+            pygame.draw.rect(screen, COLORS['verde'] if elegido else COLORS['pista'], r, width=1)
         except Exception:
             pass
         orden_txt = f"{sel.index(idx) + 1}. " if elegido else "   "
@@ -1024,7 +933,7 @@ def _menu_penales(screen: pygame.Surface, estado: dict, user_eq: Any,
             click_pos = btn_def.center
     estado['sim_penales_cursor'] = cursor
     if fila_rects and not navegacion.activa(estado):
-        pygame.draw.rect(screen, (255, 215, 0), fila_rects[cursor][0], width=2, border_radius=5)
+        pygame.draw.rect(screen, COLORS['dorado'], fila_rects[cursor][0], width=2)
 
     if click_pos:
         for r, idx in fila_rects:
@@ -1371,10 +1280,10 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                                         'vx': random.uniform(-3.0, 3.0),
                                         'vy': random.uniform(4.0, 9.0),
                                         'color': random.choice([
-                                            (255, 215, 0),   # Dorado
-                                            (0, 255, 136),   # Verde
-                                            (0, 191, 255),   # Azul
-                                            (255, 68, 68),    # Rojo
+                                            COLORS['dorado'],   # Dorado
+                                            COLORS['verde'],   # Verde
+                                            COLORS['azul'],   # Azul
+                                            COLORS['rojo'],    # Rojo
                                             (255, 255, 255), # Blanco
                                             (255, 105, 180)  # Rosa alegre
                                         ]),
@@ -1446,7 +1355,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         
         # A. Scoreboard Grande con Glassmorphism y borde neón dorado
         board_rect = R_MARCADOR
-        draw_glass_panel(screen, board_rect, bg_color=(10, 25, 20), border_color=(255, 215, 0), alpha=210)
+        draw_glass_panel(screen, board_rect, bg_color=COLORS['caja'], border_color=COLORS['dorado'], alpha=210)
         
         # Nombre corto (v0.7) para evitar solapamiento con el marcador.
         local_nombre_trunc = (getattr(local, 'corto', None) or local.nombre)[:20].upper()
@@ -1511,17 +1420,17 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         # Barra de progreso del partido interactiva con pelotita corriendo
         try:
             progress_x_start = 80
-            progress_x_end = 1200
+            progress_x_end = R_RIVAL.x - 24      # sin pisar los botones
             progress_width = progress_x_end - progress_x_start
             progress_y = 110
             
             # Fondo de la barra
-            pygame.draw.line(screen, (40, 70, 50), (progress_x_start, progress_y), (progress_x_end, progress_y), width=6)
+            pygame.draw.line(screen, COLORS['sel'], (progress_x_start, progress_y), (progress_x_end, progress_y), width=6)
             
             # Progreso verde neón
             progreso_actual = min(1.0, max(0.0, minuto / float(estado.get('sim_fin', 90))))
             current_ball_x = int(progress_x_start + progreso_actual * progress_width)
-            pygame.draw.line(screen, (0, 255, 136), (progress_x_start, progress_y), (current_ball_x, progress_y), width=6)
+            pygame.draw.line(screen, COLORS['verde'], (progress_x_start, progress_y), (current_ball_x, progress_y), width=6)
             
             # Pequeña pelotita corriendo sobre la barra
             pygame.draw.circle(screen, (255, 255, 255), (current_ball_x, progress_y), 8)
@@ -1531,7 +1440,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             
         # B. Panel de Comentarios Scrolling con Glassmorphism y borde azul
         comm_rect = R_TRANSMISION
-        draw_glass_panel(screen, comm_rect, bg_color=(12, 18, 36), border_color=(0, 191, 255), alpha=210)
+        draw_glass_panel(screen, comm_rect, bg_color=COLORS['caja'], border_color=COLORS['azul'], alpha=210)
         draw_text(screen, "TRANSMISIÓN MINUTO A MINUTO", (60, 205), size='sm', color='dorado')
         
         # Mostrar los últimos 9 comentarios con barra lateral estilizada y fondo translúcido
@@ -1542,17 +1451,17 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 # Elegir color y fondo según el tipo de evento de partido
                 tipo_fila = estado.get('sim_filas', {}).get(c_text)
                 if tipo_fila == 'gol':
-                    bar_color = (0, 255, 136)   # Verde neón para goles
-                    bg_row_color = (15, 45, 30) # Fondo verde translúcido
+                    bar_color = COLORS['verde']   # Verde neón para goles
+                    bg_row_color = COLORS['sel'] # Fondo verde translúcido
                 elif tipo_fila in ('incidente', 'consecuencia'):
-                    bar_color = (255, 215, 0)
-                    bg_row_color = (40, 34, 12)
+                    bar_color = COLORS['dorado']
+                    bg_row_color = COLORS['sel']
                 elif tipo_fila in ('caotico', 'poseidos'):
-                    bar_color = (255, 68, 68)   # Rojo brillante para caos
-                    bg_row_color = (45, 15, 20) # Fondo rojo translúcido
+                    bar_color = COLORS['rojo']   # Rojo brillante para caos
+                    bg_row_color = COLORS['sel'] # Fondo rojo translúcido
                 else:
-                    bar_color = (0, 191, 255)   # Azul celeste para juego
-                    bg_row_color = (20, 26, 46) # Fondo azul oscuro translúcido
+                    bar_color = COLORS['azul']   # Azul celeste para juego
+                    bg_row_color = COLORS['caja'] # Fondo azul oscuro translúcido
                 
                 # Dibujar fondo rectangular para la fila del comentario
                 row_rect = pygame.Rect(60, cy - 2, 1160, 26)
@@ -1647,7 +1556,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 for m, r in zip(MENTALIDADES, _rects_tira_mentalidad()):
                     draw_button(screen, r, NOMBRE_MENTALIDAD[m], r.collidepoint(pygame.mouse.get_pos()) or m == actual)
                     if m == actual:
-                        pygame.draw.rect(screen, (255, 215, 0), r, width=3, border_radius=8)
+                        pygame.draw.rect(screen, COLORS['dorado'], r, width=3)
                     if click_pos and r.collidepoint(click_pos):
                         click_pos = None
                         if m != actual:
@@ -1671,7 +1580,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             if estado['sim_flash_goles'] % 2 == 0:
                 try:
                     flash_overlay = pygame.Surface((SCREEN_W, SCREEN_H), pygame.SRCALPHA)
-                    flash_overlay.fill((255, 255, 200, 80)) # Toque amarillo alegre
+                    flash_overlay.fill((255, 255, 255, 90))
                     screen.blit(flash_overlay, (0, 0))
                 except Exception:
                     pass
@@ -1690,8 +1599,8 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 
             # Banner gigante de GOOOL con diseño de franja de estadio
             gol_banner = pygame.Rect(0, SCREEN_H // 2 - 90, SCREEN_W, 180)
-            pygame.draw.rect(screen, (0, 255, 136), gol_banner)
-            pygame.draw.rect(screen, (255, 215, 0), gol_banner, width=6)
+            pygame.draw.rect(screen, manga.TINTA, gol_banner)
+            pygame.draw.rect(screen, manga.ROJO, gol_banner, width=6)
             
             # Dibujar balón de fútbol rebotando animado
             try:

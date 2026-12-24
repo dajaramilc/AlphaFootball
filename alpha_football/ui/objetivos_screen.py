@@ -75,9 +75,9 @@ def color_barra_tope(frac: float) -> str:
 
 
 def barra(screen, rect: pygame.Rect, frac: float, color: str) -> None:
-    pygame.draw.rect(screen, (30, 40, 60), rect, border_radius=6)
+    pygame.draw.rect(screen, COLORS['pista'], rect)
     lleno = rect.copy(); lleno.width = int(rect.width * max(0.0, min(1.0, frac)))
-    pygame.draw.rect(screen, COLORS[color], lleno, border_radius=6)
+    pygame.draw.rect(screen, COLORS[color], lleno)
 
 
 def _velo(screen) -> None:
@@ -213,7 +213,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         if reglas:      # v4.6.0: reglas del objetivo (antes ocupaban el panel)
             _velo(screen)
             draw_panel(screen, R_REGLAS)
-            pygame.draw.rect(screen, COLORS['dorado'], R_REGLAS, width=2, border_radius=8)
+            pygame.draw.rect(screen, COLORS['dorado'], R_REGLAS, width=2)
             ref = int(obj.get('presupuesto_ref', 0) or 0)
             filas = [("REGLAS DEL OBJETIVO", 'dorado'),
                      (f"Si lo superas: +{int(D.PREMIO['superado'] * 100)}% del presupuesto inicial "

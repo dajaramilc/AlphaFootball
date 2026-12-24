@@ -100,12 +100,12 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         ):
             act = (estado['stats_scope'] == clave)
             try:
-                pygame.draw.rect(screen, (0, 191, 255) if act else (20, 26, 46), r, border_radius=6)
-                pygame.draw.rect(screen, (255, 215, 0) if (act or is_focus) else (0, 191, 255),
-                                 r, width=3 if is_focus else 1, border_radius=6)
+                pygame.draw.rect(screen, COLORS['dorado'] if act else COLORS['caja'], r)
+                pygame.draw.rect(screen, COLORS['dorado'] if (act or is_focus) else COLORS['azul'],
+                                 r, width=3 if is_focus else 1)
             except Exception:
                 pass
-            s = get_font('sm').render(txt, True, (10, 14, 26) if act else (255, 255, 255))
+            s = get_font('sm').render(txt, True, COLORS['caja'] if act else COLORS['blanco'])
             screen.blit(s, s.get_rect(center=r.center))
             if click_pos and r.collidepoint(click_pos):
                 estado['stats_scope'] = clave
@@ -119,12 +119,12 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             activo = (estado['stats_tab'] == clave)
             is_kbd = (_stats_kbd == idx_t)
             try:
-                pygame.draw.rect(screen, (0, 191, 255) if activo else (20, 26, 46), r, border_radius=6)
-                pygame.draw.rect(screen, (255, 215, 0) if (activo or is_kbd) else (0, 191, 255),
-                                 r, width=3 if is_kbd else 1, border_radius=6)
+                pygame.draw.rect(screen, COLORS['dorado'] if activo else COLORS['caja'], r)
+                pygame.draw.rect(screen, COLORS['dorado'] if (activo or is_kbd) else COLORS['azul'],
+                                 r, width=3 if is_kbd else 1)
             except Exception:
                 pass
-            s = get_font('sm').render(etiqueta, True, (10, 14, 26) if activo else (255, 255, 255))
+            s = get_font('sm').render(etiqueta, True, COLORS['caja'] if activo else COLORS['blanco'])
             screen.blit(s, s.get_rect(center=r.center))
             tx += 260
 
@@ -156,7 +156,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         draw_text(screen, "Pos", (panel.x + 760, panel.y + 15), size='sm', color='dorado')
         draw_text(screen, "PJ", (panel.x + 860, panel.y + 15), size='sm', color='dorado')
         draw_text(screen, header_metric, (panel.x + 1050, panel.y + 15), size='sm', color='dorado')
-        pygame.draw.line(screen, (0, 191, 255), (panel.x + 20, panel.y + 40), (panel.right - 20, panel.y + 40), 1)
+        pygame.draw.line(screen, COLORS['azul'], (panel.x + 20, panel.y + 40), (panel.right - 20, panel.y + 40), 1)
 
         y = panel.y + 52
         if not jugadores:
@@ -179,7 +179,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         _kbd_volver = (_stats_kbd == -3)
         draw_button(screen, btn_volver, "VOLVER", btn_volver.collidepoint(mouse_pos) or _kbd_volver)
         if _kbd_volver and not btn_volver.collidepoint(mouse_pos):
-            pygame.draw.rect(screen, COLORS.get('dorado', (255, 215, 0)), btn_volver, width=3, border_radius=8)
+            pygame.draw.rect(screen, COLORS.get('dorado', (255, 215, 0)), btn_volver, width=3)
             draw_text(screen, "▶", (btn_volver.x - 22, btn_volver.y + 14), size='lg', color='dorado')
 
         # v2.3.3: navegacion por teclado. Focos:

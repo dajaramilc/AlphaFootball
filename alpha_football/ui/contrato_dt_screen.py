@@ -148,7 +148,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             activo = i == sel or r.collidepoint(mouse_pos)
             draw_panel(screen, r)
             if activo:
-                pygame.draw.rect(screen, COLORS['dorado'], r, width=3, border_radius=8)
+                pygame.draw.rect(screen, COLORS['dorado'], r, width=3)
             x, y = r.x + 24, r.y + 24
             draw_text(screen, f"{of['anios']} AÑO{'S' if of['anios'] > 1 else ''}", (x, y), size='xl', color='dorado')
             draw_text(screen, f"Sueldo anual {_m(of['sueldo'])}", (x, y + 90), size='md', color='verde')

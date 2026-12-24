@@ -59,16 +59,16 @@ def dibujar(screen: pygame.Surface, estado: dict, ahora: Optional[int] = None) -
         desde, hasta, horas = int(anim['desde']), int(anim['hasta']), st['horas']
         dorado, rojo = COLORS.get('dorado', (255, 215, 0)), COLORS.get('rojo', (255, 68, 68))
         velo = pygame.Surface((R_PANEL.width, R_PANEL.height), pygame.SRCALPHA)
-        velo.fill((10, 14, 26, 235))
+        velo.fill((255, 255, 255, 255))
         screen.blit(velo, R_PANEL.topleft)
-        pygame.draw.rect(screen, dorado, R_PANEL, width=3, border_radius=10)
+        pygame.draw.rect(screen, dorado, R_PANEL, width=3)
         draw_text(screen, f"ÚLTIMO DÍA · {anim.get('motivo', 'Horas')}", (R_PANEL.x + 20, R_PANEL.y + 12),
                   size='md', color='dorado')
         draw_text(screen, f"-{max(0, desde - hasta)} h", (R_PANEL.right - 90, R_PANEL.y + 12), size='md', color='rojo')
         corriendo = horas > hasta
         draw_text(screen, f"{horas} h", (R_PANEL.x + 20, R_PANEL.y + 46), size='xl',
                   color='rojo' if st['pulso'] else ('blanco' if corriendo else 'dorado'))
-        # las 20 horas del día: doradas las que quedan, rojas las que están corriendo, apagadas las ya gastadas
+        # las 20 horas del día: de tinta las que quedan, rojas las que están corriendo, apagadas las ya gastadas
         ancho, sep = 20, 6
         x0 = R_PANEL.x + (R_PANEL.width - (HORAS_DIA * ancho + (HORAS_DIA - 1) * sep)) // 2
         for i in range(HORAS_DIA):
@@ -76,10 +76,10 @@ def dibujar(screen: pygame.Surface, estado: dict, ahora: Optional[int] = None) -
             if i < horas:
                 color = dorado
             elif i < desde:
-                color = rojo if i >= hasta else (70, 78, 100)
+                color = rojo if i >= hasta else (196, 196, 196)
             else:
-                color = (40, 46, 66)
-            pygame.draw.rect(screen, color, r, border_radius=4)
+                color = (229, 229, 229)
+            pygame.draw.rect(screen, color, r)
     except Exception as e:
         logger.error(f"No se pudo dibujar la animación de las horas: {e}")
         estado.pop('anim_horas', None)

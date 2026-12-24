@@ -139,9 +139,9 @@ def _render_copas(screen, estado: dict, mouse_pos, click_pos, teclas: list) -> N
             sel = tipo
         activo = tipo == sel
         hover = r.collidepoint(mouse_pos)
-        pygame.draw.rect(screen, (30, 45, 75) if (activo or hover) else (15, 22, 40), r, border_radius=6)
+        pygame.draw.rect(screen, COLORS['sel'] if (activo or hover) else COLORS['caja'], r)
         pygame.draw.rect(screen, COLORS['dorado'] if activo else COLORS['azul'], r,
-                         width=3 if activo else 1, border_radius=6)
+                         width=3 if activo else 1)
         if tipo == 'intercontinental':
             tuya = bool(user) and user in (reg_int.get('local'), reg_int.get('visitante')) and not reg_int.get('jugado')
         else:
@@ -275,9 +275,9 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         draw_gradient_bg(screen)
         draw_text(screen, "OTRAS LIGAS", (32, 20), size='xl', color='dorado')
         r_copas = rect_tab_copas()
-        pygame.draw.rect(screen, COLORS['azul'] if modo_copas else ((30, 45, 75) if r_copas.collidepoint(mouse_pos)
-                                                                     else (15, 22, 40)), r_copas, border_radius=8)
-        pygame.draw.rect(screen, COLORS['dorado'] if modo_copas else COLORS['azul'], r_copas, width=2, border_radius=8)
+        pygame.draw.rect(screen, COLORS['dorado'] if modo_copas else (COLORS['sel'] if r_copas.collidepoint(mouse_pos)
+                                                                     else COLORS['caja']), r_copas)
+        pygame.draw.rect(screen, COLORS['dorado'] if modo_copas else COLORS['azul'], r_copas, width=2)
         _s = get_font('sm').render("VER LIGAS" if modo_copas else "COPAS", True,
                                    COLORS['bg'] if modo_copas else COLORS['blanco'])
         screen.blit(_s, _s.get_rect(center=r_copas.center))
@@ -300,9 +300,9 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             r = rect_division(k)
             activo = div == div_sel
             hover = r.collidepoint(mouse_pos)
-            pygame.draw.rect(screen, (30, 45, 75) if (activo or hover) else (15, 22, 40), r, border_radius=6)
+            pygame.draw.rect(screen, COLORS['sel'] if (activo or hover) else COLORS['caja'], r)
             pygame.draw.rect(screen, COLORS['dorado'] if activo else COLORS['azul'], r,
-                             width=3 if activo else 1, border_radius=6)
+                             width=3 if activo else 1)
             draw_text(screen, f"{div}ª DIVISIÓN", (r.x + 22, r.y + 9), size='sm',
                       color='dorado' if activo else ('verde' if hover else 'blanco'))
             if click_pos and r.collidepoint(click_pos) and not activo:
@@ -315,9 +315,9 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             r = rect_pais(i)
             activo = tipo == tipo_sel
             hover = r.collidepoint(mouse_pos)
-            pygame.draw.rect(screen, (30, 45, 75) if (activo or hover) else (15, 22, 40), r, border_radius=6)
+            pygame.draw.rect(screen, COLORS['sel'] if (activo or hover) else COLORS['caja'], r)
             pygame.draw.rect(screen, COLORS['dorado'] if activo else COLORS['azul'], r,
-                             width=3 if activo else 1, border_radius=6)
+                             width=3 if activo else 1)
             marca = "  (tu país)" if tipo == tipo_user else ""
             draw_text(screen, f"{nombres_pais.get(tipo, tipo)}{marca}", (r.x + 12, r.y + 10), size='sm',
                       color='dorado' if activo else ('verde' if hover else 'blanco'))
@@ -354,7 +354,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             else:
                 col = 'verde' if idx <= _cupo_copa(liga) else ('rojo' if idx >= n - 1 else 'blanco')
             if mi_equipo is not None and eq.id == mi_equipo.id:
-                pygame.draw.rect(screen, (30, 45, 75), pygame.Rect(tx - 6, y - 3, 850, FILA - 2), border_radius=4)
+                pygame.draw.rect(screen, COLORS['sel'], pygame.Rect(tx - 6, y - 3, 850, FILA - 2))
             dg = eq.gf - eq.gc
             try:  # v3.4.0: DT de cada club (el tuyo eres tú)
                 from alpha_football.entrenadores import dt_de

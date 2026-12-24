@@ -202,7 +202,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                                  al_enfocar=lambda n=i: estado.__setitem__('slot_foco', n))
             if i == foco and not navegacion.activa(estado):  # v3.6.0: foco de teclado
                 pygame.draw.rect(screen, COLORS.get('dorado', (255, 215, 0)), slot_rect.inflate(8, 8),
-                                 width=2, border_radius=8)
+                                 width=2)
 
             # Mostrar los detalles de la partida del slot en la columna derecha
             if hdr:

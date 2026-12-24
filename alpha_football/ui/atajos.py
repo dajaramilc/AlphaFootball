@@ -108,20 +108,17 @@ def texto_mando(nombre_pantalla: str, estado: dict) -> str:
 
 
 def dibujar(screen, nombre_pantalla: str, estado: dict) -> None:
-    """v3.6.0: franja semitransparente al pie con los atajos de la pantalla, texto centrado."""
+    """v3.6.0: franja de tinta al pie con los atajos de la pantalla, texto centrado."""
     try:
         if nombre_pantalla in SIN_BARRA:
             return
-        franja = pygame.Surface(R_BARRA.size, pygame.SRCALPHA)
-        franja.fill((6, 10, 20, 200))
-        screen.blit(franja, R_BARRA.topleft)
-        pygame.draw.line(screen, (40, 60, 90), R_BARRA.topleft, (R_BARRA.right, R_BARRA.y), 1)
+        pygame.draw.rect(screen, (0, 0, 0), R_BARRA)
         fuente = get_font('sm')
         partes = texto(nombre_pantalla, estado).split(" · ")
         # si no cabe, se quitan atajos intermedios (se conservan los dos últimos: H Ayuda / ESC)
         while len(partes) > 2 and fuente.size(" · ".join(partes))[0] > R_BARRA.width - 16:
             partes.pop(-3)
-        s = fuente.render(" · ".join(partes), True, COLORS.get('azul', (0, 191, 255)))
+        s = fuente.render(" · ".join(partes), True, (255, 255, 255))
         screen.blit(s, s.get_rect(center=R_BARRA.center))
     except Exception as e:
         logger.error(f"No se pudo dibujar la barra de atajos: {e}")

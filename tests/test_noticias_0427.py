@@ -159,7 +159,7 @@ def test_cuerpo_de_once_jugadores_cabe_en_el_detalle():
         bloques.append(titulo + "\n" + "\n\n".join(f"{N.negrita('Nombre Apellido ' + str(i))} · Club de Prueba · 7.{i}"
                                                    for i in range(n)))
     cuerpo = "\n\n".join(bloques)
-    disponible = NSC.R_TEXTO.bottom - 8 - (NSC.R_TEXTO.y + 32 + 56 + 6 + 34)           # titular de 2 líneas
+    disponible = NSC.R_TEXTO.height - NSC.ALTO_FECHA
     tam, lineas, hueco = NSC._cuerpo_ajustado(cuerpo, NSC.R_TEXTO.width, disponible)
     f = get_font(tam)
     assert not any(ln.endswith("…") for ln in lineas) and len([ln for ln in lineas if ln]) == 15

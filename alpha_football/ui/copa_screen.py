@@ -10,7 +10,7 @@ Libertadores con 8 grupos de 4). Este módulo es:
      CHAMPIONS / LIBERTADORES. Las funciones de dibujo se reutilizan en el hub y en OTRAS LIGAS.
 """
 
-from alpha_football.ui import navegacion
+from alpha_football.ui import manga as M, navegacion
 import sys
 import random
 import logging
@@ -547,43 +547,25 @@ def linea_copa_user(estado: dict) -> Optional[str]:
 # v3.8.0: dibujo (reutilizado por el hub y por OTRAS LIGAS)
 # ════════════════════════════════════════════════════════════════════════════
 
-_FUENTES: dict = {}
-GRIS = (120, 130, 150)
-FONDO_FILA_USER = (30, 45, 75)
-FRANJAS = {'verde': (0, 200, 110), 'azul': (0, 150, 220), 'gris': (90, 96, 112)}
+GRIS = COLORS['azul']
+FONDO_FILA_USER = COLORS['sel']
+FRANJAS = {'verde': (0, 0, 0), 'azul': (120, 120, 120), 'gris': (196, 196, 196)}
 
 
-def _col(nombre, defecto=(255, 255, 255)):
+def _col(nombre, defecto=(0, 0, 0)):
     c = COLORS.get(nombre, defecto) if isinstance(nombre, str) else nombre
     return c if isinstance(c, (tuple, list)) else defecto
 
 
 def _fuente(px: int):
-    """Arial del tamaño pedido (cacheada); las tablas densas usan 13-16 px."""
-    f = _FUENTES.get(px)
-    if f is None:
-        try:
-            f = pygame.font.SysFont("arial", px)
-        except Exception:
-            f = pygame.font.Font(None, px + 4)
-        _FUENTES[px] = f
-    return f
-
-
-def _recortar(fuente, texto: str, ancho: int) -> str:
-    texto = str(texto)
-    if ancho <= 0 or fuente.size(texto)[0] <= ancho:
-        return texto
-    while texto and fuente.size(texto + "…")[0] > ancho:
-        texto = texto[:-1]
-    return texto + "…"
+    """Letra de texto del tamaño pedido; las tablas densas usan 13-16 px."""
+    return M.fuente(px)
 
 
 def _txt(screen, texto, pos, px: int = 16, color='blanco', ancho: int = 0, ancla: str = 'topleft') -> None:
     try:
-        f = _fuente(px)
-        s = f.render(_recortar(f, texto, ancho), True, _col(color))
-        screen.blit(s, s.get_rect(**{ancla: pos}))
+        estilo = 'negrita' if color in ('dorado', 'verde', 'rojo') else 'texto'
+        M.texto(screen, texto, pos, px, estilo, _col(color), ancla, ancho or None, px)
     except Exception as e:
         logger.debug(f"_txt: {e}")
 
@@ -644,7 +626,7 @@ def dibujar_tabla_liga(screen, rect, c: dict, user: str, compacto: bool = False)
                 y = rect.y + cab_h + i * fila_h
                 franja = FRANJAS['verde'] if pos <= 8 else (FRANJAS['azul'] if pos <= 24 else FRANJAS['gris'])
                 if _mismo(f['nombre'], user):
-                    pygame.draw.rect(screen, FONDO_FILA_USER, pygame.Rect(x0, y - 1, col_w, fila_h - 1), border_radius=3)
+                    pygame.draw.rect(screen, FONDO_FILA_USER, pygame.Rect(x0, y - 1, col_w, fila_h - 1))
                 pygame.draw.rect(screen, franja, pygame.Rect(x0, y, 4, fila_h - 3))
                 color = 'dorado' if _mismo(f['nombre'], user) else ('blanco' if pos <= 24 else GRIS)
                 dg = f['dif']
@@ -669,8 +651,8 @@ def dibujar_grupos(screen, rect, c: dict, user: str, compacto: bool = False, sol
         h = (rect.height - (nfil - 1) * 10) // nfil
         for n, gi in enumerate(indices):
             caja = pygame.Rect(rect.x + (n % ncol) * (w + 10), rect.y + (n // ncol) * (h + 10), w, h)
-            pygame.draw.rect(screen, (16, 22, 40), caja, border_radius=6)
-            pygame.draw.rect(screen, _col('azul'), caja, width=1, border_radius=6)
+            pygame.draw.rect(screen, COLORS['caja'], caja)
+            pygame.draw.rect(screen, _col('azul'), caja, width=1)
             _txt(screen, f"GRUPO {chr(65 + gi)}", (caja.x + 8, caja.y + 4), px + 1, 'azul')
             cab_y = caja.y + 6 + _alto_fila(px + 1)
             for hd, dx in (('Club', 22), ('PJ', w - 92), ('DG', w - 62), ('PTS', w - 32)):
@@ -680,7 +662,7 @@ def dibujar_grupos(screen, rect, c: dict, user: str, compacto: bool = False, sol
             for i, f in enumerate(tablas[gi]):
                 y = y_ini + i * fila_h
                 if _mismo(f['nombre'], user):
-                    pygame.draw.rect(screen, FONDO_FILA_USER, pygame.Rect(caja.x + 4, y - 1, w - 8, fila_h - 1), border_radius=3)
+                    pygame.draw.rect(screen, FONDO_FILA_USER, pygame.Rect(caja.x + 4, y - 1, w - 8, fila_h - 1))
                 pygame.draw.rect(screen, FRANJAS['verde'] if i < 2 else FRANJAS['gris'],
                                  pygame.Rect(caja.x + 6, y, 4, fila_h - 3))
                 color = 'dorado' if _mismo(f['nombre'], user) else ('blanco' if i < 2 else GRIS)
@@ -737,14 +719,14 @@ def dibujar_llaves(screen, rect, c: dict, user: str, compacto: bool = False) -> 
             for i in range(esperadas):
                 y = rect.y + titulo_h + i * paso + (paso - caja_h) // 2
                 caja = pygame.Rect(x0, y, col_w, caja_h)
-                pygame.draw.rect(screen, (16, 22, 40), caja, border_radius=6)
+                pygame.draw.rect(screen, COLORS['caja'], caja)
                 if i >= len(llaves):
-                    pygame.draw.rect(screen, GRIS, caja, width=1, border_radius=6)
+                    pygame.draw.rect(screen, GRIS, caja, width=1)
                     _txt(screen, "Por definir", caja.center, px, GRIS, ancla='center')
                     continue
                 ll = llaves[i]
                 es_user = user in (ll['a'], ll['b'])
-                pygame.draw.rect(screen, _col('dorado') if es_user else _col('azul'), caja, width=1, border_radius=6)
+                pygame.draw.rect(screen, _col('dorado') if es_user else _col('azul'), caja, width=1)
                 ga, gb, pen, jugado = global_llave(c, ll)
                 cabe_pen = caja_h >= 3 * lh
                 y1 = caja.y + 3 if (pen and cabe_pen) else caja.y + max(2, (caja_h - 2 * lh) // 2)
@@ -809,17 +791,17 @@ def dibujar_partidos(screen, rect, c: dict, user: str, fecha: int) -> None:
             y = rect.y + (i % por_col) * fila_h
             fila = pygame.Rect(x0, y, col_w, fila_h - 4)
             es_user = user in (p['local'], p['visitante'])
-            pygame.draw.rect(screen, FONDO_FILA_USER if es_user else (16, 22, 40), fila, border_radius=5)
+            pygame.draw.rect(screen, FONDO_FILA_USER if es_user else COLORS['caja'], fila)
             if es_user:
-                pygame.draw.rect(screen, _col('dorado'), fila, width=1, border_radius=5)
+                pygame.draw.rect(screen, _col('dorado'), fila, width=1)
             cy = fila.centery
             if p.get('grupo') is not None:
                 _txt(screen, chr(65 + int(p['grupo'])), (fila.x + 8, cy), px - 2, 'azul', ancla='midleft')
             if p.get('jugado'):
                 gl, gv = int(p.get('gl', 0) or 0), int(p.get('gv', 0) or 0)
                 marcador = f"{gl} - {gv}"
-                c_l = 'verde' if gl > gv else ('rojo' if gl < gv else 'blanco')
-                c_v = 'verde' if gv > gl else ('rojo' if gv < gl else 'blanco')
+                c_l = 'verde' if gl > gv else 'blanco'
+                c_v = 'verde' if gv > gl else 'blanco'
             else:
                 marcador, c_l, c_v = "vs", 'blanco', 'blanco'
             c_l = 'dorado' if _mismo(p['local'], user) else c_l
@@ -856,7 +838,7 @@ def dibujar_estadisticas(screen, rect, c: dict, user: str) -> None:
                 y = rect.y + 32 + i * lh
                 es_user = _mismo(s.get('club'), user)
                 if es_user:
-                    pygame.draw.rect(screen, FONDO_FILA_USER, pygame.Rect(x0 - 4, y - 2, col_w, lh - 3), border_radius=4)
+                    pygame.draw.rect(screen, FONDO_FILA_USER, pygame.Rect(x0 - 4, y - 2, col_w, lh - 3))
                 color = 'dorado' if es_user else 'blanco'
                 _txt(screen, f"{i + 1}. {s.get('nombre', '?')}", (x0, y), px, color, col_w - 50)
                 _txt(screen, s.get('club', ''), (x0 + 20, y + _alto_fila(px) - 2), 13, GRIS, col_w - 60)
@@ -991,24 +973,24 @@ def render(screen, estado: dict) -> Optional[str]:
             _txt(screen, sub, (40, 70), 17, 'azul', 850)
 
         # selector CHAMPIONS / LIBERTADORES
-        pygame.draw.rect(screen, (15, 22, 40), R_SELECTOR_COPA, border_radius=8)
+        pygame.draw.rect(screen, COLORS['caja'], R_SELECTOR_COPA)
         mitad = R_SELECTOR_COPA.width // 2
         for k, (t, etiqueta) in enumerate((('champions', "CHAMPIONS"), ('libertadores', "LIBERTADORES"))):
             r = pygame.Rect(R_SELECTOR_COPA.x + k * mitad, R_SELECTOR_COPA.y, mitad, R_SELECTOR_COPA.height)
             activo = t == tipo
             if activo:
-                pygame.draw.rect(screen, _col('azul'), r.inflate(-6, -6), border_radius=6)
+                pygame.draw.rect(screen, _col('azul'), r.inflate(-6, -6))
             _txt(screen, etiqueta, r.center, 17, 'bg' if activo else 'blanco', ancla='center')
-        pygame.draw.rect(screen, _col('azul'), R_SELECTOR_COPA, width=1, border_radius=8)
+        pygame.draw.rect(screen, _col('azul'), R_SELECTOR_COPA, width=1)
 
         # pestañas
         for clave in PESTANAS:
             r = rect_pestana(clave)
             activa = clave == pestana
             hover = r.collidepoint(mouse_pos)
-            pygame.draw.rect(screen, _col('azul') if activa else ((20, 26, 46) if hover else (10, 14, 26)), r,
+            pygame.draw.rect(screen, _col('dorado') if activa else COLORS['sel' if hover else 'caja'], r,
                              border_radius=6)
-            pygame.draw.rect(screen, _col('dorado') if activa else _col('azul'), r, width=1, border_radius=6)
+            pygame.draw.rect(screen, _col('dorado') if activa else _col('azul'), r, width=1)
             _txt(screen, f"{PESTANAS.index(clave) + 1} {_titulo_pestana(clave, tipo)}", r.center, 18,
                  'bg' if activa else 'blanco', ancla='center')
 
@@ -1027,8 +1009,8 @@ def render(screen, estado: dict) -> Optional[str]:
             fj = c.get('fechas_jornada') or []
             jornada = fj[fecha] if fecha < len(fj) else '?'
             for r, flecha, activo in ((R_FECHA_ANT, "<", fecha > 0), (R_FECHA_SIG, ">", fecha < n_fechas - 1)):
-                pygame.draw.rect(screen, (20, 26, 46), r, border_radius=6)
-                pygame.draw.rect(screen, _col('azul') if activo else GRIS, r, width=1, border_radius=6)
+                pygame.draw.rect(screen, COLORS['caja'], r)
+                pygame.draw.rect(screen, _col('azul') if activo else GRIS, r, width=1)
                 _txt(screen, flecha, r.center, 20, 'blanco' if activo else GRIS, ancla='center')
             _txt(screen, f"FECHA {fecha + 1}/{n_fechas} · {etiqueta_fecha(c, fecha)} · se juega tras la jornada {jornada} de liga",
                  (R_CONTENIDO.centerx, R_FECHA_ANT.centery), 18, 'dorado', 1080, ancla='center')
@@ -1040,7 +1022,7 @@ def render(screen, estado: dict) -> Optional[str]:
         # pie: volver y ayuda (v0.4.26.0: sin SIMULAR RESTO; la copa se juega en paralelo hasta el final)
         draw_button(screen, R_VOLVER, "VOLVER", R_VOLVER.collidepoint(mouse_pos))
         if pestana == 'liga_grupos':
-            pie = ("Verde 1-8: octavos · Azul 9-24: playoff · Gris 25-36: eliminados" if tipo == 'champions'
+            pie = ("Barra negra 1-8: octavos · Gris 9-24: playoff · Clara 25-36: eliminados" if tipo == 'champions'
                    else "Pasan a octavos el 1º y el 2º de cada grupo")
         elif _user_vivo(estado):
             pie = "Tu partido de copa se juega desde JUGAR en Inicio."
@@ -1051,10 +1033,10 @@ def render(screen, estado: dict) -> Optional[str]:
     except Exception as general_error:
         logger.error(f"Error general en copa_screen: {general_error}", exc_info=True)
         try:
-            screen.fill((10, 20, 30))
+            screen.fill(COLORS['caja'])
             emerg_rect = pygame.Rect(490, 330, 300, 60)
-            pygame.draw.rect(screen, (255, 0, 0), emerg_rect, border_radius=5)
-            txt = pygame.font.Font(None, 24).render("ERROR EN COPA. CLIC PARA VOLVER", True, (255, 255, 255))
+            pygame.draw.rect(screen, COLORS['rojo'], emerg_rect)
+            txt = pygame.font.Font(None, 24).render("ERROR EN COPA. CLIC PARA VOLVER", True, (0, 0, 0))
             screen.blit(txt, txt.get_rect(center=emerg_rect.center))
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:

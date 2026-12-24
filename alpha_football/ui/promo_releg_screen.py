@@ -165,7 +165,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         draw_button(screen, btn_cont, "CONTINUAR  (Enter)", cont_hover)
         # Borde dorado cuando el boton tiene foco de teclado
         if cont_hover:
-            pygame.draw.rect(screen, COLORS.get('dorado', (255, 215, 0)), btn_cont, width=3, border_radius=8)
+            pygame.draw.rect(screen, COLORS.get('dorado', (255, 215, 0)), btn_cont, width=3)
 
         # v2.3.3: teclado
         try:

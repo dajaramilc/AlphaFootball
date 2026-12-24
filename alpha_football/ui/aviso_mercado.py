@@ -13,20 +13,13 @@ import pygame
 
 logger = logging.getLogger(__name__)
 
-try:
-    from alpha_football.ui.theme import COLORS, get_font, draw_panel, draw_button
-except Exception as e_imp:  # pragma: no cover - fallback como el resto de las pantallas
-    logger.warning(f"aviso_mercado sin theme ({e_imp})")
-    COLORS = {'verde': (0, 255, 136), 'rojo': (255, 68, 68), 'dorado': (255, 215, 0), 'blanco': (255, 255, 255)}
-    def get_font(size): return pygame.font.Font(None, 24)
-    def draw_panel(screen, rect): pygame.draw.rect(screen, (20, 26, 46), rect, border_radius=8)
-    def draw_button(screen, rect, text, hover): pygame.draw.rect(screen, (20, 26, 46), rect, border_radius=6); return rect
+from alpha_football.ui import manga as M, navegacion  # noqa: E402
 
 SCREEN_W, SCREEN_H = 1280, 720
 R_CARTEL = pygame.Rect(SCREEN_W // 2 - 280, 220, 560, 260)
 R_IR = pygame.Rect(R_CARTEL.x + 40, R_CARTEL.bottom - 76, 230, 52)
 R_CONTINUAR = pygame.Rect(R_CARTEL.right - 270, R_CARTEL.bottom - 76, 230, 52)
-FRANJA_Y, FRANJA_H, MARGEN_DER = 80, 22, 16
+FRANJA_Y, FRANJA_H, MARGEN_DER = 56, 22, 20
 
 
 def _hasta(estado: dict) -> str:
@@ -117,15 +110,10 @@ def manejar(estado: dict, key_events: list, click_pos, bloqueado: bool = False) 
 
 
 def _ancho_cabecera(estado: dict) -> int:
-    """Ancho de la cabecera del hub (texto 'sm' en (16, 82)), armada igual que league_screen."""
+    """Ancho de la línea de contexto del hub (league_screen.texto_cabecera)."""
     try:
-        liga, mi = _liga(estado), estado.get('mi_equipo')
-        from alpha_football.paises import nombre_liga
-        cab = (f"{nombre_liga(liga.tipo, getattr(liga, 'division', 1) or 1).upper()[:32]}  ·  {mi.nombre[:22]}  ·  "
-               f"{'2ª' if getattr(liga, 'division', 1) == 2 else '1ª'} Div.  ·  T{estado.get('temporada', 1)}  ·  "
-               f"{fecha_corta(estado)} · J{getattr(liga, 'jornada_actual', 1)}/{getattr(liga, 'num_jornadas', 14)}  ·  "
-               f"${getattr(mi, 'balance', 0) / 1_000_000:.1f}M")
-        return get_font('sm').size(cab)[0]
+        from alpha_football.ui.league_screen import texto_cabecera
+        return M.fuente(17).size(texto_cabecera(estado))[0]
     except Exception as e:
         logger.debug(f"No se pudo medir la cabecera del hub: {e}")
         return 965                                   # peor caso medido
@@ -160,12 +148,12 @@ def _texto_franja(estado: dict, corto: bool = False) -> Optional[tuple]:
 
 def _franja(estado: dict, ancho_cabecera: Optional[int] = None) -> tuple:
     """(texto, color, rect) a la derecha de la cabecera, en su misma línea; texto corto si no entra."""
-    libre_desde = 16 + (ancho_cabecera if ancho_cabecera is not None else _ancho_cabecera(estado)) + 12
+    libre_desde = 22 + (ancho_cabecera if ancho_cabecera is not None else _ancho_cabecera(estado)) + 12
     for corto in (False, True):
         t = _texto_franja(estado, corto)
         if not t:
             return None, None, None
-        w = get_font('sm').size(t[0])[0] + 24
+        w = M.fuente(16, 'negrita').size(t[0])[0] + 24
         r = pygame.Rect(SCREEN_W - MARGEN_DER - w, FRANJA_Y, w, FRANJA_H)
         if r.left >= libre_desde or corto:
             return t[0], t[1], r
@@ -193,39 +181,25 @@ def dibujar(screen: pygame.Surface, estado: dict, mouse_pos) -> None:
         texto, col, r = _franja(estado)
         t = (texto, col) if texto else None
         if t and r:
-            color = COLORS.get(t[1], (0, 255, 136))
-            pygame.draw.rect(screen, (10, 14, 26), r, border_radius=6)
-            pygame.draw.rect(screen, color, r, width=2, border_radius=6)
-            surf = get_font('sm').render(t[0], True, color)
-            screen.blit(surf, surf.get_rect(center=r.center))
+            pygame.draw.rect(screen, M.ROJO if t[1] == 'dorado' else M.TINTA, r)      # rojo: es el último día
+            M.texto(screen, t[0], r.center, 16, 'negrita', M.PAPEL, 'center', r.width - 12)
         act = estado.get('aviso_mercado_activo')
         if not act:
             return
-        velo = pygame.Surface((SCREEN_W, SCREEN_H), pygame.SRCALPHA)
-        velo.fill((0, 0, 0, 170))
-        screen.blit(velo, (0, 0))
-        from alpha_football.ui import navegacion
-        navegacion.modal()
-        navegacion.propio()      # el cartel mueve su propio foco (manejar)
-        draw_panel(screen, R_CARTEL)
         tipo_c = act.get('tipo')
         abre = tipo_c in ('abre', 'ultimo')
-        color = COLORS.get({'abre': 'verde', 'ultimo': 'dorado'}.get(tipo_c, 'rojo'), (0, 255, 136))
-        pygame.draw.rect(screen, color, R_CARTEL, width=3, border_radius=8)
-        s = get_font('xl').render({'abre': "MERCADO ABIERTO", 'ultimo': "ÚLTIMO DÍA DE FICHAJES"}.get(tipo_c, "MERCADO CERRADO"), True, color)
-        screen.blit(s, s.get_rect(center=(R_CARTEL.centerx, R_CARTEL.y + 50)))
-        linea = linea_cartel(estado, tipo_c)
-        s2 = get_font('md').render(linea, True, COLORS.get('blanco', (255, 255, 255)))
-        screen.blit(s2, s2.get_rect(center=(R_CARTEL.centerx, R_CARTEL.y + 104)))
+        M.ventana(screen, R_CARTEL, {'abre': "Mercado abierto", 'ultimo': "Último día de fichajes"}.get(tipo_c, "Mercado cerrado"))
+        navegacion.propio()      # el cartel mueve su propio foco (manejar)
+        M.texto(screen, linea_cartel(estado, tipo_c), (R_CARTEL.centerx, R_CARTEL.y + 92), 21, 'negrita', ancla='center',
+                ancho=R_CARTEL.width - 40)
         salen = sum(1 for j in getattr(estado.get('mi_equipo'), 'jugadores', []) or [] if getattr(j, 'pide_salir', False))
         if abre and salen:
-            s3 = get_font('sm').render(f"{salen} jugador{'es piden' if salen != 1 else ' pide'} salir.", True,
-                                       COLORS.get('dorado', (255, 215, 0)))
-            screen.blit(s3, s3.get_rect(center=(R_CARTEL.centerx, R_CARTEL.y + 138)))
+            M.texto(screen, f"{salen} jugador{'es piden' if salen != 1 else ' pide'} salir.", (R_CARTEL.centerx, R_CARTEL.y + 128),
+                    18, color=M.ROJO, ancla='center')
         foco = int(act.get('foco', 0))
         for i, (rb, txt) in enumerate(((R_IR, "IR AL MERCADO"), (R_CONTINUAR, "CONTINUAR"))):
-            draw_button(screen, rb, txt, rb.collidepoint(mouse_pos) or foco == i)
+            M.boton(screen, rb, txt, rb.collidepoint(mouse_pos), principal=i == 0)
             if foco == i:
-                pygame.draw.rect(screen, COLORS.get('dorado', (255, 215, 0)), rb, width=2, border_radius=6)
+                pygame.draw.rect(screen, M.TINTA if i else M.PAPEL, rb.inflate(-8, -8), 2)
     except Exception as e:
         logger.error(f"Error al dibujar el aviso de mercado: {e}")

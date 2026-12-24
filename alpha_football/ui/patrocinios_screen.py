@@ -177,7 +177,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             navegacion.registrar(r, principal=i == esp_i)
             draw_panel(screen, r)
             if i == esp_i:
-                pygame.draw.rect(screen, COLORS['dorado'], r, width=2, border_radius=8)
+                pygame.draw.rect(screen, COLORS['dorado'], r, width=2)
             x, y = r.x + 16, r.y + 12
             n_of = len(P.ofertas_de(estado, esp))
             draw_text(screen, P.NOMBRE_ESPACIO[esp].upper() + (f"  ·  {n_of} oferta{'s' if n_of != 1 else ''}" if n_of else ""),
@@ -214,7 +214,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             ro = _rects_oferta(k)
             navegacion.registrar(ro['fila'])
             if k == of_i:
-                pygame.draw.rect(screen, (30, 45, 75), ro['fila'], border_radius=4)
+                pygame.draw.rect(screen, COLORS['sel'], ro['fila'])
             x, y = ro['fila'].x + 10, ro['fila'].y + 4
             titulo = f"{o['marca']}  ·  {o['rubro'].capitalize()}  ·  {PERFIL_TXT.get(o['perfil'], o['perfil'])}"
             draw_text(screen, _corto(titulo + ("  ·  RENOVACIÓN" if o.get('renovacion') else ""), 720, 'md'), (x, y),

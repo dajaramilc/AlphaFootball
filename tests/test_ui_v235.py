@@ -81,7 +81,7 @@ def test_direccion_clic_selecciona_y_cambia():
     assert alin.titulares == antes, "un clic no debe quitar a nadie"
 
     banco0 = alin.convocados[0]
-    click((16 + 10, team_screen._BANCO_Y + 40))           # clic en el 1er suplente
+    click(team_screen.rect_tarjeta_banco(0).center)           # clic en el 1er suplente
     team_screen.render(screen, e)
     assert alin.titulares[1] == banco0 and alin.convocados[0] == antes[1], "cambio titular<->suplente"
     assert e.get('team_sel') is None
@@ -96,7 +96,7 @@ def test_direccion_clic_selecciona_y_cambia():
     assert e.get('team_sel') is None, "clic en el mismo jugador lo suelta"
     check_once(alin, len(e['mi_equipo'].jugadores))
 
-    click((1100 + 50, 18 + 20))                           # CANCELAR restaura
+    click(team_screen._rects_cabecera()['cancel'].center)                         # CANCELAR restaura
     assert team_screen.render(screen, e) == "league_screen"
     assert sorted(alin.titulares) == sorted(antes)
     print("  test_direccion_clic_selecciona_y_cambia: OK")

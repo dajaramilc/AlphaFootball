@@ -52,9 +52,9 @@ def _ovr_dots_render(screen, ovr, x, y, side='left'):
         # Si OVR es muy bajo (< 65), puede haber menos de 5 grises
         grises = 10 - blancas - rojas
         # Construir la lista de colores: empezamos con [rojas] luego [5 grises] luego [blancas]
-        colores = ([(220, 60, 60)] * rojas
-                   + [(80, 80, 95)] * grises
-                   + [(255, 255, 255)] * blancas)
+        colores = ([(179, 0, 36)] * rojas
+                   + [(196, 196, 196)] * grises
+                   + [(0, 0, 0)] * blancas)
         # Limitar a 10 esferas totales
         colores = colores[:10]
         if not colores:
@@ -66,7 +66,7 @@ def _ovr_dots_render(screen, ovr, x, y, side='left'):
                 cx = start_x + i * (DOT_R * 2 + DOT_GAP)
                 try:
                     pygame.draw.circle(screen, color, (cx, y), DOT_R)
-                    pygame.draw.circle(screen, (10, 14, 26), (cx, y), DOT_R, width=1)
+                    pygame.draw.circle(screen, COLORS['caja'], (cx, y), DOT_R, width=1)
                 except Exception:
                     pass
         else:
@@ -75,7 +75,7 @@ def _ovr_dots_render(screen, ovr, x, y, side='left'):
                 cx = start_x + i * (DOT_R * 2 + DOT_GAP)
                 try:
                     pygame.draw.circle(screen, color, (cx, y), DOT_R)
-                    pygame.draw.circle(screen, (10, 14, 26), (cx, y), DOT_R, width=1)
+                    pygame.draw.circle(screen, COLORS['caja'], (cx, y), DOT_R, width=1)
                 except Exception:
                     pass
     except Exception as e:

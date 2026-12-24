@@ -608,7 +608,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         pos_user = 1
         if usuario_es_campeon:
             # Felicitaciones neón brillante al usuario por ganar la liga
-            pygame.draw.rect(screen, COLORS['verde'], banner_rect, width=3, border_radius=8)
+            pygame.draw.rect(screen, COLORS['verde'], banner_rect, width=3)
             _centrado("¡¡¡FELICITACIONES, ERES EL CAMPEÓN DE LA LIGA!!!", 94, 'lg', 'verde')
             _centrado(f"Has llevado a {mi_equipo.nombre} a la cima del fútbol local. ¡Una campaña histórica!", 136, 'sm', 'blanco')
         else:
@@ -647,7 +647,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             if bono_total > 0:
                 bono_rect = R_BONO
                 draw_panel(screen, bono_rect)
-                pygame.draw.rect(screen, COLORS['verde'], bono_rect, width=2, border_radius=8)
+                pygame.draw.rect(screen, COLORS['verde'], bono_rect, width=2)
                 _centrado(f"BONO DE FIN DE TEMPORADA: +${bono_total:,}  "
                           f"(Liga: ${bono_liga:,}  ·  Copa: ${bono_copa:,})", 609, 'sm', 'verde')
         except Exception as e_bono:

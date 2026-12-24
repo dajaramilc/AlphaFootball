@@ -250,19 +250,6 @@ def guardar_al_salir(estado: dict) -> None:
     except Exception as e:
         logger.error(f"Error al intentar realizar el autoguardado: {e}")
 
-# --- Coordenadas del Widget de Volumen Global ═════════════════════════════════
-# Ubicación del panel principal del control de volumen
-RECT_PANEL_VOLUMEN = pygame.Rect(1110, 20, 150, 80)
-# Ubicación del indicador visual de barra de progreso de volumen
-RECT_BARRA_VOLUMEN = pygame.Rect(1125, 47, 120, 6)
-# Botón para disminuir el volumen (-10%)
-RECT_BOTON_MINUS = pygame.Rect(1125, 58, 35, 22)
-# Botón para silenciar o restaurar el volumen (Mute)
-RECT_BOTON_MUTE = pygame.Rect(1167, 58, 35, 22)
-# Botón para aumentar el volumen (+10%)
-RECT_BOTON_PLUS = pygame.Rect(1210, 58, 35, 22)
-
-
 def procesar_eventos_volumen(estado: dict, eventos_frame: list) -> list:
     """
     Intercepta y procesa eventos de teclado o mouse relacionados con el volumen.
@@ -390,93 +377,6 @@ def procesar_atajos_globales(estado: dict, eventos_frame: list) -> list:
         return list(eventos_frame)
 
 
-def renderizar_widget_volumen(screen: pygame.Surface) -> None:
-    """
-    Dibuja el widget de volumen en la esquina superior derecha con diseño premium.
-    Incluye indicador de porcentaje, barra de progreso y botones con efectos de hover.
-    Resistente a fallos de inicialización del sistema de audio o de recursos visuales.
-    """
-    try:
-        from alpha_football.ui.theme import draw_panel, get_font, COLORS
-        from alpha_football import audio
-    except Exception as error_carga:
-        logger.error(f"Error al cargar modulos para dibujar volumen: {error_carga}")
-        # En caso de fallo de dependencias, no dibujamos para no colgar la renderización
-        return
-
-    try:
-        # 1. Dibujar el panel contenedor con diseño unificado
-        draw_panel(screen, RECT_PANEL_VOLUMEN)
-        
-        # 2. Determinar porcentaje de volumen y preparar el texto
-        try:
-            volumen_actual = getattr(audio, 'CURRENT_VOLUME', 0.5)
-        except Exception:
-            volumen_actual = 0.5
-            
-        porcentaje_vol = int(volumen_actual * 100)
-        texto_volumen = "MUTED" if porcentaje_vol == 0 else f"VOL: {porcentaje_vol}%"
-        
-        # 3. Renderizar el texto de volumen
-        try:
-            fuente_sm = get_font('sm')
-            color_texto = (255, 215, 0) if porcentaje_vol > 0 else (255, 68, 68)  # Dorado si activo, Rojo si mutado
-            superficie_texto = fuente_sm.render(texto_volumen, True, color_texto)
-            rect_texto = superficie_texto.get_rect(center=(RECT_PANEL_VOLUMEN.centerx, RECT_PANEL_VOLUMEN.top + 15))
-            screen.blit(superficie_texto, rect_texto)
-        except Exception as error_texto:
-            logger.error(f"Error al renderizar texto del volumen: {error_texto}")
-            
-        # 4. Dibujar la barra de progreso de volumen
-        try:
-            # Fondo de la barra (gris oscuro)
-            pygame.draw.rect(screen, (40, 50, 75), RECT_BARRA_VOLUMEN, border_radius=2)
-            # Relleno de la barra (azul celeste o verde neón si tiene volumen)
-            ancho_relleno = int(RECT_BARRA_VOLUMEN.width * volumen_actual)
-            if ancho_relleno > 0:
-                rect_relleno = pygame.Rect(RECT_BARRA_VOLUMEN.left, RECT_BARRA_VOLUMEN.top, ancho_relleno, RECT_BARRA_VOLUMEN.height)
-                color_relleno = COLORS.get('verde', (0, 255, 136)) if volumen_actual > 0.3 else COLORS.get('azul', (0, 191, 255))
-                pygame.draw.rect(screen, color_relleno, rect_relleno, border_radius=2)
-        except Exception as error_barra:
-            logger.error(f"Error al dibujar barra de volumen: {error_barra}")
-            
-        # 5. Dibujar los mini botones interactivos
-        try:
-            posicion_mouse = pygame.mouse.get_pos()
-            
-            def dibujar_mini_boton(rect_boton, texto_boton):
-                """Dibuja un botón con cambio de color dinámico al pasar el cursor (hover)."""
-                try:
-                    hover = rect_boton.collidepoint(posicion_mouse)
-                    color_fondo = (30, 45, 75) if hover else (20, 26, 46)
-                    color_borde = COLORS.get('verde', (0, 255, 136)) if hover else COLORS.get('azul', (0, 191, 255))
-                    color_texto = COLORS.get('verde', (0, 255, 136)) if hover else (255, 255, 255)
-                    
-                    try:
-                        pygame.draw.rect(screen, color_fondo, rect_boton, border_radius=4)
-                        pygame.draw.rect(screen, color_borde, rect_boton, width=1, border_radius=4)
-                    except TypeError:
-                        # Resiliencia si pygame es antiguo y no soporta border_radius en rect
-                        pygame.draw.rect(screen, color_fondo, rect_boton)
-                        pygame.draw.rect(screen, color_borde, rect_boton, width=1)
-                        
-                    superficie_btn = fuente_sm.render(texto_boton, True, color_texto)
-                    rect_btn_txt = superficie_btn.get_rect(center=rect_boton.center)
-                    screen.blit(superficie_btn, rect_btn_txt)
-                except Exception as error_interno_btn:
-                    logger.error(f"Fallo al dibujar botón '{texto_boton}': {error_interno_btn}")
-
-            dibujar_mini_boton(RECT_BOTON_MINUS, "-")
-            dibujar_mini_boton(RECT_BOTON_MUTE, "M")
-            dibujar_mini_boton(RECT_BOTON_PLUS, "+")
-            
-        except Exception as error_botones:
-            logger.error(f"Error al procesar botones del widget de volumen: {error_botones}")
-
-    except Exception as error_general:
-        logger.critical(f"Excepción general no controlada en renderizar_widget_volumen: {error_general}")
-
-
 def _dibujar_now_playing(screen: pygame.Surface, estado: dict) -> None:
     """
     Dibuja abajo, de forma breve, la canción que está sonando y luego desaparece sola.
@@ -488,31 +388,13 @@ def _dibujar_now_playing(screen: pygame.Surface, estado: dict) -> None:
         if not texto or pygame.time.get_ticks() > until:
             return
 
-        from alpha_football.ui.theme import get_font, COLORS
+        from alpha_football.ui import manga
 
-        etiqueta = f"♪ Sonando: {texto}"
+        etiqueta = f"Suena: {texto}"
         if len(etiqueta) > 60:
             etiqueta = etiqueta[:57] + "…"
 
-        fuente = get_font('sm')
-        color_verde = COLORS.get('verde', (0, 255, 136))
-        superficie = fuente.render(etiqueta, True, color_verde)
-
-        ancho = superficie.get_width() + 30
-        alto = 34
-        x = (SCREEN_W - ancho) // 2
-        y = 698 - alto - 8          # v3.6.0: por encima de la barra de atajos (y = 698)
-
-        # Panel translúcido para que el texto se lea sobre cualquier pantalla.
-        try:
-            panel = pygame.Surface((ancho, alto), pygame.SRCALPHA)
-            panel.fill((10, 14, 26, 205))
-            screen.blit(panel, (x, y))
-            pygame.draw.rect(screen, color_verde, pygame.Rect(x, y, ancho, alto), width=1, border_radius=8)
-        except Exception:
-            pass
-
-        screen.blit(superficie, (x + 15, y + 8))
+        manga.aviso(screen, etiqueta, (SCREEN_W // 2, 698 - 27), px=16)      # por encima de la barra de atajos
     except Exception as error_now_playing:
         logger.error(f"Error al dibujar el aviso de canción actual: {error_now_playing}")
 
@@ -524,25 +406,8 @@ def _dibujar_oferta_toast(screen: pygame.Surface, estado: dict) -> None:
         texto = estado.get('oferta_toast_text', "")
         if not texto or pygame.time.get_ticks() > until:
             return
-        from alpha_football.ui.theme import get_font, COLORS
-        etiqueta = f"$ {texto}  —  ve a OFERTAS"
-        if len(etiqueta) > 70:
-            etiqueta = etiqueta[:67] + "…"
-        fuente = get_font('sm')
-        color = COLORS.get('dorado', (255, 215, 0))
-        superficie = fuente.render(etiqueta, True, color)
-        ancho = superficie.get_width() + 30
-        alto = 36
-        x = (SCREEN_W - ancho) // 2
-        y = 16
-        try:
-            panel = pygame.Surface((ancho, alto), pygame.SRCALPHA)
-            panel.fill((10, 14, 26, 220))
-            screen.blit(panel, (x, y))
-            pygame.draw.rect(screen, color, pygame.Rect(x, y, ancho, alto), width=2, border_radius=8)
-        except Exception:
-            pass
-        screen.blit(superficie, (x + 15, y + 9))
+        from alpha_football.ui import manga
+        manga.aviso(screen, f"$ {texto} — ve a OFERTAS", (SCREEN_W // 2, 32), px=18)
     except Exception as e_toast:
         logger.error(f"Error al dibujar el aviso de oferta: {e_toast}")
 
@@ -570,10 +435,11 @@ def main():
         
         # v4.7.0: SCALED deja la resolución lógica en 1280x720 y permite alternar a pantalla
         # completa (OPCIONES) sin tocar coordenadas; la preferencia se recuerda entre sesiones.
-        pantalla_completa = False
+        pantalla_completa, animaciones = False, True
         try:
             from alpha_football.audio import cargar_preferencias
-            pantalla_completa = bool(cargar_preferencias().get('pantalla_completa'))
+            prefs = cargar_preferencias()
+            pantalla_completa, animaciones = bool(prefs.get('pantalla_completa')), bool(prefs.get('animaciones', True))
         except Exception as e_pref:
             logger.warning(f"No se pudo leer la preferencia de pantalla completa: {e_pref}")
         try:    # el icono va antes de crear la ventana
@@ -607,6 +473,7 @@ def main():
         estado = {
             'current_screen': 'menu',
             'pantalla_completa': pantalla_completa,     # v4.7.0: lo muestra OPCIONES
+            'animaciones': animaciones,
             'liga': None,
             'mi_equipo': None,
             'equipos': [],
@@ -652,8 +519,9 @@ def main():
             _atajos = None
 
         from alpha_football import mando
-        from alpha_football.ui import navegacion, teclado_virtual
+        from alpha_football.ui import manga, navegacion, teclado_virtual
         mando.iniciar()
+        pantalla_vista = None
 
         running = True
         while running:
@@ -706,6 +574,10 @@ def main():
             current_screen = estado.get('current_screen', 'menu')
             
             # 2. Despachar a la UI correspondiente (renderers ya importados una sola vez)
+            if current_screen != pantalla_vista:      # la ventana todavía muestra la pantalla que se deja
+                if pantalla_vista:
+                    manga.empezar_transicion(screen, estado)
+                pantalla_vista = current_screen
             next_screen = None
             navegacion.empezar()
             try:
@@ -827,6 +699,7 @@ def main():
             except Exception as e_horas:
                 logger.debug(f"No se pudo mostrar la animación de las horas: {e_horas}")
 
+            manga.dibujar_transicion(screen)
             pygame.display.flip()
             clock.tick(FPS)
             
