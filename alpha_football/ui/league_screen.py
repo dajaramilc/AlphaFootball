@@ -228,6 +228,7 @@ TARJETAS = {
         ("NOTICIAS", "Titulares de tu liga y del mundo", 'noticias_screen'),   # v0.4.23.0
         ("ESTADÍSTICAS", "Goleadores, asistencias, vallas", 'stats_screen'),
         ("COPA INTERNACIONAL", "Grupos, llaves y estadísticas", 'copa_screen'),
+        ("COPA NACIONAL", "Tu llave y las de los demás países", 'copa_nacional_screen'),
         ("HISTORIAL DE CARRERA", "Tus temporadas y títulos", 'career_screen'),
         ("ÁLBUM DEL CLUB", "Los jugadores que has tenido y lo que hicieron contigo", 'album_screen'),
         ("OTRAS LIGAS", "Las 22 ligas en vivo", 'otras_ligas_screen'),
@@ -382,6 +383,18 @@ def partidos_historial(estado: dict) -> list:
                             'penales': (pen[0], pen[1]) if pen else None})
     except Exception as e_c:
         logger.error(f"partidos_historial (copa): {e_c}")
+    try:
+        from alpha_football import copas_nacionales as NAC
+        c = NAC.copa_user(estado)
+        for r, p in NAC.partidos_user(estado):
+            if not p['jugado']:
+                continue
+            pen = p.get('penales')
+            out.append({'orden': (c['fechas_jornada'][r], 1), 'etiqueta': 'COPA', 'local': p['local'],
+                        'visitante': p['visitante'], 'gl': p['gl'], 'gv': p['gv'],
+                        'es_local': p['local'] == mi.nombre, 'penales': (pen['a'], pen['b']) if pen else None})
+    except Exception as e_n:
+        logger.error(f"partidos_historial (copa nacional): {e_n}")
     out.sort(key=lambda x: x['orden'], reverse=True)
     return out
 
@@ -1421,6 +1434,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         # v0.4.17.0: gala del Balón de Oro / Sudamericano del Año (solo si alguien del podio es de tu club)
         if (estado.get('datos_carrera') or {}).get('gala_premio_pendiente'):
             return 'gala_balon_screen'
+        if (estado.get('datos_carrera') or {}).get('copa_nac_festejo'):     # ganaste la copa de tu país
+            return 'copa_nacional_screen'
 
         # v3.8.0: las copas (motor de competiciones) avanzan sin abrir su pantalla. Solo se
         # sincroniza cuando cambia la temporada, la jornada o el club del user.
@@ -1458,6 +1473,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             asegurar_contrato(estado)
             from alpha_football.directiva import definir_objetivo_copa
             definir_objetivo_copa(estado)
+            from alpha_football.directiva import definir_objetivo_nacional
+            definir_objetivo_nacional(estado)
             from alpha_football.entrenadores import asegurar_dts   # v3.4.0: DT en cada club IA
             asegurar_dts(estado)
         except Exception as e_dt:

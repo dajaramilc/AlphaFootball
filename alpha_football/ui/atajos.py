@@ -29,6 +29,7 @@ POR_DEFECTO = "H Ayuda · ESC Volver"
 ATAJOS = {
     'league_screen': "Ctrl+K Saltar · Enter Elegir · Tab Pestaña · J Jugar · D +1 Día · C Cerrar · N Noticias · R Resultados · M Correo · O Opciones · H Ayuda · ESC Salir",
     'copa_screen': "1-4 Pestañas · ← → Fecha/Pestaña · C Copa · H Ayuda · ESC Volver",   # v3.8.0; v0.4.26.0: sin "R Simular resto"
+    'copa_nacional_screen': "← → País · M Mi país · H Ayuda · ESC Volver",
     'career_screen': "↑ ↓ Desplazar · L Logros · H Ayuda · ESC Volver",
     'team_screen': "Flechas Jugador · Espacio Cambiar · Enter OK · A Auto · R Reservas · T Tácticas · [ ] Formación · - = Estilo · , . Ment. · H Ayuda · ESC Cancelar",
     'options_screen': "Flechas Mover · Enter Elegir · - = Volumen · H Ayuda · ESC Volver",

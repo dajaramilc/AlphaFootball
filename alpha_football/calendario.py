@@ -241,6 +241,11 @@ def eventos_user(estado: dict) -> list:
                         'etiqueta': ETIQUETA_COPA.get(t, 'COPA')})
     except Exception as e:
         logger.error(f"calendario: no se pudieron leer los partidos de copa: {e}")
+    try:
+        from alpha_football import copas_nacionales as NAC
+        out.extend(NAC.eventos_user(estado))
+    except Exception as e:
+        logger.error(f"calendario: no se pudo leer la copa nacional: {e}")
     try:   # v0.4.26.0: la final de la Copa Intercontinental, si tu club la juega
         from alpha_football import intercontinental as INT
         ev = INT.evento_user(estado)
@@ -372,6 +377,15 @@ def descanso_tras_liga(estado: dict, jornada: int) -> tuple:
                 d = (f - f0).days if f else 0
                 if 0 < d < total:
                     antes = d if antes is None else min(antes, d)
+        from alpha_football import copas_nacionales as NAC
+        c = NAC.copa_user(estado)
+        for i, x in enumerate((c or {}).get('fechas_jornada') or []):
+            if int(x) != jornada or c.get('campeon') or NAC.eliminado(estado):
+                continue
+            f = NAC.fecha(estado, i)
+            d = (f - f0).days if f else 0
+            if 0 < d < total:
+                antes = d if antes is None else min(antes, d)
     except Exception as e:
         logger.error(f"calendario: no se pudo leer la copa para el descanso: {e}")
     if antes is None:

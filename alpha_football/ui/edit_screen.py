@@ -231,7 +231,8 @@ def _filas(estado: dict, s: dict) -> list:
                 for m in marcas_visibles(db, estado['edit_region'], estado['edit_buscar'])]
     if seccion == 'ligas':
         cortos = dict(ligas_editor())
-        filas = [(c, nombre_de_copa(db, c[5:]), "Copa", None) if c.startswith('copa:')
+        filas = [(c, nombre_de_copa(db, c[5:]), (_paises.pais_de(c[9:]) or {}).get('corto', "Copa"), None)
+                 if c.startswith('copa:')
                  else (c, nombre_de_liga(db, c), cortos[c], None) for c in claves_ligas()]
     elif s['libres'] and seccion == 'entrenadores':
         filas = [(i, x.get('nombre', ''), f"{NOMBRE_ESTILO.get(x.get('estilo'), '')} · {x.get('calif', 0)}", None)
@@ -929,7 +930,8 @@ def _ficha_nombre(ui: _Ui, s: dict) -> None:
     estado, screen, db = ui.estado, ui.screen, ui.estado['edited_db']
     liga = estado['edit_liga_sel']
     if liga.startswith('copa:'):
-        _titulo(ui, "Copa internacional")
+        pais = _paises.pais_de(liga[9:]) if liga.startswith('copa:nac_') else None
+        _titulo(ui, f"Copa de {pais['nombre']}" if pais else "Copa internacional")
         ui.rotulo(f"Nombre de la copa (máx. {MAX_NOMBRE_COPA}; vacío = el original)", R_NOMBRE_LIGA)
         ui.campo(R_NOMBRE_LIGA, 'league_name', nombre_de_copa(db, liga[5:]), "El original")
         M.texto(screen, f"De fábrica: {_paises.COPAS_DEFECTO[liga[5:]]}", (652, 232), 17, 'texto', M.GRIS)

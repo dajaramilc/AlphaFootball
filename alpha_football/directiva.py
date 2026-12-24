@@ -320,6 +320,7 @@ def evaluar_temporada(estado: dict, posicion: int) -> dict:
         dc['advertencia_dt'] = False
         dc['confianza'] = min(100, confianza(estado) + (15 if resultado == 'superado' else 8))
     copa_ev = evaluar_objetivo_copa(estado, temporada_fin)       # v3.2.0
+    nac_ev = evaluar_objetivo_nacional(estado, temporada_fin)
     marca_ev = evaluar_objetivo_secundario(estado, 'objetivo_marca', temporada_fin)          # v4.7.0
     juveniles_ev = evaluar_objetivo_secundario(estado, 'objetivo_juveniles', temporada_fin)
     from alpha_football import carrera_dt as CD
@@ -346,7 +347,7 @@ def evaluar_temporada(estado: dict, posicion: int) -> dict:
         veredicto = 'neutro'
     info = {'temporada': obj.get('temporada'), 'texto': obj.get('texto', ''), 'posicion': posicion,
             'resultado': resultado, 'monto': monto, 'despido': despido, 'veredicto': veredicto,
-            'copa': copa_ev, 'marca': marca_ev, 'juveniles': juveniles_ev, 'calif': calif_dt(estado), 'confianza': confianza(estado), 'indemnizacion': indem,
+            'copa': copa_ev, 'copa_nac': nac_ev, 'marca': marca_ev, 'juveniles': juveniles_ev, 'calif': calif_dt(estado), 'confianza': confianza(estado), 'indemnizacion': indem,
             'fallos_financieros': fallos_fin, 'deuda': deuda, 'perdon': perdon,
             'sancion': dict(sancion) if sancion else None}     # v0.4.17.0
     info['motivos'] = motivos_fallo(info)
@@ -491,6 +492,7 @@ def cambiar_de_club(estado: dict, nuevo) -> None:
         estado.pop(k, None)
     dc = _dc(estado)
     dc.pop('objetivo', None)
+    dc.pop('objetivo_copa_nac', None)
     dc.pop('objetivo_marca', None)       # v4.7.0: se vuelven a fijar para el club nuevo
     dc.pop('objetivo_juveniles', None)
     dc['advertencia_dt'] = False
@@ -755,6 +757,56 @@ def evaluar_objetivo_copa(estado: dict, temporada_fin: int) -> Optional[dict]:
     resultado = 'superado' if ia > im else 'cumplido' if ia == im else 'fallado'
     ajustar_calif(estado, CALIF_COPA[resultado])
     return {'texto': oc['texto'], 'fase': oc['fase'], 'alcanzada': alcanzada, 'resultado': resultado}
+
+
+# --- Copa nacional (solo calificación, sin dinero ni despido) ---
+CALIF_COPA_NAC = {'superado': 4, 'cumplido': 2, 'fallado': -2}
+
+
+def definir_objetivo_nacional(estado: dict) -> Optional[dict]:
+    """Hasta dónde pide llegar la directiva en la copa del país según el tamaño del club (None sin copa)."""
+    dc = _dc(estado)
+    t = int(estado.get('temporada', 1) or 1)
+    oc = dc.get('objetivo_copa_nac')
+    mi = estado.get('mi_equipo')
+    if isinstance(oc, dict) and oc.get('temporada') == t and oc.get('club') == getattr(mi, 'nombre', None):
+        return oc
+    try:
+        from alpha_football import copas_nacionales as NAC
+        c = NAC.copa_user(estado)
+    except Exception as e:
+        logger.error(f"definir_objetivo_nacional: no se pudo leer la copa: {e}")
+        c = None
+    if not c or mi is None:
+        return None
+    medias = {n: float(v[1]) for n, v in c['clubes'].items()}
+    r = sorted(medias, key=lambda n: -medias[n]).index(mi.nombre) + 1
+    rondas = [x['nombre'] for x in c['rondas'] if x['nombre'] != NAC.PREVIA]
+    if r <= 2:
+        fase, texto = 'Finalista', "Llegar a la final"
+    elif r <= 6 and 'Semifinal' in rondas:
+        fase, texto = 'Semifinal', "Llegar a semifinales"
+    elif r <= 12 and 'Cuartos' in rondas:
+        fase, texto = 'Cuartos', "Llegar a cuartos"
+    else:
+        fase, texto = rondas[0], "Pasar la primera criba" if rondas[0] != 'Octavos' else "Llegar a octavos"
+    oc = dc['objetivo_copa_nac'] = {'temporada': t, 'club': mi.nombre, 'fase': fase,
+                                    'texto': f"{texto} en {NAC.nombre(c['pais'])}"}
+    return oc
+
+
+def evaluar_objetivo_nacional(estado: dict, temporada_fin: int) -> Optional[dict]:
+    dc = _dc(estado)
+    oc = dc.get('objetivo_copa_nac')
+    hecho = dc.get('copa_nac_fase') or {}
+    if not isinstance(oc, dict) or oc.get('temporada') != temporada_fin or hecho.get('temporada') != temporada_fin:
+        return None
+    from alpha_football import copas_nacionales as NAC
+    orden = NAC.ORDEN_FASES
+    ia, im = orden.index(hecho['fase']), orden.index(oc['fase'])
+    resultado = 'superado' if ia > im else 'cumplido' if ia == im else 'fallado'
+    ajustar_calif(estado, CALIF_COPA_NAC[resultado])
+    return {'texto': oc['texto'], 'fase': oc['fase'], 'alcanzada': hecho['fase'], 'resultado': resultado}
 
 
 # --- v4.7.0: objetivos de Marca y Juveniles (solo calificación, como el internacional) ---
@@ -1120,6 +1172,9 @@ def _fallos_evaluacion(info: dict) -> tuple:
     cp = info.get('copa')
     if cp and cp.get('resultado') == 'fallado':
         secundarios.append(f"la copa ({cp.get('alcanzada', '?')}; la meta era: {cp.get('texto', '')})")
+    nac = info.get('copa_nac')
+    if nac and nac.get('resultado') == 'fallado':
+        secundarios.append(f"la copa nacional ({nac.get('alcanzada', '?')}; la meta era: {nac.get('texto', '')})")
     for clave, nombre in (('marca', 'Marca'), ('juveniles', 'Juveniles')):
         ev = info.get(clave)
         if ev and ev.get('resultado') == 'fallado':
@@ -1165,6 +1220,8 @@ def texto_evaluacion(info: dict) -> str:
                "Finanzas: " + ("fallado" if info.get('fallos_financieros') else "cumplido")]
     if info.get('copa'):
         detalle.append(f"Copa: {info['copa'].get('resultado', '?')}")
+    if info.get('copa_nac'):
+        detalle.append(f"Copa nacional: {info['copa_nac'].get('resultado', '?')}")
     for clave, nombre in (('marca', 'Marca'), ('juveniles', 'Juveniles')):     # v4.7.0
         if info.get(clave):
             detalle.append(f"{nombre}: {info[clave].get('resultado', '?')}")

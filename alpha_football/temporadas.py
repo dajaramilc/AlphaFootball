@@ -408,6 +408,8 @@ def cerrar_continente(estado: dict, cont: str) -> dict:
 
     def _anio_y_copa_nuevos() -> None:
         CP.iniciar_temporada(estado, forzar=True, tipos=(tipo_copa,))
+        from alpha_football import copas_nacionales as NAC
+        NAC.asegurar(estado, forzar=True, conts={cont})
 
     paso("completar sus ligas", lambda: completar_ligas_de_fondo(estado, paises=paises))
     paso("terminar su copa", _copa)

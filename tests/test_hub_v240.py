@@ -113,6 +113,8 @@ def test_preparar_partido_copa_eliminatoria():
     _ganar_grupos(e)
     c = CP.copa(e, 'champions')
     e['liga'].jornada_actual = c['fechas_jornada'][10] + 1
+    from alpha_football import copas_nacionales
+    copas_nacionales.simular_todo(e)                  # saltar de jornada: la copa nacional ya quedó jugada
     copa_screen.sincronizar_copa_user(e)
     e['partido_copa_dict'] = {'basura': True}         # resto de un partido anterior
     fase_nombre, rival = copa_screen.rival_copa_pendiente(e)
@@ -170,7 +172,7 @@ def test_pestanas_y_tarjetas_llevan_a_cada_pantalla():
                               'plantilla_screen'],     # v4.8.0: CANTERA; v0.4.11.0: CALENDARIO
                 'negociaciones': ['buscador_screen', 'favoritos_screen', 'ofertas_screen', 'historial_pases_screen',
                                   'ojeador_screen'],
-                'oficina': ['notificaciones_screen', 'noticias_screen', 'stats_screen', 'copa_screen', 'career_screen', 'album_screen', 'otras_ligas_screen', 'objetivos_screen',
+                'oficina': ['notificaciones_screen', 'noticias_screen', 'stats_screen', 'copa_screen', 'copa_nacional_screen', 'career_screen', 'album_screen', 'otras_ligas_screen', 'objetivos_screen',
                             'contrato_dt_screen', 'ofertas_dt_screen'],      # v3.2.0: MI CONTRATO · v3.4.0: OFERTAS DT
                 'finanzas': ['finanzas_screen', 'plantilla_screen', 'patrocinios_screen']}     # v4.9.0
     rects = league_screen._rects_barra()

@@ -202,10 +202,22 @@ def _copa(estado, mi):
     return "Dentro" if linea.startswith("Copa · ") else "Copa", partes[0], [(p, "") for p in partes[1:]], False
 
 
+def _copa_nacional(estado, mi):
+    from alpha_football import copas_nacionales as NAC
+    c = NAC.copa_user(estado)
+    if not c:
+        return "Aún no", "el sorteo está por salir", [("Bolillas en la urna", "")], False
+    fuera = NAC.eliminado(estado)
+    valor = "Campeón" if c.get('campeon') == mi.nombre else "Fuera" if fuera else "Dentro"
+    return valor, NAC.nombre(c['pais']), [(NAC.linea_user(estado), "")], False
+
+
 def _carrera(estado, mi):
     from alpha_football.ui.career_screen import _resumen_historial
     tot = _resumen_historial(list(estado.get('historial') or []))
+    from alpha_football import copas_nacionales as NAC
     filas = [("Ligas ganadas", str(tot['ligas'])), ("Copas internacionales", str(tot['copas'])),
+             ("Copas nacionales", str(len(NAC.titulos(estado)))),
              ("Temporadas cerradas", str(tot['temporadas'])),
              ("Mejor campaña", f"{tot['mejor_pts']} pts" if tot['mejor_pts'] else "por escribir")]
     return str(estado.get('temporada', 1)), "temporada en curso", filas, False
@@ -327,7 +339,7 @@ DATOS = {
     'buscador_screen': _buscador, 'favoritos_screen': _favoritos, 'ofertas_screen': _ofertas,
     'historial_pases_screen': _historial, 'ojeador_screen': _ojeador,
     'notificaciones_screen': _notificaciones, 'noticias_screen': _noticias, 'stats_screen': _estadisticas,
-    'copa_screen': _copa, 'career_screen': _carrera, 'album_screen': _album, 'otras_ligas_screen': _otras_ligas,
+    'copa_screen': _copa, 'copa_nacional_screen': _copa_nacional, 'career_screen': _carrera, 'album_screen': _album, 'otras_ligas_screen': _otras_ligas,
     'objetivos_screen': _objetivos, 'contrato_dt_screen': _contrato, 'ofertas_dt_screen': _ofertas_dt,
     'finanzas_screen': _resumen, 'contratos': _contratos, 'patrocinios_screen': _patrocinios,
 }

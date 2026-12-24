@@ -108,6 +108,7 @@ def draw_pitch_lines(screen: pygame.Surface) -> None:
 
 
 from alpha_football.ui import manga as M, navegacion   # noqa: E402
+from alpha_football import copas_nacionales as NAC   # noqa: E402
 
 
 def draw_styled_button(screen: pygame.Surface, rect: pygame.Rect, text: str, hover: bool, accent_color: tuple[int, int, int] | str, enabled: bool = True) -> pygame.Rect:
@@ -351,12 +352,13 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
             ("Temporadas", str(tot['temporadas']), False),
             ("Ligas ganadas", str(tot['ligas']), False),
             ("Copas internacionales", str(tot['copas']), False),
+            ("Copas nacionales", str(len(NAC.titulos(estado))), False),
             ("Puntos totales", str(tot['pts']), False),
             ("Goles (GF-GC)", f"{tot['gf']}-{tot['gc']} ({'+' if dg > 0 else ''}{dg})", dg < 0),
             ("Récord de puntos", f"{tot['mejor_pts']} ({tot['mejor_temp']})", False),
         ]
         for i, (k, v, malo) in enumerate(filas_tot):
-            r_f = pygame.Rect(caja_tot.x + 3, caja_tot.y + 40 + i * 44, caja_tot.width - 6, 44)
+            r_f = pygame.Rect(caja_tot.x + 3, caja_tot.y + 40 + i * 38, caja_tot.width - 6, 38)
             M.franja(screen, r_f, i)
             M.texto(screen, k, (r_f.x + 16, r_f.centery), 19, ancla='midleft', ancho=200)
             M.texto(screen, v, (r_f.right - 16, r_f.centery), 26, 'negrita', M.ROJO if malo else M.TINTA, 'midright', 150)

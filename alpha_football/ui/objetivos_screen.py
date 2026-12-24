@@ -163,18 +163,23 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         M.texto(screen, f"Meta: puesto {meta} o mejor", (x, R_LOCAL.bottom - 22), 19, 'negrita', ancla='midleft')
 
         # --- Internacional ---
-        _titulo(R_INTER, "Internacional")
+        _titulo(R_INTER, "Copas")
         x, ancho = R_INTER.x + 20, R_INTER.width - 40
+        nac = D.definir_objetivo_nacional(estado)
+        if nac:      # copa nacional: una línea fija al pie de la viñeta
+            ls, px = M.lineas_que_caben(f"Nacional: {nac['texto']}", ancho, 18, 'negrita', 2, 14)
+            for i, linea in enumerate(ls):
+                M.texto(screen, linea, (x, R_INTER.bottom - 44 + i * 20), px, 'negrita')
         oc = D.definir_objetivo_copa(estado)
         if oc:
             ls, px = M.lineas_que_caben(oc['texto'], ancho, 24, 'negrita', 3, 17)
             for i, linea in enumerate(ls):
                 M.texto(screen, linea, (x, R_INTER.y + 54 + i * 28), px, 'negrita')
-            M.texto(screen, "Vas en", (x, R_INTER.y + 160), 19, 'texto', M.GRIS, 'midleft')
-            M.texto(screen, estado.get('copa_mejor_fase_temp') or 'Fase de liga', (x, R_INTER.y + 196), 44, 'titulo',
+            M.texto(screen, "Internacional: vas en", (x, R_INTER.y + 144), 19, 'texto', M.GRIS, 'midleft')
+            M.texto(screen, estado.get('copa_mejor_fase_temp') or 'Fase de liga', (x, R_INTER.y + 178), 40, 'titulo',
                     ancla='midleft', ancho=ancho)
         else:
-            M.vacio(screen, (R_INTER.x, R_INTER.y + 40, R_INTER.width, R_INTER.height - 40), 'copa',
+            M.vacio(screen, (R_INTER.x, R_INTER.y + 40, R_INTER.width, R_INTER.height - (90 if nac else 40)), 'copa',
                     "Este año, copa por televisión.", "Clasifica en tu liga para jugar la próxima.")
 
         # --- Finanzas ---
