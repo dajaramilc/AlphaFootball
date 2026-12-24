@@ -537,10 +537,8 @@ AYUDA['prepartido_screen'] = _ayuda_prepartido
 def _ayuda_ofertas(estado: dict) -> list:
     from alpha_football.ui import ofertas_screen as O
     ofertas = estado.get('ofertas_recibidas') or []
-    cab = R(36, 72, 900, 30)
     if not ofertas:
-        return [
-            (cab, "Resumen", "Ofertas pendientes y presupuesto del club."),
+        return _ayuda_mercado() + [
             (O.R_VACIO, "Sin ofertas", "Cuando un club quiera a uno de tus jugadores, la oferta aparecerá aquí."),
             (O.R_VOLVER, "Volver", "Regresa al hub (también ESC o Enter)."),
         ]
@@ -552,9 +550,8 @@ def _ayuda_ofertas(estado: dict) -> list:
             (O.R_ENVIAR, "Enviar", "Envía la contraoferta (también Enter). ESC la cancela."),
         ]
     n = min(len(ofertas), O.MAX_VISIBLES)
-    return [
-        (cab, "Resumen", "Ofertas pendientes y presupuesto del club."),
-        (_union(O.rect_oferta(i) for i in range(n)), "Ofertas", "Clic o ↑ ↓ para elegir una oferta; ← → también mueven."),
+    return _ayuda_mercado() + [
+        (_union(O.rect_oferta(i) for i in range(n)), "Ofertas", "Cuánto frente a su valor, qué pierde tu once y cuándo vence. Clic o ↑ ↓ para elegir."),
         (O.R_FICHA, "Ficha del jugador", "Datos del jugador pedido y el club que lo quiere."),
         (O.R_ACEPTAR, "Aceptar", "Vende al jugador por el monto ofrecido (tecla A)."),
         (O.R_RECHAZAR, "Rechazar", "Rechaza la oferta y el jugador se queda (tecla R)."),
@@ -803,6 +800,16 @@ def _ayuda_ficha_grande(FJ, n: int) -> list:
 AYUDA['plantilla_screen'] = _ayuda_plantilla
 
 
+# ---------------------------------------------------------------- lo común de Negociaciones
+def _ayuda_mercado() -> list:
+    from alpha_football.ui import mercado_comun as MC
+    return [
+        (_union(MC.rects_pestanas().values()), "Pestañas",
+         "Pasa de una sección a otra sin volver al menú: clic, Tab / Mayús+Tab o LB / RB."),
+        (MC.R_ESTADO, "Tu mercado", "Presupuesto, plazas de plantilla y cuánto le queda a la ventana de pases."),
+    ]
+
+
 # ---------------------------------------------------------------- buscador (normal / filtros abiertos)
 def _ayuda_buscador(estado: dict) -> list:
     from alpha_football.ui import buscador_screen as B
@@ -819,17 +826,17 @@ def _ayuda_buscador(estado: dict) -> list:
         from alpha_football.ui import ficha_jugador as FJ
         return _ayuda_ficha_grande(FJ, 4)
     r = B._rects()
-    return [
+    return _ayuda_mercado() + [
         (r['nombre'], "Nombre", "Clic y escribe parte del nombre; Enter busca. Mientras escribes, H es una letra."),
         (_union([r['pos'], r['liga']]), "Posición y liga", "Clic para ciclar la posición y la liga donde buscar."),
         (_union([r['buscar'], r['limpiar']]), "Buscar / limpiar", "BUSCAR aplica los filtros; LIMPIAR los borra todos."),
         (B.R_FILTROS, "Filtros", "Abre los rangos de edad, media, potencial y precio."),
         (B.R_SOLO_LIBRES, "Solo agentes libres", "Muestra solo jugadores sin club (se fichan sin pagar traspaso)."),
-        (_union(v for k, v in r.items() if k.startswith('orden_')) if (estado.get('busq') or {}).get('buscado')
-         else R(24, 150, 808, 32), "Ordenar",
-         "Tras BUSCAR aparecen los botones para ordenar; otro clic invierte el sentido."),
+        (R(24, B.Y_FICHAS, 900, 28), "Fichas", "Cada filtro puesto es una ficha: clic para quitarla."),
+        (_union(v for k, v in r.items() if k.startswith('orden_')), "Ordenar",
+         "Clic en el título de la columna para ordenar; otro clic invierte."),
         (B.R_LISTA, "Resultados", "Jugadores que cumplen los filtros. Clic o ↑ ↓ para ver su ficha."),
-        (R(B.R_FICHA.x, B.R_FICHA.y, B.R_FICHA.width, r['favorito'].y - B.R_FICHA.y - 6), "Ficha", "Datos, club y precio del jugador elegido. Clic (o tecla V): la ficha completa."),
+        (R(B.R_FICHA.x, B.R_FICHA.y, B.R_FICHA.width, r['favorito'].y - B.R_FICHA.y - 6), "Ficha", "Comparación con tu titular, precio y sueldo que pide. Clic (o tecla V): la ficha completa."),
         (r['favorito'], "Favorito", "Agrega o quita al jugador de tu lista de FAVORITOS (en NEGOCIACIONES)."),
         (r['fichar'], "Negociar fichaje", "Abre la negociación con su club y luego con el jugador."),
         (r['prestamo'], "Préstamo", "Pide al jugador a préstamo por 6 meses o 1 año pagando un % del sueldo."),
@@ -848,9 +855,15 @@ def _ayuda_favoritos(estado: dict) -> list:
         from alpha_football.ui import ficha_jugador as FJ
         return _ayuda_ficha_grande(FJ, 4)
     r = B._rects()
-    return [
+    if not FV.N._favs(estado):
+        return _ayuda_mercado() + [
+            (_union(FV.rects_seguir()), "Seguir", "Lo agrega a favoritos para vigilar precio, media y club."),
+            (FV.R_IR, "Negociar", "Va al buscador de jugadores."),
+            (FV.R_VOLVER, "Volver", "Regresa al hub (también ESC)."),
+        ]
+    return _ayuda_mercado() + [
         (FV.R_NOMBRE, "Buscar", "Clic y escribe parte del nombre para filtrar tus favoritos."),
-        (FV.R_LISTA, "Favoritos", "Los jugadores que marcaste en NEGOCIAR. Clic o ↑ ↓ para ver su ficha."),
+        (FV.R_LISTA, "Favoritos", "Tus seguidos. CAMBIOS dice qué pasó desde que los sigues. Clic o ↑ ↓ para elegir."),
         (r['favorito'], "Quitar", "Lo saca de tu lista de favoritos (tecla Supr)."),
         (r['fichar'], "Negociar fichaje", "Abre la negociación con su club y luego con el jugador (Enter)."),
         (FV.R_VOLVER, "Volver", "Regresa al hub (también ESC)."),
@@ -864,8 +877,12 @@ AYUDA['favoritos_screen'] = _ayuda_favoritos
 def _ayuda_historial_pases(estado: dict) -> list:
     from alpha_football.ui import historial_pases_screen as H
     r = H._rects()
-    return [
-        (_union([r['general'], r['propio']]), "Pestañas", "Todos los pases de las ligas o solo los de tu club (← → o Tab)."),
+    return _ayuda_mercado() + [
+        (_union([r['general'], r['propio']]), "General / propio", "Todos los pases o solo los de tu club (← →)."),
+        (_union([r['club'], r['liga'], r['ventana'], r['limpiar']]), "Filtros",
+         "Por club (clic y escribe), liga y ventana de pases."),
+        (_union(H.R_CARAS), "Los más caros", "Los tres pases más caros de lo que estás viendo."),
+        (H.R_NETO, "Tu neto", "Lo que gastaste menos lo que cobraste en la ventana elegida."),
         (H.R_LISTA, "Pases", "Clic en un encabezado ordena por esa columna (otro clic invierte). ↑ ↓, RePág/AvPág o rueda."),
         (r['volver'], "Volver", "Regresa al hub (también ESC)."),
     ]
@@ -914,14 +931,12 @@ def _ayuda_ojeador(estado: dict) -> list:
     from alpha_football.ui import ojeador_screen as O
     # número de recomendaciones de la ventana (cacheadas en datos_carrera; recalcularlas cada frame es caro)
     n = len(((estado.get('datos_carrera') or {}).get('ojeador') or {}).get('recs') or []) or 3
-    tarjetas, fichar = O._rects_tarjetas(n), O._rects_fichar(n)
-    return [
-        (R(24, 64, 760, 44), "Criterio", "Refuerzos para los puestos más flojos de tu once, dentro del presupuesto."),
-        (R(24, 64, 760, 44), "Quién entra", "Solo jugadores comprables: ni recién llegados a su club ni a préstamo."),   # v0.4.26.0
-        (_union(R(t.x, t.y, t.width, f.y - t.y - 6) for t, f in zip(tarjetas, fichar)), "Recomendados",
-         "Hasta 3 jugadores con su club, precio y el motivo de la recomendación."),
+    tarjetas, fichar, _favs = O._rects_tarjetas(n), O._rects_fichar(n), O._rects_favorito(n)
+    return _ayuda_mercado() + [
+        (_union(R(t.x, t.y, t.width, f.y - t.y - 6) for t, f in zip(tarjetas, _favs)), "Informes",
+         "Refuerzos para los puestos más flojos de tu once, que puedes pagar y comprar hoy: por qué encaja y riesgo."),
         (_union(fichar), "Negociar", "Abre la negociación de fichaje del jugador de esa tarjeta."),
-        (_union(O._rects_favorito(n)), "Favoritos",      # v0.4.27.0
+        (_union(_favs), "Favoritos",      # v0.4.27.0
          "Agrega el jugador a tu lista de FAVORITOS o lo quita (tecla F sobre la tarjeta con foco)."),
         (O._volver(), "Volver", "Regresa al hub (también ESC)."),
     ]
@@ -1087,29 +1102,27 @@ def _ayuda_negociacion(estado: dict) -> list:
     neg = estado.get('neg') or {}
     etapa = neg.get('etapa', 'club')
     renovar = neg.get('modo') == 'renovar' or neg.get('club') is None
-    its = [(N.R_INFO, "Jugador", "Club, media, valor y contrato actual del jugador.")]
+    its = [(N.R_INFO, "Jugador", "Figura, comparación con tu titular, valor y contrato actual."),
+           (N.R_CLUB, "Conversación", "Lo que propones y lo que contestan. No hay límite de intentos.")]
     if neg.get('modo') != 'renovar':           # v0.4.27.0: seguir al jugador (los tuyos no)
         its.append((r['favorito'], "Favoritos", "Agrega al jugador a tu lista de FAVORITOS o lo quita (tecla F)."))
     if etapa == 'club' and not renovar:
         its += [
             (_union([r['monto_menos'], r['monto'], r['monto_mas']]), "Tu oferta",
-             "Escribe la cifra con los números o usa − / + para ajustarla."),
+             "Escribe la cifra con los números o súbela y bájala de a un 5% del precio."),
             (r['ofertar'], "Ofertar", "Envía la oferta al club: puede aceptar, pedir más o rechazar."),
             (r['clausula'], "Pagar cláusula", "Pagas la cláusula de rescisión: el club no puede negarse."),
-            (N.R_JUG, "Contrato", "Se habilita cuando cierres el acuerdo con el club."),
         ]
     elif etapa == 'jugador':
         its += [
-            (N.R_CLUB, "Club", "Acuerdo con el club ya cerrado (o agente libre / renovación)."),
             (_union([r['sal_menos'], r['salario'], r['sal_mas']]), "Salario", "Sueldo anual que ofreces; en negrita si llega a lo que pide."),
             (_union([r['anios_menos'], r['anios'], r['anios_mas']]), "Años", "Duración del contrato (con 32+ años, hasta 2)."),
             (r['clau_ciclo'], "Cláusula", "Cicla la cláusula ×1.5 / ×2 / ×3; más alta = pide más salario."),
             (r['proponer'], "Proponer contrato", "Envía la propuesta al jugador."),
         ]
     else:
-        its += [(N.R_CLUB, "Club", "Resultado de la negociación con el club."),
-                (N.R_JUG, "Contrato", "Resultado de la negociación con el jugador.")]
-    its.append((r['volver'], "Cancelar / volver", "Sale de la negociación (también ESC). La respuesta sale en la franja de abajo."))
+        its.append((N.R_JUG, "Resultado", "Cómo terminó la negociación."))
+    its.append((r['volver'], "Cancelar / volver", "Sale de la negociación (también ESC)."))
     return its
 
 

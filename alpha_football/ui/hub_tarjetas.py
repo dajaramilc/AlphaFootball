@@ -141,6 +141,27 @@ def _ojeador(estado, mi):
             [(r.get('jugador', '?'), r.get('posicion', '')) for r in recs], False)
 
 
+def caja_mercado(screen, rect: pygame.Rect, estado: dict) -> None:
+    """El hueco que sobra en la portada de Negociaciones: con qué cuentas. No se pulsa."""
+    from alpha_football.market import PLANTILLA_MAXIMA
+    from alpha_football.ui import mercado_comun as MC
+    mi = estado.get('mi_equipo')
+    r = pygame.Rect(rect)
+    pygame.draw.rect(screen, M.TINTA, r)
+    M.insignia(screen, mi, (r.right - 46, r.y + 46), 56)
+    M.texto(screen, "Para gastar", (r.x + 18, r.y + 24), 18, 'negrita', M.GRIS_CLARO, 'midleft')
+    M.texto(screen, _m(mi.balance), (r.x + 18, r.y + 68), 62, 'titulo', M.PAPEL, 'midleft', r.width - 110)
+    plazas = len(mi.jugadores)
+    for i, (rotulo, valor) in enumerate((("Plantilla", f"{plazas} de {PLANTILLA_MAXIMA}"),
+                                         ("Mercado", MC.mercado(estado)[1]))):
+        y = r.y + 124 + i * 34
+        M.texto(screen, rotulo, (r.x + 18, y), 17, 'texto', M.GRIS_CLARO, 'midleft')
+        M.texto(screen, valor, (r.right - 18, y), 20, 'negrita', M.PAPEL, 'midright', r.width - 130)
+    M.barra(screen, (r.x + 18, r.y + 186, r.width - 36, 10), plazas, PLANTILLA_MAXIMA, M.PAPEL, M.GRIS)
+    M.texto(screen, "Gasta con cariño: la directiva cuenta las monedas.", (r.x + 18, r.bottom - 20), 15, 'texto',
+            M.GRIS_CLARO, 'midleft', r.width - 36)
+
+
 # ════════════════════════════════════════════════════════════ Oficina
 def _notificaciones(estado, mi):
     from alpha_football.correo import bandeja, no_leidos

@@ -1374,6 +1374,8 @@ def _render_tarjetas(screen, estado, tab, mouse_pos, click_pos) -> Optional[str]
             navegacion.registrar(rect, titulo)
             fuerte = rect.collidepoint(mouse_pos) or i == foco
             hub_tarjetas.dibujar(screen, rect, titulo, sub, datos.get(destino), fuerte, _pendientes(estado, destino))
+        if tab == 'negociaciones':
+            hub_tarjetas.caja_mercado(screen, _rects_tarjetas(len(tarjetas) + 1)[-1], estado)
     except Exception as e_tarj:
         logger.error(f"Error al dibujar las tarjetas de {tab}: {e_tarj}")
     if click_pos:

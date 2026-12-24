@@ -174,3 +174,41 @@ def interesados(jugador: Any, mi_equipo: Any, clubes: list, estado: Optional[dic
 def _ligas(estado: dict) -> list:
     from alpha_football.mercado_ia import ligas_de_la_partida
     return ligas_de_la_partida(estado)
+
+
+# ── Cuando el que ficha eres tú ──────────────────────────────────────────────
+CONVENCIBLE = 4              # con el club a esta distancia de lo que busca, todavía lo convence un buen sueldo
+RECARGO_CONVENCER = 1.6
+LOCURA_CONTIGO = 0.06        # la excepción: la figura que se ilusiona con tu proyecto sin que nadie se lo explique
+
+
+def opinion(estado: Optional[dict], jugador: Any, club: Any) -> dict:
+    """Qué piensa de irse contigo: {'quiere', 'texto', 'exigencia'}. `exigencia` multiplica el sueldo que pide
+    (también queda en el jugador para negociacion.salario_pedido). Es la misma toda la ventana, sin sorteos ocultos."""
+    libre = {'quiere': True, 'texto': "Le gusta tu club", 'exigencia': 1.0}
+    mi = (estado or {}).get('mi_equipo') if isinstance(estado, dict) else None
+    if mi is None:
+        return libre
+    tipo_c, div_c = liga_de(estado, mi)
+    tipo_v, div_v = liga_de(estado, club) if club is not None else ('', 1)
+    p, motivo = ganas(jugador, club, tipo_v, div_v, mi, tipo_c, div_c, estado)
+    faltan = jugador.overall - MARGEN_FIGURA - cartel(mi, tipo_c, div_c)
+    if p <= 0 and "nivel" in motivo:
+        semilla = f"contigo|{estado.get('temporada', 1)}|{_ventana(estado)}|{jugador.nombre_completo}|{mi.nombre}"
+        if random.Random(semilla).random() < LOCURA_CONTIGO:
+            res = {'quiere': True, 'texto': "Se ilusionó con tu proyecto, contra todo pronóstico", 'exigencia': 1.15}
+        elif faltan <= CONVENCIBLE:
+            res = {'quiere': True, 'texto': "Busca un club más grande: solo viene por un gran sueldo",
+                   'exigencia': RECARGO_CONVENCER}
+        else:
+            res = {'quiere': False, 'exigencia': 1.0,
+                   'texto': f"No quiere ir: busca un club más grande (sube {round(faltan - CONVENCIBLE)} puntos tu once)"}
+    elif p <= 0 and "edad" in motivo:
+        res = {'quiere': False, 'texto': "No quiere ir: a su edad no quiere volver a empezar", 'exigencia': 1.0}
+    else:
+        exigencia = round(1.0 + max(0.0, 0.5 - p), 2)
+        res = {'quiere': True, 'exigencia': exigencia,
+               'texto': "Le gusta tu club" if exigencia <= 1.05 or not motivo
+               else f"Pide más sueldo: {motivo}"}
+    jugador.exigencia = res['exigencia']
+    return res
