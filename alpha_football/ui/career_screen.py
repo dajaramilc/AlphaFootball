@@ -334,7 +334,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
         draw_gradient_bg(screen)
         btn_volver = R_VOLVER
         M.cabecera(screen, "Carrera", mouse_pos,
-                   f"{estado.get('dt_nombre', 'Mister')} con {mi_equipo.nombre}  ·  "
+                   f"{estado.get('dt_nombre', 'Míster')} con {mi_equipo.nombre}  ·  "
                    f"Temporada {estado.get('temporada', 1)}", mi_equipo, btn_volver, R_LOGROS.x - 12)
         M.boton(screen, R_LOGROS, "LOGROS (L)", R_LOGROS.collidepoint(mouse_pos))
 
