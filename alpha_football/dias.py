@@ -105,6 +105,11 @@ def avanzar_dia(estado: dict) -> dict:
             res['correos'] += len(recuperar_todos(estado, 1.0) or [])   # v0.4.19.0: altas médicas = correos
         except Exception as e_en:
             logger.error(f"dias: no se pudo recuperar la energía del día: {e_en}")
+        try:
+            from alpha_football.entrenamiento import pasar_dia
+            res['correos'] += pasar_dia(estado, nueva)
+        except Exception as e_entr:
+            logger.error(f"dias: no se pudo entrenar: {e_entr}", exc_info=True)
         for clave, n in entregar(estado, nueva).items():
             res[clave] += n
         try:

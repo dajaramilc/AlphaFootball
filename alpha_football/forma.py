@@ -42,6 +42,8 @@ EDAD_POT_FORMA = 24          # ítem 3: hasta esta edad la buena forma también 
 PROB_POT_FORMA = 0.10        # por partido y × multiplicador (buena ×1.5 = 15 %, imparable ×2 = 20 %)
 TOPE_POT_TEMPORADA = 3       # máximo de potencial que se gana así en una temporada
 
+RITMO_FUERTE = 0.6           # ritmo de entrenamiento (0..1) que sube un nivel de forma, hasta 'buena'
+
 
 def nivel_por_notas(notas) -> str:
     """Nivel (sin imparable) según el promedio de las últimas 5 notas."""
@@ -85,6 +87,8 @@ def nivel(j) -> str:
             return 'imparable'
         n = nivel_por_notas(getattr(j, 'notas_recientes', None))
         datos = getattr(j, 'forma_datos', None)
+        if isinstance(datos, dict) and float(datos.get('ritmo', 0) or 0) >= RITMO_FUERTE:
+            n = NIVELES[min(NIVELES.index(n) + 1, NIVELES.index('buena'))]
         if isinstance(datos, dict) and datos.get('piso') and NIVELES.index(n) < NIVELES.index('buena'):
             return 'buena'
         return n

@@ -77,7 +77,7 @@ def test_la_energia_se_recupera_cada_dia_como_en_el_reparto_de_c():
 def test_con_reloj_cerrar_el_partido_no_recupera_energia_y_los_dias_si():
     from alpha_football.ui.match_screen import finalizar_jornada_liga
     e = _e(); liga, mi = e['liga'], e['mi_equipo']
-    D.hoy(e); D.hasta_el_partido(e)
+    _sin_pesas(e); D.hoy(e); D.hasta_el_partido(e)
     p = next(p for p in liga.calendario if p.jornada == 1 and mi.id in (p.local_id, p.visitante_id))
     for j in mi.jugadores:
         j.energia = 10.0
@@ -104,9 +104,15 @@ def test_textos_del_hub_y_resumen():
     assert D.texto_resumen({'dias': 0}) == "Hoy es día de partido"
 
 
+def _sin_pesas(e):
+    """Semana toda suave: el entrenamiento no toca la energía ni lesiona (se prueba en test_entrenamiento)."""
+    from alpha_football import entrenamiento as EN
+    EN.datos(e)['semana'] = ['suave'] * 7
+
+
 def _en_j1(e):
     """Reloj en el día de la J1, ya jugada: el hueco hasta la J2 está por delante."""
-    D.hoy(e); D.hasta_el_partido(e); _jugar(e, 1)
+    _sin_pesas(e); D.hoy(e); D.hasta_el_partido(e); _jugar(e, 1)
 
 
 def test_la_agenda_asigna_dias_del_hueco_y_es_estable():
