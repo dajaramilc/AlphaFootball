@@ -20,6 +20,7 @@ NOMBRE_ESPACIO = {'camiseta': "Camiseta", 'manga': "Manga", 'estadio': "Estadio"
 PERFILES = {'conservadora': (1.00, 0.10, 0), 'equilibrada': (0.90, 0.25, 1), 'ambiciosa': (0.75, 0.50, 2)}
 # v4.9.1: el catálogo (150 marcas con región) y los patrocinios reales viven en data/patrocinadores.py
 from alpha_football.data.patrocinadores import ALCOHOL, MARCAS, PATROCINIOS_REALES   # noqa: E402
+from alpha_football.paises import nombre_marca   # noqa: E402
 REGIONES_PROPIAS = ('alemania', 'francia', 'arabia', 'mls')   # tipo de liga con marcas propias
 REGIONES_CON_EUROPA = ('alemania', 'francia')                 # ven además las europeas
 LIGAS_SUDAMERICA = ('brasil', 'argentina', 'betplay', 'uruguay', 'ecuador')
@@ -189,12 +190,17 @@ def region_de(estado: dict) -> str:
     return region_de_liga(getattr(estado.get('liga'), 'tipo', ''))
 
 
-def marcas_de_region(region: str) -> list:
+def marcas_base(region: str) -> list:
     """v4.9.2: marcas que pueden patrocinar a un club de esa región (las globales + las suyas).
     En Arabia no hay apuestas ni alcohol."""
     validas = ('global', region) + (('europa',) if region in REGIONES_CON_EUROPA else ())
     return [m for m in MARCAS if m[3] in validas
             and not (region == 'arabia' and (m[1] == 'apuestas' or m[0] in ALCOHOL))]
+
+
+def marcas_de_region(region: str) -> list:
+    """Las de `marcas_base` con el nombre que les haya puesto el editor."""
+    return [(nombre_marca(m[0]), *m[1:]) for m in marcas_base(region)]
 
 
 def marcas_para(estado: dict) -> list:
@@ -222,7 +228,8 @@ def _nuevo(estado: dict, rng: Optional[random.Random] = None) -> dict:
     rng = rng or random.Random()
     mi = estado['mi_equipo']
     disponibles = {m[0]: m for m in marcas_para(estado)}
-    iniciales = {esp: inicial_de(mi.nombre, getattr(mi, 'patrocinios', None), esp, disponibles)
+    originales = {m[0] for m in marcas_base(region_de(estado))}     # el editor guarda el nombre del catálogo
+    iniciales = {esp: nombre_marca(inicial_de(mi.nombre, getattr(mi, 'patrocinios', None), esp, originales))
                  for esp, _peso in ESPACIOS}
     elegidas = {esp: disponibles.get(v) for esp, v in iniciales.items()}
     marcas = list(disponibles.values())

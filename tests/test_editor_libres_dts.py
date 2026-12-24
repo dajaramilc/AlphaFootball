@@ -245,17 +245,23 @@ def _estado_editor():
     e = {'edited_db': db}
     pygame.event.clear()
     assert ED.render(screen, e) is None
+    e['edit_seccion'] = 'entrenadores'
     return e, db
 
 
-def test_editor_arranca_en_entrenadores_y_cambia_de_seccion():
-    e, _db = _estado_editor()
-    assert e['edit_seccion'] == 'entrenadores'
+def _ir(e, seccion):
+    click(ED.rect_seccion([c for c, _t in ED.SECCIONES].index(seccion)).center); ED.render(screen, e)
+
+
+def test_editor_arranca_en_clubes_y_cambia_de_seccion():
+    e = {'edited_db': _estado_editor()[1]}
+    pygame.event.clear(); ED.render(screen, e)
+    assert e['edit_seccion'] == 'clubes'
     for i, (clave, _t) in enumerate(ED.SECCIONES):
         click(ED.rect_seccion(i).center)
         assert ED.render(screen, e) is None and e['edit_seccion'] == clave
         pygame.event.clear(); assert ED.render(screen, e) is None
-    print("  test_editor_arranca_en_entrenadores_y_cambia_de_seccion: OK")
+    print("  test_editor_arranca_en_clubes_y_cambia_de_seccion: OK")
 
 
 def test_dt_efectivo_de_un_club_real():
@@ -295,7 +301,7 @@ def test_crear_editar_y_borrar_dt_libre():
 
 def test_crear_y_editar_jugador_libre():
     e, db = _estado_editor()
-    click(ED.rect_seccion(3).center); ED.render(screen, e)
+    _ir(e, 'jugadores')
     click(ED.R_LIBRES.center); ED.render(screen, e)
     click(ED.R_NUEVO.center); ED.render(screen, e)
     click(ED.R_NUEVO.center); ED.render(screen, e)
@@ -313,15 +319,16 @@ def test_crear_y_editar_jugador_libre():
 
 def test_ligas_y_clubes():
     e, db = _estado_editor()
-    click(ED.rect_seccion(2).center); ED.render(screen, e)
-    click(ED.rect_fila_lista(1).center); ED.render(screen, e)
+    _ir(e, 'ligas')
+    e['edit_lista_off'] = 1                                            # las segundas van tras las 12 y las copas
+    click(ED.rect_fila_lista(ED.claves_ligas().index('segunda_premier') - 1).center); ED.render(screen, e)
     assert e['edit_liga_sel'] == 'segunda_premier'
     click(ED.R_NOMBRE_LIGA.center); ED.render(screen, e)
     teclas(*([pygame.K_BACKSPACE] * 45), 'Z', pygame.K_RETURN); ED.render(screen, e)
     assert db['_ligas']['premier']['nombre_2a'] == 'Z'
-    click(ED.rect_seccion(1).center); ED.render(screen, e)
+    _ir(e, 'clubes')
     assert e['edit_liga_sel'] == 'segunda_premier'
-    click(ED.rect_seccion(1).center); e['edit_liga_sel'] = 'premier'; ED.render(screen, e)
+    e['edit_liga_sel'] = 'premier'; pygame.event.clear(); ED.render(screen, e)
     click(ED.R_EQ_PRESUPUESTO.center); ED.render(screen, e)
     teclas(*([pygame.K_BACKSPACE] * 15), '5', pygame.K_RETURN); ED.render(screen, e)
     assert db['premier'][0]['balance'] == 5

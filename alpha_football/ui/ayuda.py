@@ -601,56 +601,39 @@ def _ayuda_editor(estado: dict) -> list:
     if drop:
         ops = E._opciones_dropdown(drop, estado)
         nombre = {'estilo_dt': "estilo táctico", 'posicion': "posición", 'rasgo': "rasgo"}.get(
-            drop, "rubro" if '_rubro_' in str(drop) else "patrocinador")     # v4.9.2: dropdowns de patrocinios
+            drop, "rubro" if '_rubro_' in str(drop) else "patrocinador")
         return [
             (_union(r for _v, _t, r in ops), "Lista desplegada", f"Clic en un {nombre} para elegirlo."),
-            (E.R_FORMULARIO, "Formulario", "Un clic fuera de la lista la cierra sin cambiar nada."),
-            (E.R_APLICAR, "Aplicar y guardar", "Guarda la base editada en disco para las próximas partidas."),
+            (E.R_FORMULARIO, "Ficha", "Un clic fuera de la lista la cierra sin cambiar nada."),
+            (E.R_APLICAR, "Guardar", "Guarda la base editada para las próximas carreras."),
         ]
-    # v4.6.0: secciones ENTRENADORES / CLUBES / LIGAS / JUGADORES
-    seccion = estado.get('edit_seccion', 'entrenadores')
-    libres = estado.get('edit_liga_sel') == E.LIBRES
-    its = [(_union(E.rect_seccion(i) for i in range(len(E.SECCIONES))), "Secciones",
-            "Entrenadores, clubes, ligas o jugadores (Tab cambia de sección).")]
+    seccion = estado.get('edit_seccion', 'clubes')
+    its = [(_union(E.rect_seccion(i) for i in range(len(E.SECCIONES))), "Pestañas",
+            "Clubes, jugadores, DT, ligas y copas o marcas (Tab cambia).")]
     if seccion == 'ligas':
-        its += [(_union(E.rect_fila_lista(i) for i in range(10)), "Ligas", "Las 16 ligas (1ª y 2ª de cada país). ▲ ▼ desplazan."),
-                (E.R_NOMBRE_LIGA, "Nombre", "Clic y escribe el nombre de la liga (máx. 40).")]
+        its += [(E.R_COL_LISTAS, "Ligas y copas", "Primeras divisiones, copas y después las segundas. ↑ ↓ eligen."),
+                (E.R_NOMBRE_LIGA, "Nombre", "Clic y escribe. Vacío = el nombre original.")]
+    elif seccion == 'marcas':
+        its += [(_union(E.rect_tab_liga(i) for i in range(len(E.REGIONES))), "Región", "Filtra las marcas."),
+                (E.R_COL_LISTAS, "Marcas", "Busca por nombre y elige una."),
+                (E.R_NOMBRE_MARCA, "Nombre", "Clic y escribe el nuevo nombre de la marca.")]
     else:
         its.append((_union(E.rect_tab_liga(i) for i in range(len(E.pestanas_editor()))), "País",
-                    "País (ING, ESP...) o copa internacional (LIB, UCL) que se edita."))
-        if seccion in ('entrenadores', 'jugadores'):
-            its.append((_union([E.R_LIBRES, E.R_NUEVO]) if libres else E.R_LIBRES, "Libres",
-                        "Los sin club: entran a tus carreras nuevas desde el inicio. + NUEVO crea uno; BORRAR lo quita."))
-    if seccion == 'entrenadores':
-        its += [(_union(E.rect_fila_lista(i) for i in range(10)), "Entrenadores", "El DT de cada club (o los libres)."),
-                (E.R_DT_NOMBRE, "Nombre", "Vacío = el DT real del club."),
-                (_union([E.R_DT_ESTILO, E.R_DT_CALIF]), "Estilo y calificación",
-                 "Estilo táctico (también el del club) y calificación 1-99: define su sueldo.")]
-    elif seccion == 'clubes':
-        its += [(_union(E.rect_fila_lista(i) for i in range(10)), "Clubes", "Clic en un club para editarlo."),
-                (_union([E.R_EQ_NOMBRE, E.R_EQ_PRESUPUESTO]), "Nombre y presupuesto",
-                 "Clic y escribe; Enter confirma. Presupuesto en pesos enteros."),
-                (_union([E.rect_patro_campo('camiseta', 'rubro'), E.rect_patro_campo('estadio', 'marca')]), "Patrocinios",   # v4.9.2
-                 "Marcas con que el club arranca la 1ª temporada. Clic en rubro o marca abre la lista de su región.")]
-    elif seccion == 'jugadores':
-        if not libres:
-            its += [(_union(E.rect_fila('equipos', i) for i in range(5)), "Clubes", "Clic en un club para ver su plantilla."),
-                    (_union(E.rect_fila('jugadores', i) for i in range(5)), "Jugadores", "Clic en un jugador para editarlo.")]
+                    "País o copa que se edita; abajo, 1ª o 2ª división."))
+        its.append((E.R_COL_LISTAS, "Lista", "Busca por nombre; clic o ↑ ↓ para elegir."))
+        if seccion == 'clubes':
+            its += [(E.R_FORMULARIO, "Ficha del club", "Nombre, presupuesto, colores, diseño, dorsal y patrocinios."),
+                    (E.R_NUEVO, "Club nuevo", "Entra en lugar del elegido: la liga sigue con 12.")]
         else:
-            its.append((_union(E.rect_fila_lista(i) for i in range(10)), "Jugadores libres", "Clic en uno para editarlo."))
-        ji = estado.get('edit_jugador_idx', -1)
-        if isinstance(ji, int) and ji >= 0:
-            its += [
-                (_union([E.R_J_NOMBRE, E.R_J_APELLIDO]), "Nombre y apellido", "Clic y escribe; Enter confirma. Mientras escribes, H es una letra."),
-                (_union([E.R_J_OVR, E.R_J_EDAD]), "OVR y edad", "Media (máx. 99) y edad del jugador; solo números."),
-                (E.R_J_POSICION, "Posición", "Despliega la lista: POR, DEF, MED o DEL."),
-                (_union([E.R_J_RASGO, E.R_J_POTENCIAL]), "Rasgo y potencial", "Rasgo especial del jugador y su techo de media (máx. 99)."),
-            ]
-    its += [
-        (_union([E.R_ARCHIVO, E.R_EXPORTAR, E.R_IMPORTAR, E.R_RESTAURAR]), "Archivo y restaurar",
-         "Exporta o importa la base en el JSON escrito. RESTAURAR BASE descarta todas las ediciones."),
-        (_union([E.R_APLICAR, E.R_VOLVER]), "Aplicar / volver", "APLICAR guarda la base en disco; VOLVER regresa al menú."),
-    ]
+            its += [(E.R_LIBRES, "Sin club", "Los DT o jugadores que no tienen club."),
+                    (E.R_FORMULARIO, "Ficha", "Clic en un campo y escribe; Enter confirma.")]
+            if seccion == 'jugadores':
+                its.append((E.R_NUEVO, "Nuevo jugador", "Crea uno en el club elegido o sin club."))
+    its += [(E.R_APLICAR, "Guardar", "Guarda para las próximas carreras (Ctrl+S). Deja 3 copias."),
+            (E.R_DESHACER, "Deshacer", "Vuelve un paso atrás (Ctrl+Z)."),
+            (E.R_VOLVER, "Volver", "Si hay cambios sin guardar, pregunta antes (Esc)."),
+            (E.R_RESTAURAR, "Restaurar base", "Pide confirmación y deja una copia .bak con la fecha."),
+            (_union([E.R_ARCHIVO, E.R_IMPORTAR]), "Archivo", "Exporta o importa la base en un JSON.")]
     return its
 
 

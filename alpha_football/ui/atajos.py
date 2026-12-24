@@ -37,7 +37,7 @@ ATAJOS = {
     'stats_screen': "← → Pestañas · L Liga · T Mi equipo · Enter Elegir · H Ayuda · ESC Volver",
     'save_slots_screen': "↑ ↓ Slot · Enter Guardar/Cargar · Supr Borrar · H Ayuda · ESC Volver",
     'resumen_temporada_screen': "Enter Empezar temporada · H Ayuda",
-    'edit_screen': "Tab Sección · ↑ ↓ Lista · → Plantilla · ← Club · Ctrl+S Guardar · Clic Editar · Enter Confirmar texto · H Ayuda · ESC Menú",
+    'edit_screen': "Tab Pestaña · ↑ ↓ Lista · → Plantilla · ← Clubes · Ctrl+S Guardar · Ctrl+Z Deshacer · Enter Confirmar texto · H Ayuda · ESC Menú",
     'promo_releg_screen': "Enter Continuar · H Ayuda · ESC Continuar",
     'otras_ligas_screen': "↑ ↓ País · ← → División · C Copas · H Ayuda · ESC Volver",   # v3.8.0
     'plantilla_screen': "↑ ↓ Jugador · Enter Ficha · Tab Pestaña · F Línea · S Orden · C Curso · T Transferible · R Renovar · P Préstamo · L Liberar · H Ayuda · ESC Volver",

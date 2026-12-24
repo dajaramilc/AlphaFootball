@@ -125,6 +125,9 @@ def _generada(nombre: str) -> dict:
             'pantalon': secundario, 'medias': principal, 'dorsal': DORSAL_FIGURA_DEFECTO}
 
 
+_PROPIAS: dict = {}           # {nombre: identidad puesta a mano} de los clubes vistos en juego
+
+
 def de(equipo) -> dict:
     """Ficha del club: colores RGB, diseño de la camiseta y dorsal de la figura."""
     nombres = _nombres(equipo)
@@ -134,7 +137,15 @@ def de(equipo) -> dict:
         ficha = _generada(nombres[-1] if nombres else '')
     else:
         ficha = {k: (_rgb(v) if k in CAMPOS_COLOR else v) for k, v in zip(CAMPOS, fila)}
-    propia = None if isinstance(equipo, str) else _dato(equipo, 'identidad')
+    if isinstance(equipo, str):               # quien solo tiene el nombre ve lo último que trajo ese club
+        propia = _PROPIAS.get(equipo)
+    else:
+        propia = _dato(equipo, 'identidad')
+        if not isinstance(equipo, dict) and nombres:     # los dicts del editor aún no son un club en juego
+            if propia:
+                _PROPIAS[nombres[0]] = propia
+            else:
+                _PROPIAS.pop(nombres[0], None)
     for clave, valor in (propia.items() if isinstance(propia, dict) else ()):
         if clave in CAMPOS_COLOR and _rgb(valor):
             ficha[clave] = _rgb(valor)

@@ -10,6 +10,7 @@ Libertadores con 8 grupos de 4). Este módulo es:
      CHAMPIONS / LIBERTADORES. Las funciones de dibujo se reutilizan en el hub y en OTRAS LIGAS.
 """
 
+from alpha_football.paises import titulo_copa
 from alpha_football.ui import manga as M, navegacion
 import sys
 import random
@@ -963,8 +964,8 @@ def render(screen, estado: dict) -> Optional[str]:
 
         # --- Dibujo ---
         draw_gradient_bg(screen)
-        nombre_largo = "CHAMPIONS LEAGUE" if tipo == 'champions' else "COPA LIBERTADORES"
-        draw_text(screen, f"{nombre_largo} · T{estado.get('temporada', 1)}", (40, 16), size='xl', color='dorado')
+        nombre_largo = titulo_copa(tipo, "CHAMPIONS LEAGUE" if tipo == 'champions' else "COPA LIBERTADORES")
+        _txt(screen, f"{nombre_largo} · T{estado.get('temporada', 1)}", (40, 16), 48, 'dorado', 850)
         if c:
             fase = c.get('fase_actual', '')
             sub = f"Campeón: {c['campeon']}" if c.get('campeon') else f"En juego: {fase}"
@@ -977,12 +978,12 @@ def render(screen, estado: dict) -> Optional[str]:
         # selector CHAMPIONS / LIBERTADORES
         pygame.draw.rect(screen, COLORS['caja'], R_SELECTOR_COPA)
         mitad = R_SELECTOR_COPA.width // 2
-        for k, (t, etiqueta) in enumerate((('champions', "CHAMPIONS"), ('libertadores', "LIBERTADORES"))):
+        for k, (t, etiqueta) in enumerate(((t, titulo_copa(t, t.upper())) for t in ('champions', 'libertadores'))):
             r = pygame.Rect(R_SELECTOR_COPA.x + k * mitad, R_SELECTOR_COPA.y, mitad, R_SELECTOR_COPA.height)
             activo = t == tipo
             if activo:
                 pygame.draw.rect(screen, _col('azul'), r.inflate(-6, -6))
-            _txt(screen, etiqueta, r.center, 17, 'bg' if activo else 'blanco', ancla='center')
+            _txt(screen, etiqueta, r.center, 17, 'bg' if activo else 'blanco', r.width - 14, ancla='center')
         pygame.draw.rect(screen, _col('azul'), R_SELECTOR_COPA, width=1)
 
         # pestañas
