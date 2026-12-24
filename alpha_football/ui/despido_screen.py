@@ -11,30 +11,25 @@ import logging
 from typing import Optional
 import pygame
 
-try:
-    from alpha_football.ui.theme import (
-        SCREEN_W, SCREEN_H, COLORS, get_font, draw_gradient_bg, draw_panel, draw_button, draw_text
-    )
-except Exception:
-    SCREEN_W, SCREEN_H = 1280, 720
-    COLORS = {'bg': (10, 14, 26), 'verde': (0, 255, 136), 'dorado': (255, 215, 0),
-              'rojo': (255, 68, 68), 'azul': (0, 191, 255), 'blanco': (255, 255, 255), 'panel': (20, 26, 46)}
-    def get_font(size): return pygame.font.Font(None, 24)
-    def draw_gradient_bg(screen): screen.fill((10, 14, 26))
-    def draw_panel(screen, rect): pygame.draw.rect(screen, (20, 26, 46), rect, border_radius=8)
-    def draw_button(screen, rect, text, hover): pygame.draw.rect(screen, (20, 26, 46), rect, border_radius=6); return rect
-    def draw_text(screen, text, pos, size='md', color='blanco', shadow=True): pass
+from alpha_football.ui import figuras_tinta as F
+from alpha_football.ui import laminas as L
+from alpha_football.ui import manga as M
+from alpha_football.ui.paginas_temporada import persona_de
 
 from alpha_football import directiva as D
 
 logger = logging.getLogger(__name__)
 
 
+R_CABECERA = pygame.Rect(20, 14, 1240, 150)             # expuestos (ayuda H)
+R_ESCENA = pygame.Rect(20, 14, 300, 150)
+
+
 def _rects_opciones(n: int) -> list:
     """Tarjetas en una fila; con 4 (renovar + 3 clubes) se angostan para entrar en 1280."""
-    gap = 18
-    w = min(404, (SCREEN_W - 32 - gap * max(0, n - 1)) // max(1, n))
-    return [pygame.Rect(16 + i * (w + gap), 210, w, 380) for i in range(n)]
+    gap = 14
+    w = min(404, (1240 - gap * max(0, n - 1)) // max(1, n))
+    return [pygame.Rect(20 + i * (w + gap), 214, w, 472) for i in range(n)]
 
 
 RENOVAR = 'renovar'       # primera tarjeta cuando el club mantiene su oferta de renovación
@@ -63,7 +58,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         opciones = items(pend)
         rects = _rects_opciones(len(opciones))
         mouse_pos = pygame.mouse.get_pos()
-        from alpha_football.ui.foco import traducir_eventos, marcar   # v4.2.0: teclado
+        from alpha_football.ui.foco import traducir_eventos   # v4.2.0: teclado
         foco, eventos = traducir_eventos(estado, 'foco_despido', rects, list(pygame.event.get()))
         for ev in eventos:
             if ev.type == pygame.QUIT:
@@ -87,62 +82,66 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                         estado['contrato_modo'] = 'alta'      # v3.2.0: contrato con el club nuevo
                         return 'contrato_dt_screen'
 
-        draw_gradient_bg(screen)
-        draw_text(screen, pend.get('titulo', "¡DESPEDIDO!"), (16, 20), size='xl', color='rojo')   # v3.2.0
-        # el motivo puede ser largo: se parte en hasta 2 líneas que entren entre y=78 y y=140
-        motivo = str(pend.get('motivo', ''))
-        palabras, lineas = motivo.split(), ['']
-        if get_font('md').size(motivo)[0] <= SCREEN_W - 32:
-            palabras, lineas = [], [motivo]
-        for p in palabras:
-            prueba = f"{lineas[-1]} {p}".strip()
-            if get_font('sm').size(prueba)[0] <= SCREEN_W - 32 or not lineas[-1]:
-                lineas[-1] = prueba
-            elif len(lineas) < 2:
-                lineas.append(p)
-            else:
-                lineas[-1] = lineas[-1].rstrip('.') + '…'
-                break
-        for k, linea in enumerate(lineas):
-            draw_text(screen, linea, (16, 84 + k * 26), size='sm' if palabras else 'md', color='blanco')
-        draw_text(screen, ("Renueva con tu club o elige otra oferta:" if pend.get('renovable')
-                           else "Te ofrecen el banquillo. Elige dónde sigue tu carrera:"),
-                  (16, 150), size='md', color='dorado')
+        M.papel(screen)
+        fin = pend.get('titulo') == "FIN DE CONTRATO"
+        cab = R_CABECERA
+        pygame.draw.rect(screen, M.TINTA, cab)
+        escena = L.despedida if fin else L.se_va_con_caja
+        L.en_pantalla(screen, R_ESCENA, ('despido', fin, estado.get('dt_nombre')), lambda c: escena(c, L.dt_de(estado), None, 5))
+        x, w = R_ESCENA.right + 24, cab.right - R_ESCENA.right - 48
+        titulo = str(pend.get('titulo', "¡DESPEDIDO!"))
+        M.texto(screen, titulo.capitalize() if titulo[:1].isalpha() else titulo[:1] + titulo[1:].capitalize(), (x, cab.y + 8), 64, 'titulo',
+                M.PAPEL, ancho=w)
+        ls, px = M.lineas_que_caben(str(pend.get('motivo', '')), w, 20, 'texto', 2, 15)
+        for k, ln in enumerate(ls):
+            M.texto(screen, ln, (x, cab.y + 86 + k * 26), px, 'texto', M.PAPEL)
         if not opciones:
-            draw_text(screen, "Nadie más te ofrece trabajo: la directiva te da otra oportunidad (clic para seguir).",
-                      (16, 220), size='md', color='rojo')
-        for eq, r in zip(opciones, rects):
-            hover = r.collidepoint(mouse_pos) or r is rects[foco]
-            draw_panel(screen, r)
-            if hover:
-                pygame.draw.rect(screen, COLORS['dorado'], r, width=3)
-            if eq == RENOVAR:
-                mi = estado.get('mi_equipo')
-                x, y = r.x + 20, r.y + 20
-                pygame.draw.rect(screen, COLORS['verde'], r, width=2)
-                draw_text(screen, "RENOVAR", (x, y), size='lg', color='verde')
-                draw_text(screen, getattr(mi, 'nombre', 'Tu club')[:24], (x, y + 46), size='md', color='dorado')
-                draw_text(screen, "Tu club mantiene su oferta.", (x, y + 110), size='sm', color='blanco')
-                draw_text(screen, "Sigues con tu plantilla", (x, y + 140), size='sm', color='blanco')
-                draw_text(screen, "y con sueldo de renovación.", (x, y + 164), size='sm', color='blanco')
-                boton = pygame.Rect(r.x + 20, r.bottom - 68, r.width - 40, 48)
-                draw_button(screen, boton, "VER RENOVACIÓN", hover)
-                continue
-            liga = _liga_de(estado, eq)
-            x, y = r.x + 20, r.y + 20
-            draw_text(screen, eq.nombre[:24], (x, y), size='lg', color='dorado')
-            draw_text(screen, f"{getattr(liga, 'nombre', '?')[:30]}", (x, y + 46), size='sm', color='azul')
-            draw_text(screen, f"{'2ª' if getattr(liga, 'division', 1) == 2 else '1ª'} división", (x, y + 70), size='sm', color='azul')
-            draw_text(screen, f"MEDIA {eq.ovr_promedio}", (x, y + 110), size='lg', color='verde')
-            draw_text(screen, f"Presupuesto ${eq.balance / 1_000_000:.1f}M", (x, y + 160), size='md', color='blanco')
-            draw_text(screen, f"Plantilla {len(eq.jugadores)} jugadores", (x, y + 194), size='md', color='blanco')
-            estrella = max(eq.jugadores, key=lambda j: j.overall, default=None)
-            if estrella is not None:
-                draw_text(screen, f"Figura: {estrella.nombre_completo[:22]} ({estrella.overall})", (x, y + 228),
-                          size='sm', color='blanco')
-            boton = pygame.Rect(r.x + 20, r.bottom - 68, r.width - 40, 48)
-            draw_button(screen, boton, "ACEPTAR OFERTA", hover)
+            r = pygame.Rect(20, 180, 1240, 506)
+            L.en_pantalla(screen, r, ('nadie', estado.get('dt_nombre')), lambda c: L.telefono_mudo(c, L.dt_de(estado), None, 1))
+            t = pygame.Rect(r.x + 24, r.bottom - 120, 800, 96)
+            pygame.draw.rect(screen, M.TINTA, t)
+            M.texto(screen, "Nadie más llama", (t.x + 18, t.y + 8), 42, 'titulo', M.PAPEL)
+            M.texto(screen, "La directiva te da otra oportunidad. Clic o Enter para seguir.", (t.x + 18, t.y + 60), 20, 'negrita', M.PAPEL,
+                    ancho=t.w - 36)
+            return None
+        M.texto(screen, "Renueva con tu club o elige otra oferta" if pend.get('renovable') else "Te ofrecen el banquillo: elige dónde sigue tu carrera",
+                (20, 173), 30, 'titulo', ancho=1240)
+        for i, (eq, r) in enumerate(zip(opciones, rects)):
+            _tarjeta(screen, estado, r, eq, i == foco, r.collidepoint(mouse_pos))
         return None
     except Exception as e:
         logger.error(f"Error en despido_screen: {e}", exc_info=True)
         return 'league_screen'
+
+
+def _tarjeta(screen, estado: dict, r: pygame.Rect, eq, en_foco: bool, encima: bool) -> None:
+    """Una oferta: la figura del club, su media y su plata. La tarjeta entera se pulsa; en rojo, la que tiene el foco."""
+    renovar = eq == RENOVAR
+    club = estado.get('mi_equipo') if renovar else eq
+    M.vineta(screen, r)
+    foto = pygame.Rect(r.x, r.y, r.width, 196)
+    if club is not None and club.jugadores:
+        p = persona_de(estado, club)
+        L.en_pantalla(screen, foto, ('oferta', club.nombre, p.clave), lambda c: L.ESCENAS['portada'](c, p, p, 1, {}))
+    x, w, y = r.x + 18, r.width - 36, foto.bottom + 10
+    ls, px = M.lineas_que_caben(getattr(club, 'nombre', "Tu club"), w, 38, 'titulo', 2 if r.width < 350 else 1, 24)
+    for ln in ls:
+        M.texto(screen, ln, (x, y), px, 'titulo')
+        y += round(px * .95)
+    liga = _liga_de(estado, club)
+    M.texto(screen, f"{getattr(liga, 'nombre', '?')}, {getattr(liga, 'division', 1)}ª división", (x, y + 3), 17, 'texto', M.GRIS, ancho=w)
+    y += 34
+    if renovar:
+        M.etiqueta(screen, "Tu club mantiene su oferta", (x, y), 16, ancho=w)
+        M.parrafo(screen, "Sigues con tu plantilla y con sueldo de renovación.", (x, y + 38, w, 60), 18)
+    else:
+        M.texto(screen, eq.ovr_promedio, (x, y - 6), 56, 'titulo')
+        M.texto(screen, "media", (x + 2, y + 54), 16, 'negrita', M.GRIS)
+        estrella = max(eq.jugadores, key=lambda j: j.overall, default=None)
+        for k, t in enumerate([f"${eq.balance / 1_000_000:.1f}M de presupuesto", f"{len(eq.jugadores)} jugadores"]
+                              + ([f"Figura: {estrella.nombre_completo} ({estrella.overall})"] if estrella is not None else [])):
+            M.texto(screen, t, (x + 88, y + 1 + k * 25), 17, 'negrita' if k == 0 else 'texto', ancho=w - 88)
+    boton = pygame.Rect(r.x + 16, r.bottom - 62, r.width - 32, 48)
+    M.boton(screen, boton, "Ver renovación" if renovar else "Aceptar oferta", encima, principal=en_foco, px=22, registrar=False)
+    if en_foco:
+        pygame.draw.rect(screen, M.TINTA, r.inflate(6, 6), 6)

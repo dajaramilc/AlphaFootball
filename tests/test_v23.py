@@ -137,7 +137,7 @@ with open('alpha_football/ui/resumen_temporada_screen.py', 'r', encoding='utf-8'
 assert 'promo_releg_data' in code, 'debe tener la estructura del swap'
 assert 'user_ascendio' in code, 'debe detectar ascenso'
 assert 'user_descendio' in code, 'debe detectar descenso'
-assert 'pos_user = 1' in code, 'debe inicializar pos_user (fix)'
+assert 'if eq.id == mi_equipo.id), 1)' in code, 'el puesto del user debe tener valor por defecto (fix)'
 assert '_BONO_LIGA_2A_X2' in code, 'debe tener la tabla ×2'
 print('  swap + fix pos_user + bono ×2 OK')
 

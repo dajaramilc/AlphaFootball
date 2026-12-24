@@ -229,35 +229,41 @@ def test_gala_screen_no_se_traba():
 
 
 def _colores_gala(e):
-    """{texto dibujado: color} de la gala que está en pantalla (espía el draw_text de la pantalla)."""
+    """{texto dibujado: 'tuyo' o 'ajeno'} de la gala en pantalla: el ganador tuyo lleva la etiqueta «uno de los tuyos»
+    y los del podio tuyos van en papel sobre tinta (espía M.texto y M.etiqueta)."""
     from alpha_football.ui import gala_balon_screen as G
-    vistos, orig = {}, G.draw_text
+    M = G.M
+    vistos, orig, etiqueta, ganador = {}, M.texto, M.etiqueta, []
 
-    def espia(scr, txt, pos, **k):
-        vistos[txt] = k.get('color')
-        return orig(scr, txt, pos, **k)
-    G.draw_text = espia
+    def espia(scr, txt, pos, px=18, estilo='texto', color=M.TINTA, *a, **k):
+        vistos[str(txt)] = 'tuyo' if color == M.PAPEL or (ganador and ganador[0] and 'Uno Primero' in str(txt)) else 'ajeno'
+        return orig(scr, txt, pos, px, estilo, color, *a, **k)
+
+    def espia_etiqueta(scr, t, *a, **k):
+        ganador.append('tuyos' in str(t))
+        return etiqueta(scr, t, *a, **k)
+    M.texto, M.etiqueta = espia, espia_etiqueta
     try:
         pygame.event.clear(); assert G.render(screen, e) is None
     finally:
-        G.draw_text = orig
+        M.texto, M.etiqueta = orig, etiqueta
     return vistos
 
 
-def test_gala_screen_pinta_de_verde_a_los_tuyos():
+def test_gala_screen_destaca_a_los_tuyos():
     e = estado_carrera('premier'); mi = e['mi_equipo']
     de = lambda c, nombre: next(col for t, col in c.items() if nombre in t)
     gala = {'premio': 'balon_oro', 'fecha': "2027-10-25", 'datos': _datos("Otro FC"), 'tuyos': ["Dos Segundo"]}
     e['datos_carrera']['gala_premio_pendiente'] = [gala]
     c = _colores_gala(e)                               # con 'tuyos' manda el nombre, no el club del cierre
-    assert (de(c, "Uno Primero"), de(c, "Dos Segundo"), de(c, "Tres Tercero")) == ('blanco', 'verde', 'blanco')
+    assert (de(c, "Uno Primero"), de(c, "Dos Segundo"), de(c, "Tres Tercero")) == ('ajeno', 'tuyo', 'ajeno')
     del gala['tuyos']; gala['datos'] = _datos(mi.nombre)
     c = _colores_gala(e)                               # gala guardada sin la clave: por club, como antes
-    assert (de(c, "Uno Primero"), de(c, "Dos Segundo")) == ('verde', 'blanco')
+    assert (de(c, "Uno Primero"), de(c, "Dos Segundo")) == ('tuyo', 'ajeno')
     gala['tuyos'] = 7
     c = _colores_gala(e)                               # 'tuyos' dañado: no rompe ni descarta la gala
-    assert de(c, "Uno Primero") == 'verde' and e['datos_carrera']['gala_premio_pendiente'] == [gala]
-    print("  test_gala_screen_pinta_de_verde_a_los_tuyos: OK")
+    assert de(c, "Uno Primero") == 'tuyo' and e['datos_carrera']['gala_premio_pendiente'] == [gala]
+    print("  test_gala_screen_destaca_a_los_tuyos: OK")
 
 
 def test_hub_abre_la_gala_y_esta_registrada():
@@ -299,7 +305,7 @@ TESTS = [test_fechas_de_gala, test_sudamericano_solo_ligas_sudamericanas, test_c
          test_save_viejo_y_datos_danados, test_pendientes_que_no_son_una_lista,
          test_el_reloj_entrega_el_dia_de_la_gala, test_frenar_false_entrega_y_deja_la_gala_sin_frenar,
          test_cerrar_un_partido_no_deja_frenado_el_siguiente_continuar,
-         test_gala_screen_flujo, test_gala_screen_no_se_traba, test_gala_screen_pinta_de_verde_a_los_tuyos,
+         test_gala_screen_flujo, test_gala_screen_no_se_traba, test_gala_screen_destaca_a_los_tuyos,
          test_hub_abre_la_gala_y_esta_registrada, test_ascensos_sin_balon_y_palmares_doble]
 
 if __name__ == '__main__':

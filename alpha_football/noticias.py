@@ -12,6 +12,7 @@ import importlib
 import logging
 import os
 import re
+import zlib
 from datetime import date
 from typing import Optional
 
@@ -45,6 +46,19 @@ COLOR = {'resultado': (38, 84, 150), 'fichaje': (22, 122, 92), 'rumor': (112, 72
          'descenso': (146, 44, 44), 'lesion': (170, 62, 50), 'vestuario': (128, 86, 52),
          'premio': (190, 150, 40), 'promesa': (34, 132, 146), 'record': (184, 96, 30),
          'logro': (150, 112, 30), 'economia': (62, 104, 74), 'general': (58, 66, 82), 'prensa': (86, 72, 126)}
+
+# categoría -> láminas dibujadas por programa (las escenas de ui/laminas.py). Se suman a las imágenes de RUTA_IMAGENES:
+# cada noticia nueva lleva la que hace más tiempo no sale.
+LAMINAS = {
+    'resultado': ('gol', 'atajada', 'abrazo', 'hinchada', 'banca', 'marcador', 'lluvia_heroica', 'portada', 'chilena', 'duelo',
+                  'rodillas', 'cara_a_cara', 'derrota'),
+    'logro': ('copa_arriba', 'medalla_oro', 'podio', 'vitrina', 'sello', 'dt_en_hombros', 'beso_copa', 'reverencia', 'revista'),
+    'ascenso': ('sube_escalera', 'primera', 'pelotera', 'trapo', 'bus_campeon'),
+    'entrenador': ('dt_raya', 'dt_espaldas', 'pizarra', 'dt_presentado', 'silla_caliente'),
+    'general': ('centro', 'estadio_lleno', 'periodico', 'tunel', 'microfonos'),
+    'premio': ('balon_de_oro', 'alfombra', 'sobre', 'trono', 'aplausos'),
+    'promesa': ('sombra_grande', 'domina_balon', 'estrella_nace', 'conos', 'afiche'),
+}
 
 RUTA_IMAGENES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets', 'noticias')
 EXT_IMAGEN = ('jpg', 'jpeg', 'png')
@@ -197,6 +211,7 @@ def publicar(estado: dict, tipo: str, titular: str, cuerpo: str, importancia: in
               'equipos_ids': _ids(equipos), 'jugadores_ids': ids_jug, 'jugadores_nombres': nombres_jug,
               'dt_ids': _ids(dts),
               'leida': False, 'fecha_creacion': _hoy(estado)})
+    _elegir_lamina(estado, n, equipos, jugadores)
     noticias.insert(0, n)
     while len(noticias) > MAX_NOTICIAS:      # sale la de menor importancia y, a igualdad, la más vieja
         noticias.remove(min(noticias, key=lambda x: (x['importancia'], x['temporada'], x['jornada'], x['id'])))
@@ -369,20 +384,100 @@ def etiqueta(noticia: dict) -> str:
     return ETIQUETA.get(noticia.get('tipo'), ETIQUETA['otro'])
 
 
+def _color_ficha(club) -> dict:
+    """El club como lo necesita una lámina: nombre y uniforme (el editado, si se cambió), listo para el JSON."""
+    from alpha_football import identidad
+    f = identidad.de(club)
+    return dict({k: list(v) if isinstance(v, tuple) else v for k, v in f.items()}, nombre=club.nombre)
+
+
+def _reparto(estado: dict, n: dict, equipos, jugadores) -> dict:
+    """Quién sale en la lámina: los clubes de la noticia (o el tuyo) con sus colores y un jugador de cada uno; en un
+    resultado manda el que ganó y va el marcador."""
+    mi, liga = estado.get('mi_equipo'), estado.get('liga')
+    cerca = list(getattr(liga, 'equipos', None) or [])
+    clubes = [e if hasattr(e, 'jugadores') else next((x for x in cerca if x.id == e), None) for e in equipos or ()]
+    clubes = [e for e in clubes if e is not None]
+    if not clubes:                                  # el club viene solo en el titular (ascensos, premios)
+        todos = {id(e): e for e in [mi] + cerca if e is not None}
+        for mapa in ('primera_division', 'segunda_division'):
+            for lg in (estado.get(mapa) or {}).values():
+                todos.update((id(e), e) for e in getattr(lg, 'equipos', None) or [])
+        texto = f"{n['titular']} {n['cuerpo']}"
+        clubes = sorted((e for e in todos.values() if e.nombre in texto), key=lambda e: texto.index(e.nombre))
+    if not clubes and mi is not None:
+        clubes = [mi]
+    clubes, goles = clubes[:2], None
+    if n['tipo'] == 'resultado' and len(clubes) == 2:
+        m = re.search(r'(\d+)-(\d+)', n['titular'] + ' ' + n['cuerpo'])
+        if m:
+            goles = [int(m.group(1)), int(m.group(2))]          # el texto siempre dice primero los del ganador
+            if goles[0] != goles[1] and f"derrotó a {clubes[0].nombre}" in n['cuerpo']:
+                clubes.reverse()
+    saltos = (estado.get('datos_carrera') or {}).get('caras_salto') or {}
+    citados = [j for j in jugadores or () if hasattr(j, 'overall')]
+    if not citados and any(isinstance(j, dict) for j in jugadores or ()):
+        citados = [j for j, _club in jugadores_de(estado, n)]
+    fuera = []
+    for club in clubes:
+        j = next((x for x in citados if any(x is y for y in club.jugadores)), None) \
+            or max(club.jugadores, key=lambda x: (x.overall, x.posicion != 'POR'), default=None)
+        if j is None:
+            fuera.append({'id': club.nombre, 'nombre': ''})
+            continue
+        if not getattr(j, 'dorsal', 0):
+            from alpha_football import identidad
+            identidad.dorsales(club)
+        fuera.append({'id': j.id, 'nombre': j.nombre_completo, 'dorsal': j.dorsal, 'pos': j.posicion,
+                      'salto': _entero(saltos.get(str(j.id)) if isinstance(saltos, dict) else 0, 0)})
+    d = {'clubes': [_color_ficha(e) for e in clubes], 'jugadores': fuera}
+    return dict(d, goles=goles) if goles else d
+
+
+def _elegir_lamina(estado: dict, n: dict, equipos, jugadores) -> None:
+    """Pone en `n['lamina']` la imagen de su categoría que hace más tiempo no sale (primero, las que nunca han salido):
+    el nombre de una escena de ui/laminas.py o el de un archivo. El último uso se guarda en la partida."""
+    try:
+        dibujadas = LAMINAS.get(n['categoria'], ())
+        if (n['categoria'], len(n.get('jugadores_ids') or ()) == 1) == ('premio', False):
+            dibujadas = tuple(x for x in dibujadas if x != 'sobre')          # el sobre nombra a un solo ganador
+        if 'igualado' in n['titular'] or 'empataron' in n['cuerpo']:
+            dibujadas = tuple(x for x in dibujadas if x != 'derrota')
+        candidatas = list(dibujadas) + _archivos(n['categoria'])
+        if not candidatas:
+            return
+        dc = _dc(estado)
+        uso = dc.get('laminas_uso')
+        if not isinstance(uso, dict):
+            uso = dc['laminas_uso'] = {}
+        n['lamina'] = min(candidatas, key=lambda x: (_entero(uso.get(x), 0), zlib.crc32(f"{n['id']}:{x}".encode())))
+        uso[n['lamina']] = n['id']
+        if n['lamina'] in dibujadas:
+            n['lamina_datos'] = _reparto(estado, n, equipos, jugadores)
+    except Exception as e:
+        logger.error(f"noticias: no se pudo elegir la lámina de {n.get('id')}: {e}", exc_info=True)
+
+
+def _archivos(cat: str) -> list:
+    """Los archivos `<categoria><n>.png` de RUTA_IMAGENES, en orden."""
+    try:
+        patron = re.compile(rf"^{re.escape(str(cat))}(\d+)\.({'|'.join(EXT_IMAGEN)})$", re.IGNORECASE)
+        return [a for _n, a in sorted((int(m.group(1)), a) for a in os.listdir(RUTA_IMAGENES) for m in [patron.match(a)] if m)]
+    except OSError:
+        return []                            # la carpeta no existe: sin imágenes
+
+
 def imagen(noticia: dict) -> Optional[str]:
-    """Ruta de la imagen que le toca: `<categoria><n>.png` de RUTA_IMAGENES, siempre la misma para ese id.
-    None si la categoría no tiene imágenes (la tarjeta usa entonces COLOR)."""
+    """Ruta de la imagen que le toca: la que se eligió al publicarla o, en una noticia vieja, `<categoria><n>.png` según
+    su id (siempre la misma). None si la categoría no tiene imágenes (la tarjeta usa entonces COLOR)."""
     cat = noticia.get('categoria') or CATEGORIA.get(noticia.get('tipo'))
     if not cat:
         return None
-    try:
-        patron = re.compile(rf"^{re.escape(str(cat))}(\d+)\.({'|'.join(EXT_IMAGEN)})$", re.IGNORECASE)
-        archivos = sorted((int(m.group(1)), a) for a in os.listdir(RUTA_IMAGENES) for m in [patron.match(a)] if m)
-    except OSError:
-        return None                          # la carpeta no existe: sin imágenes
+    archivos = _archivos(cat)
     if not archivos:
         return None
-    return os.path.join(RUTA_IMAGENES, archivos[_entero(noticia.get('id'), 0) % len(archivos)][1])
+    elegido = noticia.get('lamina')
+    return os.path.join(RUTA_IMAGENES, elegido if elegido in archivos else archivos[_entero(noticia.get('id'), 0) % len(archivos)])
 
 
 def _paso(estado: dict, modulo: str, funcion: str) -> None:

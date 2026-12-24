@@ -571,8 +571,8 @@ AYUDA['save_slots_screen'] = _ayuda_guardar
 def _ayuda_resumen(estado: dict) -> list:
     from alpha_football.ui import resumen_temporada_screen as T
     return [
-        (T.R_BANNER, "Campeón", "Campeón de la liga y tu posición final."),
-        (T.R_CLASIFICACION, "Clasificación final", "Tabla final de tu liga: ascensos, copas y descensos en color."),
+        (T.R_BANNER, "Campeón", "El campeón de la liga, con su figura, y tu puesto final."),
+        (T.R_CLASIFICACION, "Clasificación final", "Tabla final de tu liga, con tu club en tinta."),
         (T.R_PREMIOS, "Premios", "Bota de oro, máximo asistente, guante de oro y MVP de la liga."),
         (T.R_BONO, "Bono", "Dinero que recibe el club por la posición en la liga y lo cobrado en la copa."),
         (T.R_AVANZAR, "Empezar temporada", "Cierra la temporada y arranca la siguiente (Enter o Espacio)."),
@@ -911,13 +911,13 @@ def _ayuda_noticias(estado: dict) -> list:     # v0.4.23.0
 def _ayuda_despido(estado: dict) -> list:
     from alpha_football.ui import despido_screen as D
     pend = estado.get('despido_pendiente') or {}
-    n = len(pend.get('opciones') or [])
-    its = [(R(16, 20, 1248, 116), "Motivo", "Por qué terminó tu etapa en el club (despido o fin de contrato).")]
+    n = len(D.items(pend))
+    its = [(D.R_CABECERA, "Motivo", "Por qué terminó tu etapa en el club (despido o fin de contrato).")]
     if n:
         its.append((_union(D._rects_opciones(n)), "Ofertas de banquillo",
                     "Clubes que te quieren. Clic en una tarjeta para firmar allí tu nuevo contrato."))
     else:
-        its.append((R(16, 212, 1248, 40), "Sin ofertas", "Nadie más te ofrece trabajo: clic en cualquier lado para seguir."))
+        its.append((R(20, 180, 1240, 506), "Sin ofertas", "Nadie más te ofrece trabajo: clic en cualquier lado para seguir."))
     return its
 
 
@@ -1024,24 +1024,23 @@ def _ayuda_contrato_dt(estado: dict) -> list:
 # ---------------------------------------------------------------- veredicto de la directiva
 def _ayuda_veredicto(estado: dict) -> list:
     from alpha_football.ui import veredicto_screen as V
-    seguir = (R(12, 652, 300, 36), "Continuar", "Enter, Espacio o clic para seguir.")
+    seguir = (V.R_CONTINUAR, "Continuar", "Enter, Espacio o clic para seguir.")
     if int(estado.get('veredicto_paso', 0) or 0) == 0:
         return [(V.R_CORREO, "Correo de la directiva", "Evaluación de tu temporada frente al objetivo que te pidieron."), seguir]
-    return [(R(140, 190, 1000, 260), "Veredicto", "Posición final contra la meta, premio o multa, calificación y confianza."), seguir]
+    return [(V.R_VEREDICTO, "Veredicto", "Puesto final, premio o multa, calificación y confianza; debajo, los motivos y la meta."), seguir]
 
 
 # ---------------------------------------------------------------- ofertas de banquillo
 def _ayuda_ofertas_dt(estado: dict) -> list:
     from alpha_football.ui import ofertas_dt_screen as O
     try:
-        from alpha_football import entrenadores as EN
-        n = len(EN.ofertas_activas(estado)[:4])
+        n = len(O.filas(estado))
     except Exception:
         n = 0
     if not n:
         return [
-            (R(16, 110, 1000, 70), "Sin ofertas", "Si un club que va mal echa a su DT y tu calificación alcanza, te escribirá."),
-            (R(16, 16, 700, 56), "Ofertas de banquillo", "Aquí aparecen los clubes que te quieren como DT; duran 3 jornadas."),
+            (O.R_VACIO, "Sin ofertas", "Si un club que va mal echa a su DT y tu calificación alcanza, te escribirá."),
+            (R(20, 14, 700, 62), "Ofertas de banquillo", "Aquí aparecen los clubes que te quieren como DT; duran 3 jornadas."),
             (O.R_VOLVER, "Volver", "Regresa al hub (también ESC)."),
         ]
     return [
@@ -1064,9 +1063,9 @@ def _ayuda_gala(estado: dict) -> list:
     from alpha_football.ui import gala_balon_screen as G
     return [
         (G.R_PREMIO, "Premio", "Qué premio se entrega, de qué temporada y la fecha de la gala."),
-        (G.R_GANADOR, "Ganador", "El ganador con su club, su liga y sus números; en negrita si juega en tu club."),
-        (G.R_PODIO, "Podio", "Segundo y tercer puesto; en negrita los de tu club."),
-        (R(12, 652, 300, 36), "Continuar", "Enter, Espacio o clic para seguir."),
+        (G.R_GANADOR, "Ganador", "El ganador con su club, su liga y sus números; la etiqueta avisa si juega en tu club."),
+        (G.R_PODIO, "Podio", "Segundo y tercer puesto; en tinta los de tu club."),
+        (G.R_CONTINUAR, "Continuar", "Enter, Espacio o clic para seguir."),
     ]
 
 

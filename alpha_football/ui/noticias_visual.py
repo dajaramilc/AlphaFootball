@@ -195,7 +195,14 @@ def _color_de(noticia: dict) -> tuple:
 
 
 def _fondo(noticia: dict, w: int, h: int) -> pygame.Surface:
-    """La imagen de la categoría recortada para cubrir w × h, o el color de la categoría."""
+    """La lámina dibujada, la imagen de la categoría recortada para cubrir w × h o el color de la categoría."""
+    try:
+        from alpha_football.ui import laminas
+        s = laminas.foto(noticia, w, h)
+        if s is not None:
+            return s
+    except Exception as e:
+        logger.error(f"No se pudo dibujar la lámina de la noticia {noticia.get('id')}: {e}", exc_info=True)
     s = pygame.Surface((w, h))
     ruta = None
     try:

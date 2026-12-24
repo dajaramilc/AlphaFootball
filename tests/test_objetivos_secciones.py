@@ -230,12 +230,12 @@ def test_ofertas_dt_muestra_objetivo_y_presupuesto():
     fs = S.filas(e)
     assert 'No descender' in fs[0]['detalle'] and '$12.0M' in fs[0]['detalle']
     assert 'Objetivo:' in fs[1]['detalle'] and 'Presupuesto:' in fs[1]['detalle']
-    textos, orig = [], S.draw_text
-    S.draw_text = lambda s, t, *a, **k: textos.append(str(t))
+    textos, orig = [], S.M.texto
+    S.M.texto = lambda s, t, *a, **k: (textos.append(str(t)), orig(s, t, *a, **k))[1]
     try:
         pygame.event.clear(); S.render(screen, e)
     finally:
-        S.draw_text = orig
+        S.M.texto = orig
     assert sum('Objetivo:' in t for t in textos) == 2
     print("  test_ofertas_dt_muestra_objetivo_y_presupuesto: OK")
 

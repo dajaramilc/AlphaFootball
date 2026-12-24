@@ -58,7 +58,7 @@ ATAJOS = {
     'contrato_dt_screen': "← → Oferta · Enter Aceptar · R Rechazar renovación · H Ayuda · ESC Volver",
     'veredicto_screen': "Enter Continuar · H Ayuda",
     'gala_balon_screen': "Enter Continuar · H Ayuda",   # v0.4.17.0
-    'ofertas_dt_screen': "← → ↑ ↓ Botón · Enter Pulsar · H Ayuda · ESC Volver",
+    'ofertas_dt_screen': "↑ ↓ Botón · Enter Pulsar · H Ayuda · ESC Volver",
 }
 
 
