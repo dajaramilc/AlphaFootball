@@ -31,7 +31,7 @@ ATAJOS = {
     'copa_screen': "1-4 Pestañas · ← → Fecha/Pestaña · C Copa · H Ayuda · ESC Volver",   # v3.8.0; v0.4.26.0: sin "R Simular resto"
     'copa_nacional_screen': "← → País · M Mi país · H Ayuda · ESC Volver",
     'career_screen': "↑ ↓ Desplazar · L Logros · H Ayuda · ESC Volver",
-    'team_screen': "Flechas Jugador · Espacio Cambiar · Enter OK · A Auto · R Reservas · T Tácticas · P Órdenes · [ ] Formación · - = Estilo · , . Ment. · H Ayuda · ESC Cancelar",
+    'team_screen': "Flechas Mover · Espacio Cambiar · Enter OK · A Auto · R Reservas · T Tácticas · P Órdenes · [ ] Dibujo · - = Estilo · , . Ment. · H Ayuda · ESC Atrás",
     'options_screen': "Flechas Mover · Enter Elegir · - = Volumen · H Ayuda · ESC Volver",
     'prepartido_screen': "1-4 Opción · 5-7 Táctica · ↑ ↓ Mover · Enter Elegir · H Ayuda · ESC Volver",
     'ofertas_screen': "Tab Sección · ↑ ↓ ← → Mover · A Aceptar · R Rechazar · Enter Elegir · H Ayuda · ESC Volver",

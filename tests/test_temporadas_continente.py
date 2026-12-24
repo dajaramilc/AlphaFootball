@@ -292,6 +292,7 @@ def test_cierre_del_otro_continente_a_mitad_de_tu_temporada():
     for jor in range(1, 11):
         _jugar(e, jor)                                                     # tu próximo partido es la J11 (enero)
     e['liga'].jornada_actual = 11
+    from copa_nacional_al_dia import al_dia; al_dia(e)
     cal['dia'] = '2026-12-30'
     D.avanzar_dia(e)                                                       # 31 de diciembre: todavía no cierra
     assert D.hoy(e) == date(2026, 12, 31) and e['datos_carrera']['mundo']['anio']['sudamerica'] == 2026

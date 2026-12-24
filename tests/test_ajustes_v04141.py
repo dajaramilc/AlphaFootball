@@ -253,6 +253,7 @@ def test_continuar_no_se_detiene_por_la_apertura_del_mercado():
     for jor in range(1, 11):
         _jugar(e, jor)                                                     # el próximo partido es la J11 (enero)
     e['liga'].jornada_actual = 11
+    from copa_nacional_al_dia import al_dia; al_dia(e)
     cal['dia'] = '2026-12-30'
     r = D.continuar(e)
     assert D.hoy(e) == CAL.fecha_liga(e, 11) and D.hoy(e) > date(2027, 1, 1)     # pasó el 1 de enero sin parar

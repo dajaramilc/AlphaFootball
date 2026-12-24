@@ -320,8 +320,9 @@ def test_crear_y_editar_jugador_libre():
 def test_ligas_y_clubes():
     e, db = _estado_editor()
     _ir(e, 'ligas')
-    e['edit_lista_off'] = 1                                            # las segundas van tras las 12 y las copas
-    click(ED.rect_fila_lista(ED.claves_ligas().index('segunda_premier') - 1).center); ED.render(screen, e)
+    fila = ED.claves_ligas().index('segunda_premier')                  # las segundas van tras las 12 y las copas
+    off = e['edit_lista_off'] = min(fila, len(ED.claves_ligas()) - ED.FILAS)
+    click(ED.rect_fila_lista(fila - off).center); ED.render(screen, e)
     assert e['edit_liga_sel'] == 'segunda_premier'
     click(ED.R_NOMBRE_LIGA.center); ED.render(screen, e)
     teclas(*([pygame.K_BACKSPACE] * 45), 'Z', pygame.K_RETURN); ED.render(screen, e)

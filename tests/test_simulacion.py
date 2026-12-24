@@ -124,6 +124,7 @@ def test_con_la_temporada_terminada_no_hay_nada_que_simular():
     for j in range(1, 23):
         _jugar(e, j)
     e['liga'].jornada_actual = 22
+    from copa_nacional_al_dia import al_dia; al_dia(e)
     CAL.asegurar(e)['dia'] = (T.fin(e) - timedelta(days=2)).isoformat()
     pasos, fin = _correr(e, T.fin(e))
     assert D.hoy(e) == T.fin(e) and fin['motivo'] == 'llego' and len(pasos) == 3
