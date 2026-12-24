@@ -148,6 +148,13 @@ def _simular_instantaneo(estado: dict, local: any, visitante: any) -> None:
                     mi_equipo, gf, gc, stats_partido=stats_de_equipo(ctx, res.notas, lado_u) if ctx else None)
             except Exception as e_dev:
                 logger.error(f"Error de desarrollo en sim instantánea de liga: {e_dev}")
+            try:  # el rival (IA) también juega: sus goles, partidos y progreso deben contar
+                from alpha_football.desarrollo import desarrollar_plantilla_post_partido
+                rival = visitante if user_is_local else local
+                desarrollar_plantilla_post_partido(
+                    rival, gc, gf, stats_partido=stats_de_equipo(ctx, res.notas, lado_r) if ctx else None)
+            except Exception as e_dev_r:
+                logger.error(f"Error de desarrollo del rival en sim instantánea de liga: {e_dev_r}")
             try:  # v3.1.0: físico, moral, correo del partido del user
                 from alpha_football.vestuario import post_partido_user
                 post_partido_user(estado, mi_equipo, visitante if user_is_local else local, gf, gc,

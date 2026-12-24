@@ -19,6 +19,17 @@ from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
 
+
+def _ultimo_portero(equipo: Any, jugador: Any) -> bool:
+    """True si `jugador` es el único portero que le queda a `equipo` (no se puede vender)."""
+    try:
+        if getattr(jugador, 'posicion', '') != 'POR':
+            return False
+        return sum(1 for j in getattr(equipo, 'jugadores', []) or []
+                   if getattr(j, 'posicion', '') == 'POR') <= 1
+    except Exception:
+        return False
+
 # Rango de presupuesto de fichajes (USD) por (liga, división): club de 2 estrellas → 5 estrellas.
 PRESUPUESTO_RANGO = {
     ('premier', 1): (60_000_000, 220_000_000),
@@ -237,7 +248,7 @@ def resolver_remates(estado: dict, rng: Optional[random.Random] = None) -> list:
             comprador = None
             if pueden:
                 comprador, tipo_c = azar.choice(pueden)
-                _traspasar(j, eq, comprador, precio, tipo_c)
+                _traspasar(j, eq, comprador, precio, tipo_c, estado)
                 try:
                     from alpha_football.negociacion import registrar_pase
                     registrar_pase(estado, j, eq.nombre, comprador.nombre, precio, False)
@@ -302,7 +313,8 @@ def sanear_ia(estado: dict, rng: Optional[random.Random] = None, paises=None) ->
                 continue
             once = {id(vendedor.jugadores[i]) for i in mejor_once(vendedor.jugadores, "4-3-3")}
             suplentes = sorted((j for j in vendedor.jugadores if id(j) not in once
-                                and not getattr(j, 'prestamo', None) and not traspasado_en_ventana(estado, j)),
+                                and not getattr(j, 'prestamo', None) and not traspasado_en_ventana(estado, j)
+                                and not _ultimo_portero(vendedor, j)),
                                key=lambda j: -int(getattr(j, 'salario', 0) or 0))
             for j in suplentes:
                 if len(vendedor.jugadores) <= PLANTILLA_MIN_VENDEDOR or (gasto <= ingresos and margen >= 0):
@@ -329,7 +341,7 @@ def sanear_ia(estado: dict, rng: Optional[random.Random] = None, paises=None) ->
                 if not pueden:
                     continue
                 comprador, tipo_c = azar.choice(pueden)
-                _traspasar(j, vendedor, comprador, precio, tipo_c)
+                _traspasar(j, vendedor, comprador, precio, tipo_c, estado)
                 ficha.pop(id(comprador), None)
                 ficha.pop(id(vendedor), None)
                 gasto -= sueldo_j
@@ -362,13 +374,15 @@ def asegurar_minimo_ia(estado: dict) -> list[str]:
     completados = []
     for liga, tipo, _div in ligas_de_la_partida(estado):
         for eq in liga.equipos:
-            if eq is mi_equipo or len(eq.jugadores) >= PLANTILLA_MIN_IA:
+            if eq is mi_equipo:
+                continue
+            faltan = []
+            for pos, minimo in MINIMO_POR_POSICION.items():
+                faltan += [pos] * max(0, minimo - sum(1 for j in eq.jugadores if j.posicion == pos))
+            faltan += [None] * max(0, PLANTILLA_MIN_IA - len(eq.jugadores) - len(faltan))
+            if not faltan:
                 continue
             try:
-                faltan = []
-                for pos, minimo in MINIMO_POR_POSICION.items():
-                    faltan += [pos] * max(0, minimo - sum(1 for j in eq.jugadores if j.posicion == pos))
-                faltan += [None] * max(0, PLANTILLA_MIN_IA - len(eq.jugadores) - len(faltan))
                 for pos in faltan:
                     nuevo = generar_canterano(estado, eq, azar, posicion=pos)
                     registrar_region_jugador(nuevo, tipo)
@@ -501,6 +515,8 @@ def _buscar_refuerzo(comprador: Any, tipo_c: str, div_c: int, equipos: list, mi_
         for j in vendedor.jugadores:
             if getattr(j, 'prestamo', None):   # a préstamo: no se toca
                 continue
+            if _ultimo_portero(vendedor, j):    # no se vende al último portero
+                continue
             if getattr(j, 'remate', False):    # v0.4.21.0: en remate: primero el user (resolver_remates)
                 continue
             if traspasado_en_ventana(estado, j):   # ya cambió de club en esta ventana
@@ -544,7 +560,8 @@ def _buscar_refuerzo(comprador: Any, tipo_c: str, div_c: int, equipos: list, mi_
     return mejores[0][1:]
 
 
-def _traspasar(jugador: Any, vendedor: Any, comprador: Any, precio: int, tipo_c: str) -> None:
+def _traspasar(jugador: Any, vendedor: Any, comprador: Any, precio: int, tipo_c: str,
+               estado: Optional[dict] = None) -> None:
     from alpha_football.market import calcular_valor, registrar_region_jugador
     comprador.balance -= precio
     vendedor.balance += precio
@@ -552,6 +569,9 @@ def _traspasar(jugador: Any, vendedor: Any, comprador: Any, precio: int, tipo_c:
     comprador.jugadores.append(jugador)
     registrar_region_jugador(jugador, tipo_c)
     jugador.valor = calcular_valor(jugador)
+    if estado is not None:
+        from alpha_football.models import ajustar_goles_por_liga
+        ajustar_goles_por_liga(jugador, estado, vendedor, comprador)
     jugador.salida_forzada = False      # v4.4.0: ya salió del club que descendió (no se revende)
     # Los índices de una alineación guardada ya no valen: la IA vuelve a su mejor once.
     for eq in (vendedor, comprador):
@@ -566,7 +586,7 @@ def _liberar_sobrantes(equipo: Any, estado: Optional[dict] = None) -> None:
     while len(equipo.jugadores) > PLANTILLA_MAX_IA:
         titulares = {id(equipo.jugadores[i]) for i in mejor_once(equipo.jugadores, "4-3-3")}
         suplentes = [j for j in equipo.jugadores if id(j) not in titulares
-                     and not getattr(j, 'prestamo', None)]   # a préstamo: no se toca
+                     and not getattr(j, 'prestamo', None) and not _ultimo_portero(equipo, j)]   # a préstamo: no se toca
         if not suplentes:
             break
         sobrante = min(suplentes, key=lambda j: (j.overall, -int(getattr(j, 'edad', 25) or 25)))
@@ -692,7 +712,7 @@ def ronda_fichajes_ia(estado: dict, modo: str = 'ventana',
                 if hallado is None:
                     break
                 jugador, vendedor, precio = hallado
-                _traspasar(jugador, vendedor, comprador, precio, tipo_c)
+                _traspasar(jugador, vendedor, comprador, precio, tipo_c, estado)
                 try:  # v2.7.0: historial general de pases
                     from alpha_football.negociacion import registrar_pase
                     registrar_pase(estado, jugador, vendedor.nombre, comprador.nombre, precio, False)
@@ -727,7 +747,8 @@ def vender_salidas_forzadas(estado: dict, rng: Optional[random.Random] = None) -
                 continue
             for j in [x for x in vendedor.jugadores if getattr(x, 'salida_forzada', False)
                       and not getattr(x, 'prestamo', None)     # a préstamo: no se toca
-                      and not traspasado_en_ventana(estado, x)]:
+                      and not traspasado_en_ventana(estado, x)
+                      and not _ultimo_portero(vendedor, x)]:
                 if len(vendedor.jugadores) <= PLANTILLA_MIN_VENDEDOR:
                     break   # no se desarma la plantilla: los que quedan salen en la próxima ventana
                 try:
@@ -745,7 +766,7 @@ def vender_salidas_forzadas(estado: dict, rng: Optional[random.Random] = None) -
                     else:
                         comprador, tipo_c = max(cands, key=lambda c: int(getattr(c[0], 'balance', 0) or 0))
                         precio = min(int(valor * 0.8), max(0, int(getattr(comprador, 'balance', 0) or 0)))
-                    _traspasar(j, vendedor, comprador, precio, tipo_c)
+                    _traspasar(j, vendedor, comprador, precio, tipo_c, estado)
                     j.salida_forzada = False
                     if len(comprador.jugadores) > PLANTILLA_MAX_IA:
                         _liberar_sobrantes(comprador, estado)

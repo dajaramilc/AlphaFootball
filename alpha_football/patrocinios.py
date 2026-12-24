@@ -335,6 +335,7 @@ def firmar(estado: dict, oferta_id: int, con_prima: bool = False) -> tuple:
         if con_prima:
             prima = int(c['fijo'] * PRIMA_FRAC)
             c['fijo'] = int(c['fijo'] * PRIMA_FIJO)
+            c['prima'] = prima
             mi.balance = int(mi.balance) + prima
             registrar(estado, 'patrocinio', prima, concepto=f"Prima de firma de {c['marca']}")   # v0.4.27.0
             extra = f" Prima de firma: {_m(prima)}."
@@ -393,7 +394,8 @@ def multa_rescision(estado: dict, espacio: str) -> int:
     n = max(1, int(getattr(liga, 'num_jornadas', 22) or 22))
     jugadas = sum(1 for x in getattr(liga, 'calendario', []) or [] if x.jugado and mi.id in (x.local_id, x.visitante_id))
     restantes = max(0, n - jugadas)
-    return int((c['fijo'] * restantes / n + c['fijo'] * max(0, int(c['anios']) - 1)) * MULTA_FRAC)
+    multa = int((c['fijo'] * restantes / n + c['fijo'] * max(0, int(c['anios']) - 1)) * MULTA_FRAC)
+    return max(multa, int(c.get('prima', 0) or 0))
 
 
 def rescindir(estado: dict, espacio: str, rng: Optional[random.Random] = None) -> tuple:
@@ -411,10 +413,6 @@ def rescindir(estado: dict, espacio: str, rng: Optional[random.Random] = None) -
         registrar(estado, 'patrocinio', -multa, concepto=f"Multa por rescindir con {c['marca']}")   # v0.4.27.0
         p['contratos'][espacio] = None
         _rep(p, REP_RESCISION)
-        ventana = _ventana(estado)
-        if ventana in ('inicio', 'invierno'):
-            generar_ofertas(estado, espacio, rng, factor=FACTOR_INVIERNO if ventana == 'invierno' else 1.0,
-                            anterior={'marca': c['marca'], 'cumplido_ultima': False})
         return True, f"Contrato con {c['marca']} rescindido. Multa: {_m(multa)}."
     except Exception as e:
         logger.error(f"No se pudo rescindir el patrocinio de {espacio}: {e}", exc_info=True)

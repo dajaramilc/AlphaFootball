@@ -181,6 +181,8 @@ def _ejecutar_venta(estado: dict, p: dict) -> None:
     from alpha_football.finanzas import quitar_de_plantilla, completar_plantilla
     quitar_de_plantilla(origen, j)
     if destino is not None:
+        from alpha_football.models import ajustar_goles_por_liga
+        ajustar_goles_por_liga(j, estado, origen, destino)
         destino.jugadores.append(j)
         destino.alineacion_activa = None
     try:
@@ -223,6 +225,11 @@ def _ejecutar_compra(estado: dict, p: dict) -> None:
             return
         origen.jugadores.remove(j)
         origen.alineacion_activa = None
+        try:
+            from alpha_football.models import ajustar_goles_por_liga
+            ajustar_goles_por_liga(j, estado, origen, destino)
+        except Exception as e_g:
+            logger.error(f"No se pudieron ajustar los goles por liga de {p['jugador']}: {e_g}")
         from alpha_football.negociacion import es_club_internacional
         if es_club_internacional(origen):   # el pool se rehace desde los datos: que no reaparezca (como en fichar)
             _dc(estado).setdefault('fichados_intl', []).append([origen.nombre, _nombre(j)])

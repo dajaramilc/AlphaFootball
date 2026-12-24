@@ -951,6 +951,7 @@ def _aplicar_estado_cargado(estado: dict, loaded) -> bool:
         return False
     try:
         liga = loaded.ligas[0] if loaded.ligas else None
+        datos_cargados = dict(getattr(loaded, 'datos_carrera', None) or {})
         mi_equipo = None
         if liga and loaded.equipo_usuario_id:
             for eq in liga.equipos:
@@ -964,8 +965,9 @@ def _aplicar_estado_cargado(estado: dict, loaded) -> bool:
         # siempre tenga fondo de banco completo.
         try:
             from alpha_football.plantilla import expandir_liga
-            if liga:
-                expandir_liga(liga, 25, 40)  # v2.3: 25 jugadores base, tope 40
+            if liga and not datos_cargados.get('plantillas_v250'):
+                expandir_liga(liga, 25, 40)  # v2.3: 25 jugadores base, tope 40 (una vez, solo saves viejos)
+                datos_cargados['plantillas_v250'] = True
         except Exception as error_expansion_carga:
             logger.warning(f"No se pudo expandir plantillas al cargar save: {error_expansion_carga}")
 
@@ -1026,12 +1028,22 @@ def _aplicar_estado_cargado(estado: dict, loaded) -> bool:
             estado['segunda_division'] = {}
 
         # v2.3.6: clasificación real a copas + historial del Balón de Oro
-        estado['datos_carrera'] = dict(getattr(loaded, 'datos_carrera', None) or {})
+        estado['datos_carrera'] = datos_cargados
         try:    # v0.4.21.0: la bolsa real de agentes libres se guarda con la partida
             from alpha_football.negociacion import cargar_libres
             cargar_libres(estado)
         except Exception as e_lib:
             logger.error(f"No se pudo cargar la bolsa de agentes libres: {e_lib}")
+        try:    # v0.5.0: las ofertas recibidas viajan con la partida
+            from alpha_football.negociacion import cargar_ofertas
+            cargar_ofertas(estado)
+        except Exception as e_of:
+            logger.error(f"No se pudieron cargar las ofertas recibidas: {e_of}")
+        try:    # v0.5.0: veredicto y ascensos/descensos pendientes sobreviven a la carga
+            from alpha_football.ui.resumen_temporada_screen import restaurar_cierre
+            restaurar_cierre(estado)
+        except Exception as e_rc:
+            logger.error(f"No se pudo restaurar el cierre de temporada: {e_rc}")
         # v2.3.7: valores según la región de cada liga (antes los de las ligas de fondo
         # sudamericanas salían a precio europeo) y, en saves viejos, presupuestos
         # realistas para los clubes de la IA (el del user no se toca).
@@ -1692,6 +1704,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                         asignar_presupuestos_realistas(estado, incluir_usuario=True)
                         estado['datos_carrera']['presupuestos_v237'] = True
                         estado['datos_carrera']['potencial_v238'] = True  # ya nace con la tabla nueva
+                        estado['datos_carrera']['plantillas_v250'] = True  # ya nace con la plantilla completa
                         from alpha_football.retiros import asignar_nacionalidades
                         asignar_nacionalidades(estado)
                     except Exception as e_eco:

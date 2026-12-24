@@ -88,6 +88,10 @@ def vender(estado: dict, of: dict, asunto: Optional[str] = None, remitente: str 
     if getattr(jug, 'prestamo', None):   # a préstamo: no se toca
         logger.warning(f"Oferta descartada: {getattr(jug, 'nombre_completo', '?')} está a préstamo.")
         return False
+    from alpha_football.mercado_ia import _ultimo_portero
+    if _ultimo_portero(mi_equipo, jug):
+        logger.warning(f"Oferta descartada: {jug.nombre_completo} es el último portero de tu plantilla.")
+        return False
     from alpha_football import traspasos_pendientes as TP
     if TP.pendiente_de(estado, jug) is not None:
         logger.warning(f"{jug.nombre_completo} ya está vendido: se va cuando abra el mercado.")
@@ -114,6 +118,8 @@ def vender(estado: dict, of: dict, asunto: Optional[str] = None, remitente: str 
     try:
         from alpha_football.finanzas import quitar_de_plantilla
         quitar_de_plantilla(mi_equipo, jug)     # v2.9.0: reindexa la alineación
+        from alpha_football.models import ajustar_goles_por_liga
+        ajustar_goles_por_liga(jug, estado, mi_equipo, comp)
         acreditar_venta(estado, jug, comp, monto, asunto, remitente)     # v4.4.0: 25% para el club + correo
         comp.jugadores.append(jug)
         jug.transferible = jug.pide_salir = False     # v3.1.0

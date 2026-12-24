@@ -1487,12 +1487,18 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         except Exception as error_fixtures:
             logger.error(f"Error al inicializar fixtures de liga: {error_fixtures}")
 
-        try:  # v2.9.1: un despido pendiente (también de un save) no se puede esquivar
+        try:  # v2.9.1 / v0.5.0: despido, veredicto o ascensos/descensos pendientes (también de un save)
+            from alpha_football.ui.resumen_temporada_screen import (
+                restaurar_cierre, siguiente_pantalla_tras_temporada)
             from alpha_football.directiva import restaurar_despido
+            restaurar_cierre(estado)
             if restaurar_despido(estado):
                 return "despido_screen"
+            _sig_cierre = siguiente_pantalla_tras_temporada(estado)
+            if _sig_cierre in ("veredicto_screen", "promo_releg_screen"):
+                return _sig_cierre
         except Exception as e_desp:
-            logger.error(f"Error al revisar el despido pendiente: {e_desp}")
+            logger.error(f"Error al revisar el cierre pendiente: {e_desp}")
 
         # v0.4.17.0: gala del Balón de Oro / Sudamericano del Año (solo si alguien del podio es de tu club)
         if (estado.get('datos_carrera') or {}).get('gala_premio_pendiente'):

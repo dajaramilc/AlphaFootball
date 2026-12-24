@@ -53,7 +53,7 @@ def _swap_promocion(liga_1a, liga_2a) -> tuple[list, list]:
     def _clave(e):
         return (getattr(e, 'puntos', 0), getattr(e, 'gf', 0) - getattr(e, 'gc', 0), getattr(e, 'gf', 0))
     ascenden = sorted(liga_2a.equipos, key=_clave, reverse=True)[:2]
-    descienden = sorted(liga_1a.equipos, key=_clave)[:2]
+    descienden = sorted(liga_1a.equipos, key=_clave, reverse=True)[-2:]
     for eq in ascenden:
         liga_2a.equipos.remove(eq)
         liga_1a.equipos.append(eq)
@@ -74,6 +74,15 @@ def siguiente_pantalla_tras_temporada(estado: dict) -> str:
     if estado.get('promo_releg_data'):
         return "promo_releg_screen"
     return "league_screen"
+
+
+def restaurar_cierre(estado: dict) -> None:
+    """v0.5.0: vuelve a poner en memoria el veredicto y los ascensos/descensos guardados en datos_carrera."""
+    dc = estado.setdefault('datos_carrera', {})
+    if not estado.get('veredicto_pendiente') and isinstance(dc.get('veredicto_pendiente'), dict):
+        estado['veredicto_pendiente'] = dict(dc['veredicto_pendiente'])
+    if not estado.get('promo_releg_data') and isinstance(dc.get('promo_releg_data'), dict):
+        estado['promo_releg_data'] = dict(dc['promo_releg_data'])
 
 
 def _premios_copa_temporada(estado: dict) -> int:
@@ -344,6 +353,8 @@ def avanzar_nueva_temporada(estado: dict) -> None:
                                                    'user_ascendio': False, 'user_descendio': False})
             estado['promo_releg_data']['todos_paises'] = movimientos
             estado['promo_releg_data']['premio_ascenso_user'] = _promo['premio_ascenso_user']
+        if estado.get('promo_releg_data'):
+            estado.setdefault('datos_carrera', {})['promo_releg_data'] = estado['promo_releg_data']
         try:   # v0.4.23.0: ascensos y descensos de la temporada que se cierra
             from alpha_football import noticias as _noticias
             from alpha_football import noticias_gen as _ngen
@@ -563,7 +574,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 # Guardamos el club junto al jugador para mostrarlo
                 todos_jugadores.append((j, eq))
 
-        goleador_j, goleador_eq = max(todos_jugadores, key=lambda x: x[0].goles, default=(None, None))
+        goleador_j, goleador_eq = max(todos_jugadores, key=lambda x: x[0].goles_liga, default=(None, None))
         asistidor_j, asistidor_eq = max(todos_jugadores, key=lambda x: x[0].asistencias, default=(None, None))
         portero_j, portero_eq = max([x for x in todos_jugadores if x[0].posicion == 'POR'], key=lambda x: x[0].porterias_cero, default=(None, None))
         mvp_j, mvp_eq = max([x for x in todos_jugadores if x[0].partidos_jugados >= 4], key=lambda x: x[0].promedio_nota, default=(None, None))
@@ -678,7 +689,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         # 1. Goleador
         if goleador_j:
             draw_text(screen, "BOTA DE ORO (MÁX. GOLEADOR)", (680, awards_y), size='sm', color='dorado')
-            g_str = f"{goleador_j.nombre_completo} ({goleador_eq.corto}) — {goleador_j.goles} Goles"
+            g_str = f"{goleador_j.nombre_completo} ({goleador_eq.corto}) — {goleador_j.goles_liga} Goles"
             draw_text(screen, g_str, (680, awards_y + 20), size='sm', color='blanco')
             
         # 2. Asistidor

@@ -167,6 +167,7 @@ def desarrollar_plantilla_post_partido(
         # Estadísticas acumuladas
         j.partidos_jugados += 1
         j.goles += gp
+        j.goles_liga += gp
         j.asistencias += ap
         pj = max(1, j.partidos_jugados)
         j.promedio_nota = round(((j.promedio_nota * (pj - 1)) + nota) / pj, 2)

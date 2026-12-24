@@ -146,6 +146,58 @@ def cargar_libres(estado: dict) -> None:
     estado['free_agents_clave'] = None        # la lista de la jornada (editor y relleno) se arma al abrirla
 
 
+def guardar_ofertas(estado: dict) -> None:
+    """v0.5.0: copia las ofertas recibidas a datos_carrera['ofertas_recibidas'] (jugador por id y club
+    por nombre) para que viajen con el guardado."""
+    if 'ofertas_recibidas' not in estado:
+        return
+    dc = estado.setdefault('datos_carrera', {})
+    guardadas = []
+    for of in estado.get('ofertas_recibidas') or []:
+        try:
+            j, c = of.get('jugador'), of.get('comprador')
+            if j is None or c is None:
+                continue
+            d = {k: v for k, v in of.items() if k not in ('jugador', 'comprador')}
+            d['jugador_id'] = int(getattr(j, 'id', 0) or 0)
+            d['jugador_nombre'] = getattr(j, 'nombre_completo', '')
+            d['club'] = getattr(c, 'nombre', '')
+            guardadas.append(d)
+        except Exception as e_of:
+            logger.error(f"No se pudo guardar una oferta recibida: {e_of}")
+    dc['ofertas_recibidas'] = guardadas
+
+
+def cargar_ofertas(estado: dict) -> None:
+    """v0.5.0: al cargar la partida, rearma las ofertas recibidas con sus objetos vivos. Si el jugador
+    o el club de una oferta ya no existe, esa oferta se descarta sin error."""
+    from alpha_football.traspasos_pendientes import _club
+    mi = estado.get('mi_equipo')
+    jugadores = list(getattr(mi, 'jugadores', []) or [])
+    guardadas = (estado.get('datos_carrera') or {}).get('ofertas_recibidas') or []
+    lista = []
+    for d in guardadas:
+        try:
+            if not isinstance(d, dict):
+                continue
+            jid = d.get('jugador_id')
+            j = next((x for x in jugadores
+                      if jid not in (None, '') and str(getattr(x, 'id', '')) == str(jid)), None)
+            if j is None and d.get('jugador_nombre'):
+                j = next((x for x in jugadores
+                          if getattr(x, 'nombre_completo', '') == d.get('jugador_nombre')), None)
+            comp = _club(estado, d.get('club')) if d.get('club') else None
+            if j is None or comp is None:
+                continue
+            of = {k: v for k, v in d.items() if k not in ('jugador_id', 'jugador_nombre', 'club')}
+            of['jugador'] = j
+            of['comprador'] = comp
+            lista.append(of)
+        except Exception as e_of:
+            logger.error(f"Oferta recibida guardada inválida: {e_of}")
+    estado['ofertas_recibidas'] = lista
+
+
 def retirar_libres(estado: dict, temporada_cerrada: int) -> list:
     """v0.4.21.0: al cierre de la temporada, el que lleva una temporada entera sin club se retira."""
     idos = [j for j in libres_reales(estado)
@@ -702,8 +754,13 @@ def fichar(estado: dict, jugador, club, precio: Optional[int] = None) -> tuple[b
         if club is not None:
             if jugador not in club.jugadores:
                 return False, "El jugador ya no está en ese club."
+            from alpha_football.mercado_ia import _ultimo_portero
+            if _ultimo_portero(club, jugador):
+                return False, f"{jugador.nombre_completo} es el último portero de {club.nombre}: no está en venta."
             club.jugadores.remove(jugador)
             club.alineacion_activa = None   # v2.9.1: sus índices quedaron corridos
+            from alpha_football.models import ajustar_goles_por_liga
+            ajustar_goles_por_liga(jugador, estado, club, mi)
             if es_club_internacional(club):
                 # el pool internacional se rehace desde los datos al cargar o cambiar de temporada:
                 # se anota para que el fichado no vuelva a aparecer en su club viejo

@@ -249,11 +249,11 @@ def test_rescindir():
     assert ok and mi.balance == 100 and p['contratos']['camiseta'] is None and p['reputacion'] == 50 + P.REP_RESCISION
     assert P.ofertas_de(e, 'camiseta') == []                             # mercado cerrado: sin ofertas aún
     assert P.rescindir(e, 'camiseta')[0] is False
-    liga.jornada_actual = 1                                              # ventana abierta: ofertas de inmediato
+    liga.jornada_actual = 1                                              # ventana abierta: sin ofertas nuevas en el acto
     marca = p['contratos']['manga']['marca']; mi.balance = 10 ** 12
     assert P.rescindir(e, 'manga', random.Random(11))[0]
     ofertas = P.ofertas_de(e, 'manga')
-    assert ofertas and marca not in {o['marca'] for o in ofertas}        # la marca despechada no vuelve
+    assert ofertas == []                                                 # hasta la próxima ventana
     print("  test_rescindir: OK")
 
 

@@ -39,6 +39,7 @@ R_CORREO = pygame.Rect(16, 80, SCREEN_W - 32, 540)     # v3.9.0: expuesto (ayuda
 
 def _siguiente(estado: dict) -> str:
     estado.pop('veredicto_pendiente', None)
+    (estado.get('datos_carrera') or {}).pop('veredicto_pendiente', None)
     estado.pop('veredicto_paso', None)
     if estado.get('despido_pendiente'):
         return 'despido_screen'

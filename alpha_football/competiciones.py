@@ -582,9 +582,24 @@ def _pool(estado: dict, tipo: str) -> dict:
         anios = max(0, temporada - 1)
         if anios and equipos:
             from alpha_football.desarrollo import progresar_pasivo
+            from alpha_football.retiros import prob_retiro, generar_regen, PAIS_POR_LIGA
+            from alpha_football.market import calcular_valor
             rng = random.Random(f"pool-{tipo}-{anios}")   # hash() de un str cambia en cada arranque
             for eq in equipos.values():
-                progresar_pasivo(eq, anios, rng)
+                usados = {j.nombre_completo for j in eq.jugadores}
+                siguiente_id = max([int(getattr(j, 'id', 0) or 0) for j in eq.jugadores] + [900000]) + 1
+                for _ in range(anios):
+                    progresar_pasivo(eq, 1, rng)
+                    for idx, j in enumerate(list(eq.jugadores)):
+                        if rng.random() < prob_retiro(getattr(j, 'edad', 25), getattr(j, 'promedio_nota', 0)):
+                            regen = generar_regen(j, rng, siguiente_id, usados,
+                                                  pais_club=PAIS_POR_LIGA.get(tipo, ''))
+                            siguiente_id += 1
+                            try:
+                                regen.valor = calcular_valor(regen)
+                            except Exception:
+                                pass
+                            eq.jugadores[idx] = regen
     except Exception as e_age:
         logger.error(f"competiciones: envejecimiento del pool {tipo}: {e_age}")
     fichados = {tuple(x) for x in (estado.get('datos_carrera') or {}).get('fichados_intl', []) if len(x) == 2}
@@ -1037,7 +1052,7 @@ def _armar_siguiente(c: dict, rng) -> bool:
 
 # ── simulación de partidos de la IA ─────────────────────────────────────────────
 
-_CAMPOS_LIGA = ('goles', 'asistencias', 'partidos_jugados', 'promedio_nota')
+_CAMPOS_LIGA = ('goles', 'goles_liga', 'asistencias', 'partidos_jugados', 'promedio_nota')
 
 
 def _desarrollo_copa(equipo, gf: int, gc: int, stats_partido: Optional[dict] = None) -> list:
