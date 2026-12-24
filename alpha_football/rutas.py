@@ -26,7 +26,8 @@ _MARCA_SEMBRADO = '.sembrado'
 BASE_EDITADA = SEMILLAS[0]
 # md5 (sin \r) de las bases que salieron con versiones anteriores: quien tenga una de estas no la ha editado
 BASES_ANTERIORES = {'8257baa031e1465b3023df4a3e5b111b', 'a86703aec68e93bdfa441eeae8d97f68',
-                    'c893711b66063af7d515f1c4a039f5d4', '97b56c14fce1fb4050f287904fb3ab90'}
+                    'c893711b66063af7d515f1c4a039f5d4', '97b56c14fce1fb4050f287904fb3ab90',
+                    '6c7e757f412ab9a72f2a75ba092285a4'}
 
 
 def congelado() -> bool:

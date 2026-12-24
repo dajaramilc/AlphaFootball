@@ -26,6 +26,11 @@ def _nombres_base():
     from alpha_football.data.internacional import get_pool_champions, get_pool_libertadores
     for eq in get_pool_champions() + get_pool_libertadores():    # banco internacional completo
         base |= {j.nombre_completo for j in eq.jugadores}
+    from alpha_football.paises import PAISES, cargar_datos_liga    # los datos de respaldo (sin base editada)
+    for pais in PAISES:
+        for division in (1, 2):
+            liga = cargar_datos_liga(pais['liga_id'], division)
+            base |= {j.nombre_completo for eq in getattr(liga, 'equipos', []) for j in eq.jugadores}
     return base
 
 
