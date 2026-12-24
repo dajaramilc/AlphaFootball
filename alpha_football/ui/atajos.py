@@ -47,13 +47,13 @@ ATAJOS = {
     'favoritos_screen': "Tab Sección · ↑ ↓ Jugador · V Ficha · Enter Negociar · Supr Quitar · Clic en la caja Buscar · H Ayuda · ESC Volver",
     'historial_pases_screen': "Tab Sección · ← → General/Propio · ↑ ↓ RePág AvPág Desplazar · H Ayuda · ESC Volver",
     'ojeador_screen': "Tab Sección · ← → Fichaje · Enter Fichar · F Favorito · M Notificaciones · H Ayuda · ESC Volver",
-    'objetivos_screen': "I Reglas · H Ayuda · ESC Volver",
+    'objetivos_screen': "Tab Pestaña · I Reglas · H Ayuda · ESC Volver",
     'correo_screen': "↑ ↓ Mensaje · RePág AvPág Texto · Enter Ir · O Opciones · H Ayuda · ESC Volver",   # v0.4.27.0
     'notificaciones_screen': "← → Panel · ↑ ↓ Elegir · Enter Abrir · O Opciones · H Ayuda · ESC Volver",   # v0.4.10.0
     'noticias_screen': "↑ ↓ Noticia · RePág AvPág Saltar · Enter Ver ficha / Ir al botón · F Favorito (en la ficha) · O Opciones · H Ayuda · ESC Volver",   # v0.4.27.0
     'despido_screen': "← → Club · Enter Aceptar · H Ayuda",
-    'finanzas_screen': "1 2 3 Espaldarazo · T Historial de transacciones · H Ayuda · ESC Volver",   # v0.4.27.0
-    'patrocinios_screen': "← → Espacio · ↑ ↓ Oferta · F Firmar · P Prima · 1 2 Negociar · R Rechazar · X Rescindir · H Ayuda · ESC Volver",
+    'finanzas_screen': "Tab Pestaña · T Movimientos · Enter Elegir · H Ayuda · ESC Volver",   # v0.4.27.0
+    'patrocinios_screen': "Tab Pestaña · ← → Espacio · ↑ ↓ Oferta · F Firmar · P Prima · 1 2 Negociar · R Rechazar · X Rescindir · H Ayuda · ESC Volver",
     'negociacion_screen': "← → Tab Botón · Enter Pulsar · 0-9 Monto · F Favorito · H Ayuda · ESC Cancelar",
     'contrato_dt_screen': "← → Oferta · Enter Aceptar · R Rechazar renovación · H Ayuda · ESC Volver",
     'veredicto_screen': "Enter Continuar · H Ayuda",
