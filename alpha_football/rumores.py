@@ -101,6 +101,8 @@ def _objetivo_user(estado: dict, rng: random.Random, ocupados: set) -> Optional[
     precio = market.cifra_cerrada(valor * rng.uniform(1.0, 1.4) * market.factor_contrato(j))
     pueden = [eq for eq, _t, _d in _clubes(estado) if eq is not mi and not es_clasico(eq, mi)
               and int(getattr(eq, 'balance', 0) or 0) >= precio and len(eq.jugadores) < PLANTILLA_MAX_IA]
+    from alpha_football.voluntad import interesados
+    pueden = interesados(j, mi, pueden, estado)
     if not pueden:
         return None
     return j, mi, rng.choice(pueden), precio

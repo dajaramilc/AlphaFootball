@@ -7,6 +7,8 @@ v4.6.0: objetivos financieros con barras (masa salarial y saldo), reglas en un o
 barra de calificación de DT, espaldarazo financiero (deuda) y ofertas de otros clubes.
 v4.7.0: secciones Local/Internacional/Finanzas/Marca/Juveniles; sin historial ni ofertas (van en OFERTAS DT).
 v4.7.0: el botón del espaldarazo se movió a FINANZAS.
+Ahora: un veredicto arriba, OBLIGATORIOS (liga y finanzas, cuestan el puesto) y EXTRA (solo calificación), cada uno
+con cómo vas, cuánto falta, qué ganas o pierdes y un botón que lleva a arreglarlo.
 """
 from __future__ import annotations
 
@@ -32,34 +34,51 @@ except Exception:
 from alpha_football import directiva as D
 
 from alpha_football.ui import explicaciones as EXP
+from alpha_football.ui import finanzas_comun as FC
 
 logger = logging.getLogger(__name__)
 
-# v4.7.0: franja de directiva arriba; fila 1 Local/Internacional/Finanzas; fila 2 Marca/Juveniles.
-# Sin historial ni ofertas de otros clubes (van en OFERTAS DT).
-R_TOP = pygame.Rect(24, 64, 1232, 96)
-R_LOCAL = pygame.Rect(24, 172, 402, 256)
-R_INTER = pygame.Rect(438, 172, 404, 256)
-R_FIN = pygame.Rect(854, 172, 402, 256)
-R_MARCA = pygame.Rect(24, 440, 610, 256)
-R_JUV = pygame.Rect(646, 440, 610, 256)          # termina en y=696 (barra de atajos)
+# veredicto arriba; OBLIGATORIOS en dos tarjetas grandes; EXTRA en tres; termina en y=696 (barra de atajos)
+R_TOP = pygame.Rect(24, 104, 1232, 120)
+R_LOCAL = pygame.Rect(24, 258, 610, 232)
+R_FIN = pygame.Rect(646, 258, 610, 232)
+R_INTER = pygame.Rect(24, 518, 402, 178)
+R_MARCA = pygame.Rect(438, 518, 404, 178)
+R_JUV = pygame.Rect(854, 518, 402, 178)
 R_AYUDA_META = pygame.Rect(R_LOCAL.right - 48, R_LOCAL.y + 4, 36, 32)
 R_REGLAS = pygame.Rect(SCREEN_W // 2 - 380, 150, 760, 368)   # v0.4.11.0: una fila más (antes 330)
 # v0.4.17.0: pasarse del tope además trae la sanción de la liga (sancion_liga.py)
 TEXTO_REGLA_TOPE = "Pasar el tope o el saldo mínimo = objetivo fallado; el tope, además, un año sin fichar"
 
 
+def rect_boton(tarjeta: pygame.Rect) -> pygame.Rect:
+    """El botón «arréglalo» de una tarjeta: abajo a la derecha."""
+    ancho = 190 if tarjeta.width > 500 else 140
+    return pygame.Rect(tarjeta.right - ancho - 12, tarjeta.bottom - 44, ancho, 34)
+
+
 def _volver() -> pygame.Rect:
     return pygame.Rect(M.R_VOLVER)
 
 
-def _m(v: int) -> str:
-    return f"${abs(v) / 1_000_000:.1f}M"
+def acciones(estado: dict, c: dict) -> dict:
+    """{tarjeta: (texto del botón, adónde)}; la tarjeta sin objetivo no tiene botón."""
+    out = {'local': ("MEJORAR EL ONCE", 'equipo'),
+           'fin': (("VENDER JUGADORES", 'contratos') if c['saldo'] - c['deuda'] < c['minimo']
+                   else ("VER CONTRATOS", 'contratos'))}
+    if D.definir_objetivo_copa(estado):
+        out['inter'] = ("VER LA COPA", 'copa')
+    om, oj = D.definir_objetivo_marca(estado), D.definir_objetivo_juveniles(estado)
+    if om:
+        out['marca'] = {'estrella': ("FICHAR", 'buscador'), 'valor': ("PATROCINIOS", 'patrocinios')}.get(
+            om.get('tipo'), ("VER FINANZAS", 'resumen'))
+    if oj:
+        out['juv'] = {'fichar_joven': ("FICHAR", 'buscador'), 'edad': ("VER CONTRATOS", 'contratos')}.get(
+            oj.get('tipo'), ("VER CANTERA", 'cantera'))
+    return out
 
 
-def _posicion_actual(liga, mi) -> int:
-    orden = sorted(liga.equipos, key=lambda e: (e.puntos, e.gf - e.gc, e.gf), reverse=True)
-    return next((i + 1 for i, e in enumerate(orden) if e is mi or e.id == mi.id), len(orden))
+_RECTS = {'local': R_LOCAL, 'fin': R_FIN, 'inter': R_INTER, 'marca': R_MARCA, 'juv': R_JUV}
 
 
 def texto_pedido(ped: dict, jugados: int, puntos: int = 0) -> str:
@@ -76,26 +95,179 @@ def color_barra_tope(frac: float) -> str:
     return 'verde' if frac < 0.85 else 'dorado' if frac <= 1.0 else 'rojo'
 
 
-def barra(screen, rect: pygame.Rect, frac: float, color: str) -> None:
-    pygame.draw.rect(screen, COLORS['pista'], rect)
-    lleno = rect.copy(); lleno.width = int(rect.width * max(0.0, min(1.0, frac)))
-    pygame.draw.rect(screen, COLORS[color], lleno)
+def _lineas(screen, t: str, x: int, y: int, ancho: int, px: int, estilo: str, maximo: int = 2, color=M.TINTA,
+            paso: int = 22) -> None:
+    ls, px = M.lineas_que_caben(t, ancho, px, estilo, maximo)
+    for i, linea in enumerate(ls):
+        M.texto(screen, linea, (x, y + i * paso), px, estilo, color, 'midleft', ancho)
 
 
-def _velo(screen) -> None:
-    velo = pygame.Surface((SCREEN_W, SCREEN_H), pygame.SRCALPHA)
-    velo.fill((0, 0, 0, 170))
-    screen.blit(velo, (0, 0))
+def _veredicto(screen, estado, liga, mi, c) -> None:
+    nivel, titular, porque = FC.veredicto(estado, c)
+    pygame.draw.rect(screen, M.TINTA, R_TOP)
+    x, ancho = R_TOP.x + 22, 740
+    M.texto(screen, titular, (x, R_TOP.y + 34), 44, 'titulo', M.PAPEL if nivel == 'bien' else M.ROJO_CLARO,
+            'midleft', ancho, 28)
+    _lineas(screen, porque, x, R_TOP.y + 70, ancho, 19, 'negrita', 1, M.PAPEL)
+    ped = D.pedido_activo(estado)
+    M.texto(screen, texto_pedido(ped, D._jugadas(liga, mi), mi.puntos) if ped else "Sin pedido urgente de la directiva.",
+            (x, R_TOP.y + 98), 17, 'texto', M.GRIS_CLARO, 'midleft', ancho, 14)
+    conf, cal = D.confianza(estado), D.calif_dt(estado)
+    x, ancho = R_TOP.x + 800, R_TOP.right - R_TOP.x - 820
+    for y, rotulo, valor, sirve, frac, malo, clave in (
+            (R_TOP.y + 20, "Confianza", f"{conf}/100 · {D.texto_confianza(conf)}", "Si toca fondo, a la calle.",
+             conf / 100, conf < 45, 'confianza'),
+            (R_TOP.y + 74, "Calificación de DT", f"{cal}/100", "Tu fama: atrae clubes.", cal / 100, cal < 40,
+             'calificacion_dt')):
+        M.texto(screen, rotulo, (x, y), 18, 'negrita', M.PAPEL, 'midleft')
+        M.texto(screen, valor, (x + ancho, y), 18, 'negrita', M.ROJO_CLARO if malo else M.PAPEL, 'midright', ancho - 150)
+        M.barra(screen, (x, y + 12, ancho, 9), frac, 1.0, M.ROJO_CLARO if malo else M.PAPEL, M.GRIS)
+        M.texto(screen, sirve, (x, y + 33), 14, 'texto', M.GRIS_CLARO, 'midleft', ancho)
+        EXP.registrar((x, y - 12, ancho, 52), clave)
+
+
+def _marcador(screen, rect: pygame.Rect, total: int, pos: int, meta: int, jugado: bool) -> None:
+    """La tabla en casillas: en gris las que cumplen; en tinta (o rojo), dónde vas."""
+    ancho = rect.width / max(1, total)
+    for i in range(total):
+        r = pygame.Rect(rect.x + round(i * ancho), rect.y, max(4, round(ancho) - 3), rect.height)
+        mio = jugado and i + 1 == pos
+        pygame.draw.rect(screen, (M.TINTA if pos <= meta else M.ROJO) if mio else M.PISTA if i < meta else M.PAPEL, r)
+        pygame.draw.rect(screen, M.TINTA, r, 1)
+        M.texto(screen, i + 1, r.center, 14, 'negrita', M.PAPEL if mio else M.TINTA, 'center')
+    fin = rect.x + round(meta * ancho) - 2
+    pygame.draw.line(screen, M.TINTA, (fin, rect.y - 5), (fin, rect.bottom + 4), 4)
+
+
+def _liga(screen, estado, liga, c) -> None:
+    r, obj = R_LOCAL, c['obj']
+    M.vineta(screen, r)
+    M.titulo_bloque(screen, r, "Local: liga", "", 36)
+    x, ancho = r.x + 18, r.width - 36
+    _lineas(screen, f"Te piden: {obj.get('texto', '—')}", x, r.y + 56, ancho, 22, 'negrita', 1)
+    pos, meta, jugado = c['puesto'], c['meta'], c['jugados'] > 0
+    total = len(liga.equipos)
+    if not jugado:
+        cifra, que = "", f"La liga aún no empezó. Meta: puesto {meta} o mejor."
+    else:
+        cifra = f"{pos}º"
+        faltan = pos - meta
+        que = (f"Te faltan {faltan} puesto{'s' if faltan != 1 else ''} para llegar al {meta}º." if faltan > 0
+               else f"Dentro de la meta (puesto {meta} o mejor).")
+    d = M.texto(screen, cifra, (x, r.y + 98), 58, 'titulo', M.ROJO if jugado and pos > meta else M.TINTA, 'midleft')
+    M.texto(screen, que, (d.right + 14 if cifra else x, r.y + 100), 18, 'negrita', ancla='midleft', ancho=r.right - (d.right if cifra else x) - 32)
+    _marcador(screen, pygame.Rect(x, r.y + 134, ancho, 22), total, pos, meta, jugado)
+    ref = int(obj.get('presupuesto_ref', 0) or 0)
+    ancho = rect_boton(r).x - x - 12
+    M.texto(screen, f"Cumplir: +{FC.dinero(ref * D.PREMIO['cumplido'])}. Superar: +{FC.dinero(ref * D.PREMIO['superado'])}.",
+            (x, r.bottom - 42), 17, ancla='midleft', ancho=ancho)
+    previa = (estado.get('datos_carrera') or {}).get('advertencia_dt')
+    M.texto(screen, f"Fallar: −{FC.dinero(abs(ref * D.PREMIO['fallado']))} y " + ("TE ECHAN." if previa else "advertencia."),
+            (x, r.bottom - 20), 17, 'negrita', M.ROJO if previa else M.TINTA, 'midleft', ancho)
+    M.boton(screen, R_AYUDA_META, "?", R_AYUDA_META.collidepoint(pygame.mouse.get_pos()))
+
+
+def _finanzas(screen, estado, c) -> None:
+    r = R_FIN
+    M.vineta(screen, r)
+    M.titulo_bloque(screen, r, "Finanzas: sueldos y caja", "", 36)
+    x, ancho = r.x + 18, r.width - 36
+
+    def dato(y, rotulo, valor, frac, malo, estado_txt, clave):
+        M.texto(screen, rotulo, (x, y), 19, 'negrita', ancla='midleft')
+        M.texto(screen, valor, (x + ancho, y), 19, 'negrita', M.ROJO if malo else M.TINTA, 'midright', ancho - 190)
+        M.barra(screen, (x, y + 13, ancho, 12), frac, 1.0, M.ROJO if malo else M.TINTA)
+        M.texto(screen, estado_txt, (x, y + 40), 17, 'negrita' if malo else 'texto', M.ROJO if malo else M.TINTA,
+                'midleft', ancho)
+        for k, (clave_exp, alto) in enumerate(clave):
+            EXP.registrar((x, y - 12 + 34 * k, ancho, alto), clave_exp)
+
+    masa, tope = c['masa'], c['tope']
+    pasado = bool(tope and masa > tope)
+    dato(r.y + 52, "Sueldos al año", f"{FC.dinero(masa)} de {FC.dinero(tope)} de tope", masa / tope if tope else 0.0,
+         pasado, f"Te pasas por {FC.dinero(masa - tope)}: vende o no renueves." if pasado
+         else f"Bien: te quedan {FC.dinero(c['libre'])} para sueldos.", (('tope_salarial', 60),))
+    saldo, minimo, deuda = c['saldo'], c['minimo'], c['deuda']
+    neto = saldo - deuda
+    corto = neto < minimo
+    frac = neto / minimo if minimo > 0 else (1.0 if neto >= 0 else 0.0)
+    if corto:
+        txt = f"Hoy te faltan {FC.dinero(minimo - neto)}."
+        if c['proyeccion'] >= minimo:
+            txt += f" Al cierre llegarías con {FC.dinero(c['proyeccion'])}."
+    else:
+        txt = f"Bien: te sobran {FC.dinero(neto - minimo)}."
+    if deuda:
+        txt += f" (Ya descontada la deuda de {FC.dinero(deuda)}.)"
+    dato(r.y + 116, "Caja hoy", f"{FC.dinero(saldo)}, al cierre mínimo {FC.dinero(minimo)}", frac, corto, txt, (('presupuesto', 34), ('saldo_minimo', 26)))
+    ancho = rect_boton(r).x - x - 12
+    M.texto(screen, "Fallar: advertencia o despido.", (x, r.bottom - 42), 17, ancla='midleft', ancho=ancho)
+    M.texto(screen, "Pasar el tope: además, un año sin fichar.", (x, r.bottom - 20), 17, ancla='midleft', ancho=ancho)
+
+
+def _extra(screen, r, titulo: str, oc, derecha: str, frac: float, como: str, premio: str, vacio: str) -> None:
+    M.vineta(screen, r)
+    M.titulo_bloque(screen, r, titulo, derecha, 36)
+    x, ancho = r.x + 14, r.width - 28
+    if not oc:
+        M.parrafo(screen, vacio, (x, r.y + 50, ancho, r.height - 60), 18, 'negrita', M.GRIS)
+        return
+    _lineas(screen, oc['texto'], x, r.y + 54, ancho, 19, 'negrita', 2)
+    M.barra(screen, (x, r.y + 94, ancho, 12), frac, 1.0, M.TINTA)
+    M.texto(screen, como, (x, r.y + 122), 17, ancla='midleft', ancho=ancho)
+    M.texto(screen, premio, (x, r.bottom - 26), 16, 'texto', M.GRIS, 'midleft', rect_boton(r).x - x - 8)
+
+
+def _extras(screen, estado) -> None:
+    premio = f"+{D.CALIF_SECUNDARIO['cumplido']} / {D.CALIF_SECUNDARIO['fallado']} de calificación"
+    oc = D.definir_objetivo_copa(estado)
+    frac, como, derecha = 0.0, "", ""
+    if oc:
+        fase = estado.get('copa_mejor_fase_temp') or 'Fase de liga'
+        ia, im = D._indice_fase_copa(fase), D._indice_fase_copa(oc['fase'])
+        frac = min(1.0, ia / im) if im else 1.0
+        como = f"Vas en: {fase}. " + (f"Faltan {im - ia} ronda{'s' if im - ia != 1 else ''}." if ia < im else "¡Hecho!")
+        derecha = "CUMPLIDO" if ia >= im else "En curso"
+    _extra(screen, R_INTER, "Internacional", oc, derecha, frac, como,
+           f"+{D.CALIF_COPA['cumplido']} / {D.CALIF_COPA['fallado']} de calificación",
+           "Este año, copa por televisión. Clasifica en tu liga para jugar la próxima.")
+    for r, titulo, oc2 in ((R_MARCA, "Marca", D.definir_objetivo_marca(estado)),
+                           (R_JUV, "Juveniles", D.definir_objetivo_juveniles(estado))):
+        frac, como, derecha = 0.0, "", ""
+        if oc2:
+            hecho = D.cumplido_secundario(estado, oc2)
+            frac, derecha = D.progreso_secundario(estado, oc2), "CUMPLIDO" if hecho else "En curso"
+            como = "¡Hecho!" if hecho else f"Llevas el {round(frac * 100)} %."
+            tipo = oc2.get('tipo')
+            try:
+                if tipo == 'camisetas':     # v0.4.27.0: la venta de camisetas, a la vista en Marca
+                    from alpha_football.finanzas import cobrado_camisetas
+                    como = (f"Llevas {FC.dinero(cobrado_camisetas(estado, oc2.get('temporada')))} de "
+                            f"{FC.dinero(oc2.get('meta', 0))} en camisetas")
+                elif tipo == 'valor':
+                    from alpha_football.finanzas import valor_club
+                    valor = valor_club(estado['mi_equipo'], estado) - D.deuda_espaldarazo(estado)
+                    como = "¡Hecho!" if hecho else f"Vale {FC.dinero(valor)}; faltan {FC.dinero(oc2['meta'] - valor)}."
+                elif tipo == 'partidos_u21':
+                    como = f"Llevan {round(frac * oc2['meta'])} de {oc2['meta']} partidos."
+                elif tipo == 'edad':
+                    como = f"Edad media hoy: {D._edad_media(estado['mi_equipo'])}. Meta: {oc2['meta']}."
+                elif not hecho:
+                    como = "Todavía no llega el fichaje."
+            except Exception as e:
+                logger.error(f"No se pudo resumir el objetivo de {titulo}: {e}")
+        _extra(screen, r, titulo, oc2, derecha, frac, como, premio, "La directiva no pide nada aquí. Aprovecha.")
 
 
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
-    """Retorna 'league_screen' al salir o None para seguir aquí."""
-    navegacion.propio()      # esta pantalla mueve su propio foco
+    """Retorna la siguiente pantalla o None para seguir aquí."""
     try:
         liga, mi = estado.get('liga'), estado.get('mi_equipo')
         if liga is None or mi is None:
             return 'league_screen'
         obj = D.definir_objetivo(estado) or {}
+        c = FC.cuentas(estado)
+        botones = acciones(estado, c)
         mouse_pos = pygame.mouse.get_pos()
         reglas = bool(estado.get('objetivos_reglas_abierto'))
         for ev in pygame.event.get():
@@ -111,121 +283,42 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             if esc or (clic and _volver().collidepoint(clic)):
                 estado.pop('espaldarazo_msg', None)
                 return 'league_screen'
+            pestana = FC.evento_pestana(ev, 'objetivos')
+            if pestana:
+                return FC.abrir(estado, pestana)
             if (clic and R_AYUDA_META.collidepoint(clic)) or (ev.type == pygame.KEYDOWN and ev.key == pygame.K_i):
                 estado['objetivos_reglas_abierto'] = reglas = True
+            elif clic:
+                for clave, (_t, adonde) in botones.items():
+                    if rect_boton(_RECTS[clave]).collidepoint(clic):
+                        return FC.abrir(estado, adonde)
 
         draw_gradient_bg(screen)
         M.cabecera(screen, "Objetivos", mouse_pos,
                    f"Lo que exige la directiva  ·  {liga.nombre}  ·  Temporada {estado.get('temporada', 1)}", mi, _volver())
-
-        def _titulo(r, t, derecha=""):
-            M.vineta(screen, r)
-            M.titulo_bloque(screen, r, t, derecha, 40)
-
-        def _dato(x, y, rotulo, valor, frac, ancho, malo):
-            M.texto(screen, rotulo, (x, y), 19, 'negrita', ancla='midleft', ancho=ancho // 2)
-            M.texto(screen, valor, (x + ancho, y), 19, 'negrita', M.ROJO if malo else M.TINTA, 'midright', ancho // 2 + 20)
-            M.barra(screen, (x, y + 16, ancho, 16), frac, 1.0, M.ROJO if malo else M.TINTA)
-
-        # --- Directiva: confianza, calificación y pedido ---
-        M.vineta(screen, R_TOP)
-        c, cal = D.confianza(estado), D.calif_dt(estado)
-        tx, ty, ancho = R_TOP.x + 20, R_TOP.y + 34, 370
-        _dato(tx, ty, "Confianza", f"{c}/100 · {D.texto_confianza(c)}", c / 100, ancho, c < 45)
-        _dato(tx + 410, ty, "Calificación de DT", f"{cal}/100", cal / 100, ancho, cal < 40)
-        EXP.registrar((tx, ty - 12, ancho, 46), 'confianza')
-        EXP.registrar((tx + 410, ty - 12, ancho, 46), 'calificacion_dt')
-        ped = D.pedido_activo(estado)
-        r_ped = pygame.Rect(R_TOP.x + 840, R_TOP.y + 12, R_TOP.width - 852, R_TOP.height - 24)
-        urge = bool(ped and ped.get('tipo') == 'ultimatum')
-        pygame.draw.rect(screen, M.ROJO if urge else M.TINTA if ped else M.TONO, r_ped)
-        ls, px = M.lineas_que_caben(texto_pedido(ped, D._jugadas(liga, mi), mi.puntos) if ped
-                                    else "Sin pedido de la directiva", r_ped.width - 24, 21, 'negrita', 3, 15)
-        for i, t in enumerate(ls):
-            M.texto(screen, t, (r_ped.centerx, r_ped.centery + (i * 2 - len(ls) + 1) * 12), px, 'negrita',
-                    M.PAPEL if ped else M.GRIS, 'center')
-
-        # --- Local ---
-        _titulo(R_LOCAL, "Local: liga")
-        x, y, ancho = R_LOCAL.x + 20, R_LOCAL.y + 40, R_LOCAL.width - 40
-        ls, px = M.lineas_que_caben(str(obj.get('texto', '—')), ancho, 24, 'negrita', 2, 17)
-        for i, linea in enumerate(ls):
-            M.texto(screen, linea, (x, y + 14 + i * 28), px, 'negrita')
-        M.boton(screen, R_AYUDA_META, "?", R_AYUDA_META.collidepoint(mouse_pos))
-        pos, meta = _posicion_actual(liga, mi), int(obj.get('pos_max', 99))
-        jugado = any(p.jugado for p in getattr(liga, 'calendario', []) or [])
-        if jugado:
-            d = M.texto(screen, f"{pos}º", (x, y + 134), 84, 'titulo', M.TINTA if pos <= meta else M.ROJO, 'midleft')
-            M.texto(screen, f"de {len(liga.equipos)} en la tabla", (d.right + 12, y + 140), 20, 'texto', M.GRIS, 'midleft',
-                    ancho - d.width - 12)
-        else:
-            M.texto(screen, "La liga aún no empezó", (x, y + 134), 24, 'negrita', M.GRIS, 'midleft', ancho)
-        M.texto(screen, f"Meta: puesto {meta} o mejor", (x, R_LOCAL.bottom - 22), 19, 'negrita', ancla='midleft')
-
-        # --- Internacional ---
-        _titulo(R_INTER, "Internacional")
-        x, ancho = R_INTER.x + 20, R_INTER.width - 40
-        oc = D.definir_objetivo_copa(estado)
-        if oc:
-            ls, px = M.lineas_que_caben(oc['texto'], ancho, 24, 'negrita', 3, 17)
-            for i, linea in enumerate(ls):
-                M.texto(screen, linea, (x, R_INTER.y + 54 + i * 28), px, 'negrita')
-            M.texto(screen, "Vas en", (x, R_INTER.y + 160), 19, 'texto', M.GRIS, 'midleft')
-            M.texto(screen, estado.get('copa_mejor_fase_temp') or 'Fase de liga', (x, R_INTER.y + 196), 44, 'titulo',
-                    ancla='midleft', ancho=ancho)
-        else:
-            M.vacio(screen, (R_INTER.x, R_INTER.y + 40, R_INTER.width, R_INTER.height - 40), 'copa',
-                    "Este año, copa por televisión.", "Clasifica en tu liga para jugar la próxima.")
-
-        # --- Finanzas ---
-        _titulo(R_FIN, "Finanzas")
-        x, ancho = R_FIN.x + 20, R_FIN.width - 40
-        from alpha_football.finanzas import masa_salarial
-        masa, tope = masa_salarial(mi, estado), int(obj.get('tope_salarial', 0) or 0)
-        frac_m = masa / tope if tope else 0.0
-        _dato(x, R_FIN.y + 70, "Masa salarial", f"{_m(masa)} / {_m(tope)}", frac_m, ancho, frac_m > 1.0)
-        minimo, saldo = int(obj.get('saldo_minimo', 0) or 0), int(mi.balance)
-        frac_s = saldo / minimo if minimo > 0 else (1.0 if saldo >= 0 else 0.0)
-        _dato(x, R_FIN.y + 138, "Saldo y mínimo", f"{'−' if saldo < 0 else ''}{_m(saldo)} / {_m(minimo)}", frac_s, ancho,
-              frac_s < 0.5)
-        EXP.registrar((x, R_FIN.y + 126, ancho, 46), 'presupuesto')
-        deuda = D.deuda_espaldarazo(estado)
-        if deuda:
-            M.texto(screen, f"Deuda espaldarazo: {_m(deuda)} (al cierre)", (x, R_FIN.y + 214), 18, 'negrita', M.ROJO,
-                    'midleft', ancho)
-
-        # --- v4.7.0: Marca y Juveniles ---
-        for r, titulo, oc2 in ((R_MARCA, "Marca", D.definir_objetivo_marca(estado)),
-                               (R_JUV, "Juveniles", D.definir_objetivo_juveniles(estado))):
-            if not oc2:
-                _titulo(r, titulo)
-                M.vacio(screen, (r.x, r.y + 40, r.width, r.height - 40), 'balon', "La directiva no pide nada aquí.")
-                continue
-            hecho = D.cumplido_secundario(estado, oc2)
-            _titulo(r, titulo, "CUMPLIDO" if hecho else "En curso")
-            x2, ancho = r.x + 20, r.width - 40
-            ls, px = M.lineas_que_caben(oc2['texto'], ancho, 24, 'negrita', 2, 17)
-            for i, linea in enumerate(ls):
-                M.texto(screen, linea, (x2, r.y + 52 + i * 28), px, 'negrita')
-            M.barra(screen, (x2, r.y + 120, ancho, 18), D.progreso_secundario(estado, oc2), 1.0, M.TINTA)
-            if oc2.get('tipo') == 'camisetas':     # v0.4.27.0: la venta de camisetas, a la vista en Marca
-                try:
-                    from alpha_football.finanzas import cobrado_camisetas
-                    cobrado = cobrado_camisetas(estado, oc2.get('temporada'))
-                    M.texto(screen, f"Llevas {_m(cobrado)} de {_m(oc2.get('meta', 0))} en camisetas",
-                            (x2, r.y + 166), 19, ancla='midleft', ancho=ancho)
-                except Exception as e_cam:
-                    logger.error(f"No se pudo mostrar lo cobrado en camisetas: {e_cam}")
-            M.texto(screen, f"Cumplir: +{D.CALIF_SECUNDARIO['cumplido']} de calificación. Fallar: "
-                            f"{D.CALIF_SECUNDARIO['fallado']}.", (x2, r.bottom - 26), 17, 'texto', M.GRIS, 'midleft', ancho)
+        FC.dibujar_pestanas(screen, 'objetivos', mouse_pos)
+        _veredicto(screen, estado, liga, mi, c)
+        d = M.texto(screen, "Obligatorios", (24, 241), 30, 'titulo', ancla='midleft')
+        M.texto(screen, "Te pueden costar el puesto.", (d.right + 14, 241), 17, 'texto', M.GRIS, 'midleft')
+        _liga(screen, estado, liga, c)
+        _finanzas(screen, estado, c)
+        d = M.texto(screen, "Extra", (24, 504), 30, 'titulo', ancla='midleft')
+        M.texto(screen, "Solo suben o bajan tu calificación.", (d.right + 14, 504), 17, 'texto', M.GRIS, 'midleft')
+        _extras(screen, estado)
+        # el rojo, para lo primero que hay que arreglar
+        urgente = ('fin' if (c['tope'] and c['masa'] > c['tope']) or c['saldo'] - c['deuda'] < c['minimo']
+                   else 'local' if c['jugados'] and c['puesto'] > c['meta'] else None)
+        for clave, (t, _adonde) in botones.items():
+            rb = rect_boton(_RECTS[clave])
+            M.boton(screen, rb, t, rb.collidepoint(mouse_pos), principal=clave == urgente and not reglas, px=18)
 
         if reglas:      # v4.6.0: reglas del objetivo (antes ocupaban el panel)
             M.ventana(screen, R_REGLAS, "Reglas del objetivo")
             ref = int(obj.get('presupuesto_ref', 0) or 0)
             filas = [(f"Si lo superas: +{int(D.PREMIO['superado'] * 100)}% del presupuesto inicial "
-                      f"(+{_m(ref * D.PREMIO['superado'])})", False),
-                     (f"Si lo cumples: +{int(D.PREMIO['cumplido'] * 100)}% (+{_m(ref * D.PREMIO['cumplido'])})", False),
-                     (f"Si fallas: −{abs(int(D.PREMIO['fallado'] * 100))}% (−{_m(ref * D.PREMIO['fallado'])}) y "
+                      f"(+{FC.dinero(ref * D.PREMIO['superado'])})", False),
+                     (f"Si lo cumples: +{int(D.PREMIO['cumplido'] * 100)}% (+{FC.dinero(ref * D.PREMIO['cumplido'])})", False),
+                     (f"Si fallas: −{abs(int(D.PREMIO['fallado'] * 100))}% (−{FC.dinero(abs(ref * D.PREMIO['fallado']))}) y "
                       + ("TE ECHAN (ya tenías advertencia)" if (estado.get('datos_carrera') or {}).get('advertencia_dt')
                          else "advertencia (segunda oportunidad)"), True),
                      ("Descenso = despido; 4+ puestos bajo la meta, también si la confianza es menor de 60", True),

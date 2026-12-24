@@ -33,7 +33,7 @@ ATAJOS = {
     'team_screen': "Flechas Jugador · Espacio Cambiar · Enter OK · A Auto · R Reservas · T Tácticas · [ ] Formación · - = Estilo · , . Ment. · H Ayuda · ESC Cancelar",
     'options_screen': "Flechas Mover · Enter Elegir · - = Volumen · H Ayuda · ESC Volver",
     'prepartido_screen': "1-4 Opción · 5-7 Táctica · ↑ ↓ Mover · Enter Elegir · H Ayuda · ESC Volver",
-    'ofertas_screen': "↑ ↓ ← → Mover · A Aceptar · R Rechazar · Enter Elegir · H Ayuda · ESC Volver",
+    'ofertas_screen': "Tab Sección · ↑ ↓ ← → Mover · A Aceptar · R Rechazar · Enter Elegir · H Ayuda · ESC Volver",
     'stats_screen': "← → Pestañas · L Liga · T Mi equipo · Enter Elegir · H Ayuda · ESC Volver",
     'save_slots_screen': "↑ ↓ Slot · Enter Guardar/Cargar · Supr Borrar · H Ayuda · ESC Volver",
     'resumen_temporada_screen': "Enter Empezar temporada · H Ayuda",
@@ -43,22 +43,23 @@ ATAJOS = {
     'plantilla_screen': "↑ ↓ Mover · Enter Ficha · X Comparar · Tab Pestaña · F Línea · S Orden · C Curso · T Vender · R Renovar · P Prestar · L Liberar · H Ayuda · ESC Volver",
     'cantera_screen': "↑ ↓ Canterano · S Subir · L Liberar · Enter Confirmar · H Ayuda · ESC Volver",
     'calendario_screen': "← → Mes · Clic en un día Simular hasta ahí · O Opciones · H Ayuda · ESC Volver",   # v0.4.14.1
-    'buscador_screen': "↑ ↓ Jugador · V Ficha · Tab Campo · Enter Buscar · Filtros · Solo libres · H Ayuda · ESC Volver",
-    'favoritos_screen': "↑ ↓ Jugador · V Ficha · Enter Negociar · Supr Quitar · Clic en la caja Buscar · H Ayuda · ESC Volver",
-    'historial_pases_screen': "← → Pestaña · ↑ ↓ RePág AvPág Desplazar · H Ayuda · ESC Volver",
-    'ojeador_screen': "← → Fichaje · Enter Fichar · F Favorito · M Notificaciones · H Ayuda · ESC Volver",
-    'objetivos_screen': "I Reglas · H Ayuda · ESC Volver",
+    'buscador_screen': "↑ ↓ Jugador · V Ficha · Tab Sección · Enter Buscar · Filtros · Solo libres · H Ayuda · ESC Volver",
+    'favoritos_screen': "Tab Sección · ↑ ↓ Jugador · V Ficha · Enter Negociar · Supr Quitar · Clic en la caja Buscar · H Ayuda · ESC Volver",
+    'historial_pases_screen': "Tab Sección · ← → General/Propio · ↑ ↓ RePág AvPág Desplazar · H Ayuda · ESC Volver",
+    'ojeador_screen': "Tab Sección · ← → Fichaje · Enter Fichar · F Favorito · M Notificaciones · H Ayuda · ESC Volver",
+    'objetivos_screen': "Tab Pestaña · I Reglas · H Ayuda · ESC Volver",
     'correo_screen': "↑ ↓ Mensaje · RePág AvPág Texto · Enter Ir · O Opciones · H Ayuda · ESC Volver",   # v0.4.27.0
     'notificaciones_screen': "← → Panel · ↑ ↓ Elegir · Enter Abrir · O Opciones · H Ayuda · ESC Volver",   # v0.4.10.0
     'noticias_screen': "↑ ↓ Noticia · RePág AvPág Saltar · Enter Ver ficha / Ir al botón · F Favorito (en la ficha) · O Opciones · H Ayuda · ESC Volver",   # v0.4.27.0
     'despido_screen': "← → Club · Enter Aceptar · H Ayuda",
-    'finanzas_screen': "1 2 3 Espaldarazo · T Historial de transacciones · H Ayuda · ESC Volver",   # v0.4.27.0
-    'patrocinios_screen': "← → Espacio · ↑ ↓ Oferta · F Firmar · P Prima · 1 2 Negociar · R Rechazar · X Rescindir · H Ayuda · ESC Volver",
+    'finanzas_screen': "Tab Pestaña · T Movimientos · Enter Elegir · H Ayuda · ESC Volver",   # v0.4.27.0
+    'patrocinios_screen': "Tab Pestaña · ← → Espacio · ↑ ↓ Oferta · F Firmar · P Prima · 1 2 Negociar · R Rechazar · X Rescindir · H Ayuda · ESC Volver",
     'negociacion_screen': "← → Tab Botón · Enter Pulsar · 0-9 Monto · F Favorito · H Ayuda · ESC Cancelar",
     'contrato_dt_screen': "← → Oferta · Enter Aceptar · R Rechazar renovación · H Ayuda · ESC Volver",
     'veredicto_screen': "Enter Continuar · H Ayuda",
     'gala_balon_screen': "Enter Continuar · H Ayuda",   # v0.4.17.0
     'ofertas_dt_screen': "↑ ↓ Botón · Enter Pulsar · H Ayuda · ESC Volver",
+    'album_screen': "1 2 3 Pestaña · ↑ ↓ RePág AvPág Jugador · Enter Ficha · F Filtro · C Club · S Orden · ← → Cambiar · H Ayuda · ESC Volver",
 }
 
 # La plantilla cambia de atajos con su pestaña (y con la ficha o la ventana del curso abiertas)
@@ -111,6 +112,8 @@ def texto(nombre_pantalla: str, estado: dict) -> str:
             return "F Favorito · Flechas Mover · Enter Elegir · H Ayuda · ESC Cerrar"
         if nombre_pantalla == 'buscador_screen' and estado.get('filtros_abierto'):
             return "Clic Campo · 0-9 Escribir · Tab Siguiente · Enter Aplicar · H Ayuda · ESC Cerrar"
+        if nombre_pantalla == 'otras_ligas_screen' and estado.get('otras_ligas_copas'):
+            return "← → Copa · C Ligas · H Ayuda · ESC Volver"
         return ATAJOS.get(nombre_pantalla, POR_DEFECTO)
     except Exception as e:
         logger.error(f"No se pudo armar la barra de atajos de {nombre_pantalla}: {e}")

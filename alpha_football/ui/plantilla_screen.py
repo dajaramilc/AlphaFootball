@@ -12,6 +12,7 @@ from typing import Optional
 
 import pygame
 
+from alpha_football.ui import finanzas_comun as FC
 from alpha_football import forma as FO, posiciones as PS, sanciones as S
 from alpha_football.energia import texto_lesion
 from alpha_football.ui import comparar, entrenamiento_screen as ENT, explicaciones as EXP, ficha_jugador as FJ
@@ -83,7 +84,9 @@ def _rects() -> dict:
 
 def _rects_contratos() -> dict:
     x, w = R_FICHA.x + 14, R_FICHA.width - 28
-    return {'renovar': pygame.Rect(x, R_FICHA.bottom - 104, w, 46),
+    medio = (w - 8) // 2
+    return {'renovar': pygame.Rect(x, R_FICHA.bottom - 104, medio, 46),
+            'transferible': pygame.Rect(x + medio + 8, R_FICHA.bottom - 104, medio, 46),
             'ficha': pygame.Rect(x, R_FICHA.bottom - 52, (w - 8) // 2, 38),
             'liberar': pygame.Rect(x + (w - 8) // 2 + 8, R_FICHA.bottom - 52, (w - 8) // 2, 38)}
 
@@ -390,10 +393,16 @@ def _accion(estado: dict, clave: str, jugadores: list, sel: int) -> Optional[str
 
 # ════════════════════════════════════════════════════════════ dibujo
 
+def _de_finanzas(estado: dict, tab: str) -> bool:
+    """¿Contratos se abrió desde Finanzas? Entonces lleva las pestañas de Finanzas."""
+    return tab == 'contratos' and bool(estado.get('contratos_finanzas'))
+
+
 def _dibujar_cabecera(screen, estado, jugadores: list, tab: str, mouse_pos) -> None:
     pygame.draw.rect(screen, M.TINTA, R_CABECERA)
+    finanzas = _de_finanzas(estado, tab)
     M.tira(screen, (R_CABECERA.x + 8, R_CABECERA.y + 3, 176, 36), M.PAPEL, 14)
-    M.texto(screen, "Plantilla", (R_CABECERA.x + 96, R_CABECERA.centery + 1), 34, 'titulo', ancla='center')
+    M.texto(screen, "Finanzas" if finanzas else "Plantilla", (R_CABECERA.x + 96, R_CABECERA.centery + 1), 34, 'titulo', ancla='center')
     partes = [estado['mi_equipo'].nombre, f"{len(jugadores)} jugadores"]
     for n, uno, varios in ((sum(bool(getattr(j, 'transferible', False)) for j in jugadores), "transferible", "transferibles"),
                            (sum(j.lesion_dias > 0 for j in jugadores), "lesionado", "lesionados"),
@@ -412,6 +421,9 @@ def _dibujar_cabecera(screen, estado, jugadores: list, tab: str, mouse_pos) -> N
     except Exception as e:
         logger.error(f"No se pudieron contar los préstamos: {e}")
         n_pr = 0
+    if finanzas:
+        FC.dibujar_pestanas(screen, 'contratos', mouse_pos)
+        return
     rs = rects_pestanas()
     M.pestanas(screen, [(c, f"{t} ({n_pr})" if c == 'prestamos' and n_pr else t, rs[c]) for c, t in PESTANAS], tab, mouse_pos,
                px=17, grupo='plantilla')
@@ -565,11 +577,11 @@ def _dibujar_jugadores(screen, estado, jugadores, orden, sel, scroll, mouse_pos)
 
 def _dibujar_contratos(screen, estado, jugadores, orden, sel, scroll, mouse_pos) -> None:
     from alpha_football.finanzas import masa_salarial, salario_mercado
-    from alpha_football.negociacion import dinero_exacto
+    from alpha_football import directiva as D
     from alpha_football.vestuario import SUELDO_MINIMO_MORAL
     M.vineta(screen, R_LISTA)
     _encabezado(screen, [("PUESTO", 34, 'midleft'), ("JUGADOR", 100, 'midleft'), ("EDAD", 340, 'midleft'), ("MEDIA", 396, 'midleft'),
-                         ("LE QUEDAN", 456, 'midleft'), ("COBRA AL AÑO", 660, 'midright'), ("CLÁUSULA", 812, 'midright')])
+                         ("LE QUEDAN", 456, 'midleft'), ("SUELDO AL AÑO", 690, 'midright'), ("CLÁUSULA", 812, 'midright')])
     for i in range(min(FILAS_CONTRATOS, len(orden) - scroll)):
         k = scroll + i
         j, r = jugadores[orden[k]], rect_fila_contrato(i)
@@ -583,14 +595,16 @@ def _dibujar_contratos(screen, estado, jugadores, orden, sel, scroll, mouse_pos)
         M.texto(screen, j.overall, (396, yc + 1), 28, 'titulo', color, 'midleft')
         anios = _num(getattr(j, 'contrato_anios', 0))
         prestado = getattr(j, 'prestamo', None)
-        t = "a préstamo" if prestado else "1 año, se va" if anios <= 1 else f"{anios} años"
+        t = "a préstamo" if prestado else "¡se va gratis!" if anios <= 1 else f"{anios} años"
+        if getattr(j, 'transferible', False) and not prestado:
+            t += " · en venta"
         M.texto(screen, t, (456, yc), 18, 'negrita' if anios <= 1 and not prestado else 'texto',
-                rojo if anios <= 1 and not prestado else color, 'midleft', 110)
-        M.texto(screen, dinero_exacto(getattr(j, 'salario', 0)), (660, yc), 18, 'texto', color, 'midright')
-        M.texto(screen, dinero_exacto(getattr(j, 'clausula', 0)), (812, yc), 18, 'texto', segundo, 'midright')
+                rojo if anios <= 1 and not prestado else color, 'midleft', 160)
+        M.texto(screen, FC.dinero(getattr(j, 'salario', 0)), (690, yc), 19, 'texto', color, 'midright')
+        M.texto(screen, FC.dinero(getattr(j, 'clausula', 0)), (812, yc), 19, 'texto', segundo, 'midright')
     M.deslizador(screen, (R_LISTA.right - 10, FILA_Y0, 6, FILAS_CONTRATOS * FILA_CONTRATO_H), scroll, FILAS_CONTRATOS, len(orden),
                  R_LISTA, lambda n: estado.__setitem__('contratos_scroll', n))
-    M.texto(screen, f"{scroll + 1} a {min(len(orden), scroll + FILAS_CONTRATOS)} de {len(orden)}. Arriba, los que antes se van gratis.",
+    M.texto(screen, f"{scroll + 1} a {min(len(orden), scroll + FILAS_CONTRATOS)} de {len(orden)}. Arriba, los más urgentes.",
             (R_LISTA.x + 12, R_LISTA.bottom - 12), 15, color=M.GRIS, ancla='midleft')
 
     j = jugadores[sel]
@@ -598,10 +612,18 @@ def _dibujar_contratos(screen, estado, jugadores, orden, sel, scroll, mouse_pos)
     x, derecha = R_FICHA.x + 16, R_FICHA.right - 16
     caja = pygame.Rect(R_FICHA.x, R_FICHA.y, R_FICHA.width, 148)
     pygame.draw.rect(screen, M.TINTA, caja)
-    M.texto(screen, "Nómina de tu club", (x, caja.y + 24), 19, 'negrita', M.PAPEL, 'midleft')
-    M.texto(screen, dinero_exacto(masa_salarial(estado['mi_equipo'], estado)), (x, caja.y + 68), 50, 'titulo', M.PAPEL, 'midleft', caja.width - 32)
+    masa = masa_salarial(estado['mi_equipo'], estado)
+    tope = int((D.definir_objetivo(estado) or {}).get('tope_salarial', 0) or 0)
+    M.texto(screen, "Sueldos al año", (x, caja.y + 22), 19, 'negrita', M.PAPEL, 'midleft')
+    M.texto(screen, FC.dinero(masa), (x, caja.y + 62), 50, 'titulo', M.PAPEL, 'midleft', 150)
+    if tope:
+        libre = tope - masa
+        M.texto(screen, f"Te pasas por {FC.dinero(-libre)}" if libre < 0 else f"Libre: {FC.dinero(libre)}", (derecha, caja.y + 52),
+                20, 'negrita', M.ROJO_CLARO if libre < 0 else M.PAPEL, 'midright', caja.width - 190)
+        M.texto(screen, f"Tope {FC.dinero(tope)}", (derecha, caja.y + 76), 16, 'texto', M.GRIS_CLARO, 'midright')
+        EXP.registrar((x, caja.y + 10, caja.width - 32, 80), 'tope_salarial')
     vencen = sum(_num(getattr(q, 'contrato_anios', 0)) <= 1 and not getattr(q, 'prestamo', None) for q in jugadores)
-    M.texto(screen, "al año. " + (f"{vencen} se {'van' if vencen != 1 else 'va'} gratis al final de la temporada." if vencen
+    M.texto(screen, (f"{vencen} se {'van' if vencen != 1 else 'va'} gratis al final de la temporada." if vencen
                                   else "Nadie termina contrato esta temporada."), (x, caja.y + 116), 17, color=M.GRIS_CLARO,
             ancla='midleft', ancho=caja.width - 32)
     y = caja.bottom + 28
@@ -609,8 +631,8 @@ def _dibujar_contratos(screen, estado, jugadores, orden, sel, scroll, mouse_pos)
     y += 34
     anios, sueldo, mercado = _num(getattr(j, 'contrato_anios', 0)), _num(getattr(j, 'salario', 0)), salario_mercado(j)
     prestado = getattr(j, 'prestamo', None)
-    for nombre, v, malo in (("Le quedan", f"{anios} año{'s' if anios != 1 else ''}", anios <= 1), ("Cobra al año", dinero_exacto(sueldo), False),
-                            ("Lo que vale su sueldo", dinero_exacto(mercado), False), ("Cláusula", dinero_exacto(getattr(j, 'clausula', 0)), False),
+    for nombre, v, malo in (("Le quedan", f"{anios} año{'s' if anios != 1 else ''}", anios <= 1), ("Cobra al año", FC.dinero(sueldo), False),
+                            ("Lo que vale su sueldo", FC.dinero(mercado), False), ("Cláusula", FC.dinero(getattr(j, 'clausula', 0)), False),
                             ("Media y techo", f"{j.overall} / {getattr(j, 'potencial', 0) or '?'}", False)):
         M.texto(screen, nombre, (x, y), 18, ancla='midleft')
         M.texto(screen, v, (derecha, y), 19, 'negrita', M.ROJO if malo else M.TINTA, 'midright')
@@ -630,6 +652,9 @@ def _dibujar_contratos(screen, estado, jugadores, orden, sel, scroll, mouse_pos)
         M.texto(screen, ln, (x, y + k * 21), 17, 'negrita', M.ROJO if malo else M.TINTA)
     rs = _rects_contratos()
     M.boton(screen, rs['renovar'], "RENOVAR (R)", rs['renovar'].collidepoint(mouse_pos), not prestado, principal=True)
+    M.boton(screen, rs['transferible'], "NO VENDER (T)" if getattr(j, 'transferible', False) else "VENDER (T)",
+            rs['transferible'].collidepoint(mouse_pos), not prestado, px=19)
+    EXP.registrar((x, caja.bottom + 140, derecha - x, 30), 'clausula')
     M.boton(screen, rs['ficha'], "VER FICHA", rs['ficha'].collidepoint(mouse_pos), px=18)
     M.boton(screen, rs['liberar'], "LIBERAR (L)", rs['liberar'].collidepoint(mouse_pos), px=18)
 
@@ -875,7 +900,24 @@ def _atender(estado: dict, mi_equipo, tab: str, teclas: list, click, rueda: int)
         clave = FJ.accion_ventana(acciones_ficha(estado, jugadores[sel]), teclas, click)
         return _accion(estado, clave, jugadores, sel) if clave else None
 
-    if not ENT.ventana_abierta(estado):
+    finanzas = _de_finanzas(estado, tab)
+    if finanzas:
+        otra = None
+        if pygame.K_TAB in teclas:
+            paso = -1 if pygame.key.get_mods() & pygame.KMOD_SHIFT else 1
+            claves = [c for c, _t in FC.PESTANAS]
+            otra = claves[(claves.index('contratos') + paso) % len(claves)]
+        elif click:
+            otra = next((c for c, r in FC.rects_pestanas().items() if r.collidepoint(click)), None)
+            if otra is None and _rects()['volver'].collidepoint(click):
+                estado.pop('contratos_finanzas', None)
+                return 'league_screen'
+        if otra == 'contratos':
+            return None
+        if otra:
+            estado.pop('contratos_finanzas', None)
+            return FC.abrir(estado, otra)
+    elif not ENT.ventana_abierta(estado):
         if pygame.K_TAB in teclas:
             claves = [c for c, _t in PESTANAS]
             _cambiar_tab(estado, claves[(claves.index(tab) + 1) % len(claves)])
@@ -890,6 +932,7 @@ def _atender(estado: dict, mi_equipo, tab: str, teclas: list, click, rueda: int)
     if tab == 'entrenamiento':
         return 'league_screen' if ENT.manejar(estado, teclas, click, rueda) == 'salir' else None
     if pygame.K_ESCAPE in teclas or pygame.K_BACKSPACE in teclas:
+        estado.pop('contratos_finanzas', None)
         return 'league_screen'
     if orden and tab in ('jugadores', 'contratos') and (pygame.K_x in teclas or (click and R_COMPARAR.collidepoint(click))):
         comparar.abrir(estado, jugadores[sel])

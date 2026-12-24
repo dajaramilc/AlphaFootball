@@ -13,7 +13,7 @@ from typing import Optional
 
 import pygame
 
-from alpha_football.ui import manga as M
+from alpha_football.ui import finanzas_comun as FC, manga as M
 
 logger = logging.getLogger(__name__)
 
@@ -141,6 +141,27 @@ def _ojeador(estado, mi):
             [(r.get('jugador', '?'), r.get('posicion', '')) for r in recs], False)
 
 
+def caja_mercado(screen, rect: pygame.Rect, estado: dict) -> None:
+    """El hueco que sobra en la portada de Negociaciones: con qué cuentas. No se pulsa."""
+    from alpha_football.market import PLANTILLA_MAXIMA
+    from alpha_football.ui import mercado_comun as MC
+    mi = estado.get('mi_equipo')
+    r = pygame.Rect(rect)
+    pygame.draw.rect(screen, M.TINTA, r)
+    M.insignia(screen, mi, (r.right - 46, r.y + 46), 56)
+    M.texto(screen, "Para gastar", (r.x + 18, r.y + 24), 18, 'negrita', M.GRIS_CLARO, 'midleft')
+    M.texto(screen, _m(mi.balance), (r.x + 18, r.y + 68), 62, 'titulo', M.PAPEL, 'midleft', r.width - 110)
+    plazas = len(mi.jugadores)
+    for i, (rotulo, valor) in enumerate((("Plantilla", f"{plazas} de {PLANTILLA_MAXIMA}"),
+                                         ("Mercado", MC.mercado(estado)[1]))):
+        y = r.y + 124 + i * 34
+        M.texto(screen, rotulo, (r.x + 18, y), 17, 'texto', M.GRIS_CLARO, 'midleft')
+        M.texto(screen, valor, (r.right - 18, y), 20, 'negrita', M.PAPEL, 'midright', r.width - 130)
+    M.barra(screen, (r.x + 18, r.y + 186, r.width - 36, 10), plazas, PLANTILLA_MAXIMA, M.PAPEL, M.GRIS)
+    M.texto(screen, "Gasta con cariño: la directiva cuenta las monedas.", (r.x + 18, r.bottom - 20), 15, 'texto',
+            M.GRIS_CLARO, 'midleft', r.width - 36)
+
+
 # ════════════════════════════════════════════════════════════ Oficina
 def _notificaciones(estado, mi):
     from alpha_football.correo import bandeja, no_leidos
@@ -188,6 +209,15 @@ def _carrera(estado, mi):
              ("Temporadas cerradas", str(tot['temporadas'])),
              ("Mejor campaña", f"{tot['mejor_pts']} pts" if tot['mejor_pts'] else "por escribir")]
     return str(estado.get('temporada', 1)), "temporada en curso", filas, False
+
+
+def _album(estado, mi):
+    from alpha_football import album as A
+    lista = A.jugadores(estado)
+    goleadores = sorted((x for x in lista if x[2]['g']), key=lambda x: -x[2]['g'])
+    return (str(len(lista)), _plural(len(lista), "jugador tuyo", "jugadores tuyos"),
+            [(f['n'], f"{r['g']} goles") for _k, f, r in goleadores[:8]]
+            or [("Las estampas están por pegar", "")], False)
 
 
 def _otras_ligas(estado, mi):
@@ -240,20 +270,45 @@ def _ofertas_dt(estado, mi):
 # ════════════════════════════════════════════════════════════ Finanzas
 def _resumen(estado, mi):
     from alpha_football import finanzas as F
+    c = FC.cuentas(estado)
     libro = _dc(estado).get('finanzas') or {}
-    movimientos = [int(libro.get(k, 0) or 0) for k in F.CLAVES_LIBRO]
-    masa = F.masa_salarial(mi, estado)
-    tope = int((_dc(estado).get('objetivo') or {}).get('tope_salarial', 0) or 0)
-    filas = [("Masa salarial", _m(masa))]
-    if tope:
-        filas.append(("Tope de la directiva", _m(tope)))
     gastos = sum(int(libro.get(k, 0) or 0) for k in ('salarios', 'fichajes'))
-    filas += [("Ingresos de la temporada", _m(sum(abs(v) for v in movimientos) - abs(gastos))),
-              ("Gastos de la temporada", _m(abs(gastos))),
-              ("Valor del club", _m(F.valor_club(mi, estado)))]
+    entradas = sum(int(libro.get(k, 0) or 0) for k in F.CLAVES_LIBRO if k not in ('salarios', 'fichajes'))
+    filas = [("Sueldos al año", FC.dinero(c['masa']))]
+    if c['tope']:
+        filas.append(("Tope de la directiva", FC.dinero(c['tope'])))
+    filas += [("Entró esta temporada", FC.dinero(entradas)), ("Salió esta temporada", FC.dinero(gastos)),
+              ("Lo que vale el club", FC.dinero(F.valor_club(mi, estado)))]
     movs = F.transacciones(estado)[:8]
-    filas += [(str(t.get('concepto', '')), _m(t.get('importe', t.get('monto')))) for t in movs]
-    return _m(mi.balance), "de saldo", filas, mi.balance < 0 or bool(tope and masa > tope)
+    filas += [(str(t.get('concepto', '')), FC.dinero(t.get('importe', t.get('monto')))) for t in movs]
+    return (FC.dinero(mi.balance), "en caja", filas,
+            mi.balance < 0 or bool(c['tope'] and c['masa'] > c['tope']))
+
+
+def resumen_finanzas(screen, rect: pygame.Rect, estado: dict) -> None:
+    """La portada de Finanzas: ¿voy bien?, ¿me echan?, ¿cuánto puedo gastar? y qué hacer ahora."""
+    try:
+        c = FC.cuentas(estado)
+        nivel, titular, porque = FC.veredicto(estado, c)
+        que = FC.alertas(estado, c)[0][0]
+    except Exception as e:
+        logger.error(f"No se pudo resumir la plata del club: {e}")
+        return
+    r = pygame.Rect(rect)
+    pygame.draw.rect(screen, M.TINTA, r)
+    x, ancho = r.x + 22, 720
+    M.texto(screen, titular, (x, r.y + 30), 40, 'titulo', M.PAPEL if nivel == 'bien' else M.ROJO_CLARO, 'midleft',
+            ancho, 26)
+    M.texto(screen, porque, (x, r.y + 66), 19, 'negrita', M.PAPEL, 'midleft', ancho, 14)
+    M.texto(screen, f"Ahora: {que}", (x, r.y + 100), 18, 'texto', M.GRIS_CLARO, 'midleft', ancho, 14)
+    for i, (rotulo, v, malo) in enumerate((("Puedes gastar hoy", FC.dinero(c['gastable']), not c['gastable']),
+                                           ("En caja", FC.dinero(c['saldo']), c['saldo'] < 0),
+                                           ("Al cierre", FC.dinero(c['proyeccion']), c['proyeccion'] < c['minimo']))):
+        caja = pygame.Rect(r.x + 764 + i * 156, r.y + 14, 148, r.height - 28)
+        pygame.draw.rect(screen, M.PAPEL, caja)
+        M.texto(screen, rotulo, (caja.centerx, caja.y + 22), 16, 'negrita', ancla='center', ancho=caja.width - 10)
+        M.texto(screen, v, (caja.centerx, caja.y + 62), 44, 'titulo', M.ROJO if malo else M.TINTA, 'center',
+                caja.width - 12, 24)
 
 
 def _contratos(estado, mi):
@@ -262,14 +317,14 @@ def _contratos(estado, mi):
     orden = sorted(mi.jugadores, key=lambda j: (quedan(j), -j.overall))
     n = sum(1 for j in orden if quedan(j) <= 1)
     return (str(n), _plural(n, "contrato por vencer", "contratos por vencer"),
-            [(f"{quedan(j)} {_plural(quedan(j), 'año', 'años')} · {_nombre(j)} ({j.overall})", _m(j.salario))
+            [(f"{quedan(j)} {_plural(quedan(j), 'año', 'años')} · {_nombre(j)} ({j.overall})", FC.dinero(j.salario))
              for j in orden[:14]], bool(n))
 
 
 def _patrocinios(estado, mi):
     from alpha_football import patrocinios as P
     contratos = P.datos(estado)['contratos']
-    filas = [(f"{esp.title()}: {c['marca']}" if c else f"{esp.title()}: libre", _m(c['fijo']) if c else "")
+    filas = [(f"{esp.title()}: {c['marca']}" if c else f"{esp.title()}: libre", FC.dinero(c['fijo']) if c else "")
              for esp, c in contratos.items()]
     ofertas = len(P.datos(estado)['ofertas'])
     filas.append(("Ofertas en la mesa", str(ofertas)))
@@ -277,8 +332,8 @@ def _patrocinios(estado, mi):
         if c:
             anios = int(c.get('anios', 0) or 0)
             filas.append((f"{c['marca']}: quedan {anios} {_plural(anios, 'año', 'años')}", ""))
-            filas.append((f"Bono por objetivo de {c['marca']}", _m(c.get('bono'))))
-    return _m(P.ingreso_anual(estado)), "al año en marcas", filas, False
+            filas.append((f"Bono por objetivo de {c['marca']}", FC.dinero(c.get('bono'))))
+    return FC.dinero(P.ingreso_anual(estado)), "al año en marcas", filas, False
 
 
 def _entrenamiento(estado, mi):
@@ -297,7 +352,7 @@ DATOS = {
     'buscador_screen': _buscador, 'favoritos_screen': _favoritos, 'ofertas_screen': _ofertas,
     'historial_pases_screen': _historial, 'ojeador_screen': _ojeador,
     'notificaciones_screen': _notificaciones, 'noticias_screen': _noticias, 'stats_screen': _estadisticas,
-    'copa_screen': _copa, 'career_screen': _carrera, 'otras_ligas_screen': _otras_ligas,
+    'copa_screen': _copa, 'career_screen': _carrera, 'album_screen': _album, 'otras_ligas_screen': _otras_ligas,
     'objetivos_screen': _objetivos, 'contrato_dt_screen': _contrato, 'ofertas_dt_screen': _ofertas_dt,
     'finanzas_screen': _resumen, 'contratos': _contratos, 'patrocinios_screen': _patrocinios,
 }

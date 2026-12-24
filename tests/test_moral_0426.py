@@ -121,3 +121,8 @@ def test_la_buena_forma_abre_el_bonus_aunque_la_moral_sea_baja():
     assert any(j.potencial > 80 for j in con_forma.jugadores)
     assert all(j.potencial == 80 for j in sin_forma.jugadores)
     assert all(j.potencial <= 83 for j in con_forma.jugadores + sin_forma.jugadores)
+
+
+if __name__ == '__main__':
+    from arranque import correr
+    correr(globals())

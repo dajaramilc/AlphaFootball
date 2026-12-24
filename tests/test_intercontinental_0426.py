@@ -97,7 +97,7 @@ def test_intercontinental_del_user_se_juega_desde_jugar():
     D._cal(e)['dia'] = date(2026, 12, 27).isoformat()
     INT.revisar_jornada(e)
     assert not e['datos_carrera']['intercontinental']['jugado']             # el día de tu final no se simula sola
-    assert S.rival_copa_pendiente(e) == ("Intercontinental · Final", lib.nombre)
+    assert S.rival_copa_pendiente(e) == ("Copa Intercontinental · Final", lib.nombre)
     assert S.preparar_partido_copa(e) and e['partido_copa_dict']['tipo'] == 'intercontinental'
     assert S.necesita_penales(e, 1, 1)
     S.registrar_resultado_copa(e, 1, 1, (5, 4))                             # ganas por penales (eres visitante)
@@ -152,3 +152,8 @@ def test_sin_desfase_no_hay_intercontinental():
     D.hoy(e)
     INT.revisar_jornada(e)
     assert not (e['datos_carrera'].get('intercontinental') or {}).get('anio')
+
+
+if __name__ == '__main__':
+    from arranque import correr
+    correr(globals())

@@ -380,6 +380,7 @@ _TEXTO_TARJETA = {
     'stats_screen': "Goleadores, asistidores, vallas invictas y mejores notas de la liga y tu equipo.",
     'copa_screen': "Tu copa internacional: fase de liga o grupos, llaves y estadísticas.",
     'career_screen': "Tus temporadas anteriores, títulos y récords como DT.",
+    'album_screen': "Todos los jugadores que has tenido y lo que hicieron contigo.",
     'otras_ligas_screen': "Tablas y resultados de las demás ligas y sus copas, en vivo.",
     'objetivos_screen': "Lo que exige la directiva esta temporada y su confianza en ti.",
     'contrato_dt_screen': "Tu sueldo, años de contrato, patrimonio y la renovación con el club.",
@@ -440,7 +441,7 @@ def _ayuda_hub(estado: dict) -> list:
              "Ctrl+K (o pulsar la palanca derecha) y escribe: vas a cualquier pantalla, jugador o club."),
         ]
         return its
-    rects = L._rects_tarjetas(len(L.TARJETAS.get(tab, [])))
+    rects = L.rects_de_pestana(tab)
     its.append((_union(barra), "Barra de menú",
                 "Pestañas del hub: ← → para moverte, Enter para abrir. ESC vuelve a INICIO."))
     for i, clave in enumerate(k for k, *_ in L.BARRA_MENU):
@@ -536,10 +537,8 @@ AYUDA['prepartido_screen'] = _ayuda_prepartido
 def _ayuda_ofertas(estado: dict) -> list:
     from alpha_football.ui import ofertas_screen as O
     ofertas = estado.get('ofertas_recibidas') or []
-    cab = R(36, 72, 900, 30)
     if not ofertas:
-        return [
-            (cab, "Resumen", "Ofertas pendientes y presupuesto del club."),
+        return _ayuda_mercado() + [
             (O.R_VACIO, "Sin ofertas", "Cuando un club quiera a uno de tus jugadores, la oferta aparecerá aquí."),
             (O.R_VOLVER, "Volver", "Regresa al hub (también ESC o Enter)."),
         ]
@@ -551,9 +550,8 @@ def _ayuda_ofertas(estado: dict) -> list:
             (O.R_ENVIAR, "Enviar", "Envía la contraoferta (también Enter). ESC la cancela."),
         ]
     n = min(len(ofertas), O.MAX_VISIBLES)
-    return [
-        (cab, "Resumen", "Ofertas pendientes y presupuesto del club."),
-        (_union(O.rect_oferta(i) for i in range(n)), "Ofertas", "Clic o ↑ ↓ para elegir una oferta; ← → también mueven."),
+    return _ayuda_mercado() + [
+        (_union(O.rect_oferta(i) for i in range(n)), "Ofertas", "Cuánto frente a su valor, qué pierde tu once y cuándo vence. Clic o ↑ ↓ para elegir."),
         (O.R_FICHA, "Ficha del jugador", "Datos del jugador pedido y el club que lo quiere."),
         (O.R_ACEPTAR, "Aceptar", "Vende al jugador por el monto ofrecido (tecla A)."),
         (O.R_RECHAZAR, "Rechazar", "Rechaza la oferta y el jugador se queda (tecla R)."),
@@ -684,8 +682,8 @@ def _ayuda_otras_ligas(estado: dict) -> list:
     if estado.get('otras_ligas_copas'):
         return [
             (O.rect_tab_copas(), "Ver ligas", "Vuelve a las tablas de las ligas (tecla C)."),
-            (_union([O.rect_pais(0), O.rect_pais(1), O.rect_pais(2)]), "Copas", f"{_copas('o')}; ↑ ↓ cambian. Debajo, cómo va cada una."),
-            (O.R_PANEL, "Copa elegida", f"Fase de liga, grupos o llaves (global y penales). {nombre_copa('intercontinental')}: su final y campeones."),
+            (_union([O.rect_copa(0), O.rect_copa(1), O.rect_copa(2)]), "Copas", f"{_copas('o')}; ← → cambian. Cada una dice cómo va."),
+            (O.R_COPA, "Copa elegida", "Negro pasa, gris al playoff. En las llaves gana la tinta. En la última, la gran final y su palmarés."),
             (O.R_VOLVER, "Volver", "Regresa al hub (también ESC)."),
         ]
     from alpha_football.paises import TIPOS_LIGA
@@ -694,7 +692,10 @@ def _ayuda_otras_ligas(estado: dict) -> list:
         (O.rect_tab_copas(), "Copas", f"Muestra cómo van {_copas('e')} (tecla C)."),
         (_union([O.rect_division(0), O.rect_division(1)]), "División", "1ª o 2ª división del país elegido (← →)."),
         (_union(O.rect_pais(i) for i in range(n)), "Países", "Clic o ↑ ↓ para ver la liga de otro país."),
-        (O.R_PANEL, "Tabla y resultados", "Posiciones con cupos de copa y descenso, DT de cada club y últimos resultados."),
+        (O.R_PANEL, "Tabla", "Negro: va a copa o sube. Rojo: baja. La flecha compara con la jornada pasada. G, E y P: los últimos 5."),
+        (O.R_LIDER, "Líder", "El primero con su figura y su ventaja; al terminar la liga, el campeón."),
+        (O.R_GOLEADORES, "Goleador", "Los tres que más goles llevan en esa liga."),
+        (O.R_RESULTADOS, "Jornada", "Los marcadores de la última jornada jugada."),
         (O.R_VOLVER, "Volver", "Regresa al hub (también ESC)."),
     ]
 
@@ -725,6 +726,8 @@ def _ayuda_plantilla(estado: dict) -> list:
     tab = estado.get('plantilla_tab') or 'jugadores'
     pestanas = (_union(P.rects_pestanas().values()), "Pestañas",
                 "Jugadores, entrenamiento, contratos y préstamos (Tab, o LB / RB con el control).")
+    if P._de_finanzas(estado, estado.get('plantilla_tab') or 'jugadores'):
+        pestanas = _pestanas_finanzas()
     volver = (r['volver'], "Volver", "Regresa al hub (también ESC).")
     if tab == 'entrenamiento':
         return [
@@ -746,6 +749,7 @@ def _ayuda_plantilla(estado: dict) -> list:
             (R(P.R_FICHA.x, P.R_FICHA.y, P.R_FICHA.width, c['renovar'].y - P.R_FICHA.y - 6), "Nómina y detalle",
              "Lo que pagas al año (con préstamos) y el contrato del elegido frente a lo que vale."),
             (c['renovar'], "Renovar contrato", "Abre la negociación para extender su contrato (tecla R)."),
+            (c['transferible'], "Vender", "Lo pone en venta (o lo quita) sin salir de aquí (tecla T)."),
             (c['ficha'], "Ver ficha", "La ficha completa del jugador (Enter)."),
             (P.R_COMPARAR, "Comparar", "El elegido contra otro de tu plantilla o de favoritos, lado a lado (tecla X)."),
             (c['liberar'], "Liberar jugador", "Queda libre y pagas la mitad de sus sueldos pendientes (tecla L; antes confirmas)."),
@@ -802,6 +806,16 @@ def _ayuda_ficha_grande(FJ, n: int) -> list:
 AYUDA['plantilla_screen'] = _ayuda_plantilla
 
 
+# ---------------------------------------------------------------- lo común de Negociaciones
+def _ayuda_mercado() -> list:
+    from alpha_football.ui import mercado_comun as MC
+    return [
+        (_union(MC.rects_pestanas().values()), "Pestañas",
+         "Pasa de una sección a otra sin volver al menú: clic, Tab / Mayús+Tab o LB / RB."),
+        (MC.R_ESTADO, "Tu mercado", "Presupuesto, plazas de plantilla y cuánto le queda a la ventana de pases."),
+    ]
+
+
 # ---------------------------------------------------------------- buscador (normal / filtros abiertos)
 def _ayuda_buscador(estado: dict) -> list:
     from alpha_football.ui import buscador_screen as B
@@ -818,17 +832,17 @@ def _ayuda_buscador(estado: dict) -> list:
         from alpha_football.ui import ficha_jugador as FJ
         return _ayuda_ficha_grande(FJ, 4)
     r = B._rects()
-    return [
+    return _ayuda_mercado() + [
         (r['nombre'], "Nombre", "Clic y escribe parte del nombre; Enter busca. Mientras escribes, H es una letra."),
         (_union([r['pos'], r['liga']]), "Posición y liga", "Clic para ciclar la posición y la liga donde buscar."),
         (_union([r['buscar'], r['limpiar']]), "Buscar / limpiar", "BUSCAR aplica los filtros; LIMPIAR los borra todos."),
         (B.R_FILTROS, "Filtros", "Abre los rangos de edad, media, potencial y precio."),
         (B.R_SOLO_LIBRES, "Solo agentes libres", "Muestra solo jugadores sin club (se fichan sin pagar traspaso)."),
-        (_union(v for k, v in r.items() if k.startswith('orden_')) if (estado.get('busq') or {}).get('buscado')
-         else R(24, 150, 808, 32), "Ordenar",
-         "Tras BUSCAR aparecen los botones para ordenar; otro clic invierte el sentido."),
+        (R(24, B.Y_FICHAS, 900, 28), "Fichas", "Cada filtro puesto es una ficha: clic para quitarla."),
+        (_union(v for k, v in r.items() if k.startswith('orden_')), "Ordenar",
+         "Clic en el título de la columna para ordenar; otro clic invierte."),
         (B.R_LISTA, "Resultados", "Jugadores que cumplen los filtros. Clic o ↑ ↓ para ver su ficha."),
-        (R(B.R_FICHA.x, B.R_FICHA.y, B.R_FICHA.width, r['favorito'].y - B.R_FICHA.y - 6), "Ficha", "Datos, club y precio del jugador elegido. Clic (o tecla V): la ficha completa."),
+        (R(B.R_FICHA.x, B.R_FICHA.y, B.R_FICHA.width, r['favorito'].y - B.R_FICHA.y - 6), "Ficha", "Comparación con tu titular, precio y sueldo que pide. Clic (o tecla V): la ficha completa."),
         (r['favorito'], "Favorito", "Agrega o quita al jugador de tu lista de FAVORITOS (en NEGOCIACIONES)."),
         (r['fichar'], "Negociar fichaje", "Abre la negociación con su club y luego con el jugador."),
         (r['prestamo'], "Préstamo", "Pide al jugador a préstamo por 6 meses o 1 año pagando un % del sueldo."),
@@ -847,9 +861,15 @@ def _ayuda_favoritos(estado: dict) -> list:
         from alpha_football.ui import ficha_jugador as FJ
         return _ayuda_ficha_grande(FJ, 4)
     r = B._rects()
-    return [
+    if not FV.N._favs(estado):
+        return _ayuda_mercado() + [
+            (_union(FV.rects_seguir()), "Seguir", "Lo agrega a favoritos para vigilar precio, media y club."),
+            (FV.R_IR, "Negociar", "Va al buscador de jugadores."),
+            (FV.R_VOLVER, "Volver", "Regresa al hub (también ESC)."),
+        ]
+    return _ayuda_mercado() + [
         (FV.R_NOMBRE, "Buscar", "Clic y escribe parte del nombre para filtrar tus favoritos."),
-        (FV.R_LISTA, "Favoritos", "Los jugadores que marcaste en NEGOCIAR. Clic o ↑ ↓ para ver su ficha."),
+        (FV.R_LISTA, "Favoritos", "Tus seguidos. CAMBIOS dice qué pasó desde que los sigues. Clic o ↑ ↓ para elegir."),
         (r['favorito'], "Quitar", "Lo saca de tu lista de favoritos (tecla Supr)."),
         (r['fichar'], "Negociar fichaje", "Abre la negociación con su club y luego con el jugador (Enter)."),
         (FV.R_VOLVER, "Volver", "Regresa al hub (también ESC)."),
@@ -863,8 +883,12 @@ AYUDA['favoritos_screen'] = _ayuda_favoritos
 def _ayuda_historial_pases(estado: dict) -> list:
     from alpha_football.ui import historial_pases_screen as H
     r = H._rects()
-    return [
-        (_union([r['general'], r['propio']]), "Pestañas", "Todos los pases de las ligas o solo los de tu club (← → o Tab)."),
+    return _ayuda_mercado() + [
+        (_union([r['general'], r['propio']]), "General / propio", "Todos los pases o solo los de tu club (← →)."),
+        (_union([r['club'], r['liga'], r['ventana'], r['limpiar']]), "Filtros",
+         "Por club (clic y escribe), liga y ventana de pases."),
+        (_union(H.R_CARAS), "Los más caros", "Los tres pases más caros de lo que estás viendo."),
+        (H.R_NETO, "Tu neto", "Lo que gastaste menos lo que cobraste en la ventana elegida."),
         (H.R_LISTA, "Pases", "Clic en un encabezado ordena por esa columna (otro clic invierte). ↑ ↓, RePág/AvPág o rueda."),
         (r['volver'], "Volver", "Regresa al hub (también ESC)."),
     ]
@@ -895,11 +919,18 @@ def _ayuda_calendario(estado: dict) -> list:
     ]
 
 
+def _pestanas_finanzas() -> tuple:
+    from alpha_football.ui import finanzas_comun as FC
+    return (_union(FC.rects_pestanas().values()), "Pestañas",
+            "Resumen, objetivos, contratos, patrocinios y movimientos (Tab, o LB / RB con el control).")
+
+
 # ---------------------------------------------------------------- patrocinios (v4.9.0)
 def _ayuda_patrocinios(estado: dict) -> list:
     from alpha_football.ui import patrocinios_screen as PS
     r = PS._rects()
     return [
+        _pestanas_finanzas(),
         (r['reputacion'], "Reputación", "Sube al cumplir objetivos y baja al fallarlos, descender o rescindir. Mejora las ofertas."),
         (_union([PS._rect_espacio(i) for i in range(3)]), "Espacios",
          "Camiseta, manga y estadio: marca, fijo, bono, objetivo y años. ← → o clic para elegir."),
@@ -913,14 +944,12 @@ def _ayuda_ojeador(estado: dict) -> list:
     from alpha_football.ui import ojeador_screen as O
     # número de recomendaciones de la ventana (cacheadas en datos_carrera; recalcularlas cada frame es caro)
     n = len(((estado.get('datos_carrera') or {}).get('ojeador') or {}).get('recs') or []) or 3
-    tarjetas, fichar = O._rects_tarjetas(n), O._rects_fichar(n)
-    return [
-        (R(24, 64, 760, 44), "Criterio", "Refuerzos para los puestos más flojos de tu once, dentro del presupuesto."),
-        (R(24, 64, 760, 44), "Quién entra", "Solo jugadores comprables: ni recién llegados a su club ni a préstamo."),   # v0.4.26.0
-        (_union(R(t.x, t.y, t.width, f.y - t.y - 6) for t, f in zip(tarjetas, fichar)), "Recomendados",
-         "Hasta 3 jugadores con su club, precio y el motivo de la recomendación."),
+    tarjetas, fichar, _favs = O._rects_tarjetas(n), O._rects_fichar(n), O._rects_favorito(n)
+    return _ayuda_mercado() + [
+        (_union(R(t.x, t.y, t.width, f.y - t.y - 6) for t, f in zip(tarjetas, _favs)), "Informes",
+         "Refuerzos para los puestos más flojos de tu once, que puedes pagar y comprar hoy: por qué encaja y riesgo."),
         (_union(fichar), "Negociar", "Abre la negociación de fichaje del jugador de esa tarjeta."),
-        (_union(O._rects_favorito(n)), "Favoritos",      # v0.4.27.0
+        (_union(_favs), "Favoritos",      # v0.4.27.0
          "Agrega el jugador a tu lista de FAVORITOS o lo quita (tecla F sobre la tarjeta con foco)."),
         (O._volver(), "Volver", "Regresa al hub (también ESC)."),
     ]
@@ -932,13 +961,14 @@ def _ayuda_objetivos(estado: dict) -> list:
     if estado.get('objetivos_reglas_abierto'):     # v4.6.0
         return [(O.R_REGLAS, "Reglas", "Premio o multa según cómo termines, y qué cuenta como fallo. Clic o ESC cierra.")]
     return [      # v4.7.0: por secciones
-        (O.R_TOP, "Directiva", "Confianza, calificación de DT y pedido activo de la directiva."),
-        (O.R_LOCAL, "Local", "Meta de liga y cómo vas."),
+        _pestanas_finanzas(),
+        (O.R_TOP, "Directiva", "Qué pasaría si la temporada cerrara hoy, tu confianza, calificación y pedido."),
+        (O.R_LOCAL, "Local", "Obligatorio: meta de liga, dónde vas y qué te juegas. El botón va al once."),
         (O.R_AYUDA_META, "Reglas", "Qué pasa si superas, cumples o fallas (tecla I)."),
-        (O.R_INTER, "Internacional", "Meta de copa y fase alcanzada (solo calificación)."),
-        (O.R_FIN, "Finanzas", "Tope de masa salarial y saldo mínimo al cierre."),
-        (O.R_MARCA, "Marca", "Meta de marca de la temporada: +4 / −3 de calificación."),
-        (O.R_JUV, "Juveniles", "Meta de juveniles de la temporada: +4 / −3 de calificación."),
+        (O.R_FIN, "Finanzas", "Obligatorio: tope de sueldos y saldo mínimo al cierre."),
+        (O.R_INTER, "Internacional", "Extra: meta de copa y fase alcanzada (solo calificación)."),
+        (O.R_MARCA, "Marca", "Extra: meta de marca de la temporada: +4 / −3 de calificación."),
+        (O.R_JUV, "Juveniles", "Extra: meta de juveniles de la temporada: +4 / −3 de calificación."),
         (O._volver(), "Volver", "Regresa al hub (también ESC)."),
     ]
 
@@ -1006,6 +1036,34 @@ def _ayuda_despido(estado: dict) -> list:
     return its
 
 
+
+
+def _ayuda_album(estado: dict) -> list:
+    from alpha_football.ui import album_screen as AL
+    from alpha_football.ui import manga as M
+    volver = (M.R_VOLVER, "Volver", "Regresa al hub (también ESC).")
+    if estado.get('album_ficha'):
+        return [(AL.R_PERFIL, "Su historia", "Cómo llegó, cómo salió y dónde anda hoy."),
+                (AL.R_CURVA, "Curva", "La media con la que llegó y cómo cerró cada temporada."),
+                (AL.R_TEMPS, "Temporadas", "Liga y copas juntas; la columna Copa muestra la parte de copa. ↑ ↓ o rueda."),
+                (AL.R_VITRINA, "Vitrina", "Títulos ganados estando en la plantilla y premios personales."),
+                (_union([AL.R_ANTERIOR, AL.R_SIGUIENTE]), "Otro jugador", "← → pasan por la lista."),
+                (AL.R_CERRAR, "Cerrar", "Vuelve al álbum (también ESC)."), volver]
+    tabs = (_union([AL.rect_tab(i) for i in range(3)]), "Pestañas", "Leyendas, todos los jugadores o año por año (1 2 3).")
+    tab = estado.get('album_tab')
+    if tab == 'jugadores':
+        return [tabs, (_union([AL.rect_filtro(i) for i in range(4)]), "Filtros", "Todos, los que siguen, los que se fueron o la cantera (F)."),
+                (AL.R_CLUB, "Club", "Solo los que jugaron contigo en ese club (C)."),
+                (AL.R_TABLA, "Lista", "Clic en un título de columna ordena (S). Clic o Enter abre la ficha; rueda para bajar."),
+                volver]
+    if tab == 'temporadas':
+        return [tabs, (_union([AL.R_ANIO_ANT, AL.R_ANIO_SIG]), "Año", "Cambia de temporada (← →)."),
+                (AL.R_FIGURA, "Figura", "Quien más pesó ese año. Clic abre su ficha."),
+                (AL.R_ONCE, "Mejor once", "Los once con mejor temporada entre nota, partidos y goles."), volver]
+    return [tabs, (AL.R_CONTENIDO, "Podios", "Los tres primeros de cada récord contigo. Clic abre su ficha."), volver]
+
+
+AYUDA['album_screen'] = _ayuda_album
 AYUDA['historial_pases_screen'] = _ayuda_historial_pases
 AYUDA['cantera_screen'] = _ayuda_cantera
 AYUDA['calendario_screen'] = _ayuda_calendario
@@ -1024,9 +1082,11 @@ def _ayuda_finanzas(estado: dict) -> list:
     if estado.get('espaldarazo_abierto'):      # v4.7.0: el espaldarazo vive en FINANZAS
         rs = F._rects_espaldarazo()
         return [
-            (rs[0], "Nivel 1", "Más presupuesto a cambio de subir la meta un paso: liga o, si ya es el título, copa (tecla 1)."),
-            (rs[1], "Nivel 2", "Más dinero, meta dos pasos más alta (tecla 2)."),
-            (rs[2], "Nivel 3", "El mayor aporte, meta tres pasos más alta (tecla 3). ESC cierra sin pedir."),
+            (rs[0], "Trato chico", "Lo que te dan, la meta nueva y lo que devuelves (tecla 1)."),
+            (rs[1], "Trato mediano", "Más dinero, meta dos pasos más alta (tecla 2)."),
+            (rs[2], "Trato grande", "El mayor aporte, meta tres pasos más alta (tecla 3). Sube el tope salarial."),
+            (F.R_FIRMAR, "Firmar", "Confirma el trato elegido (Enter). No se deshace."),
+            (F.R_CANCELAR, "Cerrar", "Sale sin firmar nada (ESC)."),
         ]
     if estado.get('historial_trans_abierto'):      # v0.4.27.0: HISTORIAL DE TRANSACCIONES
         return [
@@ -1038,15 +1098,15 @@ def _ayuda_finanzas(estado: dict) -> list:
             (F._volver(), "Volver", "Regresa a FINANZAS (también T o ESC)."),
         ]
     return [
-        (F.R_SALDO, "Saldo y valor", "Saldo, valor del club (plantilla + saldo), sus proyecciones y la masa salarial contra el tope."),
-        (F.R_LIBRO, "Ingresos y gastos", "Taquilla, patrocinio y premios contra salarios y fichajes de la temporada."),
-        (F.R_HISTORIAL, "Historial de transacciones",      # v0.4.27.0
-         "Abre la lista de cada movimiento de dinero del club con su fecha real (también la tecla T)."),
-        (F.R_ESPALDARAZO, "Espaldarazo financiero", "Dinero ya por una meta más alta; la mitad se descuenta al cierre."),
-        (F.R_ESPALDARAZO, "Tope salarial", "El espaldarazo sube el tope de masa salarial en el mismo porcentaje."),   # v0.4.26.0
+        _pestanas_finanzas(),
+        (F.R_VEREDICTO, "¿Voy bien?", "Qué pasaría con tu puesto si la temporada cerrara hoy."),
+        (F.R_SALDO, "Puedes gastar hoy", "Sin bajar del saldo mínimo ni pasar el tope salarial. Debajo, caja, sueldos y valor."),
+        (F.R_PROY, "Cómo cierras", "La caja de hoy, la prevista al cierre y el mínimo que piden."),
+        (F.R_ALERTAS, "Qué hacer ahora", "Los problemas más urgentes, cada uno con su botón."),
+        (F.R_LIBRO, "Entradas y salidas", "Lo que entró y salió esta temporada, con barras a la misma escala."),
+        (F.R_ESPALDARAZO, "Espaldarazo", "Las tres ofertas lado a lado: te dan, la meta sube y devuelves."),
         (F.R_CAMISETAS, "Venta de camisetas",      # v0.4.26.0
          "Popularidad 0-100: sube fuerte al superar la meta de la directiva y baja despacio."),
-        (F.R_CAMISETAS, "Ingreso por camisetas", "Da ingresos cada jornada y suma al valor del club."),
         (F._volver(), "Volver", "Regresa al hub (también ESC)."),
     ]
 
@@ -1058,29 +1118,27 @@ def _ayuda_negociacion(estado: dict) -> list:
     neg = estado.get('neg') or {}
     etapa = neg.get('etapa', 'club')
     renovar = neg.get('modo') == 'renovar' or neg.get('club') is None
-    its = [(N.R_INFO, "Jugador", "Club, media, valor y contrato actual del jugador.")]
+    its = [(N.R_INFO, "Jugador", "Figura, comparación con tu titular, valor y contrato actual."),
+           (N.R_CLUB, "Conversación", "Lo que propones y lo que contestan. No hay límite de intentos.")]
     if neg.get('modo') != 'renovar':           # v0.4.27.0: seguir al jugador (los tuyos no)
         its.append((r['favorito'], "Favoritos", "Agrega al jugador a tu lista de FAVORITOS o lo quita (tecla F)."))
     if etapa == 'club' and not renovar:
         its += [
             (_union([r['monto_menos'], r['monto'], r['monto_mas']]), "Tu oferta",
-             "Escribe la cifra con los números o usa − / + para ajustarla."),
+             "Escribe la cifra con los números o súbela y bájala de a un 5% del precio."),
             (r['ofertar'], "Ofertar", "Envía la oferta al club: puede aceptar, pedir más o rechazar."),
             (r['clausula'], "Pagar cláusula", "Pagas la cláusula de rescisión: el club no puede negarse."),
-            (N.R_JUG, "Contrato", "Se habilita cuando cierres el acuerdo con el club."),
         ]
     elif etapa == 'jugador':
         its += [
-            (N.R_CLUB, "Club", "Acuerdo con el club ya cerrado (o agente libre / renovación)."),
             (_union([r['sal_menos'], r['salario'], r['sal_mas']]), "Salario", "Sueldo anual que ofreces; en negrita si llega a lo que pide."),
             (_union([r['anios_menos'], r['anios'], r['anios_mas']]), "Años", "Duración del contrato (con 32+ años, hasta 2)."),
             (r['clau_ciclo'], "Cláusula", "Cicla la cláusula ×1.5 / ×2 / ×3; más alta = pide más salario."),
             (r['proponer'], "Proponer contrato", "Envía la propuesta al jugador."),
         ]
     else:
-        its += [(N.R_CLUB, "Club", "Resultado de la negociación con el club."),
-                (N.R_JUG, "Contrato", "Resultado de la negociación con el jugador.")]
-    its.append((r['volver'], "Cancelar / volver", "Sale de la negociación (también ESC). La respuesta sale en la franja de abajo."))
+        its.append((N.R_JUG, "Resultado", "Cómo terminó la negociación."))
+    its.append((r['volver'], "Cancelar / volver", "Sale de la negociación (también ESC)."))
     return its
 
 
@@ -1287,12 +1345,12 @@ AYUDA['match_screen'] = _ayuda_partido
 
 # ---------------------------------------------------------------- copa internacional (por pestaña y tipo)
 _TEXTO_CONTENIDO_COPA = {
-    ('liga_grupos', 'champions'): "Tabla de la fase de liga de 36: barra negra 1-8 a octavos, gris 9-24 al playoff, clara eliminados.",
-    ('liga_grupos', 'libertadores'): "Los 8 grupos de 4: pasan a octavos el 1º y el 2º de cada grupo.",
-    ('llaves', 'champions'): "Cruces de eliminación directa con el global de ida y vuelta y los penales.",
-    ('llaves', 'libertadores'): "Cruces de eliminación directa con el global de ida y vuelta y los penales.",
-    ('estadisticas', 'champions'): "Goleadores, asistidores y vallas invictas de la copa; tu club resaltado.",
-    ('estadisticas', 'libertadores'): "Goleadores, asistidores y vallas invictas de la copa; tu club resaltado.",
+    ('liga_grupos', 'champions'): "Los 36: banda negra 1º-8º a octavos, gris 9º-24º al playoff, punteada a casa. G, E y P: últimos 5.",
+    ('liga_grupos', 'libertadores'): "Los 8 grupos: 1º y 2º, sobre la raya gruesa, van a octavos. Tu grupo, con borde rojo.",
+    ('llaves', 'champions'): "De los dos lados hacia la final. En tinta quien pasó, con el global; en rojo, el camino de tu club.",
+    ('llaves', 'libertadores'): "De los dos lados hacia la final. En tinta quien pasó, con el global; en rojo, el camino de tu club.",
+    ('estadisticas', 'champions'): "Podio de goleadores, asistencias y vallas invictas de la copa; los tuyos, en tinta.",
+    ('estadisticas', 'libertadores'): "Podio de goleadores, asistencias y vallas invictas de la copa; los tuyos, en tinta.",
 }
 
 
@@ -1301,12 +1359,12 @@ def _ayuda_copa(estado: dict) -> list:
     tipo = estado.get('copa_vista') if estado.get('copa_vista') in ('champions', 'libertadores') else 'champions'
     pestana = estado.get('copa_pestana') if estado.get('copa_pestana') in S.PESTANAS else 'liga_grupos'
     its = [
-        (R(24, 10, 740, 82), "Estado de la copa", "Fase en juego o campeón, y cómo va tu club."),
-        (R(24, 10, 740, 82), nombre_copa('intercontinental'),     # v0.4.26.0
+        (S.R_BANDA, "Estado de la copa", "Fase en juego o campeón, y cómo va tu club."),
+        (S.R_BANDA, nombre_copa('intercontinental'),     # v0.4.26.0
          f"Diciembre, una semana tras la final de {nombre_copa('libertadores')}: su campeón contra el de Europa."),
-        (R(24, 10, 740, 82), "Final y premios",
+        (S.R_BANDA, "Final y premios",
          "Partido único (empate = penales). El campeón cobra $20M y el finalista $6M."),
-        (R(24, 10, 740, 82), "Si la juegas", "Aparece en tu calendario y se juega desde JUGAR."),
+        (S.R_BANDA, "Si la juegas", "Aparece en tu calendario y se juega desde JUGAR."),
         (S.R_SELECTOR_COPA, f"{nombre_copa('champions')} / {nombre_copa('libertadores')}", "Alterna la copa que ves (tecla C)."),
         (_union(S.rect_pestana(p) for p in S.PESTANAS), "Pestañas", "Fase de liga o grupos, llaves, partidos y estadísticas (1-4 o ← →)."),
     ]

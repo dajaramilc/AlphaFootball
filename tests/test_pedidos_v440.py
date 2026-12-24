@@ -45,7 +45,7 @@ def test_adicion_en_partidos():
     fines, tardios = set(), 0
     for _ in range(60):
         r = engine.simular_partido(a, b, aplicar_fisico=False)
-        assert 93 <= r.ctx.fin <= 100
+        assert 93 <= r.ctx.fin <= 105                  # 3-10, y hasta 15 con los descuentos de los incidentes
         fines.add(r.ctx.fin)
         tardios += sum(1 for ev in r.eventos if ev.get('minuto', 0) > 90)
     assert len(fines) > 3 and tardios > 0
@@ -129,3 +129,8 @@ def test_historial_ordenable():
     pygame.event.clear()
     pygame.event.post(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=H._rect_columna(3).center))
     assert H.render(screen, e) is None and e['hist_pases_orden'] == ('media', True)
+
+
+if __name__ == '__main__':
+    from arranque import correr
+    correr(globals())

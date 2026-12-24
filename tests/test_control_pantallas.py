@@ -340,7 +340,7 @@ def test_foco_propio_accion_y_volver():
     assert enter(e) not in (None, HUB) or e.get('hub_avance')   # JUGAR / CONTINUAR
     e = abrir('options_screen', carrera(options_return=HUB))
     assert esc(e) == HUB
-    for nombre in ('career_screen', 'stats_screen', 'otras_ligas_screen', 'objetivos_screen', 'noticias_screen',
+    for nombre in ('career_screen', 'album_screen', 'stats_screen', 'otras_ligas_screen', 'objetivos_screen', 'noticias_screen',
                    'copa_screen'):
         e = abrir(nombre, carrera())
         assert esc(e) in (HUB, 'volver'), (nombre, 'B no vuelve')

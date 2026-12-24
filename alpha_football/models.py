@@ -370,6 +370,8 @@ class Equipo:
     # balón parado: id del jugador que cobra (0 = el de mejor técnica)
     cobra_libres: int = 0
     cobra_corners: int = 0
+    # órdenes, papeles, marca y balón parado (ver ordenes.py); vacío = lo que manda el estilo
+    ordenes: dict = field(default_factory=dict)
     # v2.3 (Fase 6): división actual del equipo (1 o 2). Se setea en el swap
     # de promoción/relegación. Default 1 (1ª división) para retrocompatibilidad.
     division: int = 1
@@ -469,6 +471,7 @@ class Equipo:
         try:
             # v3.3.0: estilos viejos del editor → los 9 actuales (import local: evita ciclos).
             from alpha_football.estilos import normalizar_estilo as _normalizar_estilo
+            from alpha_football.ordenes import limpias as _ordenes_limpias
             jugadores_datos = datos.get("jugadores", [])
             jugadores = [Jugador.from_dict(j) for j in jugadores_datos]
             
@@ -493,6 +496,7 @@ class Equipo:
                             ("autobus", "defensiva", "normal", "ofensiva", "todo_o_nada") else "normal"),
                 cobra_libres=int(datos.get("cobra_libres", 0) or 0),
                 cobra_corners=int(datos.get("cobra_corners", 0) or 0),
+                ordenes=_ordenes_limpias(datos.get("ordenes")),
                 puntos=int(datos.get("puntos", 0)),
                 pj=int(datos.get("pj", 0)),
                 pg=int(datos.get("pg", 0)),
