@@ -51,6 +51,25 @@ def test_pool_ampliado():
     assert len(NOMBRES_LIBRES) >= 20, f"pool {len(NOMBRES_LIBRES)} < 20"
 
 
+def test_cada_carrera_trae_otros_y_en_su_puesto():
+    """Diego: que no salgan siempre los mismos libres; dentro de una temporada sí son estables."""
+    from alpha_football.data.free_agents import PUESTO_LIBRES, relleno_libres
+    lotes = [tuple(j.nombre_completo for j in relleno_libres(1, 10, (), semilla)) for semilla in range(12)]
+    assert len(set(lotes)) == 12 and len({n for lote in lotes for n in lote}) > 45
+    assert lotes[3] == tuple(j.nombre_completo for j in relleno_libres(1, 10, (), 3))
+    assert lotes[3] != tuple(j.nombre_completo for j in relleno_libres(2, 10, (), 3))
+    assert set(PUESTO_LIBRES) == {f"{n} {a}" for n, a in NOMBRES_LIBRES}
+    assert all(j.posicion == PUESTO_LIBRES[j.nombre_completo] for j in relleno_libres(1, 20, (), 5))
+
+
+def test_al_empezar_no_se_habla_de_renovar():
+    from alpha_football.ui import atajos
+    for dispositivo in ('teclado', 'xbox', 'ps'):
+        t = atajos.texto('contrato_dt_screen', {'contrato_modo': 'alta', 'dispositivo': dispositivo}).lower()
+        assert 'renov' not in t and 'rechaz' not in t and 'volver' not in t, t
+    assert 'Rechazar renovación' in atajos.texto('contrato_dt_screen', {'contrato_modo': 'renovacion'})
+
+
 if __name__ == "__main__":
     fns = [
         test_aparecen_en_jornada_impar,
@@ -59,6 +78,8 @@ if __name__ == "__main__":
         test_todos_con_valor_y_potencial,
         test_edad_veterano,
         test_pool_ampliado,
+        test_cada_carrera_trae_otros_y_en_su_puesto,
+        test_al_empezar_no_se_habla_de_renovar,
     ]
     for fn in fns:
         fn()
