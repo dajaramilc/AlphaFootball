@@ -252,6 +252,14 @@ def test_la_contra_castiga_al_que_se_adelanta():
     assert O.valor(lado(a, {'entradas': 1}), lado(b, volar)) > O.valor(lado(a, {'entradas': 1}), lado(b))
 
 
+def test_el_motivo_va_con_la_direccion():
+    base = {k: 0 for k in O.PALANCAS}
+    for k in ('linea', 'presion', 'ritmo', 'contra', 'entradas'):
+        sube, baja = (O._porque({k: 0}, base, {**base, k: v}) for v in (-1, 1))
+        assert sube != baja, k
+    assert 'cuidar' not in O._porque({'linea': 0}, base, {**base, 'linea': -1})
+
+
 def test_se_guardan():
     a, _ = gemelos()
     a.ordenes = {'linea': 1, 'esquina': 'corto', 'roles': {'5|X': 'ancla'}, 'marca': [7, 'Fulano'], 'sin_balon': '5-3-2'}

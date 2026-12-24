@@ -397,27 +397,28 @@ _ORDEN = {
     ('ancho', 1): "Abramos la cancha", ('ancho', 0): "Ancho normal", ('ancho', -1): "Ataquemos por dentro",
     ('contra', 1): "A robar y salir volando", ('contra', 0): "Contras solo si hay espacio",
     ('contra', -1): "Guardemos el balón", ('entradas', 1): "A meter la pierna",
-    ('entradas', 0): "Bajémosle a las entradas", ('entradas', -1): "Ni una falta más",
+    ('entradas', 0): "Entradas normales", ('entradas', -1): "Ni una falta más",
 }
 
 
-def _porque(cambio: dict, p: dict, ventaja: int, minuto: int) -> str:
+def _porque(cambio: dict, p: dict, mio: dict) -> str:
     k, v = next(iter(cambio.items()))
+    sube = k in PALANCAS and v > mio[k]           # pasar a «media» puede ser subir o bajar
     if k == 'marca':
         return "es el que les hace todo"
     if k == 'sin_balon':
         return "cuidamos mejor la espalda" if v else "así nos falta gente arriba"
     if k == 'ritmo':
-        if v > 0:
+        if sube:
             return "tienen la espalda libre" if p['linea'] > 0 else "así les saltamos la presión" if p['presion'] > 0 \
                 else "hay que llegar más"
         return "al que se encierra se le abre con paciencia" if p['linea'] < 0 else "no nos sirve correr tanto"
     if k == 'linea':
-        if v > 0:
+        if sube:
             return "no tienen quién nos gane la espalda" if p['ritmo'] <= 0 else "necesitamos llegar más"
         return "nos están buscando la espalda" if p['ritmo'] > 0 else "toca cuidar esto"
     if k == 'presion':
-        if v > 0:
+        if sube:
             return "tocan corto y se ponen nerviosos" if p['ritmo'] < 0 else "no los dejemos pensar"
         return "nos saltan con el balón largo" if p['ritmo'] > 0 else "hay que guardar piernas"
     if k == 'ancho':
@@ -427,11 +428,11 @@ def _porque(cambio: dict, p: dict, ventaja: int, minuto: int) -> str:
             return "al encerrado se le entra por las bandas" if v > 0 else "una pared los deja sin espalda"
         return "por donde vamos nos esperan"
     if k == 'contra':
-        if v > 0:
+        if sube:
             return "se vinieron encima y dejaron espacio atrás" if p['linea'] + p['presion'] > 0 else "hay que lastimarlos"
         return "nos están cortando las salidas" if p['entradas'] > 0 else "cada balón perdido nos parte"
     if k == 'entradas':
-        if v > 0:
+        if sube:
             return "hay que cortarles la contra" if p['contra'] > 0 else "están jugando muy cómodos"
         return "nos vamos a quedar con diez"
     return "nos conviene"
@@ -453,7 +454,7 @@ def consejos(yo: tuple, otro: tuple, ventaja: int = 0, minuto: int = 0, n: int =
         titulo = (f"Perro de presa a {v[1]}" if k == 'marca' else
                   (f"Defendamos con {v}" if v else "Defendamos con el dibujo de siempre") if k == 'sin_balon' else
                   _ORDEN[(k, v)])
-        res.append({'cambio': cambio, 'titulo': titulo, 'porque': _porque(cambio, otro[1], ventaja, minuto),
+        res.append({'cambio': cambio, 'titulo': titulo, 'porque': _porque(cambio, otro[1], yo[1]),
                     'mejora': 3 if mejora >= 0.09 else 2 if mejora >= 0.045 else 1})
     return res
 

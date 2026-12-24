@@ -304,8 +304,6 @@ def previa_tactica(estado: dict, local, visitante, lado_user: str, match_mode: s
         k, valor = next(iter(consejo['cambio'].items()))
         prudente = (k in ('marca', 'entradas') or (k == 'sin_balon' and valor)
                     or (k in ('linea', 'presion', 'contra') and valor < plan[k]))
-        if k == 'linea' and not prudente:           # subirla no es «cuidar esto»
-            frase = f"{consejo['titulo']}: así llegamos más."
         res['cuidar' if prudente else 'podria'].append(frase)
     return res
 
