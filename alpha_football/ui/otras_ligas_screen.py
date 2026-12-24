@@ -343,7 +343,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             mio = mi_equipo is not None and eq.id == mi_equipo.id
             color, _s = M.franja(screen, fila, idx - 1, mio)
             sube = idx <= (2 if es_segunda else _cupo_copa(liga))
-            baja = not es_segunda and idx >= n - 1
+            baja = not es_segunda and idx >= n - 1 and _paises.tiene_2a(getattr(liga, "tipo", ""))
             if sube or baja:                          # barra negra: asciende o va a copa; roja: desciende
                 pygame.draw.rect(screen, M.ROJO if baja else (M.PAPEL if mio else M.TINTA), (tx, fila.y, 6, FILA - 1))
             dg = eq.gf - eq.gc
