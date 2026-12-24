@@ -97,6 +97,8 @@ def _ordenes(t: dict) -> str:
     if 'ordenes' not in t:
         return "Órdenes: es vieja, deja las que tengas puestas"
     partes = OP.resumen(t['ordenes'], t.get('estilo') or '', [f"{i}|{nombre}" for i, nombre in t['once']])
+    if len(partes) > 5:
+        partes = partes[:4] + [f"{partes[4]} y {len(partes) - 5} más"]
     return "Órdenes: " + (", ".join(partes) if partes else "ninguna, manda el estilo")
 
 

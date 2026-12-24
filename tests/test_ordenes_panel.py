@@ -71,6 +71,82 @@ def test_palancas_y_volver_al_estilo():
     assert mi.ordenes == {'suben': 0}, "solo borra lo que trae el estilo"
 
 
+def _correr(e, ms):
+    """Adelanta el reloj de la jugada sin esperar de verdad."""
+    reloj, base = K.time.get_ticks, K.time.get_ticks()
+    try:
+        for n in range(0, ms, 40):
+            K.time.get_ticks = lambda n=n: base + n
+            C.cuadro(e)
+    finally:
+        K.time.get_ticks = reloj
+    e['team_ordenes']['tick'] = None
+
+
+def test_la_jugada_corre_sola_y_el_rival_responde():
+    e, mi = en_direccion()
+    mi.estilo_dt, mi.ordenes = 'anchelottismo', {}
+    pulsa(e, K.K_p)
+    v = e['team_ordenes']
+    vistas = []
+    for _ in range(9):
+        vistas.append(v['fase'])
+        _correr(e, 2000)
+    assert set(vistas) == set(OP.DURA) and vistas[0] == 'con', "ataca, la pierde, defiende y la roba, sola"
+
+    def quedan(fase, **ordenes):
+        mi.ordenes = {}
+        O.aplicar(mi, ordenes)
+        v['fase'] = fase
+        return OP._metas(v, mi, mi.alineacion_activa, O.plan(mi, mi.estilo_dt))
+    atras = lambda el: min(y for _x, y in el[1:])
+    assert atras(quedan('con', ritmo=1)[1]) < atras(quedan('con')[1]) < atras(quedan('con', ritmo=-1)[1]), \
+        "con balón largo retrocede; si tocas corto sale a buscarte"
+    assert max(y for _x, y in quedan('sin', linea=1)[0][1:]) < max(y for _x, y in quedan('sin', linea=-1)[0][1:])
+    ruta = lambda fase, **o: (quedan(fase, **o), OP._ruta(v, mi.alineacion_activa, O.plan(mi, mi.estilo_dt)))[1]
+    assert len(ruta('sin', presion=1)[0]) == 2 < len(ruta('sin')[0]) and not ruta('sin')[1], "si presionas, pelotazo"
+    assert len(ruta('robo', contra=1)[0]) == 2
+    for forma in F.lista_formaciones():                      # tres carreras al salir volando, y nadie fuera de la cancha
+        mi.alineacion_activa.formacion = forma
+        for fase in OP.DURA:
+            for n in (-1, 1):
+                yo, el = quedan(fase, **{k: n for k in O.PALANCAS})
+                assert all(0 < x < 1 and 0 < y < 1 for x, y in yo + el), (forma, fase, n)
+                p = O.plan(mi, mi.estilo_dt)
+                assert all(k < 11 for k in OP._ruta(v, mi.alineacion_activa, p)[0])
+                C.cuadro(e)
+        quedan('robo', contra=1)
+        assert len(OP._carreras(v, mi.alineacion_activa, O.plan(mi, mi.estilo_dt))) == 3, forma
+
+
+def test_menos_movimiento_pasa_a_mano():
+    e, _mi = en_direccion()
+    pulsa(e, K.K_p)
+    antes = M.LECTURA['quieto']
+    M.LECTURA['quieto'] = True
+    try:
+        v = e['team_ordenes']
+        _correr(e, 8000)
+        assert v['fase'] == 'con', "sin movimiento no cambia sola"
+        for toca in ('sin', 'robo', 'con'):
+            clic(e, OP.R_OTRA)
+            assert v['fase'] == toca
+    finally:
+        M.LECTURA['quieto'] = antes
+
+
+def test_seis_ordenes_caben():
+    rs = [OP.r_nivel(k, n) for k in O.PALANCAS for n in (-1, 0, 1)]
+    assert len(O.PALANCAS) == 6 and all(OP.R_LADO.contains(r) for r in rs)
+    assert all(a.collidelist(rs[i + 1:]) == -1 for i, a in enumerate(rs))
+    pisos = [OP.R_DICE, OP.R_SIN_BALON, OP.R_CANSA]
+    assert max(r.bottom for r in rs) <= pisos[0].y and all(a.bottom <= b.y for a, b in zip(pisos, pisos[1:]))
+    M = OP.M
+    for k in O.PALANCAS:
+        for n in (-1, 0, 1):
+            assert len(M.lineas(O.DESC[k][n], OP.R_DICE.width - 28, 14)) <= 2, (k, n)
+
+
 def test_la_orden_se_queda_al_cambiar_de_estilo():
     e, mi = en_direccion()
     pulsa(e, K.K_p)
@@ -87,7 +163,7 @@ def test_la_orden_se_queda_al_cambiar_de_estilo():
         C.cuadro(e)
     finally:
         M.texto = orig
-    assert any(t.startswith('Orden tuya, igual que') for t in textos)
+    assert 'orden tuya' in textos and any(t.startswith('Igual que el') for t in textos)
 
 
 def test_papeles():

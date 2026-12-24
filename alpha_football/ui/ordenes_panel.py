@@ -16,6 +16,7 @@ import pygame
 from alpha_football import duelos as D, formaciones as F, identidad, ordenes as O, posiciones as PS
 from alpha_football.estilos import NOMBRE_ESTILO
 from alpha_football.ui import camiseta as CAM, manga as M, navegacion
+from alpha_football.ui.postpartido import AMARILLO
 
 logger = logging.getLogger(__name__)
 
@@ -218,6 +219,14 @@ def _separar(yo: list, el: list) -> None:
                     b[0] = max(.05, min(.95, a[0] + lado * falta / R_JUGADA.width))
 
 
+def _tramo(v: dict, tocan: int) -> tuple:
+    """(en qué pase va la jugada, cuánto lleva de ese pase)."""
+    n = max(1, tocan - 1)
+    av = .999 if M.LECTURA['quieto'] else min(.999, v['t'] / (DURA[v['fase']] * .86))
+    i = min(n - 1, int(av * n))
+    return i, av * n - i
+
+
 def _metas(v: dict, equipo: Any, alin: Any, p: dict) -> tuple:
     """(los míos, los rivales): a dónde va cada uno en este momento de la jugada. El rival responde al plan."""
     fase, contra = v['fase'], p.get('contra', 0)
@@ -235,6 +244,8 @@ def _metas(v: dict, equipo: Any, alin: Any, p: dict) -> tuple:
         a = 1 + (.20 if p['ancho'] > 0 else .36) * p['ancho']
         punta = max(0.0, min(1.0, (.70 - yc) / .50))
         fondo = .60 - .05 * p['linea']
+        if p['ancho'] > 0 and det[k] in ('MC', 'MCD', 'MCO'):
+            a = .82                                                 # los del medio dejan libre el carril
         ataca = [.5 + (xc - .5) * a, fondo - punta * (fondo - max(.13, yr + .09))]
         if p['ancho'] > 0 and det[k] in ('LD', 'LI', 'CAD', 'CAI'):
             ataca[1] -= .17                                         # el lateral sube
@@ -258,6 +269,14 @@ def _metas(v: dict, equipo: Any, alin: Any, p: dict) -> tuple:
             if fase == 'robo':
                 q[1] -= .05 if contra > 0 else 0
         el.append([max(.05, min(.95, q[0])), q[1]])
+    if fase == 'sin' and p.get('entradas', 0):                       # uno persigue al del balón: a morder o de escolta
+        ruta, _mios = _ruta(v, alin, p)
+        i, _f = _tramo(v, len(ruta))
+        c = el[ruta[i]]
+        q = min((yo[k] for k in range(1, len(yo)) if det[k] != 'DFC'), key=lambda q: math.dist(q, c))
+        junto = [c[0], c[1] + (44 if p['entradas'] > 0 else 62) / R_JUGADA.height]
+        t = .5 if p['presion'] < 0 else 1.0                          # si la orden es esperar, no llega hasta allá
+        q[0], q[1] = _mz(q[0], junto[0], t), _mz(q[1], junto[1], t)
     _separar(yo, el)
     return yo, el
 
@@ -395,7 +414,7 @@ def _ruta(v: dict, alin: Any, p: dict) -> tuple:
     pos, det = F.posiciones(alin.formacion), F.puestos_detalle(alin.formacion)
     if fase == 'robo':
         contra = p.get('contra', 0)
-        return ([md[0], dl[-1]] if contra > 0 else [md[0], df[0], df[1 % len(df)]] if contra < 0 else [df[0], md[0], md[-1]]), True
+        return ([md[0], dl[0]] if contra > 0 else [md[0], df[0], df[1 % len(df)], md[-1]] if contra < 0 else [df[0], md[0], md[-1]]), True
     banda = [k for k, t in enumerate(det) if t in ('LD', 'CAD')] or [max(md + dl, key=lambda k: pos[k][0])]
     if p['ritmo'] > 0:
         return [df[0], max(dl, key=lambda k: pos[k][0]) if p['ancho'] > 0 else dl[0]], True
@@ -412,7 +431,9 @@ def _carreras(v: dict, alin: Any, p: dict) -> list:
     if v['fase'] == 'sin':
         return []
     if v['fase'] == 'robo':
-        return [(k, 0, -72) for k in _por_centro(alin.formacion, 'DEL')[:3]] if p.get('contra', 0) > 0 else []
+        arriba = _por_centro(alin.formacion, 'DEL')[:3]
+        arriba += [k for k in sorted(range(1, len(pos)), key=lambda k: pos[k][1]) if k not in arriba][:3 - len(arriba)]
+        return [(k, 0, -125) for k in arriba] if p.get('contra', 0) > 0 else []
     res = []
     if p['ancho'] > 0:
         res += [(k, 0, -62) for k, t in enumerate(det) if t in ('LD', 'LI', 'CAD', 'CAI')]
@@ -450,12 +471,12 @@ def _cuenta(v: dict, p: dict) -> str:
         return a + {-1: " El rival sale a buscarte.", 0: " El rival espera a media altura.",
                     1: " El rival retrocede para cuidarse la espalda."}[p['ritmo']]
     if v['fase'] == 'robo':
-        return {-1: "La robas y la guardas: a descansar con el balón. El rival corre detrás.",
+        return {-1: "La robas y la guardas: atrás y de lado, a descansar. El rival corre detrás.",
                 0: "La robas y miras: si hay hueco, sales. El rival se acomoda.",
                 1: "¡A correr! Salen volando antes de que el rival se acomode."}[p.get('contra', 0)]
     a = {-1: "Esperan sin perseguir", 0: "Presionan lo justo", 1: "Van en manada a morder la salida"}[p['presion']]
     a += {-1: ", todos metidos atrás.", 0: ", con la línea a media altura.", 1: ", con mucho campo a la espalda."}[p['linea']]
-    a += {-1: " Entran con guante de seda.", 1: " Y meten la pierna."}.get(p.get('entradas', 0), "")
+    a += {-1: " Acompañan sin tocar a nadie.", 1: " Y meten la pierna."}.get(p.get('entradas', 0), "")
     return a + (" El rival te salta con un pelotazo." if p['presion'] > 0 else " El rival la toca de lado a lado.")
 
 
@@ -469,14 +490,12 @@ def _cancha_plan(screen, v: dict, equipo: Any, alin: Any, p: dict) -> None:
     ruta, mios = _ruta(v, alin, p)
     eq = yo if mios else el
     ruta = [k for k in ruta if k < len(eq)]
-    av = .999 if quieto else min(.999, v['t'] / (DURA[fase] * .86))
+    i, lleva_pase = _tramo(v, len(ruta))
     if fase == 'sin':
         y_atras = R_JUGADA.y + R_JUGADA.height * _y_linea(p['linea']) + 30
         v['y_linea'] = y_atras if 'y_linea' not in v or quieto else v['y_linea'] + (y_atras - v['y_linea']) * .1
         _espalda(screen, v['y_linea'])
         _punteada(screen, (R_JUGADA.x + 18, v['y_linea']), (R_JUGADA.right - 18, v['y_linea']), M.TINTA, 5, 26)
-    n = max(1, len(ruta) - 1)
-    i = min(n - 1, int(av * n))
     largo = len(ruta) == 2
     tramos = [_curva(eq[a], eq[b], (70 if largo else 14) * (1 if j % 2 else -1)) for j, (a, b) in enumerate(zip(ruta, ruta[1:]))]
     color = M.TINTA if mios else M.GRIS
@@ -487,8 +506,9 @@ def _cancha_plan(screen, v: dict, equipo: Any, alin: Any, p: dict) -> None:
         _flecha(screen, corte[-3], corte[-1], color, 4, 14)
     corre = 0 if quieto else pygame.time.get_ticks() / 24
     for k, dx, dy in _carreras(v, alin, p):
-        a = (yo[k][0] + dx * .42, yo[k][1] + dy * .42)
-        b = (max(R_JUGADA.x + 12, min(R_JUGADA.right - 12, yo[k][0] + dx * 1.25)), max(R_JUGADA.y + 10, yo[k][1] + dy * 1.25))
+        sale = 32 / math.hypot(dx, dy)
+        a = (yo[k][0] + dx * sale, yo[k][1] + dy * sale)
+        b = (max(R_JUGADA.x + 12, min(R_JUGADA.right - 12, yo[k][0] + dx * 1.25)), max(R_JUGADA.y + 50, yo[k][1] + dy * 1.25))
         _punteada(screen, a, b, M.TINTA, 4, 13, corre)
         _flecha(screen, (b[0] - dx * .06, b[1] - dy * .06), b, M.TINTA, 4, 14)
     pares = _presiones(yo, el, alin, p['presion']) if fase == 'sin' else []
@@ -497,10 +517,13 @@ def _cancha_plan(screen, v: dict, equipo: Any, alin: Any, p: dict) -> None:
         if d > 62:
             t0, t1 = 24 / d, 1 - 24 / d
             _flecha(screen, (_mz(a[0], b[0], t0), _mz(a[1], b[1], t0)), (_mz(a[0], b[0], t1), _mz(a[1], b[1], t1)), M.TINTA, 7, 19)
-    if fase == 'sin' and p.get('entradas', 0) > 0:                    # el choque, donde está el duelo más cerca
-        a, b = min(((x, y) for x in yo[1:] for y in el[1:]), key=lambda q: math.dist(*q))
-        late = 1 if quieto else .85 + .15 * math.sin(pygame.time.get_ticks() / 110)
-        _choque(screen, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), 40 * late)
+    entrada = p.get('entradas', 0) if fase == 'sin' else 0
+    lleva = el[ruta[i]] if entrada and ruta else None                 # el rival que tiene el balón
+    if entrada > 0:
+        _choque(screen, lleva, 42 * (1 if quieto else .88 + .12 * math.sin(pygame.time.get_ticks() / 110)))
+    elif entrada < 0:                                                 # lo acompañan, pero de lejitos
+        for g in range(0, 360, 30):
+            pygame.draw.arc(screen, M.TINTA, (lleva[0] - 34, lleva[1] - 34, 68, 68), math.radians(g), math.radians(g + 16), 3)
     for k, c in enumerate(el):
         if v['rival'] is None:
             pygame.draw.circle(screen, M.PAPEL, c, 14)
@@ -510,10 +533,15 @@ def _cancha_plan(screen, v: dict, equipo: Any, alin: Any, p: dict) -> None:
     for j, c in zip(mi_once(equipo, alin), yo):
         _ficha(screen, equipo, c, v['dorsales'].get(j.id))
     if tramos:
-        f = min(1.0, (av * n - i) * 1.35)                            # llega, la controla un instante y sigue
+        f = min(1.0, lleva_pase * 1.35)                            # llega, la controla un instante y sigue
         q = tramos[i][min(len(tramos[i]) - 1, int(f * (len(tramos[i]) - 1)))]
         alto = math.sin(math.pi * f) if largo else 0
         _balon(screen, (q[0] + 15 * (1 - alto), q[1] + 13 * (1 - alto)), int(25 + 13 * alto))
+    if entrada > 0:                                                   # la amarilla que asoma
+        sube = 1.0 if quieto else _suave(min(1.0, max(0.0, lleva_pase * 3)))
+        r = pygame.Rect(int(lleva[0]) + 17, int(lleva[1] - 20 - 20 * sube), 17, 24)
+        pygame.draw.rect(screen, AMARILLO, r)
+        pygame.draw.rect(screen, M.TINTA, r, 3)
     screen.set_clip(antes)
     if fase == 'sin':
         M.etiqueta(screen, f"Línea {O.NIVELES['linea'][p['linea']].lower()}", (R_JUGADA.x + 10, v['y_linea']), 16, ancla='midleft')
@@ -533,10 +561,11 @@ def _pie_jugada(screen, v: dict, p: dict, mouse_pos, zonas: list) -> None:
         zonas.append((R_OTRA, lambda: v.__setitem__('fase', SIGUE[v['fase']])))
     ls = M.lineas(_cuenta(v, p), ancho, 18, 'negrita', 2)
     for n, linea in enumerate(ls):
-        M.texto(screen, linea, (r.x + 14, r.centery - 2 + (n - (len(ls) - 1) / 2) * 23), 18, 'negrita', M.PAPEL, 'midleft')
+        M.texto(screen, linea, (r.x + 14, r.centery - 4 + (n - (len(ls) - 1) / 2) * 23), 18, 'negrita', M.PAPEL, 'midleft')
     if not M.LECTURA['quieto']:
-        pygame.draw.rect(screen, M.GRIS, (r.x, r.bottom - 5, r.width, 5))
-        pygame.draw.rect(screen, M.PAPEL, (r.x, r.bottom - 5, round(r.width * min(1, v['t'] / DURA[v['fase']])), 5))
+        barra = pygame.Rect(r.x + 14, r.bottom - 8, r.width - 28, 3)
+        pygame.draw.rect(screen, M.GRIS, barra)
+        pygame.draw.rect(screen, M.PAPEL, (*barra.topleft, round(barra.width * min(1, v['t'] / DURA[v['fase']])), 3))
 
 
 def _cancha_papeles(screen, v: dict, equipo: Any, alin: Any, p: dict, mouse_pos, zonas: list) -> None:
