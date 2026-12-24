@@ -54,6 +54,16 @@ def factor_canterano(j: Any, equipo: Any) -> float:
     return 1.0
 
 
+def subir_media(j: Any, azar: random.Random) -> None:
+    """+1 a 3 atributos al azar; con enfoque de entrenamiento, el del enfoque entra seguro."""
+    attrs = azar.sample(ATRIBUTOS_BASE, 3)
+    foco = (getattr(j, "forma_datos", None) or {}).get("foco")
+    if foco in ATRIBUTOS_BASE and foco not in attrs:
+        attrs[0] = foco
+    for attr in attrs:
+        setattr(j, attr, min(99, getattr(j, attr) + 1))
+
+
 def _nota_partido(jugador: Any, gano: bool, empato: bool, rng: random.Random) -> float:
     """Nota base del partido en [4.0, 10.0], según resultado, nivel del jugador y azar."""
     base = 6.0
@@ -242,8 +252,7 @@ def desarrollar_plantilla_post_partido(
         while j.progreso_desarrollo >= 1.0:
             j.progreso_desarrollo = round(j.progreso_desarrollo - 1.0, 4)
             if j.overall < _pot_actual:
-                for attr in azar.sample(ATRIBUTOS_BASE, 3):
-                    setattr(j, attr, min(99, getattr(j, attr) + 1))
+                subir_media(j, azar)
                 subio = True
             # si ya está en el techo: se consume el progreso sin subir OVR
 
@@ -403,6 +412,7 @@ def progresar_pasivo(equipo: Any, anios: int = 1, rng: Optional[random.Random] =
     for j in equipo.jugadores:
         if pasos and isinstance(getattr(j, "forma_datos", None), dict):
             j.forma_datos["pot_temp"] = 0     # v0.4.26.0: temporada nueva: vuelve a poder subir el techo por forma
+            j.forma_datos.pop("ritmo", None)  # el ritmo de entrenamiento no pasa de una temporada a otra
         for _ in range(pasos):
             edad = int(getattr(j, "edad", 25))
             # Resolver techo (perezozo: si potencial==0 lo calcula y guarda)
