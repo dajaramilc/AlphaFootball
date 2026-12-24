@@ -25,9 +25,9 @@ ESPERA_REPETIR, CADA_REPETIR = 400, 110      # ms
 
 # Numeración de SDL_GameController (la misma para todos los controles reconocidos)
 BOTONES_SDL = {0: 'A', 1: 'B', 2: 'X', 3: 'Y', 4: 'SELECT', 6: 'START', 9: 'LB', 10: 'RB',
-               11: 'ARRIBA', 12: 'ABAJO', 13: 'IZQUIERDA', 14: 'DERECHA'}
+               8: 'R3', 11: 'ARRIBA', 12: 'ABAJO', 13: 'IZQUIERDA', 14: 'DERECHA'}
 # Respaldo: el orden más común de un joystick genérico (el de XInput)
-BOTONES_JOY = {0: 'A', 1: 'B', 2: 'X', 3: 'Y', 4: 'LB', 5: 'RB', 6: 'SELECT', 7: 'START'}
+BOTONES_JOY = {0: 'A', 1: 'B', 2: 'X', 3: 'Y', 4: 'LB', 5: 'RB', 6: 'SELECT', 7: 'START', 9: 'R3'}
 EJES_SDL = {4: 'LT', 5: 'RT'}
 EJES_JOY = {2: 'LT', 5: 'RT'}
 
@@ -116,6 +116,9 @@ def desconectar(iid: int) -> None:
 
 def tecla(boton: str, pantalla: str, estado: dict) -> pygame.event.Event | None:
     """El evento de teclado que equivale a ese botón en esa pantalla."""
+    if boton == 'R3':          # palanca derecha: salto rápido (Ctrl+K)
+        return pygame.event.Event(pygame.KEYDOWN, key=pygame.K_k, mod=pygame.KMOD_CTRL, unicode='', scancode=0,
+                                  mando=boton)
     if boton == 'X':
         k = ACCION_X.get(pantalla, (None, ''))[0]
     elif pantalla == 'league_screen' and boton in GATILLOS_HUB:

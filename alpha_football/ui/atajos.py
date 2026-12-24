@@ -27,10 +27,10 @@ POR_DEFECTO = "H Ayuda · ESC Volver"
 
 # v3.6.0: atajos reales de cada pantalla (leídos de sus KEYDOWN). Formato "Tecla Acción · ... · H Ayuda".
 ATAJOS = {
-    'league_screen': "Flechas Mover · Enter Elegir · Tab Pestaña · J Jugar · D +1 Día · C Cerrar · N Noticias · R Resultados · M Correo · O Opciones · H Ayuda · ESC Salir",
+    'league_screen': "Ctrl+K Saltar · Enter Elegir · Tab Pestaña · J Jugar · D +1 Día · C Cerrar · N Noticias · R Resultados · M Correo · O Opciones · H Ayuda · ESC Salir",
     'copa_screen': "1-4 Pestañas · ← → Fecha/Pestaña · C Copa · H Ayuda · ESC Volver",   # v3.8.0; v0.4.26.0: sin "R Simular resto"
     'career_screen': "↑ ↓ Desplazar · L Logros · H Ayuda · ESC Volver",
-    'team_screen': "Flechas Jugador · Espacio Cambiar · Enter OK · A Auto · R Reservas · [ ] Formación · - = Estilo · , . Ment. · H Ayuda · ESC Cancelar",
+    'team_screen': "Flechas Jugador · Espacio Cambiar · Enter OK · A Auto · R Reservas · T Tácticas · [ ] Formación · - = Estilo · , . Ment. · H Ayuda · ESC Cancelar",
     'options_screen': "Flechas Mover · Enter Elegir · - = Volumen · H Ayuda · ESC Volver",
     'prepartido_screen': "1-4 Opción · ↑ ↓ Mover · Enter Elegir · H Ayuda · ESC Volver",
     'ofertas_screen': "↑ ↓ ← → Mover · A Aceptar · R Rechazar · Enter Elegir · H Ayuda · ESC Volver",
@@ -40,7 +40,7 @@ ATAJOS = {
     'edit_screen': "Tab Pestaña · ↑ ↓ Lista · → Plantilla · ← Clubes · Ctrl+S Guardar · Ctrl+Z Deshacer · Enter Confirmar texto · H Ayuda · ESC Menú",
     'promo_releg_screen': "Enter Continuar · H Ayuda · ESC Continuar",
     'otras_ligas_screen': "↑ ↓ País · ← → División · C Copas · H Ayuda · ESC Volver",   # v3.8.0
-    'plantilla_screen': "↑ ↓ Jugador · Enter Ficha · Tab Pestaña · F Línea · S Orden · C Curso · T Transferible · R Renovar · P Préstamo · L Liberar · H Ayuda · ESC Volver",
+    'plantilla_screen': "↑ ↓ Mover · Enter Ficha · X Comparar · Tab Pestaña · F Línea · S Orden · C Curso · T Vender · R Renovar · P Prestar · L Liberar · H Ayuda · ESC Volver",
     'cantera_screen': "↑ ↓ Canterano · S Subir · L Liberar · Enter Confirmar · H Ayuda · ESC Volver",
     'calendario_screen': "← → Mes · Clic en un día Simular hasta ahí · O Opciones · H Ayuda · ESC Volver",   # v0.4.14.1
     'buscador_screen': "↑ ↓ Jugador · V Ficha · Tab Campo · Enter Buscar · Filtros · Solo libres · H Ayuda · ESC Volver",
@@ -63,10 +63,10 @@ ATAJOS = {
 
 # La plantilla cambia de atajos con su pestaña (y con la ficha o la ventana del curso abiertas)
 PLANTILLA = {
-    'ficha': "R Renovar · T Vender · P Préstamo · C Curso · L Liberar · H Ayuda · ESC Cerrar",
+    'ficha': "X Comparar · R Renovar · T Vender · P Préstamo · C Curso · L Liberar · H Ayuda · ESC Cerrar",
     'curso': "↑ ↓ Alumno · Flechas Mover · Enter Elegir · H Ayuda · ESC Cancelar",
     'entrenamiento': "1 2 3 Semana · Flechas Mover · Enter Cambiar · C Curso · Tab Pestaña · H Ayuda · ESC Volver",
-    'contratos': "↑ ↓ Jugador · Enter Ficha · R Renovar · T Transferible · P Préstamo · L Liberar · Tab Pestaña · H Ayuda · ESC Volver",
+    'contratos': "↑ ↓ Jugador · Enter Ficha · X Comparar · R Renovar · T Transferible · P Préstamo · L Liberar · Tab Pestaña · H Ayuda · ESC Volver",
     'prestamos': "↑ ↓ Desplazar · Enter Elegir · Tab Pestaña · H Ayuda · ESC Volver",
 }
 
@@ -80,6 +80,12 @@ def texto(nombre_pantalla: str, estado: dict) -> str:
     """v3.6.0: texto de la barra para la pantalla (por defecto "H Ayuda · ESC Volver")."""
     try:
         estado = estado or {}
+        if estado.get('salto'):
+            return "↑ ↓ Elegir · Enter Abrir · ESC Cerrar"
+        if estado.get('comparar'):
+            return "Clic Elegir · Tab Plantilla o favoritos · ESC Cerrar"
+        if estado.get('team_tacticas') is not None and nombre_pantalla == 'team_screen':
+            return "1 2 3 Aplicar · Clic en el nombre Renombrar · H Ayuda · ESC Cerrar"
         if estado.get('dispositivo') in NOMBRES_MANDO:
             return texto_mando(nombre_pantalla, estado)
         if nombre_pantalla == 'league_screen' and estado.get('hub_tab', 'inicio') != 'inicio':

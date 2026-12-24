@@ -31,6 +31,7 @@ except ImportError as error_pygame:
 
 from alpha_football.ui import manga as M, navegacion              # noqa: E402
 from alpha_football.ui.theme import draw_gradient_bg              # noqa: E402
+from alpha_football.ui import explicaciones as EXP, tacticas_ventana as TV   # noqa: E402
 
 # Posiciones en campo para formacion 4-3-3 (Fracciones relativas)
 POSICIONES_CAMPO_433 = [
@@ -64,6 +65,7 @@ _CARD_W, _CARD_H = 206, 32           # tarjetas de banco/reservas
 R_VISOR_VOLVER = pygame.Rect(1048, 15, 200, 32)
 R_VISOR_LISTA = pygame.Rect(826, 62, 434, 632)
 R_VISOR_CAMPO = _CAMPO
+R_TACTICAS = pygame.Rect(742, 15, 122, 32)     # las tres guardadas (no en vivo)
 R_BANCO_TOGGLE = pygame.Rect(_BANCO.right - 144, _BANCO.y + 6, 134, 26)
 R_BANCO_PREV = pygame.Rect(R_BANCO_TOGGLE.x - 80, _BANCO.y + 6, 34, 26)
 R_BANCO_NEXT = pygame.Rect(R_BANCO_TOGGLE.x - 42, _BANCO.y + 6, 34, 26)
@@ -85,7 +87,7 @@ def rect_tarjeta_banco(n: int) -> pygame.Rect:
 def _salir_direccion(estado, es_amistoso, modo_prepartido):
     for k in ('_original_cobradores', '_original_alignment', '_original_convocados', '_original_formacion',
               '_original_estilo', '_original_mentalidad', '_original_subs', '_original_salieron',
-              'team_sel', 'team_res_page', 'team_view'):
+              'team_sel', 'team_res_page', 'team_view', 'team_tacticas'):
         estado.pop(k, None)
     if es_amistoso:
         estado.pop('team_contexto', None)
@@ -123,12 +125,12 @@ def _rect_afines(n: int) -> pygame.Rect:
 
 # --- Dibujo ═══════════════════════════════════════════════════════════════════
 
-def _dibujar_cabecera(screen, titulo: str, detalle: str) -> None:
+def _dibujar_cabecera(screen, titulo: str, detalle: str, fin: int = 880) -> None:
     pygame.draw.rect(screen, M.TINTA, _R_CABECERA)
     w = M.fuente(34, 'titulo').size(titulo)[0] + 50
     M.tira(screen, (_R_CABECERA.x + 8, _R_CABECERA.y + 3, w, 36), M.PAPEL, 14)
     M.texto(screen, titulo, (_R_CABECERA.x + 8 + w // 2, _R_CABECERA.centery + 1), 34, 'titulo', ancla='center')
-    M.texto(screen, detalle, (_R_CABECERA.x + w + 24, _R_CABECERA.centery), 19, 'negrita', M.PAPEL, 'midleft', 880 - w - 60)
+    M.texto(screen, detalle, (_R_CABECERA.x + w + 24, _R_CABECERA.centery), 19, 'negrita', M.PAPEL, 'midleft', fin - w - 60)
 
 
 def _dibujar_cancha(screen, r: pygame.Rect) -> None:
@@ -300,8 +302,12 @@ def _dibujar_ficha(screen, estado, mi_equipo, alin, jsel, sel, en_partido: bool,
     M.texto(screen, f"{jsel.nombre} {jsel.apellido}", (x, r.y + 23), 28, 'titulo', ancla='midleft', ancho=d.x - x - 10, minimo=18)
     d = M.texto(screen, f"{'/'.join([PS.puesto_de(jsel)] + PS.secundarios_de(jsel))}, media {jsel.overall}. ", (x, r.y + 48), 17,
                 'negrita', ancla='midleft')
-    M.texto(screen, f"Forma: {FORMA.texto_forma(jsel)}", (d.right + 4, r.y + 48), 17, color=FORMA.COLOR[FORMA.nivel(jsel)],
-            ancla='midleft', ancho=r.right - 14 - d.right - 4)      # v0.4.26.0
+    f = M.texto(screen, f"Forma: {FORMA.texto_forma(jsel)}", (d.right + 4, r.y + 48), 17, color=FORMA.COLOR[FORMA.nivel(jsel)],
+                ancla='midleft', ancho=r.right - 14 - d.right - 4)      # v0.4.26.0
+    ancho_puesto = M.fuente(17, 'negrita').size('/'.join([PS.puesto_de(jsel)] + PS.secundarios_de(jsel)))[0]
+    EXP.registrar((d.x, d.y, ancho_puesto, d.height), 'puesto')
+    EXP.registrar((d.x + ancho_puesto, d.y, d.width - ancho_puesto, d.height), 'media')
+    EXP.registrar(f, 'forma')
     barras = [("Ataque", jsel.ataque), ("Defensa", jsel.defensa), ("Físico", jsel.fisico), ("Técnica", jsel.tecnica),
               ("Mental", jsel.mental), ("Moral", getattr(jsel, 'moral', 70)),
               ("Resistencia", getattr(jsel, 'resistencia', 50)), ("Energía", int(_energia_de(estado, jsel, en_partido)))]
@@ -310,6 +316,8 @@ def _dibujar_ficha(screen, estado, mi_equipo, alin, jsel, sel, en_partido: bool,
         M.texto(screen, nombre, (bx, by + 8), 15, ancla='midleft')
         M.texto(screen, v, (bx + 118, by + 8), 16, 'negrita', ancla='midright')
         M.barra(screen, (bx, by + 17, 118, 4), max(0, min(99, v)), 99)
+        if nombre in ("Moral", "Energía"):
+            EXP.registrar((bx, by, 118, 22), 'moral' if nombre == "Moral" else 'energia')
     lados = [("Edad", getattr(jsel, 'edad', '?')), ("Potencial", getattr(jsel, 'potencial', 0) or '?'),
              ("Goles", _goles_totales(estado, jsel)), ("Amarillas", _amarillas_ficha(jsel))]     # acumuladas en la temporada
     bx = x + 266
@@ -318,9 +326,12 @@ def _dibujar_ficha(screen, estado, mi_equipo, alin, jsel, sel, en_partido: bool,
         yc = r.y + 72 + n * 23
         M.texto(screen, nombre, (bx, yc), 15, ancla='midleft')
         M.texto(screen, v, (r.right - 14, yc), 16 if n < 3 else 14, 'negrita', ancla='midright')
+        if nombre == "Potencial":
+            EXP.registrar((bx, yc - 11, r.right - 14 - bx, 22), 'potencial')
     M.texto(screen, f"Rasgo: {getattr(jsel, 'rasgo', '') or 'ninguno'}. "
                     f"Personalidad: {PERSONALIDAD_TXT.get(getattr(jsel, 'personalidad', ''), 'normal')}.", (x, r.y + 162), 15,
             ancla='midleft', ancho=r.width - 28)
+    EXP.registrar((x, r.y + 152, r.width - 28, 20), 'rasgo')
     if jsel.posicion != 'POR':      # quién cobra: otro clic en el marcado vuelve a automático
         for attr, b, texto, _n in _COBRADORES:
             suyo = getattr(mi_equipo, attr, 0) == jsel.id
@@ -531,14 +542,17 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
     # --- Cabecera: título, cicladores y acciones ---
     draw_gradient_bg(screen)
     _dibujar_cabecera(screen, "Dirección en vivo" if en_partido else "Dirección de equipo",
-                      mi_equipo.nombre + (f", cambios {subs_hechas} de {SUBS_MAX_PARTIDO}" if en_partido else ""))
+                      mi_equipo.nombre + (f", cambios {subs_hechas} de {SUBS_MAX_PARTIDO}" if en_partido else ""),
+                      880 if en_partido or es_amistoso else R_TACTICAS.x)
 
     rc = _rects_cabecera()
     r_f_box, r_f_ayuda = rc['form_box'], rc['form_ayuda']
     # v4.7.0: con el dropdown o el "?" abiertos, teclas y clics van solo a ellos
     form_abierto, afines_abierto = bool(estado.get('team_form_abierto')), bool(estado.get('team_afines_abierto'))
     popup_keys, popup_click = [], None
-    if form_abierto or afines_abierto:
+    con_tacticas = not en_partido and not es_amistoso
+    ventana_tac = con_tacticas and estado.get('team_tacticas') is not None
+    if form_abierto or afines_abierto or ventana_tac:
         popup_keys, key_events = key_events, []
         popup_click, click_pos = click_pos, None
     r_t_prev, r_t_next = rc['tact_prev'], rc['tact_next']
@@ -547,6 +561,8 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
     ment = ment if ment in MENTALIDADES else 'normal'
     if not en_partido:
         M.boton(screen, b_auto, "AUTO", b_auto.collidepoint(mouse_pos))
+    if con_tacticas:
+        M.boton(screen, R_TACTICAS, "TÁCTICAS (T)", R_TACTICAS.collidepoint(mouse_pos), px=17)
     M.boton(screen, b_cancel, "DESHACER" if en_partido else "CANCELAR", b_cancel.collidepoint(mouse_pos))
     M.boton(screen, b_ok, "REANUDAR" if en_partido else "CONFIRMAR", b_ok.collidepoint(mouse_pos), principal=True)
     if b_ok.collidepoint(mouse_pos):
@@ -699,6 +715,8 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
             accion = 'auto'
         elif ev.key == pygame.K_r and not en_partido:
             accion = 'toggle'
+        elif ev.key == pygame.K_t and con_tacticas:
+            accion = 'tacticas'
         elif ev.key in (pygame.K_LEFTBRACKET, pygame.K_RIGHTBRACKET):
             accion = ('form', -1 if ev.key == pygame.K_LEFTBRACKET else 1)
         elif ev.key in (pygame.K_MINUS, pygame.K_EQUALS):
@@ -710,6 +728,8 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
     if click_pos and accion is None:
         if r_f_box.collidepoint(click_pos):          # v4.7.0: abre el dropdown
             estado['team_form_abierto'] = True
+        elif con_tacticas and R_TACTICAS.collidepoint(click_pos):
+            accion = 'tacticas'
         elif r_f_ayuda.collidepoint(click_pos):
             estado['team_afines_abierto'] = True
         elif r_t_prev.collidepoint(click_pos) or r_t_next.collidepoint(click_pos):
@@ -759,7 +779,12 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
                     _flash(estado, f"{a_nombre} ⇄ {b_nombre}", 1.5)
                 estado['team_sel'] = None
 
-    if accion == 'soltar':
+    if ventana_tac:
+        TV.manejar(estado, popup_keys, popup_click, _flash)
+        TV.dibujar(screen, estado, mouse_pos)
+    if accion == 'tacticas':
+        TV.abrir(estado)
+    elif accion == 'soltar':
         estado['team_sel'] = None
     elif accion == 'toggle':
         # v2.3.6: la selección se conserva al cambiar de vista para poder cambiar una
