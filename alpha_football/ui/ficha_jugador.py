@@ -1,28 +1,42 @@
 # -*- coding: utf-8 -*-
 """
-ALPHA FOOTBALL — Ficha del jugador (v3.5.0)
-Ficha compartida (sacada de plantilla_screen._dibujar_ficha): datos, contrato con montos exactos,
-atributos, estadísticas y personalidad. La usan PLANTILLA y OFERTAS; cada pantalla dibuja sus botones.
+ALPHA FOOTBALL — Ficha del jugador
+La misma ficha en todo el juego: `dibujar_ficha` se acomoda al sitio que le den.
+- Tarjeta (PLANTILLA, NEGOCIAR, FAVORITOS, OFERTAS, CANTERA): lo que se mira de un vistazo.
+- Ficha grande (desde ANCHO_GRANDE): el dibujo con dorsal, la canchita con lo que rinde en cada puesto, los
+  atributos, la temporada y el contrato. `dibujar_ventana` la abre encima de una pantalla con sus acciones y
+  `accion_ventana` dice cuál se pulsó.
 """
 from __future__ import annotations
 
 import logging
 from typing import Optional
+
 import pygame
 
 from alpha_football import posiciones as PS
-
-try:
-    from alpha_football.ui.theme import COLORS, draw_panel, draw_text, get_font
-except Exception:
-    COLORS = {'bg': (10, 14, 26), 'verde': (0, 255, 136), 'dorado': (255, 215, 0),
-              'rojo': (255, 68, 68), 'azul': (0, 191, 255), 'blanco': (255, 255, 255), 'panel': (20, 26, 46)}
-    def draw_panel(screen, rect): pygame.draw.rect(screen, (20, 26, 46), rect, border_radius=8)
-    def draw_text(screen, text, pos, size='md', color='blanco', shadow=True): pass
-    def get_font(size): return pygame.font.Font(None, 24)
+from alpha_football.ui import manga as M, navegacion, personajes
+from alpha_football.ui.theme import draw_text, get_font
 
 logger = logging.getLogger(__name__)
 
+ANCHO_GRANDE = 900
+R_GRANDE = pygame.Rect(30, 24, 1220, 664)
+ALTO_BOTON = 44
+NOMBRE_ATRIBUTO = (('ataque', "Ataque"), ('defensa', "Defensa"), ('fisico', "Físico"), ('tecnica', "Técnica"),
+                   ('mental', "Mental"), ('penales', "Penales"), ('resistencia', "Resistencia"))
+EFECTO_RASGO = {'regateador': "+15 % atacando, -5 de resistencia", 'lider': "+8 % defendiendo",
+                'rustico': "+20 % defendiendo, +8 de resistencia",
+                'pulmon_de_hierro': "+5 % atacando, +15 de resistencia"}
+# dónde va cada puesto en la canchita (fracción del ancho y del alto; se ataca hacia arriba)
+SITIOS = {'POR': (.50, .92), 'DFC': (.50, .77), 'LI': (.13, .75), 'LD': (.87, .75), 'CAI': (.13, .59), 'CAD': (.87, .59),
+          'MCD': (.50, .62), 'MC': (.50, .47), 'MI': (.13, .43), 'MD': (.87, .43), 'MCO': (.50, .32),
+          'EI': (.13, .22), 'ED': (.87, .22), 'SD': (.36, .18), 'DC': (.62, .09)}
+LEYENDA = (('natural', "El suyo"), ('secundario', "También"), ('amarillo', "Cumple"), ('naranja', "Sufre"),
+           ('rojo', "Un drama"))
+
+
+# ════════════════════════════════════════════════════════════ datos
 
 def _valor(j) -> int:
     v = int(getattr(j, 'valor', 0) or 0)
@@ -36,24 +50,14 @@ def _valor(j) -> int:
     return v
 
 
-def dibujar_texto_rgb(screen, texto: str, pos: tuple, rgb: tuple, size: str = 'sm') -> None:
-    """v0.4.26.0: texto con un color RGB propio (la paleta de theme.py no tiene naranja ni gris, que usa la
-    forma). La usan esta ficha y la dirección de equipo."""
-    try:
-        fuente = get_font(size)
-        screen.blit(fuente.render(texto, True, rgb), pos)
-    except Exception as e:
-        logger.error(f"No se pudo dibujar el texto '{texto}': {e}")
+def dinero_corto(v) -> str:
+    v = int(v or 0)
+    return f"${v / 1_000_000:.1f}M" if abs(v) >= 1_000_000 else f"${v / 1000:.0f}K"
 
 
 def _ajustar(texto: str, ancho: int) -> str:
     """Recorta `texto` (con …) para que entre en `ancho` píxeles con la fuente chica."""
-    f = get_font('sm')
-    if f.size(texto)[0] <= ancho:
-        return texto
-    while texto and f.size(texto + "…")[0] > ancho:
-        texto = texto[:-1]
-    return texto.rstrip(" ·") + "…"
+    return M.recortar(texto, get_font('sm'), ancho)
 
 
 def textos_contrato(j) -> tuple:
@@ -66,104 +70,382 @@ def textos_contrato(j) -> tuple:
     return contrato, f"Cláusula {dinero_exacto(getattr(j, 'clausula', 0))}", 'rojo' if anios <= 1 else 'blanco'
 
 
-def dibujar_ficha(screen, rect: pygame.Rect, j, estado_txt: str = "", extra: Optional[list] = None) -> int:
-    """Dibuja la ficha de `j` dentro de `rect`. Retorna la y final (para ubicar botones debajo).
-    `extra`: líneas [(texto, color)] al final de la ficha (p. ej. amarillas acumuladas)."""
-    from alpha_football.negociacion import dinero_exacto
+def texto_rasgo(j) -> str:
+    from alpha_football.entrenamiento import RASGOS
+    r = getattr(j, 'rasgo', None)
+    return RASGOS.get(r, str(r).replace('_', ' ').capitalize()) if r else ""
+
+
+def texto_personalidad(j) -> str:
+    from alpha_football.vestuario import PERSONALIDAD_TXT
+    return PERSONALIDAD_TXT.get(getattr(j, 'personalidad', ''), "Normal")
+
+
+def _estado_activo() -> dict:
+    from alpha_football import market
+    return market.ACTIVE_ESTADO or {}
+
+
+_EQUIPO_DE: dict = {}         # id(jugador) -> su equipo: se comprueba al usarlo
+
+
+def equipo_de(j, club=None):
+    """El equipo del jugador: `club` si ya es un equipo; si es un nombre (o nada), se busca en la partida."""
+    if hasattr(club, 'jugadores'):
+        return club
+    eq = _EQUIPO_DE.get(id(j))
+    if eq is not None and any(x is j for x in eq.jugadores):
+        return eq
     try:
-        from alpha_football.vestuario import PERSONALIDAD_TXT
-    except Exception:
-        PERSONALIDAD_TXT = {}
-    draw_panel(screen, rect)
-    x, y = rect.x + 20, rect.y + 14
-    try:
-        draw_text(screen, f"{j.nombre} {j.apellido}"[:26], (x, y), size='lg', color='dorado')
-        y += 40
-        linea = f"{PS.puesto_de(j)}  ·  {j.edad} años  ·  {getattr(j, 'nacionalidad', '') or '—'}"
-        if estado_txt:
-            linea += f"  ·  {estado_txt}"
-        draw_text(screen, _ajustar(linea, rect.width - 40), (x, y), size='sm', color='azul')
-        y += 30
-        sec = PS.secundarios_de(j)
-        draw_text(screen, _ajustar(f"Puesto: {PS.PUESTOS[PS.puesto_de(j)][0]}" + (f"  ·  También: {', '.join(sec)}" if sec else ""),
-                                   rect.width - 40), (x, y), size='sm', color='blanco')
-        y += 22
-        dias_lesion = int(getattr(j, 'lesion_dias', 0) or 0)
-        if dias_lesion > 0:     # v0.4.27.0: la lesión a la vista (y de paso, que por eso vale menos)
-            try:
-                from alpha_football.energia import texto_lesion
-                from alpha_football.market import descuento_por_lesion
-                baja = int(round(descuento_por_lesion(dias_lesion) * 100))      # el % real según los días que faltan
-                txt_les = f"LESIONADO — {texto_lesion(dias_lesion)}" + (f" · vale {baja}% menos" if baja >= 1 else "")
-            except Exception as e_les:
-                logger.error(f"No se pudo armar el texto de la lesión: {e_les}")
-                txt_les = f"LESIONADO — {dias_lesion} días"
-            draw_text(screen, _ajustar(txt_les, rect.width - 40), (x, y), size='sm', color='rojo')
-            y += 24
-        draw_text(screen, f"MEDIA {j.overall}   POTENCIAL {getattr(j, 'potencial', 0) or '?'}", (x, y), size='md', color='verde')
-        y += 30
-        draw_text(screen, f"Valor {dinero_exacto(_valor(j))}  ·  Moral {j.moral}  ·  Energía {int(getattr(j, 'energia', 100))}",
-                  (x, y), size='sm', color='blanco')
-        y += 24
-        try:   # v0.4.26.0: forma (forma.py) con el color de su nivel
-            from alpha_football import forma as FO
-            dibujar_texto_rgb(screen, f"Forma: {FO.texto_forma(j)}", (x, y), FO.COLOR[FO.nivel(j)])
-        except Exception as e_forma:
-            logger.error(f"No se pudo dibujar la forma del jugador: {e_forma}")
-        y += 22
-        contrato, clausula, color_c = textos_contrato(j)
-        if rect.width >= 520:           # ficha ancha: contrato y cláusula en una línea
-            draw_text(screen, f"{contrato}  ·  {clausula}", (x, y), size='sm', color=color_c)
-        else:                            # montos exactos: en la ficha angosta van en dos líneas
-            draw_text(screen, contrato, (x, y), size='sm', color=color_c)
-            y += 22
-            draw_text(screen, clausula, (x, y), size='sm', color='blanco')
-        y += 30
-        ancho_barra = max(60, min(220, rect.width - 200))
-        for nombre, val in (("Ataque", j.ataque), ("Defensa", j.defensa), ("Físico", j.fisico),
-                            ("Técnica", j.tecnica), ("Mental", j.mental), ("Penales", getattr(j, 'penales', 0)),
-                            ("Resistencia", getattr(j, 'resistencia', 50))):
-            val = int(val or 0)
-            draw_text(screen, nombre, (x, y), size='sm', color='blanco')
-            barra = pygame.Rect(x + 100, y + 4, ancho_barra, 12)
-            pygame.draw.rect(screen, COLORS['pista'], barra)
-            lleno = barra.copy(); lleno.width = int(barra.width * max(0, min(99, val)) / 99)
-            color = COLORS['verde'] if val >= 80 else COLORS['dorado'] if val >= 65 else COLORS['rojo']
-            pygame.draw.rect(screen, color, lleno)
-            draw_text(screen, str(val), (barra.right + 12, y), size='sm', color='blanco')
-            y += 21                      # más juntas: deja lugar a las líneas extra
-        y += 4
-        nota = float(getattr(j, 'promedio_nota', 0.0) or 0.0)
-        goles = j.goles
-        try:   # v0.4.11.0: liga + copa (la ficha no recibe el estado: usa el de la partida activa)
-            from alpha_football import market as _mk, competiciones as _cp
-            goles = _cp.goles_totales(_mk.ACTIVE_ESTADO or {}, j)
-        except Exception:
-            pass
-        stats = f"PJ {j.partidos_jugados}  ·  Goles {goles}  ·  Asist. {getattr(j, 'asistencias', 0)}  ·  Nota {nota:.1f}"
-        draw_text(screen, stats, (x, y), size='sm', color='blanco')
-        y += 22
-        if j.posicion == 'POR':
-            draw_text(screen, f"Vallas invictas: {getattr(j, 'porterias_cero', 0)}", (x, y), size='sm', color='blanco')
-            y += 22
-        rasgo_txt = f"Rasgo: {str(j.rasgo).replace('_', ' ')}" if getattr(j, 'rasgo', None) else ""
-        if getattr(j, 'canterano', ''):             # v0.4.11.0
-            rasgo_txt = f"{rasgo_txt}  ·  Canterano" if rasgo_txt else "Canterano"
-        pers_txt = f"Personalidad: {PERSONALIDAD_TXT.get(getattr(j, 'personalidad', ''), '-')}"
-        junto = f"{rasgo_txt}  ·  {pers_txt}" if rasgo_txt else pers_txt
-        # v3.9.0: si rasgo + personalidad no caben en el ancho de la ficha, van en dos líneas
-        if rasgo_txt and get_font('sm').size(junto)[0] > rect.width - 40:
-            draw_text(screen, rasgo_txt, (x, y), size='sm', color='azul')
-            y += 22
-            junto = pers_txt
-        draw_text(screen, junto, (x, y), size='sm', color='azul')
-        y += 22
-        for texto, color in extra or []:
-            draw_text(screen, _ajustar(str(texto), rect.width - 40), (x, y), size='sm', color=color)
-            y += 22
+        from alpha_football.prestamos import _equipos
+        eq = next((e for e in _equipos(_estado_activo()) if any(x is j for x in e.jugadores)), None)
     except Exception as e:
-        logger.error(f"Error al dibujar la ficha del jugador: {e}")
+        logger.error(f"No se pudo buscar el club de {getattr(j, 'apellido', '?')}: {e}")
+        eq = None
+    if len(_EQUIPO_DE) > 200:
+        _EQUIPO_DE.clear()
+    if eq is not None:
+        _EQUIPO_DE[id(j)] = eq
+    return eq
+
+
+def dorsal_de(j, equipo) -> str:
+    """El dorsal como texto ('' si no juega en ningún club o es de la cantera)."""
+    if equipo is None or not any(x is j for x in equipo.jugadores):
+        return ''
+    if not (getattr(j, 'dorsal', 0) and getattr(j, 'dorsal_club', '') == equipo.nombre):
+        from alpha_football.identidad import dorsales
+        dorsales(equipo)
+    return str(j.dorsal or '')
+
+
+def _goles(j) -> int:
+    try:   # v0.4.11.0: liga + copa (la ficha no recibe el estado: usa el de la partida activa)
+        from alpha_football.competiciones import goles_totales
+        return goles_totales(_estado_activo(), j)
+    except Exception:
+        return int(getattr(j, 'goles', 0) or 0)
+
+
+def _texto_lesion_ficha(j) -> str:
+    dias = int(getattr(j, 'lesion_dias', 0) or 0)
+    if dias <= 0:
+        return ""
+    try:   # v0.4.27.0: la lesión a la vista (y de paso, que por eso vale menos)
+        from alpha_football.energia import texto_lesion
+        from alpha_football.market import descuento_por_lesion
+        baja = int(round(descuento_por_lesion(dias) * 100))      # el % real según los días que faltan
+        return f"LESIONADO — {texto_lesion(dias)}" + (f" · vale {baja}% menos" if baja >= 1 else "")
+    except Exception as e_les:
+        logger.error(f"No se pudo armar el texto de la lesión: {e_les}")
+        return f"LESIONADO — {dias} días"
+
+
+# ════════════════════════════════════════════════════════════ piezas
+
+def chip_puesto(screen, rect, puesto: str) -> None:
+    """El puesto exacto, con la tinta de su línea: arqueros en papel, defensas en negro, medios en gris oscuro y
+    delanteros en gris claro."""
+    r = pygame.Rect(rect)
+    linea = PS.PUESTOS.get(puesto, ("", puesto))[1]
+    fondo, letra = {'POR': (M.PAPEL, M.TINTA), 'DEF': (M.TINTA, M.PAPEL), 'MED': (M.GRIS, M.PAPEL),
+                    'DEL': (M.PISTA, M.TINTA)}.get(linea, (M.PAPEL, M.TINTA))
+    pygame.draw.rect(screen, fondo, r)
+    pygame.draw.rect(screen, M.TINTA, r, M.BORDE_FINO)
+    M.texto(screen, puesto, r.center, 16, 'negrita', letra, 'center', r.width - 6)
+
+
+def _casilla(screen, r: pygame.Rect, valor, nombre: str, tinta: bool = False, px: int = 28) -> None:
+    """Un dato grande con su nombre debajo."""
+    pygame.draw.rect(screen, M.TINTA if tinta else M.PAPEL, r)
+    pygame.draw.rect(screen, M.TINTA, r, M.BORDE_FINO)
+    color = M.PAPEL if tinta else M.TINTA
+    M.texto(screen, valor, (r.centerx, r.y + (r.height - 16) // 2 + 1), px, 'titulo', color, 'center', r.width - 10, 16)
+    M.texto(screen, nombre, (r.centerx, r.bottom - 12), 14, 'texto', color, 'center', r.width - 8)
+
+
+def _retrato(screen, r: pygame.Rect, j, equipo, club) -> None:
+    """El dibujo de tinta del jugador, con la camiseta de su club, sobre trama."""
+    nombre = getattr(equipo, 'nombre', None) or (club if isinstance(club, str) else '')
+    pygame.draw.rect(screen, M.TONO, r)
+    M.trama(screen, r, [(r.width, 0), (r.width, r.height), (0, r.height)], 8, 1.3, (120, 120, 120))
+    try:
+        saltos = (_estado_activo().get('datos_carrera') or {}).get('caras_salto') or {}
+        s = personajes.busto(j, nombre, r.height - 8, int(saltos.get(str(getattr(j, 'id', 0)), 0) or 0))
+        antes = screen.get_clip()
+        screen.set_clip(r.clip(antes) if antes else r)
+        screen.blit(s, s.get_rect(midbottom=(r.centerx, r.bottom)))
+        screen.set_clip(antes)
+    except Exception as e:
+        logger.error(f"No se pudo dibujar el retrato de {getattr(j, 'apellido', '?')}: {e}")
+    pygame.draw.rect(screen, M.TINTA, r, M.BORDE)
+
+
+def _barras(j) -> list:
+    """[(nombre, valor, máximo)] de los atributos y el estado físico."""
+    out = [(t, int(getattr(j, a, 50) or 0), 99) for a, t in NOMBRE_ATRIBUTO]
+    return out + [("Energía", int(getattr(j, 'energia', 100)), 100), ("Moral", int(getattr(j, 'moral', 70)), 100)]
+
+
+def _barra(screen, x: int, y: int, ancho: int, dato: tuple, etiqueta: int, px: int = 16, alto: int = 9) -> None:
+    nombre, valor, maximo = dato
+    M.texto(screen, nombre, (x, y), px, ancla='midleft', ancho=etiqueta - 6)
+    M.barra(screen, (x + etiqueta, y - alto // 2, ancho - etiqueta - 32, alto), valor, maximo)
+    M.texto(screen, valor, (x + ancho, y), px + 1, 'negrita', ancla='midright')
+
+
+def color_puesto(j, puesto: str) -> str:
+    """'natural', 'secundario', 'amarillo', 'naranja' o 'rojo': lo que rinde ahí."""
+    if puesto == PS.puesto_de(j):
+        return 'natural'
+    return PS.color(PS.rendimiento(j, puesto)) or 'secundario'
+
+
+_TINTAS = {'natural': (M.TINTA, M.PAPEL), 'secundario': (M.PAPEL, M.TINTA), 'amarillo': (PS.RGB['amarillo'], M.TINTA),
+           'naranja': (PS.RGB['naranja'], M.TINTA), 'rojo': (M.ROJO, M.PAPEL)}
+
+
+def canchita(screen, rect, j) -> None:
+    """Los quince puestos en una cancha, cada uno del color de lo que rinde el jugador ahí."""
+    r = pygame.Rect(rect)
+    colores = tuple((p, color_puesto(j, p)) for p in PS.PUESTOS)
+
+    def crear():
+        s = pygame.Surface(r.size)
+        s.fill(M.PAPEL)
+        w, h = r.size
+        M.poligono(s, [(w * .7, 0), (w, 0), (w, h), (w * .4, h)], M.TONO)
+        lado = pygame.Rect(8, 8, w - 16, h - 16)
+        for caja in (lado, (w // 2 - 76, 8, 152, h * .14), (w // 2 - 76, h - 8 - h * .14, 152, h * .14)):
+            pygame.draw.rect(s, M.GRIS, caja, 1)
+        pygame.draw.line(s, M.GRIS, (8, h // 2), (w - 9, h // 2))
+        pygame.draw.circle(s, M.GRIS, (w // 2, h // 2), h // 8, 1)
+        for p, c in colores:
+            fx, fy = SITIOS[p]
+            fondo, letra = _TINTAS[c]
+            grande = c in ('natural', 'secundario')
+            chip = pygame.Rect(0, 0, 56 if grande else 48, 28 if grande else 24)
+            chip.center = (round(w * fx), round(h * fy))
+            pygame.draw.rect(s, M.PAPEL, chip.inflate(4, 4))
+            pygame.draw.rect(s, fondo, chip)
+            pygame.draw.rect(s, M.TINTA, chip, 3 if grande else 1)
+            M.texto(s, p, chip.center, 18 if grande else 15, 'negrita', letra, 'center')
+        pygame.draw.rect(s, M.TINTA, s.get_rect(), M.BORDE_FINO)
+        return s
+    screen.blit(M.capa(('canchita', r.size, colores), crear), r.topleft)
+
+
+def _leyenda(screen, x: int, y: int, ancho: int) -> None:
+    paso = ancho // len(LEYENDA)
+    for i, (c, t) in enumerate(LEYENDA):
+        r = pygame.Rect(x + i * paso, y - 7, 14, 14)
+        pygame.draw.rect(screen, _TINTAS[c][0], r)
+        pygame.draw.rect(screen, M.TINTA, r, M.BORDE_FINO)
+        M.texto(screen, t, (r.right + 5, y), 15, ancla='midleft', ancho=paso - 22)
+
+
+# ════════════════════════════════════════════════════════════ la ficha
+
+def dibujar_ficha(screen, rect: pygame.Rect, j, estado_txt: str = "", extra: Optional[list] = None, club=None,
+                  libre: int = 0) -> int:
+    """Dibuja la ficha de `j` dentro de `rect` (tarjeta, o grande si el rect lo es). Retorna la y final.
+    `extra`: líneas [(texto, color)] al final (p. ej. amarillas). `club`: su equipo o el nombre; sin él se busca.
+    `libre`: píxeles de abajo que se quedan sin tocar (ahí van los botones de cada pantalla)."""
+    rect = pygame.Rect(rect)
+    try:
+        equipo = equipo_de(j, club)
+        if rect.width >= ANCHO_GRANDE:
+            return _grande(screen, rect, j, estado_txt, extra or [], equipo, club, libre)
+        return _tarjeta(screen, rect, j, estado_txt, extra or [], equipo, club, libre)
+    except Exception as e:
+        logger.error(f"Error al dibujar la ficha del jugador: {e}", exc_info=True)
+        return rect.y
+
+
+def _tarjeta(screen, rect, j, estado_txt, extra, equipo, club, libre) -> int:
+    from alpha_football import forma as FO
+    M.vineta(screen, rect)
+    x, ancho, tope = rect.x + 14, rect.width - 28, rect.bottom - 10 - libre
+    foto = pygame.Rect(x, rect.y + 14, 104, 110)
+    _retrato(screen, foto, j, equipo, club)
+    x1, derecha = foto.right + 14, rect.right - 14
+    dorsal = dorsal_de(j, equipo)
+    fin = derecha
+    if dorsal:
+        fin = M.texto(screen, dorsal, (derecha, rect.y + 32), 44, 'titulo', ancla='midright').x - 10
+    M.texto(screen, f"{j.nombre} {j.apellido}", (x1, rect.y + 31), 30, 'titulo', ancla='midleft', ancho=fin - x1, minimo=18)
+    puesto = PS.puesto_de(j)
+    chip_puesto(screen, (x1, rect.y + 51, 48, 24), puesto)
+    datos = f"{j.edad} años" + (f", {j.nacionalidad}" if getattr(j, 'nacionalidad', '') else "")
+    M.texto(screen, datos, (x1 + 58, rect.y + 63), 17, ancla='midleft', ancho=derecha - x1 - 58)
+    sec = PS.secundarios_de(j)
+    M.texto(screen, f"También: {', '.join(sec)}" if sec else PS.PUESTOS[puesto][0], (x1, rect.y + 90), 16,
+            color=M.GRIS, ancla='midleft', ancho=derecha - x1)
+    if estado_txt:
+        M.texto(screen, estado_txt, (x1, rect.y + 113), 16, 'negrita', ancla='midleft', ancho=derecha - x1)
+    y = foto.bottom + 8
+    lesion = _texto_lesion_ficha(j)
+    if lesion:
+        draw_text(screen, _ajustar(lesion, ancho), (x, y), size='sm', color='rojo')
+        y += 26
+    w = (ancho - 18) // 4
+    nivel = FO.nivel(j)
+    for i, (v, t) in enumerate(((j.overall, "Media"), (getattr(j, 'potencial', 0) or '?', "Potencial"),
+                                (dinero_corto(_valor(j)), "Valor"), (FO.TEXTO[nivel].capitalize(), "Forma"))):
+        _casilla(screen, pygame.Rect(x + i * (w + 6), y, w, 52), v, t, tinta=i == 0)
+    y += 70
+    nota = float(getattr(j, 'promedio_nota', 0.0) or 0.0)
+    barras = _barras(j) + [("Nota", round(nota, 1), 10)]
+    col = (ancho - 20) // 2
+    for i, b in enumerate(barras):
+        _barra(screen, x + i // 5 * (col + 20), y + i % 5 * 22, col, b, 84 if i > 4 else 66)
+    y += 5 * 22 - 4
+
+    contrato, clausula, color_c = textos_contrato(j)
+    temporada = (f"{j.partidos_jugados} partidos, {_goles(j)} goles, {getattr(j, 'asistencias', 0)} asistencias"
+                 + (f", {getattr(j, 'porterias_cero', 0)} vallas invictas" if j.posicion == 'POR' else ""))
+    rasgo = texto_rasgo(j)
+    caracter = " · ".join(t for t in (f"Rasgo: {rasgo}" if rasgo else "", texto_personalidad(j),
+                                      "Canterano" if getattr(j, 'canterano', '') else "") if t)
+    lineas = ([(f"{contrato}  ·  {clausula}", color_c)] if rect.width >= 540 else [(contrato, color_c), (clausula, 'blanco')])
+    if nivel == 'imparable':
+        lineas.append((f"Forma: {FO.texto_forma(j).lower()} partidos", 'dorado'))
+    lineas += [(temporada, 'blanco'), (caracter, 'azul')] + list(extra)
+    pygame.draw.line(screen, M.TINTA, (x, y), (rect.right - 15, y), 1)
+    y += 6
+    for t, color in lineas:
+        if y + 20 > tope:
+            break
+        M.texto(screen, t, (x, y), 16, 'negrita' if color in ('rojo', 'dorado') else 'texto',
+                M.ROJO if color == 'rojo' else M.GRIS if color == 'azul' else M.TINTA, ancho=ancho)
+        y += 20
     return y
+
+
+def _titulo(screen, t: str, x: int, y: int, ancho: int) -> int:
+    M.texto(screen, t, (x, y + 14), 28, 'titulo', ancla='midleft', ancho=ancho)
+    pygame.draw.line(screen, M.TINTA, (x, y + 31), (x + ancho - 1, y + 31), 2)
+    return y + 40
+
+
+def _grande(screen, rect, j, estado_txt, extra, equipo, club, libre) -> int:
+    from alpha_football import forma as FO
+    from alpha_football.negociacion import dinero_exacto
+    M.vineta(screen, rect)
+    cab = pygame.Rect(rect.x, rect.y, rect.width, 52)
+    pygame.draw.rect(screen, M.TINTA, cab)
+    lesion = _texto_lesion_ficha(j)
+    aviso = lesion or estado_txt
+    fin = cab.right - 18
+    if aviso:
+        w = min(440, M.fuente(18, 'negrita').size(aviso)[0] + 24)
+        r = pygame.Rect(fin - w, cab.y + 11, w, 30)
+        pygame.draw.rect(screen, M.ROJO if lesion else M.PAPEL, r)
+        M.texto(screen, aviso, r.center, 18, 'negrita', M.PAPEL if lesion else M.TINTA, 'center', w - 16)
+        fin = r.x - 16
+    d = M.texto(screen, f"{j.nombre} {j.apellido}", (cab.x + 18, cab.centery + 1), 36, 'titulo', M.PAPEL, 'midleft', 520, 22)
+    puesto = PS.puesto_de(j)
+    datos = ", ".join(t for t in (PS.PUESTOS[puesto][0], f"{j.edad} años", getattr(j, 'nacionalidad', ''),
+                                  getattr(equipo, 'nombre', None) or (club if isinstance(club, str) else '')) if t)
+    M.texto(screen, datos, (d.right + 16, cab.centery + 1), 18, color=M.GRIS_CLARO, ancla='midleft', ancho=fin - d.right - 16)
+    y0, fondo = cab.bottom + 14, rect.bottom - 14 - libre
+
+    # quién es: dibujo, dorsal y los cuatro números que importan
+    a = pygame.Rect(rect.x + 18, y0, 290, fondo - y0 - 164)
+    _retrato(screen, a, j, equipo, club)
+    dorsal = dorsal_de(j, equipo)
+    if dorsal:
+        r = pygame.Rect(a.x, a.y, 34 + 34 * len(dorsal), 72)
+        pygame.draw.rect(screen, M.TINTA, r)
+        M.texto(screen, dorsal, (r.centerx, r.centery + 2), 70, 'titulo', M.PAPEL, 'center')
+    nivel = FO.nivel(j)
+    quedan = FO.partidos_restantes(j)
+    casillas = ((j.overall, "Media"), (getattr(j, 'potencial', 0) or '?', "Potencial"),
+                (FO.TEXTO[nivel].capitalize(), f"Forma, le quedan {quedan}" if quedan else "Forma"),
+                (dinero_corto(_valor(j)), "Valor"))
+    for i, (v, t) in enumerate(casillas):
+        _casilla(screen, pygame.Rect(a.x + i % 2 * 148, a.bottom + 10 + i // 2 * 78, 142, 70), v, t, i == 0, 46 if i < 2 else 34)
+
+    # qué sabe hacer y cómo le va
+    x, ancho = a.right + 26, 440
+    y = _titulo(screen, "Atributos", x, y0, ancho)
+    for b in _barras(j):
+        _barra(screen, x, y + 8, ancho, b, 104, 18, 13)
+        y += 25
+    y = _titulo(screen, "Temporada", x, y + 6, ancho)
+    nota = float(getattr(j, 'promedio_nota', 0.0) or 0.0)
+    marcas = [(j.partidos_jugados, "Partidos"), (_goles(j), "Goles"), (getattr(j, 'asistencias', 0), "Asistencias"),
+              (f"{nota:.1f}" if j.partidos_jugados else "—", "Nota")]
+    if j.posicion == 'POR':
+        marcas.append((getattr(j, 'porterias_cero', 0), "Invictas"))
+    w = (ancho - 6 * (len(marcas) - 1)) // len(marcas)
+    for i, (v, t) in enumerate(marcas):
+        _casilla(screen, pygame.Rect(x + i * (w + 6), y, w, 56), v, t, px=30)
+    y += 66
+    rasgo = texto_rasgo(j)
+    filas = [("Rasgo", f"{rasgo}: {EFECTO_RASGO[j.rasgo]}" if j.rasgo in EFECTO_RASGO else rasgo or "Ninguno. Todavía."),
+             ("Carácter", texto_personalidad(j) + (", canterano" if getattr(j, 'canterano', '') else ""))]
+    filas += [tuple(str(t).split(': ', 1)) if ': ' in str(t) else ("", t) for t, _c in extra]
+    for nombre, t in filas:
+        if y + 20 > fondo:
+            break
+        M.texto(screen, nombre, (x, y), 17, 'negrita')
+        M.texto(screen, t, (x + (84 if nombre else 0), y), 17, ancho=ancho - 84)
+        y += 22
+
+    # dónde rinde y cuánto cuesta
+    x, ancho = x + ancho + 26, rect.right - 18 - (x + ancho + 26)
+    y = _titulo(screen, "Dónde rinde", x, y0, ancho)
+    r = pygame.Rect(x, y, ancho, fondo - y - 28 - 40 - 4 * 23)
+    canchita(screen, r, j)
+    _leyenda(screen, x, r.bottom + 15, ancho)
+    y = _titulo(screen, "Contrato", x, r.bottom + 28, ancho)
+    anios = int(getattr(j, 'contrato_anios', 0) or 0)
+    sueldo = int(getattr(j, 'salario', 0) or 0)
+    con = anios > 0 or sueldo > 0
+    for nombre, v, malo in (("Le quedan", f"{anios} año{'s' if anios != 1 else ''}" if con else "Sin contrato", con and anios <= 1),
+                            ("Sueldo al año", dinero_exacto(sueldo) if con else "—", False),
+                            ("Cláusula", dinero_exacto(getattr(j, 'clausula', 0)) if con else "—", False),
+                            ("Valor", dinero_exacto(_valor(j)), False)):
+        M.texto(screen, nombre, (x, y), 17)
+        M.texto(screen, v, (x + ancho, y), 17, 'negrita', M.ROJO if malo else M.TINTA, 'topright')
+        y += 23
+    return fondo
+
+
+# ════════════════════════════════════════════════════════════ la ficha grande como ventana
+
+def rects_acciones(n: int, rect: pygame.Rect = R_GRANDE) -> list:
+    """Los `n` botones del pie de la ficha grande."""
+    w = (rect.width - 36 - 10 * (n - 1)) // max(1, n)
+    return [pygame.Rect(rect.x + 18 + i * (w + 10), rect.bottom - 14 - ALTO_BOTON, w, ALTO_BOTON) for i in range(n)]
+
+
+def dibujar_ventana(screen, j, acciones: list, mouse_pos, estado_txt: str = "", extra: Optional[list] = None,
+                    club=None) -> None:
+    """La ficha grande encima de la pantalla. `acciones`: [(clave, texto, tecla)]; la primera es la principal."""
+    navegacion.modal()
+    M.velo(screen)
+    dibujar_ficha(screen, R_GRANDE, j, estado_txt, extra, club, ALTO_BOTON + 12)
+    for i, ((_c, t, _k), r) in enumerate(zip(acciones, rects_acciones(len(acciones)))):
+        M.boton(screen, r, t, r.collidepoint(mouse_pos), principal=i == 0 and len(acciones) > 1, px=18)
+
+
+def accion_ventana(acciones: list, teclas: list, click) -> Optional[str]:
+    """La clave de la acción pulsada con la ficha grande abierta ('cerrar' con Esc o un clic fuera)."""
+    for k in teclas:
+        if k in (pygame.K_ESCAPE, pygame.K_BACKSPACE):
+            return 'cerrar'
+        for clave, _t, tecla in acciones:
+            if tecla is not None and k == tecla:
+                return clave
+    if click:
+        for (clave, _t, _k), r in zip(acciones, rects_acciones(len(acciones))):
+            if r.collidepoint(click):
+                return clave
+        if not R_GRANDE.collidepoint(click):
+            return 'cerrar'
+    return None
 
 
 # --- v0.4.27.0: favoritos desde cualquier ficha de un jugador ajeno ----------------------------------------------

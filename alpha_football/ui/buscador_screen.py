@@ -6,7 +6,7 @@ media, potencial y precio. Sin buscar muestra los mejores; tras buscar se puede 
 """
 from __future__ import annotations
 
-from alpha_football.ui import navegacion
+from alpha_football.ui import ficha_jugador as FJ, manga as M, navegacion
 import logging
 from typing import Optional
 import pygame
@@ -263,49 +263,63 @@ def _ciclar(lista, valor, paso):
     return lista[(i + paso) % len(lista)]
 
 
-def _dibujar_ficha(screen, estado, item, mouse_pos) -> None:
-    draw_panel(screen, R_FICHA)
+def rect_ver_ficha() -> pygame.Rect:
+    """La tarjeta del jugador, sin sus botones: un clic abre la ficha grande."""
+    return pygame.Rect(R_FICHA.x, R_FICHA.y, R_FICHA.width, _rects()['favorito'].y - R_FICHA.y - 48)
+
+
+def _acciones_ficha(estado: dict, item) -> list:
+    """Botones de la ficha grande; las claves son las de los botones de la pantalla."""
+    j, club, _et = item
+    return [('fichar', "FICHAR", None), ('prestamo', "PRÉSTAMO" if club is not None else "ES LIBRE", None),
+            ('favorito', "QUITAR DE FAVORITOS (F)" if N.es_favorito(estado, j) else "A FAVORITOS (F)", pygame.K_f),
+            ('cerrar', "CERRAR (Esc)", None)]
+
+
+def atender_ficha(estado: dict, item, teclas: list, click):
+    """Con la ficha grande abierta: el clic que equivale al botón pulsado (None si no hay nada que hacer)."""
+    clave = FJ.accion_ventana(_acciones_ficha(estado, item), teclas, click) if item is not None else 'cerrar'
+    if clave != 'favorito' and clave is not None:
+        estado.pop('ficha_mercado', None)
+    return _rects()[clave].center if clave in ('fichar', 'prestamo', 'favorito') else None
+
+
+def dibujar_ficha_grande(screen, estado: dict, item, mouse_pos) -> None:
+    """La ficha completa del jugador elegido, encima de la lista."""
     if item is None:
+        estado.pop('ficha_mercado', None)
+        return
+    j, club, etiqueta = item
+    FJ.dibujar_ventana(screen, j, _acciones_ficha(estado, item), mouse_pos,
+                       f"Precio {_dinero(N.precio_fichaje(j))}, {etiqueta}", None, club or "Agente libre")
+
+
+def _dibujar_ficha(screen, estado, item, mouse_pos) -> None:
+    if item is None:
+        draw_panel(screen, R_FICHA)
         draw_text(screen, "Sin resultados.", (R_FICHA.x + 20, R_FICHA.y + 20), size='md', color='blanco')
         return
     j, club, etiqueta = item
-    mi = estado.get('mi_equipo')
-    x, y = R_FICHA.x + 20, R_FICHA.y + 14
-    draw_text(screen, f"{j.nombre} {j.apellido}"[:26], (x, y), size='lg', color='dorado')
-    y += 40
-    draw_text(screen, f"{getattr(club, 'nombre', 'Agente libre')[:26]}  ·  {etiqueta}", (x, y), size='sm', color='azul')
-    y += 26
-    draw_text(screen, f"{j.posicion}  ·  {j.edad} años  ·  {getattr(j, 'nacionalidad', '') or '—'}", (x, y), size='sm', color='blanco')
-    y += 30
-    draw_text(screen, f"MEDIA {j.overall}   POTENCIAL {getattr(j, 'potencial', 0) or '?'}", (x, y), size='md', color='verde')
-    y += 34
-    for nombre, val in (("Ataque", j.ataque), ("Defensa", j.defensa), ("Físico", j.fisico),
-                        ("Técnica", j.tecnica), ("Mental", j.mental)):
-        draw_text(screen, nombre, (x, y), size='sm', color='blanco')
-        barra = pygame.Rect(x + 100, y + 4, 220, 12)
-        pygame.draw.rect(screen, COLORS['pista'], barra)
-        lleno = barra.copy(); lleno.width = int(barra.width * max(0, min(99, int(val))) / 99)
-        pygame.draw.rect(screen, COLORS['verde'] if val >= 80 else COLORS['dorado'] if val >= 65 else COLORS['rojo'],
-                         lleno)
-        draw_text(screen, str(val), (barra.right + 12, y), size='sm', color='blanco')
-        y += 26
-    y += 8
+    mi, rects = estado.get('mi_equipo'), _rects()
+    FJ.dibujar_ficha(screen, R_FICHA, j, f"{getattr(club, 'nombre', 'Agente libre')}, {etiqueta}", None,
+                     club or "Agente libre", R_FICHA.bottom - rects['favorito'].y + 44)
+    navegacion.registrar(rect_ver_ficha(), "VER FICHA")
     precio = N.precio_fichaje(j)
-    draw_text(screen, f"Precio {_dinero(precio)}  ·  Tu presupuesto {_dinero(getattr(mi, 'balance', 0))}",
-              (x, y), size='sm', color='blanco')
-    y += 26
+    x, y, ancho = R_FICHA.x + 20, rects['favorito'].y - 32, R_FICHA.width - 40
+    M.texto(screen, f"Precio {_dinero(precio)}, tienes {_dinero(getattr(mi, 'balance', 0))}", (x, y), 18, 'negrita',
+            ancla='midleft', ancho=ancho)
     try:
         from alpha_football.market import puede_fichar
         ok, motivo = puede_fichar(mi, j, precio)
     except Exception:
         ok, motivo = True, "OK"
     if not ok:
-        draw_text(screen, motivo[:44], (x, y), size='sm', color='rojo')
-    r = _rects()['fichar']
+        M.texto(screen, motivo, (x, y + 20), 16, 'negrita', M.ROJO, 'midleft', ancho)
+    r = rects['fichar']
     draw_button(screen, r, "FICHAR", r.collidepoint(mouse_pos))   # el motivo ya se ve en rojo arriba
-    rp = _rects()['prestamo']
+    rp = rects['prestamo']
     draw_button(screen, rp, "PRÉSTAMO" if club is not None else "—", rp.collidepoint(mouse_pos))
-    dibujar_boton_favorito(screen, _rects()['favorito'], N.es_favorito(estado, j), mouse_pos)
+    dibujar_boton_favorito(screen, rects['favorito'], N.es_favorito(estado, j), mouse_pos)
 
 
 def dibujar_estrella(screen, centro, radio: int, color, llena: bool = True) -> None:
@@ -344,6 +358,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         recalcular = False
         overlay = bool(estado.get('filtros_abierto'))
         teclas_overlay = []
+        ficha_grande = bool(estado.get('ficha_mercado')) and not overlay
+        teclas_ficha = []
 
         for ev in pygame.event.get():
             if ev.type == pygame.QUIT:
@@ -353,6 +369,12 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                     click_pos = ev.pos
                 elif ev.type == pygame.KEYDOWN:
                     teclas_overlay.append(ev)
+                continue
+            if ficha_grande:                             # la ficha grande también
+                if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
+                    click_pos = ev.pos
+                elif ev.type == pygame.KEYDOWN:
+                    teclas_ficha.append(ev.key)
                 continue
             if ev.type == pygame.MOUSEBUTTONDOWN:
                 if ev.button == 1:
@@ -378,11 +400,15 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                     return 'league_screen'
                 if ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
                     b['buscado'], recalcular = True, True
+                elif ev.key == pygame.K_v and res:
+                    estado['ficha_mercado'] = True
                 elif ev.key == pygame.K_UP:
                     b['sel'] = max(0, b['sel'] - 1)
                 elif ev.key == pygame.K_DOWN:
                     b['sel'] = min(max(0, len(res) - 1), b['sel'] + 1)
 
+        if ficha_grande:
+            click_pos = atender_ficha(estado, res[b['sel']] if res else None, teclas_ficha, click_pos)
         if overlay:
             try:
                 recalcular = _manejar_overlay(estado, b, teclas_overlay, click_pos)
@@ -414,6 +440,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             elif R_SOLO_LIBRES.collidepoint(click_pos):
                 f['solo_libres'] = not f.get('solo_libres', False)
                 b['buscado'], b['sel'], b['scroll'], recalcular = True, 0, 0, True
+            elif rect_ver_ficha().collidepoint(click_pos) and res:
+                estado['ficha_mercado'] = True
             elif rects['favorito'].collidepoint(click_pos) and res:
                 j_fav = res[b['sel']][0]
                 queda = N.alternar_favorito(estado, j_fav)
@@ -519,6 +547,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             draw_text(screen, "Ningún jugador cumple los filtros.", (R_LISTA.x + 20, FILA_Y0), size='md', color='blanco')
 
         _dibujar_ficha(screen, estado, res[b['sel']] if res else None, mouse_pos)
+        if estado.get('ficha_mercado') and not estado.get('filtros_abierto'):
+            dibujar_ficha_grande(screen, estado, res[b['sel']] if res else None, mouse_pos)
         if estado.get('filtros_abierto'):
             _dibujar_overlay(screen, estado, b, mouse_pos)
 

@@ -40,11 +40,11 @@ ATAJOS = {
     'edit_screen': "Tab Sección · ↑ ↓ Lista · → Plantilla · ← Club · Ctrl+S Guardar · Clic Editar · Enter Confirmar texto · H Ayuda · ESC Menú",
     'promo_releg_screen': "Enter Continuar · H Ayuda · ESC Continuar",
     'otras_ligas_screen': "↑ ↓ País · ← → División · C Copas · H Ayuda · ESC Volver",   # v3.8.0
-    'plantilla_screen': "↑ ↓ Jugador · Clic columna Ordenar · S Orden · T Transferible · R Renovar · P Préstamo · L Liberar · H Ayuda · ESC Volver",
+    'plantilla_screen': "↑ ↓ Jugador · Enter Ficha · Tab Pestaña · F Línea · S Orden · C Curso · T Transferible · R Renovar · P Préstamo · L Liberar · H Ayuda · ESC Volver",
     'cantera_screen': "↑ ↓ Canterano · S Subir · L Liberar · Enter Confirmar · H Ayuda · ESC Volver",
     'calendario_screen': "← → Mes · Clic en un día Simular hasta ahí · O Opciones · H Ayuda · ESC Volver",   # v0.4.14.1
-    'buscador_screen': "↑ ↓ Jugador · Tab Campo · Enter Buscar · Filtros · Solo libres · H Ayuda · ESC Volver",
-    'favoritos_screen': "↑ ↓ Jugador · Enter Negociar · Supr Quitar · Clic en la caja Buscar · H Ayuda · ESC Volver",
+    'buscador_screen': "↑ ↓ Jugador · V Ficha · Tab Campo · Enter Buscar · Filtros · Solo libres · H Ayuda · ESC Volver",
+    'favoritos_screen': "↑ ↓ Jugador · V Ficha · Enter Negociar · Supr Quitar · Clic en la caja Buscar · H Ayuda · ESC Volver",
     'historial_pases_screen': "← → Pestaña · ↑ ↓ RePág AvPág Desplazar · H Ayuda · ESC Volver",
     'ojeador_screen': "← → Fichaje · Enter Fichar · F Favorito · M Notificaciones · H Ayuda · ESC Volver",
     'objetivos_screen': "I Reglas · H Ayuda · ESC Volver",
@@ -61,6 +61,20 @@ ATAJOS = {
     'ofertas_dt_screen': "← → ↑ ↓ Botón · Enter Pulsar · H Ayuda · ESC Volver",
 }
 
+# La plantilla cambia de atajos con su pestaña (y con la ficha o la ventana del curso abiertas)
+PLANTILLA = {
+    'ficha': "R Renovar · T Vender · P Préstamo · C Curso · L Liberar · H Ayuda · ESC Cerrar",
+    'curso': "↑ ↓ Alumno · Flechas Mover · Enter Elegir · H Ayuda · ESC Cancelar",
+    'entrenamiento': "1 2 3 Semana · Flechas Mover · Enter Cambiar · C Curso · Tab Pestaña · H Ayuda · ESC Volver",
+    'contratos': "↑ ↓ Jugador · Enter Ficha · R Renovar · T Transferible · P Préstamo · L Liberar · Tab Pestaña · H Ayuda · ESC Volver",
+    'prestamos': "↑ ↓ Desplazar · Enter Elegir · Tab Pestaña · H Ayuda · ESC Volver",
+}
+
+
+def _parte_plantilla(estado: dict) -> str:
+    return ('ficha' if estado.get('plantilla_ficha') else 'curso' if estado.get('entreno_curso')
+            else estado.get('plantilla_tab') or 'jugadores')
+
 
 def texto(nombre_pantalla: str, estado: dict) -> str:
     """v3.6.0: texto de la barra para la pantalla (por defecto "H Ayuda · ESC Volver")."""
@@ -72,6 +86,10 @@ def texto(nombre_pantalla: str, estado: dict) -> str:
             return ATAJOS['league_screen'].replace("ESC Salir", "ESC Inicio")
         if nombre_pantalla == 'prepartido_screen' and estado.get('prepartido_resultado'):   # v4.1.0
             return "↑ ↓ Desplazar · ← → Pestaña · Enter Continuar · H Ayuda"
+        if nombre_pantalla == 'plantilla_screen':
+            return PLANTILLA.get(_parte_plantilla(estado), ATAJOS['plantilla_screen'])
+        if nombre_pantalla in ('buscador_screen', 'favoritos_screen') and estado.get('ficha_mercado'):
+            return "F Favorito · Flechas Mover · Enter Elegir · H Ayuda · ESC Cerrar"
         if nombre_pantalla == 'buscador_screen' and estado.get('filtros_abierto'):
             return "Clic Campo · 0-9 Escribir · Tab Siguiente · Enter Aplicar · H Ayuda · ESC Cerrar"
         return ATAJOS.get(nombre_pantalla, POR_DEFECTO)
@@ -96,7 +114,10 @@ def texto_mando(nombre_pantalla: str, estado: dict) -> str:
             nombre_x = "Teclear monto"
         elif nombre_pantalla == 'ofertas_screen' and estado.get('contra_abierta'):
             nombre_x = "Teclear monto"
-        partes.append(f"{x} {nombre_x}")
+        elif nombre_pantalla == 'plantilla_screen':       # X es la tecla T: en estas partes no hace nada
+            nombre_x = {'entrenamiento': '', 'prestamos': '', 'curso': ''}.get(_parte_plantilla(estado), nombre_x)
+        if nombre_x:
+            partes.append(f"{x} {nombre_x}")
     partes.append(f"{hombros} Pestaña")
     if nombre_pantalla == 'league_screen':
         lt, rt = ('L2', 'R2') if estado.get('dispositivo') == 'ps' else ('LT', 'RT')

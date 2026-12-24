@@ -118,12 +118,12 @@ def test_plantilla_lista_y_concluir():
     idx = mi.jugadores.index(j); e['plantilla_sel'] = idx
     pygame.event.post(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=PS._rects()['prestamos'].center))
     PS.render(screen, e)
-    assert e.get('prestamos_abierto')
-    pygame.event.post(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=PS.rects_overlay_prestamos(1)[0][1].center))
+    assert e['plantilla_tab'] == 'prestamos'
+    pygame.event.post(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=PS.rects_prestamos(1)[0][1].center))
     PS.render(screen, e)
     assert j.prestamo is None and j in club.jugadores           # mercado abierto: vuelve ya
     otro = sorted(mi.jugadores, key=lambda x: x.overall)[0]
-    e['plantilla_sel'] = mi.jugadores.index(otro); e['prestamos_abierto'] = False
+    e['plantilla_sel'] = mi.jugadores.index(otro); e['plantilla_tab'] = 'jugadores'
     pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_p, mod=0, unicode='p'))
     PS.render(screen, e)
     assert P.en_lista(e, otro)

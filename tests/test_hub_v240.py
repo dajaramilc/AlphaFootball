@@ -166,7 +166,8 @@ def test_retornos_de_copa():
 
 
 def test_pestanas_y_tarjetas_llevan_a_cada_pantalla():
-    esperado = {'direccion': ['team_screen', 'plantilla_screen', 'cantera_screen', 'calendario_screen'],     # v4.8.0: CANTERA; v0.4.11.0: CALENDARIO
+    esperado = {'direccion': ['team_screen', 'plantilla_screen', 'cantera_screen', 'calendario_screen',
+                              'plantilla_screen'],     # v4.8.0: CANTERA; v0.4.11.0: CALENDARIO
                 'negociaciones': ['buscador_screen', 'favoritos_screen', 'ofertas_screen', 'historial_pases_screen',
                                   'ojeador_screen'],
                 'oficina': ['notificaciones_screen', 'noticias_screen', 'stats_screen', 'copa_screen', 'career_screen', 'otras_ligas_screen', 'objetivos_screen',

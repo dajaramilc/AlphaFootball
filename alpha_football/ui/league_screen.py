@@ -214,6 +214,7 @@ TARJETAS = {
         ("PLANTILLA", "Todos tus jugadores, ficha y transferibles", 'plantilla_screen'),
         ("CANTERA", "Juveniles del club: súbelos o libéralos", 'cantera_screen'),   # v4.8.0
         ("CALENDARIO", "Tus partidos de liga y copa, día por día", 'calendario_screen'),   # v0.4.11.0
+        ("ENTRENAMIENTO", "La semana, los enfoques y los cursos", 'entrenamiento'),
     ],
     'negociaciones': [
         ("NEGOCIAR", "Buscador de jugadores de todas las ligas", 'buscador_screen'),
@@ -488,8 +489,10 @@ def _abrir(estado, destino: str) -> str:
         estado['save_slots_return'] = 'league_screen'
     elif destino == 'contrato_dt_screen':   # v3.2.0: sin modo → 'ver' o 'renovacion'
         estado.pop('contrato_modo', None)
-    elif destino == 'contratos':        # v2.9.0: la plantilla ordenada por contrato
-        estado['plantilla_orden'] = 'contrato'
+    elif destino in ('plantilla_screen', 'contratos', 'entrenamiento'):      # pestañas de la plantilla
+        estado['plantilla_tab'] = 'jugadores' if destino == 'plantilla_screen' else destino
+        if destino == 'contratos':
+            estado['plantilla_sel'] = None                  # arranca en el que antes se queda sin contrato
         return 'plantilla_screen'
     elif destino in ('negociaciones', 'market_screen'):
         # el mercado es la pestaña NEGOCIACIONES del hub ('market_screen' = correos viejos)
