@@ -266,7 +266,7 @@ def test_editor_arranca_en_clubes_y_cambia_de_seccion():
 
 def test_dt_efectivo_de_un_club_real():
     club = {'nombre': 'Manchester Billete', 'estrellas': 5.0, 'estilo_dt': 'haramball'}
-    assert ED.dt_efectivo(club) == ('Pep Guardiolo', 'cruyffismo', 70)
+    assert ED.dt_efectivo(club) == ('Enzo Maresco', 'cruyffismo', 70)
     club.update(dt_nombre='Otro', dt_estilo='kloppismo', dt_calif=91)
     assert ED.dt_efectivo(club) == ('Otro', 'kloppismo', 91)
     print("  test_dt_efectivo_de_un_club_real: OK")

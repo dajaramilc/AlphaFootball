@@ -22,7 +22,7 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def _nombres_base():
     d = json.load(open(os.path.join(RAIZ, 'alpha_football_edited_db.json'), encoding='utf-8'))
     base = {f"{j['nombre']} {j['apellido']}" for v in d.values() if isinstance(v, list)
-            for e in v for j in e['jugadores']} | {f"{a} {b}" for a, b in NOMBRES_LIBRES}
+            for e in v for j in e.get('jugadores', [e])} | {f"{a} {b}" for a, b in NOMBRES_LIBRES}
     from alpha_football.data.internacional import get_pool_champions, get_pool_libertadores
     for eq in get_pool_champions() + get_pool_libertadores():    # banco internacional completo
         base |= {j.nombre_completo for j in eq.jugadores}
@@ -88,7 +88,7 @@ def test_dts_con_nacionalidad():
     d = EN.dts(e)
     assert all(dt.get('nacionalidad') for dt in d['por_club'].values())
     assert all(dt.get('nacionalidad') for dt in d['libres'])
-    pep = next(dt for dt in d['por_club'].values() if dt['nombre'] == "Pep Guardiolo")
+    pep = next(dt for dt in d['por_club'].values() if dt['nombre'] == "Mikel Artetazo")
     assert pep['nacionalidad'] == "España"
     for dt in d['por_club'].values():                 # save viejo: sin el campo
         dt.pop('nacionalidad')
