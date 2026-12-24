@@ -40,7 +40,7 @@ FORMACIONES: dict[str, dict] = {
             (0.50, 0.88),
             (0.18, 0.68), (0.39, 0.68), (0.61, 0.68), (0.82, 0.68),
             (0.16, 0.46), (0.39, 0.46), (0.61, 0.46), (0.84, 0.46),
-            (0.35, 0.24), (0.65, 0.24),
+            (0.35, 0.29), (0.65, 0.24),
         ],
     },
     "4-3-2-1": {
@@ -71,7 +71,7 @@ FORMACIONES: dict[str, dict] = {
             (0.50, 0.88),
             (0.27, 0.70), (0.50, 0.70), (0.73, 0.70),
             (0.12, 0.47), (0.32, 0.47), (0.50, 0.47), (0.68, 0.47), (0.88, 0.47),
-            (0.35, 0.24), (0.65, 0.24),
+            (0.35, 0.29), (0.65, 0.24),
         ],
     },
     "3-4-1-2": {
@@ -169,7 +169,7 @@ FORMACIONES: dict[str, dict] = {
             (0.50, 0.88),
             (0.12, 0.70), (0.31, 0.70), (0.50, 0.70), (0.69, 0.70), (0.88, 0.70),
             (0.25, 0.47), (0.50, 0.47), (0.75, 0.47),
-            (0.35, 0.24), (0.65, 0.24),
+            (0.35, 0.29), (0.65, 0.24),
         ],
     },
     "4-2-1-3": {
@@ -213,10 +213,10 @@ FORMACION_DEFECTO = "4-3-3"
 # Los 11 puestos exactos de cada formación, en el mismo orden que sus coordenadas.
 _DETALLE = {
     "4-3-3": "POR LI DFC DFC LD MC MCD MC EI DC ED",
-    "4-4-2": "POR LI DFC DFC LD MI MCD MC MD DC DC",
+    "4-4-2": "POR LI DFC DFC LD MI MCD MC MD SD DC",
     "4-3-2-1": "POR LI DFC DFC LD MC MCD MC MCO MCO DC",
     "5-4-1": "POR CAI DFC DFC DFC CAD MI MCD MC MD DC",
-    "3-5-2": "POR DFC DFC DFC MI MC MCD MC MD DC DC",
+    "3-5-2": "POR DFC DFC DFC MI MC MCD MC MD SD DC",
     "3-4-1-2": "POR DFC DFC DFC MI MCD MC MD MCO DC DC",
     "4-2-4": "POR LI DFC DFC LD MCD MC EI DC DC ED",
     "4-2-2-2": "POR LI DFC DFC LD MCD MC MI MD DC DC",
@@ -225,16 +225,21 @@ _DETALLE = {
     "4-1-4-1": "POR LI DFC DFC LD MCD MI MC MC MD DC",
     "4-1-2-1-2": "POR LI DFC DFC LD MCD MC MC MCO DC DC",
     "4-4-1-1": "POR LI DFC DFC LD MI MCD MC MD MCO DC",
-    "5-3-2": "POR CAI DFC DFC DFC CAD MC MCD MC DC DC",
+    "5-3-2": "POR CAI DFC DFC DFC CAD MC MCD MC SD DC",
     "4-2-1-3": "POR LI DFC DFC LD MCD MC MCO EI DC ED",
     "3-2-4-1": "POR DFC DFC DFC MCD MC MI MCO MCO MD DC",
     "3-4-2-1": "POR DFC DFC DFC MI MCD MC MD MCO MCO DC",
 }
 
 
+# Precalculado: se consulta varias veces por partido
+_DETALLE_T = {f: tuple(v.split()) for f, v in _DETALLE.items()}
+_LINEAS_T = {f: tuple(p for p, n in d["cuotas"].items() for _ in range(n))[:11] for f, d in FORMACIONES.items()}
+
+
 def puestos_detalle(formacion: str) -> list[str]:
     """Puesto exacto (LD, MCO…) de cada slot (fallback a 4-3-3)."""
-    return (_DETALLE.get(formacion) or _DETALLE[FORMACION_DEFECTO]).split()
+    return list(_DETALLE_T.get(formacion) or _DETALLE_T[FORMACION_DEFECTO])
 
 
 def _repartir(slots: list, cands: list, jugadores: list, puntaje) -> dict:
@@ -245,7 +250,8 @@ def _repartir(slots: list, cands: list, jugadores: list, puntaje) -> dict:
     if not slots or not cands:
         return {}
     n = min(len(slots), len(cands))
-    valor = {(i, k): puntaje(jugadores[i]) * _P.rendimiento(jugadores[i], p) for i in cands for k, p in slots}
+    pts = {i: puntaje(jugadores[i]) for i in cands}
+    valor = {(i, k): pts[i] * _P.rendimiento(jugadores[i], p) for i in cands for k, p in slots}
     # Solo pueden entrar los n mejores de algún slot
     utiles = set()
     for k, _ in slots:
@@ -263,6 +269,20 @@ def _repartir(slots: list, cands: list, jugadores: list, puntaje) -> dict:
                 if m2 not in mejor or nuevo[1] > mejor[m2][1] + 1e-9:
                     mejor[m2] = nuevo
     return dict(max((v for v in mejor.values() if v[0] == n), key=lambda v: v[1])[2])
+
+
+def cubrir(vacios: list, libres: list, jugadores: list, puntaje) -> dict:
+    """
+    {slot: índice} para huecos [(k, puesto)]: cada uno para quien más rinda ahí. Portero en el campo
+    o jugador de campo en el arco solo si no hay otra.
+    """
+    res: dict = {}
+    es_por = lambda i: getattr(jugadores[i], 'posicion', '') == 'POR'   # noqa: E731
+    for en_arco, propios in ((False, True), (True, True), (False, False), (True, False)):
+        slots = [(k, p) for k, p in vacios if (p == 'POR') == en_arco and k not in res]
+        cands = [i for i in libres if i not in res.values() and es_por(i) == (en_arco if propios else not en_arco)]
+        res.update(_repartir(slots, cands, jugadores, puntaje))
+    return res
 
 
 def lista_formaciones() -> list[str]:
@@ -323,24 +343,13 @@ def mejor_once(jugadores: list, formacion: str, puntaje=None) -> list[int]:
         for k, idx in _repartir(slots, [i for _, i in por_pos[pos]], jugadores, _p).items():
             orden[k] = idx
 
-    # Rellenar a 11 con los mejores restantes disponibles (si no hay suficientes de una línea).
-    # IMPORTANTE: Los porteros (POR) NO se usan de relleno en posiciones de campo;
-    # solo se colocan en la posición de POR del esquema táctico.
-    sel = {i for i in orden if i is not None}
-    necesita_por = not any(getattr(jugadores[i], 'posicion', '') == 'POR' for i in sel)
-    restantes = [idx for _, idx in sorted(
-        [(_p(j), idx) for idx, j in enumerate(jugadores)
-         if getattr(j, "lesion_dias", 0) == 0 and not _sancionado(j)
-         and idx not in sel
-         # Excluir porteros del relleno de campo (solo van al slot POR si falta portero)
-         and (getattr(j, 'posicion', 'MED') != 'POR' or necesita_por)],
-        reverse=True,
-    )]
-    for k, p in enumerate(detalle):
-        if orden[k] is None and restantes:
-            idx = max(restantes, key=lambda i: _p(jugadores[i]) * _P.rendimiento(jugadores[i], p))
-            orden[k] = idx
-            restantes.remove(idx)
+    # Huecos (línea corta): cada uno para quien más rinda ahí, sin correr los demás
+    vacios = [(k, p) for k, p in enumerate(detalle) if orden[k] is None]
+    if vacios:
+        sel = {i for i in orden if i is not None}
+        restantes = [i for _, i in sorted((x for v in por_pos.values() for x in v if x[1] not in sel), reverse=True)]
+        for k, i in cubrir(vacios, restantes, jugadores, _p).items():
+            orden[k] = i
     return [i for i in orden if i is not None]
 
 
@@ -389,12 +398,11 @@ def retirar_no_disponibles(alin, jugadores: list, n: int = 10) -> list:
         libres = [k for k in range(len(jugadores)) if disponible(k) and k not in titulares]
         if not libres:
             continue
-        pos = getattr(jugadores[i], 'posicion', '') if 0 <= i < len(jugadores) else ''
-        mismos = [k for k in libres if getattr(jugadores[k], 'posicion', '') == pos] or \
-                 [k for k in libres if getattr(jugadores[k], 'posicion', '') != 'POR'] or libres
         puesto = (puestos_detalle(getattr(alin, 'formacion', '')) + [''] * slot)[slot]
+        arco = puesto == 'POR'
+        mismos = [k for k in libres if (getattr(jugadores[k], 'posicion', '') == 'POR') == arco] or libres
         titulares[slot] = max(mismos, key=lambda k: (
-            k in convocados, getattr(jugadores[k], 'overall', 0) * _P.rendimiento(jugadores[k], puesto)))
+            getattr(jugadores[k], 'overall', 0) * _P.rendimiento(jugadores[k], puesto), k in convocados))
     alin.titulares = titulares
     validos = [i for i in convocados if disponible(i) and i not in titulares]
     resto = sorted((k for k in range(len(jugadores)) if disponible(k) and k not in titulares and k not in validos),
@@ -405,10 +413,7 @@ def retirar_no_disponibles(alin, jugadores: list, n: int = 10) -> list:
 
 def puestos(formacion: str) -> list[str]:
     """Tipo de puesto (POR/DEF/MED/DEL) de cada uno de los 11 slots, en el orden de `posiciones`."""
-    res: list[str] = []
-    for pos, n in cuotas(formacion).items():
-        res += [pos] * n
-    return res[:11]
+    return list(_LINEAS_T.get(formacion) or _LINEAS_T[FORMACION_DEFECTO])
 
 
 def acomodar_en_puestos(titulares: list[int], jugadores: list, formacion: str) -> list[int]:

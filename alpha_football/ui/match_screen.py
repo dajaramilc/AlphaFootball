@@ -11,6 +11,7 @@ from alpha_football.ui import navegacion
 import sys
 import os
 import random
+import textwrap
 import logging
 from typing import Any, Optional
 import pygame
@@ -749,9 +750,15 @@ def _cambiar_mentalidad_en_vivo(estado: dict, user_eq: Any, local: Any, visitant
 
 # v4.1.0: pausas del reloj en vivo (ms a velocidad x1; se dividen por la velocidad).
 # duración de cada aviso; NO depende de la velocidad del reloj (en x5 duraban 0.2 s y parecían saltarse solos)
-PAUSA_MS = {'gol': 4000, 'roja': 3500, 'lesion': 3500, 'amarilla': 2500}
+PAUSA_MS = {'gol': 4000, 'roja': 3500, 'lesion': 3500, 'amarilla': 2500, 'incidente': 3000}
 R_AVISO = pygame.Rect(SCREEN_W // 2 - 330, 250, 660, 130)
 R_SELECTOR = pygame.Rect(SCREEN_W // 2 - 300, 120, 600, 470)
+
+
+def _lineas_incidente(minuto: int, ev: dict) -> list:
+    """[(línea, clase)] de un incidente, partidas para que quepan en el panel."""
+    return ([(l, 'incidente') for l in textwrap.wrap(f"Min {minuto}: (!) {ev['detalle']}", 100)]
+            + [(l, 'consecuencia') for l in textwrap.wrap(f"Min {minuto} » {ev['consecuencia']}", 100)])
 
 
 def _lado_user(local: Any, user_eq: Any) -> Optional[str]:
@@ -1229,31 +1236,15 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                                              auto_l=_lu != 'l', auto_v=_lu != 'v')
             from alpha_football import prensa as _prensa     # v0.4.23.0: tono agresivo de la prensa (nunca lanza)
             estado['sim_ctx'].factor_tarjetas = _prensa.factor_tarjetas(estado)
+            estado['sim_fin'] = 90 + random.randint(3, 10)   # v4.4.0: minutos de adición
+            estado['sim_ctx'].fin = estado['sim_fin']
             _gl1, _gv1, ev1 = simular_rango(local, visitante, 1, 45, mult=estado["sim_suerte"],
                                             minutos_previos=_minutos_previos(estado, user_eq, getattr(user_eq, 'alineacion_activa', None)),
                                             ctx=estado['sim_ctx'].copia(),
                 **_ments(local, visitante, user_eq))
-            # Sabor: evento caótico ocasional en la 1ª mitad
-            try:
-                if random.random() < 0.3:
-                    ev1.append({
-                        "minuto": random.randint(8, 44),
-                        "tipo": "caotico",
-                        "equipo_id": local.id if random.random() < 0.5 else visitante.id,
-                        "detalle": random.choice([
-                            "¡El DT le grita al árbitro con un megáfono!",
-                            "¡Una invasión de palomas interrumpe el juego!",
-                            "¡La afición hace la ola y motiva al equipo!",
-                        ]),
-                    })
-                    ev1.sort(key=lambda e: e['minuto'])
-            except Exception:
-                pass
             estado['sim_resultado'] = True            # marca de inicialización
             estado['sim_eventos'] = ev1               # eventos a revelar (crece con la 2ª mitad)
             estado['sim_minuto'] = 0
-            estado['sim_fin'] = 90 + random.randint(3, 10)   # v4.4.0: minutos de adición
-            estado['sim_ctx'].fin = estado['sim_fin']
             estado['sim_goles_l'] = 0
             estado['sim_goles_v'] = 0
             estado['sim_comentarios'] = []
@@ -1345,6 +1336,9 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                                 _aplicar(estado['sim_ctx'], e)
                             except Exception as e_ap:
                                 logger.error(f"No se pudo aplicar el evento revelado: {e_ap}")
+                        # los descuentos de los incidentes alargan el partido visto
+                        if tipo == 'incidente':
+                            estado['sim_fin'] = int(estado['sim_ctx'].fin)
                         lado_ev = e.get('lado') or ('l' if e.get('equipo_id') == local.id else 'v')
                         eq_ev = local if lado_ev == 'l' else visitante
                         j_ev = e.get('jugador')
@@ -1405,6 +1399,13 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                                     logger.error(f"Error al preparar el cambio por lesión: {e_les}")
                         elif tipo == 'cambio':
                             detalle = f"CAMBIO: {detalle}"
+                        elif tipo == 'incidente':
+                            # texto y, debajo en otro color, lo que cambió; el reloj espera para leerlo
+                            for linea, clase in _lineas_incidente(minuto, e):
+                                estado['sim_comentarios'].append(linea)
+                                estado.setdefault('sim_filas', {})[linea] = clase
+                            _pausar(estado, 'incidente', "", '')
+                            continue
                         elif tipo == 'caotico':
                             detalle = f"(!) {detalle}"   # v4.1.0: sin emoji (la fuente no lo tiene)
                         elif tipo == 'mentalidad':
@@ -1539,6 +1540,9 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 if tipo_fila == 'gol':
                     bar_color = (0, 255, 136)   # Verde neón para goles
                     bg_row_color = (15, 45, 30) # Fondo verde translúcido
+                elif tipo_fila in ('incidente', 'consecuencia'):
+                    bar_color = (255, 215, 0)
+                    bg_row_color = (40, 34, 12)
                 elif tipo_fila == 'caotico':
                     bar_color = (255, 68, 68)   # Rojo brillante para caos
                     bg_row_color = (45, 15, 20) # Fondo rojo translúcido
@@ -1559,7 +1563,8 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 pygame.draw.line(screen, bar_color, (60, cy - 2), (60, cy + 24), width=3)
                 
                 # Mostrar el texto indentado
-                draw_text(screen, c_text, (75, cy + 2), size='sm', color='blanco', shadow=True)
+                draw_text(screen, c_text, (75, cy + 2), size='sm',
+                          color='dorado' if tipo_fila == 'consecuencia' else 'blanco', shadow=True)
                 cy += 30
         except Exception as e_comm_render:
             logger.error(f"Error al renderizar los comentarios del partido: {e_comm_render}")
@@ -1802,7 +1807,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         if estado.get('sim_cambio_forzado') is not None and user_eq is not None:
             _selector_cambio(screen, estado, user_eq, local, visitante, teclas, mouse_pos, click_pos)
         elif (pygame.time.get_ticks() < estado.get('sim_pausa_hasta', 0) and estado['sim_flash_goles'] == 0
-              and estado.get('sim_aviso')):
+              and estado.get('sim_aviso') and estado['sim_aviso'].get('tipo') != 'incidente'):
             _dibujar_aviso(screen, estado)
 
         return None

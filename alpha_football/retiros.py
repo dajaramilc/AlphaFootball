@@ -16,6 +16,7 @@ from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
 
+from alpha_football.posiciones import puesto_de
 from alpha_football.paises import PAISES as _PAISES   # noqa: E402
 PAIS_POR_LIGA = {p['liga_id']: p['nombre'] for p in _PAISES}   # v3.7.0: 8 países
 
@@ -114,9 +115,11 @@ def generar_regen(retirado: Any, rng: random.Random, id_nuevo: int, nombres_usad
     potencial = max(int(getattr(retirado, 'potencial', 0) or 0), int(retirado.overall))
     ovr = max(45, potencial - rng.randint(14, 20))
     ataque, defensa, fisico, tecnica, mental = _atributos_para(retirado.posicion, ovr, rng)
-    return Jugador(nombre=nombre, apellido=apellido, posicion=retirado.posicion,
-                   ataque=ataque, defensa=defensa, fisico=fisico, tecnica=tecnica, mental=mental,
-                   id=id_nuevo, edad=rng.randint(16, 18), potencial=min(99, potencial), nacionalidad=pais)
+    j = Jugador(nombre=nombre, apellido=apellido, posicion=retirado.posicion,
+                ataque=ataque, defensa=defensa, fisico=fisico, tecnica=tecnica, mental=mental,
+                id=id_nuevo, edad=rng.randint(16, 18), potencial=min(99, potencial), nacionalidad=pais)
+    puesto_de(j)
+    return j
 
 
 def _reacomodar_once_usuario(equipo: Any, indices_retirados: list) -> None:

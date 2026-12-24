@@ -123,8 +123,9 @@ def test_rendimiento_y_colores():
     j = _jug(1, "DEF", puesto="LD")
     j.puestos_sec = []
     r = lambda p: P.rendimiento(j, p)   # noqa: E731
-    assert r("LD") == 1.0 and r("CAD") == 0.95 and r("DFC") == 0.88 and r("MC") == 0.75
+    assert r("LD") == 1.0 and r("CAD") == 0.95 and r("DFC") == 0.95 and r("MC") == 0.75
     assert r("DC") == 0.65 and r("POR") == 0.40
+    assert r("LI") == 0.85 < r("ED") and r("MI") == 0.75
     assert [P.color(x) for x in (1.0, 0.97, 0.95, 0.88, 0.75)] == [None, None, "amarillo", "naranja", "rojo"]
     assert all(P._TABLA[(a, b)] == P._TABLA[(b, a)] for a in P.PUESTOS for b in P.PUESTOS)
     assert P.aprender(j, "MC") and not P.aprender(j, "MC") and not P.aprender(j, "LD")
@@ -167,7 +168,104 @@ def test_cambio_hereda_puesto():
     assert ctx.puestos[PC.clave(entra)] == F.puestos_detalle("4-3-3")[4]
 
 
-def _goles(parejas, n=300):
+def _partido(f="4-3-3"):
+    from alpha_football import partido_ctx as PC
+    a, b = _equipo("a", _plantel(0, azar=True), f), _equipo("b", _plantel(100, azar=True), f)
+    return PC, a, b, PC.nuevo_estado(a, b, E._once_titular(a), E._once_titular(b))
+
+
+def test_cambio_por_lesion_hereda_puesto():
+    PC, a, b, ctx = _partido()
+    sale, entra = ctx.en_cancha['l'][4], a.jugadores[-1]
+    PC.aplicar_evento(ctx, {"tipo": "lesion", "lado": "l", "minuto": 50, "jugador": sale})
+    PC.aplicar_evento(ctx, E.evento_cambio(50, "l", a, sale, entra, ya_fuera=True))
+    assert ctx.puestos[PC.clave(entra)] == F.puestos_detalle("4-3-3")[4]
+
+
+def test_portero_solo_ultimo_recurso():
+    PC, a, b, ctx = _partido()
+    once = E._once_titular(a)
+    por_sup = next(j for j in a.jugadores if j.posicion == "POR" and j not in once)
+    for x in ("ataque", "defensa", "fisico", "tecnica", "mental"):
+        setattr(por_sup, x, 99)
+    once[2].lesion_dias = 5                       # falta un central
+    nuevo = E._once_titular(a)
+    assert len(nuevo) == 11 and nuevo[2].posicion != "POR" and nuevo[0] is once[0] and nuevo[3] is once[3]
+    once[2].lesion_dias, once[0].lesion_dias = 0, 5
+    assert E._once_titular(a)[0].posicion == "POR"
+    once[0].lesion_dias = 0
+    sale = ctx.en_cancha['l'][2]
+    _, entra = E.elegir_cambio_ia(ctx, "l", a, 60, sale=sale)
+    assert entra.posicion != "POR"
+
+
+def test_sin_doble_castigo():
+    PC, a, b, ctx = _partido()
+    dfc, dc = ctx.en_cancha['l'][2], ctx.en_cancha['l'][9]
+    ctx.puestos[PC.clave(dfc)] = "DC"
+    assert E._rend(ctx, dfc, 11) < 1.0 and E._rend(ctx, dfc, 10) == 1.0
+
+
+def test_once_del_user_no_se_reordena_al_cargar():
+    from alpha_football.models import EstadoJuego, Liga
+    js = _plantel(azar=True)
+    eq = _equipo("yo", js)
+    once = list(eq.alineacion_activa.titulares)
+    once[8], once[10] = once[10], once[8]         # extremos invertidos a propósito
+    est = EstadoJuego(ligas=[Liga(nombre="l", tipo="betplay", equipos=[eq], num_jornadas=2)])
+    est.equipo_usuario_id, est.alineacion_activa = eq.id, Alineacion(titulares=list(once), formacion="4-3-3")
+    d = est.to_dict()
+    del d["ligas"][0]["equipos"][0]["jugadores"][-1]["puesto"]   # un jugador suelto sin puesto
+    assert EstadoJuego.from_dict(d).alineacion_activa.titulares == once
+
+
+def test_mejor_once_once_sin_correr_huecos():
+    js = [_jug(i + 1, l) for i, l in enumerate(["POR"] * 3 + ["DEF"] * 3 + ["MED"] * 3 + ["DEL"] * 2)]
+    once = F.mejor_once(js, "4-3-3")
+    lineas = [js[i].posicion for i in once]
+    assert len(set(once)) == 11 and lineas[0] == "POR" and lineas[5:8] == ["MED"] * 3
+    once = F.mejor_once(js[3:] + [_jug(50, "DEL", 60)], "4-3-3")   # sin porteros
+    assert len(once) == 9
+    sin = [j for j in js if j.posicion != "POR"] + [_jug(60 + i, "DEL", 60) for i in range(3)]
+    assert len(F.mejor_once(sin, "4-3-3")) == 11
+
+
+def test_bono_con_los_de_la_cancha():
+    PC, a, b, ctx = _partido()
+    a.estilo_dt = "haramball"
+    antes = E._bono_cancha(ctx, "l", a)
+    PC.aplicar_evento(ctx, {"tipo": "roja", "lado": "l", "minuto": 10, "jugador": ctx.en_cancha['l'][2]})
+    assert not ctx.bonos and E._bono_cancha(ctx, "l", a) != antes
+
+
+def test_vecinos_sd_sueltos_y_secundario_por():
+    for x, y in (("DFC", "LD"), ("DFC", "LI"), ("DC", "ED"), ("DC", "EI"), ("MCO", "MD"), ("MCO", "MI")):
+        assert P._TABLA[(x, y)] == 0.95
+    assert P._TABLA[("LD", "LI")] < P._TABLA[("LD", "ED")]
+    assert {"MD", "MI"} <= set(P.PUESTOS_CLAVE["fullbackismo"])
+    assert "SD" in F.puestos_detalle("4-4-2")
+    sueltos = [_jug(i, "MED") for i in range(200)]
+    assert {P.puesto_de(j) for j in sueltos} >= {"MC", "MCD", "MCO", "MD", "MI"}
+    j = _jug(1, "DEF", puesto="LD")
+    j.puestos_sec = ["POR"]
+    assert P.rendimiento(j, "POR") == 0.40 and P.secundarios_de(j) == []
+
+
+def test_los_suplentes_no_cambian_la_posesion():
+    a, b = _equipo("a", _plantel(0, azar=True)), _equipo("b", _plantel(100, azar=True))
+
+    def jugar():
+        random.seed(5)
+        probs = E._probs_ataque(a, b)
+        marcas = [E.simular_partido(a, b, aplicar_fisico=False) for _ in range(100)]
+        return probs, [(r.goles_local, r.goles_visitante) for r in marcas]
+
+    antes = jugar()
+    a.jugadores += [_jug(900 + i, "DEF" if i < 6 else "MED", 30) for i in range(12)]
+    assert jugar() == antes
+
+
+def _goles(parejas, n=6000):
     random.seed(7)
     total = 0
     for i in range(n):

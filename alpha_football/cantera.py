@@ -11,6 +11,8 @@ import logging
 import random
 from typing import Any, Optional
 
+from alpha_football.posiciones import puesto_de
+
 logger = logging.getLogger(__name__)
 
 TAMANO_INICIAL, TAMANO_MIN, TAMANO_MAX = 8, 6, 12
@@ -74,6 +76,7 @@ def generar_canterano(estado: dict, equipo: Any, rng: random.Random, joya: bool 
                 id=_siguiente_id(estado), edad=edad, potencial=min(99, potencial),
                 nacionalidad=pais, joya=joya)
     _asegurar_brecha(j)
+    puesto_de(j)
     return j
 
 

@@ -20,7 +20,7 @@ PUESTOS: dict[str, tuple[str, str]] = {
 MAX_SECUNDARIOS = 4
 
 _PARES = ("DFC-MCD LD-CAD LD-MD LD-LI LI-CAI LI-MI CAD-MD CAI-MI CAD-CAI MD-ED MI-EI MD-MI "
-          "MCD-MC MC-MCO MCO-SD SD-DC ED-EI")
+          "MCD-MC MC-MCO MCO-SD SD-DC ED-EI DFC-LD DFC-LI DC-ED DC-EI MCO-MD MCO-MI")
 VECINOS: dict[str, list[str]] = {p: [] for p in PUESTOS}
 for _par in _PARES.split():
     _a, _b = _par.split("-")
@@ -34,6 +34,10 @@ def _cercania(a: str, b: str) -> float:
         return 1.0
     if "POR" in (a, b):
         return 0.40
+    cruza = any(a in x and b in y for x, y in (_BANDAS, _BANDAS[::-1]))
+    if cruza:   # cambiar de lado cuesta más que cambiar de línea por la misma banda
+        la, lb = PUESTOS[a][1], PUESTOS[b][1]
+        return 0.85 if la == lb else 0.65 if {la, lb} == {"DEF", "DEL"} else 0.75
     if b in VECINOS[a]:
         return 0.95
     la, lb = PUESTOS[a][1], PUESTOS[b][1]
@@ -117,15 +121,17 @@ def asignar_puestos(jugadores: list) -> None:
 
 
 def puesto_de(j) -> str:
-    """Puesto natural (si falta, lo deriva y lo deja puesto)."""
+    """Puesto natural (si falta, lo deriva y lo deja puesto). Un jugador suelto recibe uno variado de su línea."""
     if not _valido(j):
-        asignar_puestos([j])
+        pool = [p for bloque in _PATRON[_linea(j)] for p in bloque]
+        _fijar(j, pool[_hash(j, "suelto") % len(pool)])
     return j.puesto
 
 
 def secundarios_de(j) -> list:
-    puesto_de(j)
-    return [p for p in (getattr(j, "puestos_sec", None) or []) if p in PUESTOS and p != j.puesto]
+    natural = puesto_de(j)
+    return [p for p in (getattr(j, "puestos_sec", None) or [])
+            if p in PUESTOS and p != natural and (p != "POR" or natural == "POR")]
 
 
 def rendimiento(j, puesto: str) -> float:
@@ -134,6 +140,8 @@ def rendimiento(j, puesto: str) -> float:
     if puesto == natural or puesto not in PUESTOS:
         return 1.0
     sec = getattr(j, "puestos_sec", None) or []
+    if natural != "POR" and "POR" in sec:
+        sec = [p for p in sec if p != "POR"]
     if puesto in sec:
         return 0.97
     mejor = _TABLA[(natural, puesto)]
@@ -187,7 +195,7 @@ PUESTOS_CLAVE: dict[str, tuple] = {
     "artetismo": ("DFC", "MCD", "MCO"),
     "choloismo": ("DFC", "MCD"),
     "dezerbismo": ("POR", "DFC", "MCD"),
-    "fullbackismo": ("LD", "LI", "CAD", "CAI"),
+    "fullbackismo": ("LD", "LI", "CAD", "CAI", "MD", "MI"),
 }
 
 
@@ -203,8 +211,9 @@ def bono_clave(estilo: str, once: list, detalle: list) -> float:
     notas = []
     for j, p in zip(once, detalle):
         if p in clave:
-            if rendimiento(j, p) < 0.97:
-                notas.append(-1.0)
+            r = rendimiento(j, p)
+            if r < 0.97:      # un puesto vecino pesa la mitad: rendimiento ya cobra lo suyo
+                notas.append(-1.0 if r < 0.95 else -0.5)
             else:
                 notas.append(max(-1.0, min(1.0, (getattr(j, "overall", 60) - media) / 6)))
     return 0.04 * sum(notas) / len(notas) if notas else 0.0

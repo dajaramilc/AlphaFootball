@@ -38,6 +38,9 @@ def _atributos_por_posicion(posicion: str, ovr: int):
     return ovr + 10, ovr - 20, ovr, ovr + 5, ovr  # DEL
 
 
+from alpha_football import posiciones as _P  # noqa: E402
+
+
 def expandir_plantilla(equipo, objetivo: int = 25, tope: int = 40):
     """
     Asegura que el equipo tenga al menos `objetivo` jugadores (rellenando con suplentes
@@ -92,6 +95,8 @@ def expandir_plantilla(equipo, objetivo: int = 25, tope: int = 40):
                 id=id_base + idx,
                 edad=random.randint(18, 24),
             ))
+
+        _P.asignar_puestos(jugadores)
 
         return equipo
 

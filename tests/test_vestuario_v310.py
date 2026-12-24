@@ -127,12 +127,12 @@ class _SinIncidencias:
     con los 11 jugando 90'; los cambios reales se prueban en test_motor_v400)."""
     def __enter__(self):
         from alpha_football import engine
-        self.prev = (engine._C_FALTA, engine.PROB_CAMBIO_IA_MIN)
-        engine._C_FALTA, engine.PROB_CAMBIO_IA_MIN = -1.0, 0.0
+        self.prev = (engine._C_FALTA, engine.PROB_CAMBIO_IA_MIN, engine._inc.P_MINUTO)
+        engine._C_FALTA, engine.PROB_CAMBIO_IA_MIN, engine._inc.P_MINUTO = -1.0, 0.0, 0.0
 
     def __exit__(self, *a):
         from alpha_football import engine
-        engine._C_FALTA, engine.PROB_CAMBIO_IA_MIN = self.prev
+        engine._C_FALTA, engine.PROB_CAMBIO_IA_MIN, engine._inc.P_MINUTO = self.prev
 
 
 def test_simular_partido_gasta_energia_de_los_titulares():

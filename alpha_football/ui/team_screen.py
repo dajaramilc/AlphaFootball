@@ -1139,7 +1139,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             if len(set(alin.titulares)) != 11 or not all(0 <= i < len(mi_equipo.jugadores) for i in alin.titulares):
                 alin.titulares = F.mejor_once(mi_equipo.jugadores, alin.formacion)
                 F.normalizar_convocados(alin, mi_equipo.jugadores)
-            if [mi_equipo.jugadores[i].posicion for i in alin.titulares] != F.puestos(alin.formacion):
+            if not alin.es_valida(mi_equipo.jugadores):   # lo que armó el user no se toca
                 alin.titulares = F.acomodar_en_puestos(alin.titulares, mi_equipo.jugadores, alin.formacion)
 
         return _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepartido,

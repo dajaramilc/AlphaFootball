@@ -29,6 +29,7 @@ BONO_VALLA = 0.5            # DEF/POR con >= 60' y su equipo sin goles en contra
 BONO_RESULTADO = {'G': 0.5, 'E': 0.0, 'P': -0.4}
 RUIDO = 0.3
 MAX_CAMBIOS = 5
+MAX_ADICION = 15            # tope de minutos de adición, con los descuentos de los incidentes
 # v4.6.0: cada baja (roja / lesión sin cambio) castiga según la LÍNEA que queda con hueco:
 # (ocasiones, ataque, defensa) por hueco, acumulativo con 9, 8... Calibrado SIMULANDO (el motor
 # amplifica mucho los multiplicadores) para que en promedio (4-3-3, DEF/MED ven más rojas) cueste
@@ -64,6 +65,13 @@ class EstadoPartido:
     fin: int = 90                                   # v4.4.0: último minuto (90 + adición)
     puestos: dict = field(default_factory=dict)     # jid -> puesto que ocupa en la cancha
     factor_tarjetas: float = 1.0                    # v0.4.23.0: tono agresivo en la prensa (1.0 = sin tensión)
+    bonos: dict = field(default_factory=dict)       # caché del bono de estilo; se vacía si cambia la cancha
+
+    # incidentes del partido (incidentes_partido.py)
+    incidentes_usados: set = field(default_factory=set)
+    efectos: list = field(default_factory=list)     # (lado, 'ataque'|'defensa', factor, último minuto)
+    energia: dict = field(default_factory=dict)     # jid -> energía ganada o perdida en el partido
+    moral: dict = field(default_factory=dict)       # jid -> moral que se escribe al cierre
 
     def copia(self) -> 'EstadoPartido':
         """Copia independiente (listas/dicts nuevos; los Jugador son los mismos objetos)."""
@@ -75,7 +83,9 @@ class EstadoPartido:
             asist=dict(self.asist), entrada=dict(self.entrada), puestos=dict(self.puestos), salida=dict(self.salida),
             incidencias=[dict(i) for i in self.incidencias], posicion=dict(self.posicion),
             lado_jugador=dict(self.lado_jugador), jugadores=dict(self.jugadores),
-            objetivo_cambios=dict(self.objetivo_cambios), fin=self.fin, factor_tarjetas=self.factor_tarjetas)
+            objetivo_cambios=dict(self.objetivo_cambios), fin=self.fin, factor_tarjetas=self.factor_tarjetas,
+            incidentes_usados=set(self.incidentes_usados), efectos=list(self.efectos),
+            energia=dict(self.energia), moral=dict(self.moral))
 
     def lado_de_equipo(self, equipo_id) -> Optional[str]:
         for lado, eid in self.ids_equipo.items():
@@ -115,6 +125,7 @@ def _ubicar(ctx: EstadoPartido, equipo, once: list) -> None:
     formacion = getattr(getattr(equipo, 'alineacion_activa', None), 'formacion', None) or '4-3-3'
     for j, puesto in zip(once, puestos_detalle(formacion)):
         ctx.puestos[clave(j)] = puesto
+    ctx.bonos.clear()
 
 
 def _sumar(ctx: EstadoPartido, jid, clave: str) -> None:
@@ -123,6 +134,7 @@ def _sumar(ctx: EstadoPartido, jid, clave: str) -> None:
 
 
 def _sacar(ctx: EstadoPartido, lado: str, jid, minuto: int) -> None:
+    ctx.bonos.clear()
     ctx.en_cancha[lado] = [j for j in ctx.en_cancha[lado] if clave(j) != jid]
     ctx.salida[jid] = minuto
 
@@ -161,14 +173,29 @@ def aplicar_evento(ctx: EstadoPartido, ev: dict) -> None:
             ctx.fuera.add(jid)
             _sacar(ctx, lado, jid, m)
             ctx.incidencias.append({'tipo': 'lesion', 'jugador_id': jid, 'dias': int(ev.get('dias', 7))})
+        elif t == 'incidente':
+            ctx.incidentes_usados.add(ev.get('incidente'))
+            for ef in ev.get('efectos', ()):
+                k = ef['tipo']
+                if k in ('ataque', 'defensa'):
+                    ctx.efectos.append((ef['lado'], k, ef['factor'], m + ef['duracion']))
+                elif k in ('energia', 'moral'):
+                    suma = ctx.energia if k == 'energia' else ctx.moral
+                    for j in ef['objetivos']:
+                        suma[clave(j)] = suma.get(clave(j), 0) + ef['valor']
+                elif k == 'descuento':
+                    ctx.fin = max(ctx.fin, min(90 + MAX_ADICION, ctx.fin + ef['minutos']))
         elif t == 'cambio':
             sale = clave(ev.get('sale'))
             entra = ev.get('entra')
             if sale is not None and sale not in ctx.fuera:
                 _sacar(ctx, lado, sale, m)
             if entra is not None:
-                if sale in ctx.puestos:   # entra al puesto del que sale
-                    ctx.puestos[clave(entra)] = ctx.puestos[sale]
+                # entra al puesto del que sale (en un cambio por lesión viene en 'sale_obj')
+                viejo = sale if sale is not None else clave(ev.get('sale_obj'))
+                if viejo in ctx.puestos:
+                    ctx.puestos[clave(entra)] = ctx.puestos[viejo]
+                ctx.bonos.clear()
                 ctx.en_cancha[lado].append(entra)
                 _registrar(ctx, lado, entra, m)
             ctx.cambios[lado] = ctx.cambios.get(lado, 0) + 1
@@ -280,6 +307,9 @@ def incidencias_de(ctx: EstadoPartido, lado: str) -> list:
     for k, n in ctx.amarillas.items():
         if n > 0 and k not in expulsados and ctx.lado_jugador.get(k) == lado:
             out.append({'tipo': 'amarilla', 'jugador_id': k, 'partidos': 0, 'jugador': ctx.jugadores.get(k)})
+    for tipo, suma in (('energia', ctx.energia), ('moral', ctx.moral)):
+        out += [{'tipo': tipo, 'jugador_id': k, 'valor': v, 'jugador': ctx.jugadores.get(k)}
+                for k, v in suma.items() if v and ctx.lado_jugador.get(k) == lado]
     return out
 
 

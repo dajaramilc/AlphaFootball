@@ -211,6 +211,10 @@ def cerrar_partido(equipo, minutos: dict, rng: Optional[random.Random] = None,
                               'competicion': S.competicion_actual()})
         except Exception as e:
             logger.error(f"cerrar_partido: error con {getattr(j, 'apellido', '?')}: {e}")
+    for i in incidencias or []:     # energía ganada o perdida en incidentes del partido
+        j = i.get('jugador')
+        if i.get('tipo') == 'energia' and id(j) in propios:
+            j.energia = max(0.0, min(100.0, float(getattr(j, 'energia', 100.0)) + i['valor']))
     if incidencias is not None:
         return aplicar_incidencias([i for i in incidencias if id(i.get('jugador')) in propios])
     return lista
@@ -228,7 +232,10 @@ def aplicar_incidencias(incidencias: list) -> list:
     for inc in incidencias or []:
         try:
             j = inc.get('jugador')
-            if j is None:
+            if j is None or inc.get('tipo') == 'energia':      # la energía la aplica cerrar_partido
+                continue
+            if inc.get('tipo') == 'moral':
+                j.moral = max(0, min(100, int(j.moral) + int(inc['valor'])))
                 continue
             if inc.get('tipo') == 'lesion':      # v0.4.19.0: las lesiones van en días
                 n = int(inc.get('dias', 1) or 1)

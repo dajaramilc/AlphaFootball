@@ -867,11 +867,12 @@ class EstadoJuego:
             # Partidas sin puestos: el once del usuario se acomoda una vez a los derivados
             try:
                 uid = datos.get("equipo_usuario_id")
-                viejas = [j for l in datos.get("ligas", []) for e in l.get("equipos", [])
-                          for j in e.get("jugadores", []) if not j.get("puesto")]
-                if alineacion_activa and viejas:
-                    eq = next((e for l in ligas for e in l.equipos if e.id == uid), None)
-                    if eq:
+                if alineacion_activa and uid:
+                    eq = next((e for l in ligas for e in l.equipos if uid in (e.id, e.nombre)), None)
+                    # solo partidas de verdad viejas: SU club no traía ningún puesto en el archivo
+                    suyos = [j for l in datos.get("ligas", []) for e in l.get("equipos", [])
+                             if eq and e.get("nombre") == eq.nombre for j in e.get("jugadores", [])]
+                    if suyos and not any(j.get("puesto") for j in suyos):
                         from alpha_football.formaciones import acomodar_en_puestos
                         alineacion_activa.titulares = acomodar_en_puestos(
                             alineacion_activa.titulares, eq.jugadores, alineacion_activa.formacion)

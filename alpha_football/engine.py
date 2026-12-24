@@ -22,6 +22,7 @@ from typing import Any, Optional
 logger = logging.getLogger(__name__)
 from alpha_football.sanciones import sancionado as _sancionado  # noqa: E402  sanción de la competición que se juega
 from alpha_football import posiciones as _P  # noqa: E402
+from alpha_football import incidentes_partido as _inc  # noqa: E402
 
 # ── Parametros tacticos ───────────────────────────────────────────────────────
 # v0.7: "anchelottismo" es la tactica equilibrada: bono_estilo devuelve 1.0 contra
@@ -124,6 +125,7 @@ FRENO_GOLEADA: float = 0.55
 ADICION: tuple = (3, 10)
 BONO_GOL_ADICION: float = 1.25
 
+from alpha_football.partido_ctx import MAX_ADICION as _MAX_ADICION  # noqa: E402
 from alpha_football.partido_ctx import (  # noqa: E402  v4.0.0
     aplicar_evento as _aplicar_evento, mult_bajas as _mult_bajas, MAX_CAMBIOS as _MAX_CAMBIOS,
     clave as _clave)
@@ -289,7 +291,7 @@ def bono_estilo(estilo_atk: str, estilo_def: str) -> float:
     return 1.0
 
 
-def synergy_equipo(equipo) -> float:
+def synergy_equipo(equipo, once: Optional[list] = None, con_clave: bool = True) -> float:
     """
     Multiplicador de ataque por SINERGIA entre la formación elegida y la táctica del equipo,
     más la FAMILIARIDAD acumulada con esa táctica (jugar mucho una táctica con buenos
@@ -319,10 +321,12 @@ def synergy_equipo(equipo) -> float:
         except Exception:
             pass
         syn = max(0.97, min(1.09, syn))
+        if not con_clave:   # durante el partido el bono sale de los que están en cancha
+            return syn
         # Puestos clave del estilo: hasta ±4%
         try:
             from alpha_football.formaciones import puestos_detalle
-            syn *= 1.0 + _P.bono_clave(estilo, _once_titular(equipo), puestos_detalle(formacion or "4-3-3"))
+            syn *= 1.0 + _P.bono_clave(estilo, once or _once_titular(equipo), puestos_detalle(formacion or "4-3-3"))
         except Exception as e_cl:
             logger.debug(f"bono de puestos clave: {e_cl}")
         return syn
@@ -480,13 +484,17 @@ def _once_titular(equipo: Equipo) -> list:
                     huecos.append(len(disp) + len(huecos))
                 if len(disp) == 11:
                     return disp
-            # Si faltan titulares por lesión, completar con los mejores no lesionados
-            candidatos = [j for j in jugadores if j not in disp and getattr(j, "lesion_dias", 0) == 0 and not _sancionado(j)]
-            candidatos.sort(key=lambda x: getattr(x, "overall", 0), reverse=True)
-            for slot in huecos + list(range(len(disp) + len(huecos), 11)):
-                if len(disp) >= 11 or not candidatos:
-                    break
-                disp.insert(slot, candidatos.pop(0))
+            # Faltan titulares: cada hueco lo cubre quien más rinda en ese puesto
+            from alpha_football.formaciones import cubrir, puestos_detalle
+            detalle = puestos_detalle(getattr(alin, "formacion", None) or "4-3-3")
+            slots = (huecos + list(range(len(disp) + len(huecos), 11)))[:11 - len(disp)]
+            libres = [i for i, j in enumerate(jugadores)
+                      if j not in disp and getattr(j, "lesion_dias", 0) == 0 and not _sancionado(j)]
+            libres.sort(key=lambda i: getattr(jugadores[i], "overall", 0), reverse=True)
+            puestos_vacios = [(s, detalle[s]) for s in slots]
+            entran = cubrir(puestos_vacios, libres, jugadores, lambda x: getattr(x, "overall", 0))
+            for s in sorted(entran):
+                disp.insert(s, jugadores[entran[s]])
             if len(disp) == 11:
                 return disp
         # Fallback (equipos de la IA sin alineación): v2.3.6 el mejor 4-3-3 disponible.
@@ -513,11 +521,14 @@ def _once_titular(equipo: Equipo) -> list:
 
 def _media_once(equipo) -> float:
     """Media (OVR) del once que está en la cancha."""
-    once = _once_titular(equipo)
+    return _media(_once_titular(equipo))
+
+
+def _media(once: list) -> float:
     return sum(getattr(j, 'overall', 60) for j in once) / max(1, len(once))
 
 
-def sortear_suerte(local, visitante, rng=None) -> tuple[float, float]:
+def sortear_suerte(local, visitante, rng=None, brecha: Optional[float] = None) -> tuple[float, float]:
     """
     v2.3.6: suerte del día de cada equipo para UN partido (se suma a sus ocasiones).
     Si hay un favorito claro, el pequeño tiene PROB_BATACAZO de tener "su día".
@@ -526,7 +537,8 @@ def sortear_suerte(local, visitante, rng=None) -> tuple[float, float]:
     sl = azar.gauss(0.0, SUERTE_SIGMA)
     sv = azar.gauss(0.0, SUERTE_SIGMA)
     try:
-        brecha = _media_once(local) - _media_once(visitante)
+        if brecha is None:
+            brecha = _media_once(local) - _media_once(visitante)
     except Exception:
         brecha = 0.0
     if abs(brecha) >= BRECHA_BATACAZO and azar.random() < PROB_BATACAZO:
@@ -537,13 +549,17 @@ def sortear_suerte(local, visitante, rng=None) -> tuple[float, float]:
     return sl, sv
 
 
-def _probs_ataque(local: Equipo, visitante: Equipo) -> tuple[float, float]:
+def _probs_ataque(local: Equipo, visitante: Equipo, jug_l: Optional[list] = None,
+                  jug_v: Optional[list] = None) -> tuple[float, float]:
     """
     Probabilidades de ataque por minuto basadas en posesion (tecnica+mental).
     El equipo local recibe el bonus VENTAJA_LOCAL sobre su tecnica/mental.
+    Solo cuentan los que juegan (`jug_l`/`jug_v`; si faltan, el once): los suplentes no dan ni quitan.
     """
-    pos_l = local.promedio_tecnica_mental() * VENTAJA_LOCAL
-    pos_v = visitante.promedio_tecnica_mental()
+    def tm(once):
+        return sum((j.tecnica + j.mental) / 2.0 for j in once) / len(once) if once else 0.0
+    pos_l = tm(jug_l or _once_titular(local)) * VENTAJA_LOCAL
+    pos_v = tm(jug_v or _once_titular(visitante))
     total = pos_l + pos_v or 1.0
     prob_l = PROB_ATAQUE * (pos_l / total) * 2
     prob_v = PROB_ATAQUE * (pos_v / total) * 2
@@ -786,6 +802,25 @@ def _evento_jugada(minuto: int, resultado: str, eq_a, eq_d, atacante, defensor, 
     return ev
 
 
+def _rend(ctx, j, en_cancha: int) -> float:
+    """Rendimiento en el puesto que ocupa. Con menos de 11, quien tapa otra línea no paga además:
+    ese hueco ya lo cobra mult_bajas."""
+    puesto = ctx.puestos.get(_clave(j), "")
+    if en_cancha < 11 and puesto in _P.PUESTOS and _P.PUESTOS[puesto][1] != getattr(j, "posicion", "MED"):
+        return 1.0
+    return _P.rendimiento(j, puesto)
+
+
+def _bono_cancha(ctx, lado: str, equipo) -> float:
+    """Factor de los puestos clave del estilo con los que están en cancha (igual visto y simulado)."""
+    llave = (lado, getattr(equipo, "estilo_dt", "") or "")
+    valor = ctx.bonos.get(llave)
+    if valor is None:
+        once = ctx.en_cancha[lado]
+        valor = ctx.bonos[llave] = 1.0 + _P.bono_clave(llave[1], once, [ctx.puestos.get(_clave(j), "") for j in once])
+    return valor
+
+
 def procesar_minuto(
     minuto:    int,
     local:     Equipo,
@@ -817,7 +852,9 @@ def procesar_minuto(
     """
     # v3.7.0: `probs` precalculadas por tramo (la posesión no cambia minuto a minuto; con
     # 16 ligas recalcularla 90 veces por partido era la mitad del tiempo de una jornada).
-    prob_l, prob_v = probs if probs else _probs_ataque(local, visitante)
+    prob_l, prob_v = probs if probs else (
+        _probs_ataque(local, visitante, ctx.en_cancha['l'], ctx.en_cancha['v']) if ctx is not None
+        else _probs_ataque(local, visitante, jug_l, jug_v))
     silencio = True
     ef_l = EFECTO_MENTALIDAD.get(ment_l, EFECTO_MENTALIDAD["normal"])
     ef_v = EFECTO_MENTALIDAD.get(ment_v, EFECTO_MENTALIDAD["normal"])
@@ -833,6 +870,13 @@ def procesar_minuto(
             ja, jd = ctx.en_cancha[lado_a], ctx.en_cancha[lado_d]
             if not ja or not jd:
                 continue
+            ma *= _bono_cancha(ctx, lado_a, eq_a)
+            for lado_e, tipo_e, factor, ultimo in ctx.efectos:   # incidentes que siguen vigentes
+                if minuto <= ultimo:
+                    if tipo_e == 'ataque' and lado_e == lado_a:
+                        ma *= factor
+                    elif tipo_e == 'defensa' and lado_e == lado_d:
+                        md *= factor
             # v4.6.0: cada baja pesa según la línea que deja con hueco (ver mult_bajas).
             if len(ja) < 11:
                 form_a = getattr(getattr(eq_a, "alineacion_activa", None), "formacion", None) or "4-3-3"
@@ -882,8 +926,8 @@ def procesar_minuto(
         # Fuera de puesto se aporta menos (1.0 si está en el suyo)
         r_a = r_d = 1.0
         if ctx is not None:
-            r_a = _P.rendimiento(atacante, ctx.puestos.get(_clave(atacante), ""))
-            r_d = _P.rendimiento(defensor, ctx.puestos.get(_clave(defensor), ""))
+            r_a = _rend(ctx, atacante, len(ja))
+            r_d = _rend(ctx, defensor, len(jd))
         resultado = resolver_choque(
             atacante.poder_ataque_efectivo(ma * r_a),
             defensor.poder_defensa_efectivo(md * r_d),
@@ -959,35 +1003,17 @@ def simular_partido(
     if factor_tarjetas != 1.0:
         ctx.factor_tarjetas = factor_tarjetas
     # v0.7: sinergia formación/táctica/familiaridad sobre el ataque de cada equipo.
-    syn_l = synergy_equipo(local)
-    syn_v = synergy_equipo(visitante)
-    suerte_l, suerte_v = sortear_suerte(local, visitante)
+    syn_l = synergy_equipo(local, con_clave=False)
+    syn_v = synergy_equipo(visitante, con_clave=False)
+    brecha = _media(jl) - _media(jv)
+    suerte_l, suerte_v = sortear_suerte(local, visitante, brecha=brecha)
 
-    # Agregar evento caótico simulado si se solicita
-    if con_eventos_caoticos:
-        try:
-            if random.random() < 0.3:
-                min_caotico = random.randint(10, 85)
-                detalles_graciosos = [
-                    "¡El DT empieza a gritarle al árbitro con un megáfono! Recibe tarjeta amarilla.",
-                    "¡Una invasión de palomas interrumpe momentáneamente el juego!",
-                    "¡El portero se tropieza con su propia agujeta pero la defensa despeja rápido!",
-                    "¡La afición local hace la ola con entusiasmo, motivando al equipo!"
-                ]
-                eventos_partido.append({
-                    "minuto": min_caotico,
-                    "tipo": "caotico",
-                    "equipo_id": local.id if random.random() < 0.5 else visitante.id,
-                    "detalle": random.choice(detalles_graciosos)
-                })
-        except Exception as e_caos:
-            # Resiliencia: si falla la generación de evento caótico, continuamos
-            pass
-
-    d = _media_once(local) - _media_once(visitante) if "ia" in (ment_l, ment_v) else 0.0
+    d = brecha if "ia" in (ment_l, ment_v) else 0.0
     previas: dict = {}
     ctx.fin = 90 + random.randint(*ADICION)   # v4.4.0: minutos de adición
-    for mitad, minutos in ((1, range(1, 46)), (2, range(46, ctx.fin + 1))):
+    for mitad in (1, 2):
+        # los descuentos de la 1ª mitad ya están en ctx.fin cuando se arma la 2ª
+        minutos = range(1, 46) if mitad == 1 else range(46, ctx.fin + 1)
         al = (mt.get("atk_l", 1.0) if mitad == 2 else 1.0) * syn_l
         dl = mt.get("def_l", 1.0) if mitad == 2 else 1.0
         av = (mt.get("atk_v", 1.0) if mitad == 2 else 1.0) * syn_v
@@ -1025,7 +1051,8 @@ def suplentes_disponibles(ctx, lado: str, equipo) -> list:
 def _energia_hoy(ctx, j, minuto: int) -> float:
     from alpha_football.energia import energia_en_minuto
     from alpha_football.partido_ctx import clave
-    return energia_en_minuto(j, max(0, minuto - int(ctx.entrada.get(clave(j), 0))))
+    energia = energia_en_minuto(j, max(0, minuto - int(ctx.entrada.get(clave(j), 0))))
+    return energia + ctx.energia.get(clave(j), 0)
 
 
 def elegir_cambio_ia(ctx, lado: str, equipo, minuto: int, sale=None) -> Optional[tuple]:
@@ -1042,8 +1069,13 @@ def elegir_cambio_ia(ctx, lado: str, equipo, minuto: int, sale=None) -> Optional
     sups = suplentes_disponibles(ctx, lado, equipo)
     if not sups:
         return None
-    mismo = [j for j in sups if getattr(j, "posicion", "") == getattr(sale, "posicion", "")] or sups
-    return sale, max(mismo, key=lambda j: getattr(j, "overall", 0))
+    puesto = ctx.puestos.get(_clave(sale)) or _P.puesto_de(sale)
+    aptos = [j for j in sups if (getattr(j, "posicion", "") == "POR") == (puesto == "POR")]
+    if not aptos:   # último recurso, y solo para tapar a un lesionado
+        if _clave(sale) not in ctx.fuera:
+            return None
+        aptos = sups
+    return sale, max(aptos, key=lambda j: getattr(j, "overall", 0) * _P.rendimiento(j, puesto))
 
 
 def evento_cambio(minuto: int, lado: str, equipo, sale, entra, ya_fuera: bool = False) -> dict:
@@ -1069,6 +1101,99 @@ def _remapear_sorteo_tarjetas(r: float, k: float) -> float:
     return r / k if r < k * _C_ROJA else r - (k - 1.0) * _C_ROJA
 
 
+def _emitir(ctx, eventos: list, ev: dict) -> None:
+    eventos.append(ev)
+    _aplicar_evento(ctx, ev)
+    if ev["tipo"] == "cambio":   # el que entra juega con su energía de hoy
+        ev["entra"].energia_vivo = float(getattr(ev["entra"], "energia", 100.0))
+
+
+def _relevo_lesion(ctx, eventos: list, lado: str, eq, m: int, j) -> None:
+    """Cambio de la IA por un lesionado (el del user lo elige él)."""
+    if ctx.auto_cambios.get(lado) and ctx.cambios.get(lado, 0) < _MAX_CAMBIOS:
+        par = elegir_cambio_ia(ctx, lado, eq, m, sale=j)
+        if par:
+            _emitir(ctx, eventos, evento_cambio(m, lado, eq, par[0], par[1], ya_fuera=True))
+
+
+_MIN_EN_CANCHA = 8
+
+
+def _incidente_minuto(m: int, local, visitante, ctx, eventos: list) -> None:
+    """
+    La situación del minuto (incidentes_partido.py): deja decididos aquí el equipo, los objetivos y
+    el azar, para que quien aplique los mismos eventos llegue al mismo estado.
+    """
+    inc = _inc.sortear(m, random, ctx.incidentes_usados)
+    if inc is None:
+        return
+    propio = "l" if inc["casa"] or random.random() < 0.5 else "v"
+    rival = "v" if propio == "l" else "l"
+    equipos = {"l": local, "v": visitante}
+    campo = {l: [j for j in ctx.en_cancha[l] if getattr(j, "posicion", "") != "POR"] or ctx.en_cancha[l]
+             for l in ("l", "v")}
+    if not campo["l"] or not campo["v"]:
+        return
+    protagonista = random.choice(campo[propio])
+    lados = {_inc.P: (propio,), _inc.R: (rival,), _inc.A: (propio, rival)}
+    efectos, aplicados, sueltos = [], [], []     # sueltos: tarjetas y lesiones (eventos normales)
+    for ef in inc["efectos"]:
+        tipo = ef["tipo"]
+        if tipo == "descuento":
+            n = min(ef["minutos"], 90 + _MAX_ADICION - ctx.fin)
+            if n <= 0:
+                continue
+            efectos.append({"tipo": tipo, "minutos": n})
+            aplicados.append({**ef, "minutos": n})
+            continue
+        if tipo in ("amarilla", "roja", "lesion"):
+            lado = lados[ef["lado"]][0]
+            j = protagonista if lado == propio else random.choice(campo[lado])
+            expulsa = tipo != "amarilla" or ctx.amarillas.get(_clave(j), 0) >= 1
+            if expulsa and len(ctx.en_cancha[lado]) <= _MIN_EN_CANCHA:
+                continue
+            sueltos.append((tipo, lado, j, ef))
+        else:
+            for lado in lados[ef["lado"]]:
+                d = {**ef, "lado": lado}
+                if tipo in ("energia", "moral"):
+                    if ef["a"] == "uno":
+                        d["objetivos"] = [protagonista if lado == propio else random.choice(campo[lado])]
+                    else:
+                        d["objetivos"] = list(ctx.en_cancha[lado])
+                efectos.append(d)
+        aplicados.append(ef)
+    nombre = protagonista.nombre_completo
+    datos = {"club": equipos[propio].nombre, "rival": equipos[rival].nombre}
+    ev = {"tipo": "incidente", "minuto": m, "lado": propio, "equipo_id": ctx.ids_equipo.get(propio),
+          "jugador": protagonista, "jugador_id": getattr(protagonista, "id", None), "incidente": inc["id"],
+          "detalle": inc["texto"].format(j=nombre, **datos),
+          "consecuencia": _inc.consecuencia({**inc, "efectos": aplicados}, datos["club"], datos["rival"], nombre),
+          "efectos": efectos}
+    _emitir(ctx, eventos, ev)
+    for d in efectos:   # el cansancio se nota desde ya
+        if d["tipo"] == "energia":
+            for j in d["objetivos"]:
+                actual = j.energia if j.energia_vivo is None else j.energia_vivo
+                j.energia_vivo = max(0.0, min(100.0, float(actual) + d["valor"]))
+    for tipo, lado, j, ef in sueltos:
+        base = {"minuto": m, "equipo_id": ctx.ids_equipo.get(lado), "lado": lado, "jugador": j,
+                "jugador_id": j.id}
+        if tipo == "amarilla":
+            _emitir(ctx, eventos, {**base, "tipo": tipo,
+                                   "detalle": random.choice(_AMARILLA).format(j=j.nombre_completo)})
+            if ctx.amarillas.get(_clave(j), 0) >= 2:
+                _emitir(ctx, eventos, {**base, "tipo": "roja", "motivo": "doble amarilla", "partidos": 1,
+                                       "detalle": random.choice(_DOBLE_AMARILLA).format(j=j.nombre_completo)})
+        elif tipo == "roja":
+            _emitir(ctx, eventos, {**base, "tipo": tipo, "motivo": "directa", "partidos": 1,
+                                   "detalle": random.choice(_ROJA).format(j=j.nombre_completo)})
+        else:
+            _emitir(ctx, eventos, {**base, "tipo": tipo, "dias": random.randint(*ef["dias"]),
+                                   "detalle": random.choice(_LESION).format(j=j.nombre_completo)})
+            _relevo_lesion(ctx, eventos, lado, equipos[lado], m, j)
+
+
 def _incidencias_minuto(m: int, local, visitante, ctx, eventos: list) -> None:
     """
     v4.0.0: tarjetas, lesiones, penales fallados, faltas y cambios de la IA de un minuto.
@@ -1076,10 +1201,7 @@ def _incidencias_minuto(m: int, local, visitante, ctx, eventos: list) -> None:
     Un solo número al azar por equipo decide si pasa algo (corre 180 veces por partido × 16 ligas).
     """
     def emitir(ev):
-        eventos.append(ev)
-        _aplicar_evento(ctx, ev)
-        if ev["tipo"] == "cambio":   # el que entra juega con su energía de hoy
-            ev["entra"].energia_vivo = float(getattr(ev["entra"], "energia", 100.0))
+        _emitir(ctx, eventos, ev)
 
     for lado, eq in (("l", local), ("v", visitante)):
         cancha = ctx.en_cancha[lado]
@@ -1114,10 +1236,7 @@ def _incidencias_minuto(m: int, local, visitante, ctx, eventos: list) -> None:
                     emitir({**base, "tipo": "lesion", "jugador": j, "jugador_id": j.id,
                             "dias": duracion_lesion(),
                             "detalle": random.choice(_LESION).format(j=j.nombre_completo)})
-                    if ctx.auto_cambios.get(lado) and ctx.cambios.get(lado, 0) < _MAX_CAMBIOS:
-                        par = elegir_cambio_ia(ctx, lado, eq, m, sale=j)
-                        if par:
-                            emitir(evento_cambio(m, lado, eq, par[0], par[1], ya_fuera=True))
+                    _relevo_lesion(ctx, eventos, lado, eq, m, j)
             elif r < _C_PENAL:
                 # los penales convertidos salen de los goles normales (ver _evento_jugada)
                 j = max(cancha, key=lambda x: getattr(x, "penales", 0) or 0)
@@ -1161,8 +1280,15 @@ def _simular_minutos(local, visitante, jl, jv, minutos, gl, gv, narrativa, al, d
             entro = int(ctx.entrada.get(id(j), 0) or 0) if ctx is not None else 0
             prev = (minutos_previos or {}).get(id(j), max(0, primer - 1 - entro))
             j.energia_vivo = energia_en_minuto(j, prev, mult)
-    probs = _probs_ataque(local, visitante)   # v3.7.0: una vez por tramo
-    for m in minutos:
+            extra = ctx.energia.get(id(j)) if ctx is not None else None
+            if extra:
+                j.energia_vivo = max(0.0, min(100.0, j.energia_vivo + extra))
+    probs = _probs_ataque(local, visitante, jl, jv)   # v3.7.0: una vez por tramo
+    # Si el tramo llega al final, los descuentos de los incidentes lo alargan sobre la marcha
+    hasta_el_final = ctx is not None and len(minutos) > 0 and minutos[-1] > 45 and minutos[-1] >= ctx.fin
+    m = primer - 1
+    while len(minutos) and m < (max(minutos[-1], ctx.fin) if hasta_el_final else minutos[-1]):
+        m += 1
         ml = (_decidir_mentalidad(d, m, gl, gv, True) if ment_l == "ia"
               else normalizar_mentalidad(ment_l))
         mv = (_decidir_mentalidad(-d, m, gv, gl, False) if ment_v == "ia"
@@ -1182,6 +1308,7 @@ def _simular_minutos(local, visitante, jl, jv, minutos, gl, gv, narrativa, al, d
         )
         if ctx is not None and eventos is not None:
             _incidencias_minuto(m, local, visitante, ctx, eventos)
+            _incidente_minuto(m, local, visitante, ctx, eventos)
     return gl, gv
 
 
@@ -1217,9 +1344,9 @@ def simular_rango(
     """
     m = mult or {}
     # v0.7: la sinergia (formación/táctica/familiaridad) también afecta tramos sueltos.
-    al = float(m.get("atk_l", 1.0)) * synergy_equipo(local)
+    al = float(m.get("atk_l", 1.0)) * synergy_equipo(local, con_clave=False)
     dl = float(m.get("def_l", 1.0))
-    av = float(m.get("atk_v", 1.0)) * synergy_equipo(visitante)
+    av = float(m.get("atk_v", 1.0)) * synergy_equipo(visitante, con_clave=False)
     dv = float(m.get("def_v", 1.0))
     # v0.8.1: solo los 11 titulares.
     jl = _once_titular(local)
@@ -1235,14 +1362,15 @@ def simular_rango(
         for lado, eq in (('l', local), ('v', visitante)):
             if not ctx.auto_cambios.get(lado, True):
                 _pc.resincronizar_user(ctx, lado, _once_titular(eq), int(min_inicio) - 1, eq)
+    brecha = _media(jl) - _media(jv)
     if 'suerte_l' in m and 'suerte_v' in m:
         sl, sv = float(m['suerte_l']), float(m['suerte_v'])
     else:
-        sl, sv = sortear_suerte(local, visitante)
+        sl, sv = sortear_suerte(local, visitante, brecha=brecha)
     gl0, gv0 = int(goles_previos[0]), int(goles_previos[1])
     # v2.5.0: mentalidad. La del inicio del tramo es la que decidiría la IA en el minuto
     # anterior, así un cambio en el primer minuto del tramo también genera evento.
-    d = _media_once(local) - _media_once(visitante) if "ia" in (ment_l, ment_v) else 0.0
+    d = brecha if "ia" in (ment_l, ment_v) else 0.0
     previas: dict = {}
     if int(min_inicio) > 1:
         m0 = int(min_inicio) - 1
