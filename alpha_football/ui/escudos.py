@@ -6,6 +6,7 @@ La ficha sale de data/escudos_clubes.py; los colores, de identidad.de (también 
 en la tabla (creado o renombrado en el editor) recibe una ficha estable sacada de su nombre.
 
 - insignia(equipo, alto): la imagen (ancho = alto × 104/120), con contorno de tinta y filo de papel. Se cachea.
+  Con letras=False va sin iniciales: queda la forma con sus colores y, si se vería vacía, un símbolo (SIN_LETRAS).
 - ficha(equipo): (silueta, división, motivo, detalles).
 """
 from __future__ import annotations
@@ -18,7 +19,7 @@ from typing import Any
 import pygame
 
 from alpha_football import identidad
-from alpha_football.data.escudos_clubes import ALIAS, ESCUDOS
+from alpha_football.data.escudos_clubes import ALIAS, ESCUDOS, SIN_LETRAS
 from alpha_football.ui import manga as M
 
 T, P = M.TINTA, M.PAPEL
@@ -26,6 +27,7 @@ ANCHO, ALTO = 104, 120              # el cuadro en el que se dibuja todo
 CON_MOTIVO = 22                     # por debajo de este alto solo quedan los motivos simples
 SIMPLES = ('estrella', 'cruz', 'rayo', 'balon', 'iniciales', 'rombo', 'sol', 'luna')
 _MAX_CACHE = 900
+LISAS = ('liso', 'mitades', 'cuartos', 'sesgo', 'jefe', 'corte')        # sin nada encima se ven vacías
 
 
 def _ovalo(cx, cy, rx, ry, n: int = 40, desde: float = 0, hasta: float = 360) -> list:
@@ -670,6 +672,8 @@ def iniciales(nombre: str) -> str:
 
 _POR_PLANO = {_plano(n): f for n, f in ESCUDOS.items()}
 _POR_PLANO.update({_plano(a): ESCUDOS[n] for a, n in ALIAS.items()})
+_SIMBOLO = {_plano(n): s for n, s in SIN_LETRAS.items()}
+_SIMBOLO.update({_plano(a): SIN_LETRAS[n] for a, n in ALIAS.items() if n in SIN_LETRAS})
 
 
 def ficha(equipo: Any) -> tuple:
@@ -682,6 +686,17 @@ def ficha(equipo: Any) -> tuple:
     motivos = list(MOTIVOS)        # letras solo en los clubes cuyo escudo real las lleva (data/escudos_clubes.py)
     return (list(SILUETAS)[h[0] % len(SILUETAS)], DIVISIONES[h[1] % len(DIVISIONES)],
             motivos[h[2] % len(motivos)], ('', 'borde', 'corona', 'estrellas1')[h[4] % 4])
+
+
+def ficha_sin_letras(equipo: Any) -> tuple:
+    """La ficha con las iniciales cambiadas por el símbolo del club, o por nada si ya se reconoce sin él."""
+    silueta, division, motivo, detalles = ficha(equipo)
+    if motivo == 'iniciales':
+        nombre = _plano(_nombre(equipo))
+        motivo = _SIMBOLO.get(nombre, 'ninguno')
+        if nombre not in _POR_PLANO and division in LISAS:
+            motivo = list(MOTIVOS)[hashlib.md5(nombre.encode()).digest()[5] % len(MOTIVOS)]
+    return silueta, division, motivo, detalles
 
 
 # ════════════════════════════════════════════════════════════ dibujo
@@ -817,18 +832,19 @@ def _dibujar(esc: tuple, uno: tuple, dos: tuple, letras: str, alto: int) -> pyga
 _CACHE: dict = {}
 
 
-def insignia(equipo: Any, alto: int, uno=None, dos=None) -> pygame.Surface:
-    """El escudo del club a `alto` px. `uno` y `dos` fuerzan los colores (las láminas ya los traen)."""
+def insignia(equipo: Any, alto: int, uno=None, dos=None, letras: bool = True) -> pygame.Surface:
+    """El escudo del club a `alto` px. `uno` y `dos` fuerzan los colores (las láminas ya los traen); `letras`=False lo
+    deja sin iniciales."""
     alto = max(8, int(alto))
     if uno is None or dos is None:
         f = identidad.de(equipo)
         uno, dos = f['principal'], f['secundario']
     uno, dos = tuple(uno), tuple(dos)
-    esc, letras = ficha(equipo), iniciales(_nombre(equipo))
-    clave = (esc, uno, dos, letras, alto)
+    esc, siglas = (ficha(equipo), iniciales(_nombre(equipo))) if letras else (ficha_sin_letras(equipo), '')
+    clave = (esc, uno, dos, siglas, alto)
     s = _CACHE.get(clave)
     if s is None:
         if len(_CACHE) >= _MAX_CACHE:
             _CACHE.clear()
-        s = _CACHE[clave] = _dibujar(esc, uno, dos, letras, alto)
+        s = _CACHE[clave] = _dibujar(esc, uno, dos, siglas, alto)
     return s

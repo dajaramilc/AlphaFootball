@@ -171,8 +171,7 @@ def _retrato(screen, r: pygame.Rect, j, equipo, club) -> None:
     pygame.draw.rect(screen, M.TONO, r)
     M.trama(screen, r, [(r.width, 0), (r.width, r.height), (0, r.height)], 8, 1.3, (120, 120, 120))
     try:
-        saltos = (_estado_activo().get('datos_carrera') or {}).get('caras_salto') or {}
-        s = personajes.busto(j, nombre, r.height - 8, int(saltos.get(str(getattr(j, 'id', 0)), 0) or 0))
+        s = personajes.busto(j, nombre, r.height - 8, personajes.salto_guardado(_estado_activo(), j))
         antes = screen.get_clip()
         screen.set_clip(r.clip(antes) if antes else r)
         screen.blit(s, s.get_rect(midbottom=(r.centerx, r.bottom)))

@@ -405,8 +405,9 @@ def _arrugas(c, t, tela, sitios, ancho=4.0):
                   (v[0] - x * z * .3 + math.cos(a) * 17, v[1] - y * z * .3 + math.sin(a) * 17)], ancho, _pliegue(tela), 1)
 
 
-def _brazo(c, p: Persona, h: dict, i: int, tipo: str, g: float) -> None:
-    """Hombro, codo y mano `i` con grosor `g`: brazo, antebrazo encima y la manga."""
+def _brazo(c, p: Persona, h: dict, i: int, tipo: str, g: float, solo: str = '', vuelta: int = 0) -> None:
+    """Hombro, codo y mano `i` con grosor `g`: brazo, antebrazo encima y la manga. `solo` ('alto', 'bajo' o 'manga') pinta
+    una sola pieza y `vuelta` fija el lado del pulgar (marioneta.py)."""
     ropa, piel, lejos = p.ropa, PJ.PIELES[p.rasgos['piel']], i == 2
     o, e, m, giro = h[f'hombro{i}'], h[f'codo{i}'], h[f'mano{i}'], h[f'giro{i}']
     z = E.LEJOS if lejos else 1
@@ -414,13 +415,13 @@ def _brazo(c, p: Persona, h: dict, i: int, tipo: str, g: float) -> None:
     tela = ropa['dos'] if ropa['diseno'] == 'mangas' else ropa['uno']
     largas = _largas(ropa)
     color = tela if largas else piel
-    k, s = math.cos(giro * RAD), math.sin(giro * RAD)
-    vuelta = -1 if k < -.3 or (not lejos and s < 0 and k < .3) else 1
-    _mano(c, tipo, *m, z * (1.25 if guante else .98), giro, 238 if guante else piel, vuelta)
+    vuelta = vuelta or pulgar(giro, lejos)
+    if solo in ('', 'bajo'):
+        _mano(c, tipo, *m, z * (1.25 if guante else .98), giro, 238 if guante else piel, vuelta)
     e_ = 6 if largas else 0
     arriba = Tubo([(*o, 27 * g + e_), (*_hacia(o, e, .5), 25 * g + e_), (*e, 18 * g + e_)])
     abajo = Tubo([(*e, 18 * g + e_), (*_hacia(e, m, .32), 21 * g + e_), (*m, 12 * g + e_ * .8)], sigue=True)
-    if largas and not guante:
+    if largas and not guante and solo in ('', 'bajo'):
         Tubo([(*_hacia(e, m, .8), 13 * g), (*_hacia(e, m, 1.03), 13 * g)]).pinta(c, PAPEL, 4)
 
     def sombra(t):
@@ -429,9 +430,11 @@ def _brazo(c, p: Persona, h: dict, i: int, tipo: str, g: float) -> None:
             t.lado(c, 1, .74, TINTA)
         if largas:
             _arrugas(c, t, tela, (.3, .62), 3.4)
-    arriba.pinta(c, color, 5, lambda: sombra(arriba))
-    abajo.pinta(c, color, 5, lambda: sombra(abajo))
-    if largas:
+    if solo in ('', 'alto'):
+        arriba.pinta(c, color, 5, lambda: sombra(arriba))
+    if solo in ('', 'bajo'):
+        abajo.pinta(c, color, 5, lambda: sombra(abajo))
+    if largas or solo in ('alto', 'bajo'):
         return
     manga = Tubo([(*o, 28 * g), (*_hacia(o, e, .3), 31 * g), (*_hacia(o, e, .62), 34 * g)], True)
 
@@ -452,8 +455,15 @@ def _brazo(c, p: Persona, h: dict, i: int, tipo: str, g: float) -> None:
     c.cruda(manga.q, tela, 5, pliegues, sin_raya)
 
 
-def _pierna(c, p: Persona, h: dict, v: dict, i: int, g: float) -> None:
-    """Botín, media, muslo y pantalón de la pierna `i`: todo cuelga de los mismos dos huesos."""
+def pulgar(giro: float, lejos: bool) -> int:
+    """De qué lado queda el pulgar según hacia dónde apunta la mano."""
+    k, s = math.cos(giro * RAD), math.sin(giro * RAD)
+    return -1 if k < -.3 or (not lejos and s < 0 and k < .3) else 1
+
+
+def _pierna(c, p: Persona, h: dict, v: dict, i: int, g: float, solo: str = '') -> None:
+    """Botín, media, muslo y pantalón de la pierna `i`: todo cuelga de los mismos dos huesos. `solo` ('pie', 'baja' o
+    'alta') pinta una sola pieza (marioneta.py)."""
     ropa, piel, lejos = p.ropa, PJ.PIELES[p.rasgos['piel']], i == 2
     o, r, m, mira = h[f'cadera{i}'], h[f'rodilla{i}'], h[f'pie{i}'], v[f'd{i}']
     z, w, traje = E.LEJOS if lejos else 1, 5 if lejos else 6, ropa.get('traje')
@@ -461,7 +471,10 @@ def _pierna(c, p: Persona, h: dict, v: dict, i: int, g: float) -> None:
 
     def nodo(q, delante, detras):
         return (*q, delante * g, detras * g) if d > 0 else (*q, detras * g, delante * g)
-    _botin(c, *m, z, v[f't{i}'], 40 if traje else 255, mira)
+    if solo in ('', 'pie'):
+        _botin(c, *m, z, v[f't{i}'], 40 if traje else 255, mira)
+    if solo == 'pie':
+        return
     pan = ropa['pantalon']
     if traje:
         muslo = Tubo([nodo(o, 46, 50), nodo(_hacia(o, r, .5), 42, 42), nodo(r, 32, 31)])
@@ -482,7 +495,10 @@ def _pierna(c, p: Persona, h: dict, v: dict, i: int, g: float) -> None:
         x, y = -math.sin(a) * 60, math.cos(a) * 60
         q1, q2 = _hacia(r, m, .2), _hacia(r, m, .27)
         c._rellenar([(q1[0] - x, q1[1] - y), (q1[0] + x, q1[1] + y), (q2[0] + x, q2[1] + y), (q2[0] - x, q2[1] - y)], raya)
-    t.pinta(c, media, w, de_media)
+    if solo in ('', 'baja'):
+        t.pinta(c, media, w, de_media)
+    if solo == 'baja':
+        return
     n = Tubo([nodo(o, 40, 46), nodo(_hacia(o, r, .5), 40, 38), nodo(_hacia(o, r, .88), 27, 27), nodo(r, 27, 26)])
 
     def de_muslo():
