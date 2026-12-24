@@ -315,16 +315,31 @@ def alternar_favorito(estado: dict, jugador) -> bool:
     """Agrega o quita al jugador de favoritos. Devuelve si quedó como favorito."""
     favs, nombre = _favs(estado), jugador.nombre_completo
     if nombre in favs:
-        favs.remove(nombre)
+        quitar_favorito(estado, jugador)
         return False
     favs.append(nombre)
+    try:        # cómo estaba al empezar a seguirlo: Favoritos cuenta lo que cambió
+        club = next((c for x, c, _e in pool_buscador(estado) if x is jugador), None)
+        fotos_favoritos(estado)[nombre] = foto_favorito(jugador, club)
+    except Exception as e:
+        logger.error(f"No se pudo anotar cómo estaba el favorito {nombre}: {e}")
     return True
+
+
+def fotos_favoritos(estado: dict) -> dict:
+    return estado.setdefault('datos_carrera', {}).setdefault('favoritos_foto', {})
+
+
+def foto_favorito(jugador, club) -> dict:
+    return {'precio': precio_fichaje(jugador), 'media': int(jugador.overall),
+            'club': getattr(club, 'nombre', '') or ''}
 
 
 def quitar_favorito(estado: dict, jugador) -> None:
     nombre = getattr(jugador, 'nombre_completo', None)
     if nombre in _favs(estado):
         _favs(estado).remove(nombre)
+    fotos_favoritos(estado).pop(nombre, None)
 
 
 def favoritos(estado: dict) -> list:
