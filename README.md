@@ -161,6 +161,11 @@ for f in tests/test_*.py; do python "$f" || echo "FAIL $f"; done
 
 En Windows con consola cp1252, usa `PYTHONIOENCODING=utf-8` para evitar errores al imprimir.
 
+## Créditos
+
+Música de la intro: [Metal Song - Energetic](https://opengameart.org/content/metal-song-energetic), CC0 (dominio
+público), de OpenGameArt. Detalle en `alpha_football/assets/intro/CREDITOS.txt`.
+
 ## Licencia
 
 Uso personal / privado. No redistribuir sin autorización del autor.

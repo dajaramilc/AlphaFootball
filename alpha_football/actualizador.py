@@ -21,6 +21,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import zipfile
 from pathlib import Path, PurePosixPath
 from typing import Callable, Optional
@@ -81,6 +82,38 @@ def _descargar(url: str, espera: int) -> bytes:
         raise ValueError(f"URL no permitida: {url}")
     with urllib.request.urlopen(url, timeout=espera) as respuesta:
         return respuesta.read()
+
+
+_adelanto: Optional[tuple] = None      # (hilo, {'datos' | 'error'}) de la consulta que se hace durante la intro
+
+
+def adelantar() -> None:
+    """Empieza a consultar la versión en segundo plano, para que al_iniciar() no haga esperar tras la intro."""
+    global _adelanto
+    if os.environ.get('SDL_VIDEODRIVER') == 'dummy' or os.environ.get('ALPHA_SIN_ACTUALIZAR'):
+        return
+    res: dict = {}
+
+    def bajar():
+        try:
+            res['datos'] = _descargar(URL_VERSION, ESPERA_CONSULTA)
+        except Exception as e:
+            res['error'] = e
+    hilo = threading.Thread(target=bajar, daemon=True)
+    _adelanto = (hilo, res)
+    hilo.start()
+
+
+def _descargar_adelantado(url: str, espera: int) -> bytes:
+    """Como _descargar, pero la versión sale de adelantar() si ya se pidió (una sola vez)."""
+    global _adelanto
+    if url != URL_VERSION or _adelanto is None:
+        return _descargar(url, espera)
+    (hilo, res), _adelanto = _adelanto, None
+    hilo.join(espera)
+    if 'datos' not in res:
+        raise res.get('error') or TimeoutError('sin respuesta a tiempo')
+    return res['datos']
 
 
 def consultar(descargar: Optional[Callable] = None) -> Optional[str]:
@@ -340,7 +373,7 @@ def al_iniciar(revisar_fn: Optional[Callable] = None, mostrar: Optional[Callable
         def paso(titulo: str, texto: str = "", avance: Optional[float] = None) -> None:
             mostrado.append(titulo)
             mostrar(titulo, texto, avance)
-        res = (revisar_fn or revisar)(paso=paso)
+        res = revisar_fn(paso=paso) if revisar_fn else revisar(paso=paso, descargar=_descargar_adelantado)
         if mostrado:
             cerrar()
         return res

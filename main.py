@@ -13,6 +13,7 @@ import sys
 import os
 import logging
 import subprocess
+import threading
 
 # --- DETECCION DE ARGUMENTO DE IMPRESION DE TIMEOUT ---
 # Si el usuario o sistema invoca el juego con la bandera '--print-timeout',
@@ -547,6 +548,22 @@ def _dibujar_oferta_toast(screen: pygame.Surface, estado: dict) -> None:
         logger.error(f"Error al dibujar el aviso de oferta: {e_toast}")
 
 
+def _cargar_durante_la_intro() -> None:
+    """Lo que tarda al arrancar y no dibuja: el audio y las pantallas. Corre en un hilo
+    mientras se ve la intro; main() repite estos pasos después, ya instantáneos, y ahí se avisa de los errores."""
+    import importlib
+    try:
+        from alpha_football import audio
+        audio.init_audio()
+    except Exception as e_audio:
+        logger.warning(f"No se pudo preparar el audio durante la intro: {e_audio}")
+    for ruta_modulo in MODULOS_PANTALLA.values():
+        try:
+            importlib.import_module(ruta_modulo)
+        except Exception as e_modulo:
+            logger.debug(f"{ruta_modulo} no se pudo adelantar: {e_modulo}")
+
+
 # --- Bucle Principal ══════════════════════════════════════════════════════════
 
 def main():
@@ -591,6 +608,21 @@ def main():
         pygame.display.set_caption(TITULO)       # v0.4.15.0: la versión sale del archivo VERSION
         clock = pygame.time.Clock()
 
+        # Intro animada. Mientras corre se adelanta la carga pesada; sin ventana no sale (tests)
+        from alpha_football import mando
+        mando.iniciar()
+        intro = None
+        try:
+            from alpha_football import actualizador
+            actualizador.adelantar()
+            carga = threading.Thread(target=_cargar_durante_la_intro, daemon=True)
+            carga.start()
+            from alpha_football.ui import intro
+            intro.reproducir(screen, _original_event_get)
+            carga.join()
+        except Exception as e_intro:
+            logger.error(f"No se pudo mostrar la intro: {e_intro}")
+
         # v0.4.15.0: auto-actualización (una vez, con la ventana creada y antes del menú)
         aviso_version = ''
         try:
@@ -598,6 +630,7 @@ def main():
             resultado_act = actualizador.al_iniciar()
             if resultado_act.get('reiniciar'):
                 pygame.quit()
+                os.environ['ALPHA_SIN_INTRO'] = '1'      # ya se vio: al reabrirse va directo al menú
                 actualizador.reiniciar()
             aviso_version = resultado_act.get('aviso') or ''
         except Exception as e_act:
@@ -624,8 +657,11 @@ def main():
         try:
             from alpha_football import audio
             audio.init_audio()
-            audio.start_music()
-            logger.info("Música de fondo iniciada.")
+            if intro is not None and intro.pendiente():
+                estado['music_started'] = True       # el menú no la arranca: espera a que se apague la de la intro
+            else:
+                audio.start_music()
+                logger.info("Música de fondo iniciada.")
         except Exception as e_audio:
             logger.warning(f"No se pudo inicializar la música: {e_audio}. El juego correrá en silencio.")
         try:    # v0.4.24.0: sin pistas en la carpeta de música, aviso al iniciar con cómo conseguirlas
@@ -651,9 +687,7 @@ def main():
             logger.error(f"No se pudo cargar la barra de atajos: {e_atajos}")
             _atajos = None
 
-        from alpha_football import mando
         from alpha_football.ui import navegacion, teclado_virtual
-        mando.iniciar()
 
         running = True
         while running:
@@ -826,6 +860,11 @@ def main():
                     horas_anim.dibujar(screen, estado)
             except Exception as e_horas:
                 logger.debug(f"No se pudo mostrar la animación de las horas: {e_horas}")
+
+            # La intro se apaga y sale el menú ya dibujado; al terminar entra la música
+            if intro is not None and intro.fundir(screen):
+                from alpha_football import audio
+                audio.start_music()
 
             pygame.display.flip()
             clock.tick(FPS)
