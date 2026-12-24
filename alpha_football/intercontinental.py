@@ -277,6 +277,8 @@ def _cerrar(estado: dict, reg: dict) -> None:
     except Exception as e:
         logger.error(f"intercontinental: no se pudo publicar al campeón: {e}")
     if campeon == user:
+        from alpha_football import album
+        album.anotar_titulo(estado, 'intercontinental')
         try:   # v0.4.27.0: logro "El Alpha"
             from alpha_football import logros
             logros.desbloquear(estado, 'el_alpha')

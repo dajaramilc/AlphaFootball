@@ -1,0 +1,176 @@
+# -*- coding: utf-8 -*-
+"""
+Alpha Football — LO QUE QUIERE EL JUGADOR.
+Que un club pueda pagar no basta: el jugador compara el cartel del club que lo busca con el suyo, mira si va a
+jugar, su edad, su contrato y de dónde es. `ganas` da la probabilidad (0 a 1) de que acepte y el motivo;
+`quiere_ir` la sortea una sola vez por jugador, club y ventana (insistir cada día no lo convence).
+Lo usan los fichajes de la IA (mercado_ia, rumores) y las ofertas que llegan por tus jugadores.
+"""
+from __future__ import annotations
+
+import random
+from typing import Any, Optional
+
+FIGURA = 83                  # desde esta media el jugador elige: no baja de escalón porque le paguen
+MARGEN_FIGURA = 5            # una figura acepta clubes con cartel hasta su media menos esto
+VETERANO = 33                # desde esta edad acepta una liga menor si es la de su país, Arabia o Estados Unidos
+ULTIMO_BAILE = 34            # a esta edad ya no vuelve a una liga grande desde una menor
+LIGAS_RETIRO = ('arabia', 'mls')
+QUIETUD_FIGURA = 0.35        # aun queriendo, un traspaso de una figura casi nunca se cierra en una ventana
+QUIETUD_DEBUT = 0.30         # en la primera ventana de la carrera las figuras acaban de empezar en su club
+LOCURA = 0.012               # por ventana: la figura que rompe la lógica y se va a un club menor (no en la primera)
+MARGEN_LOCURA = 15           # aun así, el club no puede estar más lejos que esto de su media
+QUIETUD_GRANDE = 0.40        # el que ya está en un club de élite se mueve menos
+
+
+def cartel(club: Any, tipo: str, division: int = 1, nivel: Optional[int] = None) -> float:
+    """Qué tan atractivo es el club: el nivel de su once, más o menos la fuerza de su liga y su categoría."""
+    from alpha_football.market import fuerza_liga, nivel_club
+    nivel = nivel_club(club) if nivel is None else nivel
+    return nivel + 0.4 * (fuerza_liga(tipo) - 85) - (6 if int(division or 1) != 1 else 0)
+
+
+def es_retiro(jugador: Any, tipo_c: str, tipo_v: str = '') -> bool:
+    """Un veterano que baja un escalón por gusto: a su país, a Arabia o a Estados Unidos."""
+    if int(getattr(jugador, 'edad', 27) or 27) < VETERANO or tipo_c == tipo_v:
+        return False
+    return tipo_c in LIGAS_RETIRO or _de_su_pais(jugador, tipo_c)
+
+
+def _de_su_pais(jugador: Any, tipo: str) -> bool:
+    from alpha_football.paises import PAISES
+    pais = next((p['nombre'] for p in PAISES if p['liga_id'] == tipo), '')
+    return bool(pais) and getattr(jugador, 'nacionalidad', '') == pais
+
+
+def _debut(estado: Optional[dict]) -> bool:
+    return int((estado or {}).get('temporada', 1) or 1) <= 1 and _ventana(estado) != 'invierno'
+
+
+def locura(jugador: Any, estado: Optional[dict]) -> bool:
+    """La sorpresa del mercado: unas pocas figuras por año aceptan un destino que nadie esperaba."""
+    if int(jugador.overall) < FIGURA or not isinstance(estado, dict) or _debut(estado):
+        return False
+    semilla = f"locura|{estado.get('temporada', 1)}|{_ventana(estado)}|{jugador.nombre_completo}|{getattr(jugador, 'id', '')}"
+    return random.Random(semilla).random() < LOCURA
+
+
+def _titular(club: Any, media: int, posicion: str, sin: Any = None) -> bool:
+    """¿Sería de los que juegan? (1 portero, 4 defensas, 3 medios, 3 delanteros)."""
+    cupo = {'POR': 1, 'DEF': 4, 'MED': 3, 'DEL': 3}.get(posicion, 3)
+    return sum(1 for x in club.jugadores if x is not sin and x.posicion == posicion and x.overall >= media) < cupo
+
+
+def ganas(jugador: Any, vendedor: Any, tipo_v: str, div_v: int, comprador: Any, tipo_c: str, div_c: int,
+          estado: Optional[dict] = None) -> tuple[float, str]:
+    """(probabilidad de aceptar, motivo principal si no quiere). `vendedor` None = está libre."""
+    from alpha_football.data.clasicos import es_clasico
+    media, edad = int(jugador.overall), int(getattr(jugador, 'edad', 27) or 27)
+    cartel_c = cartel(comprador, tipo_c, div_c)
+    retiro = es_retiro(jugador, tipo_c, tipo_v)
+    if (vendedor is not None and cartel_c >= media - MARGEN_LOCURA and not es_clasico(vendedor, comprador)
+            and locura(jugador, estado)):
+        return 0.8, ""
+    if media >= FIGURA and cartel_c < media - MARGEN_FIGURA and not retiro:
+        return 0.0, "busca un club de más nivel"
+    juega = _titular(comprador, media, jugador.posicion)
+    if vendedor is None:
+        if cartel_c < media - 12 and not retiro:
+            return 0.0, "busca un club de más nivel"
+        return (0.9 if juega else 0.5), "" if juega else "cree que no va a jugar"
+    cartel_v = cartel(vendedor, tipo_v, div_v)
+    if edad >= ULTIMO_BAILE and cartel_c > cartel_v + 4 and not _de_su_pais(jugador, tipo_c):
+        return 0.0, "a su edad no quiere volver a empezar"
+    if es_clasico(vendedor, comprador) and not getattr(jugador, 'pide_salir', False):
+        return 0.0, "no va a jugar en el rival de siempre"
+    delta = cartel_c - cartel_v
+    motivo = "no ve que dé un salto" if delta < 3 else "está a gusto en su club"
+    p = 0.5 + max(-0.6, min(0.4, delta * 0.08))
+    jugaba = _titular(vendedor, media, jugador.posicion, jugador)
+    if juega and not jugaba:
+        p += 0.35
+    elif jugaba and not juega:
+        p -= 0.45
+        motivo = "cree que no va a jugar"
+    if retiro:
+        p = max(p, 0.25 + 0.05 * min(6, edad - VETERANO))
+    if getattr(jugador, 'pide_salir', False) or getattr(jugador, 'transferible', False):
+        p += 0.30
+    if getattr(jugador, 'personalidad', '') == 'mercenario':
+        p += 0.10
+    if 0 < int(getattr(jugador, 'contrato_anios', 0) or 0) <= 1:
+        p += 0.10
+    return max(0.0, min(1.0, p)), motivo
+
+
+def inquietud(jugador: Any, vendedor: Any, tipo_v: str, div_v: int, estado: Optional[dict] = None) -> float:
+    """Probabilidad de que el jugador esté abierto a irse en esta ventana, lo busque quien lo busque. Va aparte de
+    `ganas` porque a una figura la buscan muchos clubes: sorteándolo club por club siempre acabaría moviéndose."""
+    if int(jugador.overall) < FIGURA or getattr(jugador, 'pide_salir', False) or locura(jugador, estado):
+        return 1.0
+    p = QUIETUD_FIGURA
+    if cartel(vendedor, tipo_v, div_v) >= FIGURA and _titular(vendedor, jugador.overall, jugador.posicion, jugador):
+        p *= QUIETUD_GRANDE
+    if _debut(estado):
+        p *= QUIETUD_DEBUT
+    return p
+
+
+def _ventana(estado: Optional[dict]) -> str:
+    try:
+        from alpha_football import temporada
+        return 'invierno' if temporada.ventana_actual(estado) == 'invierno' else 'verano'
+    except Exception:
+        return 'verano'
+
+
+def quiere_ir(jugador: Any, vendedor: Any, tipo_v: str, div_v: int, comprador: Any, tipo_c: str, div_c: int,
+              estado: Optional[dict] = None) -> bool:
+    """La decisión, siempre la misma para ese jugador y ese club durante toda la ventana."""
+    p, _motivo = ganas(jugador, vendedor, tipo_v, div_v, comprador, tipo_c, div_c, estado)
+    if p <= 0:
+        return False
+    semilla = (f"voluntad|{(estado or {}).get('temporada', 1)}|{_ventana(estado)}|{jugador.nombre_completo}|"
+               f"{getattr(jugador, 'id', '')}|")
+    if random.Random(semilla).random() >= inquietud(jugador, vendedor, tipo_v, div_v, estado):
+        return False
+    return random.Random(semilla + comprador.nombre).random() < p
+
+
+def elegir_destino(jugador: Any, vendedor: Any, tipo_v: str, div_v: int, clubes: list, azar: Any,
+                   estado: Optional[dict] = None) -> Optional[tuple]:
+    """De los clubes que pueden pagarlo [(club, tipo)], todos de 1ª, el que elige un jugador que SÍ se va. Pesa lo
+    que le gusta cada uno; si ninguno le gusta, el de cartel más cercano a su media."""
+    if not clubes:
+        return None
+    pesos = [ganas(jugador, vendedor, tipo_v, div_v, c, t, 1, estado)[0] for c, t in clubes]
+    pesos = [p if abs(cartel(c, t) - jugador.overall) <= 12 or es_retiro(jugador, t, tipo_v) else 0
+             for p, (c, t) in zip(pesos, clubes)]
+    if sum(pesos) > 0:
+        return azar.choices(clubes, weights=pesos)[0]
+    return min(clubes, key=lambda c: abs(cartel(c[0], c[1]) - jugador.overall))
+
+
+def liga_de(estado: dict, club: Any) -> tuple[str, int]:
+    """(tipo, división) de la liga donde juega el club; la tuya si no está en ninguna."""
+    from alpha_football.mercado_ia import ligas_de_la_partida
+    for liga, tipo, div in ligas_de_la_partida(estado or {}):
+        if any(e is club for e in liga.equipos):
+            return tipo, div
+    return str(getattr((estado or {}).get('liga'), 'tipo', '') or ''), int(getattr((estado or {}).get('liga'), 'division', 1) or 1)
+
+
+def interesados(jugador: Any, mi_equipo: Any, clubes: list, estado: Optional[dict]) -> list:
+    """De los clubes que podrían ofertar por un jugador TUYO, los que él escucharía (sin sortear: tú decides
+    si lo vendes). Si no le gusta ninguno, lista vacía."""
+    if not isinstance(estado, dict):
+        return list(clubes)
+    tipo_v, div_v = liga_de(estado, mi_equipo)
+    donde = {id(e): (t, d) for liga, t, d in _ligas(estado) for e in liga.equipos}
+    return [c for c in clubes if ganas(jugador, mi_equipo, tipo_v, div_v, c,
+                                       *donde.get(id(c), (tipo_v, 1)), estado)[0] > 0]
+
+
+def _ligas(estado: dict) -> list:
+    from alpha_football.mercado_ia import ligas_de_la_partida
+    return ligas_de_la_partida(estado)

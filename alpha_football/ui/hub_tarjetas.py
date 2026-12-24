@@ -211,6 +211,15 @@ def _carrera(estado, mi):
     return str(estado.get('temporada', 1)), "temporada en curso", filas, False
 
 
+def _album(estado, mi):
+    from alpha_football import album as A
+    lista = A.jugadores(estado)
+    goleadores = sorted((x for x in lista if x[2]['g']), key=lambda x: -x[2]['g'])
+    return (str(len(lista)), _plural(len(lista), "jugador tuyo", "jugadores tuyos"),
+            [(f['n'], f"{r['g']} goles") for _k, f, r in goleadores[:8]]
+            or [("Las estampas están por pegar", "")], False)
+
+
 def _otras_ligas(estado, mi):
     from alpha_football.paises import pais_de
     liga_mia = getattr(estado.get('liga'), 'tipo', '')
@@ -318,7 +327,7 @@ DATOS = {
     'buscador_screen': _buscador, 'favoritos_screen': _favoritos, 'ofertas_screen': _ofertas,
     'historial_pases_screen': _historial, 'ojeador_screen': _ojeador,
     'notificaciones_screen': _notificaciones, 'noticias_screen': _noticias, 'stats_screen': _estadisticas,
-    'copa_screen': _copa, 'career_screen': _carrera, 'otras_ligas_screen': _otras_ligas,
+    'copa_screen': _copa, 'career_screen': _carrera, 'album_screen': _album, 'otras_ligas_screen': _otras_ligas,
     'objetivos_screen': _objetivos, 'contrato_dt_screen': _contrato, 'ofertas_dt_screen': _ofertas_dt,
     'finanzas_screen': _resumen, 'contratos': _contratos, 'patrocinios_screen': _patrocinios,
 }

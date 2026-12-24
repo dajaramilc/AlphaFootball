@@ -380,6 +380,7 @@ _TEXTO_TARJETA = {
     'stats_screen': "Goleadores, asistidores, vallas invictas y mejores notas de la liga y tu equipo.",
     'copa_screen': "Tu copa internacional: fase de liga o grupos, llaves y estadísticas.",
     'career_screen': "Tus temporadas anteriores, títulos y récords como DT.",
+    'album_screen': "Todos los jugadores que has tenido y lo que hicieron contigo.",
     'otras_ligas_screen': "Tablas y resultados de las demás ligas y sus copas, en vivo.",
     'objetivos_screen': "Lo que exige la directiva esta temporada y su confianza en ti.",
     'contrato_dt_screen': "Tu sueldo, años de contrato, patrimonio y la renovación con el club.",
@@ -1021,6 +1022,34 @@ def _ayuda_despido(estado: dict) -> list:
     return its
 
 
+
+
+def _ayuda_album(estado: dict) -> list:
+    from alpha_football.ui import album_screen as AL
+    from alpha_football.ui import manga as M
+    volver = (M.R_VOLVER, "Volver", "Regresa al hub (también ESC).")
+    if estado.get('album_ficha'):
+        return [(AL.R_PERFIL, "Su historia", "Cómo llegó, cómo salió y dónde anda hoy."),
+                (AL.R_CURVA, "Curva", "La media con la que llegó y cómo cerró cada temporada."),
+                (AL.R_TEMPS, "Temporadas", "Liga y copas juntas; la columna Copa muestra la parte de copa. ↑ ↓ o rueda."),
+                (AL.R_VITRINA, "Vitrina", "Títulos ganados estando en la plantilla y premios personales."),
+                (_union([AL.R_ANTERIOR, AL.R_SIGUIENTE]), "Otro jugador", "← → pasan por la lista."),
+                (AL.R_CERRAR, "Cerrar", "Vuelve al álbum (también ESC)."), volver]
+    tabs = (_union([AL.rect_tab(i) for i in range(3)]), "Pestañas", "Leyendas, todos los jugadores o año por año (1 2 3).")
+    tab = estado.get('album_tab')
+    if tab == 'jugadores':
+        return [tabs, (_union([AL.rect_filtro(i) for i in range(4)]), "Filtros", "Todos, los que siguen, los que se fueron o la cantera (F)."),
+                (AL.R_CLUB, "Club", "Solo los que jugaron contigo en ese club (C)."),
+                (AL.R_TABLA, "Lista", "Clic en un título de columna ordena (S). Clic o Enter abre la ficha; rueda para bajar."),
+                volver]
+    if tab == 'temporadas':
+        return [tabs, (_union([AL.R_ANIO_ANT, AL.R_ANIO_SIG]), "Año", "Cambia de temporada (← →)."),
+                (AL.R_FIGURA, "Figura", "Quien más pesó ese año. Clic abre su ficha."),
+                (AL.R_ONCE, "Mejor once", "Los once con mejor temporada entre nota, partidos y goles."), volver]
+    return [tabs, (AL.R_CONTENIDO, "Podios", "Los tres primeros de cada récord contigo. Clic abre su ficha."), volver]
+
+
+AYUDA['album_screen'] = _ayuda_album
 AYUDA['historial_pases_screen'] = _ayuda_historial_pases
 AYUDA['cantera_screen'] = _ayuda_cantera
 AYUDA['calendario_screen'] = _ayuda_calendario

@@ -296,6 +296,8 @@ def desarrollar_plantilla_post_partido(
     except Exception as e_fam:
         logger.debug(f"No se pudo actualizar familiaridad táctica: {e_fam}")
 
+    from alpha_football import album
+    album.anotar_partido(equipo, reporte, goles_contra)
     return reporte
 
 
