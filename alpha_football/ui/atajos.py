@@ -59,6 +59,7 @@ ATAJOS = {
     'veredicto_screen': "Enter Continuar · H Ayuda",
     'gala_balon_screen': "Enter Continuar · H Ayuda",   # v0.4.17.0
     'ofertas_dt_screen': "↑ ↓ Botón · Enter Pulsar · H Ayuda · ESC Volver",
+    'album_screen': "1 2 3 Pestaña · ↑ ↓ RePág AvPág Jugador · Enter Ficha · F Filtro · C Club · S Orden · ← → Cambiar · H Ayuda · ESC Volver",
 }
 
 # La plantilla cambia de atajos con su pestaña (y con la ficha o la ventana del curso abiertas)
