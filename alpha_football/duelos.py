@@ -30,7 +30,7 @@ PESO_MARCA = {
 }
 
 # El arquero. PESO_ARQUERO = cuánto cambia la probabilidad de gol por cada punto de diferencia
-PROB_GOL_PUERTA: float = 0.53
+PROB_GOL_PUERTA: float = 0.60        # con las medias reales: 2,1-2,8 goles por partido según la liga
 PESO_ARQUERO: float = 0.008
 PROB_GOL_SIN_ARQUERO: float = 0.86
 

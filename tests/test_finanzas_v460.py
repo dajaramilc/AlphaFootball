@@ -244,7 +244,8 @@ def test_oferta_segun_calif_y_maximo_2():
     from alpha_football import ofertas_dt as O, directiva as D
     orig = D._jugadas
     try:
-        e = estado_carrera(); liga = e['liga']; mi = e['mi_equipo']
+        e = estado_carrera(idx=11);   # con el mejor club no hay quién mejore
+        liga = e['liga']; mi = e['mi_equipo']
         from alpha_football.ui.league_screen import inicializar_calendario_liga
         inicializar_calendario_liga(liga)
         e['datos_carrera']['calif_dt'] = 80

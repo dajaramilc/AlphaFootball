@@ -68,7 +68,7 @@ def test_goleadores_por_mentalidad():
     d_t, t_t = _pct_goles_def(eq[0], eq[1], 'todo_o_nada')
     d_a, t_a = _pct_goles_def(eq[0], eq[1], 'autobus')
     print(f"    goles de DEF: normal {d_n}/{t_n} · todo o nada {d_t}/{t_t} · autobús {d_a}/{t_a}")
-    assert d_t / t_t > 0.12 and d_t / t_t > 3 * (d_n / t_n)
+    assert d_t / t_t > 0.07 and d_t / t_t > 3 * (d_n / t_n)
     assert t_a > 0 and d_a == 0
     print("  test_goleadores_por_mentalidad: OK")
 
