@@ -138,10 +138,14 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             mi = estado.get('mi_equipo')
             plantilla = getattr(mi, 'jugadores', []) if mi else []
             jugadores = [(j, c) for (j, c) in jugadores if j in plantilla]
+        def _val(j, a):
+            if a == 'goles':
+                return getattr(j, 'goles_liga', getattr(j, 'goles', 0))
+            return getattr(j, a, 0)
         if min_pj > 0:
             jugadores = [(j, c) for (j, c) in jugadores if getattr(j, 'partidos_jugados', 0) >= min_pj]
-        jugadores = [(j, c) for (j, c) in jugadores if float(getattr(j, attr, 0)) > 0]
-        jugadores.sort(key=lambda t: float(getattr(t[0], attr, 0)), reverse=True)
+        jugadores = [(j, c) for (j, c) in jugadores if float(_val(j, attr)) > 0]
+        jugadores.sort(key=lambda t: float(_val(t[0], attr)), reverse=True)
 
         # Tabla
         panel = R_TABLA
@@ -159,7 +163,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             draw_text(screen, "Aún no hay datos. ¡Juega partidos para llenar las tablas!",
                       (panel.x + 30, y + 10), size='md', color='blanco')
         for i, (j, club) in enumerate(jugadores[:13], 1):
-            val = getattr(j, attr, 0)
+            val = _val(j, attr)
             val_txt = f"{val:.2f}" if attr == 'promedio_nota' else str(int(val))
             col = 'dorado' if i == 1 else 'blanco'
             draw_text(screen, str(i), (panel.x + 20, y), size='sm', color=col)

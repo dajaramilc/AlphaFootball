@@ -256,6 +256,11 @@ def _mover_ida(estado: dict, jugador, dueno, destino, reg: dict) -> None:
     from alpha_football.finanzas import quitar_de_plantilla, completar_plantilla
     quitar_de_plantilla(dueno, jugador)
     destino.jugadores.append(jugador)
+    try:
+        from alpha_football.models import ajustar_goles_por_liga
+        ajustar_goles_por_liga(jugador, estado, dueno, destino)
+    except Exception as e_g:
+        logger.error(f"No se pudieron ajustar los goles por liga en el préstamo: {e_g}")
     if destino is not _mi(estado):
         destino.alineacion_activa = None
     t, jor, _n = _momento(estado)
@@ -292,6 +297,11 @@ def _mover_vuelta(estado: dict, jugador, motivo: str = "terminó el préstamo") 
     jugador.prestamo = None
     _invalidar()
     if dueno is not None:
+        try:
+            from alpha_football.models import ajustar_goles_por_liga
+            ajustar_goles_por_liga(jugador, estado, club, dueno)
+        except Exception as e_g:
+            logger.error(f"No se pudieron ajustar los goles por liga al volver del préstamo: {e_g}")
         dueno.jugadores.append(jugador)
         if dueno is not _mi(estado):
             dueno.alineacion_activa = None

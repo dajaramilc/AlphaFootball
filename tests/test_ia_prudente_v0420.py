@@ -57,7 +57,8 @@ def _compro(log, eq):
 # ---------------------------------------------------------------- 1: el saldo al cargar
 def test_saldo_negativo_no_se_multiplica_al_cargar():
     assert Equipo.from_dict({'nombre': 'X', 'balance': -113485, 'jugadores': []}).balance == -113485
-    assert Equipo.from_dict({'nombre': 'X', 'balance': 50, 'jugadores': []}).balance == 50_000_000   # base vieja, en millones
+    assert Equipo.from_dict({'nombre': 'X', 'balance': 50, 'jugadores': []}).balance == 50          # balance ya viene en dólares
+    assert Equipo.from_dict({'nombre': 'X', 'presupuesto': 50, 'jugadores': []}).balance == 50_000_000   # base vieja, en millones
     print("  test_saldo_negativo_no_se_multiplica_al_cargar: OK")
 
 

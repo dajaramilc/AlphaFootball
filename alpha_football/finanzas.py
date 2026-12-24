@@ -445,8 +445,10 @@ def vender_mejor(estado: dict) -> Optional[str]:
     if mi is None or not mi.jugadores:
         return None
     from alpha_football import traspasos_pendientes as TP
+    from alpha_football.mercado_ia import _ultimo_portero
     vendibles = [j for j in mi.jugadores if TP.pendiente_de(estado, j) is None   # no vender dos veces al mismo
-                 and not getattr(j, 'prestamo', None)]                           # a préstamo: no se toca
+                 and not getattr(j, 'prestamo', None)                           # a préstamo: no se toca
+                 and not _ultimo_portero(mi, j)]                                # ni al último portero
     if not vendibles:
         return None
     estrella = max(vendibles, key=_valor)
@@ -469,6 +471,11 @@ def vender_mejor(estado: dict) -> Optional[str]:
     quitar_de_plantilla(mi, estrella)
     comprador.jugadores.append(estrella)
     estrella.transferible = estrella.pide_salir = False     # v3.1.0
+    try:
+        from alpha_football.models import ajustar_goles_por_liga
+        ajustar_goles_por_liga(estrella, estado, mi, comprador)
+    except Exception as e_g:
+        logger.error(f"No se pudieron ajustar los goles por liga de {estrella.nombre_completo}: {e_g}")
     try:  # v4.4.0: se borra la escalada de salida
         from alpha_football.salidas import limpiar as _limpiar_salida
         _limpiar_salida(estrella)
@@ -704,6 +711,17 @@ def cierre_temporada(estado: dict) -> list:
                 j.contrato_anios = azar.randint(1, 3)
     if mi is not None:
         completar_plantilla(mi)
+        try:    # v0.5.0: la alineación no puede quedar con menos de 11 ni sin portero
+            alin = getattr(mi, 'alineacion_activa', None) or estado.get('alineacion_activa')
+            titulares = [mi.jugadores[i] for i in (getattr(alin, 'titulares', []) or [])
+                         if 0 <= i < len(mi.jugadores)] if alin else []
+            if len(titulares) < 11 or not any(getattr(j, 'posicion', '') == 'POR' for j in titulares):
+                from alpha_football.models import alineacion_por_defecto
+                nueva_alin = alineacion_por_defecto(mi)
+                mi.alineacion_activa = nueva_alin
+                estado['alineacion_activa'] = nueva_alin
+        except Exception as e_alin_cierre:
+            logger.error(f"No se pudo rehacer la alineación por defecto al cerrar: {e_alin_cierre}")
     estado.setdefault('datos_carrera', {})['salidas_libres'] = salidas
     if mi is not None:     # v4.6.0: 1ª temporada en rojo = −6 puntos; 2ª seguida = despido
         dc = estado.setdefault('datos_carrera', {})
@@ -748,16 +766,17 @@ MINIMO_POR_POSICION = {'POR': 2, 'DEF': 5, 'MED': 5, 'DEL': 3}
 PLANTILLA_MINIMA = 18
 
 
-def generar_reemplazo(posicion: str, estrellas_equipo: float):
+def generar_reemplazo(posicion: str, estrellas_equipo: float, id_jugador: int = 0):
     """Juvenil de relleno para completar la plantilla (nivel según las estrellas del club)."""
     from alpha_football.models import Jugador
     from alpha_football.nombres import nombre_unico   # v4.4.0: sin nombres repetidos
     lo = int(40 + float(estrellas_equipo or 3.0) * 5)
     hi = min(lo + 20, 76)
     nombre, apellido = nombre_unico()
+    id_final = int(id_jugador or 0) or random.randint(10_000, 999_999)
     return Jugador(nombre=nombre, apellido=apellido, posicion=posicion,
                    ataque=random.randint(lo, hi), defensa=random.randint(lo, hi), fisico=random.randint(lo, hi),
-                   tecnica=random.randint(lo, hi), mental=random.randint(lo, hi))
+                   tecnica=random.randint(lo, hi), mental=random.randint(lo, hi), id=id_final)
 
 
 def completar_plantilla(equipo) -> None:
@@ -774,8 +793,10 @@ def completar_plantilla(equipo) -> None:
             faltan += [pos] * max(0, minimo - tiene)
         while len(equipo.jugadores) + len(faltan) < PLANTILLA_MINIMA:
             faltan.append('MED')
+        siguiente_id = max([int(getattr(j, 'id', 0) or 0) for j in equipo.jugadores] + [10_000]) + 1
         for pos in faltan:
-            nuevo = generar_reemplazo(pos, estrellas)
+            nuevo = generar_reemplazo(pos, estrellas, siguiente_id)
+            siguiente_id += 1
             nuevo.salario, nuevo.contrato_anios, nuevo.clausula = contrato_inicial(nuevo)
             nuevo.contrato_anios = max(2, nuevo.contrato_anios)
             equipo.jugadores.append(nuevo)

@@ -179,6 +179,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         if click_pos and btn_cont.collidepoint(click_pos):
             # Limpiar data para que no se re-muestre en otra ocasion
             estado.pop('promo_releg_data', None)
+            (estado.get('datos_carrera') or {}).pop('promo_releg_data', None)
             # v2.3.5: la temporada YA avanzó antes de llegar aquí; volver al resumen
             # mostraba la tabla vacía y al pulsar de nuevo avanzaba OTRA temporada.
             return "league_screen"
@@ -188,4 +189,5 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         logger.error(f"Error en promo_releg_screen: {e}")
         # Fallback defensivo: si algo explota, avanzamos al resumen
         estado.pop('promo_releg_data', None)
+        (estado.get('datos_carrera') or {}).pop('promo_releg_data', None)
         return "league_screen"

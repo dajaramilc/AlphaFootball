@@ -161,7 +161,7 @@ def _cumplir_ia(estado: dict, r: dict) -> bool:
             or len(vendedor.jugadores) <= MI.PLANTILLA_MIN_VENDEDOR
             or int(getattr(comprador, 'sin_fichajes_hasta', 0) or 0) >= int(estado.get('temporada', 1) or 1)):
         return False
-    MI._traspasar(j, vendedor, comprador, precio, tipo_c)
+    MI._traspasar(j, vendedor, comprador, precio, tipo_c, estado)
     registrar_pase(estado, j, vendedor.nombre, comprador.nombre, precio, False, confirmado=True)
     estado.setdefault('mercado_ia_log', []).append(
         f"{comprador.nombre} ficha a {j.nombre_completo} ({j.posicion} {j.overall}) de {vendedor.nombre} por ${precio:,}")

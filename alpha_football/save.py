@@ -57,6 +57,11 @@ def campos_divisiones(estado: dict) -> dict:
         guardar_libres(estado)
     except Exception as e_lib:
         logger.error(f"No se pudo guardar la bolsa de agentes libres: {e_lib}")
+    try:    # v0.5.0: las ofertas recibidas viajan en datos_carrera['ofertas_recibidas']
+        from alpha_football.negociacion import guardar_ofertas
+        guardar_ofertas(estado)
+    except Exception as e_of:
+        logger.error(f"No se pudieron guardar las ofertas recibidas: {e_of}")
     return {
         "liga_usuario_division": int(getattr(liga, 'division', estado.get('liga_usuario_division', 1)) or 1),
         "segunda_division": {t: l.to_dict() for t, l in (estado.get('segunda_division') or {}).items() if l},

@@ -323,6 +323,7 @@ def evaluar_temporada(estado: dict, posicion: int) -> dict:
     msg = C.enviar(estado, 'directiva', f"Evaluación de la temporada {temporada_fin}", texto_evaluacion(info),
                    C.accion('objetivos_screen', "VER OBJETIVOS"))
     estado['veredicto_pendiente'] = {'correo_id': msg['id'], 'tipo': veredicto, 'info': info}
+    dc['veredicto_pendiente'] = estado['veredicto_pendiente']
     return info
 
 

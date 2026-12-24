@@ -56,6 +56,7 @@ class Jugador:
     id: int = 0                  # Identificador para mercado/guardado
     partidos_sancion: int = 0
     goles: int = 0
+    goles_liga: int = 0                # v0.5.0: goles en la liga actual (el total vive en `goles`)
     # --- Fase 3: desarrollo dinámico y valor de mercado ---
     asistencias: int = 0
     partidos_jugados: int = 0
@@ -238,6 +239,8 @@ class Jugador:
                 
             partidos_sancion = int(datos.get("partidos_sancion", 0))
             goles = int(datos.get("goles", 0))
+            goles_liga = datos.get("goles_liga")
+            goles_liga = goles if goles_liga is None else int(goles_liga or 0)
             # Fase 3: campos de desarrollo y valor (tolerantes con saves viejos)
             asistencias = int(datos.get("asistencias", 0))
             partidos_jugados = int(datos.get("partidos_jugados", 0))
@@ -272,6 +275,7 @@ class Jugador:
                 id=id_jug,
                 partidos_sancion=partidos_sancion,
                 goles=goles,
+                goles_liga=goles_liga,
                 asistencias=asistencias,
                 partidos_jugados=partidos_jugados,
                 promedio_nota=promedio_nota,
@@ -450,9 +454,11 @@ class Equipo:
             jugadores = [Jugador.from_dict(j) for j in jugadores_datos]
             
             # Soporte de mapeo balance vs presupuesto (esquema Claude millones vs enteros)
-            balance = int(datos.get("balance", datos.get("presupuesto", 10.0) * 1_000_000))
-            if 0 < balance < 1000: # Claude usaba presupuestos como 50 (millones). v0.4.20.0: solo positivos (un rojo se multiplicaba por un millón en cada carga)
-                balance = int(balance * 1_000_000)
+            if "balance" in datos:
+                balance = int(datos.get("balance") or 0)
+            else:
+                _pres = datos.get("presupuesto", 10.0)
+                balance = int(float(10.0 if _pres is None else _pres) * 1_000_000)
 
             return cls(
                 nombre=str(datos.get("nombre", "Equipo")),
@@ -1060,6 +1066,35 @@ class Alineacion:
         except Exception as e:
             logger.error(f"Error al validar cuotas de formación: {e}")
             return self.es_valida(jugadores)
+
+
+def misma_liga(estado: dict, club_a, club_b) -> bool:
+    """True si dos clubes juegan en la misma liga (país + división) de la partida."""
+    def _liga(club):
+        if club is None:
+            return None
+        ligas = [estado.get('liga')]
+        for clave in ('primera_division', 'segunda_division'):
+            ligas += list((estado.get(clave) or {}).values())
+        for liga in ligas:
+            if liga is None:
+                continue
+            for eq in getattr(liga, 'equipos', []) or []:
+                if eq is club or (getattr(eq, 'id', None) is not None and getattr(eq, 'id') == getattr(club, 'id', None)):
+                    return (getattr(liga, 'tipo', ''), int(getattr(liga, 'division', 1) or 1))
+        return None
+    return _liga(club_a) == _liga(club_b)
+
+
+def ajustar_goles_por_liga(jugador, estado: dict, origen, destino) -> None:
+    """Al cambiar de liga, los goles de la liga actual vuelven a cero; el total (`goles`) no se toca."""
+    try:
+        if jugador is None or origen is None or destino is None:
+            return
+        if not misma_liga(estado, origen, destino):
+            jugador.goles_liga = 0
+    except Exception as e:
+        logger.error(f"No se pudieron ajustar los goles por liga de {getattr(jugador, 'nombre', '?')}: {e}")
 
 
 def alineacion_por_defecto(equipo: Equipo) -> Alineacion:

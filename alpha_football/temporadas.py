@@ -207,6 +207,7 @@ def reiniciar_ligas(lista: Iterable) -> None:
             eq.gc = 0
             for j in eq.jugadores:
                 j.goles = 0
+                j.goles_liga = 0
                 j.asistencias = 0
                 j.partidos_jugados = 0
                 j.porterias_cero = 0
