@@ -17,6 +17,7 @@ from typing import Any, Optional
 import pygame
 
 from alpha_football import formaciones as F
+from alpha_football import identidad
 
 # Importación resiliente del tema visual
 try:
@@ -64,34 +65,12 @@ CHARLAS_MT = {
 
 # --- Funciones Auxiliares de Dibujo y Resiliencia ═════════════════════════════
 
-def get_team_color(team_id: str) -> tuple[int, int, int]:
-    """
-    Retorna un color RGB de forma determinista para los escudos de los equipos.
-    Asegura que si ocurre algún error se retorne un color por defecto (azul).
-    """
+def get_team_color(equipo) -> tuple[int, int, int]:
+    """Color del club (Equipo o nombre) legible sobre el fondo del partido."""
     try:
-        if not team_id:
-            return (0, 191, 255)
-            
-        hash_val = sum(ord(character) for character in team_id)
-        # Paleta de colores vivos y alegres de fútbol
-        palette = [
-            (255, 68, 68),    # Rojo brillante
-            (0, 120, 255),    # Azul vibrante
-            (255, 165, 0),    # Naranja energético
-            (128, 0, 128),    # Púrpura real
-            (0, 180, 180),    # Verde azulado
-            (255, 215, 0),    # Oro campeón
-            (180, 0, 0),      # Vinotinto clásico
-            (0, 100, 80),     # Verde pasto profundo
-            (255, 105, 180),  # Rosa alegre
-            (70, 130, 180),   # Azul acero
-            (154, 205, 50),   # Verde lima
-            (210, 105, 30)    # Chocolate/marrón
-        ]
-        return palette[hash_val % len(palette)]
+        return identidad.color_marcador(identidad.de(equipo))
     except Exception as e_color:
-        logger.warning(f"Error al calcular color del equipo para '{team_id}': {e_color}. Usando azul por defecto.")
+        logger.warning(f"Error al calcular el color del equipo: {e_color}. Usando azul por defecto.")
         return (0, 191, 255)
 
 def draw_team_shield(screen: pygame.Surface, pos: tuple[int, int], color: tuple[int, int, int]) -> None:
@@ -1458,8 +1437,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         visitante_nombre_trunc = (getattr(visitante, 'corto', None) or visitante.nombre)[:20].upper()
         
         # Dibujar escudos decorativos al lado de los nombres de los equipos
-        color_local = get_team_color(local.id)
-        color_visitante = get_team_color(visitante.id)
+        color_local, color_visitante = identidad.colores_partido(local, visitante)
         
         draw_team_shield(screen, (60, 48), color_local)
         draw_text(screen, local_nombre_trunc, (95, 50), size='lg', color='blanco')

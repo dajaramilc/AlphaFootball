@@ -83,6 +83,8 @@ class Jugador:
     # v3.1.0: vestuario y físico. resistencia/personalidad vacíos = derivar (saves viejos).
     resistencia: int = 0
     energia: float = 100.0
+    dorsal: int = 0                    # 0 = sin asignar (identidad.dorsales)
+    dorsal_club: str = ""              # club que le dio el dorsal: al cambiar de club es "nuevo"
     personalidad: str = ""
     pide_salir: bool = False
     jornadas_moral_baja: int = 0
@@ -264,6 +266,8 @@ class Jugador:
                 apellido=apellido,
                 posicion=posicion,
                 puesto=str(datos.get("puesto", "") or ""),
+                dorsal=int(datos.get("dorsal", 0) or 0),
+                dorsal_club=str(datos.get("dorsal_club", "") or ""),
                 puestos_sec=[str(p) for p in (datos.get("puestos_sec") or [])][:4],
                 ataque=ataque,
                 defensa=defensa,
@@ -371,6 +375,9 @@ class Equipo:
     dt_sin: bool = False        # v0.4.22.0: el editor dejó al club sin DT (la carrera le genera uno)
     # v4.9.2: patrocinios de la primera temporada puestos en el editor ({espacio: marca}; vacío = los reales)
     patrocinios: dict = field(default_factory=dict)
+    # colores y dorsal puestos a mano (vacío = la ficha del club) y nombre antes de editarlo
+    identidad: dict = field(default_factory=dict)
+    nombre_original: str = ""
     sin_fichajes_hasta: int = 0   # v4.6.0: quebró: no ficha hasta terminar esa temporada
     sancion_puntos: int = 0       # v4.6.0: puntos restados por quiebra esta temporada (el recuento los respeta)
 
@@ -498,6 +505,8 @@ class Equipo:
                 dt_edad=int(datos.get("dt_edad", 0) or 0),
                 dt_sin=bool(datos.get("dt_sin", False)),
                 patrocinios={str(k): str(v) for k, v in (datos.get("patrocinios") or {}).items() if v},  # v4.9.2
+                identidad=dict(datos.get("identidad") or {}),
+                nombre_original=str(datos.get("nombre_original", "") or ""),
             )
         except Exception as e:
             logger.error(f"Error al reconstruir Equipo: {e}")

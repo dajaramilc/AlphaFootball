@@ -444,13 +444,13 @@ def _regiones_ok(estado, nombres):
     return all(por_nombre[n][3] in permitidas for n in nombres)
 
 
-def test_catalogo_150_marcas():
+def test_catalogo_de_marcas():
     ms = P.MARCAS
-    assert len(ms) == 150 and ms is PAT.MARCAS
-    assert len({m[0] for m in ms}) == 150
-    assert all(len(m) == 4 and m[2] in P.PERFILES and m[3] in ('global', 'europa', 'sudamerica') for m in ms)
-    assert {m[3] for m in ms} == {'global', 'europa', 'sudamerica'}
-    print("  test_catalogo_150_marcas: OK")
+    assert len(ms) == 281 and ms is PAT.MARCAS
+    assert len({m[0] for m in ms}) == 281
+    assert all(len(m) == 4 and m[2] in P.PERFILES and m[3] in ('global', 'europa', 'sudamerica') + P.REGIONES_PROPIAS for m in ms)
+    assert {m[3] for m in ms} == set(('global', 'europa', 'sudamerica') + P.REGIONES_PROPIAS)
+    print("  test_catalogo_de_marcas: OK")
 
 
 def test_reales_existen_y_son_compatibles():
@@ -463,7 +463,10 @@ def test_reales_existen_y_son_compatibles():
                 primeras[q.nombre] = tipo
     assert len(primeras) == 96
     assert len(PAT.PATROCINIOS_REALES) >= 60
-    for club, d in PAT.PATROCINIOS_REALES.items():
+    viejos = list(PAT.PATROCINIOS_REALES.items())
+    viejos = viejos[:[c for c, _d in viejos].index('Bayerna de Munich')]   # las ligas nuevas: test_identidad_clubes
+    viejos += [(a, PAT.PATROCINIOS_REALES[a]) for a in PAT.ALIAS_BD_EDITADA]
+    for club, d in viejos:
         # v4.9.1: según la base (por defecto o editada) 3 clubes de LaLiga tienen otro nombre
         alias = club in PAT.ALIAS_BD_EDITADA or club in PAT.ALIAS_BD_EDITADA.values()
         assert club in primeras or alias, f"{club} no es un club de 1ª"
@@ -529,7 +532,7 @@ TESTS += [test_evaluar_temporada_bonos_y_reputacion, test_cambio_division, test_
           test_revisar_jornada_ventanas, test_enganches_del_ciclo]
 TESTS += [test_pantalla_patrocinios, test_pantalla_registrada_con_ayuda_y_atajos]
 # v4.9.1: van primero porque los tests de cierre de temporada mutan las ligas cacheadas (ascensos/descensos)
-TESTS = [test_catalogo_150_marcas, test_reales_existen_y_son_compatibles, test_region_nunca_cruza,
+TESTS = [test_catalogo_de_marcas, test_reales_existen_y_son_compatibles, test_region_nunca_cruza,
          test_club_real_arranca_con_sus_marcas, test_club_sin_entrada_marcas_de_su_region] + TESTS
 # --- TESTS-FIN ---
 
