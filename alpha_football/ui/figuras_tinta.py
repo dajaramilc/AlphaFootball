@@ -237,7 +237,7 @@ def persona(jugador: Any = None, club: Any = None, salto: int = 0, traje: bool =
     """La Persona de un jugador (objeto o dict con id, nombre, dorsal, pos) y su club (Equipo, dict o nombre)."""
     j = jugador if not isinstance(jugador, dict) else SimpleNamespace(
         id=jugador.get('id') or 0, nombre_completo=str(jugador.get('nombre') or ''), dorsal=jugador.get('dorsal') or '',
-        posicion=jugador.get('pos') or '', nacionalidad=jugador.get('pais') or '')
+        posicion=jugador.get('pos') or '', nacionalidad=jugador.get('pais') or '', edad=jugador.get('edad') or 0)
     nombre = str(getattr(j, 'nombre_completo', '') or '')
     if j is None:
         j = SimpleNamespace(id=0, nombre_completo=f"{getattr(club, 'nombre', club)}", dorsal='', posicion='')

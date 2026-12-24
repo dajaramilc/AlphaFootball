@@ -7,12 +7,16 @@ Decide qué cara lleva cada uno; dibujarla es cosa de ui/personajes.py.
 - Sin ficha: una de las GENERICAS, siempre la misma para esa persona. Pesan más las que encajan con su nacionalidad,
   pero en todo país puede salir cualquiera.
 
+- La mirada, los ojos, los labios, la mandíbula y las orejas (GESTOS) pueden venir en la ficha; si no, le tocan por sorteo
+  estable a cada persona, así dos jugadores con el mismo peinado no llevan la misma cara. Desde los 33 salen arrugas.
+
 - de(jugador, n): los rasgos. `n` pasa a la siguiente genérica; con ficha no cambia nada.
 - origen(jugador, n): de dónde salió la cara: 'ficha:<nombre real>:<confianza>' o 'generico:<número>'. Es para revisar
   los datos: no se muestra en el juego.
 """
 from __future__ import annotations
 
+import hashlib
 import re
 import unicodedata
 import zlib
@@ -31,9 +35,16 @@ VOCABULARIO = {
     'cuerpo': ('delgado', 'normal', 'fuerte'),
     'talla': ('baja', 'media', 'alta'),
 }
+GESTOS = {                                      # opcionales en la ficha: valor y cuánto pesa en el sorteo
+    'ojos': {'normales': 3, 'rasgados': 1, 'grandes': 2, 'caidos': 2, 'hundidos': 2},
+    'mirada': {'fiera': 2, 'tranquila': 3, 'risuena': 3, 'seria': 3},
+    'labios': {'finos': 3, 'normales': 3, 'gruesos': 3, 'dientes_separados': 1, 'dientes_salientes': 1},
+    'mandibula': {'normal': 2, 'cuadrada': 2, 'puntiaguda': 2, 'redonda': 2, 'hoyuelo': 1, 'pomulos': 2},
+    'orejas': {'normales': 4, 'grandes': 2, 'pequenas': 2},
+}
 EXTRAS = ('vincha', 'pecas', 'tatuajes_brazos', 'tatuajes_cuello', 'aretes', 'mascara', 'casco', 'gafas')
 CONFIANZAS = ('alta', 'media', 'baja')
-BOCAS = ('seria', 'dientes', 'sonrisa')
+BOCAS = {'fiera': ('seria', 'dientes'), 'tranquila': ('media', 'seria'), 'risuena': ('risa', 'sonrisa'), 'seria': ('seria',)}
 
 # Set genérico: zonas|piel|pelo|color|barba|cejas|cara|nariz|cuerpo|talla|extras
 # Zonas donde pesa más: n norte y este de Europa, m Mediterráneo, l Latinoamérica, a África y Caribe, r árabe, o Asia oriental
@@ -152,6 +163,37 @@ def _orden(quien: str, pais: str) -> tuple:
     return tuple(sorted(range(len(GENERICAS)), key=suerte, reverse=True))
 
 
+@lru_cache(maxsize=4096)
+def _gestos(quien: str, pais: str) -> dict:
+    """Los GESTOS que le tocan a esa persona cuando su ficha no los dice. No se modifica: es el guardado."""
+    azar, r = hashlib.md5(quien.encode('utf8')).digest(), {}
+    for i, (campo, pesos) in enumerate(GESTOS.items()):
+        pesos = dict(pesos, rasgados=6) if campo == 'ojos' and 'o' in _PAISES.get(pais, '') else pesos
+        u = int.from_bytes(azar[i * 2:i * 2 + 2], 'big') / 65536 * sum(pesos.values())
+        for valor, peso in pesos.items():
+            u -= peso
+            if u < 0:
+                break
+        r[campo] = valor
+    return r
+
+
+def _boca(quien: str, mirada: str, labios: str) -> str:
+    """La boca va con el carácter; a quien se le conocen los dientes, se le ven al reír."""
+    if mirada == 'risuena' and labios.startswith('dientes'):
+        return 'risa'
+    return BOCAS[mirada][(_hash(quien) >> 17) % len(BOCAS[mirada])]
+
+
+def _anos(jugador: Any) -> int:
+    """Cuánto se le nota la edad: 0, 1 (desde 33) o 2 (desde 37)."""
+    try:
+        edad = int(getattr(jugador, 'edad', 0) or 0)
+    except (TypeError, ValueError):
+        return 0
+    return (edad >= 33) + (edad >= 37)
+
+
 def _numero(jugador: Any, n: int) -> int:
     orden = _orden(str(getattr(jugador, 'id', 0) or _nombre(jugador)), normal(getattr(jugador, 'nacionalidad', '')))
     return orden[n % len(orden)]
@@ -161,8 +203,12 @@ def de(jugador: Any, n: int = 0) -> dict:
     """Los rasgos del jugador, listos para personajes.cabeza."""
     f = ficha(jugador)
     r = {k: f[k] for k in (*VOCABULARIO, 'extras')} if f else dict(GENERICAS[_numero(jugador, n)][1])
-    quien = _nombre(jugador) if f else getattr(jugador, 'id', 0) or _nombre(jugador)
-    r['boca'] = BOCAS[(_hash(quien) >> 17) % len(BOCAS)]
+    quien = str(_nombre(jugador) if f else getattr(jugador, 'id', 0) or _nombre(jugador))
+    r.update(_gestos(quien, normal(getattr(jugador, 'nacionalidad', ''))))
+    if f:
+        r.update((k, f[k]) for k in GESTOS if k in f)
+    r['boca'] = _boca(quien, r['mirada'], r['labios'])
+    r['anos'] = _anos(jugador)
     return r
 
 

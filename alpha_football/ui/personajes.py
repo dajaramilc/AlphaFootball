@@ -2,7 +2,7 @@
 """
 ALPHA FOOTBALL — PERSONAJES DE TINTA
 Dibuja la cara y el busto de un jugador con pluma y trama. Los rasgos (piel, peinado, color, barba, cejas, cara, nariz,
-extras) los decide aspecto.py: la misma persona tiene siempre la misma cara. La camiseta va con el color del club.
+ojos, mirada, labios, mandíbula, orejas, extras) los decide aspecto.py: la misma persona tiene siempre la misma cara. La camiseta va con el color del club.
 
 - figura(equipo): el jugador más valioso del club, el que se dibuja.
 - cabeza(c, rasgos), pelo_atras(c, rasgos) y nuca(c, rasgos): las piezas, para cualquier pluma (muneco, figuras_tinta).
@@ -527,23 +527,47 @@ def _barba_larga(c, t: Tinte) -> None:
 
 
 # ════════════════════════════════════════════════════════════ cara
-CONTORNO = [(54, -62), (63, -24), (56, -5), (63, 16), (56, 46), (47, 74), (38, 97), (18, 106), (-6, 97), (-44, 60),
-            (-55, 14), (-56, -44), (0, -92)]
+# El borde de la cara, de la frente a la coronilla pasando por el mentón. La mandíbula cambia de la mejilla (4) a la oreja (10).
+_ARRIBA, _ATRAS = [(54, -62), (63, -24), (56, -5)], [(-56, -44), (0, -92)]
+MANDIBULAS = {
+    'normal': [(63, 16), (56, 46), (47, 74), (38, 97), (18, 106), (-6, 97), (-44, 60), (-55, 14)],
+    'cuadrada': [(62, 16), (59, 46), (56, 76), (50, 99), (22, 107), (-14, 103), (-52, 68), (-56, 14)],
+    'puntiaguda': [(62, 14), (53, 42), (43, 70), (35, 100), (22, 115), (2, 103), (-40, 61), (-54, 13)],
+    'redonda': [(64, 18), (64, 46), (57, 74), (41, 95), (14, 101), (-18, 95), (-54, 64), (-59, 16)],
+    'hoyuelo': [(63, 16), (56, 46), (50, 72), (48, 98), (22, 110), (-6, 101), (-48, 64), (-55, 14)],
+    'pomulos': [(67, 12), (54, 40), (47, 72), (41, 98), (18, 107), (-6, 98), (-40, 62), (-54, 14)],
+}
+OREJAS = {'normales': 1, 'grandes': 1.5, 'pequenas': .72}
 CEJAS = {'finas': -3, 'normales': 3, 'tupidas': 10}
+# Alto de la ceja según la mirada: la cercana (sien, arco, entrecejo) y la lejana (entrecejo, sien)
+MIRADAS = {'fiera': (-24, -35, -17, -18, -32), 'seria': (-25, -31, -26, -27, -29), 'tranquila': (-23, -37, -34, -35, -28),
+           'risuena': (-27, -46, -38, -40, -36)}
+# Párpado de arriba, párpado de abajo, caída de la punta de afuera, iris (ancho, alto)
+OJOS = {'normales': (-10, 13, 0, 9, 12), 'rasgados': (-5, 10, -5, 8, 9), 'grandes': (-15, 17, 0, 10.5, 14), 'caidos': (-9, 14, 8, 9, 11),
+        'hundidos': (-6, 11, 1, 7.5, 9)}
+
+
+def _oreja(x, y, r: dict) -> tuple:
+    """Un punto de la oreja según su tamaño: crece desde donde se pega a la cara."""
+    k = OREJAS[r['orejas']]
+    return -50 + (x + 50) * k, 4 + (y - 4) * k
 
 
 def _cara(c, r: dict) -> None:
-    piel, t, oscura = PIELES[r['piel']], Tinte(r), r['piel'] >= 5
-    c.forma([(-46, -10), (-62, -20), (-74, -6), (-66, 20), (-48, 28)], piel, 5.5,
-            lambda: c.forma([(-50, 0), (-62, -8), (-62, 10), (-50, 18)], TINTA, 0))
+    piel, t, oscura, mandibula = PIELES[r['piel']], Tinte(r), r['piel'] >= 5, r['mandibula']
+    borde = MANDIBULAS[mandibula]
+    c.forma([(-46, -10)] + [_oreja(x, y, r) for x, y in ((-62, -20), (-74, -6), (-66, 20))] + [(-48, 28)], piel, 5.5,
+            lambda: c.forma([_oreja(*p, r) for p in ((-50, 0), (-62, -8), (-62, 10), (-50, 18))], TINTA, 0))
 
     def sombras():
         c.forma([(-70, -60), (-40, -30), (-38, 22), (-20, 62), (12, 90), (42, 98), (10, 130), (-80, 80)], TRAMA, 0)
         if r['barba'] in ('no', 'bigote', 'chivera', 'candado', 'dias'):
-            c.forma([(-60, 30), (-44, 54), (-12, 88), (16, 101), (0, 120), (-70, 90)], TINTA, 0)
+            (x1, y1), (x2, y2), (x3, y3) = borde[4:7]
+            c.forma([(-60, 30), (x3, y3 - 6), (x2 - 6, y2 - 9), (x1 - 2, y1 - 5), (0, 124), (-80, 110)], TINTA, 0)
         c.forma([(38, 2), (51, 31), (34, 38), (30, 20)], TRAMA, 0)
-        if r['barba'] in ('no', 'bigote', 'chivera', 'candado'):
-            c.achurar((-22, 30), (2, 46), (-10, 17), 5, 3)
+        if mandibula == 'pomulos':       # la mejilla hundida bajo el hueso
+            c.pincel([(-46, 17), (-24, 28), (2, 32)], 4.5)
+            c.achurar((-32, 27), (-6, 34), (3, 18), 4, 3)
         c.achurar((54, 20), (50, 40), (-9, 9), 3, 2.6)
         if oscura:                       # en la piel oscura el volumen lo da la luz
             luz = piel + 62
@@ -551,53 +575,139 @@ def _cara(c, r: dict) -> None:
             c.pincel([(-10, -52), (12, -58), (34, -54)], 6, luz)
             c.pincel([(39, 4), (45, 16), (51, 26)], 4, luz)
         _barba(c, t, r['barba'])
-    c.forma(CONTORNO, piel, 7, sombras)
-    for p, ix, iy, rx, ry in (([(-15, 5, 1), (0, -10), (17, -8), (25, 5, 1), (11, 13), (-3, 12)], 10, 1, 9, 12),
-                              ([(40, 4, 1), (46, -9), (56, -9), (61, 1, 1), (54, 10), (45, 10)], 51, 0, 6.5, 11)):
-        def ojo():
-            c.elipse(ix, iy, rx, ry, TINTA)
-            c.elipse(ix + rx * .35, iy - ry * .4, rx * .36, ry * .3, 255)
-        c.forma(p, 255, 0, ojo)
-    c.plumas([[(-21, 6), (-8, -11), (10, -13), (24, -5), (28, 6)], [(38, 5), (45, -11), (56, -11), (64, 0)]], 10)
-    c.plumas([[(-4, 15), (9, 17), (21, 12)], [(45, 14), (53, 13)], [(31, -22), (34, -10)]], 3.2)
-    g = CEJAS.get(r['cejas'], 3)
-    ceja = 105 if t.color in ('rubio', 'pelirrojo', 'cano') and piel > 170 else TINTA
-    borde = 2 if ceja != TINTA else 0
-    c.forma([(-28, -24 - g / 2, 1), (-4, -35 - g), (29, -17 - g / 2, 1), (28, -9, 1), (-2, -24)], ceja, borde)
-    c.forma([(37, -9, 1), (41, -18 - g / 2, 1), (63, -32 - g, 1), (62, -20)], ceja, borde)
+    c.forma(_ARRIBA + borde + _ATRAS, piel, 7, sombras)
+    if mandibula == 'hoyuelo' and r['barba'] not in ('cerrada', 'larga', 'chivera', 'candado'):
+        c.pincel([(27, 87), (24, 95), (26, 104)], 6.5)
+    _ojos(c, r)
+    _cejas(c, r, piel, t)
     _nariz(c, r['nariz'])
+    _arrugas(c, r)
+
+
+def _ojos(c, r: dict) -> None:
+    cuales, mirada = r['ojos'], r['mirada']
+    sube, baja, cae, rx, ry = OJOS[cuales]
+    if mirada == 'tranquila':            # párpado a media asta
+        sube = sube * .45
+    elif mirada == 'risuena':            # la mejilla empuja el ojo hacia arriba
+        baja = baja * .5
+    elif mirada == 'seria':
+        sube = sube * .8
+    for x, ancho, fuera in ((5, 20, -1), (50.5, 10.5, 1)):
+        k = 1 if fuera < 0 else .7
+        px, dx = x + fuera * ancho, -fuera * ancho             # de la punta de afuera hacia la nariz
+        y0, y1 = 5 + cae, 5 + (3 if cuales == 'rasgados' else 0)
+        arco = (sube + cae * .35, sube - (2 if mirada != 'fiera' else -2))
+        if cuales == 'hundidos':         # la cuenca en sombra
+            c.forma([(px - fuera * -3, -4), (x, -22), (px + dx * 2, -12), (px + dx * 1.9, 2), (x, sube), (px, 5)], TINTA if r['piel'] < 5 else 30, 0)
+        parpado = [(px, y0, 1), (px + dx * .65, arco[0]), (px + dx * 1.45, arco[1]), (px + dx * 2, y1, 1)]
+
+        def ojo(x=x, k=k, fuera=fuera):
+            ix = x + (5 if fuera < 0 else .5)
+            c.elipse(ix, 1 + (2 if mirada == 'tranquila' else 0), rx * (1 if fuera < 0 else .72), ry * (1 if fuera < 0 else .92), TINTA)
+            c.elipse(ix + rx * .35 * k, -ry * .4 + (4 if mirada == 'tranquila' else 1), rx * .36 * k, ry * .3, 255)
+        c.forma(parpado + [(px + dx * 1.3, baja - 1), (px + dx * .6, baja)], 255, 0, ojo)
+        cola = (px + fuera * (6 if cuales != 'rasgados' else 9) * k, y0 + (1 if cuales != 'rasgados' else -5), 1)
+        c.pincel([cola] + [(a, b - 2) for a, b, *_e in parpado[1:3]] + [(px + dx * 2.12, y1 + 2)], 8 if cuales == 'grandes' else 10)
+        if mirada == 'tranquila':        # el pliegue del párpado
+            c.pincel([(px, y0 - 9), (x, sube - 11), (px + dx * 1.9, y1 - 11)], 3.6)
+        if mirada == 'risuena':
+            c.pincel([(px + dx * .1, baja + 5), (x, baja + 1), (px + dx * 1.9, baja + 5)], 5)
+            c.pincel([(px + dx * .3, baja + 13), (x, baja + 10), (px + dx * 1.7, baja + 12)], 3)
+        else:
+            c.pincel([(px + dx * .5, baja + 2), (x + 3 * k, baja + 4), (px + dx * 1.8, baja - 1)], 3.4)
+        if cuales in ('caidos', 'hundidos') and mirada != 'risuena':          # la ojera
+            c.pincel([(px + dx * .3, baja + 5), (x, baja + 11), (px + dx * 1.6, baja + 7)], 4.5)
+
+
+def _cejas(c, r: dict, piel: int, t: 'Tinte') -> None:
+    g, m = CEJAS[r['cejas']], r['mirada']
+    alza = {'grandes': -4, 'hundidos': 4}.get(r['ojos'], 0)
+    sien, arco, centro, centro2, sien2 = (y + alza for y in MIRADAS[m])
+    color = 105 if t.color in ('rubio', 'pelirrojo', 'cano') and piel > 170 else TINTA
+    borde = 2 if color != TINTA else 0
+    if m == 'fiera':
+        c.forma([(-28, sien - g / 2, 1), (-4, arco - g), (29, centro - g / 2, 1), (28, centro + 8, 1), (-2, arco + 11)], color, borde)
+        c.forma([(37, centro2 + 9, 1), (41, centro2 - g / 2, 1), (63, sien2 - g, 1), (62, sien2 + 12)], color, borde)
+        c.pincel([(31, -22), (34, -10)], 4)
+        return
+    c.forma([(-29, sien, 1), (-6, arco - g * .8), (26, centro - g * .5, 1), (27, centro + 7 + g * .2, 1), (-4, arco + 9)], color, borde)
+    c.forma([(39, centro2 + 7, 1), (40, centro2 - g * .5, 1), (52, min(centro2, sien2) - 2 - g * .8), (64, sien2 + 2, 1), (52, centro2 + 7)], color, borde)
+
+
+def _arrugas(c, r: dict) -> None:
+    """La edad: patas de gallo y surcos desde los 33; frente marcada desde los 37."""
+    if not r['anos']:
+        return
+    c.plumas([[(-24, 4), (-33, 0), (-39, -5)], [(-24, 10), (-33, 11), (-40, 10)]], 3)
+    c.pincel([(20, 36), (6, 46), (-3, 60)], 4)
+    if r['anos'] > 1:
+        c.plumas([[(-14, -56), (10, -60), (40, -56)], [(-8, -49), (12, -52), (36, -49)]], 3)
+        c.plumas([[(-16, 21), (0, 26), (16, 22)], [(-24, 40), (-28, 52), (-26, 62)]], 3)
 
 
 def _nariz(c, cual: str) -> None:
     if cual == 'fina':
-        c.pincel([(35, -4), (42, 13), (49, 28)], 4.5, TINTA, -1)
-        c.pincel([(50, 27), (45, 35), (37, 34)], 5)
+        c.pincel([(38, 4), (43, 15), (49, 25)], 4, TINTA, -1)
+        c.pincel([(50, 24), (45, 32), (38, 31)], 4.5)
     elif cual == 'ancha':
-        c.pincel([(33, -2), (41, 12), (54, 27)], 5.5, TINTA, -1)
-        c.pincel([(56, 25), (54, 38), (44, 38), (34, 41), (24, 34)], 7.5)
-        c.pincel([(25, 22), (20, 30), (25, 37)], 4.5)
+        c.pincel([(36, 4), (43, 14), (55, 25)], 5, TINTA, -1)
+        c.pincel([(57, 23), (57, 38), (46, 39), (34, 42), (22, 36)], 8)
+        c.pincel([(24, 20), (16, 29), (22, 39)], 6)
+        c.elipse(36, 37, 5, 3, TINTA)
     elif cual == 'larga':
-        c.pincel([(33, -10), (43, 9), (54, 36)], 6.5, TINTA, -1)
-        c.pincel([(55, 33), (49, 44), (32, 40)], 7)
-        c.pincel([(28, 27), (25, 33), (29, 38)], 3.5)
+        c.pincel([(32, -12), (47, 4), (50, 20), (59, 38)], 8, TINTA, -1)
+        c.pincel([(60, 35), (52, 47), (32, 41)], 7.5)
+        c.pincel([(28, 28), (24, 35), (29, 41)], 4)
     else:
-        c.pincel([(33, -4), (42, 14), (52, 31)], 5.5, TINTA, -1)
-        c.pincel([(53, 29), (47, 39), (34, 36)], 6)
+        c.pincel([(35, -2), (42, 14), (52, 30)], 5.5, TINTA, -1)
+        c.pincel([(53, 28), (47, 38), (34, 35)], 6)
 
 
-def _boca(c, cual: str) -> None:
-    if cual == 'dientes':
+def _boca(c, cual: str, r: dict) -> None:
+    """Los labios y los dientes son de cada uno; `cual` es el gesto: seria, media, sonrisa, risa o dientes (apretados)."""
+    labios, piel = r['labios'], PIELES[r['piel']]
+    gruesos, separados, salientes = labios == 'gruesos', labios == 'dientes_separados', labios == 'dientes_salientes'
+    carne = round(piel * .84)
+    if cual in ('dientes', 'risa'):
+        rie = cual == 'risa'
+        borde = [(-3, 51, 1), (24, 55), (57, 47, 1), (52, 70), (30, 84), (8, 74)] if rie else \
+                [(2, 60, 1), (22, 52), (47, 52, 1), (46, 68), (26, 75), (8, 72)]
+        if gruesos:
+            c.forma([(x + (-5 if x < 20 else 0), y + (-6 if y < 60 else 6), *e) for x, y, *e in borde], carne, 2.4)
+
         def dientes():
+            if rie:
+                c.forma([(-8, 40), (62, 38), (56, 63), (28, 69), (0, 64)], 255, 0)
+                if salientes:
+                    c.forma([(22, 50, 1), (44, 50, 1), (44, 76, 1), (22, 77, 1)], 255, 3)
+                if separados or salientes:
+                    c.pincel([(33, 50), (33, 62), (33, 78)], 9 if separados else 3)
+                    for x in (12, 21, 45) if separados else ():
+                        c.pincel([(x, 50), (x, 60), (x, 70)], 3)
+                return
             c.forma([(-2, 46), (24, 44), (54, 44), (50, 63), (24, 66), (4, 68)], 255, 0)
             for i in range(1, 6):
-                c.pincel([(2 + 8 * i, 46), (1.5 + 8 * i, 56), (1 + 8 * i, 68)], 2.4)
-        c.forma([(2, 60, 1), (22, 52), (47, 52, 1), (46, 68), (26, 75), (8, 72)], TINTA, 5, dientes)
-    elif cual == 'sonrisa':
-        c.pincel([(2, 60), (20, 70), (40, 68), (55, 54)], 8)
-        c.plumas([[(-4, 54), (1, 60), (0, 67)], [(20, 81), (30, 83), (38, 79)]], 3.4)
-    else:
-        c.pincel([(8, 66), (24, 62), (36, 63), (50, 60)], 7.5)
-        c.plumas([[(20, 78), (30, 80), (38, 77)]], 3.4)
+                c.pincel([(2 + 8 * i, 46), (1.5 + 8 * i, 56), (1 + 8 * i, 68)], 7 if separados and i == 4 else 2.4)
+        c.forma(borde, TINTA, 5, dientes)
+        if rie:
+            c.pincel([(-6, 44), (-11, 53), (-7, 62)], 4.5)
+        return
+    linea = {'sonrisa': [(-2, 55), (18, 69), (40, 67), (57, 50)], 'media': [(4, 61), (22, 66), (40, 63), (54, 54)]}.get(
+        cual, [(8, 66), (24, 62), (36, 63), (50, 60)])
+    if gruesos:
+        (x0, y0), (x1, y1), (x2, y2), (x3, y3) = linea
+        c.forma([(x0, y0, 1), (x1 + 2, y1 - 11), ((x1 + x2) / 2 + 2, y1 - 8), (x2 - 1, y2 - 11), (x3, y3, 1), (x2, y2 + 12), (x1, y1 + 12)], carne, 2)
+    if salientes:
+        y = {'sonrisa': 70, 'media': 67}.get(cual, 64)
+        for x in (19, 31):
+            c.forma([(x, y - 2, 1), (x + 12, y - 2, 1), (x + 11, y + 9), (x + 6, y + 11), (x + 1, y + 9)], 255, 2.6)
+    c.pincel(linea, {'finos': 5.5, 'gruesos': 6}.get(labios, 8))
+    if cual in ('sonrisa', 'media'):
+        c.pincel([(linea[0][0] - 6, linea[0][1] - 7), (linea[0][0] - 2, linea[0][1]), (linea[0][0] - 4, linea[0][1] + 7)], 4)
+    if not gruesos and not salientes and labios != 'finos':
+        y = 81 if cual == 'sonrisa' else 78
+        c.pincel([(20, y), (30, y + 2), (38, y - 2)], 4)
 
 
 # ════════════════════════════════════════════════════════════ extras
@@ -632,8 +742,9 @@ def _extras_encima(c, r: dict) -> None:
     if 'vincha' in e and 'casco' not in e:
         _vincha(c, r['pelo'])
     if 'aretes' in e:
-        c.elipse(-62, 26, 6.5, 6.5, TINTA)
-        c.elipse(-62, 26, 4, 4, 255)
+        x, y = _oreja(-62, 26, r)
+        c.elipse(x, y, 6.5, 6.5, TINTA)
+        c.elipse(x, y, 4, 4, 255)
     if 'casco' in e:
         c.forma([(-46, 34, 1), (-74, 28), (-78, -20), (-68, -76), (-30, -110), (22, -112), (62, -88), (68, -54, 1), (30, -58), (-14, -50),
                  (-30, -24), (-34, 10)], 44, 6, lambda: (
@@ -666,7 +777,7 @@ def cabeza(c, r: dict, boca: Any = None) -> None:
     _cara(m, r)
     if r['barba'] == 'larga':                      # tapa el filo del mentón: barba y cara son una sola pieza
         m.forma([(-34, 74), (-10, 90), (16, 97), (34, 90), (40, 96), (20, 114), (-10, 106)], t.base, 0)
-    boca(m) if callable(boca) else _boca(m, boca or r['boca'])
+    boca(m) if callable(boca) else _boca(m, boca or r['boca'], r)
     _extras_cara(m, r)
     if 'casco' not in r['extras']:
         PEINADOS[r['pelo']][0](m, t)
@@ -677,7 +788,8 @@ def nuca(c, r: dict) -> None:
     """La cabeza vista de espaldas, con el mismo pelo."""
     m, t, pelo = _Molde(c, r['cara']), Tinte(r), r['pelo']
     for s in (-1, 1):
-        m.forma([(s * 56, -14), (s * 72, -20), (s * 72, 10), (s * 56, 22)], t.piel, 5)
+        k = OREJAS[r['orejas']]
+        m.forma([(s * 56, 3 - 17 * k), (s * (56 + 16 * k), 3 - 23 * k), (s * (56 + 16 * k), 3 + 7 * k), (s * 56, 3 + 19 * k)], t.piel, 5)
     m.forma([(-58, -40), (-60, 20), (-40, 76), (0, 92), (40, 76), (60, 20), (58, -40), (0, -90)], t.piel, 6)
     corona = [(-60, 14), (-64, -40), (-40, -94), (0, -106), (42, -94), (66, -40), (60, 14), (42, 48, 1), (0, 44), (-42, 48, 1)]
     if 'casco' in r['extras']:
