@@ -318,6 +318,8 @@ def test_el_hub_dice_avanzar_temporada_solo_desde_la_fecha_de_fin():
     for p in e['liga'].calendario:                                         # toda la liga jugada (no solo tus partidos)
         p.jugado = True
     e['liga'].jornada_actual = 22
+    from alpha_football import copas_nacionales as NAC                     # y tu copa nacional, también jugada
+    NAC.asegurar(e); NAC._avanzar_copa(e, NAC.copa_user(e), random.Random(1), None, jugar_user=True)
     cal = CAL.asegurar(e); cal['dia'] = '2027-06-01'
     info = L._info_partido(e, e['liga'], e['mi_equipo'])
     assert info[1] is False                                                 # la liga terminó, pero no la temporada

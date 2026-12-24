@@ -149,6 +149,7 @@ MODULOS_PANTALLA = {
     'league_screen': 'alpha_football.ui.league_screen',
     'match_screen': 'alpha_football.ui.match_screen',
     'copa_screen': 'alpha_football.ui.copa_screen',
+    'copa_nacional_screen': 'alpha_football.ui.copa_nacional_screen',
     'career_screen': 'alpha_football.ui.career_screen',
     'team_screen': 'alpha_football.ui.team_screen',
     'options_screen': 'alpha_football.ui.options_screen',

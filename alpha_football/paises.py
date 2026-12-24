@@ -152,7 +152,14 @@ def es_sudamerica(tipo: str) -> bool:
 RUTA_DB_EDITADA = "alpha_football_edited_db.json"
 MAX_NOMBRE_LIGA = 40
 _cache_overrides: dict = {'mtime': None, 'ligas': {}, 'copas': {}, 'marcas': {}}
-COPAS_DEFECTO = {'champions': 'Champions', 'libertadores': 'Libertadores', 'intercontinental': 'Copa Intercontinental'}
+COPAS_DEFECTO = {'champions': 'Champions', 'libertadores': 'Libertadores', 'intercontinental': 'Copa Intercontinental',
+                 # copas nacionales ('nac_<liga_id>', copas_nacionales.py)
+                 'nac_premier': 'La Taza de Té FA', 'nac_laliga': 'Copa Ladrones de Oro',
+                 'nac_seriea': 'Coppa Espresso', 'nac_brasil': 'Copa do Samba Eterno',
+                 'nac_argentina': 'Copa del Asado Sin Fin', 'nac_betplay': 'Copa BetFail',
+                 'nac_uruguay': 'Copa del Mate Lavado', 'nac_ecuador': 'Copa Mitad y Mitad',
+                 'nac_alemania': 'DFB Cerveza-Pokal', 'nac_francia': 'Coupe du Croissant',
+                 'nac_arabia': 'Copa del Camello Real', 'nac_mls': 'US Open Buffet Cup'}
 
 
 def _overrides(clave: str = 'ligas') -> dict:

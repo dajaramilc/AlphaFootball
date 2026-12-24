@@ -25,7 +25,8 @@ VERSION = 1
 CAMPOS = ('pj', 'g', 'a', 'v', 'sn', 'n', 'cpj', 'cg', 'ca', 'cv', 'media')
 ID_GENERADOS = 700000          # regens y canteranos (datos_carrera['regen_id'])
 NOMBRE_TITULO = {'liga': "Liga", 'liga2': "Liga de 2ª", 'ascenso': "Ascenso", 'champions': "Champions",
-                 'libertadores': "Libertadores", 'intercontinental': "Intercontinental"}
+                 'libertadores': "Libertadores", 'intercontinental': "Intercontinental",
+                 'copa_nacional': "Copa nacional"}
 NOMBRE_PREMIO = {'balon_oro': "Balón de Oro", 'sudamericano': "Sudamericano del Año", 'goleador': "Goleador de la liga"}
 
 _vinculo: dict = {'estado': None, 'copa': 0}

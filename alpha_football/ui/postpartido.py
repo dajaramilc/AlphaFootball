@@ -206,6 +206,8 @@ def _ref_resultados(estado: dict, modo: str, local, visitante) -> Optional[dict]
             p = estado.get('partido_copa_dict') or {}
             from alpha_football import competiciones as K
             t = p.get('tipo') or K.tipo_copa_user(estado)
+            if t == 'nacional':
+                return {'tipo': 'nacional', 'fecha': int(p['fecha'])}
             return {'tipo': 'copa', 'copa': t, 'fecha': int(p['fecha'])} if t and p.get('fecha') is not None else None
         if modo == 'liga':
             liga = estado.get('liga')
@@ -230,6 +232,12 @@ def resultados_fecha(estado: dict, ref: Optional[dict]) -> list:
             return [(nombres.get(p.local_id, '?'), p.goles_local, p.goles_visitante, nombres.get(p.visitante_id, '?'),
                      bool(p.jugado), user in (nombres.get(p.local_id), nombres.get(p.visitante_id)))
                     for p in getattr(liga, 'calendario', []) or [] if p.jornada == ref['jornada']]
+        if ref.get('tipo') == 'nacional':
+            from alpha_football import copas_nacionales as NAC
+            rondas = (NAC.copa_user(estado) or {}).get('rondas') or []
+            partidos = rondas[ref['fecha']]['partidos'] if ref['fecha'] < len(rondas) else []
+            return [(p['local'], p['gl'], p['gv'], p['visitante'], p['jugado'], user in (p['local'], p['visitante']))
+                    for p in partidos]
         from alpha_football import competiciones as K
         c = K.copa(estado, ref.get('copa')) or {}
         return [(p['local'], p.get('gl', 0), p.get('gv', 0), p['visitante'], bool(p.get('jugado')),

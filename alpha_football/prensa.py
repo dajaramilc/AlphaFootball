@@ -719,7 +719,7 @@ def situacion_copa(estado: dict) -> dict:
             sit['tipo'] = 'final'
         elif p.get('ida_de'):
             sit['tipo'] = 'vuelta'
-        elif fase:
+        elif fase and not p.get('unico'):      # copa nacional: partido único, sin ida
             sit['tipo'] = 'ida'
         user = str(getattr(estado.get('mi_equipo'), 'nombre', '') or '')
         if not sit['tipo'] or not user:

@@ -354,6 +354,8 @@ def etiqueta_partido(p: dict) -> str:
     try:
         if p.get('tipo') == 'intercontinental':          # v0.4.26.0
             return f"{nombre_copa('intercontinental')} · Final"
+        if p.get('tipo') == 'nacional':
+            return f"{nombre_copa('nac_' + p.get('pais', ''))} · {p.get('fase', '')}"
         nombre = CP.NOMBRE_COPA.get(p.get('tipo'), 'Copa')
         fase = p.get('fase', '')
         if fase in ('Fase de liga', 'Fase de grupos'):
@@ -433,7 +435,7 @@ def necesita_penales(estado: dict, gl: int, gv: int) -> bool:
     """
     try:
         p = estado.get('partido_copa_dict') or {}
-        if p.get('fase') == 'Final':
+        if p.get('fase') == 'Final' or p.get('unico'):       # partido único (copa nacional)
             return int(gl) == int(gv)
         ida = _ida_de(estado, p)
         if ida and ida.get('jugado'):

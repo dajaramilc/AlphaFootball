@@ -341,7 +341,7 @@ def test_foco_propio_accion_y_volver():
     e = abrir('options_screen', carrera(options_return=HUB))
     assert esc(e) == HUB
     for nombre in ('career_screen', 'album_screen', 'stats_screen', 'otras_ligas_screen', 'objetivos_screen', 'noticias_screen',
-                   'copa_screen'):
+                   'copa_screen', 'copa_nacional_screen'):
         e = abrir(nombre, carrera())
         assert esc(e) in (HUB, 'volver'), (nombre, 'B no vuelve')
     e = abrir('contrato_dt_screen', carrera(contrato_modo='ver'))

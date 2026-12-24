@@ -60,7 +60,8 @@ def abrir(estado: dict, clave: str) -> str:
         estado['team_contexto'] = 'carrera'
         return 'team_screen'
     return {'resumen': 'finanzas_screen', 'objetivos': 'objetivos_screen', 'patrocinios': 'patrocinios_screen',
-            'buscador': 'buscador_screen', 'cantera': 'cantera_screen', 'copa': 'copa_screen'}[clave]
+            'buscador': 'buscador_screen', 'cantera': 'cantera_screen', 'copa': 'copa_screen',
+            'copa_nac': 'copa_nacional_screen'}[clave]
 
 
 def evento_pestana(ev, actual: str) -> Optional[str]:

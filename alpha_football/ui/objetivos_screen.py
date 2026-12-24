@@ -42,9 +42,7 @@ logger = logging.getLogger(__name__)
 R_TOP = pygame.Rect(24, 104, 1232, 120)
 R_LOCAL = pygame.Rect(24, 258, 610, 232)
 R_FIN = pygame.Rect(646, 258, 610, 232)
-R_INTER = pygame.Rect(24, 518, 402, 178)
-R_MARCA = pygame.Rect(438, 518, 404, 178)
-R_JUV = pygame.Rect(854, 518, 402, 178)
+R_INTER, R_NAC, R_MARCA, R_JUV = (pygame.Rect(24 + i * 311, 518, 299, 178) for i in range(4))
 R_AYUDA_META = pygame.Rect(R_LOCAL.right - 48, R_LOCAL.y + 4, 36, 32)
 R_REGLAS = pygame.Rect(SCREEN_W // 2 - 380, 150, 760, 368)   # v0.4.11.0: una fila más (antes 330)
 # v0.4.17.0: pasarse del tope además trae la sanción de la liga (sancion_liga.py)
@@ -53,7 +51,7 @@ TEXTO_REGLA_TOPE = "Pasar el tope o el saldo mínimo = objetivo fallado; el tope
 
 def rect_boton(tarjeta: pygame.Rect) -> pygame.Rect:
     """El botón «arréglalo» de una tarjeta: abajo a la derecha."""
-    ancho = 190 if tarjeta.width > 500 else 140
+    ancho = 190 if tarjeta.width > 500 else 132
     return pygame.Rect(tarjeta.right - ancho - 12, tarjeta.bottom - 44, ancho, 34)
 
 
@@ -68,6 +66,8 @@ def acciones(estado: dict, c: dict) -> dict:
                    else ("VER CONTRATOS", 'contratos'))}
     if D.definir_objetivo_copa(estado):
         out['inter'] = ("VER LA COPA", 'copa')
+    if D.definir_objetivo_nacional(estado):
+        out['nac'] = ("VER LA LLAVE", 'copa_nac')
     om, oj = D.definir_objetivo_marca(estado), D.definir_objetivo_juveniles(estado)
     if om:
         out['marca'] = {'estrella': ("FICHAR", 'buscador'), 'valor': ("PATROCINIOS", 'patrocinios')}.get(
@@ -78,7 +78,7 @@ def acciones(estado: dict, c: dict) -> dict:
     return out
 
 
-_RECTS = {'local': R_LOCAL, 'fin': R_FIN, 'inter': R_INTER, 'marca': R_MARCA, 'juv': R_JUV}
+_RECTS = {'local': R_LOCAL, 'fin': R_FIN, 'inter': R_INTER, 'nac': R_NAC, 'marca': R_MARCA, 'juv': R_JUV}
 
 
 def texto_pedido(ped: dict, jugados: int, puntos: int = 0) -> str:
@@ -218,8 +218,19 @@ def _extra(screen, r, titulo: str, oc, derecha: str, frac: float, como: str, pre
     M.texto(screen, premio, (x, r.bottom - 26), 16, 'texto', M.GRIS, 'midleft', rect_boton(r).x - x - 8)
 
 
+def _avance_nacional(estado, oc) -> tuple:
+    """(fracción, cómo vas, estado) de la meta de la copa nacional."""
+    from alpha_football import copas_nacionales as NAC
+    fase, fuera = NAC.fase_user(estado), NAC.eliminado(estado)
+    if not fase:
+        return 0.0, "Todavía no entras en juego.", "En curso"
+    ia, im = NAC.ORDEN_FASES.index(fase), NAC.ORDEN_FASES.index(oc['fase'])
+    como = f"Llegaste a: {fase}." if fuera or fase == 'Campeón' else f"Vas en: {fase}."
+    return min(1.0, ia / im) if im else 1.0, como, "CUMPLIDO" if ia >= im else "FALLADO" if fuera else "En curso"
+
+
 def _extras(screen, estado) -> None:
-    premio = f"+{D.CALIF_SECUNDARIO['cumplido']} / {D.CALIF_SECUNDARIO['fallado']} de calificación"
+    premio = f"+{D.CALIF_SECUNDARIO['cumplido']} / {D.CALIF_SECUNDARIO['fallado']} de calif."
     oc = D.definir_objetivo_copa(estado)
     frac, como, derecha = 0.0, "", ""
     if oc:
@@ -229,8 +240,13 @@ def _extras(screen, estado) -> None:
         como = f"Vas en: {fase}. " + (f"Faltan {im - ia} ronda{'s' if im - ia != 1 else ''}." if ia < im else "¡Hecho!")
         derecha = "CUMPLIDO" if ia >= im else "En curso"
     _extra(screen, R_INTER, "Internacional", oc, derecha, frac, como,
-           f"+{D.CALIF_COPA['cumplido']} / {D.CALIF_COPA['fallado']} de calificación",
+           f"+{D.CALIF_COPA['cumplido']} / {D.CALIF_COPA['fallado']} de calif.",
            "Este año, copa por televisión. Clasifica en tu liga para jugar la próxima.")
+    oc, (frac, como, derecha) = D.definir_objetivo_nacional(estado), (0.0, "", "")
+    if oc:
+        frac, como, derecha = _avance_nacional(estado, oc)
+    _extra(screen, R_NAC, "Copa nacional", oc, derecha, frac, como,
+           f"+{D.CALIF_COPA_NAC['cumplido']} / {D.CALIF_COPA_NAC['fallado']} de calif.", "Tu país no tiene copa este año.")
     for r, titulo, oc2 in ((R_MARCA, "Marca", D.definir_objetivo_marca(estado)),
                            (R_JUV, "Juveniles", D.definir_objetivo_juveniles(estado))):
         frac, como, derecha = 0.0, "", ""

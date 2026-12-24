@@ -379,6 +379,7 @@ _TEXTO_TARJETA = {
     'noticias_screen': "Titulares vigentes y su detalle; el punto rojo = sin leer. Marca GANGA, TRAICIÓN, RÉCORD...",   # v0.4.23.0; v0.4.27.0
     'stats_screen': "Goleadores, asistidores, vallas invictas y mejores notas de la liga y tu equipo.",
     'copa_screen': "Tu copa internacional: fase de liga o grupos, llaves y estadísticas.",
+    'copa_nacional_screen': "La llave de la copa de cada país: tu camino va resaltado.",
     'career_screen': "Tus temporadas anteriores, títulos y récords como DT.",
     'album_screen': "Todos los jugadores que has tenido y lo que hicieron contigo.",
     'otras_ligas_screen': "Tablas y resultados de las demás ligas y sus copas, en vivo.",
@@ -394,7 +395,7 @@ _TEXTO_PESTANA = {
     'inicio': "Tu próximo rival, JUGAR, noticias, jornada y tu club.",
     'direccion': "Formación, plantilla, cantera, calendario y entrenamiento.",
     'negociaciones': "Fichajes, ofertas recibidas, historial de pases y ojeador.",
-    'oficina': "Notificaciones, noticias, estadísticas, copa, carrera, otras ligas, objetivos y tu contrato.",
+    'oficina': "Notificaciones, noticias, estadísticas, copas, carrera, otras ligas, objetivos y tu contrato.",
     'finanzas': "Resumen económico, contratos y patrocinios.",
     'opciones': "Volumen, música y GUARDAR PARTIDA (tecla O desde cualquier pantalla).",
 }
@@ -1384,3 +1385,19 @@ def _ayuda_copa(estado: dict) -> list:
 
 
 AYUDA['copa_screen'] = _ayuda_copa
+
+
+def _ayuda_copa_nacional(estado: dict) -> list:
+    from alpha_football.ui import copa_nacional_screen as S
+    return [
+        (_union(S.rect_pais(i) for i in range(len(S.paises_visibles()))), "País",
+         "Elige de qué país ver la copa (← →; M vuelve al tuyo). El tuyo lleva una raya roja."),
+        (S.R_CABEZA, "La copa", "Su nombre, en qué ronda va y quién la ganó la última vez."),
+        (S.R_CUADRO, "La llave", "Partido único, empate = penales. Juega en casa el más modesto y la final es neutral. "
+                                 "Tu camino va en negro."),
+        (S.R_PIE, "Lo tuyo", "Tu próximo cruce, lo que paga cada ronda y lo que pide la directiva."),
+        (S.R_VOLVER, "Volver", "Regresa al hub (también ESC). Tu partido de copa se juega desde JUGAR."),
+    ]
+
+
+AYUDA['copa_nacional_screen'] = _ayuda_copa_nacional

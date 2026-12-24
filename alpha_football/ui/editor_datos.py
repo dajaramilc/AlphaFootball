@@ -29,7 +29,8 @@ SECCIONES = [('clubes', 'Clubes'), ('jugadores', 'Jugadores'), ('entrenadores', 
 LIBRES = '_libres'            # valor de edit_liga_sel en modo "sin club"
 ID_BASE_LIBRES = 90000        # ids de los jugadores libres creados en el editor
 COPAS = ('libertadores', 'champions')                      # claves con clubes de copa en la base
-NOMBRES_COPA = ('champions', 'libertadores', 'intercontinental')
+NOMBRES_COPA = ('champions', 'libertadores', 'intercontinental') + tuple(
+    k for k in _paises.COPAS_DEFECTO if k.startswith('nac_'))
 
 # --- v4.9.2: patrocinios de la primera temporada de cada club (pestaña CLUBES) ---
 ESPACIOS_PATRO = (('camiseta', "Camiseta"), ('manga', "Manga (ropa)"), ('estadio', "Estadio"))

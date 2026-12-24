@@ -488,6 +488,8 @@ def _avanzar(estado: dict) -> None:
             iniciar_copas_temporada(estado, forzar=True, tipos=_tipos_copa)
         except Exception as e_copa_nueva:
             logger.error(f"Error al sortear las copas de la temporada nueva: {e_copa_nueva}")
+        from alpha_football import copas_nacionales as NAC     # con las divisiones ya cambiadas
+        NAC.asegurar(estado, forzar=True, conts=None if _paises is None else {_continente})
 
         if _paises is None:   # v0.4.16.0 (F6): un save sin desfase cerró todo junto; desde aquí cada continente va por su fecha
             _pc.mostrar("PASANDO DE TEMPORADA", "El otro continente, a mitad de temporada", 0.94)

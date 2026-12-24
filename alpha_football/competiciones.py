@@ -1244,6 +1244,8 @@ def avanzar(estado: dict, rng=None) -> None:
             _avanzar_copa(estado, copa(estado, t), rng, _jornada_copa(estado, t), jugar_user=False)
         except Exception as e_av:
             logger.error(f"competiciones: error avanzando la {t}: {e_av}")
+    from alpha_football import copas_nacionales as NAC
+    NAC.avanzar(estado)
 
 
 def simular_todo(estado: dict, rng=None, tipos=None) -> None:
@@ -1256,11 +1258,19 @@ def simular_todo(estado: dict, rng=None, tipos=None) -> None:
             _avanzar_copa(estado, copa(estado, t), rng, None, jugar_user=True)
         except Exception as e_st:
             logger.error(f"competiciones: error simulando la {t}: {e_st}")
+    from alpha_football import copas_nacionales as NAC
+    NAC.simular_todo(estado, conts=None if tipos is None else {CONTINENTE_COPA[t] for t in tipos})
 
 
 # ── API del user ────────────────────────────────────────────────────────────────
 
 def partido_pendiente_user(estado: dict) -> Optional[dict]:
+    """Tu partido de copa que toca: el internacional o el de la copa nacional, el que vaya primero."""
+    from alpha_football import copas_nacionales as NAC
+    return NAC.antes_que(estado, _pendiente_internacional(estado))
+
+
+def _pendiente_internacional(estado: dict) -> Optional[dict]:
     """
     v3.8.0: el partido del user de la próxima fecha vencida (copia con 'tipo'), o None. Antes juega
     lo ajeno vencido de su copa para que la llave siguiente ya esté armada.
@@ -1303,6 +1313,10 @@ def registrar_resultado_user(estado: dict, partido_id: str, gl: int, gv: int, pe
     de ESE partido; penales como {'a': local, 'b': visitante} o (local, visitante)). Un partido ya
     jugado no se pisa.
     """
+    if str(partido_id).startswith('nac-'):
+        from alpha_football import copas_nacionales as NAC
+        NAC.registrar_resultado(estado, partido_id, gl, gv, _penales_normalizados(penales))
+        return
     for t in ('champions', 'libertadores'):
         c = copa(estado, t)
         if not c:
