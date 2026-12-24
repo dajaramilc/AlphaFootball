@@ -98,7 +98,7 @@ def test_editor_clubes_dropdown_de_patrocinios():
     europeas = {m[0] for m in P.marcas_de_region('europa')}
     pygame.event.clear()
     assert ED.render(screen, e) is None
-    click(ED.rect_seccion(1).center); ED.render(screen, e)             # CLUBES
+    click(ED.rect_seccion(0).center); ED.render(screen, e)             # CLUBES
     club = db['premier'][e['edit_equipo_idx']]
     click(ED.rect_patro_campo('manga', 'marca').center); ED.render(screen, e)
     assert e['edit_dropdown_activo'] == 'patro_marca_manga'
@@ -135,7 +135,7 @@ def test_lista_de_rubros_sobre_restaurar_no_restaura():
     ED.restaurar_base = lambda *a, **k: llamado.append(1)
     try:
         pygame.event.clear(); ED.render(screen, e)
-        click(ED.rect_seccion(1).center); ED.render(screen, e)
+        click(ED.rect_seccion(0).center); ED.render(screen, e)
         club = db['premier'][e['edit_equipo_idx']]
         click(ED.rect_patro_campo('estadio', 'rubro').center); ED.render(screen, e)
         ops = ED._opciones_dropdown('patro_rubro_estadio', e)
@@ -190,7 +190,7 @@ def test_ninguno_en_el_editor():
     db = {'premier': [eq.to_dict() for eq in liga.equipos], 'segunda_premier': [], '_ligas': {}}
     ed = {'edited_db': db}
     pygame.event.clear(); ED.render(screen, ed)
-    click(ED.rect_seccion(1).center); ED.render(screen, ed)
+    click(ED.rect_seccion(0).center); ED.render(screen, ed)
     c = db['premier'][ed['edit_equipo_idx']]
     click(ED.rect_patro_campo('estadio', 'marca').center); ED.render(screen, ed)
     ops = ED._opciones_dropdown('patro_marca_estadio', ed)

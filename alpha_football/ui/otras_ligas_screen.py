@@ -8,6 +8,7 @@ los partidos de la última jornada jugada de la liga elegida.
 """
 from __future__ import annotations
 
+from alpha_football.paises import COPAS_DEFECTO, nombre_copa, titulo_copa
 from alpha_football.ui import navegacion
 import logging
 from typing import Optional
@@ -66,7 +67,9 @@ R_VOLVER = pygame.Rect(24, 646, 220, 44)
 
 def _nombre_copa(tipo: str) -> str:
     from alpha_football import competiciones as CP
-    return "Intercontinental" if tipo == 'intercontinental' else CP.NOMBRE_COPA[tipo]
+    if tipo == 'intercontinental':
+        return "Intercontinental" if nombre_copa(tipo) == COPAS_DEFECTO[tipo] else nombre_copa(tipo)
+    return CP.NOMBRE_COPA[tipo]
 
 
 def _texto_intercontinental(estado: dict) -> str:
@@ -165,7 +168,7 @@ def _render_copas(screen, estado: dict, mouse_pos, click_pos, teclas: list) -> N
         _render_intercontinental(screen, estado, panel)
         return
     c = CP.copa(estado, sel)
-    titulo = "CHAMPIONS LEAGUE" if sel == 'champions' else "COPA LIBERTADORES"
+    titulo = titulo_copa(sel, "CHAMPIONS LEAGUE" if sel == 'champions' else "COPA LIBERTADORES")
     draw_text(screen, f"{titulo} · T{estado.get('temporada', 1)}", (panel.x + 16, panel.y + 10), size='md', color='dorado')
     if not c:
         draw_text(screen, "La copa todavía no se sorteó.", (panel.x + 16, panel.y + 60), size='sm', color='blanco')

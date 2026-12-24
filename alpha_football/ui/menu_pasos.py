@@ -104,7 +104,8 @@ def nombre_copa(tipo: str) -> str:
     if not _paises.copa_de_liga(tipo):
         return 'ninguna, solo gloria local'
     region = (_paises.pais_de(tipo) or {}).get('region')
-    return {'europa': 'Champions', 'sudamerica': 'Libertadores'}.get(region, 'la copa internacional')
+    tipo_copa = {'europa': 'champions', 'sudamerica': 'libertadores'}.get(region)
+    return _paises.nombre_copa(tipo_copa) if tipo_copa else 'la copa internacional'
 
 
 def ficha_club(estado: dict, liga: Any, equipo: Any) -> dict:

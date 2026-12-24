@@ -1,1543 +1,1155 @@
 # -*- coding: utf-8 -*-
 """
-ALPHA FOOTBALL — Pantalla del Editor de Base de Datos (Pygame)
-Permite modificar nombres, valoraciones, rasgos de jugadores y presupuestos, estilos tácticos
-y nombres de equipos, guardarlos localmente, exportarlos e importarlos en formato JSON.
+ALPHA FOOTBALL — Pantalla del Editor (estilo Manga)
+Pestañas Clubes, Jugadores, DT, Ligas y copas y Marcas. A la izquierda país y división, en medio la lista con
+buscador y a la derecha la ficha con la camiseta del club. La lógica (guardar, deshacer, validar, clubes...)
+vive en editor_datos.py; aquí solo se dibuja y se atienden teclado, ratón y control.
 """
-
-from alpha_football.ui import navegacion
-import sys
-import os
 import json
 import logging
-import random
+import os
+
 import pygame
 
-try:
-    from alpha_football.ui.theme import (
-        SCREEN_W, SCREEN_H, COLORS, get_font, draw_gradient_bg, draw_panel, draw_button, draw_text
-    )
-except Exception:
-    SCREEN_W, SCREEN_H = 1280, 720
-    COLORS = {
-        'bg': '#0A0E1A', 'verde': '#00FF88', 'dorado': '#FFD700',
-        'rojo': '#FF4444', 'azul': '#00BFFF', 'blanco': '#FFFFFF', 'panel': '#141A2E'
-    }
-    def get_font(size): return pygame.font.Font(None, 24)
-    def draw_gradient_bg(screen): screen.fill((10, 14, 26))
-    def draw_panel(screen, rect): pygame.draw.rect(screen, (20, 26, 46), rect, border_radius=8)
-    def draw_button(screen, rect, text, hover):
-        pygame.draw.rect(screen, (0, 191, 255) if hover else (20, 26, 46), rect, border_radius=5)
-        return rect
-    def draw_text(screen, text, pos, size='md', color='blanco', shadow=True): pass
+from alpha_football import identidad
+from alpha_football import paises as _paises
+from alpha_football.data.identidad_clubes import DISENOS
+from alpha_football.data.patrocinadores import MARCAS
+from alpha_football.ui import camiseta, logos_marcas, navegacion
+from alpha_football.ui import manga as M
+from alpha_football.ui.editor_datos import (                                    # noqa: F401
+    ATRIBUTOS, CAMPOS_JUGADOR_P2, COPAS, EDAD_MINIMA, ESTILOS_TACTICOS, ID_BASE_LIBRES, LIBRES, MAX_NOMBRE_COPA,
+    MAX_NOMBRE_LIGA, MAX_NOMBRE_MARCA, MINIMO_PLANTILLA, NOMBRE_ESTILO, NOMBRES_COPA, PALETA, PERSONALIDADES,
+    POSICIONES, RASGOS_JUGADOR, SECCIONES, _backfill_internacionales,
+    _backfill_ligas, _backfill_potenciales, _mensaje, _tipo_div, anotar, asignar_dt, borrar_digito, borrar_jugador,
+    borrar_libre, cambiar_division_editor, cambiar_seccion, campos_dt, cargar_base_datos_inicial, ciclar_opcion, correr_scroll,
+    deshacer, dt_efectivo, escribir_json, fijar_campo_int, fijar_identidad, fijar_nombre_copa, fijar_nombre_marca,
+    fijar_ovr_todos, fijar_patrocinio, fijar_rubro, foto, guardar_base_datos, hex_de, ligas_editor, nombre_de_copa,
+    nombre_de_liga, nombre_de_marca, nombre_liga_editor, nuevo_dt_libre, nuevo_jugador_club, nuevo_jugador_libre,
+    opciones_nacionalidad, opciones_patro, opciones_sel, overall_de, patrocinio_editor, pestanas_editor,
+    prestigio_de, quitar_dt, reemplazar_club, region_editor, restaurar_base, sanear_edad_dt, sanear_edades,
+    sanear_jugador, set_nombre_liga_editor, siguiente_id, sin_guardar, subir_de_2a, teclear_entero, teclear_extra,
+    validar)
 
 logger = logging.getLogger(__name__)
 
-# Opciones de los dropdowns
-# v3.3.0: los 9 estilos del motor (los viejos del editor se mapean con normalizar_estilo).
-from alpha_football.estilos import ESTILOS_UI as ESTILOS_TACTICOS, NOMBRE_ESTILO, normalizar_estilo
-RASGOS_JUGADOR = ["ninguno", "regateador", "pulmon_de_hierro", "rustico", "lider"]
-POSICIONES = ["POR", "DEF", "MED", "DEL"]
+NOTA_CARRERAS = "Los cambios valen para carreras nuevas; las partidas empezadas no se tocan."
+FILAS = 15                       # filas visibles de la lista central
+MAX_NOMBRE_CLUB = 30
 
-# v4.6.0: el editor se ordena en 4 secciones (pestañas de arriba): ENTRENADORES, CLUBES, LIGAS y
-# JUGADORES. En ENTRENADORES y JUGADORES, LIBRES muestra los DTs / jugadores sin club de la base.
-SECCIONES = [('entrenadores', 'ENTRENADORES'), ('clubes', 'CLUBES'), ('ligas', 'LIGAS'), ('jugadores', 'JUGADORES')]
-LIBRES = '_libres'            # valor de edit_liga_sel en modo "sin club"
-ID_BASE_LIBRES = 90000        # ids de los jugadores libres creados en el editor
-COPAS = ('libertadores', 'champions')
+# --- rects (los usan la ayuda H y las pruebas) ---
+R_CABECERA = pygame.Rect(0, 0, 1280, 56)
+R_COL_PAISES = pygame.Rect(20, 104, 200, 538)
+R_COL_LISTAS = pygame.Rect(232, 104, 396, 536)
+R_FORMULARIO = pygame.Rect(636, 104, 624, 536)
+R_LIBRES = pygame.Rect(20, 580, 200, 28)
+R_NUEVO = pygame.Rect(20, 612, 200, 30)
+R_BUSCAR = pygame.Rect(232, 104, 396, 34)
+R_ATRAS = pygame.Rect(232, 104, 96, 34)
+R_BUSCAR_PLANTILLA = pygame.Rect(336, 104, 292, 34)
+R_LISTA_UP, R_LISTA_DOWN = pygame.Rect(604, 146, 24, 30), pygame.Rect(604, 596, 24, 30)
 
-# v3.6.0: RESTAURAR BASE y las listas de los dropdowns con rects fijos, para despachar el clic
-# ANTES que cualquier otro control (con un dropdown abierto el clic es solo suyo).
-R_RESTAURAR = pygame.Rect(530, 547, 200, 36)   # v4.9.2: baja 42 px (patrocinios en CLUBES)
+R_APLICAR = pygame.Rect(20, 648, 190, 44)
+R_DESHACER = pygame.Rect(218, 648, 120, 44)
+R_VOLVER = pygame.Rect(346, 648, 170, 44)
+R_RESTAURAR = pygame.Rect(736, 648, 180, 44)
+R_ARCHIVO = pygame.Rect(924, 652, 160, 36)
+R_EXPORTAR = pygame.Rect(1090, 652, 82, 36)
+R_IMPORTAR = pygame.Rect(1178, 652, 82, 36)
 
-# v3.9.0: resto de rects del editor expuestos (los usa la ayuda H); render los usa tal cual.
-R_COL_LISTAS = pygame.Rect(40, 100, 450, 500)
-R_EQ_UP, R_EQ_DOWN = pygame.Rect(440, 180, 30, 30), pygame.Rect(440, 315, 30, 30)
-R_JUG_UP, R_JUG_DOWN = pygame.Rect(440, 405, 30, 30), pygame.Rect(440, 540, 30, 30)
-R_LISTA_UP, R_LISTA_DOWN = pygame.Rect(440, 180, 30, 30), pygame.Rect(440, 540, 30, 30)   # listas de 10
-PX_PESTANA = 13
-R_LIBRES = pygame.Rect(155, 146, 100, 28)
-R_NUEVO = pygame.Rect(265, 146, 205, 28)
-R_FORMULARIO = pygame.Rect(510, 100, 730, 500)
-R_BORRAR = pygame.Rect(1090, 112, 130, 32)
-R_DT_NOMBRE = pygame.Rect(530, 205, 350, 38)
-R_DT_ESTILO = pygame.Rect(530, 290, 350, 38)
-R_DT_CALIF = pygame.Rect(900, 290, 140, 38)
-R_EQ_NOMBRE = pygame.Rect(530, 205, 350, 38)
-R_EQ_PRESUPUESTO = pygame.Rect(530, 290, 350, 38)
-R_NOMBRE_LIGA = pygame.Rect(530, 205, 500, 38)
-R_J_NOMBRE = pygame.Rect(530, 195, 300, 36)
-R_J_APELLIDO = pygame.Rect(860, 195, 300, 36)
-R_J_OVR = pygame.Rect(530, 275, 140, 36)
-R_J_EDAD = pygame.Rect(700, 275, 130, 36)
-R_J_POSICION = pygame.Rect(860, 275, 300, 36)
-R_J_RASGO = pygame.Rect(530, 360, 300, 36)
-R_J_POTENCIAL = pygame.Rect(860, 360, 140, 36)
-R_ARCHIVO = pygame.Rect(530, 497, 400, 36)
-R_EXPORTAR = pygame.Rect(950, 497, 120, 36)
-R_IMPORTAR = pygame.Rect(1085, 497, 120, 36)
-# v0.4.22.0: página 2 del jugador, nacionalidad/edad del DT y quitar/asignar DT
-R_PAG = pygame.Rect(940, 112, 140, 32)
-R_DT_NAC = pygame.Rect(530, 394, 250, 34)
-R_DT_EDAD = pygame.Rect(800, 394, 100, 34)
-R_DT_QUITAR = pygame.Rect(530, 436, 150, 30)
-R_DT_PREV = pygame.Rect(700, 436, 30, 30)
-R_DT_LIBRE = pygame.Rect(734, 436, 260, 30)
-R_DT_NEXT = pygame.Rect(998, 436, 30, 30)
-R_DT_ASIGNAR = pygame.Rect(1040, 436, 170, 30)
-R_APLICAR = pygame.Rect(40, 615, 300, 50)
-R_VOLVER = pygame.Rect(360, 615, 240, 50)          # v3.9.0: 240 (en 200 no cabía "VOLVER AL MENÚ")
+R_EQ_NOMBRE = pygame.Rect(652, 166, 360, 36)
+R_EQ_PRESUPUESTO = pygame.Rect(652, 228, 220, 36)
+R_COLOR_PRINCIPAL = pygame.Rect(652, 298, 130, 30)
+R_COLOR_SECUNDARIO = pygame.Rect(790, 298, 130, 30)
+R_HEX = pygame.Rect(928, 298, 110, 30)
+R_DISENO = pygame.Rect(1046, 298, 196, 30)
+R_DORSAL_CLUB = pygame.Rect(808, 374, 60, 30)
+R_REEMPLAZAR = pygame.Rect(652, 596, 260, 34)
+R_BORRAR_CLUB = pygame.Rect(922, 596, 160, 34)
 
+R_J_NOMBRE = pygame.Rect(652, 166, 290, 36)
+R_J_APELLIDO = pygame.Rect(952, 166, 290, 36)
+R_J_OVR = pygame.Rect(652, 236, 130, 36)
+R_J_EDAD = pygame.Rect(792, 236, 110, 36)
+R_J_POTENCIAL = pygame.Rect(912, 236, 140, 36)
+R_J_DORSAL = pygame.Rect(1062, 236, 180, 36)
+R_J_POSICION = pygame.Rect(652, 306, 200, 36)
+R_J_RASGO = pygame.Rect(862, 306, 260, 36)
+R_PAG = pygame.Rect(968, 112, 134, 30)
+R_BORRAR = pygame.Rect(1112, 112, 130, 30)
 
-def get_font_px(px: int) -> pygame.font.Font:
-    """Fuente de tamaño exacto, para las pestañas angostas."""
-    if px not in _FUENTES_PX:
-        _FUENTES_PX[px] = pygame.font.SysFont("arial", px, bold=True)
-    return _FUENTES_PX[px]
+R_DT_NOMBRE = pygame.Rect(652, 166, 360, 36)
+R_DT_ESTILO = pygame.Rect(652, 236, 300, 36)
+R_DT_CALIF = pygame.Rect(970, 236, 130, 36)
+R_DT_NAC = pygame.Rect(652, 334, 250, 34)
+R_DT_EDAD = pygame.Rect(920, 334, 100, 34)
+R_DT_QUITAR = pygame.Rect(652, 396, 150, 32)
+R_DT_PREV = pygame.Rect(812, 396, 32, 32)
+R_DT_LIBRE = pygame.Rect(848, 396, 220, 32)
+R_DT_NEXT = pygame.Rect(1072, 396, 32, 32)
+R_DT_ASIGNAR = pygame.Rect(1112, 396, 130, 32)
 
+R_NOMBRE_LIGA = pygame.Rect(652, 180, 590, 38)
+R_NOMBRE_MARCA = pygame.Rect(652, 180, 590, 38)
+R_MARCA_ORIGINAL = pygame.Rect(652, 232, 250, 32)
 
-_FUENTES_PX: dict = {}
+R_VENTANA = pygame.Rect(340, 200, 600, 320)
+R_M_NOMBRE = pygame.Rect(358, 296, 564, 38)
+R_M_A = pygame.Rect(358, 350, 276, 38)            # opciones de la ventana
+R_M_B = pygame.Rect(646, 350, 276, 38)
+R_M_PREV = pygame.Rect(358, 420, 34, 38)
+R_M_SUBIR = pygame.Rect(398, 420, 484, 38)
+R_M_NEXT = pygame.Rect(888, 420, 34, 38)
+R_M_OK = pygame.Rect(358, 468, 180, 38)
+R_M_OTRO = pygame.Rect(548, 468, 186, 38)
+R_M_CANCELAR = pygame.Rect(744, 468, 178, 38)
+
+ESPACIOS_PATRO = (('camiseta', "Camiseta"), ('manga', "Manga (ropa)"), ('estadio', "Estadio"))
+REGIONES = (('todas', "Todas"), ('global', "Globales"), ('europa', "Europa"), ('sudamerica', "Sudamérica"),
+            ('alemania', "Alemania"), ('francia', "Francia"), ('arabia', "Arabia"), ('mls', "MLS"))
 
 
 def rect_seccion(i: int) -> pygame.Rect:
-    """v4.6.0: pestaña i de las secciones (ENTRENADORES, CLUBES, LIGAS, JUGADORES)."""
-    return pygame.Rect(40 + i * 200, 62, 190, 32)
+    """Pestaña i (Clubes, Jugadores, DT, Ligas y copas, Marcas)."""
+    return pygame.Rect(20 + i * 150, 62, 144, 34)
 
 
 def rect_tab_liga(i: int) -> pygame.Rect:
-    """v3.9.0: pestaña i de ligas/copas (ING, ESP, ... LIB, UCL)."""
-    return pygame.Rect(46 + i * 31, 110, 30, 30)      # 12 países + 2 copas en una fila
+    """Fila i de la columna izquierda: países y copas (o regiones de marcas)."""
+    return pygame.Rect(20, 104 + i * 31, 200, 29)
 
 
 def rect_division(k: int) -> pygame.Rect:
-    """v3.9.0: selector de 1ª (k=1) / 2ª (k=2) división."""
-    return pygame.Rect(55 + (k - 1) * 46, 146, 42, 28)
-
-
-def rect_fila(lista: str, i: int) -> pygame.Rect:
-    """v3.9.0: fila visible i (0-4) de la lista 'equipos' (y=180) o 'jugadores' (y=405)."""
-    return pygame.Rect(55, (180 if lista == 'equipos' else 405) + i * 36, 380, 32)
+    return pygame.Rect(20 + (k - 1) * 102, 544, 98, 30)
 
 
 def rect_fila_lista(i: int) -> pygame.Rect:
-    """v4.6.0: fila visible i (0-9) de las listas de una sola columna (DTs, clubes, ligas, libres)."""
-    return pygame.Rect(55, 180 + i * 36, 380, 32)
+    """Fila visible i (0-14) de la lista central."""
+    return pygame.Rect(232, 146 + i * 32, 368, 31)
 
 
-# --- v4.9.2: patrocinios de la primera temporada de cada club (pestaña CLUBES) ---
-ESPACIOS_PATRO = (('camiseta', "Camiseta"), ('manga', "Manga (ropa)"), ('estadio', "Estadio"))
+def rect_swatch(i: int) -> pygame.Rect:
+    return pygame.Rect(652 + i * 37, 336, 33, 28)
 
 
 def rect_patro_campo(espacio: str, nivel: str) -> pygame.Rect:
     """Caja (dropdown) del rubro o de la marca del espacio (camiseta, manga, estadio)."""
-    y = 362 + [esp for esp, _t in ESPACIOS_PATRO].index(espacio) * 31
-    return pygame.Rect(640, y, 210, 28) if nivel == 'rubro' else pygame.Rect(862, y, 340, 28)
-
-
-def region_editor(estado: dict) -> str:
-    from alpha_football.patrocinios import region_de_liga
-    tipo, _div = _tipo_div(estado.get('edit_liga_sel'))
-    return 'sudamerica' if tipo == 'libertadores' else region_de_liga(tipo)
-
-
-def patrocinio_editor(club: dict, espacio: str):
-    """Con qué arrancará el club en ese espacio: la marca editada, si no la real; 'ninguno' = sin
-    patrocinador (p. ej. estadio sin naming); None = al azar."""
-    from alpha_football import patrocinios as P
-    return P.inicial_de(club.get('nombre'), club.get('patrocinios'), espacio)
-
-
-def opciones_patro(club: dict, espacio: str, region: str, nivel: str) -> list:
-    """Opciones del dropdown: los rubros de la región, o [None = al azar, 'ninguno'] + las marcas del rubro actual."""
-    from alpha_football import patrocinios as P
-    marcas = sorted(P.marcas_de_region(region), key=lambda m: (m[1], m[0]))
-    if nivel == 'rubro':
-        return sorted({m[1] for m in marcas})
-    actual = {m[0]: m for m in marcas}.get(patrocinio_editor(club, espacio))
-    return [None, P.SIN_PATROCINIO] + ([m[0] for m in marcas if m[1] == actual[1]] if actual else [])
-
-
-def fijar_patrocinio(club: dict, espacio: str, marca) -> None:
-    """Guarda la marca editada; None = "al azar": se borra lo editado y vuelve a valer el dato real."""
-    editados = club.setdefault('patrocinios', {})
-    if marca is None:
-        editados.pop(espacio, None)
-    else:
-        editados[espacio] = marca
-    if not editados:
-        club.pop('patrocinios', None)
-
-
-def fijar_rubro(club: dict, espacio: str, region: str, rubro: str) -> None:
-    """Elegir un rubro deja su primera marca (si ya había una de ese rubro, no la pisa)."""
-    from alpha_football import patrocinios as P
-    del_rubro = sorted(m[0] for m in P.marcas_de_region(region) if m[1] == rubro)
-    if del_rubro and patrocinio_editor(club, espacio) not in del_rubro:
-        fijar_patrocinio(club, espacio, del_rubro[0])
-
-
-def _boton(screen, rect, texto: str, hover: bool, size: str = 'sm', color: str = 'blanco') -> None:
-    """v3.9.0: botón con el texto UNA sola vez y en un tamaño que cabe (antes se escribía dos veces)."""
-    draw_button(screen, rect, "", hover)
-    col = COLORS['verde'] if hover else COLORS.get(color, COLORS['blanco'])
-    txt = get_font(size).render(texto, True, col)
-    screen.blit(txt, txt.get_rect(center=rect.center))
-
-
-def _opciones_dropdown(tipo: str, estado=None) -> list:
-    """v3.6.0: [(valor, texto, rect)] de la lista desplegada del dropdown `tipo`."""
-    if tipo == 'estilo_dt':
-        r = R_DT_ESTILO
-        return [(est, NOMBRE_ESTILO.get(est, est).upper(), pygame.Rect(r.x, r.bottom + i * 30, r.width, 30))
-                for i, est in enumerate(ESTILOS_TACTICOS)]
-    if tipo == 'posicion':
-        return [(pos, pos.upper(), pygame.Rect(860, 311 + i * 30, 300, 30)) for i, pos in enumerate(POSICIONES)]
-    if tipo == 'rasgo':
-        return [(rsg, rsg.upper(), pygame.Rect(530, 396 + i * 30, 300, 30)) for i, rsg in enumerate(RASGOS_JUGADOR)]
-    if str(tipo).startswith('patro_') and estado is not None:      # v4.9.2: 'patro_<rubro|marca>_<espacio>'
-        _p, nivel, esp = tipo.split('_', 2)
-        valores = opciones_patro(estado.get('edit_patro_club') or {}, esp, region_editor(estado), nivel)
-        caja, alto = rect_patro_campo(esp, nivel), 22
-        y0 = max(104, min(caja.bottom, 716 - len(valores) * alto))  # listas largas: suben para caber en pantalla
-        textos = {None: "Al azar (dato real si lo hay)", 'ninguno': "Ninguno (sin patrocinador)"}
-        return [(v, v.capitalize() if nivel == 'rubro' else textos.get(v, v),
-                 pygame.Rect(caja.x, y0 + i * alto, caja.width, alto)) for i, v in enumerate(valores)]
-    return []
-
-
-def _dibujar_dropdown(screen, estado: dict, mouse_pos, aplica: dict) -> None:
-    """v3.6.0: dibuja la lista del dropdown abierto AL FINAL (encima de IMPORTAR/RESTAURAR BASE)."""
-    try:
-        drop = estado.get('edit_dropdown_activo')
-        if not drop or not aplica.get(drop):
-            return
-        navegacion.propio()      # la lista desplegada se mueve con sus propias flechas
-        foco_d = int(estado.get('edit_drop_foco', 0) or 0)   # v4.2.0: opción con foco de teclado
-        for i, (_valor, texto, r) in enumerate(_opciones_dropdown(drop, estado)):
-            pygame.draw.rect(screen, COLORS['sel'] if r.collidepoint(mouse_pos) or i == foco_d else COLORS['caja'], r)
-            pygame.draw.rect(screen, COLORS['azul'], r, width=1)
-            draw_text(screen, texto, (r.x + 12, r.y + (5 if r.height >= 30 else 0)), size='sm', color='blanco')
-    except Exception as e:
-        logger.error(f"No se pudo dibujar el dropdown del editor: {e}")
-
-
-def _campo(screen, rect, texto: str, activo: bool, size: str = 'md', color: str = 'blanco') -> None:
-    """v4.6.0: caja de texto / valor de un formulario."""
-    navegacion.registrar(rect)
-    pygame.draw.rect(screen, COLORS['caja'], rect)
-    pygame.draw.rect(screen, COLORS['verde'] if activo else COLORS['azul'], rect, width=1)
-    draw_text(screen, texto, (rect.x + 12, rect.y + 8), size=size, color=color)
-
-
-def _lista(screen, estado: dict, filas_txt: list, sel: int, clave_off: str, click_pos, mouse_pos,
-           visibles: int = 10, fila=rect_fila_lista, up=R_LISTA_UP, down=R_LISTA_DOWN):
-    """v4.6.0: lista con scroll; `filas_txt` = [(izquierda, derecha)]. Devuelve el índice clicado."""
-    off = max(0, min(int(estado.get(clave_off, 0) or 0), max(0, len(filas_txt) - visibles)))
-    estado[clave_off] = off
-    elegido = None
-    for k, idx in enumerate(range(off, min(len(filas_txt), off + visibles))):
-        r = fila(k)
-        es = idx == sel
-        navegacion.fila(r, clave_off, idx, sel, len(filas_txt))
-        pygame.draw.rect(screen, COLORS['sel'] if es else COLORS['sel' if r.collidepoint(mouse_pos) else 'caja'],
-                         r)
-        pygame.draw.rect(screen, COLORS['azul'], r, width=1)
-        izq, der = filas_txt[idx]
-        draw_text(screen, izq, (r.x + 10, r.y + 6), size='sm', color='verde' if es else 'blanco')
-        if der:
-            draw_text(screen, der, (r.right - 10 - get_font('sm').size(der)[0], r.y + 6), size='sm', color='dorado')
-        if click_pos and r.collidepoint(click_pos):
-            elegido = idx
-    for r, txt in ((up, "▲"), (down, "▼")):
-        navegacion.registrar(r, txt)
-        pygame.draw.rect(screen, COLORS['caja'] if r.collidepoint(mouse_pos) else COLORS['caja'], r)
-        draw_text(screen, txt, (r.x + 8, r.y + 5), size='sm', color='blanco')
-    if click_pos:
-        if up.collidepoint(click_pos):
-            estado[clave_off] = max(0, off - 1)
-        elif down.collidepoint(click_pos):
-            estado[clave_off] = min(max(0, len(filas_txt) - visibles), off + 1)
-    return elegido
-
-
-def _a_la_vista(estado: dict, clave_off: str, idx: int, visibles: int, total: int) -> None:
-    """Corre el scroll para que la fila `idx` quede visible (navegación con teclado)."""
-    off = int(estado.get(clave_off, 0) or 0)
-    if idx >= 0 and not off <= idx < off + visibles:
-        estado[clave_off] = max(0, min(idx, total - visibles))
-
-
-def _truncar(txt: str, n: int) -> str:
-    txt = str(txt or '')
-    return txt if len(txt) <= n else txt[:n - 1] + "…"
-
-
-def _backfill_internacionales(db: dict) -> None:
-    """
-    v0.8.8: asegura que la DB del editor tenga las "ligas" internacionales editables
-    ('libertadores' y 'champions'). Útil para bases editadas viejas que no las traían.
-    """
-    try:
-        from alpha_football.data.internacional import get_pool_libertadores, get_pool_champions
-        if not db.get('libertadores'):
-            db['libertadores'] = [eq.to_dict() for eq in get_pool_libertadores()]
-        if not db.get('champions'):
-            db['champions'] = [eq.to_dict() for eq in get_pool_champions()]
-    except Exception as e_intl:
-        logger.error(f"Error al inicializar equipos internacionales en editor: {e_intl}")
-
-
-def _backfill_potenciales(db: dict) -> None:
-    """
-    v0.8.9: siembra el `potencial` (techo de OVR) de cada jugador de la DB del editor que
-    todavía no lo tenga (0/ausente). La base del editor se arma desde `to_dict()` (sin pasar
-    por `market.asignar_valores_iniciales`), así que sin esto TODOS quedarían en 0 y el campo
-    "Potencial" del editor mostraría siempre el OVR. Solo siembra donde falta → respeta los
-    potenciales editados a mano. RNG sembrado por id → coincide con el que vería la carrera.
-    """
-    try:
-        import random
-        from alpha_football.desarrollo import calcular_potencial
-    except Exception as e_imp:
-        logger.error(f"No se pudo importar calcular_potencial para el editor: {e_imp}")
-        return
-    for equipos in db.values():
-        if not isinstance(equipos, list):
-            continue
-        for equipo in equipos:
-            for j in equipo.get('jugadores', []):
-                try:
-                    if j.get('potencial'):
-                        continue
-                    ovr = int(j.get('overall') or 0)
-                    if not ovr:
-                        attrs = [j.get('ataque'), j.get('defensa'), j.get('fisico'),
-                                 j.get('tecnica'), j.get('mental')]
-                        attrs = [int(a) for a in attrs if a is not None]
-                        ovr = (sum(attrs) // len(attrs)) if attrs else 70
-                    edad = int(j.get('edad', 25) or 25)
-                    j['potencial'] = calcular_potencial(ovr, edad, random.Random(int(j.get('id', 0) or 0)))
-                except Exception as e_pot:
-                    logger.debug(f"No se pudo sembrar potencial de {j.get('nombre', '?')}: {e_pot}")
-
-
-from alpha_football import paises as _paises
-
-MAX_NOMBRE_LIGA = 40   # v3.7.0
-
-
-def pestanas_editor() -> list:
-    """v3.7.0: [(clave, texto)] = los 8 países (1ª; la 2ª con el selector) + las 2 copas."""
-    return [(p['liga_id'], p['corto']) for p in _paises.PAISES] + [('libertadores', 'LIB'), ('champions', 'UCL')]
-
-
-def _tipo_div(clave: str) -> tuple:
-    """v3.7.0: 'segunda_seriea' -> ('seriea', 2); 'premier' -> ('premier', 1); copas -> (clave, None)."""
-    clave = str(clave or '')
-    if clave.startswith('segunda_') and clave[len('segunda_'):] in _paises.TIPOS_LIGA:
-        return clave[len('segunda_'):], 2
-    if clave in _paises.TIPOS_LIGA:
-        return clave, 1
-    return clave, None
-
-
-def _backfill_ligas(db: dict) -> None:
-    """
-    v3.7.0: la base del editor tiene la 1ª y la 2ª ('segunda_<tipo>') de los 8 países con 12
-    clubes: bases viejas (5 países, ligas de 6/8, sin 2ª) se completan con los datos, sin
-    repetir nombres de club en ninguna liga. Nunca pisa los clubes ya editados.
-    """
-    claves = [clave for clave, _t in ligas_editor()]
-    usados = {eq.get('nombre') for c in claves for eq in (db.get(c) or []) if isinstance(eq, dict)}
-    for tipo in _paises.TIPOS_LIGA:
-        for div in ((1, 2) if _paises.tiene_2a(tipo) else (1,)):
-            clave = _paises.clave_db(tipo, div)
-            lista = db.get(clave) if isinstance(db.get(clave), list) else []
-            if len(lista) >= _paises.EQUIPOS_POR_LIGA:
-                db[clave] = lista
-                continue
-            try:
-                liga = _paises.cargar_datos_liga(tipo, div)
-                if liga is not None:
-                    from alpha_football.plantilla import expandir_liga
-                    from alpha_football.market import escalar_presupuestos
-                    # posicional (ver menu._completar_con_datos): los editados son los primeros
-                    orden = list(liga.equipos[len(lista):]) + list(liga.equipos[:len(lista)])
-                    liga.equipos = [eq for eq in orden if eq.nombre not in usados]
-                    liga.equipos = liga.equipos[:_paises.EQUIPOS_POR_LIGA - len(lista)]
-                    expandir_liga(liga, 20)
-                    escalar_presupuestos(liga)
-                    for eq in liga.equipos:
-                        usados.add(eq.nombre)
-                        lista.append(eq.to_dict())
-            except Exception as e_bl:
-                logger.error(f"Error al completar la liga {clave} en el editor: {e_bl}")
-            db[clave] = lista
-
-
-def cambiar_division_editor(estado: dict) -> None:
-    """v3.7.0: alterna la pestaña del país entre su 1ª y su 2ª (las copas no tienen división)."""
-    tipo, div = _tipo_div(estado.get('edit_liga_sel', 'premier'))
-    if div is None or not _paises.tiene_2a(tipo):
-        return
-    estado['edit_liga_sel'] = _paises.clave_db(tipo, 2 if div == 1 else 1)
-    for k, v in (('edit_equipo_idx', 0), ('edit_jugador_idx', -1), ('edit_squad_offset', 0),
-                 ('edit_teams_offset', 0), ('edit_input_activo', None)):
-        estado[k] = v
-
-
-def nombre_liga_editor(estado: dict) -> str:
-    """v3.7.0: el nombre (editado o por defecto) de la liga de la pestaña actual."""
-    tipo, div = _tipo_div(estado.get('edit_liga_sel', 'premier'))
-    if div is None:
-        return ''
-    campo = 'nombre_2a' if div == 2 else 'nombre'
-    db = estado.get('edited_db') or {}
-    propio = ((db.get('_ligas') or {}).get(tipo) or {}).get(campo)
-    return propio if propio is not None else _paises.nombre_liga_defecto(tipo, div)
-
-
-def set_nombre_liga_editor(estado: dict, nombre: str) -> None:
-    """v3.7.0: renombra en memoria (se persiste con APLICAR Y GUARDAR); máx. 40 caracteres."""
-    try:
-        tipo, div = _tipo_div(estado.get('edit_liga_sel', 'premier'))
-        db = estado.get('edited_db')
-        if div is None or db is None:
-            return
-        campo = 'nombre_2a' if div == 2 else 'nombre'
-        db.setdefault('_ligas', {}).setdefault(tipo, {})[campo] = str(nombre or '')[:MAX_NOMBRE_LIGA]
-    except Exception as e_nl:
-        logger.error(f"No se pudo renombrar la liga en el editor: {e_nl}")
-
-
-def cargar_base_datos_inicial(estado: dict) -> dict:
-    """Carga la base de datos editada desde JSON si existe, o la inicializa desde los módulos base."""
-    if 'edited_db' in estado:
-        return estado['edited_db']
-
-    ruta_db = "alpha_football_edited_db.json"
-    if os.path.exists(ruta_db):
-        try:
-            with open(ruta_db, "r", encoding="utf-8") as f:
-                db = json.load(f)
-                _backfill_ligas(db)            # v3.7.0: 8 países × 1ª/2ª con 12 clubes
-                _backfill_internacionales(db)  # v0.8.8: añadir int'l si faltan
-                _backfill_potenciales(db)      # v0.8.9: sembrar potencial donde falte
-                estado['edited_db'] = db
-                return db
-        except Exception as e:
-            logger.error(f"Error al cargar base de datos editada: {e}")
-
-    # Inicializar desde los datos base del juego
-    db = {}
-    _backfill_ligas(db)   # v3.7.0: 8 países × 1ª/2ª desde los datos
-
-    # v0.8.8: añadir los equipos internacionales (Libertadores / Champions) editables.
-    _backfill_internacionales(db)
-    _backfill_potenciales(db)  # v0.8.9: sembrar potencial donde falte
-
-    estado['edited_db'] = db
-    return db
-
-def guardar_base_datos(estado: dict) -> bool:
-    """Guarda la base de datos en memoria en el archivo local JSON."""
-    try:
-        db = estado.get('edited_db')
-        if not db:
-            return False
-        ruta_db = "alpha_football_edited_db.json"
-        sanear_edades(db)
-        with open(ruta_db, "w", encoding="utf-8") as f:
-            json.dump(db, f, ensure_ascii=False, indent=2)
-        _paises._cache_overrides['mtime'] = None   # v3.7.0: nombres de liga nuevos
-        return True
-    except Exception as e:
-        logger.error(f"Error al guardar base de datos editada: {e}")
-        return False
-
-def restaurar_base(estado: dict) -> dict:
-    """v3.6.0: borra la base editada del disco y recarga la original (antes, inline en render)."""
-    ruta_db = "alpha_football_edited_db.json"
-    if os.path.exists(ruta_db):
-        try:
-            os.remove(ruta_db)
-        except Exception as e:
-            logger.error(f"No se pudo borrar la base editada: {e}")
-    estado.pop('edited_db', None)
-    db = cargar_base_datos_inicial(estado)
-    estado['edit_equipo_idx'] = 0
-    estado['edit_jugador_idx'] = -1
-    estado['edit_mensaje'] = "Base de datos restaurada."
-    estado['edit_mensaje_ticks'] = pygame.time.get_ticks()
-    return db
-
-
-def dt_efectivo(club: dict) -> tuple:
-    """v4.6.0: (nombre, estilo, calif) que tendrá el DT del club en la carrera: lo editado o, si
-    no, el real de la tabla (nombre '' = uno al azar) y la calificación según las estrellas."""
-    from types import SimpleNamespace
-    from alpha_football.data.entrenadores import DT_REALES
-    from alpha_football.entrenadores import calif_inicial
-    real = DT_REALES.get(club.get('nombre', ''))
-    nombre = str(club.get('dt_nombre') or '').strip() or (real[0] if real else '')
-    estilo = club.get('dt_estilo') or (real[1] if real else normalizar_estilo(club.get('estilo_dt')))
-    calif = int(club.get('dt_calif') or 0) or calif_inicial(SimpleNamespace(estrellas=club.get('estrellas', 3.0)))
-    return nombre, estilo, calif
-
-
-def campos_dt(libre: bool) -> tuple:
-    """Claves (nombre, estilo, calif) del DT: las del DT libre o las del DT de un club."""
-    return ('nombre', 'estilo', 'calif') if libre else ('dt_nombre', 'dt_estilo', 'dt_calif')
-
-
-def ligas_editor() -> list:
-    """v4.6.0: [(clave, texto)] de las ligas de la sección LIGAS (1ª y, si el país la tiene, 2ª)."""
-    return [(_paises.clave_db(p['liga_id'], d), f"{p['corto']} {d}ª") for p in _paises.PAISES for d in (1, 2)
-            if d == 1 or p['liga_2a']]
-
-
-def nuevo_dt_libre(db: dict) -> int:
-    """Agrega un DT sin club a la base y devuelve su índice."""
-    lista = db.setdefault('_dts_libres', [])
-    lista.append({'nombre': 'Nuevo DT', 'estilo': 'anchelottismo', 'calif': 50})
-    return len(lista) - 1
-
-
-def nuevo_jugador_libre(db: dict) -> int:
-    """Agrega un jugador libre (MED, 70, 27 años) a la base y devuelve su índice."""
-    from alpha_football.models import Jugador
-    lista = db.setdefault('_libres', [])
-    jid = max([ID_BASE_LIBRES - 1] + [int(j.get('id', 0) or 0) for j in lista]) + 1
-    j = Jugador(nombre='Nuevo', apellido=f'Libre {jid - ID_BASE_LIBRES + 1}', posicion='MED', ataque=70,
-                defensa=70, fisico=70, tecnica=70, mental=70, moral=70, id=jid, edad=27).to_dict()
-    j['potencial'] = 70
-    lista.append(j)
-    return len(lista) - 1
-
-
-# --- v0.4.22.0: editor ampliado (jugador completo, crear jugador de club, DT completo) -----------------
-ATRIBUTOS = ("ataque", "defensa", "fisico", "tecnica", "mental")
-PERSONALIDADES = ["normal", "lider", "profesional", "polemico", "mercenario"]
-# Campos de la 2ª página del jugador: (clave, etiqueta, tipo, a, b). 'int': a = mínimo, b = máximo;
-# 'sel': a = clave de la lista de opciones ('personalidad' | 'nacionalidad'), b = None.
-CAMPOS_JUGADOR_P2 = [
-    ('ataque', "Ataque", 'int', 1, 99), ('defensa', "Defensa", 'int', 1, 99),
-    ('fisico', "Físico", 'int', 1, 99), ('tecnica', "Técnica", 'int', 1, 99),
-    ('mental', "Mental", 'int', 1, 99), ('penales', "Penales", 'int', 0, 99),            # 0 = se deriva de técnica/mental
-    ('resistencia', "Resistencia", 'int', 0, 99), ('moral', "Moral", 'int', 0, 100),   # 0 = se deriva del físico y la edad
-    ('energia', "Energía", 'int', 0, 100), ('contrato_anios', "Años de contrato", 'int', 0, 6),
-    ('salario', "Salario ($/año)", 'int', 0, 500_000_000), ('clausula', "Cláusula ($)", 'int', 0, 2_000_000_000),
-    ('personalidad', "Personalidad", 'sel', 'personalidad', None),
-    ('nacionalidad', "Nacionalidad", 'sel', 'nacionalidad', None),
-]
-
-
-def overall_de(j: dict) -> int:
-    """Media de los 5 atributos (igual que Jugador.overall)."""
-    return sum(int(j.get(a, 0) or 0) for a in ATRIBUTOS) // 5
-
-
-def fijar_campo_int(j: dict, clave: str, valor, minimo: int, maximo: int) -> int:
-    """Escribe un campo numérico dentro de su rango; si es un atributo, `overall` y el techo siguen coherentes."""
-    v = max(minimo, min(maximo, int(valor)))
-    j[clave] = v
-    if clave in ATRIBUTOS:
-        j['overall'] = overall_de(j)
-        if int(j.get('potencial') or 0) < j['overall']:     # el techo nunca queda bajo la media
-            j['potencial'] = j['overall']
-    return v
-
-
-def fijar_ovr_todos(j: dict, ovr) -> None:
-    """Atajo del campo OVR: los 5 atributos quedan iguales."""
-    ovr = max(1, min(99, int(ovr)))
-    for a in ATRIBUTOS:
-        j[a] = ovr
-    j['overall'] = ovr
-    if int(j.get('potencial') or 0) < ovr:
-        j['potencial'] = ovr
-
-
-def teclear_entero(actual, char, minimo: int, maximo: int, max_digitos: int) -> int:
-    """Valor tras teclear un dígito: el 0 inicial se reemplaza, no pasa de `max_digitos` ni del techo."""
-    base = int(actual or 0)
-    if not str(char).isdigit():
-        return base
-    s = str(base)
-    nuevo = str(char) if s == '0' else s + str(char)
-    return base if len(nuevo) > max_digitos else min(maximo, int(nuevo))
-
-
-def borrar_digito(actual) -> int:
-    s = str(int(actual or 0))[:-1]
-    return int(s) if s else 0
-
-
-def ciclar_opcion(actual, opciones: list, paso: int = 1):
-    """Siguiente (o anterior) opción de la lista; un valor que no está arranca en la primera."""
-    if not opciones:
-        return actual
-    i = opciones.index(actual) if actual in opciones else -1
-    return opciones[(i + paso) % len(opciones)] if i >= 0 or paso > 0 else opciones[-1]
-
-
-def sanear_jugador(j: dict) -> None:
-    """Lleva a su rango los campos de la 2ª página que están fuera de él (un atributo borrado a 0 vuelve a 1).
-    No agrega claves que el jugador no tenga y no toca lo que ya está en rango (0 en penales, resistencia,
-    salario, cláusula y años = "automático"). La edad borrada vuelve a la mínima."""
-    _sanear_edad(j)
-    for clave, _etq, tipo, a, b in CAMPOS_JUGADOR_P2:
-        if tipo != 'int' or clave not in j:
-            continue
-        try:
-            num = float(j[clave] or 0)
-        except (TypeError, ValueError):
-            num = a
-        if not (a <= num <= b):
-            fijar_campo_int(j, clave, num, a, b)
-
-
-EDAD_MINIMA = 15
-
-
-def _sanear_edad(j: dict) -> None:
-    if 'edad' in j and int(j.get('edad') or 0) < EDAD_MINIMA:
-        j['edad'] = EDAD_MINIMA
-
-
-def sanear_edades(db: dict) -> None:
-    """Antes de escribir la base: ningún jugador (de club o libre) sale sin edad. Los DT no se tocan (0 = al azar)."""
-    for lst in db.values():
-        for item in lst if isinstance(lst, list) else []:
-            if not isinstance(item, dict):
-                continue
-            for j in item['jugadores'] if 'jugadores' in item else [item]:
-                if 'posicion' in j:
-                    _sanear_edad(j)
-
-
-def opciones_nacionalidad(db: dict) -> list:
-    """Los 8 países y cualquier otra nacionalidad que ya esté en la base."""
-    ops = [p['nombre'] for p in _paises.PAISES]
-    vistas = set(ops)
-    listas = [lst for k, lst in db.items() if isinstance(lst, list)]
-    for lst in listas:
-        for item in lst:
-            jugadores = item.get('jugadores') if isinstance(item, dict) and 'jugadores' in item else [item]
-            for j in jugadores or []:
-                nac = str(j.get('nacionalidad', '') or '') if isinstance(j, dict) else ''
-                if nac and nac not in vistas:
-                    vistas.add(nac)
-                    ops.append(nac)
-    return ops
-
-
-def siguiente_id(db: dict) -> int:
-    """Máximo id de clubes y libres + 1 (los ids de la base no se repiten)."""
-    ids = [0]
-    for lst in db.values():
-        if not isinstance(lst, list):
-            continue
-        for item in lst:
-            if not isinstance(item, dict):
-                continue
-            for j in (item.get('jugadores') if 'jugadores' in item else [item]) or []:
-                if isinstance(j, dict):
-                    ids.append(int(j.get('id', 0) or 0))
-    return max(ids) + 1
-
-
-def nuevo_jugador_club(db: dict, liga_clave: str, idx_equipo: int) -> int:
-    """Agrega un jugador (MED, 70, 27 años, nombre genérico del país) al club y devuelve su índice;
-    -1 si la plantilla ya tiene PLANTILLA_MAXIMA. No toca el registro global de nombres."""
-    from alpha_football import market
-    from alpha_football.models import Jugador
-    from alpha_football.nombres import nombre_unico
-    from alpha_football.retiros import PAIS_POR_LIGA
-    equipos = db.get(liga_clave) or []
-    if not (0 <= idx_equipo < len(equipos)):
-        return -1
-    plantilla = equipos[idx_equipo].setdefault('jugadores', [])
-    if len(plantilla) >= market.PLANTILLA_MAXIMA:
-        return -1
-    jid = siguiente_id(db)
-    tipo, _div = _tipo_div(liga_clave)
-    pais = PAIS_POR_LIGA.get(tipo, '')
-    nombre, apellido = nombre_unico(pais, random.Random(jid), reservar=False)
-    j = Jugador(nombre=nombre, apellido=apellido, posicion='MED', ataque=70, defensa=70, fisico=70,
-                tecnica=70, mental=70, moral=70, id=jid, edad=27, nacionalidad=pais).to_dict()
-    j['potencial'] = 70
-    plantilla.append(j)
-    return len(plantilla) - 1
-
-
-def prestigio_de(calif) -> str:
-    """Etiqueta del DT por calificación (mismo corte que entrenadores.prestigio)."""
-    c = int(calif or 0)
-    return "ALTO" if c >= 70 else "MEDIO" if c >= 50 else "BAJO"
-
-
-def _dt_libre_de(club: dict) -> dict:
-    """El DT que tiene hoy el club, con las claves de un DT libre."""
-    nombre, estilo, calif = dt_efectivo(club)
-    if not nombre:
-        from alpha_football.entrenadores import nombre_generado
-        nombre = nombre_generado(random.Random())
-    return {'nombre': nombre, 'estilo': estilo, 'calif': calif,
-            'nacionalidad': str(club.get('dt_nacionalidad', '') or ''), 'edad': int(club.get('dt_edad') or 0)}
-
-
-def quitar_dt(db: dict, club: dict) -> bool:
-    """El DT del club pasa a `_dts_libres` y el club queda sin DT (`dt_sin`); False si ya no tenía."""
-    if club.get('dt_sin'):
-        return False
-    db.setdefault('_dts_libres', []).append(_dt_libre_de(club))
-    for k in ('dt_nombre', 'dt_estilo', 'dt_calif', 'dt_nacionalidad', 'dt_edad'):
-        club.pop(k, None)
-    club['dt_sin'] = True
-    return True
-
-
-def asignar_dt(db: dict, club: dict, idx_libre: int) -> bool:
-    """Trae el DT libre `idx_libre` al club; el que tenía (si tenía) pasa a libres."""
-    libres = db.setdefault('_dts_libres', [])
-    if not (0 <= idx_libre < len(libres)):
-        return False
-    saliente = None if club.get('dt_sin') else _dt_libre_de(club)
-    nuevo = libres.pop(idx_libre)
-    club['dt_nombre'] = str(nuevo.get('nombre', '') or '')
-    club['dt_estilo'] = normalizar_estilo(nuevo.get('estilo'))
-    club['estilo_dt'] = club['dt_estilo']                  # el estilo del club es el de su DT (como el dropdown)
-    club['dt_calif'] = int(nuevo.get('calif') or 0)
-    club['dt_nacionalidad'] = str(nuevo.get('nacionalidad', '') or '')
-    club['dt_edad'] = int(nuevo.get('edad') or 0)
-    club.pop('dt_sin', None)
-    if saliente:
-        libres.append(saliente)
-    return True
+    y = 446 + [esp for esp, _t in ESPACIOS_PATRO].index(espacio) * 34
+    return pygame.Rect(752, y, 196, 28) if nivel == 'rubro' else pygame.Rect(956, y, 286, 28)
 
 
 def rect_campo_p2(k: int) -> pygame.Rect:
-    """Caja del campo k de la 2ª página del jugador: 7 filas por columna (la columna 2 empieza en x=880)."""
+    """Caja del campo k de la 2ª página del jugador: 7 filas por columna."""
     col, fila = divmod(k, 7)
-    return pygame.Rect(530 + col * 350 + 150, 168 + fila * 40 - 6, 150, 30)
+    return pygame.Rect(652 + col * 300 + 140, 160 + fila * 40, 140, 30)
 
 
-def opciones_sel(clave: str, db: dict) -> list:
-    return PERSONALIDADES if clave == 'personalidad' else opciones_nacionalidad(db)
+def claves_ligas() -> list:
+    """Orden de la lista de Ligas y copas: las 12 de primera, las copas y después las segundas."""
+    claves = [c for c, _t in ligas_editor()]
+    return ([c for c in claves if _tipo_div(c)[1] == 1] + [f"copa:{t}" for t in NOMBRES_COPA]
+            + [c for c in claves if _tipo_div(c)[1] == 2])
 
 
-def teclear_extra(campo, tecla: int, char: str, jugador, dt, k_edad: str = 'dt_edad') -> bool:
-    """Teclas de los campos nuevos: 'p2:<clave>' (2ª página del jugador) y 'dtx:edad' (edad del DT).
-    Devuelve True si la tecla se atendió; Enter se deja al manejador de siempre (cierra el campo)."""
-    campo = str(campo or '')
-    if tecla in (pygame.K_RETURN, pygame.K_KP_ENTER):
-        return False
-    if campo.startswith('p2:') and jugador is not None:
-        spec = next((c for c in CAMPOS_JUGADOR_P2 if c[0] == campo[3:] and c[2] == 'int'), None)
-        if spec is None:
-            return False
-        clave, maximo = spec[0], spec[4]
-        actual = jugador.get(clave, 0)
-        if tecla == pygame.K_BACKSPACE:
-            fijar_campo_int(jugador, clave, borrar_digito(actual), 0, maximo)
-        else:   # mientras se teclea se admite 0; sanear_jugador lleva al mínimo al salir del campo
-            fijar_campo_int(jugador, clave, teclear_entero(actual, char, 0, maximo, len(str(maximo))), 0, maximo)
-        return True
-    if campo == 'dtx:edad' and dt is not None:
-        actual = dt.get(k_edad, 0)
-        dt[k_edad] = borrar_digito(actual) if tecla == pygame.K_BACKSPACE else teclear_entero(actual, char, 0, 99, 2)
-        return True
-    return False
+def marcas_visibles(db: dict, region: str, buscar: str) -> list:
+    """Nombres de catálogo que se listan en Marcas."""
+    b = buscar.strip().casefold()
+    return [m[0] for m in sorted(MARCAS, key=lambda m: m[0].casefold())
+            if region in ('todas', m[3]) and b in nombre_de_marca(db, m[0]).casefold()]
 
 
-def sanear_edad_dt(dt: dict, clave: str = 'dt_edad') -> None:
-    """Edad del DT: 0 = una al azar; si no, entre 30 y 80."""
-    e = int(dt.get(clave) or 0)
-    dt[clave] = 0 if e == 0 else max(30, min(80, e))
+# --- estado -----------------------------------------------------------------------------------
+
+def _iniciar(estado: dict) -> dict:
+    db = cargar_base_datos_inicial(estado)
+    if 'edit_previos' not in estado:            # lo que ya venía mal en el archivo no bloquea el guardado
+        estado['edit_previos'] = set(validar(db))
+    for k, v in (('edit_seccion', 'clubes'), ('edit_liga_sel', 'premier'), ('edit_equipo_idx', 0),
+                 ('edit_jugador_idx', -1), ('edit_en_plantilla', False), ('edit_input_activo', None),
+                 ('edit_dropdown_activo', None), ('edit_lista_off', 0), ('edit_buscar', ''),
+                 ('edit_filepath', 'alpha_football_db_custom.json'), ('edit_mensaje', ''), ('edit_mensaje_ticks', 0),
+                 ('edit_region', 'todas'), ('edit_marca_sel', ''), ('edit_color', 'principal'), ('edit_hex', '')):
+        estado.setdefault(k, v)
+    if 'edit_guardado' not in estado:
+        estado['edit_guardado'] = estado['edit_foto'] = foto(db)
+    return db
 
 
-def borrar_libre(db: dict, clave: str, idx: int) -> None:
-    lista = db.get(clave) or []
-    if 0 <= idx < len(lista):
-        del lista[idx]
+def _resolver(estado: dict) -> dict:
+    """Lo elegido ahora: clubes, club, jugadores, jugador y DT según la pestaña."""
+    db, seccion = estado['edited_db'], estado['edit_seccion']
+    if seccion not in dict(SECCIONES):
+        seccion = estado['edit_seccion'] = 'clubes'
+    liga = str(estado['edit_liga_sel'])
+    if seccion == 'ligas':
+        if liga not in claves_ligas():
+            liga = estado['edit_liga_sel'] = 'premier'
+    elif liga.startswith('copa:') or (liga == LIBRES and seccion not in ('entrenadores', 'jugadores')):
+        liga = estado['edit_liga_sel'] = 'premier'
+    s = {'seccion': seccion, 'libres': liga == LIBRES and seccion in ('entrenadores', 'jugadores'),
+         'copa': liga in COPAS, 'equipos': [], 'equipo': None, 'jugadores': [], 'jugador': None, 'dt': None}
+    if seccion in ('ligas', 'marcas'):
+        return s
+    if s['libres'] and seccion == 'entrenadores':
+        lst = db.setdefault('_dts_libres', [])
+        estado['edit_equipo_idx'] = max(0, min(estado['edit_equipo_idx'], len(lst) - 1))
+        s['dt'] = lst[estado['edit_equipo_idx']] if lst else None
+        return s
+    if s['libres']:
+        s['jugadores'] = db.setdefault('_libres', [])
+    else:
+        s['equipos'] = db.get(liga, []) or []
+        if s['equipos']:
+            estado['edit_equipo_idx'] = max(0, min(estado['edit_equipo_idx'], len(s['equipos']) - 1))
+            s['equipo'] = s['equipos'][estado['edit_equipo_idx']]
+            s['jugadores'] = s['equipo'].get('jugadores', [])
+        if seccion == 'entrenadores':
+            s['dt'] = s['equipo']
+    if estado['edit_jugador_idx'] >= len(s['jugadores']):
+        estado['edit_jugador_idx'] = len(s['jugadores']) - 1 if s['libres'] else -1
+    ji = estado['edit_jugador_idx']
+    if seccion == 'jugadores' and 0 <= ji < len(s['jugadores']):
+        s['jugador'] = s['jugadores'][ji]
+    return s
 
 
-def cambiar_seccion(estado: dict, seccion: str) -> None:
-    """v4.6.0: cambia de pestaña; CLUBES y LIGAS no tienen LIBRES y ENTRENADORES no tiene copas."""
-    if seccion == estado.get('edit_seccion') or seccion not in dict(SECCIONES):
+def _en_plantilla(estado: dict, s: dict) -> bool:
+    return (s['seccion'] == 'jugadores' and not s['libres']
+            and (bool(estado.get('edit_en_plantilla')) or estado['edit_jugador_idx'] >= 0))
+
+
+def _nombre_jugador(j: dict) -> str:
+    return f"{j.get('nombre', '')} {j.get('apellido', '')}".strip()
+
+
+def _filas(estado: dict, s: dict) -> list:
+    """Lista central: [(índice o clave, texto, dato a la derecha, club para la insignia)], ya filtrada."""
+    db, seccion = estado['edited_db'], s['seccion']
+    if seccion == 'marcas':
+        rubro = {m[0]: m[1] for m in MARCAS}
+        return [(m, nombre_de_marca(db, m), rubro[m].capitalize(), None)
+                for m in marcas_visibles(db, estado['edit_region'], estado['edit_buscar'])]
+    if seccion == 'ligas':
+        cortos = dict(ligas_editor())
+        filas = [(c, nombre_de_copa(db, c[5:]), "Copa", None) if c.startswith('copa:')
+                 else (c, nombre_de_liga(db, c), cortos[c], None) for c in claves_ligas()]
+    elif s['libres'] and seccion == 'entrenadores':
+        filas = [(i, x.get('nombre', ''), f"{NOMBRE_ESTILO.get(x.get('estilo'), '')} · {x.get('calif', 0)}", None)
+                 for i, x in enumerate(db.get('_dts_libres') or [])]
+    elif seccion == 'entrenadores':
+        filas = [(i, dt_efectivo(eq)[0] or "(al azar)", eq.get('nombre', ''), eq) for i, eq in enumerate(s['equipos'])]
+    elif s['libres'] or _en_plantilla(estado, s):
+        filas = [(i, f"{j.get('posicion', 'MED')}  {_nombre_jugador(j)}", str(j.get('overall') or overall_de(j)), None)
+                 for i, j in enumerate(s['jugadores'])]
+    else:
+        filas = [(i, eq.get('nombre', 'Equipo'),
+                  f"${int(eq.get('balance', 0) or 0) / 1_000_000:.1f}M" if seccion == 'clubes'
+                  else f"{len(eq.get('jugadores') or [])} jug.", eq) for i, eq in enumerate(s['equipos'])]
+    b = estado['edit_buscar'].strip().casefold()
+    return [f for f in filas if b in f"{f[1]} {f[2] if seccion == 'entrenadores' else ''}".casefold()]
+
+
+def _actual(estado: dict, s: dict):
+    """La clave de la fila elegida."""
+    if s['seccion'] == 'marcas':
+        return estado['edit_marca_sel']
+    if s['seccion'] == 'ligas':
+        return estado['edit_liga_sel']
+    if s['seccion'] == 'jugadores' and (s['libres'] or _en_plantilla(estado, s)):
+        return estado['edit_jugador_idx']
+    return estado['edit_equipo_idx']
+
+
+def _elegir(estado: dict, s: dict, clave) -> None:
+    if s['seccion'] == 'marcas':
+        estado['edit_marca_sel'] = clave
+    elif s['seccion'] == 'ligas':
+        estado['edit_liga_sel'] = clave
+    elif s['seccion'] == 'jugadores' and (s['libres'] or _en_plantilla(estado, s)):
+        estado['edit_jugador_idx'] = clave
+    else:
+        estado['edit_equipo_idx'] = clave
+        estado['edit_jugador_idx'] = -1
+    estado.update(edit_input_activo=None, edit_hex='')
+
+
+def _a_la_vista(estado: dict, s: dict) -> None:
+    claves = [f[0] for f in _filas(estado, s)]
+    actual = _actual(estado, s)
+    if actual in claves:
+        correr_scroll(estado, 'edit_lista_off', claves.index(actual), FILAS, len(claves))
+
+
+def _ir(estado: dict, **cambios) -> None:
+    """Cambia de país, división o nivel de la lista."""
+    estado.update(edit_equipo_idx=0, edit_jugador_idx=-1, edit_en_plantilla=False, edit_lista_off=0,
+                  edit_buscar='', edit_input_activo=None, edit_dropdown_activo=None, edit_hex='')
+    estado.update(cambios)
+
+
+# --- dropdowns ---------------------------------------------------------------------------------
+
+def _opciones_dropdown(tipo: str, estado=None) -> list:
+    """[(valor, texto, rect)] de la lista desplegada del dropdown `tipo`."""
+    def bajo(r, valores, alto=28):
+        y0 = max(104, min(r.bottom, 716 - len(valores) * alto))   # listas largas: suben para caber
+        return [(v, t, pygame.Rect(r.x, y0 + i * alto, r.width, alto)) for i, (v, t) in enumerate(valores)]
+    if tipo == 'estilo_dt':
+        return bajo(R_DT_ESTILO, [(e, NOMBRE_ESTILO.get(e, e)) for e in ESTILOS_TACTICOS], 30)
+    if tipo == 'posicion':
+        return bajo(R_J_POSICION, [(p, p) for p in POSICIONES], 30)
+    if tipo == 'rasgo':
+        return bajo(R_J_RASGO, [(r, r.replace('_', ' ').capitalize()) for r in RASGOS_JUGADOR], 30)
+    if str(tipo).startswith('patro_') and estado is not None:      # 'patro_<rubro|marca>_<espacio>'
+        _p, nivel, esp = tipo.split('_', 2)
+        valores = opciones_patro(estado.get('edit_patro_club') or {}, esp, region_editor(estado), nivel)
+        textos = {None: "Al azar (dato real si lo hay)", 'ninguno': "Ninguno (sin patrocinador)"}
+        db = estado.get('edited_db') or {}
+        return bajo(rect_patro_campo(esp, nivel), [
+            (v, v.capitalize() if nivel == 'rubro' else textos.get(v) or nombre_de_marca(db, v)) for v in valores], 22)
+    return []
+
+
+def _aplicar_dropdown(estado: dict, s: dict, drop: str, valor) -> None:
+    if drop == 'estilo_dt' and s['dt'] is not None:
+        s['dt'][campos_dt(s['libres'])[1]] = valor
+        if not s['libres']:
+            s['dt']['estilo_dt'] = valor            # el estilo del club es el de su DT
+    elif drop == 'posicion' and s['jugador'] is not None:
+        s['jugador']['posicion'] = valor
+    elif drop == 'rasgo' and s['jugador'] is not None:
+        s['jugador']['rasgo'] = None if valor == "ninguno" else valor
+    elif drop.startswith('patro_') and s['equipo'] is not None:
+        _p, nivel, esp = drop.split('_', 2)
+        if nivel == 'rubro':
+            fijar_rubro(s['equipo'], esp, region_editor(estado), valor)
+        else:
+            fijar_patrocinio(s['equipo'], esp, valor)
+
+
+def _dropdown_aplica(s: dict, drop) -> bool:
+    if drop == 'estilo_dt':
+        return s['seccion'] == 'entrenadores' and s['dt'] is not None
+    if drop in ('posicion', 'rasgo'):
+        return s['jugador'] is not None
+    return str(drop).startswith('patro_') and s['seccion'] == 'clubes' and s['equipo'] is not None
+
+
+# --- teclear ----------------------------------------------------------------------------------
+
+def _texto_nuevo(actual: str, ev, maximo: int) -> str:
+    if ev.key == pygame.K_BACKSPACE:
+        return actual[:-1]
+    if ev.unicode and ev.unicode.isprintable() and len(actual) < maximo:
+        return actual + ev.unicode
+    return actual
+
+
+def _numero_nuevo(actual, ev, maximo: int) -> int:
+    if ev.key == pygame.K_BACKSPACE:
+        return borrar_digito(actual)
+    return teclear_entero(actual, ev.unicode, 0, maximo, len(str(maximo)))
+
+
+def _escribir(estado: dict, s: dict, ev) -> None:
+    """Una tecla en el campo activo."""
+    campo, db = estado['edit_input_activo'], estado['edited_db']
+    equipo, jug, dt = s['equipo'], s['jugador'], s['dt']
+    k_nom, _k_est, k_cal = campos_dt(s['libres'])
+    if teclear_extra(campo, ev.key, ev.unicode, jug, dt, 'edad' if s['libres'] else 'dt_edad'):
         return
-    estado['edit_seccion'] = seccion
-    liga = estado.get('edit_liga_sel', 'premier')
-    if (liga == LIBRES and seccion in ('clubes', 'ligas')) or (liga in COPAS and seccion in ('entrenadores', 'ligas')):
-        estado['edit_liga_sel'] = 'premier'
-    for k, v in (('edit_equipo_idx', 0), ('edit_jugador_idx', -1), ('edit_squad_offset', 0),
-                 ('edit_teams_offset', 0), ('edit_input_activo', None), ('edit_dropdown_activo', None)):
-        estado[k] = v
+    if ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_ESCAPE, pygame.K_TAB):
+        estado['edit_input_activo'] = None
+        return
+    if campo == 'buscar':
+        estado['edit_buscar'] = _texto_nuevo(estado['edit_buscar'], ev, 30)
+        estado['edit_lista_off'] = 0
+    elif campo == 'file_path':
+        estado['edit_filepath'] = _texto_nuevo(estado['edit_filepath'], ev, 120)
+    elif campo == 'league_name':
+        liga = estado['edit_liga_sel']
+        if liga.startswith('copa:'):
+            fijar_nombre_copa(db, liga[5:], _texto_nuevo(nombre_de_copa(db, liga[5:]), ev, MAX_NOMBRE_COPA))
+        else:
+            set_nombre_liga_editor(estado, _texto_nuevo(nombre_liga_editor(estado), ev, MAX_NOMBRE_LIGA))
+    elif campo == 'marca_name' and estado['edit_marca_sel']:
+        m = estado['edit_marca_sel']
+        fijar_nombre_marca(db, m, _texto_nuevo(nombre_de_marca(db, m), ev, MAX_NOMBRE_MARCA))
+    elif campo == 'team_name' and equipo:
+        equipo.setdefault('nombre_original', equipo['nombre'])      # para no perder sus colores
+        equipo['nombre'] = _texto_nuevo(equipo['nombre'], ev, MAX_NOMBRE_CLUB)
+    elif campo == 'team_budget' and equipo:
+        equipo['balance'] = _numero_nuevo(equipo.get('balance', 0), ev, 999_999_999_999)
+    elif campo == 'hex' and equipo:
+        valor = _texto_nuevo(estado['edit_hex'], ev, 7).upper()
+        estado['edit_hex'] = '#' + ''.join(c for c in valor if c in '0123456789ABCDEF')[:6]
+        fijar_identidad(equipo, estado['edit_color'], estado['edit_hex'])     # solo con los 6 dígitos
+    elif campo == 'dorsal_club' and equipo:
+        actual = (equipo.get('identidad') or {}).get('dorsal') or identidad.de(equipo)['dorsal']
+        fijar_identidad(equipo, 'dorsal', _numero_nuevo(actual, ev, 99))
+    elif campo == 'dt_nombre' and dt is not None:
+        dt[k_nom] = _texto_nuevo(str(dt.get(k_nom, '') or ''), ev, 26)
+    elif campo == 'dt_calif' and dt is not None:
+        dt[k_cal] = _numero_nuevo(dt.get(k_cal, 0), ev, 99)
+    elif campo in ('player_name', 'player_apellido') and jug:
+        k = 'nombre' if campo == 'player_name' else 'apellido'
+        jug[k] = _texto_nuevo(str(jug.get(k, '')), ev, 25)
+    elif campo == 'player_ovr' and jug:
+        ovr = _numero_nuevo(jug.get('overall', 70), ev, 99)
+        jug['overall'] = ovr
+        for a in ATRIBUTOS:
+            jug[a] = ovr
+    elif campo == 'player_age' and jug:
+        jug['edad'] = _numero_nuevo(jug.get('edad', 25), ev, 99)
+    elif campo == 'player_dorsal' and jug:
+        jug['dorsal'] = _numero_nuevo(jug.get('dorsal', 0), ev, 99)
+        jug.pop('dorsal_club', None)
+    elif campo == 'player_potencial' and jug:
+        jug['potencial'] = _numero_nuevo(jug.get('potencial', 0), ev, 99)
 
 
-def _mensaje(estado: dict, texto: str) -> None:
-    estado['edit_mensaje'] = texto
-    estado['edit_mensaje_ticks'] = pygame.time.get_ticks()
+def _sanear(estado: dict, s: dict) -> None:
+    """Al salir de un campo, lo que quedó fuera de rango vuelve a él."""
+    if estado.get('edit_input_activo'):
+        return
+    jug = s['jugador']
+    if jug is not None:
+        sanear_jugador(jug)
+        techo, ovr = int(jug.get('potencial') or 0), int(jug.get('overall') or 0)
+        if techo and techo < ovr:
+            jug['potencial'] = ovr
+    if s['dt'] is not None and s['seccion'] == 'entrenadores':
+        sanear_edad_dt(s['dt'], 'edad' if s['libres'] else 'dt_edad')
+
+
+# --- ventanas ----------------------------------------------------------------------------------
+
+def _abrir_ventana(estado: dict, tipo: str, **datos) -> None:
+    estado['edit_modal'] = dict(datos, tipo=tipo)
+    estado.update(edit_input_activo=None, edit_dropdown_activo=None)
+
+
+def _salir(estado: dict) -> str:
+    for k in ('edit_mensaje', 'edit_input_activo', 'edit_dropdown_activo', 'edit_modal', 'edit_hist'):
+        estado.pop(k, None)
+    estado['menu_step'] = 'main'
+    return 'menu'
+
+
+def _guardar(estado: dict) -> bool:
+    ok = guardar_base_datos(estado)
+    _mensaje(estado, "¡Guardado! Vale para carreras nuevas." if ok
+             else estado.get('edit_error') or "Error al escribir en disco.")
+    return ok
+
+
+def _pedir_salida(estado: dict):
+    if sin_guardar(estado):
+        _abrir_ventana(estado, 'salir')
+        return None
+    return _salir(estado)
+
+
+def _ventana(screen, estado: dict, s: dict, eventos: list, click, mouse):
+    """Dibuja la ventana abierta y atiende sus botones. Devuelve la pantalla siguiente o None."""
+    v, db = estado['edit_modal'], estado['edited_db']
+    for ev in eventos:
+        if ev.type != pygame.KEYDOWN:
+            continue
+        if ev.key == pygame.K_ESCAPE:
+            estado.pop('edit_modal')
+            return None
+        if v['tipo'] == 'club_nuevo' and ev.key not in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_TAB):
+            v['nombre'] = _texto_nuevo(v['nombre'], ev, MAX_NOMBRE_CLUB)
+
+    titulos = {'salir': "Hay cambios sin guardar", 'restaurar': "¿Restaurar la base original?",
+               'club_nuevo': "Un club nuevo", 'borrar_club': "Borrar un club"}
+    M.ventana(screen, R_VENTANA, titulos[v['tipo']])
+
+    def bt(r, t, **kw) -> bool:
+        M.boton(screen, r, t, r.collidepoint(mouse), **kw)
+        return bool(click and r.collidepoint(click))
+
+    def linea(t, y, px=17, color=M.TINTA):
+        M.texto(screen, t, (358, y), px, 'texto', color, ancho=564)
+
+    liga, idx = estado['edit_liga_sel'], estado['edit_equipo_idx']
+    club = (s['equipo'] or {}).get('nombre', '')
+    if v['tipo'] == 'salir':
+        linea("Si sales ahora, lo que no guardaste se pierde.", 270, 19)
+        if bt(R_M_OK, "Guardar y salir", principal=True):
+            if _guardar(estado):
+                return _salir(estado)
+            estado.pop('edit_modal')
+        if bt(R_M_OTRO, "Salir sin guardar"):
+            estado.pop('edited_db', None)
+            estado.pop('edit_guardado', None)
+            estado.pop('edit_previos', None)
+            return _salir(estado)
+        if bt(R_M_CANCELAR, "Seguir editando"):
+            estado.pop('edit_modal')
+    elif v['tipo'] == 'restaurar':
+        linea("Se quitan todos tus cambios de la base.", 270, 19)
+        linea("Antes se deja una copia .bak con la fecha de hoy.", 298)
+        if bt(R_M_OK, "Restaurar", principal=True):
+            estado.pop('edit_modal')
+            restaurar_base(estado)
+        if bt(R_M_CANCELAR, "Cancelar"):
+            estado.pop('edit_modal')
+    elif v['tipo'] == 'club_nuevo':
+        linea(f"Ocupa el sitio de {club}: la liga sigue con 12 clubes.", 270)
+        M.campo(screen, R_M_NOMBRE, v['nombre'], True, "Nombre del club nuevo")
+        if bt(R_M_A, "Hereda la plantilla", marcado=v['heredar']):
+            v['heredar'] = True
+        if bt(R_M_B, "Plantilla nueva (22)", marcado=not v['heredar']):
+            v['heredar'] = False
+        linea(f"Los jugadores de {club} siguen en el nuevo." if v['heredar']
+              else f"Los de {club} pasan a «Otros»; llegan 22 de nivel parecido.", 406, 16, M.GRIS)
+        if bt(R_M_OK, "Crear club", principal=True):
+            motivo = reemplazar_club(db, liga, idx, v['nombre'], v['heredar'])
+            if motivo:
+                v['error'] = motivo
+            else:
+                estado.pop('edit_modal')
+                estado.update(edit_hex='', edit_buscar='')
+                _mensaje(estado, f"{v['nombre'].strip()} entra en lugar de {club}.")
+        if v.get('error'):
+            linea(v['error'], 440, 17, M.ROJO)
+        if bt(R_M_CANCELAR, "Cancelar"):
+            estado.pop('edit_modal', None)
+    else:                                   # borrar_club
+        tipo, div = _tipo_div(liga)
+        segunda = (db.get(_paises.clave_db(tipo, 2)) or []) if div == 1 and _paises.tiene_2a(tipo) else []
+        linea(f"La liga siempre tiene 12: ¿quién ocupa el sitio de {club}?", 270)
+        if bt(R_M_A, "Crear su reemplazo", principal=True):
+            _abrir_ventana(estado, 'club_nuevo', nombre='', heredar=False)
+            return None
+        if segunda:
+            linea(f"O sube uno de la 2ª, y {club} baja a ocupar su puesto:", 400, 16, M.GRIS)
+            v['j'] = v.get('j', 0) % len(segunda)
+            if bt(R_M_PREV, "◀"):
+                v['j'] = (v['j'] - 1) % len(segunda)
+            if bt(R_M_NEXT, "▶"):
+                v['j'] = (v['j'] + 1) % len(segunda)
+            if bt(R_M_SUBIR, f"Subir a {segunda[v['j']].get('nombre', '')}"):
+                nombre = segunda[v['j']].get('nombre', '')
+                if subir_de_2a(db, liga, idx, v['j']):
+                    _mensaje(estado, f"{nombre} sube y {club} baja.")
+                estado.pop('edit_modal')
+        else:
+            linea("Aquí no hay 2ª división de donde traer uno.", 400, 16, M.GRIS)
+        if bt(R_M_CANCELAR, "Cancelar"):
+            estado.pop('edit_modal', None)
+    return None
+
+
+# --- dibujo ------------------------------------------------------------------------------------
+
+class _Ui:
+    """Lo común del cuadro: dónde dibujar, el ratón y el clic (que consume quien lo usa)."""
+
+    def __init__(self, screen, estado, click, mouse):
+        self.screen, self.estado, self.click, self.mouse = screen, estado, click, mouse
+
+    def pulsado(self, r) -> bool:
+        if self.click and pygame.Rect(r).collidepoint(self.click):
+            self.click = None
+            return True
+        return False
+
+    def boton(self, r, t, **kw) -> bool:
+        M.boton(self.screen, r, t, pygame.Rect(r).collidepoint(self.mouse), **kw)
+        return kw.get('activo', True) and self.pulsado(r)
+
+    def rotulo(self, t, r, ancho=None) -> None:
+        """Etiqueta encima de una caja."""
+        M.texto(self.screen, t, (r.x, r.y - 2), 15, 'negrita', M.GRIS, 'bottomleft', ancho or r.width)
+
+    def campo(self, r, clave, valor, pista='', numero=False) -> bool:
+        activo = self.estado.get('edit_input_activo') == clave
+        navegacion.registrar(r, pista or 'CAMPO', campo='num' if numero else 'texto', ok_enter=True)
+        M.campo(self.screen, r, str(valor), activo, pista, registrar=False)
+        if self.pulsado(r):
+            self.estado.update(edit_input_activo=clave, edit_dropdown_activo=None, edit_grupo=None)
+            return True
+        return False
+
+    def desplegable(self, r, texto, abrir: bool = False) -> bool:
+        """Caja con ▼: devuelve True al pulsarla (la lista se dibuja al final)."""
+        M.boton(self.screen, r, '', False)
+        hover = r.collidepoint(self.mouse)
+        if hover or abrir:
+            pygame.draw.rect(self.screen, M.TONO, r.inflate(-4, -4))
+        M.texto(self.screen, texto, (r.x + 10, r.centery), 17, 'negrita', M.TINTA, 'midleft', r.width - 38)
+        M.texto(self.screen, "▼", (r.right - 8, r.centery), 14, 'texto', M.TINTA, 'midright')
+        return self.pulsado(r)
+
+
+def _abrir_dropdown(estado: dict, drop: str, actual=None) -> None:
+    ops = [v for v, _t, _r in _opciones_dropdown(drop, estado)]
+    estado.update(edit_dropdown_activo=None if estado.get('edit_dropdown_activo') == drop else drop,
+                  edit_drop_foco=ops.index(actual) if actual in ops else 0, edit_input_activo=None)
+
+
+def _izquierda(ui: _Ui, s: dict) -> None:
+    estado, seccion = ui.estado, s['seccion']
+    if seccion == 'ligas':
+        M.vineta(ui.screen, R_COL_PAISES, M.TONO)
+        M.parrafo(ui.screen, "Elige una liga o una copa de la lista y ponle el nombre que quieras.",
+                  R_COL_PAISES.inflate(-24, -28), 19)
+        return
+    if seccion == 'marcas':
+        for i, (clave, texto) in enumerate(REGIONES):
+            if ui.boton(rect_tab_liga(i), texto, marcado=clave == estado['edit_region'], px=17):
+                estado.update(edit_region=clave, edit_lista_off=0, edit_input_activo=None)
+        return
+    tipo_sel, div_sel = _tipo_div(estado['edit_liga_sel'])
+    pestanas = [p for p in pestanas_editor() if not (seccion == 'entrenadores' and p[0] in COPAS)]
+    nombres = {p['liga_id']: p['nombre'] for p in _paises.PAISES}
+    for i, (l_id, _corto) in enumerate(pestanas):
+        texto = nombres.get(l_id) or f"Copa: {nombre_de_copa(estado['edited_db'], l_id)}"
+        if ui.boton(rect_tab_liga(i), texto, marcado=l_id == tipo_sel and not s['libres'], px=17):
+            div = div_sel if div_sel == 1 or _paises.tiene_2a(l_id) else 1       # se conserva la división
+            _ir(estado, edit_liga_sel=_paises.clave_db(l_id, div) if div and l_id in _paises.TIPOS_LIGA else l_id)
+    if not s['libres'] and div_sel is not None:
+        for k in ((1, 2) if _paises.tiene_2a(tipo_sel) else (1,)):
+            if ui.boton(rect_division(k), f"{k}ª división", marcado=k == div_sel, px=17) and k != div_sel:
+                _ir(estado, edit_liga_sel=_paises.clave_db(tipo_sel, k))
+    if seccion in ('entrenadores', 'jugadores'):
+        texto = "DT sin club" if seccion == 'entrenadores' else "Jugadores sin club"
+        if ui.boton(R_LIBRES, texto, marcado=s['libres'], px=17) and not s['libres']:
+            _ir(estado, edit_liga_sel=LIBRES, edit_jugador_idx=0 if seccion == 'jugadores' else -1)
+
+
+def _boton_nuevo(ui: _Ui, s: dict) -> None:
+    """El botón de crear: club (reemplaza a uno), jugador del club, o DT / jugador sin club."""
+    estado, db, seccion = ui.estado, ui.estado['edited_db'], s['seccion']
+    if seccion == 'clubes' and s['equipo'] and not s['copa']:
+        if ui.boton(R_NUEVO, "+ Club nuevo", px=17):
+            _abrir_ventana(estado, 'club_nuevo', nombre='', heredar=True)
+    elif s['libres']:
+        if ui.boton(R_NUEVO, "+ Nuevo DT" if seccion == 'entrenadores' else "+ Nuevo jugador", px=17):
+            if seccion == 'entrenadores':
+                estado['edit_equipo_idx'] = nuevo_dt_libre(db)
+            else:
+                estado['edit_jugador_idx'] = nuevo_jugador_libre(db)
+            estado.update(edit_input_activo=None, edit_buscar='')
+            _a_la_vista(estado, _resolver(estado))
+    elif seccion == 'jugadores' and s['equipo']:
+        if ui.boton(R_NUEVO, "+ Nuevo jugador", px=17):
+            nuevo = nuevo_jugador_club(db, estado['edit_liga_sel'], estado['edit_equipo_idx'])
+            if nuevo < 0:
+                from alpha_football import market
+                _mensaje(estado, f"Plantilla llena ({market.PLANTILLA_MAXIMA}).")
+            else:
+                estado.update(edit_jugador_idx=nuevo, edit_en_plantilla=True, edit_pag_jugador=1, edit_buscar='')
+                _a_la_vista(estado, _resolver(estado))
+                _mensaje(estado, "Jugador creado: edítalo a la derecha.")
+            estado['edit_input_activo'] = None
+
+
+def _lista(ui: _Ui, s: dict) -> None:
+    estado, screen = ui.estado, ui.screen
+    plantilla = _en_plantilla(estado, s)
+    if plantilla and ui.boton(R_ATRAS, "◀ Clubes", px=17):
+        _ir(estado, edit_equipo_idx=estado['edit_equipo_idx'])
+        return
+    ui.campo(R_BUSCAR_PLANTILLA if plantilla else R_BUSCAR, 'buscar', estado['edit_buscar'], "Buscar por nombre")
+    filas = _filas(estado, s)
+    off = estado['edit_lista_off'] = max(0, min(int(estado['edit_lista_off'] or 0), len(filas) - FILAS))
+    actual = _actual(estado, s)
+    claves = [f[0] for f in filas]
+    sel = claves.index(actual) if actual in claves else -1
+    if not filas:
+        vacio = ("Nada con ese nombre." if estado['edit_buscar'] else
+                 "Sin DT libres: crea uno." if s['seccion'] == 'entrenadores' else "Sin jugadores: crea uno.")
+        M.texto(screen, vacio, (R_COL_LISTAS.x + 8, 160), 18, 'texto', M.GRIS, ancho=360)
+    for k, idx in enumerate(range(off, min(len(filas), off + FILAS))):
+        clave, izq, der, club = filas[idx]
+        r = rect_fila_lista(k)
+        navegacion.fila(r, 'editor', idx, sel, len(filas))
+        color, gris = M.fila(screen, r, idx == sel, r.collidepoint(ui.mouse))
+        x = r.x + 6
+        if club is not None:
+            screen.blit(camiseta.insignia(club, 24), (x, r.y + 3))
+            x += 30
+        d = M.texto(screen, der, (r.right - 8, r.centery), 15, 'texto', gris, 'midright', 128) if der else None
+        M.texto(screen, izq, (x, r.centery), 18, 'negrita', color, 'midleft', (d.x if d else r.right) - x - 8)
+        if ui.pulsado(r):
+            _elegir(estado, s, clave)
+            if s['seccion'] == 'jugadores' and not s['libres'] and not plantilla:
+                estado.update(edit_en_plantilla=True, edit_buscar='', edit_lista_off=0)
+    if len(filas) > FILAS:
+        if ui.boton(R_LISTA_UP, "▲"):
+            estado['edit_lista_off'] = max(0, off - FILAS + 1)
+        if ui.boton(R_LISTA_DOWN, "▼"):
+            estado['edit_lista_off'] = min(len(filas) - FILAS, off + FILAS - 1)
+        M.deslizador(screen, pygame.Rect(611, 182, 10, 408), off, FILAS, len(filas))
+
+
+def _titulo(ui: _Ui, t: str, ancho: int = 590) -> None:
+    M.texto(ui.screen, t, (652, 110), 28, 'titulo', M.TINTA, 'topleft', ancho, 24)
+
+
+def _ficha_club(ui: _Ui, s: dict) -> None:
+    estado, screen, club = ui.estado, ui.screen, s['equipo']
+    if not club:
+        _titulo(ui, "Elige un club de la lista")
+        return
+    ficha = identidad.de(club)
+    _titulo(ui, club.get('nombre') or "Club sin nombre", 390)
+    camiseta.dibujar(screen, club, (1136, 204), 150, ficha['dorsal'])
+    screen.blit(camiseta.insignia(club, 44), (1197, 112))
+    ui.rotulo("Nombre del club" + (" (los de copa no se renombran)" if s['copa'] else ""), R_EQ_NOMBRE)
+    if s['copa']:
+        M.boton(screen, R_EQ_NOMBRE, club.get('nombre', ''), False, activo=False, registrar=False)
+    else:
+        ui.campo(R_EQ_NOMBRE, 'team_name', club.get('nombre', ''))
+    ui.rotulo("Presupuesto ($)", R_EQ_PRESUPUESTO)
+    ui.campo(R_EQ_PRESUPUESTO, 'team_budget', f"{int(club.get('balance', 0) or 0):,}", numero=True)
+
+    ui.rotulo("Colores y camiseta", R_COLOR_PRINCIPAL, 300)
+    for clave, texto, r in (('principal', "Principal", R_COLOR_PRINCIPAL),
+                            ('secundario', "Secundario", R_COLOR_SECUNDARIO)):
+        if ui.boton(r, '', marcado=estado['edit_color'] == clave):
+            estado.update(edit_color=clave, edit_hex='', edit_input_activo=None)
+        cuadro = pygame.Rect(r.x + 8, r.y + 6, 18, 18)
+        pygame.draw.rect(screen, ficha[clave], cuadro)
+        pygame.draw.rect(screen, M.GRIS_CLARO, cuadro, 1)
+        M.texto(screen, texto, (r.x + 34, r.centery), 17, 'negrita',
+                M.PAPEL if estado['edit_color'] == clave or r.collidepoint(ui.mouse) else M.TINTA, 'midleft')
+    elegido = hex_de(ficha[estado['edit_color']])
+    escribiendo = estado.get('edit_input_activo') == 'hex'
+    if ui.campo(R_HEX, 'hex', estado['edit_hex'] if escribiendo else elegido, "#RRGGBB"):
+        estado['edit_hex'] = '#'
+    if ui.boton(R_DISENO, f"Diseño: {ficha['diseno']}", px=17):
+        fijar_identidad(club, 'diseno', ciclar_opcion(ficha['diseno'], list(DISENOS)))
+    for i, color in enumerate(PALETA):
+        r = rect_swatch(i)
+        navegacion.registrar(r, color)
+        pygame.draw.rect(screen, identidad._rgb(color), r)
+        pygame.draw.rect(screen, M.TINTA, r, 4 if color == elegido else 1)
+        if r.collidepoint(ui.mouse):
+            pygame.draw.rect(screen, M.ROJO, r.inflate(4, 4), 2)
+        if ui.pulsado(r):
+            fijar_identidad(club, estado['edit_color'], color)
+            estado.update(edit_hex='', edit_input_activo=None)
+    M.texto(screen, "Dorsal de la figura", (652, R_DORSAL_CLUB.centery), 17, 'negrita', M.TINTA, 'midleft')
+    ui.campo(R_DORSAL_CLUB, 'dorsal_club', (club.get('identidad') or {}).get('dorsal', ficha['dorsal']), numero=True)
+    plantilla = club.get('jugadores') or []
+    M.texto(screen, f"{len(plantilla)} jugadores · {sum(j.get('posicion') == 'POR' for j in plantilla)} arqueros",
+            (1242, R_DORSAL_CLUB.centery), 17, 'texto', M.GRIS, 'midright', 340)
+
+    M.texto(screen, "Patrocinios de la 1ª temporada (en negrita, los editados)", (652, 420), 15, 'negrita', M.GRIS)
+    try:
+        rubro_de = {m[0]: m[1] for m in MARCAS}
+        for esp, etiqueta in ESPACIOS_PATRO:
+            marca = patrocinio_editor(club, esp)
+            editado = bool((club.get('patrocinios') or {}).get(esp))
+            for nivel in ('rubro', 'marca'):
+                r = rect_patro_campo(esp, nivel)
+                if nivel == 'rubro':
+                    texto, actual = rubro_de.get(marca, "—").capitalize(), rubro_de.get(marca)
+                else:
+                    texto = ("Ninguno" if marca == 'ninguno' else "Al azar" if not marca
+                             else nombre_de_marca(estado['edited_db'], marca))
+                    actual = marca
+                navegacion.registrar(r, texto)
+                pygame.draw.rect(screen, M.TONO if r.collidepoint(ui.mouse) else M.PAPEL, r)
+                pygame.draw.rect(screen, M.TINTA, r, 2)
+                M.texto(screen, texto, (r.x + 10, r.centery), 16,
+                        'negrita' if editado and nivel == 'marca' else 'texto', M.TINTA, 'midleft', r.width - 36)
+                M.texto(screen, "▼", (r.right - 8, r.centery), 14, 'texto', M.TINTA, 'midright')
+                if ui.pulsado(r):
+                    estado['edit_patro_club'] = club
+                    _abrir_dropdown(estado, f"patro_{nivel}_{esp}", actual)
+            M.texto(screen, etiqueta, (652, rect_patro_campo(esp, 'rubro').centery), 16, 'texto', M.TINTA, 'midleft', 96)
+    except Exception as e:
+        logger.error(f"Patrocinios en el editor: {e}")
+    if not s['copa']:
+        if ui.boton(R_REEMPLAZAR, "Cambiar por un club nuevo", px=17):
+            _abrir_ventana(estado, 'club_nuevo', nombre='', heredar=True)
+        if ui.boton(R_BORRAR_CLUB, "Borrar club", px=17):
+            _abrir_ventana(estado, 'borrar_club')
+    else:
+        M.texto(screen, "Los clubes de copa no se crean ni se borran.", (652, 612), 16, 'texto', M.GRIS, 'midleft')
+
+
+def _ficha_dt(ui: _Ui, s: dict) -> None:
+    estado, screen, dt, libres = ui.estado, ui.screen, s['dt'], s['libres']
+    db = estado['edited_db']
+    if dt is None:
+        _titulo(ui, "Crea un DT sin club" if libres else "Elige un DT de la lista")
+        return
+    k_nom, _k_est, k_cal = campos_dt(libres)
+    if libres:
+        nombre, estilo, calif = (dt.get('nombre', ''), dt.get('estilo') or 'anchelottismo', int(dt.get('calif', 0) or 0))
+        _titulo(ui, "DT sin club", 450)
+        if ui.boton(R_BORRAR, "Borrar", px=17):
+            borrar_libre(db, '_dts_libres', estado['edit_equipo_idx'])
+            estado['edit_input_activo'] = None
+            _mensaje(estado, "Borrado de los libres.")
+            return
+    else:
+        nombre, estilo, calif = dt_efectivo(dt)
+        _titulo(ui, f"DT de {dt.get('nombre', '')}")
+    propio = str(dt.get(k_nom, '') or '')
+    ui.rotulo("Nombre del DT" if libres else "Nombre del DT (vacío = el real)", R_DT_NOMBRE)
+    escribiendo = estado.get('edit_input_activo') == 'dt_nombre'
+    if ui.campo(R_DT_NOMBRE, 'dt_nombre', propio, nombre or "uno al azar") and not libres:
+        dt.pop('dt_sin', None)                      # escribirle un nombre le devuelve el DT al club
+    if not propio and not escribiendo:
+        M.texto(screen, nombre or "uno al azar", (R_DT_NOMBRE.x + 10, R_DT_NOMBRE.centery), 18, 'texto', M.GRIS,
+                'midleft')
+    ui.rotulo("Estilo táctico", R_DT_ESTILO)
+    if ui.desplegable(R_DT_ESTILO, NOMBRE_ESTILO.get(estilo, estilo)):
+        _abrir_dropdown(estado, 'estilo_dt', estilo)
+    ui.rotulo("Calificación (1-99)", R_DT_CALIF)
+    if ui.campo(R_DT_CALIF, 'dt_calif', dt.get(k_cal) or calif, numero=True) and not dt.get(k_cal):
+        dt[k_cal] = calif
+    try:
+        from types import SimpleNamespace
+        from alpha_football import entrenadores as EN
+        c = int(dt.get(k_cal) or calif)
+        sueldo = (EN.sueldo_pedido(c) if libres else
+                  EN.sueldo_inicial(SimpleNamespace(balance=int(dt.get('balance', 0) or 0)), c))
+        M.texto(screen, f"Sueldo anual: ${sueldo / 1_000_000:.2f}M · lo contrata quien no gaste en él más del "
+                f"{int(EN.FRAC_SUELDO_DT * 100)}% de su saldo", (652, 290), 16, 'texto', M.GRIS, ancho=590)
+    except Exception as e:
+        logger.debug(f"Sueldo del DT en el editor: {e}")
+    k_nac, k_edad = ('nacionalidad', 'edad') if libres else ('dt_nacionalidad', 'dt_edad')
+    nac = str(dt.get(k_nac, '') or '')
+    ui.rotulo("Nacionalidad (clic cambia)", R_DT_NAC)
+    if ui.boton(R_DT_NAC, nac or "Al azar", px=18):
+        dt[k_nac] = ciclar_opcion(nac, opciones_nacionalidad(db))
+        estado['edit_input_activo'] = None
+    ui.rotulo("Edad (0 = azar)", R_DT_EDAD, 120)
+    ui.campo(R_DT_EDAD, 'dtx:edad', int(dt.get(k_edad) or 0), numero=True)
+    M.texto(screen, f"Prestigio: {prestigio_de(dt.get(k_cal) or calif)}", (1040, R_DT_EDAD.centery), 18, 'negrita',
+            M.TINTA, 'midleft')
+    if libres:
+        return
+    libres_dt = db.get('_dts_libres') or []
+    i = estado['edit_dt_libre_idx'] = max(0, min(int(estado.get('edit_dt_libre_idx', 0) or 0), len(libres_dt) - 1))
+    if dt.get('dt_sin'):
+        M.texto(screen, "Sin DT: habrá uno nuevo", (R_DT_QUITAR.x, R_DT_QUITAR.centery), 16, 'negrita', M.ROJO,
+                'midleft', R_DT_QUITAR.width)
+    elif ui.boton(R_DT_QUITAR, "Quitar DT", px=17):
+        quitar_dt(db, dt)
+        _mensaje(estado, "DT quitado: pasó a los libres.")
+    if ui.boton(R_DT_PREV, "◀") and libres_dt:
+        estado['edit_dt_libre_idx'] = (i - 1) % len(libres_dt)
+    if ui.boton(R_DT_NEXT, "▶") and libres_dt:
+        estado['edit_dt_libre_idx'] = (i + 1) % len(libres_dt)
+    otro = libres_dt[i] if libres_dt else None
+    M.vineta(screen, R_DT_LIBRE, M.TONO, borde=2)
+    M.texto(screen, f"{otro.get('nombre', '')} ({int(otro.get('calif', 0) or 0)})" if otro else "Sin DT libres",
+            R_DT_LIBRE.center, 16, 'texto', M.TINTA, 'center', R_DT_LIBRE.width - 12)
+    if ui.boton(R_DT_ASIGNAR, "Asignar", px=17):
+        _mensaje(estado, "DT asignado al club." if asignar_dt(db, dt, estado['edit_dt_libre_idx'])
+                 else "No hay DT libres para asignar.")
+    if s['equipo']:
+        camiseta.dibujar(screen, s['equipo'], (947, 540), 150, None)
+
+
+def _ficha_jugador(ui: _Ui, s: dict) -> None:
+    estado, screen, j = ui.estado, ui.screen, s['jugador']
+    if j is None:
+        _titulo(ui, "Crea un jugador sin club" if s['libres'] else "Elige un club y un jugador")
+        if not s['libres'] and s['equipo']:
+            M.texto(screen, s['equipo'].get('nombre', ''), (947, 200), 24, 'titulo', M.TINTA, 'center', 500)
+            camiseta.dibujar(screen, s['equipo'], (947, 360), 220, identidad.de(s['equipo'])['dorsal'])
+        return
+    _titulo(ui, _nombre_jugador(j) or "Jugador sin nombre", 300)
+    if ui.boton(R_BORRAR, "Borrar", px=17):
+        if s['libres']:
+            borrar_libre(estado['edited_db'], '_libres', estado['edit_jugador_idx'])
+            _mensaje(estado, "Borrado de los libres.")
+        else:
+            motivo = borrar_jugador(s['equipo'], estado['edit_jugador_idx'])
+            _mensaje(estado, motivo or "Jugador borrado.")
+            if not motivo:
+                estado.update(edit_jugador_idx=-1, edit_en_plantilla=True)
+        estado['edit_input_activo'] = None
+        return
+    pag2 = estado.get('edit_pag_jugador', 1) == 2
+    if ui.boton(R_PAG, "◀ Página 1" if pag2 else "Página 2 ▶", px=17):
+        estado.update(edit_pag_jugador=1 if pag2 else 2, edit_input_activo=None, edit_dropdown_activo=None)
+        return
+    if pag2:
+        for k, (clave, etiqueta, tipo, _a, _b) in enumerate(CAMPOS_JUGADOR_P2):
+            caja = rect_campo_p2(k)
+            M.texto(screen, etiqueta, (caja.x - 140, caja.centery), 17, 'texto', M.TINTA, 'midleft', 132)
+            if tipo == 'int':
+                try:
+                    valor = int(float(j.get(clave, 0) or 0))
+                except (TypeError, ValueError):
+                    valor = 0
+                texto = f"{valor:,}" if clave in ('salario', 'clausula') else str(valor)
+                if valor == 0 and clave in ('penales', 'resistencia', 'salario') and \
+                        estado.get('edit_input_activo') != f"p2:{clave}":
+                    texto = "auto"
+                ui.campo(caja, f"p2:{clave}", texto, numero=True)
+            else:
+                actual = str(j.get(clave, '') or '')
+                if ui.boton(caja, actual.capitalize() or "—", px=16):
+                    j[clave] = ciclar_opcion(actual, opciones_sel(clave, estado['edited_db']))
+                    estado['edit_input_activo'] = None
+        M.parrafo(screen, "Personalidad y nacionalidad cambian con un clic. En Penales, Resistencia y Salario, "
+                  "0 = automático. El valor de mercado lo calcula el juego.", (652, 456, 590, 60), 17, 'texto', M.GRIS)
+        return
+    for r, clave, rot, valor, num in (
+            (R_J_NOMBRE, 'player_name', "Nombre", j.get('nombre', ''), False),
+            (R_J_APELLIDO, 'player_apellido', "Apellido", j.get('apellido', ''), False),
+            (R_J_OVR, 'player_ovr', "Media (máx. 99)", j.get('overall', 70), True),
+            (R_J_EDAD, 'player_age', "Edad", j.get('edad', 25), True),
+            (R_J_POTENCIAL, 'player_potencial', "Potencial", j.get('potencial') or j.get('overall', 70) or 70, True),
+            (R_J_DORSAL, 'player_dorsal', "Dorsal (0 = auto)", int(j.get('dorsal') or 0), True)):
+        ui.rotulo(rot, r)
+        ui.campo(r, clave, valor, numero=num)
+    ui.rotulo("Posición", R_J_POSICION)
+    if ui.desplegable(R_J_POSICION, j.get('posicion', 'DEF')):
+        _abrir_dropdown(estado, 'posicion', j.get('posicion'))
+    ui.rotulo("Rasgo especial", R_J_RASGO)
+    rg = j.get('rasgo') or 'ninguno'
+    if ui.desplegable(R_J_RASGO, str(rg).replace('_', ' ').capitalize()):
+        _abrir_dropdown(estado, 'rasgo', rg)
+    club = s['equipo'] if not s['libres'] else None
+    if club:
+        M.texto(screen, club.get('nombre', ''), (947, 390), 24, 'titulo', M.TINTA, 'center', 520)
+        camiseta.dibujar(screen, club, (947, 520), 200, int(j.get('dorsal') or 0) or None)
+
+
+def _ficha_nombre(ui: _Ui, s: dict) -> None:
+    estado, screen, db = ui.estado, ui.screen, ui.estado['edited_db']
+    liga = estado['edit_liga_sel']
+    if liga.startswith('copa:'):
+        _titulo(ui, "Copa internacional")
+        ui.rotulo(f"Nombre de la copa (máx. {MAX_NOMBRE_COPA}; vacío = el original)", R_NOMBRE_LIGA)
+        ui.campo(R_NOMBRE_LIGA, 'league_name', nombre_de_copa(db, liga[5:]), "El original")
+        M.texto(screen, f"De fábrica: {_paises.COPAS_DEFECTO[liga[5:]]}", (652, 232), 17, 'texto', M.GRIS)
+    else:
+        tipo, div = _tipo_div(liga)
+        _titulo(ui, f"Liga {dict(ligas_editor()).get(liga, '')}")
+        ui.rotulo(f"Nombre de la liga (máx. {MAX_NOMBRE_LIGA}; vacío = el original)", R_NOMBRE_LIGA)
+        ui.campo(R_NOMBRE_LIGA, 'league_name', nombre_liga_editor(estado), "El original")
+        M.texto(screen, f"De fábrica: {_paises.nombre_liga_defecto(tipo, div)}", (652, 232), 17, 'texto', M.GRIS,
+                ancho=590)
+        y = 290
+        for i, eq in enumerate(db.get(liga) or []):
+            x, fy = 652 + (i % 2) * 300, y + (i // 2) * 44
+            screen.blit(camiseta.insignia(eq, 32), (x, fy))
+            M.texto(screen, eq.get('nombre', ''), (x + 42, fy + 16), 18, 'texto', M.TINTA, 'midleft', 244)
+
+
+def _ficha_marca(ui: _Ui, s: dict) -> None:
+    estado, screen, db = ui.estado, ui.screen, ui.estado['edited_db']
+    original = estado['edit_marca_sel']
+    fila = next((m for m in MARCAS if m[0] == original), None)
+    if not fila:
+        _titulo(ui, "Elige una marca de la lista")
+        return
+    nombre = nombre_de_marca(db, original)
+    _titulo(ui, nombre or original)
+    ui.rotulo(f"Nombre de la marca (máx. {MAX_NOMBRE_MARCA})", R_NOMBRE_MARCA)
+    ui.campo(R_NOMBRE_MARCA, 'marca_name', nombre, "Sin nombre")
+    if ui.boton(R_MARCA_ORIGINAL, "Volver al original", activo=original in (db.get('_marcas') or {}), px=17):
+        db['_marcas'].pop(original, None)
+        estado['edit_input_activo'] = None
+    M.texto(screen, f"De fábrica: {original} · {fila[1]} · {dict(REGIONES).get(fila[3], fila[3])}", (652, 290), 17,
+            'texto', M.GRIS, ancho=590)
+    img = logos_marcas.logo(nombre or original, 320, 130)
+    screen.blit(img, img.get_rect(center=(947, 440)))
+
+
+def _abajo(ui: _Ui, s: dict):
+    estado = ui.estado
+    if ui.boton(R_APLICAR, "Guardar", principal=not estado.get('edit_modal')):
+        _guardar(estado)
+    if ui.boton(R_DESHACER, "Deshacer", activo=bool(estado.get('edit_hist')), px=18):
+        deshacer(estado)
+        _mensaje(estado, "Deshecho.")
+        return None
+    if ui.boton(R_VOLVER, "Volver al menú", px=18):
+        return _pedir_salida(estado)
+    if ui.boton(R_RESTAURAR, "Restaurar base", px=18):
+        _abrir_ventana(estado, 'restaurar')
+    ui.campo(R_ARCHIVO, 'file_path', estado['edit_filepath'], "Archivo")
+    db = estado['edited_db']
+    if ui.boton(R_EXPORTAR, "Exportar", px=16):
+        try:
+            sanear_edades(db)
+            escribir_json(estado['edit_filepath'], db)
+            _mensaje(estado, f"Exportado a {estado['edit_filepath']}")
+        except Exception as e:
+            _mensaje(estado, f"Error al exportar: {str(e)[:40]}")
+    if ui.boton(R_IMPORTAR, "Importar", px=16):
+        try:
+            ruta = estado['edit_filepath']
+            if not os.path.exists(ruta):
+                _mensaje(estado, "El archivo no existe.")
+                return None
+            with open(ruta, "r", encoding="utf-8") as f:
+                traida = json.load(f)
+            if not any(lid in traida for lid in _paises.TIPOS_LIGA):
+                _mensaje(estado, "Archivo JSON inválido.")
+                return None
+            _backfill_ligas(traida)                 # se completa igual que al cargar del disco
+            _backfill_internacionales(traida)
+            _backfill_potenciales(traida)
+            estado['edited_db'] = traida
+            _ir(estado)
+            _mensaje(estado, "Importado. Guarda para que valga.")
+        except Exception as e:
+            _mensaje(estado, f"Error al importar: {str(e)[:40]}")
+    return None
+
+
+def _dibujar_dropdown(screen, estado: dict, s: dict, mouse) -> None:
+    drop = estado.get('edit_dropdown_activo')
+    if not drop or not _dropdown_aplica(s, drop):
+        return
+    navegacion.propio()      # la lista desplegada se mueve con sus propias flechas
+    foco = int(estado.get('edit_drop_foco', 0) or 0)
+    for i, (_v, texto, r) in enumerate(_opciones_dropdown(drop, estado)):
+        encima = r.collidepoint(mouse) or i == foco
+        pygame.draw.rect(screen, M.TINTA if encima else M.PAPEL, r)
+        pygame.draw.rect(screen, M.TINTA, r, 1)
+        M.texto(screen, texto, (r.x + 12, r.centery), 16, 'texto', M.PAPEL if encima else M.TINTA, 'midleft',
+                r.width - 20)
+
+
+def _teclado(estado: dict, s: dict, ev):
+    """Teclado sin campo activo. Devuelve la pantalla siguiente o None."""
+    seccion = s['seccion']
+    if ev.key == pygame.K_ESCAPE:
+        return _pedir_salida(estado)
+    ctrl = getattr(ev, 'mod', 0) & pygame.KMOD_CTRL
+    if ctrl and ev.key == pygame.K_s:
+        _guardar(estado)
+    elif ctrl and ev.key == pygame.K_z:
+        _mensaje(estado, "Deshecho." if deshacer(estado) else "No hay nada que deshacer.")
+    elif ev.key == pygame.K_TAB:
+        claves = [c for c, _t in SECCIONES]
+        cambiar_seccion(estado, claves[(claves.index(seccion) + (-1 if ev.mod & pygame.KMOD_SHIFT else 1)) % 5])
+    elif ev.key in (pygame.K_UP, pygame.K_DOWN):
+        claves = [f[0] for f in _filas(estado, s)]
+        if claves:
+            actual = _actual(estado, s)
+            i = claves.index(actual) + (-1 if ev.key == pygame.K_UP else 1) if actual in claves else 0
+            _elegir(estado, s, claves[max(0, min(len(claves) - 1, i))])
+            _a_la_vista(estado, _resolver(estado))
+    elif ev.key == pygame.K_RIGHT and seccion == 'jugadores' and not s['libres'] and s['jugadores'] \
+            and estado['edit_jugador_idx'] < 0:
+        estado.update(edit_jugador_idx=0, edit_en_plantilla=True, edit_buscar='', edit_lista_off=0)
+    elif ev.key == pygame.K_LEFT and seccion == 'jugadores' and not s['libres']:
+        estado.update(edit_jugador_idx=-1, edit_en_plantilla=False, edit_buscar='', edit_lista_off=0)
+        _a_la_vista(estado, _resolver(estado))
+    return None
 
 
 def render(screen: pygame.Surface, estado: dict) -> str | None:
-    """Renderiza el editor: pestañas de sección, lista a la izquierda y formulario a la derecha."""
+    """Un cuadro del editor."""
     try:
-        db = cargar_base_datos_inicial(estado)
-
-        estado.setdefault('edit_seccion', 'entrenadores')   # v4.6.0
-        estado.setdefault('edit_liga_sel', 'premier')
-        estado.setdefault('edit_equipo_idx', 0)
-        estado.setdefault('edit_jugador_idx', -1)  # -1 = ningún jugador elegido
-        estado.setdefault('edit_input_activo', None)  # Campo activo de texto
-        estado.setdefault('edit_dropdown_activo', None)  # 'estilo_dt' / 'rasgo' / 'posicion'
-        estado.setdefault('edit_squad_offset', 0)
-        estado.setdefault('edit_teams_offset', 0)
-        estado.setdefault('edit_filepath', 'alpha_football_db_custom.json')
-        estado.setdefault('edit_mensaje', '')
-        estado.setdefault('edit_mensaje_ticks', 0)
-        # v3.9.0: con un campo de texto activo, H se escribe (no abre la ayuda)
-        estado['texto_activo'] = bool(estado.get('edit_input_activo'))
-
-        seccion = estado['edit_seccion'] if estado['edit_seccion'] in dict(SECCIONES) else 'entrenadores'
-        if seccion == 'ligas' and estado['edit_liga_sel'] not in dict(ligas_editor()):
-            estado['edit_liga_sel'] = 'premier'
-        libres = estado['edit_liga_sel'] == LIBRES and seccion in ('entrenadores', 'jugadores')
-        if estado['edit_liga_sel'] == LIBRES and not libres:
-            estado['edit_liga_sel'] = 'premier'
-        k_nom, k_est, k_cal = campos_dt(libres)
-
-        def resolver() -> dict:
-            """Lo elegido ahora: lista de clubes, club, jugadores, jugador y DT según la sección."""
-            s = {'equipos': [], 'equipo': None, 'jugadores': [], 'jugador': None, 'dt': None}
-            if libres and seccion == 'entrenadores':
-                lst = db.setdefault('_dts_libres', [])
-                estado['edit_equipo_idx'] = max(0, min(estado['edit_equipo_idx'], len(lst) - 1))
-                s['dt'] = lst[estado['edit_equipo_idx']] if lst else None
-                return s
-            if libres:
-                s['jugadores'] = db.setdefault('_libres', [])
-            else:
-                s['equipos'] = db.get(estado['edit_liga_sel'], []) or []
-                if s['equipos']:
-                    estado['edit_equipo_idx'] = max(0, min(estado['edit_equipo_idx'], len(s['equipos']) - 1))
-                    s['equipo'] = s['equipos'][estado['edit_equipo_idx']]
-                    s['jugadores'] = s['equipo'].get('jugadores', [])
-                if seccion == 'entrenadores':
-                    s['dt'] = s['equipo']
-            if estado['edit_jugador_idx'] >= len(s['jugadores']):
-                estado['edit_jugador_idx'] = len(s['jugadores']) - 1 if libres else -1
-            ji = estado['edit_jugador_idx']
-            if seccion == 'jugadores' and 0 <= ji < len(s['jugadores']):
-                s['jugador'] = s['jugadores'][ji]
-            return s
-
-        sel = resolver()
-        equipos, equipo_sel, jugadores, jugador_sel, dt_sel = (sel['equipos'], sel['equipo'], sel['jugadores'],
-                                                               sel['jugador'], sel['dt'])
-
-        # Capturar clics y entrada de teclado
-        mouse_pos = pygame.mouse.get_pos()
-        click_pos = None
-        campo_inicial = estado.get('edit_input_activo')   # v4.2.0: Enter que cierra un campo no navega
+        db = _iniciar(estado)
+        s = _resolver(estado)
+        estado['texto_activo'] = bool(estado.get('edit_input_activo') or estado.get('edit_modal'))
+        mouse = pygame.mouse.get_pos()
+        click, rueda = None, 0
         eventos = list(pygame.event.get())
-
-        for event in eventos:
-            if event.type == pygame.QUIT:
+        modal = estado.get('edit_modal')
+        for ev in eventos:
+            if ev.type == pygame.QUIT:
                 return "quit"
-            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                click_pos = event.pos
-            elif event.type == pygame.KEYDOWN:
-                campo_activo = estado.get('edit_input_activo')
-                if not campo_activo:
-                    continue
-                # v0.4.22.0: campos nuevos (2ª página del jugador, edad del DT) con su propio manejador
-                if teclear_extra(campo_activo, event.key, event.unicode, jugador_sel, dt_sel,
-                                 'edad' if libres else 'dt_edad'):
-                    continue
-                if event.key == pygame.K_RETURN or event.key == pygame.K_KP_ENTER:
-                    estado['edit_input_activo'] = None
-                elif event.key == pygame.K_BACKSPACE:
-                    if campo_activo == 'league_name':   # v3.7.0
-                        set_nombre_liga_editor(estado, nombre_liga_editor(estado)[:-1])
-                    elif campo_activo == 'file_path':
-                        estado['edit_filepath'] = estado['edit_filepath'][:-1]
-                    elif equipo_sel and campo_activo == 'team_name':
-                        equipo_sel.setdefault('nombre_original', equipo_sel['nombre'])   # colores del club
-                        equipo_sel['nombre'] = equipo_sel['nombre'][:-1]
-                    elif equipo_sel and campo_activo == 'team_budget':
-                        val_str = str(equipo_sel.get('balance', 0))[:-1]
-                        equipo_sel['balance'] = int(val_str) if val_str else 0
-                    elif dt_sel is not None and campo_activo == 'dt_nombre':   # v4.6.0
-                        dt_sel[k_nom] = str(dt_sel.get(k_nom, '') or '')[:-1]
-                    elif dt_sel is not None and campo_activo == 'dt_calif':
-                        val_str = str(dt_sel.get(k_cal, 0) or 0)[:-1]
-                        dt_sel[k_cal] = int(val_str) if val_str else 0
-                    elif jugador_sel and campo_activo == 'player_name':
-                        jugador_sel['nombre'] = jugador_sel['nombre'][:-1]
-                    elif jugador_sel and campo_activo == 'player_apellido':
-                        jugador_sel['apellido'] = jugador_sel['apellido'][:-1]
-                    elif jugador_sel and campo_activo == 'player_ovr':
-                        val_str = str(jugador_sel.get('overall', 70))[:-1]
-                        ovr_val = int(val_str) if val_str else 0
-                        jugador_sel['overall'] = ovr_val
-                        # Sincronizar atributos base
-                        jugador_sel['ataque'] = jugador_sel['defensa'] = jugador_sel['fisico'] = jugador_sel['tecnica'] = jugador_sel['mental'] = ovr_val
-                    elif jugador_sel and campo_activo == 'player_age':
-                        val_str = str(jugador_sel.get('edad', 25))[:-1]
-                        jugador_sel['edad'] = int(val_str) if val_str else 0
-                    elif jugador_sel and campo_activo == 'player_potencial':
-                        # v0.8.x: techo de OVR editable; el clamp (>= OVR) se aplica al teclear.
-                        val_str = str(jugador_sel.get('potencial', 0) or 0)[:-1]
-                        jugador_sel['potencial'] = int(val_str) if val_str else 0
-                else:
-                    char = event.unicode
-                    if campo_activo == 'league_name':   # v3.7.0: nombre de la liga (máx. 40)
-                        actual = nombre_liga_editor(estado)
-                        if char and char.isprintable() and len(actual) < MAX_NOMBRE_LIGA:
-                            set_nombre_liga_editor(estado, actual + char)
-                    elif campo_activo == 'file_path':
-                        if char and char in 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-/:\\':
-                            estado['edit_filepath'] += char
-                    elif equipo_sel and campo_activo == 'team_name':
-                        if char and char.isprintable() and len(equipo_sel['nombre']) < 30:
-                            equipo_sel.setdefault('nombre_original', equipo_sel['nombre'])
-                            equipo_sel['nombre'] += char
-                    elif equipo_sel and campo_activo == 'team_budget':
-                        if char.isdigit() and len(str(equipo_sel['balance'])) < 12:
-                            equipo_sel['balance'] = int(str(equipo_sel['balance']) + char)
-                    elif dt_sel is not None and campo_activo == 'dt_nombre':   # v4.6.0
-                        actual = str(dt_sel.get(k_nom, '') or '')
-                        if char and char.isprintable() and len(actual) < 26:
-                            dt_sel[k_nom] = actual + char
-                    elif dt_sel is not None and campo_activo == 'dt_calif':
-                        if char.isdigit():
-                            val_str = str(dt_sel.get(k_cal, 0) or 0)
-                            raw = int(char) if val_str == '0' else int(val_str + char)
-                            if len(str(raw)) <= 2:
-                                dt_sel[k_cal] = max(0, min(99, raw))
-                    elif jugador_sel and campo_activo == 'player_name':
-                        if char and char.isprintable() and len(jugador_sel['nombre']) < 25:
-                            jugador_sel['nombre'] += char
-                    elif jugador_sel and campo_activo == 'player_apellido':
-                        if char and char.isprintable() and len(jugador_sel['apellido']) < 25:
-                            jugador_sel['apellido'] += char
-                    elif jugador_sel and campo_activo == 'player_ovr':
-                        if char.isdigit():
-                            val_str = str(jugador_sel.get('overall', 70))
-                            if len(val_str) < 3:
-                                ovr_val = min(99, int(val_str + char))
-                                jugador_sel['overall'] = ovr_val
-                                jugador_sel['ataque'] = jugador_sel['defensa'] = jugador_sel['fisico'] = jugador_sel['tecnica'] = jugador_sel['mental'] = ovr_val
-                    elif jugador_sel and campo_activo == 'player_age':
-                        if char.isdigit():
-                            val_str = str(jugador_sel.get('edad', 25))
-                            if len(val_str) < 2:
-                                jugador_sel['edad'] = int(val_str + char)
-                    elif jugador_sel and campo_activo == 'player_potencial':
-                        # v0.8.x: techo de OVR (clamp [OVR, 99]: un techo menor al OVR no tiene sentido).
-                        if char.isdigit():
-                            val_str = str(jugador_sel.get('potencial', 0) or 0)
-                            if len(val_str) < 3:
-                                raw = int(val_str + char) if val_str != '0' else int(char)
-                                ovr_actual = int(jugador_sel.get('overall', 70) or 70)
-                                jugador_sel['potencial'] = max(ovr_actual, min(99, raw))
+            if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
+                click = ev.pos
+            elif ev.type == pygame.MOUSEWHEEL:
+                rueda += ev.y
+        hubo = bool(click) or any(e.type == pygame.KEYDOWN for e in eventos)
+        if rueda and not modal:
+            estado['edit_lista_off'] = max(0, estado['edit_lista_off'] - rueda * 3)
 
-        # v3.6.0: con un dropdown abierto el clic es SOLO del dropdown: elige una opción o, si cae
-        # fuera, lo cierra. Nunca llega a los campos/botones de abajo (p. ej. RESTAURAR BASE).
-        aplica_drop = {'estilo_dt': seccion == 'entrenadores' and dt_sel is not None,
-                       'posicion': jugador_sel is not None, 'rasgo': jugador_sel is not None}
-        aplica_drop.update({f"patro_{nivel}_{esp}": seccion == 'clubes' and bool(equipo_sel)       # v4.9.2
-                            for nivel in ('rubro', 'marca') for esp, _t in ESPACIOS_PATRO})
+        # Teclado: campo activo, lista desplegada o navegación
         drop = estado.get('edit_dropdown_activo')
-        # v4.2.0: teclado en el dropdown: ↑ ↓ opción, Enter la elige, Esc lo cierra
-        if drop and campo_inicial is None:
-            opciones = _opciones_dropdown(drop, estado)
-            foco_d = int(estado.get('edit_drop_foco', 0) or 0)
-            for ev in eventos:
-                if ev.type != pygame.KEYDOWN or not opciones:
-                    continue
-                if ev.key == pygame.K_DOWN:
-                    foco_d = (foco_d + 1) % len(opciones)
-                elif ev.key == pygame.K_UP:
-                    foco_d = (foco_d - 1) % len(opciones)
-                elif ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
-                    click_pos = opciones[foco_d % len(opciones)][2].center
+        for ev in eventos if not modal else ():
+            if ev.type != pygame.KEYDOWN:
+                continue
+            if drop:
+                ops = _opciones_dropdown(drop, estado)
+                foco = int(estado.get('edit_drop_foco', 0) or 0)
+                if ev.key in (pygame.K_DOWN, pygame.K_UP) and ops:
+                    estado['edit_drop_foco'] = (foco + (1 if ev.key == pygame.K_DOWN else -1)) % len(ops)
+                elif ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE) and ops:
+                    click = ops[foco % len(ops)][2].center
                 elif ev.key == pygame.K_ESCAPE:
                     estado['edit_dropdown_activo'] = drop = None
-                    campo_inicial = 'dropdown'   # este Esc no sale del editor
-                    break
-            estado['edit_drop_foco'] = foco_d
-        if drop and click_pos:
-            try:
-                for valor, _txt, r in _opciones_dropdown(drop, estado):
-                    if r.collidepoint(click_pos) and aplica_drop.get(drop):
-                        if drop == 'estilo_dt':
-                            dt_sel[k_est] = valor
-                            if not libres:
-                                dt_sel['estilo_dt'] = valor   # el estilo del club es el de su DT
-                        elif drop == 'posicion':
-                            jugador_sel['posicion'] = valor
-                        elif drop == 'rasgo':
-                            jugador_sel['rasgo'] = None if valor == "ninguno" else valor
-                        elif drop.startswith('patro_'):          # v4.9.2
-                            _p, nivel, esp = drop.split('_', 2)
-                            if nivel == 'rubro':
-                                fijar_rubro(equipo_sel, esp, region_editor(estado), valor)
-                            else:
-                                fijar_patrocinio(equipo_sel, esp, valor)
-                        break
-            except Exception as e_drop:
-                logger.error(f"Error en el dropdown {drop} del editor: {e_drop}")
-            estado['edit_dropdown_activo'] = None
-            click_pos = None
-
-        # v4.2.0: teclado sin campo activo: Tab sección, ↑ ↓ lista, → entra a la plantilla,
-        # ← vuelve al club, Ctrl+S guarda, Esc vuelve al menú
-        ligas = ligas_editor()
-        if campo_inicial is None and not estado.get('edit_input_activo') and not estado.get('edit_dropdown_activo'):
-            for ev in eventos:
-                if ev.type != pygame.KEYDOWN:
-                    continue
-                if ev.key == pygame.K_ESCAPE:
-                    estado.pop('edit_mensaje', None)
-                    estado['menu_step'] = 'main'
-                    return 'menu'
-                if ev.key == pygame.K_TAB:
-                    i = [c for c, _t in SECCIONES].index(seccion)
-                    cambiar_seccion(estado, SECCIONES[(i + (-1 if ev.mod & pygame.KMOD_SHIFT else 1)) % 4][0])
-                    return None
-                if ev.key in (pygame.K_UP, pygame.K_DOWN):
-                    d = -1 if ev.key == pygame.K_UP else 1
-                    if seccion == 'jugadores' and (libres or estado['edit_jugador_idx'] >= 0):
-                        if jugadores:
-                            estado['edit_jugador_idx'] = max(0, min(len(jugadores) - 1, estado['edit_jugador_idx'] + d))
-                    elif seccion == 'ligas':
-                        claves = [c for c, _t in ligas]
-                        i = claves.index(estado['edit_liga_sel']) if estado['edit_liga_sel'] in claves else 0
-                        estado['edit_liga_sel'] = claves[max(0, min(len(claves) - 1, i + d))]
-                    else:
-                        n = len(db.get('_dts_libres') or []) if (libres and seccion == 'entrenadores') else len(equipos)
-                        if n:
-                            estado['edit_equipo_idx'] = max(0, min(n - 1, estado['edit_equipo_idx'] + d))
-                            estado['edit_squad_offset'] = 0 if seccion == 'jugadores' else estado['edit_squad_offset']
-                elif ev.key == pygame.K_RIGHT and seccion == 'jugadores' and not libres and jugadores \
-                        and estado['edit_jugador_idx'] < 0:
-                    estado['edit_jugador_idx'] = 0
-                elif ev.key == pygame.K_LEFT and seccion == 'jugadores' and not libres:
-                    estado['edit_jugador_idx'] = -1
-                elif ev.key == pygame.K_s and (ev.mod & pygame.KMOD_CTRL):
-                    ok = guardar_base_datos(estado)
-                    _mensaje(estado, "¡Base de datos guardada con éxito!" if ok else "Error al escribir en disco.")
-            sel = resolver()   # la selección queda a la vista
-            equipos, equipo_sel, jugadores, jugador_sel, dt_sel = (sel['equipos'], sel['equipo'], sel['jugadores'],
-                                                                   sel['jugador'], sel['dt'])
-            if seccion == 'ligas':
-                claves = [c for c, _t in ligas]
-                if estado['edit_liga_sel'] in claves:
-                    _a_la_vista(estado, 'edit_teams_offset', claves.index(estado['edit_liga_sel']), 10, len(claves))
-            elif seccion == 'jugadores' and not libres:
-                _a_la_vista(estado, 'edit_teams_offset', estado['edit_equipo_idx'], 5, len(equipos))
-                _a_la_vista(estado, 'edit_squad_offset', estado['edit_jugador_idx'], 5, len(jugadores))
-            elif seccion == 'jugadores':
-                _a_la_vista(estado, 'edit_squad_offset', estado['edit_jugador_idx'], 10, len(jugadores))
+            elif estado.get('edit_input_activo') and not (getattr(ev, 'mod', 0) & pygame.KMOD_CTRL
+                                                         and ev.key in (pygame.K_s, pygame.K_z)):
+                _escribir(estado, s, ev)
+                s = _resolver(estado)
             else:
-                n = len(db.get('_dts_libres') or []) if libres else len(equipos)
-                _a_la_vista(estado, 'edit_teams_offset', estado['edit_equipo_idx'], 10, n)
+                destino = _teclado(estado, s, ev)
+                if destino:
+                    return destino
+                if estado.get('edit_modal'):
+                    break
+                s = _resolver(estado)
+        db = estado['edited_db']
 
-        # Dibujar fondo base y título
-        draw_gradient_bg(screen)
-        draw_text(screen, "MODO EDICIÓN DE BASE DE DATOS", (40, 16), size='lg', color='dorado')
+        # Con un dropdown abierto el clic es SOLO suyo: elige o, si cae fuera, lo cierra
+        if drop and click and not modal:
+            for valor, _t, r in _opciones_dropdown(drop, estado):
+                if r.collidepoint(click) and _dropdown_aplica(s, drop):
+                    _aplicar_dropdown(estado, s, drop, valor)
+                    break
+            estado['edit_dropdown_activo'] = None
+            click = None
 
-        # v4.6.0: pestañas de sección
+        s = _resolver(estado)
+        _sanear(estado, s)
+        abierta = estado.get('edit_modal')
+        ui = _Ui(screen, estado, None if abierta else click, (-1, -1) if abierta else mouse)
+
+        M.papel(screen)
+        pygame.draw.rect(screen, M.TINTA, R_CABECERA)
+        M.texto(screen, "Editor", (24, R_CABECERA.centery), 40, 'titulo', M.PAPEL, 'midleft')
+        M.texto(screen, NOTA_CARRERAS, (1256, R_CABECERA.centery), 18, 'texto', M.GRIS_CLARO, 'midright', 900)
         for i, (clave, texto) in enumerate(SECCIONES):
-            r = rect_seccion(i)
-            activa = clave == seccion
-            navegacion.registrar(r, texto, pestana='seccion', activa=activa)
-            pygame.draw.rect(screen, COLORS['dorado'] if activa else COLORS['sel' if r.collidepoint(mouse_pos) else 'caja'],
-                             r)
-            pygame.draw.rect(screen, COLORS['dorado'] if activa else COLORS['azul'], r, width=1)
-            t = get_font('sm').render(texto, True, COLORS['bg'] if activa else COLORS['blanco'])
-            screen.blit(t, t.get_rect(center=r.center))
-            if click_pos and r.collidepoint(click_pos):
+            activa = clave == s['seccion']
+            if ui.boton(rect_seccion(i), texto, marcado=activa, pestana='seccion', activa=activa):
                 cambiar_seccion(estado, clave)
                 return None
 
-        # --- COLUMNA 1: LISTA ---
-        draw_panel(screen, R_COL_LISTAS)
-        tipo_sel, div_sel = _tipo_div(estado['edit_liga_sel'])
-        if seccion != 'ligas':
-            # Selectores de liga (v0.8.8: +LIB y UCL; v3.7.0: 8 países + selector 1ª/2ª)
-            pestanas = [p for p in pestanas_editor() if not (seccion == 'entrenadores' and p[0] in COPAS)]
-            for i, (l_id, tab_txt) in enumerate(pestanas):
-                tab_rect = rect_tab_liga(i)
-                is_active = (l_id == tipo_sel) and not libres
-                navegacion.registrar(tab_rect, tab_txt)
-                c_bg = COLORS['dorado'] if is_active else COLORS['sel' if tab_rect.collidepoint(mouse_pos) else 'caja']
-                pygame.draw.rect(screen, c_bg, tab_rect)
-                pygame.draw.rect(screen, COLORS['dorado'] if is_active else COLORS['azul'], tab_rect, width=1)
-                t_tab = get_font_px(PX_PESTANA).render(tab_txt, True, COLORS['bg'] if is_active else COLORS['blanco'])
-                screen.blit(t_tab, t_tab.get_rect(center=tab_rect.center))
-                if click_pos and tab_rect.collidepoint(click_pos):
-                    # v3.7.0: al cambiar de país se conserva la división elegida
-                    div_nueva = div_sel if div_sel == 1 or _paises.tiene_2a(l_id) else 1
-                    estado['edit_liga_sel'] = (_paises.clave_db(l_id, div_nueva)
-                                               if div_nueva and l_id in _paises.TIPOS_LIGA else l_id)
-                    for k, v in (('edit_equipo_idx', 0), ('edit_jugador_idx', -1), ('edit_squad_offset', 0),
-                                 ('edit_teams_offset', 0), ('edit_input_activo', None)):
-                        estado[k] = v
-            if libres:
-                pass
-            elif div_sel is not None:
-                for k in ((1, 2) if _paises.tiene_2a(tipo_sel) else (1,)):
-                    r_div = rect_division(k)
-                    activo_div = (k == div_sel)
-                    navegacion.registrar(r_div)
-                    fondo_div = COLORS['dorado'] if activo_div else COLORS['sel' if r_div.collidepoint(mouse_pos) else 'caja']
-                    pygame.draw.rect(screen, fondo_div, r_div)
-                    pygame.draw.rect(screen, COLORS['dorado'] if activo_div else COLORS['azul'], r_div, width=1)
-                    draw_text(screen, f"{k}ª", (r_div.x + 10, r_div.y + 5), size='sm', color='bg' if activo_div else 'blanco')
-                    if click_pos and r_div.collidepoint(click_pos) and not activo_div:
-                        cambiar_division_editor(estado)
-            else:
-                draw_text(screen, "Copa int.", (55, 150), size='sm', color='azul')
-            if seccion in ('entrenadores', 'jugadores'):
-                navegacion.registrar(R_LIBRES, 'LIBRES')
-                pygame.draw.rect(screen, COLORS['dorado'] if libres else COLORS['sel' if R_LIBRES.collidepoint(mouse_pos) else 'caja'],
-                                 R_LIBRES)
-                pygame.draw.rect(screen, COLORS['dorado'] if libres else COLORS['azul'], R_LIBRES, width=1)
-                t = get_font('sm').render("LIBRES", True, COLORS['bg'] if libres else COLORS['blanco'])
-                screen.blit(t, t.get_rect(center=R_LIBRES.center))
-                if click_pos and R_LIBRES.collidepoint(click_pos) and not libres:
-                    estado['edit_liga_sel'] = LIBRES
-                    for k, v in (('edit_equipo_idx', 0), ('edit_jugador_idx', 0 if seccion == 'jugadores' else -1),
-                                 ('edit_squad_offset', 0), ('edit_teams_offset', 0), ('edit_input_activo', None)):
-                        estado[k] = v
-                if libres:
-                    _boton(screen, R_NUEVO, "+ NUEVO DT" if seccion == 'entrenadores' else "+ NUEVO JUGADOR",
-                           R_NUEVO.collidepoint(mouse_pos), color='verde')
-                    if click_pos and R_NUEVO.collidepoint(click_pos):
-                        if seccion == 'entrenadores':
-                            estado['edit_equipo_idx'] = nuevo_dt_libre(db)
-                            _a_la_vista(estado, 'edit_teams_offset', estado['edit_equipo_idx'], 10, len(db['_dts_libres']))
-                        else:
-                            estado['edit_jugador_idx'] = nuevo_jugador_libre(db)
-                            _a_la_vista(estado, 'edit_squad_offset', estado['edit_jugador_idx'], 10, len(db['_libres']))
-                        estado['edit_input_activo'] = None
-                elif seccion == 'jugadores' and equipo_sel:      # v0.4.22.0: crear un jugador en el club elegido
-                    _boton(screen, R_NUEVO, "+ NUEVO JUGADOR", R_NUEVO.collidepoint(mouse_pos), color='verde')
-                    if click_pos and R_NUEVO.collidepoint(click_pos):
-                        nuevo = nuevo_jugador_club(db, estado['edit_liga_sel'], estado['edit_equipo_idx'])
-                        if nuevo < 0:
-                            from alpha_football import market as _mk_ed
-                            _mensaje(estado, f"Plantilla llena ({_mk_ed.PLANTILLA_MAXIMA}).")
-                        else:
-                            estado['edit_jugador_idx'] = nuevo
-                            estado['edit_pag_jugador'] = 1
-                            _a_la_vista(estado, 'edit_squad_offset', nuevo, 5, len(equipo_sel.get('jugadores') or []))
-                            _mensaje(estado, "Jugador creado: edítalo a la derecha.")
-                        estado['edit_input_activo'] = None
-                        click_pos = None
-        else:
-            draw_text(screen, "Elige la liga que quieres renombrar", (55, 130), size='sm', color='azul')
+        _izquierda(ui, s)
+        s = _resolver(estado)
+        _lista(ui, s)
+        s = _resolver(estado)
+        _boton_nuevo(ui, s)
+        s = _resolver(estado)
+        M.vineta(screen, R_FORMULARIO)
+        {'clubes': _ficha_club, 'jugadores': _ficha_jugador, 'entrenadores': _ficha_dt,
+         'ligas': _ficha_nombre, 'marcas': _ficha_marca}[s['seccion']](ui, s)
+        destino = _abajo(ui, _resolver(estado))
+        if destino:
+            return destino
+        s = _resolver(estado)
+        _dibujar_dropdown(screen, estado, s, mouse)
 
-        if seccion == 'entrenadores':
-            if libres:
-                lst = db.get('_dts_libres') or []
-                filas = [(_truncar(x.get('nombre', ''), 24), f"{NOMBRE_ESTILO.get(normalizar_estilo(x.get('estilo')), '')} · {x.get('calif', 0)}")
-                         for x in lst]
-                if not lst:
-                    draw_text(screen, "Sin DTs libres: crea uno con + NUEVO DT", (55, 190), size='sm', color='azul')
-            else:
-                filas = []
-                for eq in equipos:
-                    nom = dt_efectivo(eq)[0] or "(al azar)"
-                    filas.append((_truncar(nom, 20), _truncar(eq.get('nombre', ''), 16)))
-            elegido = _lista(screen, estado, filas, estado['edit_equipo_idx'], 'edit_teams_offset', click_pos, mouse_pos)
-            if elegido is not None:
-                estado['edit_equipo_idx'] = elegido
-                estado['edit_input_activo'] = None
-        elif seccion == 'clubes':
-            filas = [(_truncar(eq.get('nombre', 'Equipo'), 26), f"${int(eq.get('balance', 0) or 0) / 1_000_000:.1f}M")
-                     for eq in equipos]
-            elegido = _lista(screen, estado, filas, estado['edit_equipo_idx'], 'edit_teams_offset', click_pos, mouse_pos)
-            if elegido is not None:
-                estado['edit_equipo_idx'] = elegido
-                estado['edit_input_activo'] = None
-        elif seccion == 'ligas':
-            claves = [c for c, _t in ligas]
-            filas = []
-            for clave, texto in ligas:
-                t, d = _tipo_div(clave)
-                propio = ((db.get('_ligas') or {}).get(t) or {}).get('nombre_2a' if d == 2 else 'nombre')
-                filas.append((texto, _truncar(propio if propio is not None else _paises.nombre_liga_defecto(t, d), 30)))
-            actual = claves.index(estado['edit_liga_sel']) if estado['edit_liga_sel'] in claves else -1
-            elegido = _lista(screen, estado, filas, actual, 'edit_teams_offset', click_pos, mouse_pos)
-            if elegido is not None:
-                estado['edit_liga_sel'] = claves[elegido]
-                estado['edit_input_activo'] = None
-        elif libres:   # jugadores libres
-            filas = [(f"[{j.get('posicion', 'MED')}] {_truncar((j.get('nombre', '') + ' ' + j.get('apellido', '')).strip(), 22)}",
-                      f"OVR: {j.get('overall', 70)}") for j in jugadores]
-            if not jugadores:
-                draw_text(screen, "Sin jugadores libres: crea uno con + NUEVO JUGADOR", (55, 190), size='sm', color='azul')
-            elegido = _lista(screen, estado, filas, estado['edit_jugador_idx'], 'edit_squad_offset', click_pos, mouse_pos)
-            if elegido is not None:
-                estado['edit_jugador_idx'] = elegido
-                estado['edit_input_activo'] = None
-        else:   # jugadores de un club: clubes arriba (5) y plantilla abajo (5)
-            filas = [(_truncar(eq.get('nombre', 'Equipo'), 26), '') for eq in equipos]
-            sel_eq = estado['edit_equipo_idx'] if estado['edit_jugador_idx'] == -1 else -1
-            elegido = _lista(screen, estado, filas, sel_eq, 'edit_teams_offset', click_pos, mouse_pos, visibles=5,
-                             fila=lambda k: rect_fila('equipos', k), up=R_EQ_UP, down=R_EQ_DOWN)
-            if elegido is not None:
-                estado['edit_equipo_idx'] = elegido
-                estado['edit_jugador_idx'] = -1
-                estado['edit_squad_offset'] = 0
-                estado['edit_input_activo'] = None
-            pygame.draw.line(screen, COLORS['azul'], (55, 365), (435, 365), 1)
-            draw_text(screen, f"JUGADORES — {_truncar(equipo_sel.get('nombre', 'Equipo'), 18) if equipo_sel else 'Ninguno'}",
-                      (55, 375), size='sm', color='dorado')
-            # v0.8.1: OVR real (si el dict viene sin 'overall', el promedio de los 5 atributos)
-            filas = []
-            for j in jugadores:
-                ovr_val = j.get('overall')
-                if ovr_val is None:
-                    try:
-                        ovr_val = sum(int(j.get(a, 0)) for a in ('ataque', 'defensa', 'fisico', 'tecnica', 'mental')) // 5
-                    except Exception:
-                        ovr_val = 70
-                nombre_comp = f"{j.get('nombre', 'Jugador')} {j.get('apellido', '')}".strip()
-                filas.append((f"[{j.get('posicion', 'DEF')}] {nombre_comp[:24]}", f"OVR: {ovr_val}"))
-            elegido = _lista(screen, estado, filas, estado['edit_jugador_idx'], 'edit_squad_offset', click_pos, mouse_pos,
-                             visibles=5, fila=lambda k: rect_fila('jugadores', k), up=R_JUG_UP, down=R_JUG_DOWN)
-            if elegido is not None:
-                estado['edit_jugador_idx'] = elegido
-                estado['edit_input_activo'] = None
-
-        # --- COLUMNA 2: FORMULARIO ---
-        draw_panel(screen, R_FORMULARIO)
-        activo = estado.get('edit_input_activo')
-
-        def activar(rect, campo) -> bool:
-            texto_libre = campo in ('team_name', 'player_name', 'player_apellido', 'dt_nombre', 'league_name', 'file_path')
-            navegacion.registrar(rect, campo='texto' if texto_libre else 'num', ok_enter=True)
-            if click_pos and rect.collidepoint(click_pos):
-                estado['edit_input_activo'] = campo
-                estado['edit_dropdown_activo'] = None
-                return True
-            return False
-
-        def boton_borrar(clave: str, idx: int) -> None:
-            _boton(screen, R_BORRAR, "BORRAR", R_BORRAR.collidepoint(mouse_pos), color='rojo')
-            if click_pos and R_BORRAR.collidepoint(click_pos):
-                borrar_libre(db, clave, idx)
-                estado['edit_input_activo'] = None
-                _mensaje(estado, "Borrado de los libres.")
-
-        def dibujar_pag2() -> None:
-            """v0.4.22.0: 2ª página del jugador: atributos sueltos, físico, moral, contrato, personalidad y nacionalidad."""
-            nonlocal click_pos
-            automaticos = ('penales', 'resistencia', 'salario')        # 0 = el juego lo deriva
-            for k, (clave, etiqueta, tipo, _a, _b) in enumerate(CAMPOS_JUGADOR_P2):
-                caja = rect_campo_p2(k)
-                draw_text(screen, etiqueta, (caja.x - 150, caja.y + 6), size='sm', color='blanco')
-                if tipo == 'int':
-                    try:
-                        valor = int(float(jugador_sel.get(clave, 0) or 0))
-                    except (TypeError, ValueError):
-                        valor = 0
-                    campo = f"p2:{clave}"
-                    texto = f"{valor:,}" if clave in ('salario', 'clausula') else str(valor)
-                    if valor == 0 and clave in automaticos and activo != campo:
-                        texto = "auto"
-                    _campo(screen, caja, texto + ("|" if activo == campo else ""), activo == campo, size='sm')
-                    activar(caja, campo)
-                else:
-                    actual = str(jugador_sel.get(clave, '') or '')
-                    _campo(screen, caja, _truncar(actual.capitalize(), 14) or "—", False, size='sm', color='dorado')
-                    if click_pos and caja.collidepoint(click_pos):
-                        jugador_sel[clave] = ciclar_opcion(actual, opciones_sel(clave, db))
-                        estado['edit_input_activo'] = None
-                        click_pos = None
-            draw_text(screen, "Personalidad y nacionalidad: clic para cambiar. En Penales, Resistencia y Salario, 0 = automático.",
-                      (530, 440), size='sm', color='azul')
-            draw_text(screen, "El valor de mercado lo calcula el juego (atributos, edad y potencial).",
-                      (530, 462), size='sm', color='azul')
-
-        # v0.4.22.0: al salir de un campo, lo que quedó fuera de rango (p. ej. un atributo borrado a 0) vuelve a él
-        if not estado.get('edit_input_activo'):
-            if jugador_sel is not None:
-                sanear_jugador(jugador_sel)
-            if dt_sel is not None and seccion == 'entrenadores':
-                sanear_edad_dt(dt_sel, 'edad' if libres else 'dt_edad')
-
-        if seccion == 'entrenadores':
-            if dt_sel is None:
-                draw_text(screen, "Elige un DT de la lista de la izquierda." if not libres else
-                          "Crea un DT sin club con + NUEVO DT.", (530, 130), size='md', color='blanco')
-            else:
-                if libres:
-                    nombre, estilo, calif = (dt_sel.get('nombre', ''), normalizar_estilo(dt_sel.get('estilo')),
-                                             int(dt_sel.get('calif', 0) or 0))
-                    draw_text(screen, "DT LIBRE (sin club)", (530, 120), size='md', color='dorado')
-                    boton_borrar('_dts_libres', estado['edit_equipo_idx'])
-                else:
-                    nombre, estilo, calif = dt_efectivo(dt_sel)
-                    draw_text(screen, f"DT DE {_truncar(dt_sel.get('nombre', 'Equipo').upper(), 34)}", (530, 120),
-                              size='md', color='dorado')
-                draw_text(screen, "Nombre del DT:" if libres else "Nombre del DT (vacío = el real):", (530, 180),
-                          size='sm', color='blanco')
-                propio = str(dt_sel.get(k_nom, '') or '')
-                if propio or activo == 'dt_nombre':
-                    _campo(screen, R_DT_NOMBRE, propio + ("|" if activo == 'dt_nombre' else ''), activo == 'dt_nombre')
-                else:
-                    _campo(screen, R_DT_NOMBRE, f"({nombre or 'uno al azar'})", False, color='azul')
-                if activar(R_DT_NOMBRE, 'dt_nombre') and not libres:
-                    dt_sel.pop('dt_sin', None)            # v0.4.22.0: escribirle un nombre le devuelve el DT al club
-                draw_text(screen, "Estilo táctico:", (530, 265), size='sm', color='blanco')
-                _campo(screen, R_DT_ESTILO, NOMBRE_ESTILO.get(estilo, 'Ancelotismo').upper(),
-                       estado.get('edit_dropdown_activo') == 'estilo_dt', size='sm', color='dorado')
-                draw_text(screen, "▼", (R_DT_ESTILO.right - 30, R_DT_ESTILO.y + 10), size='sm', color='blanco')
-                if click_pos and R_DT_ESTILO.collidepoint(click_pos):
-                    estado['edit_dropdown_activo'] = None if estado.get('edit_dropdown_activo') == 'estilo_dt' else 'estilo_dt'
-                    estado['edit_input_activo'] = None
-                draw_text(screen, "Calificación (1-99):", (900, 265), size='sm', color='blanco')
-                _campo(screen, R_DT_CALIF, str(dt_sel.get(k_cal) or calif), activo == 'dt_calif')
-                if activar(R_DT_CALIF, 'dt_calif') and not dt_sel.get(k_cal):
-                    dt_sel[k_cal] = calif          # se edita a partir de la actual
-                try:
-                    from types import SimpleNamespace
-                    from alpha_football import entrenadores as _EN
-                    c = int(dt_sel.get(k_cal) or calif)
-                    s = (_EN.sueldo_pedido(c) if libres else
-                         _EN.sueldo_inicial(SimpleNamespace(balance=int(dt_sel.get('balance', 0) or 0)), c))
-                    draw_text(screen, f"Sueldo anual: ${s / 1_000_000:.2f}M  ·  un club lo contrata si le cuesta "
-                              f"≤ {int(_EN.FRAC_SUELDO_DT * 100)}% de su saldo", (530, 345), size='sm', color='azul')
-                except Exception as e_s:
-                    logger.debug(f"Sueldo del DT en el editor: {e_s}")
-                # v0.4.22.0: nacionalidad, edad, prestigio y, en los clubes, quitar / asignar DT
-                k_nac, k_edad = ('nacionalidad', 'edad') if libres else ('dt_nacionalidad', 'dt_edad')
-                nac_actual = str(dt_sel.get(k_nac, '') or '')
-                draw_text(screen, "Nacionalidad (clic cambia):", (530, 370), size='sm', color='blanco')
-                _campo(screen, R_DT_NAC, nac_actual or "(al azar)", False, size='sm',
-                       color='dorado' if nac_actual else 'azul')
-                if click_pos and R_DT_NAC.collidepoint(click_pos):
-                    dt_sel[k_nac] = ciclar_opcion(nac_actual, opciones_nacionalidad(db))
-                    estado['edit_input_activo'] = None
-                    click_pos = None
-                draw_text(screen, "Edad (0 = azar):", (800, 370), size='sm', color='blanco')
-                _campo(screen, R_DT_EDAD, str(int(dt_sel.get(k_edad) or 0)), activo == 'dtx:edad')
-                activar(R_DT_EDAD, 'dtx:edad')
-                draw_text(screen, f"Prestigio: {prestigio_de(dt_sel.get(k_cal) or calif)}", (920, 402), size='sm',
-                          color='dorado')
-                if not libres:
-                    libres_dt = db.get('_dts_libres') or []
-                    estado['edit_dt_libre_idx'] = max(0, min(int(estado.get('edit_dt_libre_idx', 0) or 0),
-                                                             max(0, len(libres_dt) - 1)))
-                    if dt_sel.get('dt_sin'):
-                        draw_text(screen, "Sin DT: la carrera le genera uno.", (700, 372), size='sm', color='rojo')
-                    else:
-                        _boton(screen, R_DT_QUITAR, "QUITAR DT", R_DT_QUITAR.collidepoint(mouse_pos), color='rojo')
-                    _boton(screen, R_DT_PREV, "<", R_DT_PREV.collidepoint(mouse_pos))
-                    _boton(screen, R_DT_NEXT, ">", R_DT_NEXT.collidepoint(mouse_pos))
-                    elegido_l = libres_dt[estado['edit_dt_libre_idx']] if libres_dt else None
-                    _campo(screen, R_DT_LIBRE, _truncar(f"{elegido_l.get('nombre', '')} ({int(elegido_l.get('calif', 0) or 0)})", 28)
-                           if elegido_l else "(sin DT libres)", False, size='sm', color='azul')
-                    _boton(screen, R_DT_ASIGNAR, "ASIGNAR", R_DT_ASIGNAR.collidepoint(mouse_pos), color='verde')
-                    if click_pos:
-                        if R_DT_QUITAR.collidepoint(click_pos) and not dt_sel.get('dt_sin'):
-                            quitar_dt(db, dt_sel)
-                            _mensaje(estado, "DT quitado: pasó a los libres.")
-                            click_pos = None
-                        elif R_DT_PREV.collidepoint(click_pos) and libres_dt:
-                            estado['edit_dt_libre_idx'] = (estado['edit_dt_libre_idx'] - 1) % len(libres_dt)
-                            click_pos = None
-                        elif R_DT_NEXT.collidepoint(click_pos) and libres_dt:
-                            estado['edit_dt_libre_idx'] = (estado['edit_dt_libre_idx'] + 1) % len(libres_dt)
-                            click_pos = None
-                        elif R_DT_ASIGNAR.collidepoint(click_pos):
-                            if asignar_dt(db, dt_sel, estado['edit_dt_libre_idx']):
-                                _mensaje(estado, "DT asignado al club.")
-                            else:
-                                _mensaje(estado, "No hay DT libres para asignar.")
-                            click_pos = None
-        elif seccion == 'clubes':
-            if not equipo_sel:
-                draw_text(screen, "Elige un club de la lista de la izquierda.", (530, 130), size='md', color='blanco')
-            else:
-                draw_text(screen, f"EDITAR CLUB: {_truncar(equipo_sel.get('nombre', 'Equipo').upper(), 34)}", (530, 120),
-                          size='md', color='dorado')
-                draw_text(screen, "Nombre del club:", (530, 180), size='sm', color='blanco')
-                _campo(screen, R_EQ_NOMBRE, equipo_sel.get('nombre', ''), activo == 'team_name')
-                activar(R_EQ_NOMBRE, 'team_name')
-                draw_text(screen, "Presupuesto (en enteros $, ej. 15000000 para $15M):", (530, 265), size='sm', color='blanco')
-                _campo(screen, R_EQ_PRESUPUESTO, f"{equipo_sel.get('balance', 0):,}", activo == 'team_budget')
-                activar(R_EQ_PRESUPUESTO, 'team_budget')
-                # v4.9.2: patrocinios con los que el club arranca la primera temporada
-                draw_text(screen, "Patrocinios de la 1ª temporada (clic en rubro o marca; negrita = editado):",
-                          (530, 336), size='sm', color='blanco')
-                try:
-                    from alpha_football.data.patrocinadores import MARCAS as _MARCAS
-                    rubro_de = {m[0]: m[1] for m in _MARCAS}
-                    for esp, etiqueta in ESPACIOS_PATRO:
-                        marca = patrocinio_editor(equipo_sel, esp)
-                        editado = bool((equipo_sel.get('patrocinios') or {}).get(esp))
-                        c_rubro, c_marca = rect_patro_campo(esp, 'rubro'), rect_patro_campo(esp, 'marca')
-                        draw_text(screen, etiqueta, (530, c_rubro.y + 4), size='sm', color='blanco')
-                        for caja, texto, color in ((c_rubro, _truncar(rubro_de.get(marca, "—").capitalize(), 19), 'blanco'),
-                                                   (c_marca, "Ninguno" if marca == 'ninguno' else _truncar(marca or "Al azar", 32),
-                                                    'dorado' if editado else 'blanco')):
-                            pygame.draw.rect(screen, COLORS['caja'], caja)      # caja baja: texto 5 px más arriba que _campo
-                            navegacion.registrar(caja)
-                            pygame.draw.rect(screen, COLORS['azul'], caja, width=1)
-                            draw_text(screen, texto, (caja.x + 12, caja.y + 3), size='sm', color=color)
-                        for nivel, caja in (('rubro', c_rubro), ('marca', c_marca)):
-                            draw_text(screen, "▼", (caja.right - 24, caja.y + 3), size='sm', color='blanco')
-                            if click_pos and caja.collidepoint(click_pos):
-                                ops = opciones_patro(equipo_sel, esp, region_editor(estado), nivel)
-                                actual = rubro_de.get(marca) if nivel == 'rubro' else marca
-                                estado['edit_patro_club'] = equipo_sel
-                                estado['edit_dropdown_activo'] = f"patro_{nivel}_{esp}"
-                                estado['edit_drop_foco'] = ops.index(actual) if actual in ops else 0
-                                estado['edit_input_activo'] = None
-                except Exception as e_pat:
-                    logger.error(f"Patrocinios en el editor: {e_pat}")
-        elif seccion == 'ligas':
-            texto = dict(ligas).get(estado['edit_liga_sel'], '')
-            draw_text(screen, f"LIGA {texto}", (530, 120), size='md', color='dorado')
-            draw_text(screen, f"Nombre de la liga (máx. {MAX_NOMBRE_LIGA}):", (530, 180), size='sm', color='blanco')
-            txt_nl = nombre_liga_editor(estado)
-            _campo(screen, R_NOMBRE_LIGA, (txt_nl[-34:] + "|") if activo == 'league_name' else _truncar(txt_nl, 36),
-                   activo == 'league_name', color='dorado' if activo == 'league_name' else 'blanco')
-            activar(R_NOMBRE_LIGA, 'league_name')
-        elif jugador_sel is None:
-            draw_text(screen, "Elige un jugador de la lista." if not libres else "Crea un jugador libre con + NUEVO JUGADOR.",
-                      (530, 130), size='md', color='blanco')
-        else:
-            titulo = "JUGADOR LIBRE" if libres else "EDITAR JUGADOR"
-            draw_text(screen, _truncar(f"{titulo}: {jugador_sel.get('nombre', '').upper()} {jugador_sel.get('apellido', '').upper()}", 44),
-                      (530, 120), size='md', color='dorado')
-            if libres:
-                boton_borrar('_libres', estado['edit_jugador_idx'])
-            pag2 = estado.get('edit_pag_jugador', 1) == 2     # v0.4.22.0: 2 páginas del formulario
-            _boton(screen, R_PAG, "◂ PÁG. 1" if pag2 else "PÁG. 2 ▸", R_PAG.collidepoint(mouse_pos))
-            if click_pos and R_PAG.collidepoint(click_pos):
-                pag2 = not pag2
-                estado['edit_pag_jugador'] = 2 if pag2 else 1
-                estado['edit_input_activo'] = None
-                estado['edit_dropdown_activo'] = None
-                click_pos = None
-            if pag2:
-                dibujar_pag2()
-            else:
-                draw_text(screen, "Nombre:", (530, 170), size='sm', color='blanco')
-                _campo(screen, R_J_NOMBRE, jugador_sel.get('nombre', ''), activo == 'player_name')
-                activar(R_J_NOMBRE, 'player_name')
-                draw_text(screen, "Apellido:", (860, 170), size='sm', color='blanco')
-                _campo(screen, R_J_APELLIDO, jugador_sel.get('apellido', ''), activo == 'player_apellido')
-                activar(R_J_APELLIDO, 'player_apellido')
-                draw_text(screen, "OVR (máx. 99):", (530, 250), size='sm', color='blanco')   # v3.9.0
-                _campo(screen, R_J_OVR, str(jugador_sel.get('overall', 70)), activo == 'player_ovr')
-                activar(R_J_OVR, 'player_ovr')
-                draw_text(screen, "Edad:", (700, 250), size='sm', color='blanco')
-                _campo(screen, R_J_EDAD, str(jugador_sel.get('edad', 25)), activo == 'player_age')
-                activar(R_J_EDAD, 'player_age')
-                draw_text(screen, "Posición:", (860, 250), size='sm', color='blanco')
-                _campo(screen, R_J_POSICION, jugador_sel.get('posicion', 'DEF').upper(),
-                       estado.get('edit_dropdown_activo') == 'posicion', size='sm', color='dorado')
-                draw_text(screen, "▼", (1130, 285), size='sm', color='blanco')
-                if click_pos and R_J_POSICION.collidepoint(click_pos):
-                    estado['edit_dropdown_activo'] = None if estado.get('edit_dropdown_activo') == 'posicion' else 'posicion'
-                    estado['edit_input_activo'] = None
-                draw_text(screen, "Rasgo Especial:", (530, 335), size='sm', color='blanco')
-                rg = jugador_sel.get('rasgo')
-                _campo(screen, R_J_RASGO, "NINGUNO" if (not rg or rg == "ninguno") else str(rg).upper(),
-                       estado.get('edit_dropdown_activo') == 'rasgo', size='sm', color='dorado')
-                draw_text(screen, "▼", (800, 368), size='sm', color='blanco')
-                if click_pos and R_J_RASGO.collidepoint(click_pos):
-                    estado['edit_dropdown_activo'] = None if estado.get('edit_dropdown_activo') == 'rasgo' else 'rasgo'
-                    estado['edit_input_activo'] = None
-                # v0.8.x: Potencial (techo de OVR); sin la clave (0) se muestra el OVR.
-                draw_text(screen, "Potencial (máx. 99):", (860, 335), size='sm', color='blanco')
-                _campo(screen, R_J_POTENCIAL, str(jugador_sel.get('potencial') or jugador_sel.get('overall', 70) or 70),
-                       activo == 'player_potencial')
-                activar(R_J_POTENCIAL, 'player_potencial')
-
-        # --- ACCIONES: EXPORTAR, IMPORTAR, RESTAURAR ---
-        actions_y = R_ARCHIVO.y - 25
-        draw_text(screen, "IMPORTAR / EXPORTAR BASE DE DATOS", (530, actions_y), size='sm', color='dorado')
-        _campo(screen, R_ARCHIVO, estado['edit_filepath'], activo == 'file_path', size='sm')
-        activar(R_ARCHIVO, 'file_path')
-        # v3.9.0: un solo texto por botón (antes draw_button + draw_text lo escribían dos veces)
-        _boton(screen, R_EXPORTAR, "EXPORTAR", R_EXPORTAR.collidepoint(mouse_pos))
-        _boton(screen, R_IMPORTAR, "IMPORTAR", R_IMPORTAR.collidepoint(mouse_pos))
-        _boton(screen, R_RESTAURAR, "RESTAURAR BASE", R_RESTAURAR.collidepoint(mouse_pos), color='rojo')   # v3.6.0
-
-        # Mensajes de éxito / error temporales
         msg = estado.get('edit_mensaje', '')
+        if msg and pygame.time.get_ticks() - estado.get('edit_mensaje_ticks', 0) > 4000:
+            estado['edit_mensaje'] = msg = ''
         if msg:
-            if pygame.time.get_ticks() - estado.get('edit_mensaje_ticks', 0) > 4000:
-                estado['edit_mensaje'] = ''
-            else:
-                draw_text(screen, msg, (750, actions_y + 83), size='sm',
-                          color='verde' if ("éxito" in msg or "cargado" in msg or "creado" in msg      # v0.4.22.0
-                                            or "asignado" in msg or "quitado" in msg) else 'rojo')
+            malo = not any(p in msg for p in ("Guardado", "Exportado", "Importado", "creado", "asignado", "quitado",
+                                              "entra", "sube", "restaurada", "Deshecho", "borrado", "Borrado"))
+            M.aviso(screen, msg, (1010, 79), malo=malo, px=17)
 
-        if click_pos:
-            if R_EXPORTAR.collidepoint(click_pos):
-                try:
-                    fpath = estado['edit_filepath']
-                    sanear_edades(db)
-                    with open(fpath, "w", encoding="utf-8") as f:
-                        json.dump(db, f, ensure_ascii=False, indent=2)
-                    _mensaje(estado, f"Datos exportados con éxito a {fpath}")
-                except Exception as e_exp:
-                    _mensaje(estado, f"Error al exportar: {str(e_exp)[:25]}")
-            elif R_IMPORTAR.collidepoint(click_pos):
-                try:
-                    fpath = estado['edit_filepath']
-                    if os.path.exists(fpath):
-                        with open(fpath, "r", encoding="utf-8") as f:
-                            imported_db = json.load(f)
-                        if any(lid in imported_db for lid in _paises.TIPOS_LIGA):   # v3.7.0
-                            _backfill_ligas(imported_db)            # se completa igual que al cargar del disco
-                            _backfill_internacionales(imported_db)
-                            _backfill_potenciales(imported_db)
-                            estado['edited_db'] = db = imported_db
-                            estado['edit_equipo_idx'] = 0
-                            estado['edit_jugador_idx'] = -1
-                            _mensaje(estado, "¡JSON cargado con éxito en memoria!")
-                        else:
-                            _mensaje(estado, "Archivo JSON inválido.")
-                    else:
-                        _mensaje(estado, "El archivo no existe.")
-                except Exception as e_imp:
-                    _mensaje(estado, f"Error de importación: {str(e_imp)[:25]}")
-            elif R_RESTAURAR.collidepoint(click_pos):
-                db = restaurar_base(estado)                       # v3.6.0
-
-        # --- BOTONES PRINCIPALES: APLICAR Y VOLVER ---
-        _boton(screen, R_APLICAR, "APLICAR Y GUARDAR", R_APLICAR.collidepoint(mouse_pos), 'md', 'verde')
-        _boton(screen, R_VOLVER, "VOLVER AL MENÚ", R_VOLVER.collidepoint(mouse_pos), 'md')
-
-        # v3.6.0: lista del dropdown abierto, encima de todo lo demás
-        _dibujar_dropdown(screen, estado, mouse_pos, aplica_drop)
-
-        if click_pos:
-            if R_APLICAR.collidepoint(click_pos):
-                ok = guardar_base_datos(estado)
-                _mensaje(estado, "¡Base de datos guardada con éxito!" if ok else "Error al escribir en disco.")
-            elif R_VOLVER.collidepoint(click_pos):
-                estado.pop('edit_mensaje', None)
-                estado.pop('edit_input_activo', None)
-                estado.pop('edit_dropdown_activo', None)
-                estado['menu_step'] = 'main'
-                return 'menu'
-
-    except Exception as e_err:
-        logger.error(f"Error crítico en pantalla del editor: {e_err}", exc_info=True)
+        if estado.get('edit_modal'):
+            destino = _ventana(screen, estado, s, eventos if modal else [], click if modal else None, mouse)
+            if destino:
+                return destino
+        if hubo and 'edited_db' in estado:
+            anotar(estado, estado.get('edit_input_activo'))
+    except Exception as e:
+        logger.error(f"Error crítico en pantalla del editor: {e}", exc_info=True)
         return 'menu'
-
     return None

@@ -25,7 +25,18 @@ from alpha_football.paises import ECONOMIA, TIPOS_LIGA, copa_de_liga  # noqa: E4
 FASES = {'champions': ['Fase de liga', 'Playoff', 'Octavos', 'Cuartos', 'Semifinal', 'Finalista', 'Campeón'],
          'libertadores': ['Fase de grupos', 'Octavos', 'Cuartos', 'Semifinal', 'Finalista', 'Campeón']}
 N_FECHAS = {'champions': 17, 'libertadores': 13}
-NOMBRE_COPA = {'champions': 'Champions', 'libertadores': 'Libertadores'}
+class _NombresCopa(dict):
+    """Los nombres de siempre, salvo que el editor haya puesto otros."""
+    def __getitem__(self, tipo):
+        from alpha_football.paises import nombre_copa
+        super().__getitem__(tipo)
+        return nombre_copa(tipo)
+
+    def get(self, tipo, defecto=None):
+        return self[tipo] if tipo in self else defecto
+
+
+NOMBRE_COPA = _NombresCopa(champions='Champions', libertadores='Libertadores')
 
 # v3.8.0: calendario de etapas: (etiqueta del partido, fechas que ocupa). La fase de liga/grupos
 # se sortea al iniciar la temporada; las llaves se arman cuando termina la etapa anterior.

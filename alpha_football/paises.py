@@ -151,30 +151,48 @@ def es_sudamerica(tipo: str) -> bool:
 
 RUTA_DB_EDITADA = "alpha_football_edited_db.json"
 MAX_NOMBRE_LIGA = 40
-_cache_overrides: dict = {'mtime': None, 'ligas': {}}
+_cache_overrides: dict = {'mtime': None, 'ligas': {}, 'copas': {}, 'marcas': {}}
+COPAS_DEFECTO = {'champions': 'Champions', 'libertadores': 'Libertadores', 'intercontinental': 'Copa Intercontinental'}
 
 
-def _overrides() -> dict:
+def _overrides(clave: str = 'ligas') -> dict:
     """
-    v3.7.0: nombres de liga puestos en el editor ("_ligas" de la base editada). Se cachea por
+    v3.7.0: nombres puestos en el editor ("_ligas", "_copas" y "_marcas" de la base editada). Se cachea por
     mtime del archivo: las pantallas lo consultan en cada frame y la base pesa varios MB.
     """
     import json
     import os
     try:
         if not os.path.exists(RUTA_DB_EDITADA):
-            _cache_overrides.update(mtime=None, ligas={})
+            _cache_overrides.update(mtime=None, ligas={}, copas={}, marcas={})
             return {}
         mtime = os.path.getmtime(RUTA_DB_EDITADA)
         if _cache_overrides['mtime'] != mtime:
             with open(RUTA_DB_EDITADA, 'r', encoding='utf-8') as f:
                 db = json.load(f)
-            ligas = db.get('_ligas') if isinstance(db, dict) else None
-            _cache_overrides.update(mtime=mtime, ligas=ligas if isinstance(ligas, dict) else {})
-        return _cache_overrides['ligas']
+            for k in ('ligas', 'copas', 'marcas'):
+                v = db.get('_' + k) if isinstance(db, dict) else None
+                _cache_overrides[k] = v if isinstance(v, dict) else {}
+            _cache_overrides['mtime'] = mtime
+        return _cache_overrides[clave]
     except Exception as e_ov:
-        logger.error(f"No se pudieron leer los nombres de liga editados: {e_ov}")
+        logger.error(f"No se pudieron leer los nombres editados: {e_ov}")
         return {}
+
+
+def nombre_copa(tipo: str) -> str:
+    """Nombre de la copa internacional: el del editor si existe."""
+    return str(_overrides('copas').get(tipo) or '').strip() or COPAS_DEFECTO.get(tipo, str(tipo))
+
+
+def titulo_copa(tipo: str, defecto: str) -> str:
+    """Título en mayúsculas: el nombre del editor o `defecto`."""
+    return str(_overrides('copas').get(tipo) or '').strip().upper() or defecto
+
+
+def nombre_marca(marca):
+    """El nombre visible de una marca del catálogo (el del editor si existe)."""
+    return str(_overrides('marcas').get(marca) or '').strip() or marca
 
 
 def nombre_liga_defecto(tipo: str, division: int = 1) -> str:
