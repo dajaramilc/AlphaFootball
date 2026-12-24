@@ -571,23 +571,15 @@ def _boca_abierta(c, g: float) -> None:
         c.forma([(-2, 46), (24, 44), (54, 44), (50, _mix(63, 59, g)), (24, _mix(66, 59, g)), (4, _mix(68, 64, g))], 255, 0)
         c.forma([(2, _mix(68, 84, g)), (26, _mix(67, 75, g)), (50, _mix(64, 74, g)), (52, 96), (10, 100)], 255 if g < .5 else 187, 0)
         for i in range(1, 6):
-            c.linea((_mix(2, 50, i / 6), 46), (_mix(2, 50, i / 6) - 1, _mix(84, 61, g)), TINTA, 1.6)
+            x = _mix(2, 50, i / 6)
+            c.pincel([(x, 46), (x - .5, _mix(65, 54, g)), (x - 1, _mix(84, 61, g))], 2)
     c.forma(m, TINTA, 5.5, dentro)
     c.plumas([[(26, 42), (4, 48), (-4, 62)], [(20, 86 + 4 * g), (30, 89 + 4 * g), (38, 84 + 4 * g)]], 3.4)
 
 
 def cabeza(c, r: dict, boca: float = 0) -> None:
     """La cara de personajes.py; con `boca` grita."""
-    delante, atras = PJ.PEINADOS[r['pelo']]
-    if atras:
-        atras(c)
-    PJ._cara(c, r)
-    PJ._barba(c, PJ.BARBAS[r['barba']])
-    if boca > .25:
-        _boca_abierta(c, boca)
-    else:
-        PJ._boca(c, PJ.BOCAS[r['boca']])
-    delante(c)
+    PJ.cabeza(c, r, (lambda m: _boca_abierta(m, boca)) if boca > .25 else None)
 
 
 def _torso(c, p: Persona, h: dict, v: list, espejo: bool) -> None:
@@ -631,6 +623,8 @@ def dibujar(c, p: Persona, pose: list, mano: str = 'abierta', frente: bool = Fal
     _brazo(c, p, b2['n'], mano, .82, b2['giro'], True)
     _pierna(c, p, p2['muslo'], p2['canilla'], 1.2 * v[23], p2['giro'], True)
     cu, ca = h['cuello'], h['cara']
+    with c.con(ca[0], ca[1], v[5], .64):
+        PJ.pelo_atras(c, p.rasgos)
     cuello = Tubo([(*cu, 33), (_mix(cu[0], ca[0], .62), _mix(cu[1], ca[1], .62), 28)])
     cuello.pinta(c, PJ.PIELES[p.rasgos['piel']], 5, lambda: (cuello.lado(c, 1, 0, TRAMA), cuello.lado(c, 1, .4, TINTA)))
     _torso(c, p, h, v, espejo)

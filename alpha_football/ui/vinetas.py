@@ -75,7 +75,7 @@ def persona(j: Any, ficha: dict, dorsal: Any = None, estado: Optional[dict] = No
 
 
 def arbitro(nombre: str = '') -> Y.Persona:
-    r = {**PJ.rasgos(type('Arbitro', (), {'id': 0, 'nombre_completo': nombre or 'juez'})()), 'pelo': 3, 'boca': 0}
+    r = {**PJ.rasgos(type('Arbitro', (), {'id': 0, 'nombre_completo': nombre or 'juez'})()), 'pelo': 'corto', 'boca': 'seria', 'extras': ()}
     return Y.Persona(r, dict(Y.ARBITRO), None, ('arbitro', nombre))
 
 
