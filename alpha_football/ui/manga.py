@@ -17,7 +17,7 @@ from typing import Optional
 import pygame
 import pygame.gfxdraw
 
-from alpha_football.ui import navegacion
+from alpha_football.ui import navegacion, rueda
 
 logger = logging.getLogger(__name__)
 
@@ -514,15 +514,18 @@ def rayas(screen, rect, color=PAPEL) -> None:
     screen.set_clip(antes)
 
 
-def deslizador(screen, rect, desde: int, visibles: int, total: int) -> None:
-    """Carril y manija de una lista más larga que su viñeta (nada si todo cabe)."""
+def deslizador(screen, rect, desde: int, visibles: int, total: int, lista=None, poner=None, paso: int = None) -> None:
+    """Carril y manija de una lista más larga que su viñeta (nada si todo cabe). Con `poner(n)` se arrastra,
+    y la rueda sobre `lista` la mueve (ver rueda.py)."""
     if total <= visibles:
         return
     r = pygame.Rect(rect)
-    pygame.draw.rect(screen, TONO, r)
-    alto = max(18, r.height * visibles // total)
-    y = r.y + (r.height - alto) * desde // max(1, total - visibles)
-    pygame.draw.rect(screen, TINTA, (r.x, y, r.width, alto))
+    if poner is not None:
+        rueda.zona(lista, desde, visibles, total, poner, r, paso)
+    dib = r.inflate(rueda.ENSANCHE, 0) if poner is not None and rueda.encima(r) else r
+    pygame.draw.rect(screen, TONO, dib)
+    m = rueda.manija(r, desde, visibles, total)
+    pygame.draw.rect(screen, TINTA, (dib.x, m.y, dib.width, m.height))
 
 
 def fila(screen, rect, elegida: bool = False, encima: bool = False) -> tuple:

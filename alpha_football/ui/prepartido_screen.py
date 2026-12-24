@@ -298,7 +298,7 @@ def _marca_penal(screen, cx: int, cy: int, mete: bool) -> None:
         pygame.draw.line(screen, M.ROJO, (cx - 6, cy + 6), (cx + 6, cy - 6), 4)
 
 
-def _dibujar_linea(screen: pygame.Surface, rect: pygame.Rect, linea: list, scroll: int) -> None:
+def _dibujar_linea(screen: pygame.Surface, rect: pygame.Rect, linea: list, scroll: int, poner=None) -> None:
     """v4.1.0: línea de tiempo del partido: minuto al centro, local a la izquierda, visitante a la derecha."""
     from alpha_football.ui import postpartido as PP
     M.vineta(screen, rect)
@@ -322,7 +322,7 @@ def _dibujar_linea(screen: pygame.Surface, rect: pygame.Rect, linea: list, scrol
         PP.dibujar_icono(screen, x['tipo'], (cx + s * 46, cy))
         M.texto(screen, x['texto'], (cx + s * 62, cy), 18, 'negrita' if gol else 'texto', M.TINTA, 'midright' if s < 0 else 'midleft', ancho, 14)
         y += alto
-    M.deslizador(screen, (rect.right - 14, rect.y + 52, 6, visibles * alto), scroll, visibles, len(linea))
+    M.deslizador(screen, (rect.right - 14, rect.y + 52, 6, visibles * alto), scroll, visibles, len(linea), rect, poner)
 
 
 def _dibujar_penales(screen, rect: pygame.Rect, penales: dict) -> None:
@@ -428,7 +428,8 @@ def _render_resultado(screen: pygame.Surface, estado: dict, mouse_pos, click_pos
     else:
         M.vineta(screen, rr['marcador'])
         M.texto(screen, r.get('titulo', '0 - 0'), rr['marcador'].center, 64, 'titulo', ancla='center', ancho=rr['marcador'].width - 60)
-    _dibujar_linea(screen, rr['goles'], linea or [], estado.get('prepartido_scroll', 0))
+    _dibujar_linea(screen, rr['goles'], linea or [], estado.get('prepartido_scroll', 0),
+                   lambda n: estado.__setitem__('prepartido_scroll', n))
     if con_penales:
         _dibujar_penales(screen, rr['penales'], penales)
     else:

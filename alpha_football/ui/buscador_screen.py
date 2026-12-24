@@ -537,7 +537,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                         color, ancla, w)
             if N.es_favorito(estado, j):
                 dibujar_estrella(screen, (242, fila.centery), 7, color)      # entre JUGADOR y POS
-        M.deslizador(screen, (R_LISTA.right - 8, FILA_Y0, 5, FILAS_VISIBLES * FILA_H), b['scroll'], FILAS_VISIBLES, len(res))
+        M.deslizador(screen, (R_LISTA.right - 8, FILA_Y0, 5, FILAS_VISIBLES * FILA_H), b['scroll'], FILAS_VISIBLES, len(res),
+                     R_LISTA, lambda n: b.update(scroll=n, sel=max(n, min(b['sel'], n + FILAS_VISIBLES - 1))))
         if not res:
             M.vacio(screen, R_LISTA, 'lupa', "Ningún crack cumple tanto requisito.", "Afloja los filtros o pulsa LIMPIAR.")
 

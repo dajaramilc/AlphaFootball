@@ -8,6 +8,7 @@ Implementa una barra lateral consistente con league_screen y previene bugs de cl
 
 import sys
 import os
+from alpha_football.ui import rueda
 import logging
 
 # Configuración del logger para seguimiento de eventos y errores
@@ -263,6 +264,8 @@ def _dibujar_logros(screen: pygame.Surface, estado: dict) -> None:
     M.vineta(screen, R_PANEL_LOGROS)
     obtenidos = sum(1 for f in filas if f['obtenido'])
     M.titulo_bloque(screen, R_PANEL_LOGROS, "Logros del DT", f"{obtenidos} de {len(filas)}", 52)
+    M.deslizador(screen, (R_PANEL_LOGROS.right - 12, rect_fila_logro(0).y, 6, FILAS_LOGROS * ALTO_FILA_LOGRO - 4), scroll,
+                 FILAS_LOGROS, len(filas), R_PANEL_LOGROS, lambda n: estado.__setitem__('career_logros_scroll', n))
     dorado = COLORS.get('dorado', (255, 215, 0))
     for k, f in enumerate(filas[scroll:scroll + FILAS_LOGROS]):
         r = rect_fila_logro(k)
@@ -411,6 +414,8 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                             M.TINTA, a, w, 14)
             except Exception as e_row:
                 logger.error(f"Error al dibujar fila de historial: {e_row}")
+        M.deslizador(screen, (caja_h.right - 8, caja_h.y + 70, 5, visibles * 41), scroll, visibles, len(historial),
+                     caja_h, lambda n: estado.__setitem__('career_scroll_offset', n))
         if max_scroll:
             M.texto(screen, f"Flechas / rueda: {scroll + 1}-{min(len(historial), scroll + visibles)} de {len(historial)}",
                     (caja_h.right - 16, caja_h.bottom - 16), 16, 'texto', M.GRIS, 'midright')
@@ -421,6 +426,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
         if click_pos and R_LOGROS.collidepoint(click_pos):
             estado['career_logros'], estado['career_logros_scroll'] = True, 0
         if estado.get('career_logros'):
+            rueda.bloquear()
             _dibujar_logros(screen, estado)
     except Exception as general_error:
         logger.error(f"Error en career_screen: {general_error}", exc_info=True)

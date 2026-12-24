@@ -16,6 +16,8 @@ import logging
 
 import pygame
 
+from alpha_football.ui import rueda
+
 from alpha_football.ui.foco import marcar
 
 logger = logging.getLogger(__name__)
@@ -76,6 +78,7 @@ def modal() -> None:
     """Empieza un diálogo encima de la pantalla: lo de abajo deja de poder enfocarse."""
     from alpha_football.ui import explicaciones      # tampoco se explica lo tapado
     explicaciones.limpiar()
+    rueda.bloquear()
     _cuadro.blancos = []
     _cuadro.es_modal = True
     _cuadro.es_propio = False      # el diálogo pide `propio()` otra vez si mueve su foco
@@ -201,6 +204,7 @@ def _enfocar(estado: dict, b: dict, salida: list) -> None:
 
 def procesar(estado: dict, eventos: list, pantalla: str) -> list:
     """Convierte las flechas y Enter del cuadro según lo dibujado en el anterior."""
+    eventos = rueda.procesar(eventos)
     try:
         for ev in eventos:
             if ev.type == pygame.MOUSEMOTION and any(getattr(ev, 'rel', (0, 0))):
@@ -286,11 +290,13 @@ def blancos() -> list:
 
 def empezar() -> None:
     global _cuadro
+    rueda.empezar()
     _cuadro = _Cuadro()
 
 
 def terminar(screen, estado: dict, pantalla: str) -> None:
     """Fin del dibujo: decide dónde queda el foco, lo pinta y lo recuerda por pantalla."""
+    rueda.terminar()
     try:
         nuevos = _cuadro.blancos
         es_propio = _cuadro.es_propio
@@ -327,6 +333,7 @@ def terminar(screen, estado: dict, pantalla: str) -> None:
 
 def reiniciar() -> None:
     """Olvida lo dibujado (pruebas)."""
+    rueda.reiniciar()
     empezar()
     _vista.clear()
     _vista.update(pantalla=None, blancos=[], propio=True, foco=None, enter_pasa=False)

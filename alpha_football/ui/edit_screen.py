@@ -684,7 +684,9 @@ def _lista(ui: _Ui, s: dict) -> None:
             estado['edit_lista_off'] = max(0, off - FILAS + 1)
         if ui.boton(R_LISTA_DOWN, "▼"):
             estado['edit_lista_off'] = min(len(filas) - FILAS, off + FILAS - 1)
-        M.deslizador(screen, pygame.Rect(611, 182, 10, 408), off, FILAS, len(filas))
+        M.deslizador(screen, pygame.Rect(611, 182, 10, 408), off, FILAS, len(filas),
+                     pygame.Rect(R_COL_LISTAS.x, 182, R_COL_LISTAS.width, 408),
+                     lambda n: estado.__setitem__('edit_lista_off', n))
 
 
 def _titulo(ui: _Ui, t: str, ancho: int = 590) -> None:

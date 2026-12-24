@@ -47,6 +47,7 @@ R_ALCANCE_MI = pygame.Rect(1036, 64, 220, 38)
 R_TABLA = pygame.Rect(24, 114, 1232, 582)
 R_VOLVER = pygame.Rect(M.R_VOLVER)
 FILA_STATS = 41
+FILAS_STATS = 13
 
 
 def rect_tab(i: int) -> pygame.Rect:
@@ -79,6 +80,9 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         click_pos = None
         key_events = []
         for event in pygame.event.get():
+            if event.type == pygame.KEYDOWN and event.key in (pygame.K_PAGEUP, pygame.K_PAGEDOWN):
+                estado['stats_scroll'] = int(estado.get('stats_scroll', 0) or 0) + (
+                    FILAS_STATS if event.key == pygame.K_PAGEDOWN else -FILAS_STATS)
             if event.type == pygame.QUIT:
                 return "menu"
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
@@ -140,12 +144,17 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         if not jugadores:
             M.vacio(screen, panel, 'balon', "Aquí no ha marcado ni el viento.", "Juega partidos para llenar las tablas.")
         mio = getattr(estado.get('mi_equipo'), 'jugadores', []) or []
-        for i, (j, club) in enumerate(jugadores[:13], 1):
+        clave_vista = (estado['stats_tab'], estado['stats_scope'])
+        if estado.get('stats_vista') != clave_vista:          # otra tabla: vuelve arriba
+            estado['stats_vista'], estado['stats_scroll'] = clave_vista, 0
+        desde = max(0, min(int(estado.get('stats_scroll', 0) or 0), len(jugadores) - FILAS_STATS))
+        estado['stats_scroll'] = desde
+        for i, (j, club) in enumerate(jugadores[desde:desde + FILAS_STATS], desde + 1):
             val = _val(j, attr)
             val_txt = f"{val:.2f}" if attr == 'promedio_nota' else str(int(val))
-            fila = pygame.Rect(panel.x + 3, panel.y + 40 + (i - 1) * FILA_STATS, panel.width - 6, FILA_STATS)
+            fila = pygame.Rect(panel.x + 3, panel.y + 40 + (i - 1 - desde) * FILA_STATS, panel.width - 6, FILA_STATS)
             propio = j in mio
-            color, sec = M.franja(screen, fila, i - 1, i == 1)
+            color, sec = M.franja(screen, fila, i - 1 - desde, i == 1)
             if propio and i > 1:                      # los tuyos, marcados en tinta
                 pygame.draw.rect(screen, M.TINTA, (fila.x, fila.y, 8, fila.height))
             yc = fila.centery
@@ -155,6 +164,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             M.texto(screen, j.posicion, (panel.x + 800, yc), 19, 'texto', color, 'midleft')
             M.texto(screen, getattr(j, 'partidos_jugados', 0), (panel.x + 940, yc), 19, 'texto', color, 'midright')
             M.texto(screen, val_txt, (panel.right - 30, yc), 32, 'titulo', color, 'midright')
+        M.deslizador(screen, (panel.right - 12, panel.y + 40, 6, FILAS_STATS * FILA_STATS), desde, FILAS_STATS,
+                     len(jugadores), panel, lambda n: estado.__setitem__('stats_scroll', n))
 
         btn_volver = R_VOLVER
         # v2.3.3: foco en volver = -3

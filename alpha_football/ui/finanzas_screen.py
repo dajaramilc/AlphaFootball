@@ -100,7 +100,8 @@ def _dibujar_historial(screen: pygame.Surface, estado: dict, mi, liga, mouse_pos
         M.texto(screen, mov.get('concepto', ''), (R_LISTA.x + 250, fila.centery), 18, ancla='midleft', ancho=780)
         M.texto(screen, ("+" if importe >= 0 else "") + _m(importe), (R_LISTA.right - 30, fila.centery), 20, 'negrita',
                 M.TINTA if importe >= 0 else M.ROJO, 'midright')
-    M.deslizador(screen, (R_LISTA.right - 12, y, 7, FILAS_HISTORIAL * ALTO_FILA), desde, FILAS_HISTORIAL, len(movs))
+    M.deslizador(screen, (R_LISTA.right - 12, y, 7, FILAS_HISTORIAL * ALTO_FILA), desde, FILAS_HISTORIAL, len(movs),
+                 R_LISTA, lambda n: estado.__setitem__('historial_trans_scroll', n))
     M.texto(screen, "↑ ↓ RePág AvPág o la rueda del ratón desplazan.", (R_LISTA.x + 20, R_LISTA.bottom - 20), 16,
             'texto', M.GRIS, 'midleft')
 

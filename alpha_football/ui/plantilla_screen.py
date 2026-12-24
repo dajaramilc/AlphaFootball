@@ -519,7 +519,8 @@ def _dibujar_lista(screen, estado, jugadores: list, orden: list, sel: int, scrol
         M.texto(screen, anios, (xs['contrato'] + 10, yc), 20, 'negrita' if anios <= 1 else 'texto',
                 (M.ROJO_CLARO if tinta else M.ROJO) if anios <= 1 else color, 'midleft')
         M.texto(screen, FJ.dinero_corto(_valor(j)), (r.right - 5, yc), 17, 'texto', color, 'midright', 54, 14)
-    M.deslizador(screen, (R_LISTA.right - 10, FILA_Y0, 6, FILAS_VISIBLES * FILA_H), scroll, FILAS_VISIBLES, len(orden))
+    M.deslizador(screen, (R_LISTA.right - 10, FILA_Y0, 6, FILAS_VISIBLES * FILA_H), scroll, FILAS_VISIBLES, len(orden),
+                 R_LISTA, lambda n: estado.__setitem__('plantilla_scroll', n))
     M.texto(screen, f"{scroll + 1} a {min(len(orden), scroll + FILAS_VISIBLES)} de {len(orden)}. En negrita, tu once.",
             (R_LISTA.x + 12, R_LISTA.bottom - 13), 15, color=M.GRIS, ancla='midleft')
 
@@ -587,7 +588,8 @@ def _dibujar_contratos(screen, estado, jugadores, orden, sel, scroll, mouse_pos)
                 rojo if anios <= 1 and not prestado else color, 'midleft', 110)
         M.texto(screen, dinero_exacto(getattr(j, 'salario', 0)), (660, yc), 18, 'texto', color, 'midright')
         M.texto(screen, dinero_exacto(getattr(j, 'clausula', 0)), (812, yc), 18, 'texto', segundo, 'midright')
-    M.deslizador(screen, (R_LISTA.right - 10, FILA_Y0, 6, FILAS_CONTRATOS * FILA_CONTRATO_H), scroll, FILAS_CONTRATOS, len(orden))
+    M.deslizador(screen, (R_LISTA.right - 10, FILA_Y0, 6, FILAS_CONTRATOS * FILA_CONTRATO_H), scroll, FILAS_CONTRATOS, len(orden),
+                 R_LISTA, lambda n: estado.__setitem__('contratos_scroll', n))
     M.texto(screen, f"{scroll + 1} a {min(len(orden), scroll + FILAS_CONTRATOS)} de {len(orden)}. Arriba, los que antes se van gratis.",
             (R_LISTA.x + 12, R_LISTA.bottom - 12), 15, color=M.GRIS, ancla='midleft')
 
@@ -657,7 +659,8 @@ def _dibujar_prestamos(screen, estado, mouse_pos) -> None:
             M.texto(screen, ln, (392, fila.centery + n * 20 - (len(renglones) - 1) * 10), 16, ancla='midleft', ancho=b.x - 402)
         M.boton(screen, b, "CANCELAR" if isinstance(quien, dict) else "CONCLUIR", b.collidepoint(mouse_pos), px=16)
     if len(filas) > FILAS_PR:
-        M.deslizador(screen, (R_LISTA.right - 10, FILA_Y0, 6, FILAS_PR * FILA_CONTRATO_H), ini, FILAS_PR, len(filas))
+        M.deslizador(screen, (R_LISTA.right - 10, FILA_Y0, 6, FILAS_PR * FILA_CONTRATO_H), ini, FILAS_PR, len(filas),
+                     R_LISTA, lambda n: estado.__setitem__('prestamos_scroll', n))
     if filas:
         M.texto(screen, f"{ini + 1} a {ini + len(visibles)} de {len(filas)}. CONCLUIR lo devuelve ya, o al abrir el mercado.",
                 (R_LISTA.x + 12, R_LISTA.bottom - 12), 15, color=M.GRIS, ancla='midleft')

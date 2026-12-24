@@ -462,7 +462,8 @@ def _dibujar_ventana(screen, estado, mouse_pos) -> None:
         M.texto(screen, f"{jug.edad} años", (r.x + 344, r.centery), 16, color=segundo, ancla='midright')
         M.texto(screen, f"{jug.overall} / {getattr(jug, 'potencial', 0) or '?'}", (r.right - 8, r.centery), 18, 'negrita', color, 'midright')
     f0 = rect_fila_curso(0)
-    M.deslizador(screen, (f0.right + 6, f0.y, 8, 44 * FILAS_CURSO), v['scroll'], FILAS_CURSO, len(js))
+    M.deslizador(screen, (f0.right + 6, f0.y, 8, 44 * FILAS_CURSO), v['scroll'], FILAS_CURSO, len(js),
+                 pygame.Rect(f0.x, f0.y, f0.width, 44 * FILAS_CURSO), lambda n: v.__setitem__('scroll', n))
     pygame.draw.line(screen, M.TINTA, (_X_OBJ - 16, R_VENTANA.y + 62), (_X_OBJ - 16, R_VENTANA.bottom - 18), 2)
 
     M.texto(screen, "2. ¿Qué aprende?", (_X_OBJ, R_VENTANA.y + 76), 28, 'titulo', ancla='midleft')

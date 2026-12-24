@@ -9,6 +9,7 @@ la distribución táctica (1 POR, 3+ DEF, 2+ MED, 1+ DEL).
 import sys
 import os
 import random
+from alpha_football.ui import rueda
 import logging
 from typing import Optional, Any, Dict, List
 
@@ -615,6 +616,9 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
         M.boton(screen, b_prev, "◀", b_prev.collidepoint(mouse_pos))
         M.boton(screen, b_next, "▶", b_next.collidepoint(mouse_pos))
         M.texto(screen, f"{pag + 1}/{n_pag}", (b_prev.x - 8, b_prev.centery), 17, color=M.PAPEL, ancla='midright')
+
+    if ver_reservas:     # la rueda sobre las reservas pasa de tanda
+        rueda.zona(_BANCO, pag, 1, n_pag, lambda n: estado.__setitem__('team_res_page', n), paso=1)
 
     fila = ([('reserva', i) for i in reservas[pag * 10:pag * 10 + 10]] if ver_reservas
             else [('banco', i) for i in range(len(alin.convocados))])

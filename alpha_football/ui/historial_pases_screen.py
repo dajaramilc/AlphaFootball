@@ -165,7 +165,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                         'negrita' if h.get(col) == mi_nombre else 'texto', ancla='midleft', ancho=w)
             M.texto(screen, f"${m / 1_000_000:.1f}M" if m >= 1_000_000 else f"${m / 1000:.0f}K", (anclas[6][1], yc), 20,
                     'negrita', ancla='midright')
-        M.deslizador(screen, (R_LISTA.right - 9, FILA_Y0, 6, FILAS_VISIBLES * FILA_H), scroll, FILAS_VISIBLES, len(pases))
+        M.deslizador(screen, (R_LISTA.right - 9, FILA_Y0, 6, FILAS_VISIBLES * FILA_H), scroll, FILAS_VISIBLES, len(pases),
+                     R_LISTA, lambda n: estado.__setitem__('hist_pases_scroll', n))
         return None
     except Exception as e:
         logger.error(f"Error en historial_pases_screen: {e}", exc_info=True)
