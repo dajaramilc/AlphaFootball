@@ -227,11 +227,11 @@ def test_dibujar_horas_muestra_las_horas_corriendo_y_se_apaga():
 
 # ---------- 4. historial de pases con fecha real, 8 por página; plantilla con 8 por página ----------
 
-def _capturar_texto(modulo):
-    """Cambia modulo.draw_text por uno que anota lo dibujado. Devuelve (lista, restaurar)."""
-    dibujado, original = [], modulo.draw_text
-    modulo.draw_text = lambda scr, txt, *a, **k: (dibujado.append(str(txt)), original(scr, txt, *a, **k))[1]
-    return dibujado, lambda: setattr(modulo, 'draw_text', original)
+def _capturar_texto(modulo, funcion='draw_text'):
+    """Cambia la función de texto del módulo por una que anota lo dibujado. Devuelve (lista, restaurar)."""
+    dibujado, original = [], getattr(modulo, funcion)
+    setattr(modulo, funcion, lambda scr, txt, *a, **k: (dibujado.append(str(txt)), original(scr, txt, *a, **k))[1])
+    return dibujado, lambda: setattr(modulo, funcion, original)
 
 
 def test_registrar_pase_guarda_la_fecha_real():
@@ -278,7 +278,7 @@ def test_plantilla_muestra_8_por_pagina():
     from alpha_football.ui import plantilla_screen as PS
     e = estado_carrera(); mi = e['mi_equipo']
     assert PS.FILAS_VISIBLES == 8 and PS.FILA_Y0 + 8 * PS.FILA_H <= PS.R_LISTA.bottom
-    dibujado, restaurar = _capturar_texto(PS)
+    dibujado, restaurar = _capturar_texto(PS.M, 'texto')
     try:
         pygame.event.clear(); assert PS.render(screen, e) is None
     finally:

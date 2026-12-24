@@ -349,7 +349,7 @@ AYUDA['menu'] = _ayuda_menu
 # ---------------------------------------------------------------- hub (league_screen, por pestaña)
 _TEXTO_TARJETA = {
     'team_screen': "Elige el once, el banco, la formación, el estilo y la mentalidad.",
-    'plantilla_screen': "Lista de tus jugadores: ficha, orden por columnas, transferibles y renovaciones.",
+    'plantilla_screen': "Tus jugadores con su ficha, y las pestañas de entrenamiento, contratos y préstamos.",
     'cantera_screen': "Juveniles del club: se renuevan cada 6 meses. Súbelos al primer equipo o libéralos.",
     'calendario_screen': "Tus partidos de liga y copa con su fecha real. Van con 3 días entre sí: si chocan, uno se reprograma.",   # v0.4.11.0
     'buscador_screen': "Busca jugadores de todas las ligas por nombre, posición y rangos, y negocia su fichaje.",
@@ -370,10 +370,11 @@ _TEXTO_TARJETA = {
     'finanzas_screen': "Ingresos, gastos, masa salarial y saldo del club.",
     'patrocinios_screen': "Tus 3 patrocinadores, sus objetivos y las ofertas para firmar, negociar o rechazar.",
     'contratos': "Salarios y vencimientos de tu plantilla ordenados por contrato, para renovar.",
+    'entrenamiento': "Cuánto entrenan, en qué se enfoca cada línea y quién estudia un curso especial.",
 }
 _TEXTO_PESTANA = {
     'inicio': "Tu próximo rival, JUGAR, noticias, jornada y tu club.",
-    'direccion': "Formación, plantilla y cantera.",
+    'direccion': "Formación, plantilla, cantera, calendario y entrenamiento.",
     'negociaciones': "Fichajes, ofertas recibidas, historial de pases y ojeador.",
     'oficina': "Notificaciones, noticias, estadísticas, copa, carrera, otras ligas, objetivos y tu contrato.",
     'finanzas': "Resumen económico, contratos y patrocinios.",
@@ -686,7 +687,7 @@ AYUDA['otras_ligas_screen'] = _ayuda_otras_ligas
 
 # ---------------------------------------------------------------- plantilla
 def _ayuda_plantilla(estado: dict) -> list:
-    from alpha_football.ui import plantilla_screen as P
+    from alpha_football.ui import entrenamiento_screen as T, ficha_jugador as FJ, plantilla_screen as P
     r = P._rects()
     if estado.get('plantilla_liberar_sel') is not None:       # v0.4.27.0: la ventana de confirmar LIBERAR
         rs = P.rects_overlay_liberar()
@@ -694,30 +695,88 @@ def _ayuda_plantilla(estado: dict) -> list:
                  "Queda como agente libre y pagas esta indemnización (la mitad de los sueldos pendientes)."),
                 (rs['confirmar'], "Confirmar", "Libera al jugador y paga la indemnización (Enter)."),
                 (rs['cancelar'], "Cancelar", "Cierra la ventana sin liberar a nadie (Esc).")]
-    cab = _union(P.rect_columna(c) for c, _t, _x in P.COLUMNAS if c)
+    if estado.get('plantilla_ficha'):
+        return _ayuda_ficha_grande(FJ, 6)
+    if T.ventana_abierta(estado):
+        objetivos, rs = T.rects_objetivos(), T.rects_ventana()
+        return [(_union(T.rect_fila_curso(i) for i in range(T.FILAS_CURSO)), "1. Alumno",
+                 "Clic o ↑ ↓. Arriba, los que más pueden crecer. Los números son su media y su techo."),
+                (_union(objetivos.values()), "2. Qué aprende",
+                 "Un atributo (+3), un puesto (pasa a rendir 97 %) o un rasgo. En gris, lo que no puede aprender."),
+                (rs['confirmar'], "3. Confirmar", "Empieza el curso: dura 90 días. Si ya tenía otro, lo cambia y arranca de cero."),
+                (rs['cancelar'], "Cancelar", "Cierra sin cambiar nada (Esc).")]
+    tab = estado.get('plantilla_tab') or 'jugadores'
+    pestanas = (_union(P.rects_pestanas().values()), "Pestañas",
+                "Jugadores, entrenamiento, contratos y préstamos (Tab, o LB / RB con el control).")
+    volver = (r['volver'], "Volver", "Regresa al hub (también ESC).")
+    if tab == 'entrenamiento':
+        return [
+            pestanas,
+            (_union(T.rect_semana(i) for i in range(3)), "Semanas listas",
+             "Teclas 1, 2 y 3. Más cuadritos = más crecen, más se cansan y más se lesionan."),
+            (_union(T.rect_dia(i) for i in range(7)), "Día por día",
+             "Clic o Enter: suave, fuerte, descanso. Se repite cada semana; los días de partido no se tocan."),
+            (T.R_BALANCE, "Qué ganas y qué arriesgas",
+             "Media extra al mes, energía de la semana y riesgo de lesión de tu plantel. En rojo, sobrecarga."),
+            (T.R_ENFOQUE, "Enfoque por línea", "Cada 60 días un punto pasa a ese atributo; la media no cambia."),
+            (T.R_CURSOS, "Cursos especiales", "Hasta 3 alumnos a la vez, 90 días cada uno. QUITAR pide confirmar y pierde lo avanzado."),
+            volver]
+    if tab == 'contratos':
+        c = P._rects_contratos()
+        return [
+            pestanas,
+            (P.R_LISTA, "Contratos", "Arriba, los que antes se quedan sin contrato. En rojo, los que se van gratis en verano."),
+            (R(P.R_FICHA.x, P.R_FICHA.y, P.R_FICHA.width, c['renovar'].y - P.R_FICHA.y - 6), "Nómina y detalle",
+             "Lo que pagas al año (con préstamos) y el contrato del elegido frente a lo que vale."),
+            (c['renovar'], "Renovar contrato", "Abre la negociación para extender su contrato (tecla R)."),
+            (c['ficha'], "Ver ficha", "La ficha completa del jugador (Enter)."),
+            (c['liberar'], "Liberar jugador", "Queda libre y pagas la mitad de sus sueldos pendientes (tecla L; antes confirmas)."),
+            volver]
+    if tab == 'prestamos':
+        return [
+            pestanas,
+            (P.R_LISTA, "Préstamos", "Los que tienes a préstamo, los tuyos cedidos y los acordados que esperan el mercado."),
+            (_union(b for _f, b in P.rects_prestamos(P.FILAS_PR)), "Concluir / cancelar",
+             "CONCLUIR devuelve al jugador a su club (ya, o al abrir el mercado). CANCELAR anula un acuerdo pendiente."),
+            (R(P.R_FICHA.x, P.R_FICHA.y, P.R_FICHA.width, P.rect_ceder().y - P.R_FICHA.y - 6), "En la vitrina",
+             "Los tuyos en la lista de préstamo: los clubes te mandan ofertas de cesión."),
+            (P.rect_ceder(), "Elegir a otro", "Va a Jugadores para poner a alguien en la lista (tecla P)."),
+            volver]
+    ficha = R(P.R_FICHA.x, P.R_FICHA.y, P.R_FICHA.width, r['ficha'].y - P.R_FICHA.y - 6)
+    cab = _union(P.rect_columna(c) for c, _t, _x in P.COLUMNAS)
     return [
-        (r['orden'], "Orden rápido", "Cicla el orden: posición, media, edad, valor y contrato (tecla S)."),
+        pestanas,
+        (_union(P.rects_filtros().values()), "Filtro por línea", "Todos, porteros, defensas, medios o delanteros (tecla F)."),
+        (r['orden'], "Orden rápido", "Cicla el orden: puesto, media, edad, valor y contrato (tecla S)."),
         (cab, "Encabezados", "Clic en una columna para ordenar por ella; otro clic invierte (flecha ▲ ▼)."),
-        (R(P.R_LISTA.x + 8, P.FILA_Y0, P.R_LISTA.width - 16, P.FILAS_VISIBLES * P.FILA_H), "Jugadores",
-         "Clic o ↑ ↓ para ver su ficha. Negrita = titular; T transferible; LES lesionado; SAN sancionado."),
-        (R(P.R_FICHA.x, P.R_FICHA.y, P.R_FICHA.width, r['renovar'].y - P.R_FICHA.y - 6), "Ficha",
-         "Estado, media, potencial, valor, contrato, atributos y estadísticas del jugador elegido."),
-        (R(P.R_FICHA.x, P.R_FICHA.y, P.R_FICHA.width, r['renovar'].y - P.R_FICHA.y - 6), "Forma",
-         "De PÉSIMA a IMPARABLE (últimas 5 notas); multiplica de ×0.5 a ×2 lo que suben media y potencial."),
+        (R(P.R_LISTA.x + 3, P.FILA_Y0, P.R_LISTA.width - 6, P.FILAS_VISIBLES * P.FILA_H), "Jugadores",
+         "Clic o ↑ ↓ para elegir; Enter abre su ficha. En negrita, tu once. Debajo: lesión, sanción, venta, curso..."),
+        (ficha, "Ficha", "Estado, media, potencial, valor, contrato, atributos y temporada del jugador elegido."),
+        (ficha, "Forma", "De PÉSIMA a IMPARABLE (últimas 5 notas); multiplica de ×0.5 a ×2 lo que suben media y potencial."),
         # v0.4.26.0: forma, energía y moral (misma ficha)
-        (R(P.R_FICHA.x, P.R_FICHA.y, P.R_FICHA.width, r['renovar'].y - P.R_FICHA.y - 6), "Forma imparable",
+        (ficha, "Forma imparable",
          "3 notas seguidas de 7.7+; dura 5 partidos (progresa ×2) y baja a buena. Moral 85+: +25 % (tope ×3)."),
-        (R(P.R_FICHA.x, P.R_FICHA.y, P.R_FICHA.width, r['renovar'].y - P.R_FICHA.y - 6), "Energía",
-         "Recupera ≈ 30-35 por semana (según resistencia); un partido gasta ~29. Cada 3-4 días, rota."),
-        (R(P.R_FICHA.x, P.R_FICHA.y, P.R_FICHA.width, r['renovar'].y - P.R_FICHA.y - 6), "Moral",
-         "Ganar tras 3 sin ganar sube +10 a toda la plantilla; un título, +25; pasar de fase en copa, +8."),
+        (ficha, "Energía", "Recupera ≈ 30-35 por semana (según resistencia); un partido gasta ~29. Cada 3-4 días, rota."),
+        (ficha, "Moral", "Ganar tras 3 sin ganar sube +10 a toda la plantilla; un título, +25; pasar de fase en copa, +8."),
+        (r['ficha'], "Ver ficha", "La ficha grande: dónde rinde, atributos, contrato y todas sus acciones (Enter o V)."),
+        (r['curso'], "Curso especial", "Lo manda a aprender un atributo, un puesto o un rasgo (tecla C)."),
         (r['renovar'], "Renovar contrato", "Abre la negociación para extender su contrato (tecla R)."),
         (r['transferible'], "Transferible", "Lo pone en venta o lo quita (tecla T). Ponerlo baja su moral."),
         (r['lista_prestamo'], "Préstamo", "Pone al jugador en la lista de préstamo: los clubes te mandan ofertas de cesión (tecla P)."),
         (r['liberar'], "Liberar jugador", "Queda libre y pagas la mitad de sus sueldos pendientes (tecla L; antes ves el monto y confirmas)."),
-        (r['prestamos'], "Préstamos", "Tus jugadores a préstamo y los cedidos, con CONCLUIR PRÉSTAMO."),
-        (r['volver'], "Volver", "Regresa al hub (también ESC)."),
+        volver,
     ]
+
+
+def _ayuda_ficha_grande(FJ, n: int) -> list:
+    """La ficha grande abierta encima de una pantalla, con `n` botones al pie."""
+    g, pie = FJ.R_GRANDE, FJ.rects_acciones(n)
+    alto = pie[0].y - g.y - 64
+    return [(R(g.x + 14, g.y + 58, 300, alto), "Quién es", "Su dibujo con el dorsal, media, potencial, forma y valor."),
+            (R(g.x + 326, g.y + 58, 452, alto), "Qué sabe hacer", "Atributos, energía, moral, su temporada, rasgo y carácter."),
+            (R(g.x + 792, g.y + 58, 414, alto), "Dónde rinde",
+             "Negro: su puesto. Blanco: también lo juega. Amarillo cumple, naranja sufre, rojo ni lo intentes."),
+            (_union(pie), "Acciones", "Lo que puedes hacer con él. Esc o un clic fuera cierra la ficha.")]
 
 
 AYUDA['plantilla_screen'] = _ayuda_plantilla
@@ -735,6 +794,9 @@ def _ayuda_buscador(estado: dict) -> list:
             (B.R_LIMPIAR, "Limpiar", "Vuelve todos los rangos a sus valores por defecto."),
             (B.R_APLICAR, "Aplicar", "Aplica los filtros y busca (Enter). ESC o clic fuera cierra sin aplicar."),
         ]
+    if estado.get('ficha_mercado'):
+        from alpha_football.ui import ficha_jugador as FJ
+        return _ayuda_ficha_grande(FJ, 4)
     r = B._rects()
     return [
         (r['nombre'], "Nombre", "Clic y escribe parte del nombre; Enter busca. Mientras escribes, H es una letra."),
@@ -746,7 +808,7 @@ def _ayuda_buscador(estado: dict) -> list:
          else R(16, 150, 800, 34), "Ordenar",
          "Tras BUSCAR aparecen los botones para ordenar; otro clic invierte el sentido."),
         (B.R_LISTA, "Resultados", "Jugadores que cumplen los filtros. Clic o ↑ ↓ para ver su ficha."),
-        (R(B.R_FICHA.x, B.R_FICHA.y, B.R_FICHA.width, r['favorito'].y - B.R_FICHA.y - 6), "Ficha", "Datos, club y precio del jugador elegido."),
+        (R(B.R_FICHA.x, B.R_FICHA.y, B.R_FICHA.width, r['favorito'].y - B.R_FICHA.y - 6), "Ficha", "Datos, club y precio del jugador elegido. Clic (o tecla V): la ficha completa."),
         (r['favorito'], "Favorito", "Agrega o quita al jugador de tu lista de FAVORITOS (en NEGOCIACIONES)."),
         (r['fichar'], "Negociar fichaje", "Abre la negociación con su club y luego con el jugador."),
         (r['prestamo'], "Préstamo", "Pide al jugador a préstamo por 6 meses o 1 año pagando un % del sueldo."),
@@ -761,6 +823,9 @@ AYUDA['buscador_screen'] = _ayuda_buscador
 def _ayuda_favoritos(estado: dict) -> list:
     from alpha_football.ui import favoritos_screen as FV
     from alpha_football.ui import buscador_screen as B
+    if estado.get('ficha_mercado'):
+        from alpha_football.ui import ficha_jugador as FJ
+        return _ayuda_ficha_grande(FJ, 4)
     r = B._rects()
     return [
         (FV.R_NOMBRE, "Buscar", "Clic y escribe parte del nombre para filtrar tus favoritos."),

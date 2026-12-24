@@ -42,7 +42,7 @@ R_TEXTO = pygame.Rect(42, 64 + ALTO_FOTO[0] + 12, 570, 626 - ALTO_FOTO[0] - 24) 
 ALTO_FECHA = 28
 RENGLONES_PROSA = 2                 # hasta aquí el cuerpo es prosa, no una tabla
 R_ACCION = pygame.Rect(636, 634, 184, 42)
-R_OVERLAY_FICHA = pygame.Rect(380, 20, 520, 680)       # v0.4.27.0: la ficha de un jugador de la noticia
+R_OVERLAY_FICHA = pygame.Rect(30, 24, 1220, 664)       # la ficha grande de un jugador de la noticia
 ALTO_CABECERA = 42
 ALTO_FILA = 89
 FILAS_VISIBLES = 6
@@ -69,10 +69,9 @@ def rect_ver_ficha(n: Optional[dict] = None) -> pygame.Rect:
 def rects_overlay_ficha() -> dict:
     """v0.4.27.0: botones del overlay de la ficha: favoritos, jugador anterior / siguiente y cerrar."""
     r = R_OVERLAY_FICHA
-    return {'favorito': pygame.Rect(r.x + 20, r.bottom - 170, r.width - 40, 44),
-            'anterior': pygame.Rect(r.x + 20, r.bottom - 58, 70, 44),
-            'cerrar': pygame.Rect(r.centerx - 90, r.bottom - 58, 180, 44),
-            'siguiente': pygame.Rect(r.right - 90, r.bottom - 58, 70, 44)}
+    y = r.bottom - 58
+    return {'favorito': pygame.Rect(r.x + 18, y, 300, 44), 'anterior': pygame.Rect(r.right - 368, y, 70, 44),
+            'cerrar': pygame.Rect(r.right - 288, y, 190, 44), 'siguiente': pygame.Rect(r.right - 88, y, 70, 44)}
 
 
 def abrir_ficha(estado: dict, noticia: Optional[dict]) -> bool:
@@ -103,7 +102,7 @@ def _dibujar_overlay_ficha(screen, estado: dict, mouse_pos) -> None:
     M.velo(screen)
     try:
         from alpha_football.ui.ficha_jugador import dibujar_ficha
-        dibujar_ficha(screen, R_OVERLAY_FICHA, jugador, club)
+        dibujar_ficha(screen, R_OVERLAY_FICHA, jugador, club=club, libre=56)
     except Exception as e:
         logger.error(f"noticias_screen: no se pudo dibujar la ficha: {e}", exc_info=True)
     rs = rects_overlay_ficha()
@@ -113,11 +112,10 @@ def _dibujar_overlay_ficha(screen, estado: dict, mouse_pos) -> None:
     pistas = ([f"Jugador {idx + 1} de {len(refs)}", "← → cambiar"] if len(refs) > 1 else []) \
         + (["F favorito"] if FJ.puede_ser_favorito(estado, jugador) else [])
     if aviso and pygame.time.get_ticks() < aviso[1]:
-        draw_text(screen, str(aviso[0]), (R_OVERLAY_FICHA.x + 20, rs['cerrar'].y - 30), size='sm', color='verde',
-                  shadow=False)
+        M.texto(screen, aviso[0], (rs['favorito'].right + 20, rs['cerrar'].centery), 18, 'negrita', ancla='midleft', ancho=500)
     elif pistas:
-        draw_text(screen, "  ·  ".join(pistas), (R_OVERLAY_FICHA.x + 20, rs['cerrar'].y - 30), size='sm',
-                  color='azul', shadow=False)
+        M.texto(screen, "  ·  ".join(pistas), (rs['favorito'].right + 20, rs['cerrar'].centery), 17, color=M.GRIS, ancla='midleft',
+                ancho=500)
     if len(refs) > 1:
         draw_button(screen, rs['anterior'], "←", rs['anterior'].collidepoint(mouse_pos))
         draw_button(screen, rs['siguiente'], "→", rs['siguiente'].collidepoint(mouse_pos))

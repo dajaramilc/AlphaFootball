@@ -105,13 +105,13 @@ def test_panel_prestamos_scroll_y_pendientes():
     P.iniciar(e, llega, club, mi, 6, 50)                         # cerrado: queda acordado
     filas = PS._filas_prestamos(e)
     assert len(filas) == 13 and 'ACORDADO' in filas[-1][1], [f[1] for f in filas]
-    e['prestamos_abierto'] = True
+    e['plantilla_tab'] = 'prestamos'
     pygame.event.clear(); PS.render(screen, e)
     for _ in range(3):
-        pygame.event.post(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=5, pos=PS.R_OVERLAY_PR.center))
+        pygame.event.post(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=5, pos=PS.R_LISTA.center))
     PS.render(screen, e)
     assert e.get('prestamos_scroll') == 3
-    pygame.event.post(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=PS.rects_overlay_prestamos(10)[9][1].center))
+    pygame.event.post(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=PS.rects_prestamos(10)[9][1].center))
     PS.render(screen, e)
     assert P.pendiente_de(e, llega) is None and llega in club.jugadores
     print("  test_panel_prestamos_scroll_y_pendientes: OK")

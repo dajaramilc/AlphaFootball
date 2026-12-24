@@ -82,10 +82,17 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         rects = B._rects()
         mouse_pos = pygame.mouse.get_pos()
         click_pos = None
+        ficha_grande, teclas_ficha = bool(estado.get('ficha_mercado')), []
 
         for ev in pygame.event.get():
             if ev.type == pygame.QUIT:
                 return 'menu'
+            if ficha_grande:                             # la ficha grande lo consume todo
+                if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
+                    click_pos = ev.pos
+                elif ev.type == pygame.KEYDOWN:
+                    teclas_ficha.append(ev.key)
+                continue
             if ev.type == pygame.MOUSEBUTTONDOWN:
                 if ev.button == 1:
                     click_pos = ev.pos
@@ -107,7 +114,9 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 if ev.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE):
                     estado['texto_activo'] = False
                     return 'league_screen'
-                if ev.key == pygame.K_UP:
+                if ev.key == pygame.K_v and res:
+                    estado['ficha_mercado'] = True
+                elif ev.key == pygame.K_UP:
                     f['sel'] = max(0, f['sel'] - 1)
                 elif ev.key == pygame.K_DOWN:
                     f['sel'] = min(max(0, len(res) - 1), f['sel'] + 1)
@@ -119,6 +128,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                     _quitar(estado, res[min(f['sel'], len(res) - 1)])
                     res = lista(estado)
 
+        if ficha_grande:
+            click_pos = B.atender_ficha(estado, res[min(f['sel'], len(res) - 1)] if res else None, teclas_ficha, click_pos)
         if click_pos:
             f['texto_activo'] = R_NOMBRE.collidepoint(click_pos)
             if R_VOLVER.collidepoint(click_pos):
@@ -136,7 +147,10 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 else:
                     estado['texto_activo'] = False
                     return N.iniciar_negociacion(estado, j, club, 'prestamo', 'favoritos_screen')
+            elif res and B.rect_ver_ficha().collidepoint(click_pos):
+                estado['ficha_mercado'] = True
             elif res and rects['favorito'].collidepoint(click_pos):
+                estado.pop('ficha_mercado', None)        # el que se veía ya no está en la lista
                 _quitar(estado, res[min(f['sel'], len(res) - 1)])
                 res = lista(estado)
             else:
@@ -197,6 +211,9 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             r = rects['fichar']
             draw_button(screen, r, "FICHAR", r.collidepoint(mouse_pos))   # PRÉSTAMO lo dibuja B._dibujar_ficha
             dibujar_boton_favorito(screen, rects['favorito'], True, mouse_pos)
+
+        if estado.get('ficha_mercado'):
+            B.dibujar_ficha_grande(screen, estado, item, mouse_pos)
 
         msg = estado.get('fav_msg')
         if msg and pygame.time.get_ticks() < msg[1]:
