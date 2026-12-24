@@ -67,7 +67,30 @@ def rects_nacionalidades(n: int = 10) -> list:
 
 def rects_slots_carga() -> list:
     """(slot, botón BORRAR) de los 5 slots."""
-    return [(pygame.Rect(20, 92 + i * 110, 1108, 102), pygame.Rect(1140, 120 + i * 110, 120, 46)) for i in range(5)]
+    return [(pygame.Rect(20, 92 + i * 110, 1108, 102), pygame.Rect(1140, 146 + i * 110, 120, 44)) for i in range(5)]
+
+
+def rects_copias() -> list:
+    """El botón COPIAS de cada casilla, encima de BORRAR."""
+    return [pygame.Rect(1140, 96 + i * 110, 120, 44) for i in range(5)]
+
+
+R_COPIAS_VENTANA = pygame.Rect(280, 160, 720, 400)
+R_COPIAS_CERRAR = pygame.Rect(520, 490, 240, 48)
+R_COPIA_SI = pygame.Rect(380, 490, 240, 48)
+R_COPIA_NO = pygame.Rect(660, 490, 240, 48)
+
+
+def rect_copia(i: int) -> pygame.Rect:
+    return pygame.Rect(300, 260 + i * 70, 680, 60)
+
+
+def texto_fecha_copia(copia: dict) -> str:
+    """'24/12/2026 18:05' de cuando se guardó la copia."""
+    try:
+        return datetime.fromisoformat(copia['fecha_guardado']).strftime('%d/%m/%Y %H:%M')
+    except (KeyError, TypeError, ValueError):
+        return "fecha desconocida"
 
 
 def rects_migas(n: int) -> list:

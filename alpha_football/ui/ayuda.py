@@ -15,6 +15,8 @@ import pygame
 
 from alpha_football.ui import manga
 
+from alpha_football.paises import COPAS_DEFECTO, nombre_copa
+
 logger = logging.getLogger(__name__)
 
 Item = tuple  # (pygame.Rect, titulo: str, texto: str)
@@ -328,6 +330,7 @@ def _ayuda_menu(estado: dict) -> list:
         slots = M.rects_slots_carga()
         return [
             (_union(r for r, _d in slots), "Slots", "Clic en un slot ocupado para cargar esa partida."),
+            (_union(M.menu_pasos.rects_copias()), "Copias", "Las copias anteriores de cada slot, con fecha (tecla C)."),
             (_union(d for _r, d in slots), "Borrar", "Borra la partida del slot (pide confirmación). Tecla Supr."),
             (M.R_ACCION, "Cargar partida", "Carga el slot señalado (Enter)."),
             (M.R_CARGA_VOLVER, "Volver", "Regresa al menú principal."),
@@ -478,7 +481,10 @@ def _ayuda_opciones(estado: dict) -> list:
         (r['volumen'], "Volumen", "Nivel de la música. ← → lo ajustan; también - y + en cualquier pantalla."),
         (_union([r['menos'], r['mute'], r['mas']]), "Botones de volumen", "Baja, silencia / restaura o sube el volumen 10%."),
         (r['pantalla'], "Pantalla completa", "Alterna entre ventana y pantalla completa."),
-        (r['animaciones'], "Animaciones", "Enciende o apaga el corte de tinta entre pantallas."),
+        (r['texto_grande'], "Texto grande", "Agranda la letra chica en todo el juego."),
+        (r['daltonicos'], "Daltónicos", "Lo que va mal o el puesto ajeno llevan trama, puntos o letra además del color."),
+        (r['animaciones'], "Menos movimiento", "Sin transiciones, temblores ni parpadeos."),
+        (r['explicaciones'], "Explicaciones", "El cartel que explica un dato al quedarte quieto encima."),
         (r['input'], "Importar canción", "Pega (Ctrl+V) un enlace o escribe un nombre para buscar y descargar."),
         (r['descargar'], "Descargar", "Descarga el enlace o busca por nombre (también Enter en el campo)."),
         (r['resultados'], "Resultados", "Si buscaste por nombre, clic en un resultado para descargarlo."),
@@ -658,20 +664,27 @@ def _ayuda_promo(estado: dict) -> list:
 AYUDA['promo_releg_screen'] = _ayuda_promo
 
 
+def _copas(union: str) -> str:
+    """"Champions, Libertadores o Intercontinental", con los nombres del editor."""
+    ultima = nombre_copa('intercontinental')
+    ultima = "Intercontinental" if ultima == COPAS_DEFECTO['intercontinental'] else ultima
+    return f"{nombre_copa('champions')}, {nombre_copa('libertadores')} {union} {ultima}"
+
+
 # ---------------------------------------------------------------- otras ligas (ligas / copas)
 def _ayuda_otras_ligas(estado: dict) -> list:
     from alpha_football.ui import otras_ligas_screen as O
     if estado.get('otras_ligas_copas'):
         return [
             (O.rect_tab_copas(), "Ver ligas", "Vuelve a las tablas de las ligas (tecla C)."),
-            (_union([O.rect_pais(0), O.rect_pais(1), O.rect_pais(2)]), "Copas", "Champions, Libertadores o Intercontinental; ↑ ↓ cambian. Debajo, cómo va cada una."),
-            (O.R_PANEL, "Copa elegida", "Fase de liga, grupos o llaves (global y penales). Intercontinental: su final y campeones."),
+            (_union([O.rect_pais(0), O.rect_pais(1), O.rect_pais(2)]), "Copas", f"{_copas('o')}; ↑ ↓ cambian. Debajo, cómo va cada una."),
+            (O.R_PANEL, "Copa elegida", f"Fase de liga, grupos o llaves (global y penales). {nombre_copa('intercontinental')}: su final y campeones."),
             (O.R_VOLVER, "Volver", "Regresa al hub (también ESC)."),
         ]
     from alpha_football.paises import TIPOS_LIGA
     n = len(TIPOS_LIGA)
     return [
-        (O.rect_tab_copas(), "Copas", "Muestra cómo van Champions, Libertadores e Intercontinental (tecla C)."),
+        (O.rect_tab_copas(), "Copas", f"Muestra cómo van {_copas('e')} (tecla C)."),
         (_union([O.rect_division(0), O.rect_division(1)]), "División", "1ª o 2ª división del país elegido (← →)."),
         (_union(O.rect_pais(i) for i in range(n)), "Países", "Clic o ↑ ↓ para ver la liga de otro país."),
         (O.R_PANEL, "Tabla y resultados", "Posiciones con cupos de copa y descenso, DT de cada club y últimos resultados."),
@@ -1272,12 +1285,12 @@ def _ayuda_copa(estado: dict) -> list:
     pestana = estado.get('copa_pestana') if estado.get('copa_pestana') in S.PESTANAS else 'liga_grupos'
     its = [
         (R(24, 10, 740, 82), "Estado de la copa", "Fase en juego o campeón, y cómo va tu club."),
-        (R(24, 10, 740, 82), "Copa Intercontinental",     # v0.4.26.0
-         "Diciembre, una semana tras la final de Libertadores: su campeón contra el de Europa."),
+        (R(24, 10, 740, 82), nombre_copa('intercontinental'),     # v0.4.26.0
+         f"Diciembre, una semana tras la final de {nombre_copa('libertadores')}: su campeón contra el de Europa."),
         (R(24, 10, 740, 82), "Final y premios",
          "Partido único (empate = penales). El campeón cobra $20M y el finalista $6M."),
         (R(24, 10, 740, 82), "Si la juegas", "Aparece en tu calendario y se juega desde JUGAR."),
-        (S.R_SELECTOR_COPA, "Champions / Libertadores", "Alterna la copa que ves (tecla C)."),
+        (S.R_SELECTOR_COPA, f"{nombre_copa('champions')} / {nombre_copa('libertadores')}", "Alterna la copa que ves (tecla C)."),
         (_union(S.rect_pestana(p) for p in S.PESTANAS), "Pestañas", "Fase de liga o grupos, llaves, partidos y estadísticas (1-4 o ← →)."),
     ]
     if pestana == 'partidos':

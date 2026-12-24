@@ -70,6 +70,14 @@ _CAJA_MILLONARIO = 550_000_000          # v0.4.27.0: antes 1.000 M
 _ACCION = {'pantalla': 'career_screen', 'texto': "VER LOGROS"}
 
 
+def _con_copas(texto: str) -> str:
+    """La descripción con los nombres de copa que puso el editor."""
+    from alpha_football.paises import COPAS_DEFECTO, nombre_copa
+    for tipo, fijo in COPAS_DEFECTO.items():
+        texto = texto.replace(fijo, nombre_copa(tipo))
+    return texto
+
+
 def logros(estado: dict) -> dict:
     """datos_carrera['logros'], creado y completado si falta (guardados viejos)."""
     dc = estado.get('datos_carrera')
@@ -278,7 +286,7 @@ def para_overlay(estado: dict) -> list:
     filas = []
     for logro_id, titulo, descripcion in LOGROS:
         ob = obtenidos.get(logro_id) if isinstance(obtenidos.get(logro_id), dict) else None
-        filas.append({'id': logro_id, 'titulo': titulo, 'descripcion': descripcion, 'obtenido': ob is not None,
+        filas.append({'id': logro_id, 'titulo': titulo, 'descripcion': _con_copas(descripcion), 'obtenido': ob is not None,
                       'temporada': int((ob or {}).get('temporada', 0) or 0),
                       'jornada': int((ob or {}).get('jornada', 0) or 0)})
     hechos = sorted((f for f in filas if f['obtenido']),

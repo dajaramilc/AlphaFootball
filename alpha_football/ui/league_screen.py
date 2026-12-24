@@ -488,7 +488,7 @@ def _abrir(estado, destino: str) -> str:
         estado.pop('contrato_modo', None)
     elif destino in ('plantilla_screen', 'contratos', 'entrenamiento'):      # pestañas de la plantilla
         estado['plantilla_tab'] = 'jugadores' if destino == 'plantilla_screen' else destino
-        if destino == 'contratos':
+        if destino == 'contratos' and 'contratos_scroll' not in estado:     # la primera vez
             estado['plantilla_sel'] = None                  # arranca en el que antes se queda sin contrato
         return 'plantilla_screen'
     elif destino in ('negociaciones', 'market_screen'):
@@ -1009,7 +1009,8 @@ def _proximo_rival(estado, liga, mi_equipo, info) -> Optional[dict]:
         d = {'nombre': rival_copa, 'local': local, 'que': fase_copa, 'cuando': CAL.texto_fecha(ev['fecha'], False) if ev else ''}
     elif ev is not None:
         que = (f"Jornada {ev['num']} de {getattr(liga, 'num_jornadas', '?')}" if ev['tipo'] == 'liga'
-               else {'UCL': "Champions", 'LIB': "Libertadores"}.get(ev['etiqueta'], str(ev['etiqueta'])))
+               else {'UCL': CP.NOMBRE_COPA['champions'], 'LIB': CP.NOMBRE_COPA['libertadores']}.get(
+                   ev['etiqueta'], str(ev['etiqueta'])))
         d = {'nombre': ev['rival'], 'local': ev['local'], 'que': que, 'cuando': CAL.texto_fecha(ev['fecha'], False)}
     else:
         return None

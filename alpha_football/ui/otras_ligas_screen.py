@@ -88,34 +88,35 @@ def _render_intercontinental(screen, estado: dict, panel: pygame.Rect) -> None:
     from alpha_football.ui import copa_screen as S
     reg = (estado.get('datos_carrera') or {}).get('intercontinental') or {}
     x, ancho = panel.x + 16, panel.width - 32
-    M.titulo_bloque(screen, panel, "Copa Intercontinental", "", 38)
-    S._txt(screen, f"Campeón de la Libertadores vs campeón de Europa · partido único en diciembre · "
+    M.titulo_bloque(screen, panel, nombre_copa('intercontinental'), "", 38)
+    lib = nombre_copa('libertadores')
+    S._txt(screen, f"Campeón de la {lib} vs campeón de Europa · partido único en diciembre · "
                    f"{INT._mm(INT.PREMIO_CAMPEON)} al campeón y {INT._mm(INT.PREMIO_FINALISTA)} al finalista",
-           (x, panel.y + 46), 16, 'azul', ancho)
-    y = panel.y + 90
+           (x, panel.y + 50), 18, 'azul', ancho)
+    y = panel.y + 100
     if reg.get('anio'):
         draw_text(screen, f"EDICIÓN {reg['anio']}", (x, y), size='sm', color='dorado')
-        S._txt(screen, f"{reg['local']}  ·  campeón de la Libertadores", (x, y + 32), 18, 'blanco', ancho)
-        S._txt(screen, f"{reg['visitante']}  ·  campeón de Europa", (x, y + 60), 18, 'blanco', ancho)
+        S._txt(screen, f"{reg['local']}  ·  campeón de la {lib}", (x, y + 36), 26, 'blanco', ancho)
+        S._txt(screen, f"{reg['visitante']}  ·  campeón de Europa", (x, y + 74), 26, 'blanco', ancho)
         if reg.get('jugado'):
-            S._txt(screen, f"Resultado: {INT.marcador(reg)}", (x, y + 98), 17, 'azul', ancho)
-            S._txt(screen, f"CAMPEÓN: {reg.get('campeon')}", (x, y + 126), 20, 'verde', ancho)
+            S._txt(screen, f"Resultado: {INT.marcador(reg)}", (x, y + 116), 22, 'azul', ancho)
+            S._txt(screen, f"CAMPEÓN: {reg.get('campeon')}", (x, y + 150), 30, 'verde', ancho)
         else:
             f = INT.fecha(estado)
-            S._txt(screen, f"Final: {CAL.texto_fecha(f) if f else 'por definir'}", (x, y + 98), 17, 'azul', ancho)
+            S._txt(screen, f"Final: {CAL.texto_fecha(f) if f else 'por definir'}", (x, y + 116), 22, 'azul', ancho)
     else:
-        S._txt(screen, "Todavía no se conocen los finalistas: la Libertadores define al primero.", (x, y), 17,
+        S._txt(screen, f"Todavía no se conocen los finalistas: la {lib} define al primero.", (x, y), 24,
                'blanco', ancho)
         europa = INT._campeon_champions(estado)
         if europa:
-            S._txt(screen, f"Campeón de Europa vigente: {europa}", (x, y + 30), 17, 'azul', ancho)
+            S._txt(screen, f"Campeón de Europa vigente: {europa}", (x, y + 40), 22, 'azul', ancho)
     historial = [h for h in reg.get('historial') or [] if isinstance(h, dict)]
-    y = panel.y + 290
+    y = panel.y + 320
     draw_text(screen, "HISTORIAL", (x, y), size='sm', color='dorado')
     if not historial:
-        S._txt(screen, "Todavía no se jugó ninguna edición.", (x, y + 30), 16, 'blanco', ancho)
-    for k, h in enumerate(reversed(historial[-7:])):
-        S._txt(screen, f"{h.get('anio')}  ·  {h.get('campeon')}  ·  {h.get('marcador', '')}", (x, y + 30 + k * 26), 16,
+        S._txt(screen, "Todavía no se jugó ninguna edición.", (x, y + 34), 20, 'blanco', ancho)
+    for k, h in enumerate(reversed(historial[-8:])):
+        S._txt(screen, f"{h.get('anio')}  ·  {h.get('campeon')}  ·  {h.get('marcador', '')}", (x, y + 34 + k * 32), 20,
                'blanco', ancho)
 
 

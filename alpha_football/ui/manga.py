@@ -37,6 +37,27 @@ MARGEN = 20
 BORDE = 3                     # borde de una viñeta
 BORDE_FINO = 2                # borde de botones, celdas y campos
 
+# ════════════════════════════════════════════════════════════ lectura fácil (Opciones)
+LECTURA = {'texto_grande': False, 'daltonicos': False, 'quieto': False}
+
+
+def fijar_lectura(**cambios) -> None:
+    """Cambia los ajustes de lectura y olvida lo ya dibujado."""
+    antes = dict(LECTURA)
+    LECTURA.update({k: bool(v) for k, v in cambios.items() if k in LECTURA})
+    if LECTURA != antes:
+        olvidar_fuentes()
+        for cache in (_CABE, _PARRAFOS, _CAPAS):
+            cache.clear()
+
+
+def _crece(px: int) -> int:
+    """Cuánto sube una letra chica con «texto grande»; el alto de línea no cambia, así las cajas no se mueven."""
+    if not LECTURA['texto_grande']:
+        return 0
+    return 2 if px <= 18 else 1 if px <= 20 else 0
+
+
 # ════════════════════════════════════════════════════════════ fuentes
 CARPETA_FUENTES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'assets', 'fuentes')
 ARCHIVOS = {'texto': 'ArchivoNarrow-Medium.ttf', 'negrita': 'ArchivoNarrow-Bold.ttf', 'titulo': 'Teko-Bold.ttf'}
@@ -44,7 +65,7 @@ ARCHIVOS = {'texto': 'ArchivoNarrow-Medium.ttf', 'negrita': 'ArchivoNarrow-Bold.
 ESCALA = {'texto': (1.04, 0.94), 'negrita': (1.04, 0.94), 'titulo': (1.12, 0.93)}
 ALTO_LINEA = 1.18
 _MAX_TEXTOS = 3000            # textos dibujados y medidas que se guardan
-SIGNOS = set('▲▼◀▶◂▸←→↑↓⇄✓★☆')     # los dibuja la tinta: no todas las fuentes los traen
+SIGNOS = set('▲▼◀▶◂▸←→↑↓⇄✓✗★☆')     # los dibuja la tinta: no todas las fuentes los traen
 
 
 class Fuente(pygame.font.Font):
@@ -53,9 +74,10 @@ class Fuente(pygame.font.Font):
 
     def __init__(self, ruta, px: int, estilo: str):
         escala, base = ESCALA[estilo]
-        super().__init__(ruta, max(6, round(px * escala)))
-        self.px, self.alto = px, round(px * ALTO_LINEA)
-        self._base = round(px * base)
+        mas = _crece(px)
+        super().__init__(ruta, max(6, round((px + mas) * escala)))
+        self.px, self.alto = px + mas, round(px * ALTO_LINEA)
+        self._base = round(px * base) + (1 if mas else 0)
         self._anchos: dict = {}
 
     def get_height(self):
@@ -173,6 +195,9 @@ def signo(s, cual: str, r: pygame.Rect, color) -> None:
         poligono(s, [(cx - w * .36, punta - d * h * .46), (cx + w * .36, punta - d * h * .46), (cx, punta)], color)
     elif cual == '✓':
         pygame.draw.lines(s, color, False, [(x, cy + h * .05), (x + w * .38, y + h * .85), (x + w, y + h * .12)], g)
+    elif cual == '✗':
+        pygame.draw.line(s, color, (x, y), (x + w, y + h), g)
+        pygame.draw.line(s, color, (x + w, y), (x, y + h), g)
     elif cual in '★☆':
         import math
         pts = [(cx + math.sin(i * math.pi / 5) * w * (.56 if i % 2 == 0 else .24),
@@ -472,7 +497,21 @@ def barra(screen, rect, valor: float, maximo: float = 100, color=None, fondo=PIS
     r = pygame.Rect(rect)
     k = max(0.0, min(1.0, float(valor or 0) / (maximo or 1)))
     pygame.draw.rect(screen, fondo, r)
-    pygame.draw.rect(screen, color or (ROJO if k < .34 else TINTA), (r.x, r.y, round(r.width * k), r.height))
+    color = color or (ROJO if k < .34 else TINTA)
+    lleno = pygame.Rect(r.x, r.y, round(r.width * k), r.height)
+    pygame.draw.rect(screen, color, lleno)
+    if LECTURA['daltonicos'] and tuple(color[:3]) in (ROJO, ROJO_CLARO):
+        rayas(screen, lleno)
+
+
+def rayas(screen, rect, color=PAPEL) -> None:
+    """Trama diagonal: marca «va mal» sin depender del rojo."""
+    r = pygame.Rect(rect)
+    antes = screen.get_clip()
+    screen.set_clip(r.clip(antes))
+    for x in range(r.x - r.height, r.right, 7):
+        pygame.draw.line(screen, color, (x, r.bottom), (x + r.height, r.y), 2)
+    screen.set_clip(antes)
 
 
 def deslizador(screen, rect, desde: int, visibles: int, total: int) -> None:
@@ -571,6 +610,8 @@ def ventana(screen, rect, titulo: str) -> pygame.Rect:
 
 def aviso(screen, t: str, centro: tuple, malo: bool = False, px: int = 20) -> pygame.Rect:
     """Aviso breve: tira de tinta (roja si es malo) con el texto en papel."""
+    if malo and LECTURA['daltonicos']:
+        t = f"✗ {t}"
     ancho = min(ANCHO - 80, fuente(px, 'negrita').size(str(t))[0] + 64)
     r = pygame.Rect(0, 0, ancho, px + 22)
     r.center = centro
