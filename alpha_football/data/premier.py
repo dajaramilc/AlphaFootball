@@ -167,7 +167,7 @@ DATOS_PREMIER = {
             ("Manuel", "Alkansio", "DEF", 90, None, 28),
             ("Nathan", "Akejado", "DEF", 86, "rustico", 29),
             ("Rico", "Bravito", "DEF", 80, "pulmon_de_hierro", 19),
-            ("Rodriguez", "5 Estrellas", "MED", 93, "lider", 27),
+            ("Nico", "O'Reloj", "MED", 83, None, 21),
             ("Kevin", "De Bronca", "MED", 93, "lider", 32),
             ("Mateo", "Pasecito", "MED", 88, None, 30),
             ("Bernardo", "Bosquecito", "MED", 91, "regateador", 29),
@@ -225,11 +225,11 @@ DATOS_PREMIER = {
             ("Wataru", "Endo-viejo", "MED", 80, "rustico", 31),
             ("Curtis", "Jonesito", "MED", 82, None, 23),
             ("Harvey", "Elliotito", "MED", 82, "regateador", 21),
-            ("Mo", "Ensalada", "DEL", 93, "regateador", 32),
+            ("Mo", "Ensalada", "DEL", 87, "regateador", 32),
             ("Darwin", "Caos", "DEL", 88, "rustico", 24),
             ("Lucho", "Guajiro", "DEL", 90, "regateador", 27),
             ("Cody", "Gakpazo", "DEL", 86, "regateador", 25),
-            ("Diogo", "Jotas", "DEL", 88, "pulmon_de_hierro", 27),
+            ("Hugo", "Ekitiquete", "DEL", 85, None, 24),
         ]
     },
     "Manchester Desunido": {

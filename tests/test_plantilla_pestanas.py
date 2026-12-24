@@ -127,7 +127,7 @@ def test_puestos_de_la_canchita():
 
 def test_contratos():
     e = nueva('contratos'); js = e['mi_equipo'].jugadores
-    js[9].contrato_anios = 1
+    js[9].contrato_anios = 1; js[9].salario = max(j.salario for j in js) + 1      # el primero: vence antes y cobra más
     orden = P.orden_contratos(js)
     anios = [js[i].contrato_anios for i in orden]
     assert anios == sorted(anios) and orden[0] == 9

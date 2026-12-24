@@ -13,6 +13,7 @@
 - Seis ligas nuevas: 1ª y 2ª de Alemania y Francia, Arabia Saudita y Estados Unidos. Son 12 países y 22 ligas.
 - Doce copas nacionales de eliminación directa.
 - Plantillas, medias y técnicos al día; 281 marcas de parodia con logo.
+- El club «Otros» también se revisó: medias y edades de hoy, todos con nacionalidad y sin jugadores repetidos.
 
 **Partido y táctica**
 - Seis órdenes de equipo con canchita animada, papeles, marca al crack, balón parado, dos formaciones y tres planes guardados.

@@ -407,7 +407,7 @@ FIGURAS = {
     'Universidad Catolica Atea': ('Emiliano Dibu-Bailarin', 'Lisandro El Carnicero', 'Lucas Martínez Cuarterón', 'Adrian Maravilla Martinez'),
     'Mushuc Ruina': ('Juan José Menea',),
     'Cumbaya Bailongo': ('Gonzalo Tapioca',),
-    'San Antonio Sin Novia': ('Gastón Hernandón', 'Unai Hernandulce', 'Cucho Hernandito', 'Rodriguez 5 Estrellas'),
+    'San Antonio Sin Novia': ('Gastón Hernandón', 'Unai Hernandulce', 'Cucho Hernandito'),
     'Olmedo Con Miedo': ('Juan Pablo Alvarado', 'Agustín Alverja', 'Francisco Alvarez Alvaro', 'Julian Spider'),
     'Macara Macarena': ('Juan Mirandita',),
     'Leipzig Te Da Alas': ('Willi Órbita',),

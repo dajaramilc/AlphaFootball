@@ -101,6 +101,19 @@ def test_dts_con_nacionalidad():
     assert all(dt.get('nacionalidad') for dt in d['por_club'].values())
 
 
+def test_club_otros_al_dia():
+    """Todos con país, sin repetir a quien ya juega en una liga y sin los que se quitaron."""
+    d = json.load(open(os.path.join(RAIZ, 'alpha_football_edited_db.json'), encoding='utf-8'))
+    otros = [Jugador.from_dict(j) for j in d['_otros']]
+    assert len(otros) >= 250, len(otros)
+    sin_pais = [j.nombre_completo for j in otros if not j.nacionalidad]
+    assert not sin_pais, sin_pais
+    assert max(j.overall for j in otros) < 90, max(otros, key=lambda j: j.overall).nombre_completo
+    fuera = {'Diogo Jotas', 'Rodriguez 5 Estrellas'}
+    assert not fuera & _nombres_base()
+    assert not fuera & set(N.NACIONALIDAD_JUGADOR)
+
+
 if __name__ == '__main__':
     TESTS = [v for k, v in sorted(globals().items()) if k.startswith('test_') and callable(v)]
     fail = 0
