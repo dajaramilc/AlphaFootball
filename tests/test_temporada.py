@@ -340,14 +340,15 @@ def test_el_hub_pone_la_fecha_y_la_fase_primero():
     info = L._info_partido(e, e['liga'], e['mi_equipo'])
     l1, l2, l3, hab = L._textos_jugar(e['liga'], e['mi_equipo'], info, e)
     assert l1 == "CONTINUAR" and l2.startswith("mié 1 jul 2026 · Mercado abierto · cierra en 61 días") and l3.startswith("Próximo: J1")
-    dibujados, original = [], L.draw_text
-    L.draw_text = lambda scr, txt, *a, **k: (dibujados.append(txt), original(scr, txt, *a, **k))[1]
+    from alpha_football.ui import manga
+    dibujados, original = [], manga.imagen_texto
+    manga.imagen_texto = lambda txt, *a, **k: (dibujados.append(txt), original(txt, *a, **k))[1]
     try:
         pygame.event.clear(); L.render(screen, e)
     finally:
-        L.draw_text = original
-    cab = next(t for t in dibujados if "Div." in t and " · " in t)         # (el nombre de la liga cambia entre cargas: no se usa)
-    assert "1 jul · J1/22" in cab and "Jornada " not in cab                 # la fecha primero; la jornada, chica
+        manga.imagen_texto = original
+    cab = next(t for t in dibujados if "división" in t and "  ·  " in t)         # (el nombre de la liga cambia entre cargas: no se usa)
+    assert "1 jul, jornada 1 de 22" in cab                 # la fecha primero; la jornada, chica
 
 
 def test_la_pantalla_calendario_abarca_toda_la_temporada_y_marca_las_ventanas():

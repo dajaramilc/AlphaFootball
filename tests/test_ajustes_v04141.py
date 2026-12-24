@@ -75,13 +75,14 @@ def test_el_evento_agendado_de_un_jugador_que_ya_se_fue_no_llega():
 
 def _dibujado(mod, e) -> list:
     """Los textos que dibuja una pantalla en un render."""
-    dib, original = [], mod.draw_text
-    mod.draw_text = lambda scr, txt, *a, **k: (dib.append(txt), original(scr, txt, *a, **k))[1]
+    from alpha_football.ui import manga
+    dib, original = [], manga.imagen_texto
+    manga.imagen_texto = lambda txt, *a, **k: (dib.append(txt), original(txt, *a, **k))[1]
     try:
         pygame.event.clear()
         mod.render(screen, e)
     finally:
-        mod.draw_text = original
+        manga.imagen_texto = original
     return dib
 
 
@@ -340,12 +341,12 @@ def test_mientras_avanza_se_ve_el_dia_y_una_tecla_lo_detiene_ahi():
     key(pygame.K_RETURN); L.render(screen, e)
     e['hub_avance']['sig'] = 0
     dib = _dibujado(L, e)                                                  # este cuadro también avanza un día
-    assert "AVANZANDO" in dib and CAL.texto_fecha(D.hoy(e)) in dib
+    assert any("Una tecla lo detiene" in t for t in dib) and CAL.texto_fecha(D.hoy(e)) in dib
     antes = D.hoy(e)
     key(pygame.K_RETURN)
     assert L.render(screen, e) is None and 'hub_avance' not in e           # esa tecla solo detiene
     assert D.hoy(e) == antes < CAL.fecha_liga(e, 1) and e['hub_toast'][0].startswith("Pas")
-    assert "AVANZANDO" not in _dibujado(L, e)
+    assert not any("Una tecla lo detiene" in t for t in _dibujado(L, e))
 
 
 def test_el_avance_a_la_vista_se_detiene_por_una_oferta():
