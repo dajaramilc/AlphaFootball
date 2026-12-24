@@ -6,11 +6,11 @@ import pygame
 
 from alpha_football import tacticas_guardadas as TG
 from alpha_football.estilos import NOMBRE_ESTILO
-from alpha_football.ui import manga as M, navegacion
+from alpha_football.ui import manga as M, navegacion, ordenes_panel as OP
 
-R_VENTANA = pygame.Rect(230, 96, 820, 528)
+R_VENTANA = pygame.Rect(230, 76, 820, 588)
 R_CERRAR = pygame.Rect(R_VENTANA.right - 198, R_VENTANA.bottom - 60, 180, 44)
-_FILA_Y0, _FILA_H = R_VENTANA.y + 62, 130
+_FILA_Y0, _FILA_H = R_VENTANA.y + 62, 150
 
 
 def _fila(n: int) -> pygame.Rect:
@@ -23,7 +23,7 @@ def rect_nombre(n: int) -> pygame.Rect:
 
 def rect_boton(n: int, clave: str) -> pygame.Rect:
     f = _fila(n)
-    return pygame.Rect(f.right - 222, f.y + (12 if clave == 'aplicar' else 64), 208, 42 if clave == 'aplicar' else 40)
+    return pygame.Rect(f.right - 222, f.y + (18 if clave == 'aplicar' else 76), 208, 42 if clave == 'aplicar' else 40)
 
 
 def abrir(estado: dict) -> None:
@@ -92,6 +92,16 @@ def _aplicar(estado: dict, n: int, flash) -> None:
         cerrar(estado)
 
 
+def _ordenes(t: dict) -> str:
+    """Las órdenes que trae la táctica guardada."""
+    if 'ordenes' not in t:
+        return "Órdenes: es vieja, deja las que tengas puestas"
+    partes = OP.resumen(t['ordenes'], t.get('estilo') or '', [f"{i}|{nombre}" for i, nombre in t['once']])
+    if len(partes) > 5:
+        partes = partes[:4] + [f"{partes[4]} y {len(partes) - 5} más"]
+    return "Órdenes: " + (", ".join(partes) if partes else "ninguna, manda el estilo")
+
+
 def dibujar(screen, estado: dict, mouse_pos) -> None:
     v = estado.get('team_tacticas')
     if v is None:
@@ -112,6 +122,7 @@ def dibujar(screen, estado: dict, mouse_pos) -> None:
             apellidos = ", ".join(str(nombre).split()[-1] for _i, nombre in t['once'])
             for k, linea in enumerate(M.lineas(apellidos, f.width - 300, 15, maximo=2)):
                 M.texto(screen, linea, (f.x + 58, f.y + 84 + k * 17), 15, color=M.GRIS)
+            M.texto(screen, _ordenes(t), (f.x + 58, f.y + 127), 16, 'negrita', ancla='midleft', ancho=f.width - 72, minimo=14)
         for clave, texto in (('aplicar', f"APLICAR ({n + 1})"), ('guardar', "GUARDAR AQUÍ")):
             b = rect_boton(n, clave)
             vale = llena or clave == 'guardar'

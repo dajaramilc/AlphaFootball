@@ -365,7 +365,7 @@ AYUDA['menu'] = _ayuda_menu
 
 # ---------------------------------------------------------------- hub (league_screen, por pestaña)
 _TEXTO_TARJETA = {
-    'team_screen': "Elige el once, el banco, la formación, el estilo y la mentalidad.",
+    'team_screen': "Elige el once, el banco, la formación, el estilo, la mentalidad y las órdenes.",
     'plantilla_screen': "Tus jugadores con su ficha, y las pestañas de entrenamiento, contratos y préstamos.",
     'cantera_screen': "Juveniles del club: se renuevan cada 6 meses. Súbelos al primer equipo o libéralos.",
     'calendario_screen': "Tus partidos de liga y copa con su fecha real. Van con 3 días entre sí: si chocan, uno se reprograma.",   # v0.4.11.0
@@ -525,9 +525,10 @@ def _ayuda_prepartido(estado: dict) -> list:
         (b[1][1], "Simular", "Resultado instantáneo sin ver el partido. Tecla 2."),
         (b[2][1], "Dirección de equipo", "Ajusta once, banco, formación y táctica antes de jugar. Tecla 3."),
         (b[3][1], "Once rival", "Mira la alineación probable del rival. Tecla 4."),
-        (_union(P.rects_tacticas()), "Tácticas guardadas", "Pone de una vez once, formación y estilo guardados en Dirección. Teclas 5 a 7."),
+        (_union(P.rects_tacticas()), "Tácticas guardadas", "Pone de una vez once, formación, estilo y órdenes guardados en Dirección. Teclas 5 a 7."),
         (b[4][1], "Volver", "Regresa al hub sin jugar (también ESC). ↑ ↓ y Enter recorren los botones."),
         (P.R_PREVIA, "La previa", "Últimos cinco resultados, DT y estilo. Debajo: árbitro, clima, si es ENEMIGO, su lado flojo y tus cansados."),
+        (P.R_ESPERAMOS, "Cómo los esperamos", "Lo que cree tu cuerpo técnico: cómo saldrán y qué podría hacerles daño. Sin garantías."),
     ]
 
 
@@ -1219,12 +1220,16 @@ AYUDA['gala_balon_screen'] = _ayuda_gala
 # ---------------------------------------------------------------- dirección de equipo (normal / en vivo / rival)
 def _items_direccion(estado: dict, en_partido: bool) -> list:
     from alpha_football.ui import team_screen as T
+    if estado.get('team_ordenes') is not None:
+        from alpha_football.ui import ordenes_panel
+        return ordenes_panel.ayuda(estado)
     rc = T._rects_cabecera()
     its = [
         (rc['form_box'], "Formación", "Clic para elegir el dibujo táctico en la lista (también teclas [ y ])."),
         (rc['form_ayuda'], "Tácticas afines", "Las tácticas que encajan con esta formación: con una de ellas rindes un poco más."),
         (_union([rc['tact_prev'], rc['tact_box'], rc['tact_next']]), "Estilo", "Estilo de juego del DT (teclas - y =). La familiaridad sube jugándolo."),
         (_union(rc['ment_' + m] for m in T.MENTALIDADES), "Mentalidad", "De autobús a todo o nada: más ataque = más goles a favor y en contra (, y .)."),
+        (T.R_ORDENES, "Órdenes", "Línea, presión, ritmo y ancho, el papel de cada uno, la marca al crack y el balón parado (tecla P)."),
     ]
     if en_partido:
         its += [
@@ -1255,7 +1260,7 @@ def _items_direccion(estado: dict, en_partido: bool) -> list:
     ]
     if estado.get('team_contexto') != 'amistoso':
         its.append((T.R_TACTICAS, "Tácticas guardadas",
-                    "Tres casillas con formación, estilo, mentalidad, once y cobradores: guardar y aplicar (tecla T)."))
+                    "Tres casillas con formación, estilo, mentalidad, órdenes, once y cobradores: guardar y aplicar (tecla T)."))
     return its
 
 

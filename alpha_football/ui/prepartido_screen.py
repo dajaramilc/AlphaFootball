@@ -24,6 +24,21 @@ logger = logging.getLogger(__name__)
 SCREEN_W = M.ANCHO
 
 
+def _ctx_con_plan(local, visitante, user_eq, ambiente):
+    """El rival sale con el mismo plan que en vivo (y que cuenta la previa). None si no se pudo armar."""
+    try:
+        from alpha_football import ordenes
+        from alpha_football.engine import _once_titular
+        from alpha_football.partido_ctx import nuevo_estado
+        ctx = nuevo_estado(local, visitante, _once_titular(local), _once_titular(visitante))
+        ctx.ambiente = ambiente
+        ordenes.preparar(ctx, local, visitante, 'l' if getattr(user_eq, 'id', None) == local.id else 'v')
+        return ctx
+    except Exception as e:
+        logger.error(f"El rival se simula sin plan propio: {e}")
+        return None
+
+
 def _simular_instantaneo(estado: dict, local: any, visitante: any) -> None:
     """Resuelve el partido al instante de forma segura y consistente según el match_mode."""
     try:
@@ -43,8 +58,9 @@ def _simular_instantaneo(estado: dict, local: any, visitante: any) -> None:
         minutos_user = {j.id: 90 for j in _once_titular(user_eq)} if user_eq is not None else {}
         from alpha_football import prensa as _prensa    # v0.4.23.0: tono agresivo de la prensa (nunca lanza)
         from alpha_football import ambiente as _amb
+        ambiente = _amb.para_partido(estado, local, visitante, match_mode)
         res = simular_partido(local, visitante, aplicar_fisico=False, factor_tarjetas=_prensa.factor_tarjetas(estado),
-                              ambiente=_amb.para_partido(estado, local, visitante, match_mode),
+                              ambiente=ambiente, ctx=_ctx_con_plan(local, visitante, user_eq, ambiente),
                               **_ments(local, visitante, user_eq))
         gl, gv = res.goles_local, res.goles_visitante
         # v4.0.0: lo que pasó de verdad (goleadores, notas, minutos, lesiones y rojas del partido)
@@ -273,9 +289,31 @@ def lineas_previa(estado: dict, local, visitante, rival, match_mode: str) -> lis
     return lineas[:MAX_LINEAS_PREVIA]
 
 
+def previa_tactica(estado: dict, local, visitante, lado_user: str, match_mode: str) -> dict:
+    """Lo que espera el cuerpo técnico, con el mismo ambiente y el mismo plan del partido: {'esperamos': [frases],
+    'podria': [lo que podría hacerles daño], 'cuidar': [lo que podría ahorrarnos sustos]}. Es una apuesta: nunca se
+    afirma que algo les hace daño."""
+    from alpha_football import ambiente, ordenes
+    amb = ambiente.para_partido(estado, local, visitante, match_mode)
+    datos = ordenes.previa(local, visitante, lado_user, amb)
+    vispera = amb.linea_vispera()
+    mio = local if lado_user == 'l' else visitante
+    plan = ordenes.plan(mio, mio.estilo_dt)
+    res = {'esperamos': datos['lectura'][:3] + ([vispera] if vispera else []), 'podria': [], 'cuidar': []}
+    for consejo, frase in list(zip(datos['consejos'], datos['puede_doler']))[:2]:
+        k, valor = next(iter(consejo['cambio'].items()))
+        prudente = (k in ('marca', 'entradas') or (k == 'sin_balon' and valor)
+                    or (k in ('linea', 'presion', 'contra') and valor < plan[k]))
+        if k == 'linea' and not prudente:           # subirla no es «cuidar esto»
+            frase = f"{consejo['titulo']}: así llegamos más."
+        res['cuidar' if prudente else 'podria'].append(frase)
+    return res
+
+
 # v3.9.0: rects expuestos (ayuda H)
 R_CARTEL = pygame.Rect(20, 14, 1240, 390)
 R_PREVIA = pygame.Rect(20, 416, 814, 268)
+R_ESPERAMOS = pygame.Rect(R_PREVIA.x + 416, R_PREVIA.y + 82, R_PREVIA.width - 430, R_PREVIA.height - 90)
 
 
 def rects_resultado(con_penales: bool) -> dict:
@@ -483,7 +521,7 @@ def _datos_previa(estado: dict, local, visitante, controlado, match_mode: str) -
     js = list(getattr(controlado, 'jugadores', []) or [])
     titulares = tuple(getattr(alin, 'titulares', None) or ())
     k = (id(local), id(visitante), match_mode, titulares, getattr(alin, 'formacion', ''), getattr(local, 'estilo_dt', ''),
-         getattr(visitante, 'estilo_dt', ''), getattr(estado.get('liga'), 'jornada_actual', 0), len(js),
+         getattr(visitante, 'estilo_dt', ''), repr(getattr(controlado, 'ordenes', None)), getattr(estado.get('liga'), 'jornada_actual', 0), len(js),
          sum(int(getattr(js[i], 'energia', 100)) for i in titulares if 0 <= i < len(js)))
     if _PREVIA['clave'] == k:
         return _PREVIA['datos']
@@ -491,7 +529,7 @@ def _datos_previa(estado: dict, local, visitante, controlado, match_mode: str) -
     from alpha_football.ui import vinetas as V
     es_local = getattr(controlado, 'id', None) != getattr(visitante, 'id', None)
     yo, rival = (local, visitante) if es_local else (visitante, local)
-    d = {'medias': (0, 0), 'forma': ("", ""), 'dt': (("", "", ""), ("", "", "")), 'fecha': "", 'clasico': False, 'notas': [], 'personas': (None, None)}
+    d = {'medias': (0, 0), 'forma': ("", ""), 'dt': (("", "", ""), ("", "", "")), 'fecha': "", 'clasico': False, 'notas': [], 'tactica': {}, 'personas': (None, None)}
     try:
         from alpha_football.market import nivel_club
         d['medias'] = (nivel_club(local), nivel_club(visitante))
@@ -510,7 +548,7 @@ def _datos_previa(estado: dict, local, visitante, controlado, match_mode: str) -
         from alpha_football.engine import bono_estilo
         bono = bono_estilo(getattr(yo, 'estilo_dt', ''), getattr(rival, 'estilo_dt', ''))
         if bono != 1.0:
-            notas.append(("Tu estilo le complica la vida." if bono > 1 else "Su estilo te complica la vida.", bono < 1))
+            notas.append(("Tu estilo podría complicarles la vida." if bono > 1 else "Su estilo podría complicarte la vida.", bono < 1))
         from alpha_football.energia import piernas
         p = [piernas(js[i]) for i in titulares if 0 <= i < len(js)] if match_mode != 'amistoso' else []
         if p and max(p) > 0:
@@ -525,6 +563,10 @@ def _datos_previa(estado: dict, local, visitante, controlado, match_mode: str) -
     except Exception as e:
         logger.error(f"No se pudo armar la previa del partido: {e}")
     d['notas'] = notas
+    try:
+        d['tactica'] = previa_tactica(estado, local, visitante, 'l' if es_local else 'v', match_mode)
+    except Exception as e:
+        logger.error(f"El cuerpo técnico no trajo informe del rival: {e}")
     d['yo'] = 0 if es_local else 1
     try:
         reparto = V.Reparto(local, visitante, estado)
@@ -608,16 +650,23 @@ def _dibujar_cartel(screen, estado: dict, local, visitante, d: dict) -> None:
         M.etiqueta(screen, "Clásico: hoy no se saluda a nadie", (r.right - 14, r.y + 14), 18, M.TINTA, 'topright')
 
 
+def _parrafos(textos: list, ancho: int, alto: int) -> tuple:
+    """([líneas de cada texto], letra, paso): la letra más grande con la que todo cabe; si no, una línea por texto."""
+    for px in (17, 16, 15, 14):
+        bloques = [M.lineas(t, ancho, px, maximo=3) for t in textos]
+        if sum(map(len, bloques)) * (px + 4) + 3 * len(bloques) <= alto:
+            return bloques, px, px + 4
+    return [[M.recortar(t, M.fuente(14), ancho)] for t in textos], 14, min(18, alto // max(1, len(textos)) - 3)
+
+
 def _dibujar_previa(screen, d: dict) -> None:
-    """La comparación (forma, DT y estilo) y lo que hay que saber: árbitro, clima, enemigo y lado flojo."""
+    """La comparación (forma, DT y estilo); debajo, lo que hay que saber y cómo se espera que juegue el rival."""
     r = R_PREVIA
     M.vineta(screen, r)
-    cx, y = r.centerx, r.y + 12
-    filas = [("Estilo", d['dt'][0][2], d['dt'][1][2])]
-    filas.insert(0, ("DT", *(f"{n} ({p})" if p else n for n, p, _e in d['dt'])))
+    cx, y, alto = r.centerx, r.y + 9, 32
+    filas = [("DT", *(f"{n}{f' ({p})' if p else ''}, {e}" for n, p, e in d['dt']))]
     if any(d['forma']):
         filas.insert(0, ("Forma", d['forma'][0], d['forma'][1]))
-    alto = 32
     for nombre, a, b in filas:
         cy = y + alto // 2
         M.texto(screen, nombre, (cx, cy), 16, 'negrita', M.GRIS, 'center')
@@ -632,19 +681,42 @@ def _dibujar_previa(screen, d: dict) -> None:
                 if not v:
                     M.texto(screen, "sin partidos aún", (cx + s * 48, cy), 17, 'texto', M.GRIS, 'midright' if s < 0 else 'midleft')
             else:
-                M.texto(screen, v, (cx + s * 48, cy), 20, 'negrita', M.TINTA, 'midright' if s < 0 else 'midleft', r.width // 2 - 66, 14)
+                M.texto(screen, v, (cx + s * 48, cy), 19, 'negrita', M.TINTA, 'midright' if s < 0 else 'midleft', r.width // 2 - 62, 14)
         y += alto
         pygame.draw.line(screen, M.PISTA, (r.x + 16, y), (r.right - 17, y))
-    y += 8
+    y += 6
+    fin, izq = r.bottom - 8, R_ESPERAMOS.x - r.x - 44
     notas = d['notas']
     if not notas:
-        M.texto(screen, "Sin novedades: árbitro normal, cielo normal, gente normal.", (r.x + 18, y + 14), 18, 'texto', M.GRIS, 'midleft')
+        M.parrafo(screen, "Sin novedades: árbitro normal, cielo normal, gente normal.", (r.x + 18, y + 4, izq, 60), 17, color=M.GRIS)
+    bloques, px, paso = _parrafos([t for t, _malo in notas], izq - 18, fin - y)
+    yy = y + 2
+    for ls, (_t, malo) in zip(bloques, notas):
+        pygame.draw.rect(screen, M.ROJO if malo else M.TINTA, (r.x + 18, yy + paso // 2 - 4, 8, 8))
+        for linea in ls:
+            M.texto(screen, linea, (r.x + 34, yy + paso // 2), px, 'negrita' if malo else 'texto', M.TINTA, 'midleft', izq - 18)
+            yy += paso
+        yy += 3
+    t = d['tactica']
+    if not t:
         return
-    paso = min(30, (r.bottom - 8 - y) // len(notas))
-    for t, malo in notas:
-        pygame.draw.rect(screen, M.ROJO if malo else M.TINTA, (r.x + 18, y + paso // 2 - 4, 8, 8))
-        M.texto(screen, t, (r.x + 36, y + paso // 2), min(19, paso - 3), 'negrita' if malo else 'texto', M.TINTA, 'midleft', r.width - 54, 14)
-        y += paso
+    x, ancho = R_ESPERAMOS.x, R_ESPERAMOS.width
+    pygame.draw.line(screen, M.TINTA, (x - 12, y + 4), (x - 12, fin), 2)
+    esperamos = " ".join(t['esperamos'])
+    grupos = [("Lo que podría hacerles daño", t['podria']), ("Lo que podría ahorrarnos sustos", t['cuidar'])]
+    grupos = [g for g in grupos if g[1]] or [("Lo que podría hacerles daño", ["Nada claro: con lo que tienes puesto vamos bien."])]
+    bloques, px, paso = _parrafos([esperamos] + [f for _t, fs in grupos for f in fs], ancho, fin - y - 27 * (1 + len(grupos)))
+    M.texto(screen, "Cómo los esperamos", (x, y + 13), 23, 'titulo', ancla='midleft')
+    yy = y + 26
+    titulos = {1: grupos[0][0], 1 + len(grupos[0][1]): grupos[1][0] if len(grupos) > 1 else ''}
+    for n, ls in enumerate(bloques):
+        if titulos.get(n):
+            M.texto(screen, titulos[n], (x, yy + 14), 23, 'titulo', ancla='midleft')
+            yy += 27
+        for linea in ls:
+            M.texto(screen, linea, (x, yy + paso // 2), px, 'texto', M.TINTA, 'midleft', ancho)
+            yy += paso
+        yy += 3
 
 
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:

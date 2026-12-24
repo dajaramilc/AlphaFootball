@@ -16,6 +16,7 @@ from typing import Optional, Any, Dict, List
 from alpha_football import formaciones as F
 from alpha_football import duelos as D
 from alpha_football import forma as FORMA            # v0.4.26.0
+from alpha_football import ordenes as O
 from alpha_football import posiciones as PS          # los 15 puestos
 from alpha_football.energia import texto_lesion      # v0.4.19.0
 from alpha_football.vestuario import PERSONALIDAD_TXT
@@ -32,7 +33,7 @@ except ImportError as error_pygame:
 
 from alpha_football.ui import manga as M, navegacion              # noqa: E402
 from alpha_football.ui.theme import draw_gradient_bg              # noqa: E402
-from alpha_football.ui import explicaciones as EXP, tacticas_ventana as TV   # noqa: E402
+from alpha_football.ui import explicaciones as EXP, ordenes_panel as OP, tacticas_ventana as TV   # noqa: E402
 
 # Posiciones en campo para formacion 4-3-3 (Fracciones relativas)
 POSICIONES_CAMPO_433 = [
@@ -59,14 +60,15 @@ ANCHO_MENTALIDAD = (70, 86, 72, 78, 96)          # los cinco botones, según su 
 # --- Disposición (v3.9.0: rects expuestos para la ayuda; el dibujo los usa tal cual) ---
 _R_CABECERA = pygame.Rect(20, 10, 1240, 42)
 _CAMPO = pygame.Rect(20, 62, 794, 632)
-_TACTICA = pygame.Rect(826, 62, 434, 194)
-_FICHA = pygame.Rect(826, 264, 434, 208)
-_BANCO = pygame.Rect(826, 480, 434, 214)
-_CARD_W, _CARD_H = 206, 32           # tarjetas de banco/reservas
+_TACTICA = pygame.Rect(826, 62, 434, 206)
+_FICHA = pygame.Rect(826, 274, 434, 208)
+_BANCO = pygame.Rect(826, 488, 434, 206)
+_CARD_W, _CARD_H = 206, 30           # tarjetas de banco/reservas
 R_VISOR_VOLVER = pygame.Rect(1048, 15, 200, 32)
 R_VISOR_LISTA = pygame.Rect(826, 62, 434, 632)
 R_VISOR_CAMPO = _CAMPO
 R_TACTICAS = pygame.Rect(742, 15, 122, 32)     # las tres guardadas (no en vivo)
+R_ORDENES = pygame.Rect(_TACTICA.x + 14, _TACTICA.bottom - 38, 136, 30)      # órdenes, papeles, marca y balón parado
 R_BANCO_TOGGLE = pygame.Rect(_BANCO.right - 144, _BANCO.y + 6, 134, 26)
 R_BANCO_PREV = pygame.Rect(R_BANCO_TOGGLE.x - 80, _BANCO.y + 6, 34, 26)
 R_BANCO_NEXT = pygame.Rect(R_BANCO_TOGGLE.x - 42, _BANCO.y + 6, 34, 26)
@@ -82,13 +84,14 @@ FALLA_PUESTO = {"amarillo": "!", "naranja": "!!", "rojo": "!!!"}     # cuánto r
 
 def rect_tarjeta_banco(n: int) -> pygame.Rect:
     """v3.9.0: tarjeta n (0-9) del banco / reservas, en dos columnas."""
-    return pygame.Rect(_BANCO.x + 9 + n % 2 * (_CARD_W + 4), _BANCO.y + 38 + n // 2 * (_CARD_H + 2), _CARD_W, _CARD_H)
+    return pygame.Rect(_BANCO.x + 9 + n % 2 * (_CARD_W + 4), _BANCO.y + 38 + n // 2 * (_CARD_H + 3), _CARD_W, _CARD_H)
 
 
 def _salir_direccion(estado, es_amistoso, modo_prepartido):
     for k in ('_original_cobradores', '_original_alignment', '_original_convocados', '_original_formacion',
               '_original_estilo', '_original_mentalidad', '_original_subs', '_original_salieron',
-              'team_sel', 'team_res_page', 'team_view', 'team_tacticas'):
+              '_original_ordenes', 'team_sel', 'team_res_page', 'team_view', 'team_tacticas', 'team_ordenes',
+              'team_foco_ordenes'):
         estado.pop(k, None)
     if es_amistoso:
         estado.pop('team_contexto', None)
@@ -98,16 +101,16 @@ def _salir_direccion(estado, es_amistoso, modo_prepartido):
 
 def _rects_cabecera() -> dict:
     """v2.5.0: controles de la táctica (formación, estilo, mentalidad) y botones de la cabecera."""
-    x, y = _TACTICA.x + 14, _TACTICA.y + 12
+    x, y = _TACTICA.x + 14, _TACTICA.y + 9
     rc = {
         # v4.7.0: la formación es un dropdown con un "?" de tácticas afines al lado
-        'form_box': pygame.Rect(x, y, 168, 46), 'form_ayuda': pygame.Rect(x + 174, y, 34, 46),
-        'tact_prev': pygame.Rect(x, y + 56, 34, 34), 'tact_box': pygame.Rect(x + 34, y + 56, 338, 34),
-        'tact_next': pygame.Rect(x + 372, y + 56, 34, 34),
+        'form_box': pygame.Rect(x, y, 168, 44), 'form_ayuda': pygame.Rect(x + 174, y, 34, 44),
+        'tact_prev': pygame.Rect(x, y + 50, 34, 32), 'tact_box': pygame.Rect(x + 34, y + 50, 338, 32),
+        'tact_next': pygame.Rect(x + 372, y + 50, 34, 32),
         'auto': pygame.Rect(872, 15, 110, 32), 'cancel': pygame.Rect(990, 15, 116, 32), 'ok': pygame.Rect(1114, 15, 134, 32),
     }
     for m, w in zip(MENTALIDADES, ANCHO_MENTALIDAD):
-        rc['ment_' + m] = pygame.Rect(x, y + 136, w - 4, 34)
+        rc['ment_' + m] = pygame.Rect(x, y + 122, w - 4, 30)
         x += w + 1
     return rc
 
@@ -264,12 +267,15 @@ def _dibujar_tactica(screen, mi_equipo, alin, ment: str, mouse_pos) -> None:
     pygame.draw.rect(screen, M.TINTA, rc['tact_box'])
     M.texto(screen, NOMBRE_ESTILO[est], (rc['tact_box'].centerx, rc['tact_box'].centery + 1), 26, 'titulo', M.PAPEL, 'center',
             rc['tact_box'].width - 16)
-    y = rc['tact_box'].bottom + 4
+    y = rc['tact_box'].bottom + 2
     for i, linea in enumerate(M.lineas(DESC_ESTILO[est], _TACTICA.width - 30, 16, maximo=2)):
         M.texto(screen, linea, (_TACTICA.x + 15, y + i * 18), 16)
     for m in MENTALIDADES:
         b = rc['ment_' + m]
         M.boton(screen, b, NOMBRE_MENTALIDAD[m], b.collidepoint(mouse_pos), marcado=m == ment, px=16)
+    M.boton(screen, R_ORDENES, "ÓRDENES (P)", R_ORDENES.collidepoint(mouse_pos), px=17)
+    M.texto(screen, OP.texto_resumen(mi_equipo, alin), (R_ORDENES.right + 12, R_ORDENES.centery), 16, ancla='midleft',
+            ancho=_TACTICA.right - R_ORDENES.right - 26)
 
 
 def _dibujar_ficha(screen, estado, mi_equipo, alin, jsel, sel, en_partido: bool, mouse_pos) -> None:
@@ -463,7 +469,7 @@ def _dibujar_tarjeta(screen, rect, j, seleccionada, hover, sustituido=False, ene
         aviso = f"Lesión: {texto_lesion(j.lesion_dias, corto=True)}"
     else:
         aviso = ''
-    M.texto(screen, f"{PS.puesto_de(j)}, {aviso or 'moral ' + str(getattr(j, 'moral', 70))}", (x, rect.y + 23), 14, 'negrita' if aviso else 'texto',
+    M.texto(screen, f"{PS.puesto_de(j)}, {aviso or 'moral ' + str(getattr(j, 'moral', 70))}", (x, rect.y + 22), 14, 'negrita' if aviso else 'texto',
             M.ROJO if aviso and not seleccionada else color, 'midleft', ancho, 11)
     _barra_energia(screen, rect.x + 4, rect.bottom - 6, 32,
                    float(getattr(j, 'energia', 100.0)) if energia is None else energia, 4)   # v3.1.0
@@ -539,6 +545,13 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
     if sel is not None and _jugador_de(alin, jugadores, sel) is None:
         sel = estado['team_sel'] = None
     ver_reservas = estado.get('team_view') == 'reservas' and not en_partido
+    if '_original_ordenes' not in estado:       # para CANCELAR y DESHACER (en vivo la foto de match_screen no las trae)
+        estado['_original_ordenes'] = O.limpias(getattr(mi_equipo, 'ordenes', None))
+    if estado.get('team_ordenes') is not None:
+        OP.render(screen, estado, mi_equipo, alin, en_partido, key_events, click_pos, mouse_pos)
+        return None
+    if estado.pop('team_foco_ordenes', None):
+        navegacion.enfocar(R_ORDENES)
 
     # --- Cabecera: título, cicladores y acciones ---
     draw_gradient_bg(screen)
@@ -721,6 +734,8 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
             accion = 'toggle'
         elif ev.key == pygame.K_t and con_tacticas:
             accion = 'tacticas'
+        elif ev.key == pygame.K_p:
+            accion = 'ordenes'
         elif ev.key in (pygame.K_LEFTBRACKET, pygame.K_RIGHTBRACKET):
             accion = ('form', -1 if ev.key == pygame.K_LEFTBRACKET else 1)
         elif ev.key in (pygame.K_MINUS, pygame.K_EQUALS):
@@ -734,6 +749,8 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
             estado['team_form_abierto'] = True
         elif con_tacticas and R_TACTICAS.collidepoint(click_pos):
             accion = 'tacticas'
+        elif R_ORDENES.collidepoint(click_pos):
+            accion = 'ordenes'
         elif r_f_ayuda.collidepoint(click_pos):
             estado['team_afines_abierto'] = True
         elif r_t_prev.collidepoint(click_pos) or r_t_next.collidepoint(click_pos):
@@ -788,6 +805,8 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
         TV.dibujar(screen, estado, mouse_pos)
     if accion == 'tacticas':
         TV.abrir(estado)
+    elif accion == 'ordenes':
+        OP.abrir(estado, mi_equipo, alin, en_partido)
     elif accion == 'soltar':
         estado['team_sel'] = None
     elif accion == 'toggle':
@@ -812,6 +831,9 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
     elif isinstance(accion, tuple) and accion[0] == 'tact':
         actual = mi_equipo.estilo_dt if mi_equipo.estilo_dt in TACTICAS else TACTICAS[0]
         mi_equipo.estilo_dt = TACTICAS[(TACTICAS.index(actual) + accion[1]) % len(TACTICAS)]
+        suyas = O.limpias(mi_equipo.ordenes)
+        if any(k in suyas for k in O.PALANCAS):
+            _flash(estado, "Cambias de estilo; tus órdenes se quedan", 2.2)
     elif isinstance(accion, tuple) and accion[0] == 'ment':
         mi_equipo.mentalidad = MENTALIDADES[(MENTALIDADES.index(ment) + accion[1]) % len(MENTALIDADES)]
     elif accion == 'confirmar' and en_partido:
@@ -825,6 +847,7 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
         mi_equipo.mentalidad = estado.get('_original_mentalidad', ment)
         mi_equipo.cobra_libres, mi_equipo.cobra_corners = estado.get(
             '_original_cobradores', (mi_equipo.cobra_libres, mi_equipo.cobra_corners))
+        mi_equipo.ordenes = O.limpias(estado.get('_original_ordenes'))
         estado['sim_subs_realizadas'] = int(estado.get('_original_subs', subs_hechas) or 0)
         estado['sim_salieron'] = list(estado.get('_original_salieron', []) or [])
         estado['team_sel'] = None
@@ -844,6 +867,7 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
         mi_equipo.mentalidad = estado.get('_original_mentalidad', ment)
         mi_equipo.cobra_libres, mi_equipo.cobra_corners = estado.get(
             '_original_cobradores', (mi_equipo.cobra_libres, mi_equipo.cobra_corners))
+        mi_equipo.ordenes = O.limpias(estado.get('_original_ordenes'))
         _salir_direccion(estado, es_amistoso, modo_prepartido)
         return ret_screen
     return None
