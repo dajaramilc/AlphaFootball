@@ -6,6 +6,7 @@ la pantalla donde se resuelve. Teclado: ↑/↓ elegir, Enter = acción, Esc = v
 """
 from __future__ import annotations
 
+from alpha_football.ui import navegacion
 import logging
 from typing import Optional
 import pygame
@@ -204,6 +205,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             return None
         for i, m in enumerate(mensajes[inicio:inicio + FILAS]):
             r = _rect_fila(i)
+            navegacion.fila(r, 'correo', inicio + i, sel, len(mensajes), enter=True)
             if inicio + i == sel:
                 pygame.draw.rect(screen, (40, 60, 95), r, border_radius=6)
             col = 'dorado' if not m.get('leido') else 'blanco'

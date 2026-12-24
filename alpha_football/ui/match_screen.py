@@ -7,6 +7,7 @@ animación de gol (flash y texto gigante con goleador parodiado), medio tiempo i
 
 from __future__ import annotations
 
+from alpha_football.ui import navegacion
 import sys
 import os
 import random
@@ -649,6 +650,7 @@ def _menu_tactico(screen: pygame.Surface, estado: dict, equipo: Any, alin: Any,
 def _render_rival_en_vivo(screen, estado: dict, rival: Any, lado: str, mouse_pos, click_pos) -> bool:
     """Visor del rival durante el partido (reloj en pausa): los que están en cancha por línea,
     con su nota en vivo, goles y amarillas, y los que ya salieron. True = cerrar."""
+    navegacion.modal()
     from alpha_football.partido_ctx import clave, nota_en_vivo
     from alpha_football.estilos import NOMBRE_ESTILO
     ctx = estado.get('sim_ctx')
@@ -869,6 +871,7 @@ def _selector_cambio(screen: pygame.Surface, estado: dict, user_eq: Any, local: 
         if click_pos and r.collidepoint(click_pos):
             elegido = cands[i]
     estado['sim_cambio_sel'] = sel
+    navegacion.modal()
     draw_glass_panel(screen, R_SELECTOR, bg_color=(15, 20, 35), border_color=(255, 68, 68), alpha=240)
     draw_text(screen, f"LESIÓN: {lesionado.nombre_completo}"[:44], (R_SELECTOR.x + 20, R_SELECTOR.y + 16),
               size='lg', color='rojo')
@@ -876,6 +879,7 @@ def _selector_cambio(screen: pygame.Surface, estado: dict, user_eq: Any, local: 
               size='sm', color='azul')
     for i, r in enumerate(filas):
         j = cands[i]
+        navegacion.registrar(r, principal=i == sel)
         foco = i == sel or r.collidepoint(mouse_pos)
         pygame.draw.rect(screen, (40, 60, 90) if foco else (20, 26, 46), r, border_radius=6)
         draw_text(screen, f"{j.posicion}  {j.nombre_completo}"[:40], (r.x + 10, r.y + 4), size='sm',
@@ -953,6 +957,7 @@ def _menu_penales(screen: pygame.Surface, estado: dict, user_eq: Any,
     except Exception:
         pass
 
+    navegacion.modal()
     panel = R_PENALES
     draw_glass_panel(screen, panel, bg_color=(28, 14, 14), border_color=(255, 215, 0), alpha=235)
     # v3.8.0: en una vuelta puede haber penales sin empate en el partido (global empatado)
@@ -989,6 +994,7 @@ def _menu_penales(screen: pygame.Surface, estado: dict, user_eq: Any,
                   color='verde' if elegido else 'blanco')
         draw_text(screen, f"PEN {getattr(j, 'penales', 0)}", (r.right - 80, r.y + 7), size='sm', color='dorado')
         fila_rects.append((r, idx))
+        navegacion.registrar(r)
         y += 36
 
     btn_def = R_PENALES_DEFINIR
@@ -1010,7 +1016,7 @@ def _menu_penales(screen: pygame.Surface, estado: dict, user_eq: Any,
         elif k in (pygame.K_RETURN, pygame.K_KP_ENTER) and sel:
             click_pos = btn_def.center
     estado['sim_penales_cursor'] = cursor
-    if fila_rects:
+    if fila_rects and not navegacion.activa(estado):
         pygame.draw.rect(screen, (255, 215, 0), fila_rects[cursor][0], width=2, border_radius=5)
 
     if click_pos:
@@ -1488,6 +1494,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
 
         # Botón TÁCTICA: abre el menú de formación/táctica/dirección durante el partido.
         rect_tactica = R_TACTICA
+        navegacion.enter_libre()   # Enter salta avisos hasta que se mueva el foco
         mostrar_tactica = (user_eq is not None and sim_state in ('jugando', 'segundo_tiempo')
                            and not estado.get('sim_tactico_abierto')
                            and not estado.get('sim_rival_abierto')

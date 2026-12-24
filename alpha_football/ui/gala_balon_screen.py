@@ -7,6 +7,7 @@ Enter, Espacio o clic pasa a la siguiente gala o vuelve al hub.
 """
 from __future__ import annotations
 
+from alpha_football.ui import navegacion
 import logging
 from datetime import date
 from typing import Optional
@@ -53,6 +54,7 @@ def _centrado(screen, txt: str, y: int, size: str, color: str) -> None:
 
 
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
+    navegacion.propio()      # esta pantalla mueve su propio foco
     try:
         pend = _pendientes(estado)
         while pend and not _valida(pend[0]):         # gala dañada: se descarta y no traba el hub

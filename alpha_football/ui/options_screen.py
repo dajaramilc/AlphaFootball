@@ -6,6 +6,7 @@ música y el importador de música de YouTube (yt-dlp asíncrono). Persiste pref
 """
 from __future__ import annotations
 
+from alpha_football.ui import navegacion
 import logging
 import pygame
 
@@ -185,6 +186,7 @@ def render(screen, estado: dict):
                 
                 # Botón de eliminar
                 r_del = next(r for r, p in del_rects if p == p_path)
+                navegacion.registrar(r_del, 'BORRAR')
                 hov_del = r_del.collidepoint(mouse_pos)
                 pygame.draw.rect(screen, (60, 20, 25) if hov_del else (20, 26, 46), r_del, border_radius=6)
                 pygame.draw.rect(screen, COLORS['rojo'], r_del, width=1, border_radius=6)
@@ -253,6 +255,8 @@ def render(screen, estado: dict):
             # v2.3.3: atajos de teclado globales en opciones.
             # Esc vuelve al menu. - y + ajustan volumen. m = mute. Enter = pegar resultado #1.
             item = items[estado['opt_foco']]
+            if navegacion.activa(estado) and event.key in navegacion.FLECHAS:
+                continue                 # en el borde: el foco por dirección no tiene a dónde ir
             if event.key == pygame.K_ESCAPE:
                 _persistir(audio, estado)
                 return estado.get('options_return', 'menu')
@@ -318,6 +322,7 @@ def render(screen, estado: dict):
     # Volumen
     draw_text(screen, f"VOLUMEN: {int(volumen * 100)}%", (panel.left + 60, 175), size='md', color='blanco')
     draw_button(screen, rect_menos, "-", rect_menos.collidepoint(mouse_pos))
+    navegacion.registrar(rect_menos, principal=True)
     draw_button(screen, rect_mute, "M", rect_mute.collidepoint(mouse_pos))
     draw_button(screen, rect_mas, "+", rect_mas.collidepoint(mouse_pos))
     # Barra de volumen
@@ -333,6 +338,7 @@ def render(screen, estado: dict):
     # Importador de música
     draw_text(screen, "IMPORTAR MÚSICA (URL o nombre de canción)", (panel.left + 60, 320), size='md', color='blanco')
     borde_input = COLORS.get('verde', (0, 255, 136)) if estado['opt_input_activo'] else COLORS.get('azul', (0, 191, 255))
+    navegacion.registrar(rect_input, 'IMPORTAR', campo='texto', ok_enter=True)
     pygame.draw.rect(screen, (12, 18, 36), rect_input, border_radius=6)
     pygame.draw.rect(screen, borde_input, rect_input, width=2, border_radius=6)
     txt = estado['opt_url'] or "Pega una URL (Ctrl+V) o escribe una canción…"
@@ -358,6 +364,7 @@ def render(screen, estado: dict):
 
     # Resultados de búsqueda clicables: título — canal [mm:ss]. Clic = descargar ese.
     for rr, r in res_rects:
+        navegacion.registrar(rr, 'RESULTADO')
         hov = rr.collidepoint(mouse_pos)
         try:
             pygame.draw.rect(screen, (22, 40, 30) if hov else (14, 20, 38), rr, border_radius=4)
@@ -385,9 +392,10 @@ def render(screen, estado: dict):
                  'pantalla': _r['pantalla'].inflate(10, 10),
                  'volver': rect_volver.inflate(10, 10), 'playlist': rect_playlist.inflate(10, 10),
                  'guardar': rects_opciones()['guardar'].inflate(10, 10)}
-        pygame.draw.rect(screen, COLORS.get('dorado', (255, 215, 0)), zonas[items[estado['opt_foco']]],
-                         width=2, border_radius=8)
-        draw_text(screen, "↑↓ elegir · ←→ volumen · Enter · Esc volver",
+        if not navegacion.activa(estado):
+            pygame.draw.rect(screen, COLORS.get('dorado', (255, 215, 0)), zonas[items[estado['opt_foco']]],
+                             width=2, border_radius=8)
+        draw_text(screen, "Flechas mover · Enter elegir · Esc volver",
                   (panel.left + 330, 126), size='sm', color='azul', shadow=False)
     except Exception as e_foco:
         logger.error(f"Error al dibujar el foco de opciones: {e_foco}")

@@ -11,6 +11,7 @@ Teclado: ↑ ↓ elegir · RePág AvPág saltar 10 · Inicio / Fin · Enter ver 
 """
 from __future__ import annotations
 
+from alpha_football.ui import navegacion
 import logging
 from typing import Optional
 
@@ -308,6 +309,7 @@ def _dibujar_detalle(screen, n: Optional[dict], mouse_pos) -> None:
 
 
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
+    navegacion.propio()      # esta pantalla mueve su propio foco
     try:
         lista = _activas(estado)
         total = len(lista)

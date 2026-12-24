@@ -5,6 +5,7 @@ Permite modificar nombres, valoraciones, rasgos de jugadores y presupuestos, est
 y nombres de equipos, guardarlos localmente, exportarlos e importarlos en formato JSON.
 """
 
+from alpha_football.ui import navegacion
 import sys
 import os
 import json
@@ -199,6 +200,7 @@ def _dibujar_dropdown(screen, estado: dict, mouse_pos, aplica: dict) -> None:
         drop = estado.get('edit_dropdown_activo')
         if not drop or not aplica.get(drop):
             return
+        navegacion.propio()      # la lista desplegada se mueve con sus propias flechas
         foco_d = int(estado.get('edit_drop_foco', 0) or 0)   # v4.2.0: opción con foco de teclado
         for i, (_valor, texto, r) in enumerate(_opciones_dropdown(drop, estado)):
             pygame.draw.rect(screen, (30, 40, 70) if r.collidepoint(mouse_pos) or i == foco_d else (10, 14, 26), r)
@@ -210,6 +212,7 @@ def _dibujar_dropdown(screen, estado: dict, mouse_pos, aplica: dict) -> None:
 
 def _campo(screen, rect, texto: str, activo: bool, size: str = 'md', color: str = 'blanco') -> None:
     """v4.6.0: caja de texto / valor de un formulario."""
+    navegacion.registrar(rect)
     pygame.draw.rect(screen, (10, 14, 26) if activo else (20, 26, 46), rect, border_radius=6)
     pygame.draw.rect(screen, (0, 255, 136) if activo else (0, 191, 255), rect, width=1, border_radius=6)
     draw_text(screen, texto, (rect.x + 12, rect.y + 8), size=size, color=color)
@@ -224,6 +227,7 @@ def _lista(screen, estado: dict, filas_txt: list, sel: int, clave_off: str, clic
     for k, idx in enumerate(range(off, min(len(filas_txt), off + visibles))):
         r = fila(k)
         es = idx == sel
+        navegacion.fila(r, clave_off, idx, sel, len(filas_txt))
         pygame.draw.rect(screen, (20, 50, 80) if es else ((20, 26, 46) if r.collidepoint(mouse_pos) else (10, 14, 26)),
                          r, border_radius=4)
         pygame.draw.rect(screen, (0, 191, 255), r, width=1, border_radius=4)
@@ -234,6 +238,7 @@ def _lista(screen, estado: dict, filas_txt: list, sel: int, clave_off: str, clic
         if click_pos and r.collidepoint(click_pos):
             elegido = idx
     for r, txt in ((up, "▲"), (down, "▼")):
+        navegacion.registrar(r, txt)
         pygame.draw.rect(screen, (20, 26, 46) if r.collidepoint(mouse_pos) else (10, 14, 26), r, border_radius=4)
         draw_text(screen, txt, (r.x + 8, r.y + 5), size='sm', color='blanco')
     if click_pos:
@@ -1035,6 +1040,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
         for i, (clave, texto) in enumerate(SECCIONES):
             r = rect_seccion(i)
             activa = clave == seccion
+            navegacion.registrar(r, texto, pestana='seccion', activa=activa)
             pygame.draw.rect(screen, (0, 191, 255) if activa else ((20, 26, 46) if r.collidepoint(mouse_pos) else (10, 14, 26)),
                              r, border_radius=6)
             pygame.draw.rect(screen, (255, 215, 0) if activa else (0, 191, 255), r, width=1, border_radius=6)
@@ -1053,6 +1059,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
             for i, (l_id, tab_txt) in enumerate(pestanas):
                 tab_rect = rect_tab_liga(i)
                 is_active = (l_id == tipo_sel) and not libres
+                navegacion.registrar(tab_rect, tab_txt)
                 c_bg = (0, 191, 255) if is_active else ((20, 26, 46) if tab_rect.collidepoint(mouse_pos) else (10, 14, 26))
                 pygame.draw.rect(screen, c_bg, tab_rect, border_radius=4)
                 pygame.draw.rect(screen, (255, 215, 0) if is_active else (0, 191, 255), tab_rect, width=1, border_radius=4)
@@ -1070,6 +1077,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                 for k in (1, 2):
                     r_div = rect_division(k)
                     activo_div = (k == div_sel)
+                    navegacion.registrar(r_div)
                     fondo_div = (0, 191, 255) if activo_div else ((20, 26, 46) if r_div.collidepoint(mouse_pos) else (10, 14, 26))
                     pygame.draw.rect(screen, fondo_div, r_div, border_radius=4)
                     pygame.draw.rect(screen, (255, 215, 0) if activo_div else (0, 191, 255), r_div, width=1, border_radius=4)
@@ -1079,6 +1087,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
             else:
                 draw_text(screen, "Copa int.", (55, 150), size='sm', color='azul')
             if seccion in ('entrenadores', 'jugadores'):
+                navegacion.registrar(R_LIBRES, 'LIBRES')
                 pygame.draw.rect(screen, (0, 191, 255) if libres else ((20, 26, 46) if R_LIBRES.collidepoint(mouse_pos) else (10, 14, 26)),
                                  R_LIBRES, border_radius=4)
                 pygame.draw.rect(screen, (255, 215, 0) if libres else (0, 191, 255), R_LIBRES, width=1, border_radius=4)
@@ -1196,6 +1205,8 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
         activo = estado.get('edit_input_activo')
 
         def activar(rect, campo) -> bool:
+            texto_libre = campo in ('team_name', 'player_name', 'player_apellido', 'dt_nombre', 'league_name', 'file_path')
+            navegacion.registrar(rect, campo='texto' if texto_libre else 'num', ok_enter=True)
             if click_pos and rect.collidepoint(click_pos):
                 estado['edit_input_activo'] = campo
                 estado['edit_dropdown_activo'] = None
@@ -1363,6 +1374,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                                                    (c_marca, "Ninguno" if marca == 'ninguno' else _truncar(marca or "Al azar", 32),
                                                     'dorado' if editado else 'blanco')):
                             pygame.draw.rect(screen, (20, 26, 46), caja, border_radius=6)      # caja baja: texto 5 px más arriba que _campo
+                            navegacion.registrar(caja)
                             pygame.draw.rect(screen, (0, 191, 255), caja, width=1, border_radius=6)
                             draw_text(screen, texto, (caja.x + 12, caja.y + 3), size='sm', color=color)
                         for nivel, caja in (('rubro', c_rubro), ('marca', c_marca)):

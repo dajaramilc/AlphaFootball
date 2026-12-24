@@ -131,10 +131,14 @@ def draw_pitch_lines(screen: pygame.Surface) -> None:
     except Exception as e:
         logger.error(f"Error en draw_pitch_lines: {e}")
 
+from alpha_football.ui import navegacion   # noqa: E402
+
+
 def draw_styled_button(screen: pygame.Surface, rect: pygame.Rect, text: str, hover: bool, accent_color: tuple[int, int, int] | str, enabled: bool = True) -> pygame.Rect:
     """Dibuja un botón interactivo con acento de color dinámico."""
     try:
         button_rect = pygame.Rect(rect)
+        navegacion.registrar(button_rect, text)
         real_accent = accent_color
         if isinstance(accent_color, str) and accent_color.startswith('#'):
             try:
@@ -568,6 +572,8 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
     devuelve `ret_screen`; DESHACER revierte lo hecho desde que se abrió. Todo vale solo
     para ese partido (match_screen restaura la alineación al terminar).
     """
+    if estado.get('current_screen') == 'match_screen':
+        navegacion.modal()     # táctica en vivo: tapa el partido
     jugadores = mi_equipo.jugadores
     subs_hechas = int(estado.get('sim_subs_realizadas', 0) or 0)
     salieron = set(estado.get('sim_salieron', []) or [])
@@ -605,6 +611,7 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
     pygame.draw.rect(screen, (15, 22, 40), r_f_box, border_radius=6)        # v4.7.0: dropdown
     pygame.draw.rect(screen, COLORS['verde'], r_f_box, width=2, border_radius=6)
     draw_text(screen, "FORMACIÓN", (r_f_box.x + 4, r_f_box.y - 16), size='sm', color='azul', shadow=False)
+    navegacion.registrar(r_f_box, 'FORMACIÓN')
     s_f = get_font('md').render(alin.formacion, True, COLORS['verde'])
     screen.blit(s_f, s_f.get_rect(midleft=(r_f_box.x + 10, r_f_box.centery)))
     fx, fy = r_f_box.right - 16, r_f_box.centery
@@ -801,6 +808,8 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
     # v4.2.0: cursor de teclado sobre las tarjetas (← → mueve, ↑ ↓ cambia campo/banco,
     # Espacio = clic en la tarjeta: seleccionar / intercambiar)
     if hits:
+        for r_h, _s in hits:
+            navegacion.registrar(r_h)
         cur = max(0, min(int(estado.get('team_cursor', 0) or 0), len(hits) - 1))
         for ev in key_events:
             if ev.key == pygame.K_RIGHT:
@@ -814,12 +823,14 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
             elif ev.key == pygame.K_SPACE and click_pos is None:
                 click_pos = hits[cur][0].center
         estado['team_cursor'] = cur
-        pygame.draw.rect(screen, (255, 255, 255), hits[cur][0].inflate(6, 6), width=2, border_radius=8)
+        if not navegacion.activa(estado):
+            pygame.draw.rect(screen, (255, 255, 255), hits[cur][0].inflate(6, 6), width=2, border_radius=8)
 
     # --- v4.7.0: dropdown de formación y "?" de afines (encima de todo) ---
     accion = None
     if form_abierto:
         rs = _rects_lista_form(len(form_lista))
+        navegacion.propio()
         cur_f = int(estado.get('team_form_cursor', form_lista.index(alin.formacion)
                                 if alin.formacion in form_lista else 0)) % len(form_lista)
         for ev in popup_keys:
@@ -850,6 +861,7 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
                           color='dorado' if nombre_f == alin.formacion else
                           'verde' if mi_equipo.estilo_dt in F.afines(nombre_f) else 'blanco')
     elif afines_abierto:
+        navegacion.propio()
         if popup_click or any(ev.key in (pygame.K_ESCAPE, pygame.K_RETURN, pygame.K_SPACE) for ev in popup_keys):
             estado['team_afines_abierto'] = False
         else:

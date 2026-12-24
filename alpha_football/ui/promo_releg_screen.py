@@ -18,6 +18,7 @@ Cuando no hay datos en el estado, esta pantalla se salta sin error.
 """
 from __future__ import annotations
 
+from alpha_football.ui import navegacion
 import logging
 import pygame
 from typing import Optional
@@ -61,6 +62,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
        - None para quedarse en esta pantalla
        - 'menu' como fallback defensivo
     """
+    navegacion.propio()      # esta pantalla mueve su propio foco
     try:
         data = estado.get('promo_releg_data') or {}
         ascendidos = data.get('ascendidos', []) or []

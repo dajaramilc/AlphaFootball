@@ -6,6 +6,7 @@ comercial; y las ofertas del espacio elegido: firmar (con o sin prima), negociar
 """
 from __future__ import annotations
 
+from alpha_football.ui import navegacion
 import logging
 from typing import Optional
 import pygame
@@ -173,6 +174,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         n = max(1, int(getattr(estado.get('liga'), 'num_jornadas', 22) or 22))
         for i, esp in enumerate(ESPACIOS):
             r = _rect_espacio(i)
+            navegacion.registrar(r, principal=i == esp_i)
             draw_panel(screen, r)
             if i == esp_i:
                 pygame.draw.rect(screen, COLORS['dorado'], r, width=2, border_radius=8)
@@ -210,6 +212,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             draw_text(screen, texto, (R_OFERTAS.x + 16, OFERTA_Y0 + 8), size='md', color='blanco')
         for k, o in enumerate(ofertas[:3]):
             ro = _rects_oferta(k)
+            navegacion.registrar(ro['fila'])
             if k == of_i:
                 pygame.draw.rect(screen, (30, 45, 75), ro['fila'], border_radius=4)
             x, y = ro['fila'].x + 10, ro['fila'].y + 4

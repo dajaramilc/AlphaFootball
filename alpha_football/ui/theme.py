@@ -7,6 +7,8 @@ Define la paleta de colores, tamaños de fuentes, fondos y componentes básicos 
 import pygame
 import logging
 
+from alpha_football.ui import navegacion
+
 # Configuración básica del logger
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - [%(filename)s:%(lineno)d] - %(message)s')
 logger = logging.getLogger(__name__)
@@ -187,6 +189,7 @@ def draw_button(screen, rect, text, hover) -> pygame.Rect:
     Retorna el objeto pygame.Rect del botón.
     """
     button_rect = pygame.Rect(rect)
+    navegacion.registrar(button_rect, text)
     try:
         # Elegir colores según el estado de hover (foco del mouse)
         if hover:

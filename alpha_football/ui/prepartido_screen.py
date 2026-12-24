@@ -9,6 +9,7 @@ Al pulsar "JUGAR JORNADA", jugar Copa o amistoso, se abre este menú con 3 opcio
 """
 from __future__ import annotations
 
+from alpha_football.ui import navegacion
 import logging
 from typing import Optional
 import pygame
@@ -331,6 +332,7 @@ def _render_resultado(screen: pygame.Surface, estado: dict, mouse_pos, click_pos
     copa en eliminación directa), agrega un panel lateral con la secuencia
     ronda a ronda y los nombres de los cobradores.
     """
+    navegacion.propio()
     r = estado.get('prepartido_resultado') or {}
     teclas = list(teclas or [])
     # v4.1.0: 2º paso = post-partido (calificaciones + tabla)
@@ -686,6 +688,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         except Exception:
             pass
 
+        navegacion.propio()
         # v2.3.3: navegacion por teclado. ↑↓ mueve el foco entre los 5 botones,
         # Enter dispara el handler del boton enfocado (solo si esta habilitado).
         try:

@@ -8,6 +8,7 @@ de a uno en esta misma pantalla, con el segundo entrenador dirigiendo tus partid
 """
 from __future__ import annotations
 
+from alpha_football.ui import navegacion
 import logging
 from datetime import date, timedelta
 from typing import Optional
@@ -170,6 +171,7 @@ def _paso_sim(estado: dict, sim: dict) -> Optional[str]:
 
 
 def _dibujar_dialogo(screen: pygame.Surface, estado: dict, sim: dict, mouse_pos) -> None:
+    navegacion.modal()
     hasta = date.fromisoformat(sim['hasta'])
     velo = pygame.Surface((SCREEN_W, SCREEN_H), pygame.SRCALPHA)
     velo.fill((0, 0, 0, 170))
@@ -276,6 +278,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             draw_text(screen, nombre, (R_GRILLA.x + c * ancho + 8, R_GRILLA.y + 4), size='sm', color='azul', shadow=False)
         for i, d in enumerate(celdas_mes(a, m)):
             rc = rect_celda(i)
+            navegacion.registrar(rc, principal=d == hoy)
             del_mes = d.month == m
             pygame.draw.rect(screen, (20, 26, 46) if del_mes else (14, 18, 32), rc, border_radius=6)
             if d == hoy:

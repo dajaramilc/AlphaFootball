@@ -6,6 +6,7 @@ menor nivel que te ofrecen y la carrera sigue ahí.
 """
 from __future__ import annotations
 
+from alpha_football.ui import navegacion
 import logging
 from typing import Optional
 import pygame
@@ -54,6 +55,7 @@ def _liga_de(estado, equipo):
 
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
     """Elige club y sigue (ascensos/descensos si hay, si no al hub)."""
+    navegacion.propio()      # esta pantalla mueve su propio foco
     try:
         pend = estado.get('despido_pendiente')
         if not pend:

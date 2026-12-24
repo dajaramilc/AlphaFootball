@@ -10,6 +10,7 @@ v4.7.0: el botón del espaldarazo se movió a FINANZAS.
 """
 from __future__ import annotations
 
+from alpha_football.ui import navegacion
 import logging
 from typing import Optional
 import pygame
@@ -84,6 +85,7 @@ def _velo(screen) -> None:
 
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
     """Retorna 'league_screen' al salir o None para seguir aquí."""
+    navegacion.propio()      # esta pantalla mueve su propio foco
     try:
         liga, mi = estado.get('liga'), estado.get('mi_equipo')
         if liga is None or mi is None:

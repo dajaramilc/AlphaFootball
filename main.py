@@ -651,6 +651,10 @@ def main():
             logger.error(f"No se pudo cargar la barra de atajos: {e_atajos}")
             _atajos = None
 
+        from alpha_football import mando
+        from alpha_football.ui import navegacion, teclado_virtual
+        mando.iniciar()
+
         running = True
         while running:
             try:
@@ -665,6 +669,17 @@ def main():
             except Exception as e_events_cache:
                 logger.error(f"Error al actualizar la cola de eventos del frame: {e_events_cache}")
                 _cached_frame_events = []
+
+            # Control de juego: sus botones salen como teclas; luego teclado en pantalla y foco por dirección
+            pantalla_ev = estado.get('current_screen', 'menu')
+            try:
+                _cached_frame_events = mando.procesar(_cached_frame_events, estado, pantalla_ev)
+                if not estado.get('ayuda_abierta'):
+                    _cached_frame_events = teclado_virtual.procesar(estado, _cached_frame_events, pantalla_ev)
+                if not estado.get('anim_horas'):
+                    _cached_frame_events = navegacion.procesar(estado, _cached_frame_events, pantalla_ev)
+            except Exception as e_mando:
+                logger.error(f"Error con el control o la navegación: {e_mando}")
 
             # v3.9.0: ayuda con la tecla H. Va antes que todo: con la ayuda abierta la pantalla
             # no recibe eventos (tampoco los atajos de volumen).
@@ -692,6 +707,7 @@ def main():
             
             # 2. Despachar a la UI correspondiente (renderers ya importados una sola vez)
             next_screen = None
+            navegacion.empezar()
             try:
                 render_fn = PANTALLAS.get(current_screen)
                 screen = pygame.display.get_surface() or screen     # v4.7.0: tras alternar pantalla completa
@@ -704,6 +720,10 @@ def main():
                 logger.error(f"Error renderizando pantalla '{current_screen}': {render_err}", exc_info=True)
                 # Volvemos a league_screen o menú si algo explota
                 estado['current_screen'] = 'menu' if current_screen == 'menu' else 'league_screen'
+
+            # El aviso de música tapa la pantalla: se registran sus botones antes de decidir el foco
+            if estado.get('aviso_musica'):
+                navegacion.modal()
 
             # v3.9.0: overlay de ayuda sobre la pantalla recién dibujada (antes de la barra de atajos)
             if estado.get('ayuda_abierta'):
@@ -727,6 +747,9 @@ def main():
                     _musica.dibujar(screen, estado)
                 except Exception as e_musica:
                     logger.error(f"Error al dibujar el aviso de música: {e_musica}")
+
+            navegacion.terminar(screen, estado, current_screen)
+            teclado_virtual.dibujar(screen, estado)
 
             # v0.4.11.0: lo que se abrió desde un mensaje vuelve a ese mensaje
             try:

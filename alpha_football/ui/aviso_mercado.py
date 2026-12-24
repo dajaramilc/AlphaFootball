@@ -204,6 +204,9 @@ def dibujar(screen: pygame.Surface, estado: dict, mouse_pos) -> None:
         velo = pygame.Surface((SCREEN_W, SCREEN_H), pygame.SRCALPHA)
         velo.fill((0, 0, 0, 170))
         screen.blit(velo, (0, 0))
+        from alpha_football.ui import navegacion
+        navegacion.modal()
+        navegacion.propio()      # el cartel mueve su propio foco (manejar)
         draw_panel(screen, R_CARTEL)
         tipo_c = act.get('tipo')
         abre = tipo_c in ('abre', 'ultimo')

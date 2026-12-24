@@ -6,6 +6,7 @@ puestos más flojos de tu once y que puedes pagar.
 """
 from __future__ import annotations
 
+from alpha_football.ui import navegacion
 import logging
 from typing import Optional
 import pygame
@@ -75,6 +76,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
 
 
 def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
+    navegacion.propio()      # esta pantalla mueve su propio foco
     try:
         mi = estado.get('mi_equipo')
         if mi is None:

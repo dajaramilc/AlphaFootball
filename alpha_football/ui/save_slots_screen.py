@@ -5,6 +5,7 @@ Permite elegir un slot del 1 al 5 para guardar la partida actual antes de salir.
 """
 from __future__ import annotations
 
+from alpha_football.ui import navegacion
 import logging
 import pygame
 from typing import Any
@@ -197,7 +198,9 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
             # Dibujar el botón para el slot
             hover_slot = slot_rect.collidepoint(mouse_pos)
             draw_button(screen, slot_rect, etiqueta, hover_slot)
-            if i == foco:                                   # v3.6.0: foco de teclado
+            navegacion.registrar(slot_rect, principal=i == foco,
+                                 al_enfocar=lambda n=i: estado.__setitem__('slot_foco', n))
+            if i == foco and not navegacion.activa(estado):  # v3.6.0: foco de teclado
                 pygame.draw.rect(screen, COLORS.get('dorado', (255, 215, 0)), slot_rect.inflate(8, 8),
                                  width=2, border_radius=8)
 

@@ -8,6 +8,7 @@ los contratos que vencen ya no se muestran aquí.
 """
 from __future__ import annotations
 
+from alpha_football.ui import navegacion
 import logging
 from typing import Optional
 import pygame
@@ -301,6 +302,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             logger.error(f"No se pudo mostrar la venta de camisetas: {e_cam}")
 
         if abierto:     # overlay con las 3 opciones del espaldarazo
+            navegacion.modal()
             _velo(screen)
             draw_panel(screen, R_OVERLAY)
             pygame.draw.rect(screen, COLORS['dorado'], R_OVERLAY, width=2, border_radius=8)
@@ -308,6 +310,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                       size='md', color='dorado')
             for op, r in zip(D.opciones_espaldarazo(estado), _rects_espaldarazo()):
                 disp = op['disponible']
+                navegacion.registrar(r, principal=op['nivel'] == 0)
                 if disp and r.collidepoint(mouse_pos):
                     pygame.draw.rect(screen, COLORS['dorado'], r, width=2, border_radius=6)
                 t = (f"{op['nivel'] + 1}) +{int(op['pct'] * 100)}% (${op['monto'] / 1_000_000:.1f}M) → meta "

@@ -17,6 +17,8 @@ except Exception:
     COLORS = {'azul': (0, 191, 255), 'blanco': (255, 255, 255)}
     def get_font(size): return pygame.font.Font(None, 20)
 
+from alpha_football.mando import ACCION_X
+
 logger = logging.getLogger(__name__)
 
 R_BARRA = pygame.Rect(0, 698, 1280, 22)
@@ -25,11 +27,11 @@ POR_DEFECTO = "H Ayuda · ESC Volver"
 
 # v3.6.0: atajos reales de cada pantalla (leídos de sus KEYDOWN). Formato "Tecla Acción · ... · H Ayuda".
 ATAJOS = {
-    'league_screen': "J Jugar · D +1 Día · C Cerrar · N Noticias · ← → Pestañas · ↑ ↓ Opción · Enter Abrir · R Resultados · M Correo · O Opciones · H Ayuda · ESC Salir",
+    'league_screen': "Flechas Mover · Enter Elegir · Tab Pestaña · J Jugar · D +1 Día · C Cerrar · N Noticias · R Resultados · M Correo · O Opciones · H Ayuda · ESC Salir",
     'copa_screen': "1-4 Pestañas · ← → Fecha/Pestaña · C Copa · H Ayuda · ESC Volver",   # v3.8.0; v0.4.26.0: sin "R Simular resto"
     'career_screen': "↑ ↓ Desplazar · L Logros · H Ayuda · ESC Volver",
     'team_screen': "Flechas Jugador · Espacio Cambiar · Enter OK · A Auto · R Reservas · [ ] Formación · - = Estilo · , . Ment. · H Ayuda · ESC Cancelar",
-    'options_screen': "↑ ↓ Opción · ← → Volumen · Enter Activar (GUARDAR en carrera) · H Ayuda · ESC Volver",
+    'options_screen': "Flechas Mover · Enter Elegir · - = Volumen · H Ayuda · ESC Volver",
     'prepartido_screen': "1-4 Opción · ↑ ↓ Mover · Enter Elegir · H Ayuda · ESC Volver",
     'ofertas_screen': "↑ ↓ ← → Mover · A Aceptar · R Rechazar · Enter Elegir · H Ayuda · ESC Volver",
     'stats_screen': "← → Pestañas · L Liga · T Mi equipo · Enter Elegir · H Ayuda · ESC Volver",
@@ -64,6 +66,8 @@ def texto(nombre_pantalla: str, estado: dict) -> str:
     """v3.6.0: texto de la barra para la pantalla (por defecto "H Ayuda · ESC Volver")."""
     try:
         estado = estado or {}
+        if estado.get('dispositivo') in NOMBRES_MANDO:
+            return texto_mando(nombre_pantalla, estado)
         if nombre_pantalla == 'league_screen' and estado.get('hub_tab', 'inicio') != 'inicio':
             return ATAJOS['league_screen'].replace("ESC Salir", "ESC Inicio")
         if nombre_pantalla == 'prepartido_screen' and estado.get('prepartido_resultado'):   # v4.1.0
@@ -74,6 +78,33 @@ def texto(nombre_pantalla: str, estado: dict) -> str:
     except Exception as e:
         logger.error(f"No se pudo armar la barra de atajos de {nombre_pantalla}: {e}")
         return POR_DEFECTO
+
+
+NOMBRES_MANDO = {
+    'xbox': ('A', 'B', 'X', 'Y', 'LB RB', 'Start', 'Select'),
+    'ps': ('Cruz', 'Círculo', 'Cuadrado', 'Triángulo', 'L1 R1', 'Options', 'Share'),
+}
+
+
+def texto_mando(nombre_pantalla: str, estado: dict) -> str:
+    """Los botones del control (Xbox o PlayStation) de la pantalla."""
+    a, b, x, y, hombros, start, select = NOMBRES_MANDO[estado.get('dispositivo')]
+    partes = [f"{a} Elegir", f"{b} Volver"]
+    if nombre_pantalla in ACCION_X:
+        nombre_x = ACCION_X[nombre_pantalla][1]
+        if nombre_pantalla == 'negociacion_screen' and (estado.get('neg') or {}).get('etapa') == 'club':
+            nombre_x = "Teclear monto"
+        elif nombre_pantalla == 'ofertas_screen' and estado.get('contra_abierta'):
+            nombre_x = "Teclear monto"
+        partes.append(f"{x} {nombre_x}")
+    partes.append(f"{hombros} Pestaña")
+    if nombre_pantalla == 'league_screen':
+        lt, rt = ('L2', 'R2') if estado.get('dispositivo') == 'ps' else ('LT', 'RT')
+        partes += [f"{lt} Noticias", f"{rt} Cerrar mercado"]
+    if estado.get('mi_equipo') and nombre_pantalla != 'options_screen':
+        partes += [f"{start} Opciones", f"{select} Correo"]
+    partes.append(f"{y} Ayuda")
+    return " · ".join(partes)
 
 
 def dibujar(screen, nombre_pantalla: str, estado: dict) -> None:

@@ -8,6 +8,7 @@ prepartido_screen: arman los datos con `armar_datos` y dibujan con `render`.
 """
 from __future__ import annotations
 
+from alpha_football.ui import navegacion
 import logging
 from typing import Optional
 
@@ -373,6 +374,7 @@ def _dibujar_resultados(screen, estado: dict, datos: dict) -> None:
 
 def render(screen, estado: dict, mouse_pos, click_pos, teclas: list) -> Optional[str]:
     """Dibuja el post-partido. Devuelve 'continuar' con Enter/Espacio o CONTINUAR; None si sigue."""
+    navegacion.propio()      # esta pantalla mueve su propio foco
     try:
         from alpha_football.ui import prensa_overlay as _po      # v0.4.23.0: la conferencia es modal sobre esta vista
         if _po.activo(estado, 'post'):

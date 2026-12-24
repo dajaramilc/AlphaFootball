@@ -8,6 +8,7 @@ Teclado: Enter / Espacio / Esc cierran. Se cierra solo si aparece música (p. ej
 """
 from __future__ import annotations
 
+from alpha_football.ui import navegacion
 import logging
 import os
 import subprocess

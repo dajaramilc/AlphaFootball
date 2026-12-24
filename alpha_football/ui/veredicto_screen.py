@@ -6,6 +6,7 @@ v3.2.0: paso 1 = el correo de rendimiento abierto; Enter → paso 2 = veredicto 
 """
 from __future__ import annotations
 
+from alpha_football.ui import navegacion
 import logging
 from typing import Optional
 import pygame
@@ -87,6 +88,7 @@ def lineas_veredicto(vp: dict) -> list:
 
 
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
+    navegacion.propio()      # esta pantalla mueve su propio foco
     try:
         vp = estado.get('veredicto_pendiente')
         if not vp:

@@ -6,6 +6,7 @@ y permite avanzar de forma segura a la temporada 2 (reiniciando stats y fixtures
 """
 from __future__ import annotations
 
+from alpha_football.ui import navegacion
 import logging
 import pygame
 from typing import Optional
@@ -539,6 +540,7 @@ R_AVANZAR = pygame.Rect(SCREEN_W // 2 - 200, 646, 400, 48)
 
 
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
+    navegacion.propio()      # esta pantalla mueve su propio foco
     try:
         liga = estado.get('liga')
         mi_equipo = estado.get('mi_equipo')

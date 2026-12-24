@@ -7,6 +7,7 @@ derecha, con los últimos 5 de cada lado. Clic/Enter abre la lista completa de e
 """
 from __future__ import annotations
 
+from alpha_football.ui import navegacion
 import logging
 from typing import Optional
 import pygame
@@ -114,6 +115,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 draw_text(screen, "Nada por aquí.", (r.x + 16, r.y + 64), size='sm', color='blanco')
             for i, m in enumerate(listas[p]):
                 ri = rect_item(p, i)
+                navegacion.registrar(ri)
                 if foco == [p, i] or ri.collidepoint(mouse_pos):
                     pygame.draw.rect(screen, (40, 60, 95), ri, border_radius=6)
                 cab = f"{C.REMITENTES.get(m['remitente'], m['remitente'])}  ·  {C.texto_fecha(m)}"   # v0.4.14.1

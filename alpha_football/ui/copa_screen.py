@@ -10,6 +10,7 @@ Libertadores con 8 grupos de 4). Este módulo es:
      CHAMPIONS / LIBERTADORES. Las funciones de dibujo se reutilizan en el hub y en OTRAS LIGAS.
 """
 
+from alpha_football.ui import navegacion
 import sys
 import random
 import logging
@@ -911,6 +912,7 @@ def render(screen, estado: dict) -> Optional[str]:
     v3.8.0: pantalla de copa (solo consulta; el partido del user se juega desde JUGAR en Inicio).
     Retorna "volver" / "quit" o None.
     """
+    navegacion.propio()      # esta pantalla mueve su propio foco
     try:
         user = _mi_nombre(estado)
         clave_sync = (estado.get('temporada'), getattr(estado.get('liga'), 'jornada_actual', 1))

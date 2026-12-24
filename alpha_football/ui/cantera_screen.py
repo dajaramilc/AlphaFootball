@@ -6,6 +6,7 @@ SUBIR lo pasa al primer equipo con contrato y LIBERAR (con confirmación) lo sac
 """
 from __future__ import annotations
 
+from alpha_football.ui import navegacion
 import logging
 from typing import Optional
 import pygame
@@ -126,6 +127,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             draw_text(screen, "No hay canteranos. Llegarán en el próximo informe.", (32, FILA_Y0), size='md', color='blanco')
         for i, j in enumerate(jugadores):
             fila = _rect_fila(i)
+            navegacion.fila(fila, 'cantera', i, sel, len(jugadores))
             if i == sel:
                 pygame.draw.rect(screen, (30, 45, 75), fila, border_radius=4)
             color = 'dorado' if getattr(j, 'joya', False) else 'blanco'
@@ -140,6 +142,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             draw_button(screen, rects['subir'], "SUBIR (S)", rects['subir'].collidepoint(mouse_pos))
             draw_button(screen, rects['liberar'], "CONFIRMAR" if confirma is not None else "LIBERAR (L)",
                         rects['liberar'].collidepoint(mouse_pos) or confirma is not None)
+            if confirma is not None:
+                navegacion.registrar(rects['liberar'], forzar=True, principal=True)
         else:
             draw_panel(screen, R_FICHA)
         return None

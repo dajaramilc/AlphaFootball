@@ -8,6 +8,7 @@ los partidos de la última jornada jugada de la liga elegida.
 """
 from __future__ import annotations
 
+from alpha_football.ui import navegacion
 import logging
 from typing import Optional
 
@@ -227,6 +228,7 @@ def _clave_tabla(eq):
 
 
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
+    navegacion.propio()      # esta pantalla mueve su propio foco
     try:
         ligas = ligas_disponibles(estado)
         if not ligas:

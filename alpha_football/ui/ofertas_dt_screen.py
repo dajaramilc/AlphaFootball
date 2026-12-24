@@ -7,6 +7,7 @@ v4.7.0: también la oferta por tu calificación (ofertas_dt, antes en OBJETIVOS)
 """
 from __future__ import annotations
 
+from alpha_football.ui import navegacion
 import logging
 from typing import Optional
 import pygame
@@ -89,6 +90,7 @@ def filas(estado: dict) -> list:
 
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
     """Lista de ofertas (máx. 4) con ACEPTAR / RECHAZAR."""
+    navegacion.propio()      # esta pantalla mueve su propio foco
     try:
         ofertas = filas(estado)
         mouse_pos = pygame.mouse.get_pos()

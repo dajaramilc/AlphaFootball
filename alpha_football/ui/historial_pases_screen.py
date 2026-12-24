@@ -7,6 +7,7 @@ v4.4.0: clic en el título de una columna ordena por ella (otro clic invierte el
 """
 from __future__ import annotations
 
+from alpha_football.ui import navegacion
 import logging
 from typing import Optional
 import pygame
@@ -121,6 +122,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         draw_text(screen, "HISTORIAL DE PASES", (16, 12), size='lg', color='dorado')
         for t, nombre in (('general', "GENERAL"), ('propio', "PROPIO")):
             draw_button(screen, rects[t], nombre, rects[t].collidepoint(mouse_pos) or t == tab)
+            navegacion.registrar(rects[t], nombre, pestana='tipo', activa=t == tab)
             if t == tab:
                 pygame.draw.rect(screen, COLORS['dorado'], rects[t], width=2, border_radius=8)
         paginas = max(1, -(-len(pases) // FILAS_VISIBLES))
@@ -132,6 +134,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         draw_panel(screen, R_LISTA)
         for i, (titulo, x) in enumerate(COLUMNAS):
             activa = CLAVES[i] == orden_col
+            navegacion.registrar(_rect_columna(i), titulo)
             if _rect_columna(i).collidepoint(mouse_pos) or activa:
                 pygame.draw.rect(screen, (30, 45, 75), _rect_columna(i), border_radius=4)
             draw_text(screen, titulo + ((" ↓" if orden_desc else " ↑") if activa else ""),

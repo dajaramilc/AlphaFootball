@@ -126,6 +126,9 @@ def draw_pitch_lines(screen: pygame.Surface) -> None:
         # En caso de error, capturamos para no interrumpir el flujo visual
         logger.error(f"Error al dibujar líneas del campo en carrera: {error_pitch}. Continuando con ejecución.")
 
+from alpha_football.ui import navegacion   # noqa: E402
+
+
 def draw_styled_button(screen: pygame.Surface, rect: pygame.Rect, text: str, hover: bool, accent_color: tuple[int, int, int] | str, enabled: bool = True) -> pygame.Rect:
     """
     Dibuja un botón interactivo de acuerdo con la nueva identidad de colores.
@@ -133,6 +136,7 @@ def draw_styled_button(screen: pygame.Surface, rect: pygame.Rect, text: str, hov
     """
     try:
         button_rect = pygame.Rect(rect)
+        navegacion.registrar(button_rect, text)
         
         # Conversión del color de acento si viene como Hex string o tipo diferente
         real_accent = accent_color
@@ -317,6 +321,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
     superior de la liga): totales, temporada por temporada y palmarés del Balón de Oro.
     VOLVER / Esc regresa a la liga. Rueda o flechas para desplazar las temporadas.
     """
+    navegacion.propio()      # esta pantalla mueve su propio foco
     try:
         liga = estado.get('liga')
         mi_equipo = estado.get('mi_equipo')

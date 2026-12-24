@@ -7,6 +7,7 @@ Teclado: ↑ ↓ elegir · Enter negociar · Supr quitar · clic en la caja para
 """
 from __future__ import annotations
 
+from alpha_football.ui import navegacion
 import logging
 from typing import Optional
 
@@ -156,6 +157,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         draw_text(screen, f"{mi.nombre}  ·  Presupuesto {B._dinero(mi.balance)}  ·  {len(N._favs(estado))} favoritos",
                   (16, 38), size='sm', color='verde')
         draw_button(screen, R_VOLVER, "VOLVER", R_VOLVER.collidepoint(mouse_pos))
+        navegacion.registrar(R_NOMBRE, campo='texto', ok_enter=True)
         pygame.draw.rect(screen, (15, 22, 40), R_NOMBRE, border_radius=6)
         pygame.draw.rect(screen, COLORS['dorado'] if f['texto_activo'] else COLORS['azul'], R_NOMBRE, width=2, border_radius=6)
         cursor = "|" if f['texto_activo'] and (pygame.time.get_ticks() // 500) % 2 == 0 else ""
@@ -174,6 +176,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 break
             j, club, etiqueta = res[k]
             fila = _rect_fila(i)
+            navegacion.fila(fila, 'favoritos', k, f['sel'], len(res), enter=True)
             if k == f['sel']:
                 pygame.draw.rect(screen, (30, 45, 75), fila, border_radius=4)
                 pygame.draw.rect(screen, COLORS['dorado'], fila, width=1, border_radius=4)

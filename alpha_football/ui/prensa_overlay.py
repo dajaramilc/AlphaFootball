@@ -9,6 +9,7 @@ La lógica (efectos, noticias, tensión) vive en `prensa.py`.
 """
 from __future__ import annotations
 
+from alpha_football.ui import navegacion
 import logging
 from typing import Optional
 
@@ -110,6 +111,7 @@ def dibujar(screen, estado: dict, mouse_pos=(0, 0)) -> None:
     if not ov:
         return
     try:
+        navegacion.modal()
         screen.blit(_velo_superficie(), (0, 0))
         draw_panel(screen, R_PANEL)
         x, ancho = R_PANEL.x + 24, R_PANEL.w - 48

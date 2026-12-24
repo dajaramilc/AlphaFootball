@@ -283,6 +283,9 @@ def draw_pitch_lines(screen: pygame.Surface) -> None:
     except Exception as error_pitch:
         logger.error(f"Error al dibujar líneas de campo: {error_pitch}. Continuando con ejecución normal.")
 
+from alpha_football.ui import navegacion   # noqa: E402
+
+
 def draw_styled_button(screen: pygame.Surface, rect: pygame.Rect, text: str, hover: bool, accent_color: tuple[int, int, int], enabled: bool = True) -> pygame.Rect:
     """
     Dibuja un botón interactivo y premium de acuerdo con la nueva identidad de colores.
@@ -290,6 +293,7 @@ def draw_styled_button(screen: pygame.Surface, rect: pygame.Rect, text: str, hov
     """
     try:
         button_rect = pygame.Rect(rect)
+        navegacion.registrar(button_rect, text)
         if not enabled:
             # Color apagado para botones deshabilitados/bloqueados
             bg_color = (25, 25, 35)
@@ -443,6 +447,7 @@ def _manejar_dialogo_salir(estado, key_events, click_pos) -> Optional[str]:
 
 def _dibujar_dialogo_salir(screen, mouse_pos) -> None:
     """v3.6.0: velo + panel con las 3 opciones de salida."""
+    navegacion.modal()
     velo = pygame.Surface((SCREEN_W, SCREEN_H), pygame.SRCALPHA)
     velo.fill((0, 0, 0, 170))
     screen.blit(velo, (0, 0))
@@ -1055,7 +1060,12 @@ def _render_feed(screen, estado: dict, ahora: int) -> None:
         cuenta = (f"{len(feed)} noticia{'s' if len(feed) != 1 else ''}" if len(feed) <= VISIBLES_FEED
                   else f"{s + 1}-{s + len(visibles)} / {len(feed)}")
         draw_text(screen, cuenta, (172, R_TABLA.y + 14), size='sm', color='azul', shadow=False)
+        en_foco = navegacion.enfocado() if navegacion.activa(estado) else None
+        if en_foco and en_foco['texto'] == 'NOTICIA':     # con el foco en una tarjeta, el feed no corre
+            estado['feed_t0'] = estado.get('feed_t0', ahora) + max(0, ahora - estado.get('_feed_visto', ahora))
+        estado['_feed_visto'] = ahora
         for noticia, r in zip(visibles, rects_feed(len(visibles))):
+            navegacion.registrar(r, 'NOTICIA')
             screen.blit(V.tarjeta(noticia, r.w, r.h), r.topleft)
             pygame.draw.rect(screen, COLORS.get('dorado', (255, 215, 0)), r, width=2)
     t = ahora - int(estado.get('feed_fade_ms', -FUNDIDO_MS) or 0)
@@ -1068,6 +1078,7 @@ def _render_feed(screen, estado: dict, ahora: int) -> None:
 def _dibujar_tabs_tabla(screen, activa: str, mouse_pos) -> None:
     for clave, texto in (('noticias', "NOTICIAS"), ('liga', "LIGA"), ('copa', "COPA")):
         r = rect_tab_tabla(clave)
+        navegacion.registrar(r, texto)
         on = clave == activa
         pygame.draw.rect(screen, COLORS.get('azul', (0, 191, 255)) if on else
                          ((30, 45, 75) if r.collidepoint(mouse_pos) else (15, 22, 40)), r, border_radius=6)
@@ -1126,7 +1137,7 @@ def _render_tabla_copa(screen, estado, mouse_pos=(0, 0)) -> None:
 def _render_inicio(screen, estado, liga, mi_equipo, info, jugados, mouse_pos, click_pos) -> Optional[str]:
     """Tablero de Inicio: tabla, historial, JUGAR, avisos, panel de jornada y tu club."""
     partido_usuario, esta_finalizada, fase_copa, _rival = info
-    foco = int(estado.get('hub_foco', 0))
+    foco = -1 if navegacion.activa(estado) else int(estado.get('hub_foco', 0))
     es_segunda = getattr(liga, 'division', 1) == 2
     azul = COLORS.get('azul', (0, 191, 255))
     dorado = COLORS.get('dorado', (255, 215, 0))
@@ -1214,6 +1225,7 @@ def _render_inicio(screen, estado, liga, mi_equipo, info, jugados, mouse_pos, cl
     try:
         hover = R_JUGAR.collidepoint(mouse_pos) and habilitado
         draw_styled_button(screen, R_JUGAR, "", hover or foco == 0, COLORS.get('verde', (0, 255, 136)), habilitado)
+        navegacion.registrar(R_JUGAR, l1, principal=True)
         if foco == 0 and not hover:
             pygame.draw.rect(screen, dorado, R_JUGAR, width=3, border_radius=8)
         draw_text(screen, l1, (R_JUGAR.x + 20, R_JUGAR.y + 10), size='lg',
@@ -1238,6 +1250,7 @@ def _render_inicio(screen, estado, liga, mi_equipo, info, jugados, mouse_pos, cl
         if l3:
             draw_text(screen, l3, (R_JUGAR.x + 20, R_JUGAR.y + 70), size='sm', color='azul')
         if l1 == "CONTINUAR":      # v0.4.12.0: avanzar de a un día
+            navegacion.registrar(R_DIA, "+1 DÍA")
             pygame.draw.rect(screen, (30, 45, 75) if R_DIA.collidepoint(mouse_pos) else (15, 22, 40), R_DIA, border_radius=6)
             pygame.draw.rect(screen, COLORS.get('azul', (0, 191, 255)), R_DIA, width=1, border_radius=6)
             _s_dia = get_font('sm').render("+1 DÍA", True, (255, 255, 255))
@@ -1245,6 +1258,7 @@ def _render_inicio(screen, estado, liga, mi_equipo, info, jugados, mouse_pos, cl
         if l1 == "ÚLTIMO DÍA":      # v0.4.14.0: AVANZAR 1 HORA y CERRAR MERCADO
             for _rb, _tb in ((R_HORA, "AVANZAR 1 HORA"),
                              (R_CERRAR, "¿CERRAR? ENTER" if _cierre_pedido(estado) else "CERRAR MERCADO")):
+                navegacion.registrar(_rb, _tb)
                 pygame.draw.rect(screen, (30, 45, 75) if _rb.collidepoint(mouse_pos) else (15, 22, 40), _rb, border_radius=6)
                 pygame.draw.rect(screen, COLORS.get('dorado', (255, 215, 0)), _rb, width=1, border_radius=6)
                 _sb = get_font('sm').render(_tb, True, (255, 255, 255))
@@ -1412,7 +1426,7 @@ def _render_tarjetas(screen, estado, tab, mouse_pos, click_pos) -> Optional[str]
     """Pestañas DIRECCIÓN / NEGOCIACIONES / OFICINA: tarjetas grandes que abren cada pantalla."""
     tarjetas = TARJETAS.get(tab, [])
     rects = _rects_tarjetas(len(tarjetas))
-    foco = int(estado.get('hub_foco', 0))
+    foco = -1 if navegacion.activa(estado) else int(estado.get('hub_foco', 0))
     try:
         draw_text(screen, TITULOS.get(tab, tab.upper()), (32, 112), size='lg', color='dorado')
         n_ofertas = len(estado.get('ofertas_recibidas') or [])
@@ -1427,6 +1441,7 @@ def _render_tarjetas(screen, estado, tab, mouse_pos, click_pos) -> Optional[str]
         for i, ((titulo, sub, destino), rect) in enumerate(zip(tarjetas, rects)):
             hover = rect.collidepoint(mouse_pos)
             draw_styled_button(screen, rect, "", hover or i == foco, COLORS.get('azul', (0, 191, 255)))
+            navegacion.registrar(rect, titulo)
             if i == foco and not hover:
                 pygame.draw.rect(screen, COLORS.get('dorado', (255, 215, 0)), rect, width=3, border_radius=8)
             tam_titulo = 'lg' if get_font('lg').size(titulo)[0] <= rect.width - 48 else 'md'    # v0.4.23.0: tarjetas de 392 px
@@ -1547,6 +1562,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             estado.pop('confirmar_cierre_mercado', None)
         if tab == 'inicio' and (anterior in VUELVEN_A_JUGAR or foco not in (0, 1)):
             foco, bar_foco = 0, 0
+            if anterior in VUELVEN_A_JUGAR:
+                navegacion.olvidar(estado, 'league_screen')
 
         try:  # v0.4.11.0: la primera vez que se ve el calendario de la temporada, revisa los choques
             from alpha_football import calendario as _cal
@@ -1626,6 +1643,14 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
 
         # --- Teclado ---
         for ev in key_events:
+            if navegacion.activa(estado) and ev.key in navegacion.FLECHAS:
+                continue                    # en el borde: el foco por dirección no tiene a dónde ir
+            if ev.key == pygame.K_TAB:      # pestaña siguiente (Mayús+Tab, la anterior)
+                paso = -1 if ev.mod & pygame.KMOD_SHIFT else 1
+                bar_foco = (PESTANAS.index(tab) + paso) % len(PESTANAS)
+                tab, foco = PESTANAS[bar_foco], 0
+                navegacion.enfocar(_rects_barra()[bar_foco])
+                continue
             if ev.key == pygame.K_j:
                 _guardar_foco()
                 return _accion_jugar(estado, partido_usuario, esta_finalizada, fase_copa)
@@ -1637,9 +1662,11 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 continue
             if ev.key == pygame.K_c and tab == 'inicio':     # v0.4.14.0: CERRAR MERCADO
                 _pedir_cierre(estado)
+                navegacion.enfocar(R_CERRAR)                  # Enter confirma ahí
                 continue
             if ev.key == pygame.K_r:
                 tab, bar_foco, foco = 'inicio', 0, 1
+                navegacion.enfocar(_rects_jornada()[0])
             elif ev.key in (pygame.K_LEFT, pygame.K_RIGHT):
                 paso = -1 if ev.key == pygame.K_LEFT else 1
                 if tab == 'inicio' and foco == 1 and bar_foco == 0:
@@ -1717,6 +1744,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         try:
             try:   # v4.2.0: sobre de correo con los no leídos
                 from alpha_football import correo as _correo
+                navegacion.registrar(R_SOBRE, 'CORREO')
                 dibujar_sobre(screen, R_SOBRE, _correo.no_leidos(estado), R_SOBRE.collidepoint(mouse_pos))
             except Exception as e_sobre:
                 logger.error(f"No se pudo dibujar el sobre de correo: {e_sobre}")
@@ -1725,7 +1753,12 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 color = COLORS.get(col, (0, 191, 255))
                 activa = clave == tab
                 _boton_barra(screen, rect, l1, l2, rect.collidepoint(mouse_pos) or activa, color,
-                             foco=(i == bar_foco and not rect.collidepoint(mouse_pos)))
+                             foco=(i == bar_foco and not rect.collidepoint(mouse_pos)
+                                   and not navegacion.activa(estado)))
+                if i < len(PESTANAS):
+                    navegacion.registrar(rect, l1, pestana='barra', activa=activa)
+                else:
+                    navegacion.registrar(rect, l1)
                 if activa:
                     pygame.draw.rect(screen, color, pygame.Rect(rect.x + 8, rect.bottom + 2, rect.width - 16, 4))
                 if clave == 'negociaciones' and n_ofertas > 0:

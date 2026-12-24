@@ -6,6 +6,7 @@ media, potencial y precio. Sin buscar muestra los mejores; tras buscar se puede 
 """
 from __future__ import annotations
 
+from alpha_football.ui import navegacion
 import logging
 from typing import Optional
 import pygame
@@ -188,6 +189,7 @@ def _manejar_overlay(estado, b, eventos_teclado: list, click_pos) -> bool:
 
 def _dibujar_overlay(screen, estado, b, mouse_pos) -> None:
     """v3.6.0: panel de filtros sobre el buscador."""
+    navegacion.modal()
     d = b.get('borrador') or b['filtros']
     velo = pygame.Surface((SCREEN_W, SCREEN_H), pygame.SRCALPHA)
     velo.fill((0, 0, 0, 170))
@@ -207,6 +209,7 @@ def _dibujar_overlay(screen, estado, b, mouse_pos) -> None:
                 draw_button(screen, rp, txt, rp.collidepoint(mouse_pos))
             caja = rect_campo(clave)
             activo = b.get('campo') == clave
+            navegacion.registrar(caja, campo='num')
             pygame.draw.rect(screen, (15, 22, 40), caja, border_radius=6)
             pygame.draw.rect(screen, COLORS['dorado'] if activo else COLORS['azul'], caja,
                              width=2 if activo else 1, border_radius=6)
@@ -461,6 +464,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         draw_button(screen, rects['volver'], "VOLVER", rects['volver'].collidepoint(mouse_pos))
 
         caja = rects['nombre']
+        navegacion.registrar(caja, campo='texto', ok_enter=True)
         pygame.draw.rect(screen, (15, 22, 40), caja, border_radius=6)
         pygame.draw.rect(screen, COLORS['dorado'] if b['texto_activo'] else COLORS['azul'], caja, width=2, border_radius=6)
         cursor = "|" if b['texto_activo'] and (pygame.time.get_ticks() // 500) % 2 == 0 else ""
@@ -500,6 +504,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 break
             j, club, etiqueta = res[k]
             fila = _rect_fila(i)
+            navegacion.fila(fila, 'buscador', k, b['sel'], len(res))
             if k == b['sel']:
                 pygame.draw.rect(screen, (30, 45, 75), fila, border_radius=4)
                 pygame.draw.rect(screen, COLORS['dorado'], fila, width=1, border_radius=4)

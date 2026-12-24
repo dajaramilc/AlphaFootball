@@ -6,6 +6,7 @@ v2.6.0: todos los jugadores del user en una lista ordenable; clic / ↑↓ muest
 """
 from __future__ import annotations
 
+from alpha_football.ui import navegacion
 import logging
 from typing import Optional
 import pygame
@@ -114,6 +115,7 @@ def _filas_prestamos(estado: dict) -> list:
 
 
 def _dibujar_overlay_prestamos(screen, estado: dict, mouse_pos) -> None:
+    navegacion.modal()
     pygame.draw.rect(screen, (14, 20, 38), R_OVERLAY_PR, border_radius=10)
     pygame.draw.rect(screen, COLORS['dorado'], R_OVERLAY_PR, width=2, border_radius=10)
     draw_text(screen, "PRÉSTAMOS", (R_OVERLAY_PR.x + 20, R_OVERLAY_PR.y + 16), size='lg', color='dorado')
@@ -273,6 +275,7 @@ def _confirmar_liberar(estado: dict, jugadores: list) -> None:
 
 def _dibujar_overlay_liberar(screen, estado: dict, jugadores: list, mouse_pos) -> None:
     """v0.4.27.0: ventana modal: a quién se libera, cuánto cuesta y cómo queda el saldo; CONFIRMAR / CANCELAR."""
+    navegacion.modal()
     jid = estado.get('plantilla_liberar_sel')
     jugador = next((j for j in jugadores if getattr(j, 'id', None) == jid), None)
     if jugador is None:
@@ -315,6 +318,7 @@ def _dibujar_overlay_liberar(screen, estado: dict, jugadores: list, mouse_pos) -
 def _boton_chico(screen, rect: pygame.Rect, texto: str, hover: bool, size: str = 'xs') -> None:
     """v0.4.27.0: botón de las opciones de la ficha con letra pequeña (el 'md' de draw_button no cabía en su
     recuadro). Mismos colores que draw_button; el texto va centrado y, si aun así no cabe, recortado."""
+    navegacion.registrar(rect, texto)
     try:
         if hover:
             fondo, borde, color = (30, 40, 70), COLORS['verde'], COLORS['verde']
@@ -543,6 +547,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         for clave, titulo, x in COLUMNAS:
             activo = clave is not None and clave == orden_vis[0]
             r_col = rect_columna(clave) if clave else None
+            if r_col is not None:
+                navegacion.registrar(r_col, titulo)
             if r_col is not None and r_col.collidepoint(mouse_pos):
                 pygame.draw.rect(screen, (24, 32, 54), r_col, border_radius=4)
             draw_text(screen, titulo, (x, R_LISTA.y + 10), size='sm', color='verde' if activo else 'dorado')
@@ -568,6 +574,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             idx = orden[k]
             j = jugadores[idx]
             fila = _rect_fila(i)
+            navegacion.fila(fila, 'plantilla', k, pos_sel, len(orden))
             if k == pos_sel:
                 pygame.draw.rect(screen, (30, 45, 75), fila, border_radius=4)
                 pygame.draw.rect(screen, COLORS['dorado'], fila, width=1, border_radius=4)

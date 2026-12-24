@@ -9,6 +9,7 @@ v3.5.0: lista a la izquierda, ficha del jugador a la derecha y CONTRAOFERTAR (co
 """
 from __future__ import annotations
 
+from alpha_football.ui import navegacion
 import logging
 from typing import Optional
 import pygame
@@ -184,6 +185,7 @@ def _texto_respuesta_club(of: dict) -> str:
 
 
 def _dibujar_panel_contra(screen, estado: dict, of: dict, mouse_pos) -> None:
+    navegacion.modal()
     pygame.draw.rect(screen, (14, 20, 38), R_PANEL, border_radius=10)
     pygame.draw.rect(screen, COLORS.get('dorado', (255, 215, 0)), R_PANEL, width=2, border_radius=10)
     pr = of.get('prestamo')
@@ -311,6 +313,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
 
         for i, o in enumerate(ofertas[inicio:inicio + MAX_VISIBLES]):
             _dibujar_tarjeta(screen, rect_oferta(i), o, inicio + i == sel, mouse_pos)
+            navegacion.fila(rect_oferta(i), 'ofertas', inicio + i, sel, len(ofertas))
         if len(ofertas) > MAX_VISIBLES:
             draw_text(screen, f"{inicio + 1}-{min(len(ofertas), inicio + MAX_VISIBLES)} de {len(ofertas)}",
                       (16, 594), size='sm', color='azul')

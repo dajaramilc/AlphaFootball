@@ -1,0 +1,70 @@
+# Jugar con teclado o con control
+
+## Botones
+
+| Control (Xbox / PlayStation) | Hace | Tecla |
+|---|---|---|
+| Cruceta, palanca izquierda | Mover el foco (mantener = repite) | Flechas |
+| A / Cruz | Elegir | Enter |
+| B / Círculo | Volver o cerrar el diálogo | Esc |
+| X / Cuadrado | Acción secundaria de la pantalla (la dice la barra) | según pantalla |
+| Y / Triángulo | Ayuda | H |
+| LB RB / L1 R1 | Pestaña anterior / siguiente | ← → donde no hay pestañas dibujadas |
+| LT RT / L2 R2 | Página. En el hub: noticias / cerrar mercado | RePág / AvPág (hub: N, C) |
+| Start / Options | Opciones (en carrera) | O |
+| Select / Share | Correo (en carrera) | M |
+
+Con teclado, los atajos de siempre siguen. Cambia una cosa: en las pantallas con foco por dirección las
+flechas mueven el foco; si no hay nada en esa dirección, llegan a la pantalla como antes (mes, desplazamiento).
+El mouse, al moverse, oculta el foco y Enter vuelve a hacer lo de antes.
+
+## Cómo está hecho
+
+`alpha_football/mando.py` traduce el control a teclas, `ui/navegacion.py` mueve el foco sobre los botones
+que se dibujan y `ui/teclado_virtual.py` es el teclado en pantalla. Un botón nuevo hecho con `draw_button`
+ya entra; uno dibujado a mano necesita `navegacion.registrar(rect)`. Una pantalla con foco propio llama a
+`navegacion.propio()` y un diálogo a `navegacion.modal()`.
+
+## Pantallas
+
+«Dirección» = foco por flechas sobre los botones. «Propio» = el foco que ya tenía.
+
+| Pantalla | Foco | A qué se llega | Qué falta |
+|---|---|---|---|
+| menu | Propio; alta del DT por dirección | Menú, país, división, club, amistoso, cargar, DT; O / Start abre Opciones | — |
+| league_screen | Dirección | Barra, correo, pestañas y tarjetas de noticias, VER COPA, historial, jugar, +1 día, jornadas, salir. Tab / LB RB cambian de pestaña | — |
+| match_screen | Dirección | Velocidad, táctica, rival, mentalidad, penales, cambio por lesión, postpartido | El volumen |
+| copa_screen | Propio | Pestañas, fechas, selector de copa (C / X) | — |
+| career_screen | Propio | Historial y logros (L / X) | — |
+| team_screen | Dirección | Jugadores, banco, reservas, formación, estilo, mentalidad, auto, confirmar, cancelar | — |
+| options_screen | Dirección | Volumen, pantalla completa, importar música y sus resultados, playlist, guardar, volver | — |
+| prepartido_screen | Propio; conferencia por dirección | Jugar, simular, dirección, rival, volver, prensa | — |
+| ofertas_screen | Dirección | Ofertas, aceptar, rechazar, contraofertar, monto (X), volver | — |
+| stats_screen | Propio | Pestañas, liga / mi equipo, volver | — |
+| save_slots_screen | Dirección | Slots, volver, salir al menú, borrar (X) | — |
+| resumen_temporada_screen | Propio | Empezar temporada | — |
+| edit_screen | Dirección | Secciones, listas, campos (con teclado en pantalla), desplegables, archivo | Recorrer listas largas es fila a fila |
+| promo_releg_screen | Propio | Continuar | — |
+| otras_ligas_screen | Propio | País, división, copas (C / X), volver | — |
+| plantilla_screen | Dirección | Lista, columnas, orden, ficha, préstamos, liberar | — |
+| cantera_screen | Dirección | Lista, subir, liberar, volver | — |
+| calendario_screen | Dirección | Días (simular hasta ahí), meses, volver | — |
+| buscador_screen | Dirección | Nombre, filtros, orden, resultados, fichar, préstamo, favorito | — |
+| favoritos_screen | Dirección | Buscar, lista, fichar, préstamo, quitar | — |
+| historial_pases_screen | Dirección | Pestañas, columnas, desplazar, volver | — |
+| ojeador_screen | Propio | Fichar, favorito (F / X), volver | — |
+| objetivos_screen | Propio | Reglas (I / X), volver | — |
+| correo_screen | Dirección | Mensajes, texto largo, decisiones, acción, borrar | — |
+| notificaciones_screen | Dirección | Mensajes, ver todos, volver | — |
+| noticias_screen | Propio | Lista, ficha, botón de la noticia, favorito | — |
+| despido_screen | Propio | Elegir club | — |
+| finanzas_screen | Dirección | Espaldarazo, historial, volver | — |
+| patrocinios_screen | Dirección | Espacios, ofertas, firmar, prima, negociar, rescindir | — |
+| negociacion_screen | Propio | Ofertar, cláusula, montos (X = teclado), contrato, favorito, volver | X abre el teclado solo en la oferta al club |
+| contrato_dt_screen | Propio | Ofertas, aceptar, rechazar (R / X), volver | — |
+| veredicto_screen | Propio | Continuar | — |
+| gala_balon_screen | Propio | Continuar | — |
+| ofertas_dt_screen | Propio | Aceptar, rechazar, volver | — |
+
+No se ha probado con un control físico: las pruebas simulan los eventos
+(`tests/test_control_mando.py`, `tests/test_control_pantallas.py`).

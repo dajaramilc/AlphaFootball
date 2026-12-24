@@ -11,6 +11,7 @@ Agrega sobre todos los jugadores de la liga del usuario.
 """
 from __future__ import annotations
 
+from alpha_football.ui import navegacion
 import logging
 from typing import Optional
 import pygame
@@ -66,6 +67,7 @@ def _jugadores_con_club(estado: dict) -> list:
 
 
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
+    navegacion.propio()      # esta pantalla mueve su propio foco
     try:
         estado.setdefault('stats_tab', 'goles')
         estado.setdefault('stats_scope', 'liga')  # 'liga' (predomina) o 'mi_equipo'

@@ -7,6 +7,7 @@ Las renovaciones usan solo el paso 2. Estado en estado['neg'] (negociacion.inici
 """
 from __future__ import annotations
 
+from alpha_football.ui import navegacion
 import logging
 from typing import Optional
 import pygame
@@ -40,9 +41,9 @@ CLAUSULAS = [1.5, 2.0, 3.0]
 def _orden_foco(etapa: str, modo: str = '') -> list:
     """v4.2.0: botones que recorre el teclado en cada etapa (el primero tiene el foco al entrar)."""
     if modo == 'prestamo' and etapa == 'jugador':      # préstamo: mismo contrato, solo PROPONER
-        return ['proponer', 'volver']
-    return {'club': ['ofertar', 'clausula', 'monto_menos', 'monto_mas', 'volver'],
-            'jugador': ['proponer', 'sal_menos', 'sal_mas', 'anios_menos', 'anios_mas', 'clau_ciclo', 'volver'],
+        return ['proponer', 'volver', 'favorito']
+    return {'club': ['ofertar', 'clausula', 'monto_menos', 'monto_mas', 'volver', 'favorito'],
+            'jugador': ['proponer', 'sal_menos', 'sal_mas', 'anios_menos', 'anios_mas', 'clau_ciclo', 'volver', 'favorito'],
             }.get(etapa, ['volver'])
 
 
@@ -88,6 +89,7 @@ def _caja(screen, rect, texto, color='blanco'):
 
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
     """Retorna la pantalla de origen al terminar/cancelar, o None para seguir aquí."""
+    navegacion.propio()      # esta pantalla mueve su propio foco
     try:
         neg = estado.get('neg')
         if neg is not None and not neg.get('_foco_listo'):   # v4.2.0: cada negociación arranca en OFERTAR

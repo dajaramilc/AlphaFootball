@@ -6,6 +6,7 @@ Implementa una interfaz alineada a la izquierda, efectos de fútbol alegre en el
 sistema de partículas animadas y soporte para el nuevo logotipo.
 """
 
+from alpha_football.ui import navegacion
 import pygame
 import sys
 import logging
@@ -711,6 +712,7 @@ def _dibujar_boton_premium(screen: pygame.Surface, rect: pygame.Rect, texto: str
     Dibuja un botón interactivo elegante y premium con bordes redondeados y efectos interactivos.
     Si hay hover, el botón se desplaza ligeramente, el borde brilla en verde neón y aparece un balón alegre girando.
     """
+    navegacion.registrar(rect, texto)
     button_rect = pygame.Rect(rect)
     try:
         # Desplazamiento interactivo suave cuando hay hover
@@ -774,6 +776,7 @@ def _dibujar_boton_rojo(screen: pygame.Surface, rect: pygame.Rect, texto: str, h
     Dibuja un botón rojo premium interactivo con bordes redondeados y efectos interactivos.
     Utilizado para confirmación y acciones destructivas (p.ej. eliminar slots de guardado).
     """
+    navegacion.registrar(rect, texto)
     button_rect = pygame.Rect(rect)
     try:
         if hover:
@@ -1088,6 +1091,8 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
     Dibuja la pantalla del menú y gestiona los clics e interacciones del usuario.
     Retorna la acción elegida (por ejemplo, 'league_screen') o None si permanece en el menú.
     """
+    if estado.get('menu_step', 'main') != 'dt_setup':
+        navegacion.propio()  # el menú y sus grillas mueven su propio foco
     # 1. Inicialización y validación del paso actual del menú
     if 'menu_step' not in estado:
         estado['menu_step'] = 'main'
@@ -1155,6 +1160,8 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                 foco = (foco - 1) % len(botones)
             elif ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
                 accion = botones[foco][2]
+            elif ev.key == pygame.K_o:            # Start del control
+                accion = 'opciones'
         estado['menu_foco'] = foco
         for i, (texto, r, _a) in enumerate(botones):
             _dibujar_boton_premium(screen, r, texto, i == foco)
@@ -1561,6 +1568,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
         draw_text(screen, "Nombre del DT:", (100, 248), size='sm', color='blanco')
         name_rect = R_DT_NOMBRE
         foco_name = (estado['dt_focus'] == 'name')
+        navegacion.registrar(name_rect, campo='texto', principal=True)
         pygame.draw.rect(screen, (12, 18, 36), name_rect, border_radius=6)
         pygame.draw.rect(screen, COLORS.get('verde', (0, 255, 136)) if foco_name else COLORS.get('azul', (0, 191, 255)),
                          name_rect, width=2, border_radius=6)
@@ -1583,6 +1591,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
         draw_text(screen, "Otra nacionalidad:", (560, 335), size='sm', color='blanco')
         nac_rect = R_DT_NAC_LIBRE
         foco_nac = (estado['dt_focus'] == 'nac')
+        navegacion.registrar(nac_rect, campo='texto')
         pygame.draw.rect(screen, (12, 18, 36), nac_rect, border_radius=6)
         pygame.draw.rect(screen, COLORS.get('verde', (0, 255, 136)) if foco_nac else COLORS.get('azul', (0, 191, 255)),
                          nac_rect, width=2, border_radius=6)
@@ -2072,7 +2081,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
         equipos = liga_obj.equipos if liga_obj else []
         # v4.2.0: flechas + Enter; ESC vuelve
         rects_am = [pygame.Rect(100 + (i % 2) * 330, 230 + (i // 2) * 65, 300, 50) for i in range(len(equipos))]
-        foco_am, clic_tec = teclado_a_clic(estado, 'menu_foco_amis', rects_am, key_events, columnas=2,
+        foco_am, clic_tec = teclado_a_clic(estado, 'menu_foco_amis', rects_am + [R_AMIS_OTRO_PAIS], key_events, columnas=2,
                                            esc_rect=R_AMIS_VOLVER)
         click_pos = clic_tec or click_pos
         for i, equipo in enumerate(equipos):
@@ -2094,7 +2103,8 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                     return 'prepartido_screen'
         # Botón para cambiar de país sin perder el equipo ya elegido.
         otra_liga_rect = R_AMIS_OTRO_PAIS
-        _dibujar_boton_premium(screen, otra_liga_rect, "OTRO PAÍS", otra_liga_rect.collidepoint(mouse_pos))
+        _dibujar_boton_premium(screen, otra_liga_rect, "OTRO PAÍS",
+                               otra_liga_rect.collidepoint(mouse_pos) or foco_am == len(equipos))
         if click_pos and otra_liga_rect.collidepoint(click_pos):
             estado['menu_step'] = 'amistoso_country'
         volver_rect = R_AMIS_VOLVER
