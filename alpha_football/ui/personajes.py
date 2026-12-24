@@ -20,6 +20,7 @@ from typing import Any, Optional
 
 import pygame
 
+from alpha_football import identidad
 from alpha_football.ui import manga as M
 
 TINTA, PAPEL, TRAMA = (9, 9, 9), (255, 255, 255), 'trama'
@@ -349,46 +350,19 @@ def _boca(c, cual: str) -> None:
 
 
 # ════════════════════════════════════════════════════════════ camiseta
-# palabra del nombre del club -> (color, segundo color, diseño). El primero que coincida; si no, sale del nombre.
-R_, A_, AZ, BL, NE, AM, VE, GR, VI, NA = ((196, 22, 40), (110, 180, 230), (28, 62, 150), (245, 245, 245), (24, 24, 24),
-                                          (245, 200, 20), (20, 120, 66), (122, 22, 46), (92, 50, 140), (236, 110, 24))
-CLUBES = [
-    ('manchester bi', A_, BL, 'lisa'), ('arsenal', R_, BL, 'mangas'), ('pool', R_, BL, 'lisa'), ('manchester de', R_, NE, 'lisa'),
-    ('chelsea', AZ, BL, 'lisa'), ('spurs', BL, AZ, 'mangas'), ('newcastle', NE, BL, 'rayas'), ('aston', GR, A_, 'mangas'),
-    ('nottingham', R_, BL, 'lisa'), ('brighton', AZ, BL, 'rayas'), ('crystal', AZ, R_, 'rayas'), ('everton', AZ, BL, 'lisa'),
-    ('real madriz', BL, VI, 'lisa'), ('farcelona', AZ, GR, 'rayas'), ('patetico', R_, BL, 'rayas'), ('girona', R_, BL, 'rayas'),
-    ('suciedad', AZ, BL, 'rayas'), ('bilbao', R_, BL, 'rayas'), ('submarino', AM, AZ, 'lisa'), ('betis', VE, BL, 'rayas'),
-    ('sevilla', BL, R_, 'lisa'), ('valencia', BL, NE, 'lisa'), ('celta', A_, BL, 'lisa'), ('rayo', BL, R_, 'banda'),
-    ('piamonte', NE, BL, 'rayas'), ('inter de', AZ, NE, 'rayas'), ('milan ab', R_, NE, 'rayas'), ('napoli', A_, BL, 'lisa'),
-    ('roma', GR, AM, 'lisa'), ('lazio', A_, BL, 'lisa'), ('atalanta', AZ, NE, 'rayas'), ('fiorentina', VI, BL, 'lisa'),
-    ('bologna', R_, AZ, 'rayas'), ('como', AZ, BL, 'lisa'), ('torino', GR, BL, 'lisa'), ('genoa', R_, AZ, 'mitades'),
-    ('flamen', R_, NE, 'aros'), ('palme', VE, BL, 'lisa'), ('botaagua', NE, BL, 'rayas'), ('don pablo', BL, R_, 'aros'),
-    ('flumando', GR, VE, 'rayas'), ('gremiont', A_, NE, 'rayas'), ('corin', BL, NE, 'lisa'), ('colorado', R_, BL, 'lisa'),
-    ('galo', NE, BL, 'rayas'), ('cruzeiro', AZ, BL, 'lisa'), ('vasco', NE, BL, 'banda'), ('boca', AZ, AM, 'franja'),
-    ('river', BL, R_, 'banda'), ('corriendo', A_, BL, 'rayas'), ('desindep', R_, BL, 'lisa'), ('lorenz', AZ, R_, 'rayas'),
-    ('pincha', R_, BL, 'rayas'), ('vélez', BL, AZ, 'franja'), ('canalla', AZ, AM, 'rayas'), ('lanús', GR, BL, 'lisa'),
-    ('narconal', VE, BL, 'lisa'), ('pobres', AZ, BL, 'lisa'), ('aberica', R_, BL, 'lisa'), ('junior', R_, BL, 'rayas'),
-    ('deportivo casi', VE, BL, 'lisa'), ('chanda', R_, BL, 'lisa'), ('faldas', BL, NE, 'lisa'), ('penarol', AM, NE, 'rayas'),
-    ('nacionall', BL, AZ, 'lisa'), ('barcelona', AM, NE, 'lisa'), ('quito', BL, R_, 'lisa'), ('emelec', AZ, BL, 'lisa'),
-    ('aucas', AM, R_, 'lisa'), ('nacional', R_, AZ, 'mangas'), ('leeds', BL, AZ, 'lisa'), ('wolver', NA, NE, 'lisa'),
-]
-DISENOS = ['lisa', 'rayas', 'banda', 'mangas', 'aros', 'mitades', 'franja']
-
-
 def _hash(x) -> int:
     return zlib.crc32(str(x).encode('utf8'))
 
 
 def colores(nombre: str) -> tuple:
-    """(color, segundo color, diseño) de la camiseta de un club, siempre los mismos."""
-    n = str(nombre or '').lower()
-    for palabra, *resto in CLUBES:
-        if palabra in n:
-            return tuple(resto)
-    h, paleta = _hash(n), [R_, A_, AZ, BL, NE, AM, VE, GR, VI, NA]
-    uno = paleta[h % len(paleta)]
-    dos = next(c for c in (BL if uno != BL else NE, NE)[(h >> 8) % 2:] if c != uno) if uno != NE else BL
-    return uno, dos, DISENOS[(h >> 12) % len(DISENOS)]
+    """(color, segundo color, diseño) de la camiseta de un club: los reales, siempre los mismos."""
+    return tela(str(nombre or ''))
+
+
+def tela(equipo: Any) -> tuple:
+    """La camiseta real del club (identidad) como la entiende `busto`."""
+    f = identidad.de(equipo)
+    return f['principal'], f['secundario'], {'liso': 'lisa', 'franjas': 'aros'}.get(f['diseno'], f['diseno'])
 
 
 def _torso(c, camiseta: tuple, piel: int) -> None:
@@ -410,6 +384,12 @@ def _torso(c, camiseta: tuple, piel: int) -> None:
             c.forma([(-210, 226, 1), (0, 238), (210, 226, 1), (210, 282, 1), (0, 294), (-210, 282, 1)], dos, 0)
         elif diseno == 'mitades':
             c.forma([(0, 100, 1), (210, 100, 1), (210, 320, 1), (0, 320, 1)], dos, 0)
+        elif diseno == 'ajedrez':
+            for fila in range(5):
+                for col in range(10):
+                    if (fila + col) % 2:
+                        x, y = -210 + col * 42, 110 + fila * 42
+                        c.forma([(x, y, 1), (x + 42, y, 1), (x + 42, y + 42, 1), (x, y + 42, 1)], dos, 0)
         elif diseno == 'mangas':
             c.forma([(-210, 120, 1), (-112, 130, 1), (-140, 320, 1), (-210, 320, 1)], dos, 0)
             c.forma([(210, 120, 1), (112, 130, 1), (140, 320, 1), (210, 320, 1)], dos, 0)
@@ -465,9 +445,9 @@ def salto(estado: dict, jugador: Any, equipos: list) -> int:
     return _entero(guardados[str(jugador.id)])
 
 
-def busto(jugador: Any, club: str, alto: int, n: int = 0) -> pygame.Surface:
+def busto(jugador: Any, club: str, alto: int, n: int = 0, camiseta: Optional[tuple] = None) -> pygame.Surface:
     """La figura de medio cuerpo a `alto` px, con fondo transparente. Se dibuja una vez."""
-    r, camiseta = rasgos(jugador, n), colores(club)
+    r, camiseta = rasgos(jugador, n), camiseta or colores(club)
 
     def crear():
         k = alto / CAMPO.h

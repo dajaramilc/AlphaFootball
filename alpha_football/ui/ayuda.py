@@ -283,13 +283,16 @@ def _union(rects) -> pygame.Rect:
 def _ayuda_menu(estado: dict) -> list:
     from alpha_football.ui import menu as M
     paso = estado.get('menu_step', 'main')
+    camino = (_union(M.menu_pasos.rects_migas(3 if paso.startswith('amistoso') else 4)), "El camino",
+              "Los pasos ya hechos: clic para volver a cambiar lo elegido.")
     if paso in ('select_country', 'amistoso_country'):
         amis = paso == 'amistoso_country'
         return [
             (_union(M.rects_paises()), "Países",
              "Elige el país " + ("del equipo del amistoso." if amis else "donde empezar tu carrera.")
              + " Flechas para moverte, Enter para elegir."),
-            (M.R_INFO_PAIS, "Información", "Datos del país sobre el que está el mouse: ligas y nivel."),
+            (M.R_INFO_PAIS, "Información", "El país señalado: sus dos ligas, su copa y los clubes de 1ª."),
+            (M.R_ACCION, "Elegir país", "Pasa a la división del país señalado."),
             (M.R_VOLVER_ABAJO, "Volver", "Regresa al paso anterior (también ESC)."),
         ]
     if paso in ('select_division', 'amistoso_division'):
@@ -297,8 +300,10 @@ def _ayuda_menu(estado: dict) -> list:
         from alpha_football.paises import tiene_2a
         elegido = estado.get('amistoso_country_id' if paso == 'amistoso_division' else 'selected_country_id')
         return [
-            (d1, "1ª División", "Liga principal del país: más nivel y presupuesto, pelea por copas. ↑ ↓ y Enter.")
-        ] + [r for r in [(d2, "2ª División", "Categoría de ascenso: plantillas más modestas; el objetivo es subir a 1ª.")] if tiene_2a(elegido)] + [
+            camino,
+            (d1, "1ª División", "Liga principal del país: más nivel y presupuesto, pelea por copas. ← → y Enter."),
+        ] + ([(d2, "2ª División", "Categoría de ascenso: plantillas más modestas; el objetivo es subir a 1ª.")]
+             if tiene_2a(elegido) else []) + [
             (M.R_VOLVER_ABAJO, "Volver", "Regresa a la elección de país (también ESC)."),
         ]
     if paso == 'select_team':
@@ -306,7 +311,8 @@ def _ayuda_menu(estado: dict) -> list:
         n = len(getattr(liga, 'equipos', []) or []) or 2
         return [
             (_union(M.rects_equipos(n)), "Clubes", "Clic en un club para dirigirlo. Pasa el mouse para ver su ficha."),
-            (M.R_INFO_CLUB, "Ficha del club", "Prestigio, media, presupuesto y estrellas del club señalado."),
+            (M.R_INFO_CLUB, "Ficha del club", "Camiseta, figura, presupuesto, prestigio y lo que pide la directiva."),
+            camino, (M.R_ACCION, "Dirigir este club", "Elige el club señalado y pasa a crear tu DT."),
             (M.R_EQUIPO_VOLVER, "Volver", "Regresa a la elección de división."),
         ]
     if paso == 'dt_setup':
@@ -314,6 +320,7 @@ def _ayuda_menu(estado: dict) -> list:
             (M.R_DT_NOMBRE, "Nombre del DT", "Clic y escribe tu nombre. Mientras escribes, H escribe la letra."),
             (_union(M.rects_nacionalidades()), "Nacionalidad", "Elige una nacionalidad sugerida con un clic."),
             (M.R_DT_NAC_LIBRE, "Otra nacionalidad", "Clic y escribe cualquier otra nacionalidad."),
+            camino,
             (M.R_DT_CONFIRMAR, "Empezar carrera", "Con nombre y nacionalidad listos, pasa a firmar tu contrato."),
             (M.R_DT_VOLVER, "Volver", "Regresa a la elección de club."),
         ]
@@ -321,7 +328,8 @@ def _ayuda_menu(estado: dict) -> list:
         slots = M.rects_slots_carga()
         return [
             (_union(r for r, _d in slots), "Slots", "Clic en un slot ocupado para cargar esa partida."),
-            (_union(d for _r, d in slots), "Borrar", "Borra la partida del slot (pide confirmación)."),
+            (_union(d for _r, d in slots), "Borrar", "Borra la partida del slot (pide confirmación). Tecla Supr."),
+            (M.R_ACCION, "Cargar partida", "Carga el slot señalado (Enter)."),
             (M.R_CARGA_VOLVER, "Volver", "Regresa al menú principal."),
         ]
     if paso == 'amistoso_teams':
@@ -330,6 +338,7 @@ def _ayuda_menu(estado: dict) -> list:
         return [
             (_union(M.rects_equipos(n, amistoso=True)), "Equipos",
              "Elige primero el local y luego el visitante del amistoso."),
+            (M.R_INFO_CLUB, "Ficha y cara a cara", "El equipo señalado y el duelo que se está armando."),
             (M.R_AMIS_OTRO_PAIS, "Otro país", "Cambia de país sin perder el equipo ya elegido."),
             (M.R_AMIS_VOLVER, "Volver", "Regresa a la elección de división."),
         ]
