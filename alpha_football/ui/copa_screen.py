@@ -12,7 +12,7 @@ Libertadores con 8 grupos de 4). Este módulo es:
 
 from alpha_football.ui import rueda
 from alpha_football.paises import titulo_copa, nombre_copa
-from alpha_football.ui import manga as M, navegacion
+from alpha_football.ui import manga as M, navegacion, torneo as T, trofeos
 import sys
 import random
 import logging
@@ -548,39 +548,8 @@ def linea_copa_user(estado: dict) -> Optional[str]:
 
 
 # ════════════════════════════════════════════════════════════════════════════
-# v3.8.0: dibujo (reutilizado por el hub y por OTRAS LIGAS)
+# v3.8.0: dibujo (reutilizado por Inicio y por OTRAS LIGAS); las piezas están en torneo.py y cuadro_copa.py
 # ════════════════════════════════════════════════════════════════════════════
-
-GRIS = COLORS['azul']
-FONDO_FILA_USER = COLORS['sel']
-FRANJAS = {'verde': (0, 0, 0), 'azul': (120, 120, 120), 'gris': (196, 196, 196)}
-
-
-def _col(nombre, defecto=(0, 0, 0)):
-    c = COLORS.get(nombre, defecto) if isinstance(nombre, str) else nombre
-    return c if isinstance(c, (tuple, list)) else defecto
-
-
-def _fuente(px: int):
-    """Letra de texto del tamaño pedido; las tablas densas usan 13-16 px."""
-    return M.fuente(px)
-
-
-def _txt(screen, texto, pos, px: int = 16, color='blanco', ancho: int = 0, ancla: str = 'topleft') -> None:
-    try:
-        estilo = 'negrita' if color in ('dorado', 'verde', 'rojo') else 'texto'
-        M.texto(screen, texto, pos, px, estilo, _col(color), ancla, ancho or None, max(14, px - 2))
-    except Exception as e:
-        logger.debug(f"_txt: {e}")
-
-
-def _alto_fila(px: int) -> int:
-    return _fuente(px).get_linesize()
-
-
-def _mismo(n, user) -> bool:
-    return bool(user) and n == user
-
 
 def _partidos_etapa(c: dict, etiqueta: str) -> list:
     return [p for p in c.get('partidos', []) if p.get('fase') == etiqueta]
@@ -604,92 +573,110 @@ def grupo_de(c: dict, nombre: str) -> Optional[int]:
     return None
 
 
-def dibujar_tabla_liga(screen, rect, c: dict, user: str, compacto: bool = False) -> None:
-    """
-    FASE DE LIGA: tabla de 36 en 2 columnas de 18, con franjas verde (1-8, octavos), azul (9-24,
-    playoff) y gris (25-36, eliminados); tu club resaltado.
-    """
+LEYENDA_CHAMPIONS = [('alta', "1º a 8º: directo a octavos"), ('media', "9º a 24º: al playoff"), ('', "25º en adelante: a casa")]
+LEYENDA_GRUPOS = [('alta', "1º y 2º: a octavos"), ('', "3º y 4º: a casa")]
+VISIBLES_COPA = 12                   # filas de la fase de liga en Inicio (la rueda muestra las demás)
+
+
+def dibujar_tabla_liga(screen, rect, c: dict, user: str, compacto: bool = False, estado: Optional[dict] = None) -> None:
+    """FASE DE LIGA: los 36 en dos columnas, con la banda de su zona al lado (directo a octavos, playoff o fuera).
+    `compacto` (Inicio): 12 filas grandes alrededor de tu club, y el resto con la rueda."""
     try:
-        t = tabla_fase_liga(c)
-        px = 14 if compacto else 16
-        col_w = (rect.width - 12) // 2
-        cab_h = _alto_fila(px) + 4
-        fila_h = max(12, (rect.height - cab_h) // 18)
+        r = pygame.Rect(rect)
+        filas = T.filas_copa(estado, c, tabla_fase_liga(c), user, T.zona_champions)
         if compacto:
-            cols = [('#', 8), ('Club', 30), ('PJ', col_w - 92), ('DG', col_w - 62), ('PTS', col_w - 30)]
-        else:
-            cols = [('#', 10), ('Club', 40), ('PJ', col_w - 230), ('G', col_w - 195), ('E', col_w - 165),
-                    ('P', col_w - 135), ('DG', col_w - 100), ('PTS', col_w - 50)]
-        ancho_club = cols[2][1] - cols[1][1] - 6
-        for k in range(2):
-            x0 = rect.x + k * (col_w + 12)
-            if not compacto:
-                pygame.draw.rect(screen, M.TINTA, (x0, rect.y - 2, col_w, cab_h))
-            for h, dx in cols:
-                _txt(screen, h, (x0 + dx, rect.y), px, 'dorado' if compacto else 'bg')
-            for i, f in enumerate(t[k * 18:(k + 1) * 18]):
-                pos = k * 18 + i + 1
-                y = rect.y + cab_h + i * fila_h
-                franja = FRANJAS['verde'] if pos <= 8 else (FRANJAS['azul'] if pos <= 24 else FRANJAS['gris'])
-                mio = _mismo(f['nombre'], user)
-                if compacto and mio:
-                    pygame.draw.rect(screen, FONDO_FILA_USER, pygame.Rect(x0, y - 1, col_w, fila_h - 1))
-                elif not compacto:
-                    M.franja(screen, (x0, y, col_w, fila_h), i, mio)
-                    if mio:
-                        franja = M.ROJO
-                pygame.draw.rect(screen, franja, pygame.Rect(x0, y, 4, fila_h - 3))
-                color = 'dorado' if mio else ('blanco' if pos <= 24 else GRIS)
-                if mio and not compacto:
-                    color = 'bg'
-                dg = f['dif']
-                vals = {'#': str(pos), 'Club': f['nombre'], 'PJ': str(f['pj']), 'G': str(f['g']),
-                        'E': str(f['e']), 'P': str(f['p']), 'DG': f"+{dg}" if dg > 0 else str(dg),
-                        'PTS': str(f['pts'])}
-                for h, dx in cols:
-                    _txt(screen, vals[h], (x0 + dx, y), px, color, ancho_club if h == 'Club' else 0)
+            ini = _primera_visible(estado, filas, user)
+            alto = (r.height - 24 - 22) // VISIBLES_COPA
+            y = T.tabla(screen, (r.x, r.y, r.width - 16, 0), filas[ini:ini + VISIBLES_COPA], T.COLS_COPA, alto, 24, True, (8, 24), 17)
+            T.leyenda(screen, r.x + 2, (y + r.bottom) // 2 + 1, [('alta', "Directo a octavos"), ('media', "Playoff"), ('', "A casa")], r.width - 20)
+            return
+        col_w, banda = (r.width - 14) // 2, 24
+        alto = (r.height - 24 - 26) // 18
+        for k, tramos in enumerate(([("DIRECTO A OCTAVOS", 'alta', 8), ("AL PLAYOFF", 'media', 10)],
+                                    [("AL PLAYOFF", 'media', 6), ("A CASA", 'fuera', 12)])):
+            x = r.x + k * (col_w + 14)
+            T.tabla(screen, (x + banda, r.y, col_w - banda, 0), filas[k * 18:(k + 1) * 18], T.COLS_COPA, alto, 24, True, (8, 24), 17)
+            pygame.draw.rect(screen, M.TINTA, (x, r.y, banda, 24))
+            y = r.y + 24
+            for texto, zona, n in tramos:
+                T.banda_vertical(screen, (x, y, banda, n * alto), texto, zona)
+                y += n * alto
+        T.leyenda(screen, r.x, r.bottom - 11, LEYENDA_CHAMPIONS, r.width)
     except Exception as e:
         logger.error(f"Error al dibujar la tabla de la fase de liga: {e}")
 
 
-def dibujar_grupos(screen, rect, c: dict, user: str, compacto: bool = False, solo: Optional[int] = None) -> None:
-    """GRUPOS: 8 mini-tablas 4×2 (o solo el grupo `solo`); pasan 1º y 2º (franja verde)."""
+def _primera_visible(estado: Optional[dict], filas: list, user: str) -> int:
+    """Primera fila del panel de Inicio: tu club en el medio hasta que la rueda la mueva."""
+    maximo = max(0, len(filas) - VISIBLES_COPA)
+    ini = (estado or {}).get('hub_copa_scroll')
+    if not isinstance(ini, int):
+        ini = next((f['n'] for f in filas if f['mio']), 1) - 1 - VISIBLES_COPA // 2
+    return max(0, min(maximo, ini))
+
+
+def dibujar_grupos(screen, rect, c: dict, user: str, compacto: bool = False, solo: Optional[int] = None,
+                   estado: Optional[dict] = None) -> None:
+    """GRUPOS: ocho tarjetas con su letra (o solo el grupo `solo`, en grande); pasan el 1º y el 2º."""
     try:
+        r = pygame.Rect(rect)
         tablas = tablas_grupos(c)
-        indices = [solo] if solo is not None and 0 <= solo < len(tablas) else list(range(len(tablas)))
-        px = 14 if compacto else 16
-        ncol = 1 if len(indices) == 1 else 4
-        nfil = 1 if len(indices) == 1 else 2
-        w = (rect.width - (ncol - 1) * 10) // ncol
-        h = (rect.height - (nfil - 1) * 10) // nfil
-        for n, gi in enumerate(indices):
-            caja = pygame.Rect(rect.x + (n % ncol) * (w + 10), rect.y + (n // ncol) * (h + 10), w, h)
-            pygame.draw.rect(screen, COLORS['caja'], caja)
-            pygame.draw.rect(screen, M.TINTA, caja, width=2)
-            if compacto:
-                _txt(screen, f"GRUPO {chr(65 + gi)}", (caja.x + 8, caja.y + 4), px + 1, 'azul')
-            else:
-                pygame.draw.rect(screen, M.TINTA, (caja.x, caja.y, caja.width, _alto_fila(px + 1) + 8))
-                _txt(screen, f"GRUPO {chr(65 + gi)}", (caja.x + 8, caja.y + 4), px + 1, 'bg')
-            cab_y = caja.y + 6 + _alto_fila(px + 1)
-            for hd, dx in (('Club', 22), ('PJ', w - 92), ('DG', w - 62), ('PTS', w - 32)):
-                _txt(screen, hd, (caja.x + dx, cab_y), max(14, px - 1), 'dorado')
-            y_ini = cab_y + _alto_fila(px - 1) + 4
-            fila_h = max(12, min(40, (caja.bottom - y_ini - 4) // 4))
-            for i, f in enumerate(tablas[gi]):
-                y = y_ini + i * fila_h
-                if _mismo(f['nombre'], user):
-                    pygame.draw.rect(screen, FONDO_FILA_USER, pygame.Rect(caja.x + 4, y - 1, w - 8, fila_h - 1))
-                pygame.draw.rect(screen, FRANJAS['verde'] if i < 2 else FRANJAS['gris'],
-                                 pygame.Rect(caja.x + 6, y, 4, fila_h - 3))
-                color = 'dorado' if _mismo(f['nombre'], user) else ('blanco' if i < 2 else GRIS)
-                dg = f['dif']
-                _txt(screen, f"{i + 1} {f['nombre']}", (caja.x + 14, y), px, color, w - 92 - 20)
-                _txt(screen, str(f['pj']), (caja.x + w - 92, y), px, color)
-                _txt(screen, f"+{dg}" if dg > 0 else str(dg), (caja.x + w - 62, y), px, color)
-                _txt(screen, str(f['pts']), (caja.x + w - 32, y), px, color)
+        if solo is not None and 0 <= solo < len(tablas):
+            _grupo_grande(screen, r, c, user, solo, tablas[solo], estado)
+            return
+        pie = 26
+        w, h = (r.width - 3 * 12) // 4, (r.height - pie - 10) // 2
+        for gi, tb in enumerate(tablas):
+            caja = pygame.Rect(r.x + gi % 4 * (w + 12), r.y + gi // 4 * (h + 10), w, h)
+            _tarjeta_grupo(screen, caja, c, user, gi, tb, estado)
+        T.leyenda(screen, r.x, r.bottom - 11, LEYENDA_GRUPOS, r.width)
     except Exception as e:
         logger.error(f"Error al dibujar los grupos: {e}")
+
+
+def _tarjeta_grupo(screen, caja, c, user, gi: int, tb: list, estado) -> None:
+    filas = T.filas_copa(estado, c, tb, user, T.zona_grupo)
+    pygame.draw.rect(screen, M.PAPEL, caja)
+    cab = pygame.Rect(caja.x, caja.y, caja.width, 38)
+    pygame.draw.rect(screen, M.TINTA, cab)
+    M.tira(screen, (cab.x + 4, cab.y + 3, 52, 32), M.PAPEL, 10)
+    T.t(screen, chr(65 + gi), (cab.x + 30, cab.centery + 2), 34, 'titulo', M.TINTA, 'center')
+    T.t(screen, "Grupo", (cab.x + 66, cab.centery), 17, 'negrita', M.PAPEL, 'midleft')
+    x_pj, x_dg, x_pts = caja.right - 92, caja.right - 58, caja.right - 22
+    for titulo, x in (("PJ", x_pj), ("DG", x_dg), ("PTS", x_pts)):
+        T.t(screen, titulo, (x, cab.centery), 15, 'negrita', M.PAPEL, 'center')
+    alto = (caja.bottom - cab.bottom - 3) // 4
+    for i, f in enumerate(filas):
+        q = pygame.Rect(caja.x + 2, cab.bottom + i * alto, caja.width - 4, alto)
+        mio = f['mio']
+        if mio:
+            pygame.draw.rect(screen, M.TINTA, q)
+        color = M.PAPEL if mio else M.GRIS if i > 1 else M.TINTA
+        T.puesto(screen, (q.x + 5, q.centery - 14, 28, 28), f['n'], f['zona'], mio)
+        T.escudo(screen, f['equipo'], (q.x + 54, q.centery), 34)
+        T.nombre_en_lineas(screen, f['nombre'], q.x + 77, q.centery, x_pj - 14 - q.x - 77, 17, color)
+        T.t(screen, f['pj'], (x_pj, q.centery), 16, 'texto', color, 'center')
+        T.t(screen, f"+{f['dif']}" if f['dif'] > 0 else f['dif'], (x_dg, q.centery), 16, 'texto', color, 'center')
+        T.t(screen, f['pts'], (x_pts, q.centery + 1), 28, 'titulo', color, 'center')
+        pygame.draw.line(screen, M.TINTA if i == 1 else M.PISTA, (q.x, q.bottom - 1), (q.right, q.bottom - 1), 3 if i == 1 else 1)
+    pygame.draw.rect(screen, M.ROJO if any(f['mio'] for f in filas) else M.TINTA, caja, 3 if any(f['mio'] for f in filas) else 2)
+
+
+def _grupo_grande(screen, r, c, user, gi: int, tb: list, estado) -> None:
+    """Tu grupo en Inicio: la tabla grande y debajo sus próximos partidos (o los últimos)."""
+    filas = T.filas_copa(estado, c, tb, user, T.zona_grupo)
+    alto = min(46, (r.height - 24 - 122) // 4)
+    y = T.tabla(screen, (r.x, r.y, r.width, 0), filas, T.COLS_COPA, alto, 24, True, (2,), 19)
+    T.leyenda(screen, r.x + 2, y + 13, LEYENDA_GRUPOS, r.width - 8)
+    ps = sorted((p for p in c['partidos'] if p.get('grupo') == gi), key=lambda p: p['fecha'])
+    fechas = sorted({p['fecha'] for p in ps})
+    prox = next((f for f in fechas if any(p['fecha'] == f and not p['jugado'] for p in ps)), fechas[-1] if fechas else 0)
+    y += 28
+    T.t(screen, f"Grupo {chr(65 + gi)}, fecha {prox + 1} de {len(fechas)}", (r.x + 2, y + 8), 17, 'negrita', M.TINTA, 'midleft')
+    y += 20
+    h = (r.bottom - y) // 2
+    for i, p in enumerate(sorted((p for p in ps if p['fecha'] == prox), key=lambda p: user not in (p['local'], p['visitante']))):
+        _marcador(screen, pygame.Rect(r.x, y + i * h, r.width, h - 3), c, p, user, estado, i)
 
 
 def global_llave(c: dict, ll: dict) -> tuple:
@@ -717,56 +704,13 @@ def global_llave(c: dict, ll: dict) -> tuple:
     return ga, gb, pen, jugado
 
 
-def dibujar_llaves(screen, rect, c: dict, user: str, compacto: bool = False) -> None:
-    """LLAVES: columnas playoff/octavos/cuartos/semis/final con el global y "(pen. a-b)"."""
+def dibujar_llaves(screen, rect, c: dict, user: str, compacto: bool = False, estado: Optional[dict] = None) -> None:
+    """LLAVES: el cuadro de dos lados hacia la final, con el trofeo en el centro (ver cuadro_copa)."""
     try:
-        etapas = [e for e, _f in CP.ETAPAS[c['tipo']][1:]]
-        px = 14 if compacto else 17
-        n = len(etapas)
-        col_w = (rect.width - (n - 1) * 8) // n
-        titulo_h = _alto_fila(px + 1) + 4
-        lh = _alto_fila(px)
-        for k, etapa in enumerate(etapas):
-            x0 = rect.x + k * (col_w + 8)
-            _txt(screen, etapa.upper(), (x0 + col_w // 2, rect.y), px + 1, 'azul', ancla='midtop')
-            llaves = [ll for ll in c.get('llaves', []) if ll.get('fase') == etapa]
-            esperadas = {'Playoff': 8, 'Octavos': 8, 'Cuartos': 4, 'Semifinal': 2, 'Final': 1}.get(etapa, 1)
-            paso = (rect.height - titulo_h) // esperadas
-            caja_h = min(3 * lh + 6, paso - 6)
-            for i in range(esperadas):
-                y = rect.y + titulo_h + i * paso + (paso - caja_h) // 2
-                caja = pygame.Rect(x0, y, col_w, caja_h)
-                pygame.draw.rect(screen, COLORS['caja'], caja)
-                if i >= len(llaves):
-                    pygame.draw.rect(screen, GRIS, caja, width=1)
-                    _txt(screen, "Por definir", caja.center, px, GRIS, ancla='center')
-                    continue
-                ll = llaves[i]
-                es_user = user in (ll['a'], ll['b'])
-                pygame.draw.rect(screen, _col('dorado') if es_user else _col('azul'), caja, width=1)
-                ga, gb, pen, jugado = global_llave(c, ll)
-                cabe_pen = caja_h >= 3 * lh
-                y1 = caja.y + 3 if (pen and cabe_pen) else caja.y + max(2, (caja_h - 2 * lh) // 2)
-                ancho_nom = col_w - (96 if (pen and not cabe_pen) else 44)
-                for j, (nom, g) in enumerate(((ll['a'], ga), (ll['b'], gb))):
-                    gano = ll.get('ganador') == nom
-                    color = ('dorado' if _mismo(nom, user) else
-                             'verde' if gano else ('blanco' if not ll.get('ganador') else GRIS))
-                    _txt(screen, nom, (caja.x + 6, y1 + j * lh), px, color, ancho_nom)
-                    _txt(screen, str(g) if jugado else "-", (caja.right - 8, y1 + j * lh), px, color, ancla='topright')
-                if pen and cabe_pen:
-                    _txt(screen, f"(pen. {pen[0]}-{pen[1]})", (caja.right - 8, y1 + 2 * lh), max(14, px - 2),
-                         'dorado', ancla='topright')
-                elif pen:
-                    _txt(screen, f"pen. {pen[0]}-{pen[1]}", (caja.right - 30, caja.centery), max(14, px - 2), 'dorado',
-                         ancla='midright')
-        if c.get('campeon'):
-            y_c = rect.y + titulo_h + (rect.height - titulo_h) // 2 + 40
-            _txt(screen, "CAMPEÓN", (rect.right - col_w // 2, y_c), px + 2, 'dorado', ancla='midtop')
-            _txt(screen, c['campeon'], (rect.right - col_w // 2, y_c + _alto_fila(px + 2)), px + 2, 'dorado',
-                 col_w, ancla='midtop')
+        from alpha_football.ui import cuadro_copa
+        cuadro_copa.cuadro(screen, rect, c, user, estado, compacto)
     except Exception as e:
-        logger.error(f"Error al dibujar las llaves: {e}")
+        logger.error(f"Error al dibujar las llaves: {e}", exc_info=True)
 
 
 def etiqueta_fecha(c: dict, i: int) -> str:
@@ -790,95 +734,173 @@ def fecha_por_defecto(c: dict) -> int:
     return max(jug) if jug else 0
 
 
-def dibujar_partidos(screen, rect, c: dict, user: str, fecha: int) -> None:
-    """PARTIDOS de una fecha (2 columnas), tu partido resaltado y primero."""
+def _marcador(screen, fila, c: dict, p: dict, user: str, estado, i: int = 0) -> None:
+    """Un partido de copa como marcador; en la vuelta, con el global debajo."""
+    jugado = bool(p.get('jugado'))
+    pen = p.get('penales') if jugado and isinstance(p.get('penales'), dict) else None
+    pen = (pen.get('a', 0), pen.get('b', 0)) if pen else None
+    g = _global(c, p) if fila.height >= 60 else None              # desde el local de la vuelta
+    nota = (f"{'global' if jugado else 'ida'} {g[0]}-{g[1]}" + (f", pen. {pen[0]}-{pen[1]}" if pen else "")) if g else ''
+    T.marcador(screen, fila, (p['local'], T.club(estado, p['local'])), (p['visitante'], T.club(estado, p['visitante'])),
+               (int(p.get('gl', 0) or 0), int(p.get('gv', 0) or 0)) if jugado else None, pen,
+               bool(user) and user in (p['local'], p['visitante']), chr(65 + int(p['grupo'])) if p.get('grupo') is not None else '',
+               nota, i)
+
+
+def dibujar_partidos(screen, rect, c: dict, user: str, fecha: int, estado: Optional[dict] = None) -> None:
+    """PARTIDOS de una fecha: marcadores con escudos, el tuyo primero. La final, a página completa."""
     try:
+        r = pygame.Rect(rect)
         ps = [p for p in c.get('partidos', []) if p.get('fecha') == fecha]
         if not ps:
-            _txt(screen, "Los cruces de esta fecha se arman cuando termina la fase anterior.",
-                 (rect.centerx, rect.y + 60), 18, GRIS, ancla='midtop')
+            M.vacio(screen, r, 'calendario', "Todavía no se sabe quién juega aquí.",
+                    "Los cruces se arman cuando termina la fase anterior.")
+            return
+        if len(ps) == 1 and ps[0].get('fase') == 'Final' and estado:
+            _cartel_final(screen, r, c, ps[0], estado)
             return
         ps.sort(key=lambda p: (user not in (p['local'], p['visitante']), p.get('grupo', 0) or 0, p['id']))
-        por_col = (len(ps) + 1) // 2
-        col_w = (rect.width - 16) // 2
-        fila_h = min(56, rect.height // max(1, por_col))
-        px = 18
-        y0 = rect.y
-        if len(ps) <= 4:                    # pocos cruces: una columna, grandes y al centro
-            por_col, col_w, fila_h, px = len(ps), rect.width - 16, 84, 28
-            y0 = rect.y + max(0, (rect.height - len(ps) * fila_h) // 2)
+        if len(ps) == 2 and estado:                              # las semifinales: dos carteles
+            for i, p in enumerate(ps):
+                _cartel_semi(screen, pygame.Rect(r.x + i * (r.width + 14) // 2, r.y, (r.width - 14) // 2, r.height), c, p, estado)
+            return
+        cols = 1 if len(ps) <= 2 else 2
+        por_col = -(-len(ps) // cols)
+        w, h = (r.width - 14 * (cols - 1)) // cols, min(230, r.height // por_col)
+        y0 = r.y + (r.height - h * por_col) // 2
         for i, p in enumerate(ps):
-            x0 = rect.x + (i // por_col) * (col_w + 16)
-            y = y0 + (i % por_col) * fila_h
-            fila = pygame.Rect(x0, y, col_w, fila_h - 4)
-            es_user = user in (p['local'], p['visitante'])
-            pygame.draw.rect(screen, FONDO_FILA_USER if es_user else COLORS['caja'], fila)
-            if es_user:
-                pygame.draw.rect(screen, _col('dorado'), fila, width=1)
-            cy = fila.centery
-            if p.get('grupo') is not None:
-                _txt(screen, chr(65 + int(p['grupo'])), (fila.x + 8, cy), px - 1, 'azul', ancla='midleft')
-            if p.get('jugado'):
-                gl, gv = int(p.get('gl', 0) or 0), int(p.get('gv', 0) or 0)
-                marcador = f"{gl} - {gv}"
-                c_l = 'verde' if gl > gv else 'blanco'
-                c_v = 'verde' if gv > gl else 'blanco'
-            else:
-                marcador, c_l, c_v = "vs", 'blanco', 'blanco'
-            c_l = 'dorado' if _mismo(p['local'], user) else c_l
-            c_v = 'dorado' if _mismo(p['visitante'], user) else c_v
-            mitad = col_w // 2
-            _txt(screen, p['local'], (fila.x + mitad - 30, cy), px, c_l, mitad - 56, ancla='midright')
-            _txt(screen, marcador, (fila.x + mitad, cy), px + 1, 'dorado', ancla='center')
-            _txt(screen, p['visitante'], (fila.x + mitad + 30, cy), px, c_v, mitad - 56, ancla='midleft')
-            pen = p.get('penales')
-            if isinstance(pen, dict) and p.get('jugado'):
-                _txt(screen, f"pen. {pen.get('a', 0)}-{pen.get('b', 0)}", (fila.x + mitad, fila.bottom),
-                     14, 'dorado', ancla='midbottom')
+            _marcador(screen, pygame.Rect(r.x + i // por_col * (w + 14), y0 + i % por_col * h, w, h - 5), c, p, user, estado, i % por_col)
     except Exception as e:
         logger.error(f"Error al dibujar los partidos de la copa: {e}")
 
 
-def dibujar_estadisticas(screen, rect, c: dict, user: str) -> None:
-    """ESTADÍSTICAS: top 10 goleadores, asistidores y vallas invictas (porteros) de la copa."""
+def _global(c: dict, p: dict) -> Optional[tuple]:
+    """El global de la vuelta `p` visto desde su local (o el de la ida, si la vuelta no se jugó)."""
+    ida = next((x for x in c['partidos'] if x['id'] == p['ida_de']), None) if p.get('ida_de') else None
+    if not ida or not ida.get('jugado'):
+        return None
+    suma = p.get('jugado')
+    return (int(ida.get('gv', 0) or 0) + (int(p.get('gl', 0) or 0) if suma else 0),
+            int(ida.get('gl', 0) or 0) + (int(p.get('gv', 0) or 0) if suma else 0))
+
+
+def _cartel_semi(screen, r, c: dict, p: dict, estado: dict) -> None:
+    from alpha_football.ui import cuadro_copa
+    jugado, pen, g = bool(p.get('jugado')), p.get('penales'), _global(c, p)
+    ll = next((x for x in c['llaves'] if p['id'] in (x.get('ida'), x.get('vuelta'))), {})
+    pie = (f"{'Global' if jugado else 'La ida quedó'} {g[0]}-{g[1]}" if g else "Falta la vuelta" if jugado else "Ida y vuelta: aquí empieza")
+    cuadro_copa.cartel(screen, r, estado, c['tipo'], p['local'], p['visitante'], ("De local", "De visitante"),
+                       (int(p.get('gl', 0) or 0), int(p.get('gv', 0) or 0)) if jugado else None,
+                       (pen.get('a', 0), pen.get('b', 0)) if jugado and isinstance(pen, dict) else None,
+                       ll.get('ganador') if p.get('ida_de') else None, '', pie, "", ("★ A la final", "Hasta aquí llegó"))
+
+
+def _cartel_final(screen, r, c: dict, p: dict, estado: dict) -> None:
+    """La final de esta copa como cartel: a quién dejó cada uno en el camino y lo que paga."""
+    from alpha_football.ui import cuadro_copa
+
+    def camino(n):
+        ll = next((x for x in c['llaves'] if x['fase'] == 'Semifinal' and x.get('ganador') == n), None)
+        return f"Dejó fuera a {ll['b'] if ll['a'] == n else ll['a']}" if ll else "Finalista"
+    jugado, pen, tipo = bool(p.get('jugado')), p.get('penales'), c['tipo']
+    cuadro_copa.cartel(screen, r, estado, tipo, p['local'], p['visitante'], (camino(p['local']), camino(p['visitante'])),
+                       (int(p.get('gl', 0) or 0), int(p.get('gv', 0) or 0)) if jugado else None,
+                       (pen.get('a', 0), pen.get('b', 0)) if jugado and isinstance(pen, dict) else None, c.get('campeon'),
+                       "Partido único" if not jugado else "Se acabó", f"El campeón se lleva ${premio_fase(tipo, 'Campeón') // 1_000_000} M. "
+                       "Si empatan, penales y a sufrir.", f"La final de la {nombre_copa(tipo)}")
+
+
+def dibujar_estadisticas(screen, rect, c: dict, user: str, estado: Optional[dict] = None) -> None:
+    """ESTADÍSTICAS: el podio de goleadores con su figura y el top 10 de goles, asistencias y vallas invictas."""
     try:
+        r = pygame.Rect(rect)
         stats = list((c.get('stats') or {}).values())
-        secciones = [("GOLEADORES", 'goles'), ("ASISTENCIAS", 'asist'), ("VALLAS INVICTAS", 'vallas')]
-        col_w = (rect.width - 2 * 16) // 3
-        px = 16
-        lh = max(1, (rect.height - 34) // 10)
-        for k, (titulo, clave) in enumerate(secciones):
-            x0 = rect.x + k * (col_w + 16)
-            pygame.draw.rect(screen, M.TINTA, (x0 - 4, rect.y - 2, col_w, 28))
-            _txt(screen, titulo, (x0 + 4, rect.y), 20, 'bg')
-            cands = [s for s in stats if int(s.get(clave, 0) or 0) > 0
-                     and (clave != 'vallas' or s.get('pos') == 'POR')]
-            top = sorted(cands, key=lambda s: (-int(s.get(clave, 0) or 0), s.get('nombre', '')))[:10]
-            if not top:
-                M.vacio(screen, (x0, rect.y + 30, col_w, rect.height - 30), 'balon', "Sin datos aún",
-                        "Se llena cuando ruede la pelota.")
-            for i, s in enumerate(top):
-                y = rect.y + 32 + i * lh
-                es_user = _mismo(s.get('club'), user)
-                if es_user:
-                    pygame.draw.rect(screen, FONDO_FILA_USER, pygame.Rect(x0 - 4, y - 2, col_w, lh - 3))
-                color = 'dorado' if es_user else 'blanco'
-                _txt(screen, f"{i + 1}. {s.get('nombre', '?')}", (x0, y), px, color, col_w - 50)
-                _txt(screen, s.get('club', ''), (x0 + 20, y + _alto_fila(px) - 2), 14, GRIS, col_w - 60)
-                _txt(screen, str(int(s.get(clave, 0) or 0)), (x0 + col_w - 10, y + 4), px + 2, 'verde',
-                     ancla='topright')
+
+        def top(clave):
+            return sorted((s for s in stats if int(s.get(clave, 0) or 0) > 0 and (clave != 'vallas' or s.get('pos') == 'POR')),
+                          key=lambda s: (-int(s.get(clave, 0) or 0), s.get('nombre', '')))[:10]
+        gol = pygame.Rect(r.x, r.y, 596, r.height)
+        w = (r.width - gol.width - 2 * 14) // 2
+        _podio(screen, gol, top('goles'), user, estado)
+        for k, (titulo, clave) in enumerate((("Asistencias", 'asist'), ("Vallas invictas", 'vallas'))):
+            _lista_stats(screen, pygame.Rect(gol.right + 14 + k * (w + 14), r.y, w, r.height), titulo, top(clave), clave, user, estado)
     except Exception as e:
         logger.error(f"Error al dibujar las estadísticas de la copa: {e}")
 
 
-def dibujar_resumen_copa(screen, rect, c: dict, user: str, compacto: bool = True) -> None:
-    """Vista corta de una copa (hub / OTRAS LIGAS): llaves si ya empezaron, si no tabla o grupos."""
-    if c.get('llaves'):
-        dibujar_llaves(screen, rect, c, user, compacto)
-    elif c.get('tipo') == 'champions':
-        dibujar_tabla_liga(screen, rect, c, user, compacto)
+def _fila_stat(screen, q, i: int, s: dict, clave: str, user: str, estado) -> None:
+    mio = bool(user) and s.get('club') == user
+    color, tenue = (M.PAPEL, M.GRIS_CLARO) if mio else (M.TINTA, M.GRIS)
+    pygame.draw.rect(screen, M.TINTA if mio else (244, 244, 244) if i % 2 else M.PAPEL, q)
+    T.t(screen, i + 1, (q.x + 17, q.centery + 1), 24, 'titulo', color, 'center')
+    lado = min(q.height - 6, 34)
+    T.escudo(screen, T.club(estado, s.get('club', '')), (q.x + 36 + lado // 2, q.centery), lado)
+    x, ancho = q.x + 44 + lado, q.width - 44 - lado - 44
+    if q.width > 500:                                    # fila ancha: el club al lado
+        T.t(screen, s.get('nombre', '?'), (x, q.centery), 18, 'negrita', color, 'midleft', 250)
+        T.t(screen, s.get('club', ''), (x + 262, q.centery), 16, 'texto', tenue, 'midleft', ancho - 262)
     else:
-        dibujar_grupos(screen, rect, c, user, compacto)
+        T.t(screen, s.get('nombre', '?'), (x, q.centery - 9), 17, 'negrita', color, 'midleft', ancho)
+        T.t(screen, s.get('club', ''), (x, q.centery + 10), 14, 'texto', tenue, 'midleft', ancho)
+    T.t(screen, int(s.get(clave, 0) or 0), (q.right - 22, q.centery + 1), 30, 'titulo', color, 'center')
+
+
+def _lista_stats(screen, r, titulo: str, top: list, clave: str, user: str, estado) -> None:
+    y = M.titulo_bloque(screen, r, titulo, "", 38)
+    if not top:
+        M.vacio(screen, (r.x, y, r.width, r.bottom - y), 'balon', "Sin datos aún", "Se llena cuando ruede la pelota.")
+    h = (r.bottom - y) // 10
+    for i, s in enumerate(top):
+        _fila_stat(screen, pygame.Rect(r.x, y + i * h, r.width, h), i, s, clave, user, estado)
+    pygame.draw.rect(screen, M.TINTA, r, 2)
+
+
+def _podio(screen, r, top: list, user: str, estado) -> None:
+    y = M.titulo_bloque(screen, r, "Goleadores", "", 38)
+    if not top:
+        M.vacio(screen, (r.x, y, r.width, r.bottom - y), 'balon', "Nadie la ha metido todavía", "Se llena cuando ruede la pelota.")
+        pygame.draw.rect(screen, M.TINTA, r, 2)
+        return
+    escena = pygame.Rect(r.x + 2, y, r.width - 4, 256)
+    M.trama(screen, escena, None, 9, 1.4, (190, 190, 190))
+    w = escena.width // 3
+    for i, col, alto, base in ((1, 0, 140, 74), (2, 2, 132, 62), (0, 1, 156, 94)):          # 2º, 3º y, delante, el 1º
+        if i >= len(top):
+            continue
+        s = top[i]
+        eq = T.club(estado, s.get('club', ''))
+        x = escena.x + col * w
+        cx = x + w // 2
+        cajon = pygame.Rect(x, escena.bottom - base, w, base)
+        antes = screen.get_clip()
+        screen.set_clip(escena)
+        if not T.busto(screen, estado, T.buscar_jugador(eq, s.get('nombre', '')), eq, alto, (cx, cajon.y + 2)):
+            T.escudo(screen, eq, (cx, cajon.y - alto // 2), alto // 2)
+        screen.set_clip(antes)
+        pygame.draw.rect(screen, M.TINTA if i == 0 else M.PAPEL, cajon)
+        pygame.draw.rect(screen, M.TINTA, cajon, 2)
+        color = M.PAPEL if i == 0 else M.TINTA
+        goles = T.t(screen, int(s['goles']), (cajon.right - 10, cajon.y + 26), 46, 'titulo', color, 'midright')
+        ancho = goles.x - cajon.x - 14
+        T.nombre_en_lineas(screen, s.get('nombre', '?'), cajon.x + 10, cajon.y + 22, ancho, 19, color)
+        T.t(screen, s.get('club', ''), (cajon.x + 10, cajon.y + 49), 14, 'texto', M.GRIS_CLARO if i == 0 else M.GRIS, 'midleft',
+            w - 20)
+        T.escudo(screen, eq, (x + 24, escena.y + 26), 38)
+    y = escena.bottom
+    h = (r.bottom - y) // 7
+    for i, s in enumerate(top[3:], 3):
+        _fila_stat(screen, pygame.Rect(r.x + 2, y + (i - 3) * h, r.width - 4, h), i, s, 'goles', user, estado)
+    pygame.draw.rect(screen, M.TINTA, r, 2)
+
+
+def dibujar_resumen_copa(screen, rect, c: dict, user: str, compacto: bool = True, estado: Optional[dict] = None) -> None:
+    """Vista de una copa en OTRAS LIGAS: llaves si ya empezaron, si no tabla o grupos."""
+    if c.get('llaves'):
+        dibujar_llaves(screen, rect, c, user, compacto, estado)
+    elif c.get('tipo') == 'champions':
+        dibujar_tabla_liga(screen, rect, c, user, compacto, estado)
+    else:
+        dibujar_grupos(screen, rect, c, user, compacto, None, estado)
 
 
 # ════════════════════════════════════════════════════════════════════════════
@@ -887,15 +909,16 @@ def dibujar_resumen_copa(screen, rect, c: dict, user: str, compacto: bool = True
 
 PESTANAS = ['liga_grupos', 'llaves', 'partidos', 'estadisticas']
 R_SELECTOR_COPA = pygame.Rect(776, 14, 320, 36)      # clic = alterna CHAMPIONS / LIBERTADORES
-R_CONTENIDO = pygame.Rect(32, 146, 1216, 520)        # la viñeta (inflada) termina en y=672
+R_BANDA = pygame.Rect(24, 60, 1232, 66)              # el trofeo, cómo va la copa y las pestañas
+R_CONTENIDO = pygame.Rect(24, 134, 1232, 556)
 R_VOLVER = pygame.Rect(M.R_VOLVER)
-R_FECHA_ANT = pygame.Rect(32, 146, 44, 32)
-R_FECHA_SIG = pygame.Rect(1204, 146, 44, 32)
+R_FECHA_ANT = pygame.Rect(24, 134, 48, 34)
+R_FECHA_SIG = pygame.Rect(1208, 134, 48, 34)
 
 
 def rect_pestana(clave: str) -> pygame.Rect:
     i = PESTANAS.index(clave) if clave in PESTANAS else 0
-    return pygame.Rect(24 + i * 208, 94, 200, 38)
+    return pygame.Rect(R_BANDA.right - 10 - (len(PESTANAS) - i) * 152, R_BANDA.y + 14, 146, 38)
 
 
 def _titulo_pestana(clave: str, tipo: str) -> str:
@@ -910,6 +933,22 @@ def _user_vivo(estado: dict) -> bool:
         return False
     linea = CP.linea_estado_user(estado)
     return not (linea.endswith("¡campeón!") or " · subcampeón" in linea or " · eliminado en " in linea)
+
+
+def _dibujar_banda(screen, estado: dict, tipo: str, c: Optional[dict], user: str) -> None:
+    """La banda de la copa: su trofeo, en qué va y cómo va tu club."""
+    T.fondo_torneo(screen, R_BANDA, tipo)
+    trofeos.trofeo(screen, tipo, (R_BANDA.x + 38, R_BANDA.centery), 60, 1)
+    x, ancho = R_BANDA.x + 78, rect_pestana(PESTANAS[0]).x - R_BANDA.x - 96
+    if not c:
+        T.halo_texto(screen, "Sin sorteo", (x, R_BANDA.centery), 30, 'titulo', 'midleft', ancho)
+        return
+    T.halo_texto(screen, f"Campeón: {c['campeon']}" if c.get('campeon') else f"En juego: {c.get('fase_actual', '')}",
+                 (x, R_BANDA.y + 22), 30, 'titulo', 'midleft', ancho)
+    if CP.tipo_copa_user(estado) == tipo:
+        T.halo_texto(screen, f"Tu club: {CP.linea_estado_user(estado).split(' · ', 1)[-1]}", (x, R_BANDA.y + 48), 17, 'negrita', 'midleft', ancho)
+    elif user:
+        T.halo_texto(screen, "Tu club no juega esta copa", (x, R_BANDA.y + 48), 17, 'negrita', 'midleft', ancho)
 
 
 def render(screen, estado: dict) -> Optional[str]:
@@ -985,16 +1024,10 @@ def render(screen, estado: dict) -> Optional[str]:
         # --- Dibujo ---
         draw_gradient_bg(screen)
         nombre_largo = titulo_copa(tipo, "Champions League" if tipo == 'champions' else "Copa Libertadores")
+        nombre_largo = M.caber(nombre_largo, 630, 34, 'titulo', 34)[0]      # los nombres se editan: que no tape el selector
         M.cabecera(screen, nombre_largo, mouse_pos, f"Temporada {estado.get('temporada', 1)}", estado.get('mi_equipo'),
                    R_VOLVER, R_SELECTOR_COPA.x - 12)
-        if c:
-            fase = c.get('fase_actual', '')
-            sub = f"Campeón: {c['campeon']}" if c.get('campeon') else f"En juego: {fase}"
-            if CP.tipo_copa_user(estado) == tipo:
-                sub += f"   ·   Tu club: {CP.linea_estado_user(estado).split(' · ', 1)[-1]}"
-            elif user:
-                sub += "   ·   Tu club no juega esta copa"
-            M.texto(screen, sub, (24, 74), 20, 'negrita', ancla='midleft', ancho=1232)
+        _dibujar_banda(screen, estado, tipo, c, user)
 
         if c and pestana == 'partidos':      # la rueda pasa de fecha
             rueda.zona(pygame.Rect(0, R_FECHA_ANT.y, 1280, 696 - R_FECHA_ANT.y), fecha, 1, n_fechas,
@@ -1004,50 +1037,46 @@ def render(screen, estado: dict) -> Optional[str]:
         mitad = R_SELECTOR_COPA.width // 2
         for k, (t, etiqueta) in enumerate(((t, titulo_copa(t, t.upper())) for t in ('champions', 'libertadores'))):
             r = pygame.Rect(R_SELECTOR_COPA.x + k * mitad, R_SELECTOR_COPA.y, mitad, R_SELECTOR_COPA.height)
-            M.boton(screen, r, etiqueta, r.collidepoint(mouse_pos) and t != tipo, marcado=False, px=19, registrar=False)
+            encima = r.collidepoint(mouse_pos) and t != tipo
+            M.boton(screen, r, "", encima, registrar=False)
             if t == tipo:
                 pygame.draw.rect(screen, M.PAPEL, r)
                 pygame.draw.rect(screen, M.ROJO, (r.x, r.bottom - 6, r.width, 6))
-                M.texto(screen, etiqueta, r.center, 19, 'negrita', ancla='center')
+            M.texto(screen, etiqueta, r.center, 19, 'negrita', M.PAPEL if encima else M.TINTA, 'center', r.width - 10, 14)
 
         # pestañas
         for clave in PESTANAS:
             r = rect_pestana(clave)
-            M.boton(screen, r, f"{PESTANAS.index(clave) + 1} {_titulo_pestana(clave, tipo)}",
-                    r.collidepoint(mouse_pos), marcado=clave == pestana, px=19, registrar=False)
+            M.boton(screen, r, "", r.collidepoint(mouse_pos), registrar=False)
+            encima = r.collidepoint(mouse_pos)
+            if clave == pestana:                     # la elegida: papel con la raya roja, como el selector de copa
+                pygame.draw.rect(screen, M.PAPEL, r)
+                pygame.draw.rect(screen, M.ROJO, (r.x, r.bottom - 6, r.width, 6))
+            elif not encima:
+                pygame.draw.rect(screen, M.TINTA, r)
+                pygame.draw.rect(screen, M.GRIS_CLARO, r, 2)
+            M.texto(screen, f"{PESTANAS.index(clave) + 1} {_titulo_pestana(clave, tipo)}", (r.centerx, r.centery - (clave == pestana) * 2), 18,
+                    'negrita', M.TINTA if clave == pestana else M.PAPEL, 'center', r.width - 12, 14)
 
-        draw_panel(screen, R_CONTENIDO.inflate(16, 12))
-        cuerpo = R_CONTENIDO.inflate(-8, -8)
         if not c:
-            M.vacio(screen, cuerpo, 'copa', "Las bolillas siguen en la urna.", "La copa de esta temporada todavía no se sorteó.")
-        elif pestana == 'liga_grupos':
-            if tipo == 'champions':
-                dibujar_tabla_liga(screen, cuerpo, c, user)
-            else:
-                dibujar_grupos(screen, cuerpo, c, user)
-        elif pestana == 'llaves':
-            dibujar_llaves(screen, cuerpo, c, user)
-        elif pestana == 'partidos':
+            M.vacio(screen, R_CONTENIDO, 'copa', "Las bolillas siguen en la urna.", "La copa de esta temporada todavía no se sorteó.")
+            return None
+        cuerpo = R_CONTENIDO
+        if pestana == 'partidos':
             fj = c.get('fechas_jornada') or []
             jornada = fj[fecha] if fecha < len(fj) else '?'
             for r, flecha, activo in ((R_FECHA_ANT, "◀", fecha > 0), (R_FECHA_SIG, "▶", fecha < n_fechas - 1)):
                 M.boton(screen, r, flecha, activo and r.collidepoint(mouse_pos), activo, registrar=False)
-            M.texto(screen, f"Fecha {fecha + 1}/{n_fechas} · {etiqueta_fecha(c, fecha)} · se juega tras la jornada {jornada} de liga",
-                    (R_CONTENIDO.centerx, R_FECHA_ANT.centery), 20, 'negrita', ancla='center', ancho=1080)
-            dibujar_partidos(screen, pygame.Rect(cuerpo.x, R_FECHA_ANT.bottom + 8, cuerpo.width,
-                                                 cuerpo.bottom - R_FECHA_ANT.bottom - 8), c, user, fecha)
-        else:
-            dibujar_estadisticas(screen, cuerpo, c, user)
-
-        # pie: ayuda (v0.4.26.0: sin SIMULAR RESTO; la copa se juega en paralelo hasta el final)
-        if pestana == 'liga_grupos':
-            pie = ("Barra negra 1-8: octavos · Gris 9-24: playoff · Clara 25-36: eliminados" if tipo == 'champions'
-                   else "Pasan a octavos el 1º y el 2º de cada grupo")
-        elif _user_vivo(estado):
-            pie = "Tu partido de copa se juega desde JUGAR en Inicio."
-        else:
-            pie = "La copa se juega en paralelo a la liga, jornada a jornada."
-        M.texto(screen, pie, (640, 685), 17, 'texto', M.GRIS, 'center', 1232)
+            M.texto(screen, etiqueta_fecha(c, fecha), (640, R_FECHA_ANT.centery + 1), 30, 'titulo', ancla='center', ancho=560)
+            M.texto(screen, f"Fecha {fecha + 1} de {n_fechas}", (R_FECHA_ANT.right + 14, R_FECHA_ANT.centery), 17, 'negrita', ancla='midleft')
+            tuyo = any(p['fecha'] == fecha and not p.get('jugado') and user in (p['local'], p['visitante']) for p in c['partidos'])
+            nota = "El tuyo se juega desde JUGAR" if tuyo else f"Tras la jornada {jornada} de liga"
+            M.texto(screen, nota, (R_FECHA_SIG.x - 14, R_FECHA_SIG.centery), 17, 'texto', M.GRIS, 'midright', 300)
+            cuerpo = pygame.Rect(cuerpo.x, R_FECHA_ANT.bottom + 8, cuerpo.width, cuerpo.bottom - R_FECHA_ANT.bottom - 8)
+        dibujar = {'liga_grupos': dibujar_tabla_liga if tipo == 'champions' else dibujar_grupos, 'llaves': dibujar_llaves,
+                   'estadisticas': dibujar_estadisticas}.get(pestana)
+        T.lienzo(screen, ('copa', pestana, fecha if pestana == 'partidos' else 0, user, T.version_copa(c)), cuerpo,
+                 lambda s, r: dibujar(s, r, c, user, estado=estado) if dibujar else dibujar_partidos(s, r, c, user, fecha, estado))
         return None
     except Exception as general_error:
         logger.error(f"Error general en copa_screen: {general_error}", exc_info=True)
