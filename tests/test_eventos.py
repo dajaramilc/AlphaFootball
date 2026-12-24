@@ -184,7 +184,7 @@ def _plantel_variado():
 
 
 def test_catalogo_completo_y_bien_formado():
-    assert [ev['id'] for ev in EV.EVENTOS] == IDS
+    assert [ev['id'] for ev in EV.EVENTOS[:21]] == IDS       # los demás: test_eventos_extra
     for ev in EV.EVENTOS:
         assert ev['remitente'] in C.REMITENTES and 2 <= len(ev['opciones']) <= 3
         assert 0 <= ev['defecto'] < len(ev['opciones']) and ev['peso'] > 0

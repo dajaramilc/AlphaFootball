@@ -18,9 +18,9 @@ from alpha_football import correo as C
 
 logger = logging.getLogger(__name__)
 
-PROB_BASE = 0.12
-PROB_MAL = 0.45
-ENFRIAMIENTO = 6            # jornadas sin repetir el mismo evento
+PROB_BASE = 0.30            # v0.4.30.0: 0.12 → 0.30, con 61 eventos el vestuario se mueve más
+PROB_MAL = 0.50
+ENFRIAMIENTO = 15           # jornadas sin repetir el mismo evento
 JORNADAS_MIN_TABLA = 4      # antes de esto la tabla no dice si el equipo va mal
 
 
@@ -596,6 +596,8 @@ EVENTOS: list = [
           'noticia': "{j} cumplirá un partido de sanción por sus publicaciones contra el árbitro. {club} no apelará."},
      ]},
 ]
+from alpha_football.eventos_extra import EVENTOS_EXTRA  # noqa: E402  importa `eventos` por dentro
+EVENTOS += EVENTOS_EXTRA
 POR_ID = {ev['id']: ev for ev in EVENTOS}
 
 
