@@ -880,6 +880,9 @@ def crear_oferta_ui(mi_equipo: Any, rivales: list, jornada: int, num_jornadas: i
         from alpha_football.data.clasicos import es_clasico    # v3.5.0: el clásico solo paga cláusula
         if getattr(objetivo, 'moral', 70) >= 40:
             rivales = [r for r in rivales if not es_clasico(r, mi_equipo)]
+        if isinstance(estado, dict):       # solo ofertan clubes a los que él se iría
+            from alpha_football.voluntad import interesados
+            rivales = interesados(objetivo, mi_equipo, rivales, estado)
         rivales_ok = [r for r in rivales if getattr(r, "balance", 0) >= monto] or list(rivales)
         if not rivales_ok:
             return None
@@ -1076,6 +1079,11 @@ def crear_oferta_exterior(mi_equipo: Any, estado: Any,
                 clubes.append(club)
         if not clubes:
             return None
+        from alpha_football.voluntad import MARGEN_FIGURA
+        # a la altura del jugador; si es tan bueno que ninguno llega, los tres más fuertes
+        a_su_altura = [c for c in clubes if not getattr(c, 'jugadores', None)
+                       or nivel_club(c) >= getattr(objetivo, 'overall', 0) - MARGEN_FIGURA]
+        clubes = a_su_altura or sorted(clubes, key=nivel_club, reverse=True)[:3]
         comprador = azar.choice(clubes)
         # el pool trae clubes recién creados: si ese club juega en la partida, compra el de verdad
         if isinstance(estado, dict):
