@@ -60,9 +60,12 @@ def _posicion_actual(liga, mi) -> int:
     return next((i + 1 for i, e in enumerate(orden) if e is mi or e.id == mi.id), len(orden))
 
 
-def texto_pedido(ped: dict, jugados: int) -> str:
+def texto_pedido(ped: dict, jugados: int, puntos: int = 0) -> str:
     """v3.1.0: el plazo de un pedido se cuenta en partidos de liga del user."""
     quedan = max(0, int(ped.get('hasta', 0)) - int(jugados))
+    if ped.get('tipo') == 'ultimatum':
+        llevas = int(puntos) - int(ped.get('puntos_ini', 0))
+        return f"ULTIMÁTUM: {llevas}/{ped.get('puntos')} puntos (quedan {quedan} partido{'s' if quedan != 1 else ''})"
     return f"Pedido: {ped['texto']} (quedan {quedan} partido{'s' if quedan != 1 else ''})"
 
 
@@ -130,8 +133,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         barra(screen, pygame.Rect(tx + 430, ty + 26, ancho, 18), cal / 100,
               'verde' if cal >= 70 else 'dorado' if cal >= 40 else 'rojo')
         ped = D.pedido_activo(estado)
-        draw_text(screen, (texto_pedido(ped, D._jugadas(liga, mi)) if ped else "Sin pedido de la directiva")[:44],
-                  (tx + 860, ty + 14), size='sm', color='dorado')
+        draw_text(screen, (texto_pedido(ped, D._jugadas(liga, mi), mi.puntos) if ped else "Sin pedido de la directiva")[:44],
+                  (tx + 860, ty + 14), size='sm', color='rojo' if ped and ped.get('tipo') == 'ultimatum' else 'dorado')
 
         # --- Local ---
         _titulo(R_LOCAL, "LOCAL")
@@ -219,10 +222,10 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                      (f"Si fallas: −{abs(int(D.PREMIO['fallado'] * 100))}% (−{_m(ref * D.PREMIO['fallado'])}) y "
                       + ("TE ECHAN (ya tenías advertencia)" if (estado.get('datos_carrera') or {}).get('advertencia_dt')
                          else "advertencia (segunda oportunidad)"), 'rojo'),
-                     ("Descender o quedar 4+ puestos por debajo de la meta = despido directo", 'rojo'),
+                     ("Descenso = despido; 4+ puestos bajo la meta, también si la confianza es menor de 60", 'rojo'),
                      (TEXTO_REGLA_TOPE, 'rojo'),
                      (f"Ranking de tu plantilla al empezar: {obj.get('ranking_inicial', '?')}º por media", 'azul'),
-                     ("El saldo no pasa de temporada: el presupuesto siguiente sube 25% / 10% o baja 15%", 'azul'),   # v0.4.11.0
+                     ("Del saldo pasa el 25% a la temporada siguiente (tope: 30% del presupuesto base)", 'azul'),
                      ("Clic o ESC para cerrar", 'blanco')]
             for i, (t, col) in enumerate(filas):
                 draw_text(screen, t, (R_REGLAS.x + 20, R_REGLAS.y + 18 + i * 38), size='md' if i == 0 else 'sm',

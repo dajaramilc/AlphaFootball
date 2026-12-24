@@ -209,42 +209,36 @@ def _clubes_ia(e):
 
 
 def test_ia_sube_canteranos():
-    from alpha_football import mercado_ia as MI
+    from alpha_football.formaciones import mejor_once
     e = estado_carrera(); mi = e['mi_equipo']
     clubes = _clubes_ia(e)
     antes = {id(eq): len(eq.jugadores) for eq in clubes}
+    media = {eq.nombre: sum(eq.jugadores[i].overall for i in mejor_once(eq.jugadores, "4-3-3")) / 11
+             for eq in clubes}
     por_pos = {id(eq): {p for p in ('POR', 'DEF', 'MED', 'DEL') if any(j.posicion == p for j in eq.jugadores)}
                for eq in clubes}
     n_mi = len(mi.jugadores)
-    p_c, p_j = K.PROB_CANTERANO_IA, K.PROB_JOYA_IA
-    try:
-        K.PROB_CANTERANO_IA, K.PROB_JOYA_IA = 1.0, 0.0
-        altas = K.renovar_ia(e, random.Random(9))
-    finally:
-        K.PROB_CANTERANO_IA, K.PROB_JOYA_IA = p_c, p_j
+    altas = K.renovar_ia(e, random.Random(9))
     assert len(mi.jugadores) == n_mi                                   # al user no lo toca
-    assert altas and not any(a['joya'] for a in altas)
+    assert len(altas) == len(clubes)                                   # uno por club y renovación
     for eq in clubes:
-        esperado = antes[id(eq)] + 1 if antes[id(eq)] < MI.PLANTILLA_MAX_IA else antes[id(eq)]
-        assert antes[id(eq)] <= len(eq.jugadores) <= esperado and len(eq.jugadores) <= max(antes[id(eq)], MI.PLANTILLA_MAX_IA)
+        assert len(eq.jugadores) <= max(antes[id(eq)] + 1, K.PLANTILLA_CANTERA_IA)
         assert por_pos[id(eq)] <= {j.posicion for j in eq.jugadores}   # no pierde ninguna posición
+        nuevo = eq.jugadores[-1]
+        assert K.EDAD_CANTERANO_IA[0] <= nuevo.edad <= K.EDAD_CANTERANO_IA[1]
+        assert min(99, round(media[eq.nombre]) - 4) <= nuevo.potencial <= min(99, round(media[eq.nombre]) + 6)
     assert all(not j.joya for eq in clubes for j in eq.jugadores)
     print("  test_ia_sube_canteranos: OK")
 
 
-def test_ia_probabilidad_cero_y_joya_en_prensa():
+def test_ia_joya_en_prensa():
     e = estado_carrera()
-    clubes = _clubes_ia(e)
-    antes = sum(len(eq.jugadores) for eq in clubes)
-    p_c, p_j = K.PROB_CANTERANO_IA, K.PROB_JOYA_IA
+    p_j = K.PROB_JOYA_IA
     try:
-        K.PROB_CANTERANO_IA, K.PROB_JOYA_IA = 0.0, 0.0
-        assert K.renovar_ia(e, random.Random(10)) == []
-        assert sum(len(eq.jugadores) for eq in clubes) == antes
         K.PROB_JOYA_IA = 1.0
         altas = K.renovar_ia(e, random.Random(11))
     finally:
-        K.PROB_CANTERANO_IA, K.PROB_JOYA_IA = p_c, p_j
+        K.PROB_JOYA_IA = p_j
     assert altas and all(a['joya'] for a in altas)
     rivales = {eq.nombre for eq in e['liga'].equipos if eq is not e['mi_equipo']}
     from alpha_football import noticias as NO
@@ -252,7 +246,7 @@ def test_ia_probabilidad_cero_y_joya_en_prensa():
     assert joyas and len(joyas) == sum(1 for a in altas if a['club'] in rivales)   # solo los de tu liga
     assert all(n['importancia'] == 3 and n['categoria'] == 'promesa' and len(n['equipos_ids']) == 1 for n in joyas)
     assert not [m for m in C.bandeja(e) if m['remitente'] == 'prensa']
-    print("  test_ia_probabilidad_cero_y_joya_en_prensa: OK")
+    print("  test_ia_joya_en_prensa: OK")
 
 
 def test_revisar_jornada_incluye_ia():
@@ -316,16 +310,18 @@ def test_pantalla_registrada_con_ayuda_y_atajos():
 
 
 def test_ia_reemplazado_queda_libre():
-    from alpha_football import mercado_ia as MI
     e = estado_carrera()
     clubes = _clubes_ia(e)
     antes = {id(eq): len(eq.jugadores) for eq in clubes}
-    p_c, p_j, tope = K.PROB_CANTERANO_IA, K.PROB_JOYA_IA, MI.PLANTILLA_MAX_IA
+    for eq in clubes:
+        for j in eq.jugadores:
+            j.edad = min(j.edad, 30)                                   # sin veteranos: solo el peor suplente
+    tope = K.PLANTILLA_CANTERA_IA
     try:
-        K.PROB_CANTERANO_IA, K.PROB_JOYA_IA, MI.PLANTILLA_MAX_IA = 0.0, 1.0, 1    # todos "llenos" y con joya
+        K.PLANTILLA_CANTERA_IA = 1                                     # todos "llenos"
         altas = K.renovar_ia(e, random.Random(13))
     finally:
-        K.PROB_CANTERANO_IA, K.PROB_JOYA_IA, MI.PLANTILLA_MAX_IA = p_c, p_j, tope
+        K.PLANTILLA_CANTERA_IA = tope
     assert altas and all(len(eq.jugadores) == antes[id(eq)] for eq in clubes)   # reemplazo, no alta neta
     libres = e.get('free_agents_list') or []
     assert len(libres) == len(altas) and all(getattr(j, 'fin_de_contrato', False) for j in libres)
@@ -357,7 +353,7 @@ TESTS = [test_generar_canterano_rangos, test_cantera_inicial_y_guardado, test_ca
          test_joya_forzada_y_no_se_va_por_azar, test_revisar_jornada_hitos, test_correo_de_joya,
          test_subir_al_primer_equipo, test_subir_plantilla_llena, test_liberar,
          test_subir_cumple_objetivo_fichar_joven,
-         test_ia_sube_canteranos, test_ia_probabilidad_cero_y_joya_en_prensa, test_revisar_jornada_incluye_ia,
+         test_ia_sube_canteranos, test_ia_joya_en_prensa, test_revisar_jornada_incluye_ia,
          test_pantalla_cantera, test_pantalla_registrada_con_ayuda_y_atajos,
          test_ia_reemplazado_queda_libre, test_nombres_de_cantera_reservados, test_ficha_sin_contrato]
 

@@ -363,6 +363,7 @@ def revisar_dia(estado: dict, fecha: date) -> Optional[str]:
     from alpha_football import temporada as T
     pasos = (('cantera', 'revisar_jornada'), ('patrocinios', 'revisar_jornada'), ('prestamos', 'revisar_jornada'),
              ('temporadas', 'revisar_jornada'),                  # v0.4.16.0: el otro continente juega y cierra por fecha
+             ('finanzas', 'caducar_fondos_ascenso'),
              ('intercontinental', 'revisar_jornada'),            # v0.4.26.0: la final de diciembre
              ('premios', 'revisar_jornada'),                     # v0.4.17.0: galas del Balón de Oro y del Sudamericano
              # v0.4.27.0: el techo de 350 M$ ya no recorta cada día (solo el presupuesto nuevo al empezar temporada)
