@@ -30,7 +30,7 @@ ATAJOS = {
     'league_screen': "Ctrl+K Saltar · Enter Elegir · Tab Pestaña · J Jugar · D +1 Día · C Cerrar · N Noticias · R Resultados · M Correo · O Opciones · H Ayuda · ESC Salir",
     'copa_screen': "1-4 Pestañas · ← → Fecha/Pestaña · C Copa · H Ayuda · ESC Volver",   # v3.8.0; v0.4.26.0: sin "R Simular resto"
     'career_screen': "↑ ↓ Desplazar · L Logros · H Ayuda · ESC Volver",
-    'team_screen': "Flechas Jugador · Espacio Cambiar · Enter OK · A Auto · R Reservas · T Tácticas · [ ] Formación · - = Estilo · , . Ment. · H Ayuda · ESC Cancelar",
+    'team_screen': "Flechas Jugador · Espacio Cambiar · Enter OK · A Auto · R Reservas · T Tácticas · P Órdenes · [ ] Formación · - = Estilo · , . Ment. · H Ayuda · ESC Cancelar",
     'options_screen': "Flechas Mover · Enter Elegir · - = Volumen · H Ayuda · ESC Volver",
     'prepartido_screen': "1-4 Opción · 5-7 Táctica · ↑ ↓ Mover · Enter Elegir · H Ayuda · ESC Volver",
     'ofertas_screen': "Tab Sección · ↑ ↓ ← → Mover · A Aceptar · R Rechazar · Enter Elegir · H Ayuda · ESC Volver",
@@ -96,6 +96,8 @@ def texto(nombre_pantalla: str, estado: dict) -> str:
             return "↑ ↓ Elegir · Enter Abrir · ESC Cerrar"
         if estado.get('comparar'):
             return "Clic Elegir · Tab Plantilla o favoritos · ESC Cerrar"
+        if estado.get('team_ordenes') is not None and nombre_pantalla == 'team_screen' and estado.get('dispositivo') not in NOMBRES_MANDO:
+            return "1-4 Pestaña · Flechas Mover · Enter Elegir · H Ayuda · ESC Listo"
         if estado.get('team_tacticas') is not None and nombre_pantalla == 'team_screen':
             return "1 2 3 Aplicar · Clic en el nombre Renombrar · H Ayuda · ESC Cerrar"
         if estado.get('dispositivo') in NOMBRES_MANDO:
@@ -141,6 +143,8 @@ def texto_mando(nombre_pantalla: str, estado: dict) -> str:
             nombre_x = "Teclear monto"
         elif nombre_pantalla == 'plantilla_screen':       # X es la tecla T: en estas partes no hace nada
             nombre_x = {'entrenamiento': '', 'prestamos': '', 'curso': ''}.get(_parte_plantilla(estado), nombre_x)
+        if nombre_pantalla == 'team_screen' and estado.get('team_ordenes') is not None:      # AUTO no va en las órdenes
+            nombre_x = ''
         if nombre_x:
             partes.append(f"{x} {nombre_x}")
     partes.append(f"{hombros} Pestaña")
