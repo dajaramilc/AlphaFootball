@@ -424,8 +424,9 @@ def _ayuda_hub(estado: dict) -> list:
             (L.R_DIA, "+1 DÍA", "Avanza un solo día (tecla D). Solo aparece cuando hoy no hay partido."),
             (L.R_HORA, "AVANZAR 1 HORA", "Solo el último día de fichajes (Enter). Muy justo de hora, un trato aún entra y cierra el mercado."),   # v0.4.26.0
             (L.R_CERRAR, "CERRAR MERCADO", "Cierra el mercado antes de las 0 horas (tecla C); pide confirmación."),
-            (L.R_AVISOS, "Avisos",
-             "Tu situación en la copa y alertas: lesiones, contratos, ofertas y correo."),
+            (_union([L.R_PEND_CAB] + L.rects_pendientes()), "Pendientes",
+             "Lo que pide atención: lesiones, ofertas, correo, contratos, entrenamiento. Cada línea lleva a su pantalla."),
+            (L.R_COPA_LINEA, "Tu copa", "Cómo vas en la copa internacional y contra quién sigue."),
             (L.R_JORNADA, "Jornada", "Partidos de la jornada. < > cambian de fecha; R abre los resultados."),
             (_union([prev, nxt]), "< >", "Jornada anterior / siguiente en el panel."),
             (L.R_CLUB, "Tu club", "Saldo, plantilla, confianza, calificación DT, objetivo de la directiva, forma y goleador."),
@@ -505,12 +506,15 @@ def _ayuda_prepartido(estado: dict) -> list:
         its.append((r['continuar'], "Continuar", "Pasa a las notas y la tabla (también Enter)."))
         return its
     b = P.botones_menu()
+    if estado.get('revision_once'):
+        return [(P.R_PREVIA, "Revisión del once", "Arreglar cambia solo a los señalados; Jugar así sigue; Volver (ESC) cierra.")]
     return [
         (P.R_CARTEL, "Enfrentamiento", "La figura de cada equipo, la media de su once, la fecha y si es clásico."),
         (b[0][1], "Jugar en vivo", "Juega el partido minuto a minuto con cambios y táctica. Tecla 1."),
         (b[1][1], "Simular", "Resultado instantáneo sin ver el partido. Tecla 2."),
         (b[2][1], "Dirección de equipo", "Ajusta once, banco, formación y táctica antes de jugar. Tecla 3."),
         (b[3][1], "Once rival", "Mira la alineación probable del rival. Tecla 4."),
+        (_union(P.rects_tacticas()), "Tácticas guardadas", "Pone de una vez once, formación y estilo guardados en Dirección. Teclas 5 a 7."),
         (b[4][1], "Volver", "Regresa al hub sin jugar (también ESC). ↑ ↓ y Enter recorren los botones."),
         (P.R_PREVIA, "La previa", "Últimos cinco resultados, DT y estilo. Debajo: árbitro, clima, si es ENEMIGO, su lado flojo y tus cansados."),
     ]

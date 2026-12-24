@@ -452,7 +452,8 @@ def test_pantallas_v310():
     pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, mod=0, unicode=''))
     assert correo_screen.render(screen, e) == 'notificaciones_screen'
     C.enviar(e, 'club', "Oferta", "")
-    assert any('notificaci' in t.lower() for t, _c in league_screen._alertas_inicio(e, e['mi_equipo']))
+    from alpha_football import pendientes
+    assert any('notificaci' in p['texto'].lower() for p in pendientes.listar(e))
     for mod in (plantilla_screen, objetivos_screen):
         pygame.event.clear(); assert mod.render(screen, e) is None
     print("  test_pantallas_v310: OK")
