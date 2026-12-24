@@ -14,7 +14,7 @@ import hashlib
 import logging
 import unicodedata
 
-from alpha_football.data.identidad_clubes import ALIAS, DISENOS, FICHAS
+from alpha_football.data.identidad_clubes import ALIAS, DISENOS, FICHAS, FIGURAS
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +27,9 @@ PASO_ACLARAR = 0.08
 CASI_NEGRO = 40                 # un principal así no se ve de noche: se muestra el secundario
 DISTANCIA_MINIMA = 170          # por debajo, local y visitante "se parecen"
 DORSAL_PORTERO, DORSAL_MAXIMO, DORSAL_FIGURA_DEFECTO = 1, 99, 10
+
+MARGEN_FIGURA = 3               # puntos de media
+MARGEN_FIGURA_REAL = 8          # si la figura real ya bajó más que esto, manda el nuevo mejor
 
 PREFERIDOS_PUESTO = {
     'POR': (13, 25, 12, 31), 'DFC': (4, 5, 3, 15, 24), 'LD': (2, 22, 12), 'CAD': (2, 22, 12),
@@ -171,6 +174,21 @@ def colores_partido(local, visitante) -> tuple:
 
 # --- dorsales ------------------------------------------------------------------------------
 
+def figura_de(equipo, candidatos=None):
+    """La figura del club: la real si sigue ahí; si no, entre los que están a la altura del mejor, quien juega donde
+    se usa el dorsal principal (el 9, un delantero centro). None si no hay jugadores de campo."""
+    de_campo = sorted((j for j in (getattr(equipo, 'jugadores', []) if candidatos is None else candidatos)
+                       if j.posicion != 'POR'), key=lambda j: (-j.overall, j.id, j.nombre, j.apellido))
+    if not de_campo:
+        return None
+    reales = {_plano(n) for club in _nombres(equipo) for n in FIGURAS.get(club, ())}
+    mejor, principal = de_campo[0], de(equipo)['dorsal']
+    return (next((j for j in de_campo if _plano(j.nombre_completo) in reales
+                  and j.overall >= mejor.overall - MARGEN_FIGURA_REAL), None)
+            or next((j for j in de_campo if j.overall >= mejor.overall - MARGEN_FIGURA
+                     and principal in PREFERIDOS_PUESTO.get(j.puesto, ())), mejor))
+
+
 def dorsales(equipo) -> dict:
     """
     Asigna y devuelve {id del jugador: dorsal}. Queda en j.dorsal (se guarda con la partida):
@@ -195,10 +213,10 @@ def dorsales(equipo) -> dict:
             pendientes.append(j)
     orden = lambda j: (-j.overall, j.id, j.nombre, j.apellido)  # noqa: E731
     de_campo = sorted((j for j in nuevos if j.posicion != 'POR'), key=orden)
-    figura = de_campo[0] if de_campo else None
+    figura = figura_de(equipo, de_campo)
     # la figura estrena el principal si está libre y en el club no hay otro mejor de campo
     if figura and principal not in usados and all(
-            j.overall <= figura.overall for j in antiguos if j.posicion != 'POR'):
+            j.overall <= figura.overall + MARGEN_FIGURA for j in antiguos if j.posicion != 'POR'):
         poner(figura, principal)
         nuevos = [j for j in nuevos if j is not figura]
     for j in nuevos:

@@ -57,7 +57,7 @@ def test_dorsales_unicos_y_estables():
         d = I.dorsales(eq)
         nums = [j.dorsal for j in eq.jugadores]
         assert len(set(nums)) == len(nums) and all(1 <= n <= 99 for n in nums), (eq.nombre, nums)
-        figura = min((j for j in eq.jugadores if j.posicion != 'POR'), key=lambda j: (-j.overall, j.id))
+        figura = I.figura_de(eq)
         assert figura.dorsal == I.de(eq)['dorsal'], eq.nombre
         porteros = [j for j in eq.jugadores if j.posicion == 'POR']
         assert not porteros or 1 in [j.dorsal for j in porteros], eq.nombre

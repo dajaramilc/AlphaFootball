@@ -432,10 +432,10 @@ def rasgos(jugador: Any, n: int = 0) -> dict:
 
 
 def figura(equipo: Any) -> Optional[Any]:
-    """El jugador que representa al club: el de más media (de campo, si empata con el arquero)."""
+    """El jugador que representa al club (identidad.figura_de); si solo hay arqueros, el mejor."""
+    from alpha_football import identidad
     js = list(getattr(equipo, 'jugadores', None) or [])
-    return max(js, key=lambda j: (j.overall, j.posicion != 'POR', getattr(j, 'potencial', 0) or 0, -int(j.id or 0)),
-               default=None)
+    return identidad.figura_de(equipo) or max(js, key=lambda j: j.overall, default=None)
 
 
 def _entero(x) -> int:
