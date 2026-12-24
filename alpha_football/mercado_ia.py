@@ -231,7 +231,8 @@ def resolver_remates(estado: dict, rng: Optional[random.Random] = None) -> list:
                       and len(c.jugadores) < PLANTILLA_MAX_IA]
             comprador = None
             if pueden:
-                comprador, tipo_c = azar.choice(pueden)
+                from alpha_football.voluntad import elegir_destino, liga_de
+                comprador, tipo_c = elegir_destino(j, eq, *liga_de(estado, eq), pueden, azar, estado)
                 _traspasar(j, eq, comprador, precio, tipo_c, estado)
                 try:
                     from alpha_football.negociacion import registrar_pase
@@ -319,7 +320,7 @@ def sanear_ia(estado: dict, rng: Optional[random.Random] = None, paises=None) ->
                         continue
                     if j.overall < nivel_c - BRECHA_SANEO:
                         continue
-                    if j.overall > nivel_c + BRECHA_SANEO and _riqueza_liga(tipo_c, div_c) <= _riqueza_liga(tipo_v, div_v):
+                    if j.overall > nivel_c + BRECHA_SANEO:
                         continue
                     pueden.append((c, tipo_c))
                 if not pueden:
@@ -481,6 +482,7 @@ def _buscar_refuerzo(comprador: Any, tipo_c: str, div_c: int, equipos: list, mi_
     sobra tras pagar los sueldos, y su sueldo no puede dejar la masa salarial sobre los ingresos."""
     from alpha_football.market import (precio_compra, traspasado_en_ventana, cambio_reciente,
                                        FACTOR_CAMBIO_RECIENTE, FACTOR_FIGURA_IA)
+    from alpha_football.voluntad import es_retiro, locura, quiere_ir
     flojo = _puesto_mas_flojo(comprador, rng)
     if flojo is None:
         return None
@@ -510,8 +512,9 @@ def _buscar_refuerzo(comprador: Any, tipo_c: str, div_c: int, equipos: list, mi_
                 continue
             if getattr(j, 'lesion_dias', 0) > 0:
                 continue
-            # El jugador acepta si el club está a su altura o si la liga paga más.
-            if j.overall > nivel_c + tolerancia and riqueza_c <= _riqueza_liga(tipo_v, div_v):
+            # Nadie ficha a alguien muy por encima de su nivel, salvo a un veterano de vuelta a casa o de retiro
+            # (antes bastaba con que la liga pagara más: así Pecsi acabó en el Werder)
+            if j.overall > nivel_c + tolerancia and not es_retiro(j, tipo_c, tipo_v) and not locura(j, estado):
                 continue
             # v0.4.26.0: quien cambió de club hace menos de un año se mueve poco (no se anula: ×FACTOR_CAMBIO_RECIENTE)
             if cambio_reciente(estado, j) and rng.random() >= FACTOR_CAMBIO_RECIENTE:
@@ -525,7 +528,8 @@ def _buscar_refuerzo(comprador: Any, tipo_c: str, div_c: int, equipos: list, mi_
                     continue
                 # las figuras solo se van a un club más grande, y con sobreprecio
                 nivel_v = nivel_v if nivel_v is not None else _nivel(vendedor)
-                if nivel_c < nivel_v and riqueza_c <= _riqueza_liga(tipo_v, div_v):
+                if nivel_c < nivel_v and riqueza_c <= _riqueza_liga(tipo_v, div_v) and not (
+                        es_retiro(j, tipo_c, tipo_v) or locura(j, estado)):
                     continue
                 precio = int(precio * 1.25)
             if precio > limite:
@@ -534,6 +538,8 @@ def _buscar_refuerzo(comprador: Any, tipo_c: str, div_c: int, equipos: list, mi_
             if tope_sueldo is not None and sueldo_j > tope_sueldo:
                 continue
             if margen is not None and precio + sueldo_j > margen:
+                continue
+            if not quiere_ir(j, vendedor, tipo_v, div_v, comprador, tipo_c, div_c, estado):   # la plata no basta
                 continue
             mejora = j.overall - ovr_flojo
             edad = int(getattr(j, 'edad', 27) or 27)
@@ -594,6 +600,7 @@ def _fichar_libre(estado: dict, club: Any, tipo_c: str, div_c: int, rng: random.
     from alpha_football.negociacion import libres_reales, registrar_pase, LIBRES_PASE
     from alpha_football.finanzas import contrato_inicial, salario_mercado
     from alpha_football.market import calcular_valor, registrar_region_jugador
+    from alpha_football.voluntad import ganas
     if len(club.jugadores) >= PLANTILLA_MAX_IA:
         return None
     from alpha_football.market import traspasado_en_ventana
@@ -610,6 +617,8 @@ def _fichar_libre(estado: dict, club: Any, tipo_c: str, div_c: int, rng: random.
     sirven = []
     for j in libres:
         if j.overall > nivel_c + TECHO_LIBRE:          # demasiado bueno para este club: espera algo mejor
+            continue
+        if ganas(j, None, '', 1, club, tipo_c, div_c, estado)[0] <= 0:
             continue
         mejora = flojo is not None and j.posicion == flojo[0] and j.overall >= flojo[1] + MEJORA_MINIMA
         if not mejora and not (corta and j.overall >= nivel_c - TECHO_LIBRE and j.edad < 33):
@@ -746,7 +755,8 @@ def vender_salidas_forzadas(estado: dict, rng: Optional[random.Random] = None) -
                         continue
                     pueden = [(eq, t) for eq, t in cands if int(getattr(eq, 'balance', 0) or 0) >= valor]
                     if pueden:
-                        comprador, tipo_c = azar.choice(pueden)
+                        from alpha_football.voluntad import elegir_destino
+                        comprador, tipo_c = elegir_destino(j, vendedor, _tipo, _div, pueden, azar, estado)
                         precio = valor
                     else:
                         comprador, tipo_c = max(cands, key=lambda c: int(getattr(c[0], 'balance', 0) or 0))
@@ -787,6 +797,7 @@ def pago_clausulas(estado: dict, rng: Optional[random.Random] = None, prob: floa
         cands = []
         from alpha_football.market import traspasado_en_ventana
         from alpha_football.market import cambio_reciente, FACTOR_CAMBIO_RECIENTE
+        from alpha_football.voluntad import interesados
         for j in mi.jugadores:
             if getattr(j, 'prestamo', None) or traspasado_en_ventana(estado, j):   # a préstamo / recién llegado
                 continue
@@ -794,6 +805,8 @@ def pago_clausulas(estado: dict, rng: Optional[random.Random] = None, prob: floa
                 continue      # v0.4.26.0: llegó hace menos de un año: casi nadie paga su cláusula
             c = int(getattr(j, 'clausula', 0) or 0)
             ricos = [(eq, t) for eq, t in compradores if c > 0 and eq.balance >= c]
+            escucha = {id(eq) for eq in interesados(j, mi, [eq for eq, _t in ricos], estado)}
+            ricos = [(eq, t) for eq, t in ricos if id(eq) in escucha]      # tú no puedes negarte; él sí
             if ricos:
                 cands.append((j, c, ricos))
         if not cands:

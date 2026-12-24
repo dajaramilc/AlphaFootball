@@ -229,6 +229,7 @@ TARJETAS = {
         ("ESTADÍSTICAS", "Goleadores, asistencias, vallas", 'stats_screen'),
         ("COPA INTERNACIONAL", "Grupos, llaves y estadísticas", 'copa_screen'),
         ("HISTORIAL DE CARRERA", "Tus temporadas y títulos", 'career_screen'),
+        ("ÁLBUM DEL CLUB", "Los jugadores que has tenido y lo que hicieron contigo", 'album_screen'),
         ("OTRAS LIGAS", "Las 22 ligas en vivo", 'otras_ligas_screen'),
         ("OBJETIVOS", "Lo que exige la directiva y su confianza", 'objetivos_screen'),
         ("MI CONTRATO", "Sueldo, años, patrimonio y renovación", 'contrato_dt_screen'),   # v3.2.0
@@ -330,8 +331,8 @@ R_RESUMEN_FINANZAS = pygame.Rect(20, 164, 1240, 124)
 
 
 def _rects_tarjetas(n: int, y0: int = 164) -> list:
-    """Tarjetas de una sección, llenando el alto: 3 en fila, 4 en 2 × 2 y de ahí en adelante 3 columnas."""
-    cols = 2 if n == 4 else 3
+    """Tarjetas de una sección, llenando el alto: 3 en fila, 4 en 2 × 2, hasta 9 en 3 columnas y más en 4."""
+    cols = 2 if n == 4 else 4 if n > 9 else 3
     filas = max(1, -(-n // cols))
     fondo, gap = 690, 14
     ancho = (1240 - (cols - 1) * gap) // cols
@@ -1389,6 +1390,8 @@ def _render_tarjetas(screen, estado, tab, mouse_pos, click_pos) -> Optional[str]
             navegacion.registrar(rect, titulo)
             fuerte = rect.collidepoint(mouse_pos) or i == foco
             hub_tarjetas.dibujar(screen, rect, titulo, sub, datos.get(destino), fuerte, _pendientes(estado, destino))
+        if tab == 'negociaciones':
+            hub_tarjetas.caja_mercado(screen, _rects_tarjetas(len(tarjetas) + 1)[-1], estado)
     except Exception as e_tarj:
         logger.error(f"Error al dibujar las tarjetas de {tab}: {e_tarj}")
     if click_pos:

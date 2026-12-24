@@ -7,7 +7,7 @@ Teclado: ↑ ↓ elegir · Enter negociar · Supr quitar · clic en la caja para
 """
 from __future__ import annotations
 
-from alpha_football.ui import manga as M, navegacion
+from alpha_football.ui import manga as M, mercado_comun as MC, navegacion
 import logging
 from typing import Optional
 
@@ -17,20 +17,75 @@ from alpha_football import negociacion as N
 from alpha_football.ui import buscador_screen as B
 from alpha_football.ui.buscador_screen import (
     SCREEN_W, draw_gradient_bg, draw_button,
-    R_LISTA, R_FICHA, FILA_H, dibujar_estrella, dibujar_boton_favorito,
+    R_LISTA, R_FICHA, FILA_H, dibujar_boton_favorito,
 )
 
 logger = logging.getLogger(__name__)
 
 R_VOLVER = pygame.Rect(M.R_VOLVER)
-R_NOMBRE = pygame.Rect(24, 64, 400, 36)
+R_NOMBRE = pygame.Rect(24, 104, 400, 36)
+N_PROPUESTAS = 3
 FILA_Y0 = B.FILA_Y0
 FILAS_VISIBLES = B.FILAS_VISIBLES
 COLUMNAS = B.COLUMNAS
 
 
 def _rect_fila(i: int) -> pygame.Rect:
-    return pygame.Rect(R_LISTA.x + 8, FILA_Y0 + i * FILA_H, R_LISTA.width - 16, FILA_H - 2)
+    return B._rect_fila(i)
+
+
+def rects_propuestas() -> list:
+    """Las tarjetas de «para empezar a seguir» (sin favoritos)."""
+    return [pygame.Rect(40 + i * 408, 236, 384, 372) for i in range(N_PROPUESTAS)]
+
+
+def rects_seguir() -> list:
+    return [pygame.Rect(r.x + 16, r.bottom - 60, r.width - 32, 46) for r in rects_propuestas()]
+
+
+R_IR = pygame.Rect(490, 632, 300, 48)
+
+
+def cambios(estado: dict, items: list) -> dict:
+    """{id(jugador): [frases]} con lo que cambió desde que lo sigues. Al que no tiene foto (partida vieja) se la
+    toma hoy y se compara desde ahora."""
+    fotos, r = N.fotos_favoritos(estado), {}
+    for j, club, _et in items:
+        antes = fotos.get(j.nombre_completo)
+        if antes is None:
+            antes = fotos[j.nombre_completo] = N.foto_favorito(j, club)
+        frases = []
+        dif = N.precio_fichaje(j) - int(antes.get('precio', 0) or 0)
+        if abs(dif) >= 100_000:
+            frases.append(f"{'+' if dif > 0 else '-'}{B._dinero(abs(dif))}")
+        media = j.overall - int(antes.get('media', j.overall) or j.overall)
+        if media:
+            frases.append(f"{media:+d} media")
+        ahora = getattr(club, 'nombre', '') or ''
+        if antes.get('club') and ahora != antes['club']:
+            frases.append("otro club" if ahora else "quedó libre")
+        if club is not None and 0 < int(getattr(j, 'contrato_anios', 0) or 0) <= 1:
+            frases.append("acaba contrato")
+        r[id(j)] = frases
+    return r
+
+
+def propuestas(estado: dict) -> list:
+    """Sin favoritos: los del ojeador para esta ventana (o, si no encontró nada, los mejores que puedes pagar)."""
+    mi = estado.get('mi_equipo')
+    clave = (tuple(N._clave_ventana(estado)), int(mi.balance), len(mi.jugadores))
+    cache = estado.get('_fav_prop')
+    if not cache or cache[0] != clave:
+        try:
+            lista_ = [(j, c, e) for j, c, e, _p, _m in N.recomendaciones_ojeador(estado)]
+            if not lista_:
+                pool = [x for x in N.pool_buscador(estado) if N.precio_fichaje(x[0]) <= mi.balance]
+                lista_ = N.mejores(pool, N_PROPUESTAS)
+        except Exception as e:
+            logger.error(f"No se pudieron armar las propuestas de favoritos: {e}")
+            lista_ = []
+        cache = estado['_fav_prop'] = (clave, lista_[:N_PROPUESTAS])
+    return cache[1]
 
 
 def _estado(estado: dict) -> dict:
@@ -69,6 +124,30 @@ def _quitar(estado: dict, item) -> None:
     _mensaje(estado, f"{item[0].nombre_completo} quitado de favoritos")
 
 
+def _dibujar_propuestas(screen, estado: dict, mouse_pos) -> None:
+    M.texto(screen, "Todavía no le echas el ojo a nadie.", (40, 148), 40, 'titulo', ancla='midleft')
+    M.texto(screen, "Estos te convienen: síguelos y aquí verás si suben, bajan o se mudan.", (40, 196), 20, 'texto',
+            M.GRIS, 'midleft', 1200)
+    lista_ = propuestas(estado)
+    for (j, club, etiqueta), r, bs in zip(lista_, rects_propuestas(), rects_seguir()):
+        M.vineta(screen, r)
+        foto = pygame.Rect(r.x + 16, r.y + 16, 140, 168)
+        MC.figura(screen, foto, estado, j, club)
+        x, w = foto.right + 14, r.right - foto.right - 28
+        M.texto(screen, j.nombre, (x, r.y + 30), 18, 'negrita', M.GRIS, 'midleft', w)
+        M.texto(screen, j.apellido or j.nombre, (x, r.y + 58), 32, 'titulo', ancla='midleft', ancho=w, minimo=20)
+        M.texto(screen, f"{j.posicion}, {j.edad} años", (x, r.y + 90), 18, ancla='midleft', ancho=w)
+        M.insignia(screen, club, (x + 14, r.y + 128), 30)
+        M.texto(screen, getattr(club, 'nombre', 'Agente libre'), (x + (36 if club else 0), r.y + 128), 17,
+                'negrita', ancla='midleft', ancho=w - 36)
+        M.texto(screen, f"Media {j.overall}", (r.x + 16, r.y + 214), 34, 'titulo', ancla='midleft')
+        M.texto(screen, B._dinero(N.precio_fichaje(j)), (r.right - 16, r.y + 214), 34, 'titulo', ancla='midright')
+        M.texto(screen, MC.comparacion(estado, j)[0], (r.x + 16, r.y + 258), 20, 'negrita', ancla='midleft',
+                ancho=r.width - 32)
+        M.boton(screen, bs, "SEGUIR", bs.collidepoint(mouse_pos))
+    M.boton(screen, R_IR, "IR A NEGOCIAR", R_IR.collidepoint(mouse_pos), principal=True)
+
+
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
     """Pantalla de favoritos. Retorna 'league_screen' al salir o None para seguir aquí."""
     try:
@@ -83,7 +162,13 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         click_pos = None
         ficha_grande, teclas_ficha = bool(estado.get('ficha_mercado')), []
 
-        for ev in pygame.event.get():
+        eventos = list(pygame.event.get())
+        if not ficha_grande:
+            destino, eventos = MC.atender(estado, 'favoritos_screen', eventos)
+            if destino:
+                return destino
+        vacia = not N._favs(estado)
+        for ev in eventos:
             if ev.type == pygame.QUIT:
                 return 'menu'
             if ficha_grande:                             # la ficha grande lo consume todo
@@ -113,6 +198,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 if ev.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE):
                     estado['texto_activo'] = False
                     return 'league_screen'
+                if vacia and ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                    return 'buscador_screen'
                 if ev.key == pygame.K_v and res:
                     estado['ficha_mercado'] = True
                 elif ev.key == pygame.K_UP:
@@ -134,7 +221,15 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             if R_VOLVER.collidepoint(click_pos):
                 estado['texto_activo'] = False
                 return 'league_screen'
-            if res and rects['fichar'].collidepoint(click_pos):
+            if vacia:
+                if R_IR.collidepoint(click_pos):
+                    return 'buscador_screen'
+                for (j, _c, _e), r in zip(propuestas(estado), rects_seguir()):
+                    if r.collidepoint(click_pos):
+                        N.alternar_favorito(estado, j)
+                        _mensaje(estado, f"Ahora sigues a {j.nombre_completo}")
+                res = lista(estado)
+            elif res and rects['fichar'].collidepoint(click_pos):
                 destino = _negociar(estado, res[min(f['sel'], len(res) - 1)])
                 if destino:
                     estado['texto_activo'] = False
@@ -166,47 +261,31 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
 
         # --- Dibujo ---
         draw_gradient_bg(screen)
-        M.cabecera(screen, "Favoritos", mouse_pos,
-                   f"Presupuesto {B._dinero(mi.balance)}  ·  {len(N._favs(estado))} en la mira", mi, R_VOLVER)
-        navegacion.registrar(R_NOMBRE, campo='texto', ok_enter=True)
-        M.campo(screen, R_NOMBRE, f['nombre'], f['texto_activo'], "Buscar entre tus favoritos...", registrar=False)
-        M.texto(screen, "Enter negocia, Supr quita. Se agregan desde el buscador y la ficha del jugador.",
-                (24, 150), 18, 'texto', M.GRIS, 'midleft')
-
-        M.vineta(screen, B.R_LISTA)
-        M.encabezados(screen, (B.R_LISTA.x, B.R_LISTA.y, B.R_LISTA.width, FILA_Y0 - B.R_LISTA.y),
-                      [c[:3] for c in COLUMNAS])
-        for i in range(FILAS_VISIBLES):
-            k = f['scroll'] + i
-            if k >= len(res):
-                break
-            j, club, etiqueta = res[k]
-            fila = _rect_fila(i)
-            navegacion.fila(fila, 'favoritos', k, f['sel'], len(res), enter=True)
-            color, _sec = M.franja(screen, fila, i, k == f['sel'], fila.collidepoint(mouse_pos))
-            dibujar_estrella(screen, (fila.x + 16, fila.centery), 7, color)
-            valores = [j.nombre_corto, j.posicion, str(j.edad), str(j.overall),
-                       str(getattr(j, 'potencial', 0) or '?'), getattr(club, 'nombre', 'Libre'),
-                       etiqueta, B._dinero(N.precio_fichaje(j))]
-            for n, ((t, x, ancla), w, v) in enumerate(zip(COLUMNAS, B.ANCHOS, valores)):
-                M.texto(screen, v, (x + (14 if n == 0 else 0), fila.centery), 17,
-                        'negrita' if t in ('JUGADOR', 'MED', 'PRECIO') else 'texto', color, ancla, w - (14 if n == 0 else 0))
-        M.deslizador(screen, (B.R_LISTA.right - 8, FILA_Y0, 5, FILAS_VISIBLES * FILA_H), f['scroll'], FILAS_VISIBLES, len(res),
-                     B.R_LISTA, lambda n: f.update(scroll=n, sel=max(n, min(f['sel'], n + FILAS_VISIBLES - 1))))
-        if not res:
-            if f['nombre'].strip():
+        MC.cabecera(screen, estado, 'favoritos_screen', mouse_pos, R_VOLVER)
+        item = None
+        if not N._favs(estado):
+            _dibujar_propuestas(screen, estado, mouse_pos)
+        else:
+            navegacion.registrar(R_NOMBRE, campo='texto', ok_enter=True)
+            M.campo(screen, R_NOMBRE, f['nombre'], f['texto_activo'], "Buscar entre tus favoritos...",
+                    registrar=False)
+            M.texto(screen, f"{len(N._favs(estado))} en la mira. Enter negocia, Supr lo olvida.", (24, 160), 18,
+                    'texto', M.GRIS, 'midleft', 800)
+            nuevos = cambios(estado, res)
+            titulos = [c[0] for c in B.COLUMNAS]
+            titulos[6] = "CAMBIOS"
+            B.dibujar_tabla(screen, estado, res, f['sel'], f['scroll'], mouse_pos, 'favoritos', titulos,
+                            extra={k: (v[0] if v else "igual") for k, v in nuevos.items()}, enter=True)
+            M.deslizador(screen, (B.R_LISTA.right - 10, FILA_Y0, 6, FILAS_VISIBLES * FILA_H), f['scroll'],
+                         FILAS_VISIBLES, len(res), B.R_LISTA,
+                         lambda n: f.update(scroll=n, sel=max(n, min(f['sel'], n + FILAS_VISIBLES - 1))))
+            if not res:
                 M.vacio(screen, B.R_LISTA, 'lupa', "Ese nombre no está en tu lista negra ni en la rosa.",
                         "Borra la búsqueda para ver todos.")
-            else:
-                M.vacio(screen, B.R_LISTA, 'balon', "Todavía no le echas el ojo a nadie.",
-                        "Ve al buscador y pulsa AGREGAR A FAVORITOS.")
-
-        item = res[f['sel']] if res else None
-        B._dibujar_ficha(screen, estado, item, mouse_pos)
-        if item is not None:
-            r = rects['fichar']
-            M.boton(screen, r, "FICHAR", r.collidepoint(mouse_pos), principal=True)   # PRÉSTAMO lo dibuja B._dibujar_ficha
-            dibujar_boton_favorito(screen, rects['favorito'], True, mouse_pos)
+            item = res[f['sel']] if res else None
+            frases = nuevos.get(id(item[0])) if item else None
+            B._dibujar_ficha(screen, estado, item, mouse_pos,
+                             ("Desde que lo sigues", ", ".join(frases) if frases else "todo igual") if item else None)
 
         if estado.get('ficha_mercado'):
             B.dibujar_ficha_grande(screen, estado, item, mouse_pos)

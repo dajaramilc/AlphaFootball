@@ -141,6 +141,27 @@ def _ojeador(estado, mi):
             [(r.get('jugador', '?'), r.get('posicion', '')) for r in recs], False)
 
 
+def caja_mercado(screen, rect: pygame.Rect, estado: dict) -> None:
+    """El hueco que sobra en la portada de Negociaciones: con qué cuentas. No se pulsa."""
+    from alpha_football.market import PLANTILLA_MAXIMA
+    from alpha_football.ui import mercado_comun as MC
+    mi = estado.get('mi_equipo')
+    r = pygame.Rect(rect)
+    pygame.draw.rect(screen, M.TINTA, r)
+    M.insignia(screen, mi, (r.right - 46, r.y + 46), 56)
+    M.texto(screen, "Para gastar", (r.x + 18, r.y + 24), 18, 'negrita', M.GRIS_CLARO, 'midleft')
+    M.texto(screen, _m(mi.balance), (r.x + 18, r.y + 68), 62, 'titulo', M.PAPEL, 'midleft', r.width - 110)
+    plazas = len(mi.jugadores)
+    for i, (rotulo, valor) in enumerate((("Plantilla", f"{plazas} de {PLANTILLA_MAXIMA}"),
+                                         ("Mercado", MC.mercado(estado)[1]))):
+        y = r.y + 124 + i * 34
+        M.texto(screen, rotulo, (r.x + 18, y), 17, 'texto', M.GRIS_CLARO, 'midleft')
+        M.texto(screen, valor, (r.right - 18, y), 20, 'negrita', M.PAPEL, 'midright', r.width - 130)
+    M.barra(screen, (r.x + 18, r.y + 186, r.width - 36, 10), plazas, PLANTILLA_MAXIMA, M.PAPEL, M.GRIS)
+    M.texto(screen, "Gasta con cariño: la directiva cuenta las monedas.", (r.x + 18, r.bottom - 20), 15, 'texto',
+            M.GRIS_CLARO, 'midleft', r.width - 36)
+
+
 # ════════════════════════════════════════════════════════════ Oficina
 def _notificaciones(estado, mi):
     from alpha_football.correo import bandeja, no_leidos
@@ -188,6 +209,15 @@ def _carrera(estado, mi):
              ("Temporadas cerradas", str(tot['temporadas'])),
              ("Mejor campaña", f"{tot['mejor_pts']} pts" if tot['mejor_pts'] else "por escribir")]
     return str(estado.get('temporada', 1)), "temporada en curso", filas, False
+
+
+def _album(estado, mi):
+    from alpha_football import album as A
+    lista = A.jugadores(estado)
+    goleadores = sorted((x for x in lista if x[2]['g']), key=lambda x: -x[2]['g'])
+    return (str(len(lista)), _plural(len(lista), "jugador tuyo", "jugadores tuyos"),
+            [(f['n'], f"{r['g']} goles") for _k, f, r in goleadores[:8]]
+            or [("Las estampas están por pegar", "")], False)
 
 
 def _otras_ligas(estado, mi):
@@ -322,7 +352,7 @@ DATOS = {
     'buscador_screen': _buscador, 'favoritos_screen': _favoritos, 'ofertas_screen': _ofertas,
     'historial_pases_screen': _historial, 'ojeador_screen': _ojeador,
     'notificaciones_screen': _notificaciones, 'noticias_screen': _noticias, 'stats_screen': _estadisticas,
-    'copa_screen': _copa, 'career_screen': _carrera, 'otras_ligas_screen': _otras_ligas,
+    'copa_screen': _copa, 'career_screen': _carrera, 'album_screen': _album, 'otras_ligas_screen': _otras_ligas,
     'objetivos_screen': _objetivos, 'contrato_dt_screen': _contrato, 'ofertas_dt_screen': _ofertas_dt,
     'finanzas_screen': _resumen, 'contratos': _contratos, 'patrocinios_screen': _patrocinios,
 }
