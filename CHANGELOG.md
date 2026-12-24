@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.6.0.1 (24 de diciembre de 2026)
+
+- Medias del club «Otros» consultadas una por una: 237 de 308 salen ya de una fuente (FC 27 o, si no están ahí, FC 26 o FC 25). Las otras 71 siguen estimadas según la edad; casi todas son de la liga de Brasil.
+- Los programas de Windows y Linux se descargan desde Releases, sin cuenta de GitHub.
+
 ## 0.6.0.0 (24 de diciembre de 2026)
 
 **Aspecto y sonido**
@@ -13,7 +18,7 @@
 - Seis ligas nuevas: 1ª y 2ª de Alemania y Francia, Arabia Saudita y Estados Unidos. Son 12 países y 22 ligas.
 - Doce copas nacionales de eliminación directa.
 - Plantillas, medias y técnicos al día; 281 marcas de parodia con logo.
-- El club «Otros» también se revisó: medias y edades de hoy, todos con nacionalidad y sin jugadores repetidos.
+- El club «Otros» también se revisó: medias y edades corregidas, todos con nacionalidad y sin jugadores repetidos.
 
 **Partido y táctica**
 - Seis órdenes de equipo con canchita animada, papeles, marca al crack, balón parado, dos formaciones y tres planes guardados.

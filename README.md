@@ -10,7 +10,7 @@ cuida las finanzas y cumple (o no) lo que te pide la directiva.
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![Pygame](https://img.shields.io/badge/Pygame-2.6-B30024)
-![Versión](https://img.shields.io/badge/versión-0.6.0.0-000000)
+![Versión](https://img.shields.io/badge/versión-0.6.0.1-000000)
 ![Plataforma](https://img.shields.io/badge/plataforma-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
 <img src="docs/img/inicio.png" alt="Pantalla de inicio" width="820">
@@ -105,7 +105,7 @@ Lo nuevo de cada versión está en [CHANGELOG.md](CHANGELOG.md).
 
 ### Juego ejecutable (sin instalar Python)
 
-Descarga el ZIP de tu sistema (se genera en GitHub: *Actions → Compilar ejecutables*), descomprímelo y
+Descarga el ZIP de tu sistema en [Releases](https://github.com/dajaramilc/AlphaFootball/releases/latest), descomprímelo y
 abre `AlphaFootball` (`AlphaFootball.exe` en Windows) con doble clic.
 
 - **Linux:** ejecuta una vez `instalar_linux.sh` (viene en la carpeta) para verlo en el menú de
