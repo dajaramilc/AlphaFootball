@@ -511,23 +511,15 @@ def _boca_abierta(c, g: float) -> None:
         c.forma([(-2, 46), (24, 44), (54, 44), (50, _mix(63, 59, g)), (24, _mix(66, 59, g)), (4, _mix(68, 64, g))], 255, 0)
         c.forma([(2, _mix(68, 84, g)), (26, _mix(67, 75, g)), (50, _mix(64, 74, g)), (52, 96), (10, 100)], 255 if g < .5 else 187, 0)
         for i in range(1, 6):
-            c.linea((_mix(2, 50, i / 6), 46), (_mix(2, 50, i / 6) - 1, _mix(84, 61, g)), TINTA, 1.6)
+            x = _mix(2, 50, i / 6)
+            c.pincel([(x, 46), (x - .5, _mix(65, 54, g)), (x - 1, _mix(84, 61, g))], 2)
     c.forma(m, TINTA, 5.5, dentro)
     c.plumas([[(26, 42), (4, 48), (-4, 62)], [(20, 86 + 4 * g), (30, 89 + 4 * g), (38, 84 + 4 * g)]], 3.4)
 
 
 def cabeza(c, r: dict, boca: float = 0) -> None:
     """La cara de personajes.py; con `boca` grita."""
-    delante, atras = PJ.PEINADOS[r['pelo']]
-    if atras:
-        atras(c)
-    PJ._cara(c, r)
-    PJ._barba(c, PJ.BARBAS[r['barba']])
-    if boca > .25:
-        _boca_abierta(c, boca)
-    else:
-        PJ._boca(c, PJ.BOCAS[r['boca']])
-    delante(c)
+    PJ.cabeza(c, r, (lambda m: _boca_abierta(m, boca)) if boca > .25 else None)
 
 
 def _pelvis(c, p: Persona, h: dict, g: float) -> None:
@@ -628,6 +620,9 @@ def figura(c, p: Persona, pose: dict, mano: Optional[str] = None, frente: Option
     tipos = [mano or t for t in pose['manos']]
 
     def cabeza_():
+        if not espalda:
+            with c.con(*h['cara'], v['ca'], E.CABEZA / _talla(p) ** .7):
+                PJ.pelo_atras(c, p.rasgos)
         _nudo(c, p, h)
         if not espalda:
             _torso(c, p, h, v, espejo, False)

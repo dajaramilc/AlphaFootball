@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 ALPHA FOOTBALL — PERSONAJES DE TINTA
-Dibuja la cara y el busto de un jugador con pluma y trama. Los rasgos (peinado, barba, piel, cejas, boca) salen
-del id del jugador: la misma persona tiene siempre la misma cara. La camiseta va con el color del club.
+Dibuja la cara y el busto de un jugador con pluma y trama. Los rasgos (piel, peinado, color, barba, cejas, cara, nariz,
+ojos, mirada, labios, mandíbula, orejas, extras) los decide aspecto.py: la misma persona tiene siempre la misma cara. La camiseta va con el color del club.
 
 - figura(equipo): el jugador más valioso del club, el que se dibuja.
-- salto(estado, equipo, equipos): evita que dos figuras de una misma liga lleven el mismo peinado; lo que se
+- cabeza(c, rasgos), pelo_atras(c, rasgos) y nuca(c, rasgos): las piezas, para cualquier pluma (muneco, figuras_tinta).
+- salto(estado, jugador, equipos): evita que dos figuras genéricas de una liga lleven el mismo peinado; lo que se
   decide se guarda en datos_carrera['caras_salto'], así una cara no cambia a mitad de carrera.
 - busto(jugador, equipo, alto, n): la imagen, ya guardada en memoria (`n` es el salto).
 
@@ -20,16 +21,16 @@ from typing import Any, Optional
 
 import pygame
 
-from alpha_football import identidad
+from alpha_football import aspecto, identidad
 from alpha_football.ui import manga as M
 
 TINTA, PAPEL, TRAMA = (9, 9, 9), (255, 255, 255), 'trama'
 DETALLE = 2                                     # se dibuja al doble y se reduce: bordes suaves
 CAMPO = pygame.Rect(-205, -150, 410, 440)       # lo que abarca el busto
 LUZ = (-.6, -.8)                                # de dónde viene la luz: el trazo engorda al otro lado
-PIELES = [255, 244, 226, 206, 180, 158]
-BARBAS = [None, 'cerrada', None, 'dias', 'chivera', 'negra', None, 'bigote']
-BOCAS = ['seria', 'dientes', 'sonrisa']
+PIELES = [255, 243, 228, 208, 184, 158, 132, 108]          # de muy clara a muy oscura; la tinta se lee en todas
+COLORES = {'negro': (22, 130), 'castano': (66, 168), 'castano_claro': (112, 214), 'rubio': (218, 118), 'pelirrojo': (158, 40),
+           'platino': (255, 150), 'cano': (186, 250)}         # color del pelo: (mancha, mechones)
 
 
 # ════════════════════════════════════════════════════════════ pluma
@@ -159,194 +160,680 @@ class Pluma:
         pygame.draw.ellipse(self.s, _gris(color), r)
 
 
-# ════════════════════════════════════════════════════════════ peinados (doce)
-RAPADO = [(-56, 14, 1), (-60, -34), (-44, -80), (0, -94), (44, -84), (62, -54, 1), (34, -58), (-14, -54), (-36, -30), (-44, 4, 1)]
+# ════════════════════════════════════════════════════════════ molde de la cabeza
+class _Molde:
+    """Pluma que estira la cabeza según la forma de la cara. Todo pasa por aquí (cráneo, pelo, barba, extras), así que
+    nada se despega cuando la cara es fina, ancha o alargada."""
+    FORMAS = {'normal': (1, 1, 1, 1), 'fina': (.96, .85, 1.02, 1.02), 'ancha': (1.06, 1.24, .99, .97),
+              'alargada': (.95, .92, 1.05, 1.11)}         # ancho del cráneo, ancho de la quijada, alto arriba, alto abajo
+
+    def __init__(self, c, cara: str = 'normal'):
+        self.c = c
+        self.craneo, self.quijada, self.arriba, self.abajo = self.FORMAS.get(cara, self.FORMAS['normal'])
+
+    def _p(self, p):
+        r = []
+        for x, y, *e in p:
+            u = max(0, min(1, (y + 25) / 105))
+            r.append((4 + (x - 4) * (self.craneo + (self.quijada - self.craneo) * u),
+                      y * (self.arriba if y < 0 else self.abajo), *e))
+        return r
+
+    def forma(self, p, color, w=4, dentro=None):
+        self.c.forma(self._p(p), color, w, dentro)
+
+    def pincel(self, p, w, color=TINTA, tipo=0):
+        self.c.pincel(self._p(p), w, color, tipo)
+
+    def plumas(self, lista, w=3, color=TINTA):
+        for p in lista:
+            self.pincel(p, w, color)
+
+    def achurar(self, a, b, d, n, w=2.4, color=TINTA):
+        (a, b) = self._p([a, b])
+        self.c.achurar(a, b, d, n, w, color)
+
+    def elipse(self, x, y, rx, ry, color):
+        x, y = self._p([(x, y)])[0]
+        self.c.elipse(x, y, rx, ry, color)
 
 
-def _melena_lado(c):
-    c.forma([(-54, 26, 1), (-64, -16), (-62, -66), (-34, -104), (14, -116), (56, -100), (72, -66), (64, -40, 1), (48, -62),
-             (18, -74, 1), (-6, -58), (-30, -46), (-40, -6, 1)], 76)
-    c.plumas([[(14, -74), (-20, -90), (-50, -62)], [(28, -78), (0, -104), (-40, -88)], [(40, -74), (44, -92), (24, -108)],
-              [(56, -60), (62, -78), (50, -94)]], 4.5, 189)
+# ════════════════════════════════════════════════════════════ color del pelo
+class Tinte:
+    """El pelo en tinta: `base` (la mancha), `luz` (los mechones) y `ralo` (pelo cortísimo sobre esa piel)."""
+
+    def __init__(self, r: dict):
+        self.color = r['color']
+        self.base, self.luz = COLORES.get(self.color, COLORES['negro'])
+        self.piel = PIELES[r['piel']]
+        tono = min(self.base, 70) if self.piel > 150 or self.base < 100 else self.base
+        self.ralo = round(self.piel * .5 + tono * .5)
+        self.claro = self.base > 130
 
 
-def _rizos(c):
-    c.forma(RAPADO, 42)
-    borde = []
-    for i in range(17):
-        a, r = -.12 + (-math.pi + .07) * i / 16, 1.12 if i % 2 else .92
-        borde.append((4 + math.cos(a) * 64 * r, -74 + math.sin(a) * 50 * r))
+def _mancha(c, t: Tinte, p, w=5, dentro=None) -> None:
+    """Una masa de pelo; el pelirrojo lleva trama y el cano, hebras oscuras."""
+    def todo():
+        if t.color == 'pelirrojo':
+            c.forma([(-220, -190), (220, -190), (220, 260), (-220, 260)], TRAMA, 0)
+        if t.color == 'cano':
+            for i in range(26):
+                x = -84 + i * 7
+                y = -120 + 34 * _ruido(i)
+                c.pincel([(x, y), (x - 5, y + 30), (x - 9, y + 58)], 3, 70 if i % 2 else 250)
+        if dentro:
+            dentro()
+    c.forma(p, t.base, w, todo if dentro or t.color in ('pelirrojo', 'cano') else None)
+
+
+# ════════════════════════════════════════════════════════════ peinados (veintidós)
+# Cráneo: de (-56, -44) atrás a (54, -62) adelante, con la coronilla en (0, -92). La oreja va en (-62, 0).
+CASCO = [(-56, 12, 1), (-61, -34), (-46, -80), (0, -98), (44, -88), (61, -56, 1), (36, -60), (-12, -56), (-34, -32), (-44, 4, 1)]
+
+
+def _ralo(c, t, cuanto=None, rayas=True):
+    """Pelo al ras: se ve el cráneo debajo."""
+    def dentro():
+        c.achurar((-54, -40), (52, -82), (4, -9), 20, 2.2, 20 if t.ralo > 60 else 150)
+        c.achurar((-56, -14), (30, -66), (4, -9), 18, 2.2, 20 if t.ralo > 60 else 150)
+    c.forma(CASCO, t.ralo if cuanto is None else cuanto, 4.5, dentro if rayas else None)
+
+
+def _lados(c, t):
+    """Los lados rapados que bajan a la patilla: se difuminan hacia la oreja."""
+    c.forma([(-56, 12, 1), (-61, -34), (-50, -78), (-22, -90, 1), (-6, -58, 1), (-22, -50), (-34, -32), (-44, 4, 1)],
+            round(t.ralo * .55 + t.piel * .45), 4.5, lambda: (
+        c.forma([(-70, -110), (0, -110), (0, -50), (-24, -44), (-64, -34)], t.ralo, 0),
+        c.achurar((-56, -20), (-28, -56), (3, -9), 8, 2.2, 20 if t.ralo > 60 else 150)))
+
+
+def _calvo(c, t):
+    c.pincel([(-34, -66), (-14, -82), (12, -84)], 6, 255 if t.piel < 250 else 215)
+    c.pincel([(22, -80), (28, -78), (32, -75)], 5, 255 if t.piel < 250 else 215)
+
+
+def _rapado(c, t):
+    _ralo(c, t)
+
+
+def _degradado(c, t):
+    _lados(c, t)
 
     def dentro():
-        for i in range(22):
-            x, y = -50 + _ruido(i + 3) * 112, -118 + _ruido(i + 40) * 60
-            c.pincel([(x - 8, y + 4), (x - 3, y - 6), (x + 7, y - 4), (x + 5, y + 5)], 4, 34 if i % 3 else 138)
-    c.forma([(-54, -62, 1), (-30, -54), (-14, -62), (4, -50), (22, -62), (40, -50), (62, -60, 1)] + borde, 240, 5.5, dentro)
+        for i in range(20):
+            x, y = -46 + _ruido(i + 9) * 104, -104 + _ruido(i + 50) * 44
+            c.pincel([(x - 5, y + 3), (x, y - 4), (x + 6, y + 2)], 3, t.luz)
+    _mancha(c, t, [(-46, -56, 1), (-50, -82), (-24, -104), (20, -108), (54, -94), (63, -56, 1), (38, -60), (4, -58), (-24, -52)], 5, dentro)
 
 
-def _coleta_atras(c):
-    c.forma([(-40, -84), (-74, -104), (-104, -92), (-112, -60), (-150, -40), (-172, 8, 1), (-132, -6), (-126, 24, 1),
-             (-98, -16), (-78, -46), (-56, -60)], 255, 5.5)
-    c.plumas([[(-70, -88), (-104, -66), (-146, -20)], [(-62, -76), (-92, -46), (-122, 4)]], 4.5)
-    c.forma([(-52, -96), (-66, -92), (-62, -56), (-48, -58)], TINTA, 3)
+def _corto(c, t):
+    _mancha(c, t, [(-54, 16, 1), (-62, -32), (-52, -80), (-14, -106), (32, -106), (62, -80), (62, -52, 1), (46, -64), (30, -58),
+                   (12, -65), (-6, -57), (-24, -56), (-34, -30), (-43, 4, 1)])
+    c.plumas([[(44, -68), (36, -88), (14, -98)], [(20, -68), (8, -84), (-14, -92)], [(-8, -64), (-22, -74), (-40, -72)],
+              [(-32, -50), (-44, -48), (-54, -36)], [(-42, -26), (-48, -16), (-50, 0)]], 4, t.luz)
 
 
-def _coleta(c):
-    c.forma([(-54, 14, 1), (-60, -30), (-54, -72), (-22, -102), (26, -104), (60, -74), (62, -50, 1), (38, -70), (2, -66),
-             (-26, -42), (-40, -4, 1)], 255, 5.5)
-    c.plumas([[(48, -72), (10, -90), (-48, -78)], [(26, -70), (-10, -78), (-50, -60)], [(4, -66), (-24, -58), (-52, -38)],
-              [(54, -82), (16, -100), (-34, -92)]], 4)
+def _ondulado(c, t):
+    _mancha(c, t, [(-54, 20, 1), (-68, -12), (-60, -34), (-70, -58), (-52, -78), (-50, -102), (-22, -104), (-4, -122), (22, -110),
+                   (46, -118), (60, -96), (78, -84), (66, -56, 1), (52, -68), (38, -56), (22, -68), (4, -56), (-12, -62), (-28, -46),
+                   (-32, -26), (-43, 4, 1)])
+    c.plumas([[(52, -74), (34, -84), (42, -104)], [(28, -72), (10, -84), (20, -104)], [(2, -66), (-14, -82), (-2, -106)],
+              [(-20, -60), (-38, -72), (-28, -96)], [(-34, -44), (-54, -52), (-48, -76)], [(-42, -12), (-56, -20), (-50, -38)]], 4.5, t.luz)
 
 
-def _al_cero(c):
-    c.forma([(-56, 10, 1), (-60, -36), (-46, -80), (-2, -97), (42, -88), (61, -62), (61, -44, 1), (50, -56, 1), (-4, -60),
-             (-30, -50, 1), (-38, -22), (-44, 2, 1)], 26, 5,
-            lambda: c.achurar((-50, -50), (50, -76), (5, -10), 16, 2.6, 108))
+def _lado(c, t):
+    _lados(c, t)
+    _mancha(c, t, [(-44, -50, 1), (-56, -74), (-34, -100), (6, -116), (50, -112), (76, -88), (68, -56, 1), (48, -72), (16, -70), (-16, -58)])
+    c.plumas([[(64, -76), (34, -100), (-12, -92)], [(48, -78), (14, -92), (-28, -78)], [(20, -76), (-8, -80), (-38, -62)]], 4.5, t.luz)
+    c.pincel([(-46, -56), (-30, -60), (-14, -62)], 4, t.piel)      # la raya
 
 
-def _peinado_lado(c):
-    c.forma([(-54, 20, 1), (-60, -30), (-52, -74), (-20, -98), (8, -116), (56, -112), (76, -84), (66, -56, 1), (44, -72),
-             (4, -64), (-26, -56, 1), (-36, -30), (-42, 4, 1)], 143, 5)
-    c.plumas([[(64, -78), (30, -100), (-14, -78)], [(50, -74), (14, -88), (-28, -62)], [(-30, -66), (-46, -50), (-52, -14)]],
-             4.5, 242)
+def _puntas(c, t):
+    _lados(c, t)
+    _mancha(c, t, [(-44, -54, 1), (-58, -80), (-46, -100, 1), (-30, -98), (-22, -120, 1), (-4, -108), (10, -130, 1), (24, -112),
+                   (44, -130, 1), (50, -106), (74, -110, 1), (68, -84), (63, -56, 1), (44, -66), (10, -66), (-16, -56)])
+    c.plumas([[(-28, -64), (-30, -82), (-24, -102)], [(0, -70), (2, -90), (10, -112)], [(28, -70), (32, -92), (42, -114)],
+              [(50, -70), (56, -86), (64, -100)]], 4.5, t.luz)
 
 
-def _puntas(c):
-    c.forma(RAPADO, TRAMA)
-    c.forma([(-44, -60, 1), (-54, -84), (-44, -104, 1), (-28, -100), (-20, -118, 1), (-4, -108), (10, -128, 1), (24, -112),
-             (42, -130, 1), (50, -108), (72, -114, 1), (68, -86), (64, -56, 1), (44, -68), (10, -70), (-16, -58)], 17, 5)
-    c.plumas([[(-28, -66), (-30, -82), (-24, -100)], [(0, -72), (2, -90), (10, -110)], [(28, -72), (32, -92), (42, -112)],
-              [(50, -70), (56, -86), (64, -100)]], 4.5, 255)
-    c.elipse(-60, 31, 6, 6, 255)          # el arete
-    c.elipse(-60, 31, 3, 3, TINTA)
+def _copete(c, t):
+    _lados(c, t)
+    _mancha(c, t, [(-46, -54, 1), (-56, -86), (-30, -114), (16, -132), (64, -126), (84, -96), (64, -56, 1), (38, -68), (0, -64), (-24, -52)])
+    c.plumas([[(58, -66), (66, -96), (34, -118)], [(36, -72), (30, -100), (-4, -112)], [(8, -68), (-6, -92), (-34, -96)],
+              [(-18, -60), (-32, -74), (-46, -78)]], 5, t.luz)
 
 
-def _flequillo_suelto_atras(c):
-    c.forma([(-40, -40), (-78, -30), (-92, 14, 1), (-74, 10), (-82, 50, 1), (-56, 36), (-42, 20)], 45, 5)
+def _flequillo(c, t):
+    _mancha(c, t, [(-54, 26, 1), (-66, -16), (-64, -66), (-36, -106), (16, -116), (58, -98), (72, -58), (64, -26, 1), (54, -46),
+                   (43, -28, 1), (30, -48), (14, -26, 1), (0, -48), (-16, -26, 1), (-30, -36), (-41, 6, 1)])
+    c.plumas([[(18, -102), (38, -78), (46, -44)], [(4, -98), (14, -72), (16, -42)], [(-14, -92), (-12, -68), (-16, -42)],
+              [(-34, -84), (-46, -52), (-48, -12)]], 4.5, t.luz)
 
 
-def _flequillo_suelto(c):
-    c.forma([(-52, 30, 1), (-66, -14), (-64, -66), (-34, -108), (18, -118), (60, -98), (74, -52), (66, -18, 1), (54, -44),
-             (44, -22, 1), (28, -48), (14, -20, 1), (-2, -48), (-18, -22, 1), (-32, -34), (-40, 4, 1)], 45, 5)
-    c.plumas([[(18, -104), (36, -76), (44, -40)], [(4, -100), (12, -70), (14, -36)], [(-14, -94), (-14, -66), (-20, -38)],
-              [(-34, -84), (-46, -52), (-48, -16)]], 4.5, 184)
+def _flequillo_recto(c, t):
+    _mancha(c, t, [(-54, 28, 1), (-68, -14), (-64, -70), (-32, -106), (20, -112), (58, -96), (70, -62), (66, -34, 1), (30, -31),
+                   (-24, -34, 1), (-30, -16), (-40, 14, 1)])
+    c.plumas([[(34, -96), (46, -72), (50, -38)], [(12, -98), (24, -72), (26, -38)], [(-8, -94), (0, -72), (2, -38)],
+              [(-28, -86), (-22, -64), (-20, -40)], [(-46, -70), (-52, -40), (-50, -2)]], 4.5, t.luz)
 
 
-def _copete(c):
-    c.forma(RAPADO, TRAMA)
-    c.forma([(-46, -58, 1), (-56, -88), (-30, -116), (16, -128), (62, -116), (80, -84), (64, -54, 1), (36, -70), (0, -66),
-             (-24, -52)], 22, 5)
-    c.plumas([[(56, -66), (62, -92), (34, -112)], [(34, -72), (28, -98), (-4, -112)], [(6, -68), (-8, -92), (-36, -96)]], 5, 255)
+def _entradas(c, t):
+    _mancha(c, t, [(-56, 14, 1), (-61, -34), (-48, -80), (-6, -97), (32, -92), (47, -80), (36, -70, 1), (14, -72), (-8, -84, 1),
+                   (-26, -62), (-34, -30), (-43, 6, 1)], 4.5,
+            lambda: c.achurar((-52, -36), (36, -84), (5, -10), 15, 2.6, t.luz))
+    c.plumas([[(8, -58), (28, -62), (46, -56)]], 3)
 
 
-def _vincha_atras(c):
-    c.forma([(-36, -70), (-86, -62), (-112, -18), (-104, 34, 1), (-88, 20), (-84, 56, 1), (-60, 34), (-44, 0)], 28, 5)
-    c.plumas([[(-60, -50), (-90, -14), (-96, 20)], [(-52, -30), (-74, 4), (-78, 36)]], 4.5, 188)
+def _rulos(c, t, semilla, n, x0, x1, y0, y1, g=1.0):
+    for i in range(n):
+        x, y = x0 + _ruido(i + semilla) * (x1 - x0), y0 + _ruido(i + semilla + 37) * (y1 - y0)
+        c.pincel([(x - 8 * g, y + 4 * g), (x - 3 * g, y - 6 * g), (x + 7 * g, y - 4 * g), (x + 5 * g, y + 5 * g)], 3.6, t.luz)
 
 
-def _vincha(c):
-    c.forma([(-52, 34, 1), (-66, -20), (-56, -78), (-20, -106), (28, -106), (60, -80), (62, -54, 1), (36, -74), (0, -70),
-             (-28, -44), (-40, 2, 1)], 28, 5)
-    c.plumas([[(50, -76), (6, -96), (-48, -70)], [(22, -74), (-14, -80), (-54, -42)]], 4.5, 188)
-    c.pincel([(52, -88), (20, -98), (-16, -96), (-46, -76), (-60, -36)], 8, 255, 1)
+def _nube(cx, cy, rx, ry, a0, a1, n, bulto=.1):
+    """Borde de bolitas, de a0 a a1 (grados, 0 = derecha, 90 = arriba)."""
+    r = []
+    for i in range(n * 2 + 1):
+        a, k = math.radians(a0 + (a1 - a0) * i / (n * 2)), 1 + bulto if i % 2 else 1 - bulto * .6
+        r.append((cx + math.cos(a) * rx * k, cy - math.sin(a) * ry * k))
+    return r
 
 
-def _degradado(c):
-    c.forma(RAPADO, TRAMA)
+def _rizos_cortos(c, t):
+    _lados(c, t)
+    _mancha(c, t, [(-46, -54, 1), (-26, -52), (-10, -60), (8, -54), (24, -62), (42, -55), (62, -58, 1)] + _nube(6, -72, 60, 42, 8, 176, 9, .08),
+            5, lambda: _rulos(c, t, 3, 26, -48, 62, -112, -58, .8))
 
+
+def _rizos(c, t):
+    _mancha(c, t, [(-42, 12, 1), (-32, -20), (-34, -40), (-14, -48), (0, -58), (18, -48), (36, -58), (50, -48), (66, -52, 1)]
+            + _nube(0, -58, 72, 66, 4, 226, 13, .09),
+            5, lambda: _rulos(c, t, 11, 46, -76, 72, -126, 0))
+
+
+def _afro(c, t):
+    _mancha(c, t, [(-42, 8, 1), (-34, -28), (-22, -50), (8, -60), (40, -60), (62, -54, 1)] + _nube(-2, -68, 90, 68, 10, 230, 21, .035),
+            6, lambda: _rulos(c, t, 5, 70, -96, 90, -150, 0, .62))
+
+
+def _trenzas_atras(c, t):
+    for x, dx in ((-52, -26), (-40, -10), (-28, 4)):
+        _trenza(c, t, [(x, -20), (x + dx * .7, 40), (x + dx, 96)], 8)
+
+
+def _trenza(c, t, p, r, w=4):
+    """Una trenza o rasta que cuelga: tubo afinado con nudos."""
+    q = _suave(p, False)
+    ida, vuelta = [], []
+    for i, (x, y) in enumerate(q):
+        a, b = q[max(0, i - 1)], q[min(len(q) - 1, i + 1)]
+        g = math.hypot(b[0] - a[0], b[1] - a[1]) or 1
+        nx, ny, k = -(b[1] - a[1]) / g, (b[0] - a[0]) / g, r * (1 - .35 * i / len(q))
+        ida.append((x + nx * k, y + ny * k))
+        vuelta.append((x - nx * k, y - ny * k))
+    paso = max(1, len(ida) // 6)
+    _mancha(c, t, ida[::paso] + [ida[-1]] + [vuelta[-1]] + vuelta[::-paso], w)
+    for i in range(paso, len(ida) - 1, paso):
+        c.pincel([ida[i], ((ida[i][0] + vuelta[i][0]) / 2, (ida[i][1] + vuelta[i][1]) / 2 + 4), vuelta[i]], 3, t.luz)
+
+
+def _trenzas(c, t):
     def dentro():
-        for i in range(16):
-            x, y = -44 + _ruido(i + 9) * 100, -98 + _ruido(i + 50) * 40
-            c.pincel([(x - 5, y + 3), (x, y - 4), (x + 6, y + 2)], 3, 138)
-    c.forma([(-48, -54, 1), (-52, -80), (-24, -102), (20, -106), (56, -92), (66, -54, 1), (40, -60), (4, -58), (-24, -50)],
-            21, 5, dentro)
+        for a, b, d in (((60, -62), (26, -92), (-38, -92)), ((42, -62), (6, -82), (-50, -72)), ((22, -61), (-12, -72), (-58, -50)),
+                        ((0, -58), (-26, -58), (-60, -28))):
+            c.pincel([a, b, d], 5, t.piel if t.base < 100 else 60)
+            for i in range(7):
+                u = (i + .5) / 7
+                x = a[0] + (d[0] - a[0]) * u
+                y = (1 - u) ** 2 * a[1] + 2 * u * (1 - u) * (b[1] - 6) + u * u * d[1]
+                c.pincel([(x - 3, y - 11), (x + 1, y - 7), (x + 5, y - 11)], 3, t.luz)
+    _mancha(c, t, [(-56, 10, 1), (-62, -34), (-48, -82), (0, -101), (46, -90), (62, -56, 1), (36, -60), (-12, -56), (-34, -32), (-44, 4, 1)], 5, dentro)
 
 
-def _flequillo_recto(c):
-    c.forma([(-54, 24, 1), (-62, -24), (-52, -78), (-14, -106), (36, -104), (66, -76), (66, -34, 1), (52, -46), (40, -34, 1),
-             (26, -46), (12, -36, 1), (0, -48), (-14, -38, 1), (-26, -46), (-38, 2, 1)], 90, 5)
-    c.plumas([[(40, -92), (52, -68), (50, -50)], [(16, -94), (26, -70), (24, -50)], [(-8, -92), (0, -70), (-2, -52)],
-              [(-32, -82), (-40, -54), (-44, -20)]], 4.5, 222)
+def _rastas_atras(c, t):
+    for x, dx, y in ((-34, 2, 84), (-46, -10, 104), (-58, -24, 92)):
+        _trenza(c, t, [(x, -30), (x + dx * .6 - 6, 30), (x + dx, y)], 10)
 
 
-def _entradas(c):
-    c.forma([(-56, 14, 1), (-60, -34), (-46, -80), (-4, -96), (38, -90), (54, -74), (30, -78, 1), (8, -66), (-2, -80, 1),
-             (-24, -62), (-34, -28), (-42, 6, 1)], 34, 5, lambda: c.achurar((-50, -40), (30, -86), (5, -10), 14, 2.6, 138))
-    c.plumas([[(8, -64), (28, -68), (46, -62)], [(10, -52), (28, -55), (44, -50)]], 3)
+def _rastas(c, t):
+    _mancha(c, t, [(-54, 0, 1), (-66, -36), (-52, -86), (-4, -112), (42, -102), (66, -72), (62, -54, 1), (34, -60), (-12, -56), (-32, -34), (-42, 0, 1)])
+    for p in ([(26, -96), (58, -92), (78, -58), (74, -26)], [(4, -102), (40, -108), (66, -82), (62, -46)],
+              [(-8, -104), (-52, -96), (-74, -50), (-70, 4)], [(-4, -94), (-38, -84), (-56, -44), (-54, 22)],
+              [(10, -98), (-16, -86), (-34, -60), (-38, -20)]):
+        _trenza(c, t, p, 8.5)
 
 
-PEINADOS = [(_melena_lado, None), (_rizos, None), (_coleta, _coleta_atras), (_al_cero, None), (_peinado_lado, None),
-            (_puntas, None), (_flequillo_suelto, _flequillo_suelto_atras), (_copete, None), (_vincha, _vincha_atras),
-            (_degradado, None), (_flequillo_recto, None), (_entradas, None)]
+def _melena_atras(c, t):
+    _mancha(c, t, [(-20, -80), (-58, -78), (-82, -30), (-88, 30), (-92, 84), (-78, 122, 1), (-62, 104), (-50, 126, 1), (-34, 104),
+                   (-24, 110, 1), (-22, 40)])
+    _mancha(c, t, [(40, -60), (66, -40), (70, 20), (76, 70), (66, 104, 1), (54, 88), (42, 98, 1), (34, 40)])
+    c.plumas([[(-64, -40), (-74, 20), (-76, 96)], [(-52, -10), (-60, 40), (-60, 92)], [(-40, 30), (-44, 66), (-46, 100)],
+              [(62, 10), (66, 50), (64, 86)]], 4.5, t.luz)
 
 
-def _barba(c, cual: Optional[str]) -> None:
-    if not cual:
-        return
+def _melena(c, t):
+    _mancha(c, t, [(-46, 62, 1), (-66, 40), (-74, -10), (-66, -66), (-38, -104), (8, -114), (50, -100), (70, -64), (72, -10), (68, 34, 1),
+                   (62, 0), (56, -40), (34, -70), (14, -82, 1), (-8, -64), (-30, -38), (-38, 0), (-40, 34)])
+    c.plumas([[(10, -90), (-24, -80), (-50, -30)], [(4, -100), (-36, -86), (-60, -20)], [(-44, -30), (-54, 6), (-50, 44)],
+              [(22, -88), (50, -70), (64, -20)]], 4.5, t.luz)
 
-    def cerrada(color, dentro=None, w=4):
-        c.forma([(-50, 30, 1), (-36, 54), (-8, 70), (3, 86, 1), (22, 82), (40, 84, 1), (47, 92), (38, 110), (14, 116),
-                 (-14, 105), (-50, 66)], color, w, dentro)
+
+def _melena_rizada_atras(c, t):
+    _mancha(c, t, [(-10, -80)] + _nube(-44, 10, 58, 96, 100, 285, 11, .08) + [(-16, 60)], 5, lambda: _rulos(c, t, 23, 40, -106, -20, -80, 104))
+    _mancha(c, t, [(40, 60), (44, -60), (64, -56), (80, -36), (74, -12), (88, 8), (78, 30), (86, 52), (68, 78), (52, 72)], 5,
+            lambda: _rulos(c, t, 29, 12, 50, 84, -40, 70))
+
+
+def _melena_rizada(c, t):
+    _mancha(c, t, [(-50, 54, 1), (-38, 26), (-42, 2), (-30, -20), (-34, -42), (-14, -50), (0, -66), (16, -76, 1), (32, -62), (48, -56),
+                   (56, -36), (68, -20, 1)] + _nube(0, -44, 82, 80, 8, 216, 13, .08) + [(-78, 34)], 5,
+            lambda: _rulos(c, t, 31, 60, -84, 78, -126, 50))
+
+
+def _coleta_atras(c, t):
+    _mancha(c, t, [(-40, -84), (-72, -98), (-98, -86), (-108, -54), (-116, -10), (-128, 38, 1), (-106, 22), (-96, 48, 1), (-84, -2),
+                   (-74, -40), (-54, -60)])
+    c.plumas([[(-72, -86), (-98, -58), (-112, 6)], [(-64, -74), (-86, -40), (-98, 22)]], 4.5, t.luz)
+    c.forma([(-50, -94), (-66, -90), (-64, -56), (-48, -58)], 255 if t.base < 60 else TINTA, 3.5)
+
+
+def _tirante(c, t):
+    """Pelo estirado hacia atrás (coleta y moño)."""
+    _mancha(c, t, [(-54, 10, 1), (-61, -32), (-55, -74), (-24, -100), (24, -103), (58, -78), (61, -54, 1), (38, -68), (4, -66),
+                   (-24, -48), (-36, -22), (-43, 2, 1)])
+    c.plumas([[(50, -72), (10, -92), (-48, -80)], [(28, -70), (-10, -80), (-52, -62)], [(4, -65), (-26, -62), (-54, -42)],
+              [(-26, -44), (-40, -40), (-54, -28)]], 4, t.luz)
+
+
+def _mono_atras(c, t):
+    _mancha(c, t, _nube(-44, -104, 29, 26, 0, 340, 6, .05), 5,
+            lambda: c.plumas([[(-62, -104), (-46, -122), (-26, -108)], [(-58, -94), (-44, -106), (-32, -94)]], 4, t.luz))
+
+
+def _mohicano(c, t):
+    _ralo(c, t, round(t.ralo * .4 + t.piel * .6))
+    _mancha(c, t, [(-38, -62, 1), (-66, -64), (-66, -92, 1), (-48, -96), (-46, -124, 1), (-24, -116), (-12, -137, 1), (8, -122),
+                   (28, -137, 1), (38, -118), (62, -126, 1), (60, -92), (54, -62, 1), (34, -72), (0, -78), (-22, -74)])
+    c.plumas([[(-38, -72), (-48, -84), (-54, -90)], [(-18, -78), (-26, -96), (-38, -112)], [(6, -80), (2, -104), (-8, -126)],
+              [(30, -76), (30, -100), (28, -126)], [(46, -70), (50, -92), (56, -112)]], 4.5, t.luz)
+
+
+def _media_melena_atras(c, t):
+    _mancha(c, t, [(-30, -70), (-70, -60), (-84, -6), (-84, 44), (-72, 70, 1), (-58, 58), (-46, 74, 1), (-34, 50), (-30, 0)])
+    c.plumas([[(-60, -40), (-72, 0), (-72, 52)], [(-50, 0), (-56, 30), (-54, 54)]], 4.5, t.luz)
+
+
+def _media_melena(c, t):
+    _mancha(c, t, [(-46, 40, 1), (-66, 24), (-72, -24), (-60, -78), (-26, -108), (22, -112), (62, -90), (76, -48), (70, 6, 1), (60, -14),
+                   (52, -46), (30, -68), (12, -78, 1), (-8, -62), (-30, -40), (-38, 0)])
+    c.plumas([[(12, -86), (-22, -82), (-50, -42)], [(4, -100), (-40, -84), (-62, -16)], [(24, -86), (52, -70), (66, -20)],
+              [(-40, -36), (-52, -6), (-52, 24)]], 4.5, t.luz)
+
+
+PEINADOS = {'calvo': (_calvo, None), 'rapado': (_rapado, None), 'degradado': (_degradado, None), 'corto': (_corto, None),
+            'ondulado': (_ondulado, None), 'lado': (_lado, None), 'puntas': (_puntas, None), 'copete': (_copete, None),
+            'flequillo': (_flequillo, None), 'flequillo_recto': (_flequillo_recto, None), 'entradas': (_entradas, None),
+            'rizos_cortos': (_rizos_cortos, None), 'rizos': (_rizos, None), 'afro': (_afro, None),
+            'trenzas': (_trenzas, _trenzas_atras), 'rastas': (_rastas, _rastas_atras), 'melena': (_melena, _melena_atras),
+            'melena_rizada': (_melena_rizada, _melena_rizada_atras), 'coleta': (_tirante, _coleta_atras),
+            'mono': (_tirante, _mono_atras), 'mohicano': (_mohicano, None), 'media_melena': (_media_melena, _media_melena_atras)}
+
+
+# ════════════════════════════════════════════════════════════ barba
+def _barba(c, t: Tinte, cual: str) -> None:
+    """La barba que va pegada a la cara: se pinta dentro del contorno, así no puede salirse."""
+    quijada = [(-60, -14, 1), (-44, -10, 1), (-39, 20), (-28, 44), (-10, 54), (6, 50), (16, 43), (31, 45, 1), (46, 42), (58, 50), (74, 52, 1),
+               (70, 130, 1), (-80, 130, 1), (-80, 0, 1)]
+    baja = [(-60, -8, 1), (-46, -4, 1), (-42, 28), (-30, 54), (-8, 66), (3, 60), (15, 46), (31, 47, 1), (46, 45), (57, 53), (74, 54, 1),
+            (70, 130, 1), (-80, 130, 1), (-80, 0, 1)]
+
+    def labio():
+        if t.piel != t.base:
+            c.forma([(7, 62), (23, 57), (48, 56), (46, 67), (29, 72), (10, 70)], t.piel, 0)
 
     def bigote(color):
-        c.forma([(2, 56, 1), (14, 42), (30, 44, 1), (46, 42), (56, 53, 1), (40, 53), (20, 55)], color, 3)
+        c.forma([(0, 60, 1), (13, 44), (31, 46, 1), (46, 43), (58, 55, 1), (42, 54), (20, 56)], color, 2.5)
+
+    def menton(color):
+        c.forma([(12, 83, 1), (26, 79), (42, 82, 1), (43, 100), (26, 116), (6, 104)], color, 2.5)
     if cual == 'dias':
-        cerrada(TRAMA, w=0)
-    elif cual == 'cerrada':
-        cerrada(111, lambda: c.achurar((-44, 48), (30, 100), (6, 16), 14, 3, 42))
-        bigote(111)
-    elif cual == 'negra':
-        cerrada(22)
-        bigote(22)
+        c.forma(baja, round(t.piel * .8 + min(t.base, 90) * .2), 0)
+        c.forma(baja, TRAMA, 0)
+    elif cual == 'corta':
+        tono = round(t.piel * .38 + t.base * .62)
+        c.forma(baja, tono, 0, lambda: (c.achurar((-50, 4), (-26, 70), (7, 12), 9, 2.6, t.base if t.claro else 20),
+                                        c.achurar((-20, 76), (44, 92), (6, 11), 9, 2.6, t.base if t.claro else 20)))
+        labio()
+    elif cual in ('cerrada', 'larga'):
+        c.forma(quijada, t.base, 3, lambda: (c.achurar((-50, 6), (-20, 76), (7, 15), 8, 3, t.luz),
+                                             c.achurar((-12, 74), (46, 86), (5, 14), 8, 3, t.luz)))
+        labio()
     elif cual == 'bigote':
-        bigote(22)
+        bigote(t.base)
     elif cual == 'chivera':
-        bigote(21)
-        c.forma([(10, 86, 1), (24, 82), (38, 85, 1), (40, 102), (24, 113), (10, 102)], 21, 3)
+        menton(t.base)
+        c.pincel([(23, 77), (28, 79), (33, 77)], 5, t.base if t.base < 120 else TINTA)
+    elif cual == 'candado':
+        c.forma([(0, 60, 1), (13, 44), (31, 46, 1), (46, 43), (58, 55, 1), (56, 80), (44, 112), (20, 118), (0, 100), (-5, 76)], t.base, 2.5)
+        labio()
+
+
+def _barba_larga(c, t: Tinte) -> None:
+    """Lo que cuelga de la quijada: arranca dentro de la cara, donde termina `_barba`."""
+    _mancha(c, t, [(-36, 62, 1), (-34, 96), (-14, 128), (14, 146), (32, 134), (41, 106), (42, 80, 1), (34, 88), (14, 90), (-14, 82)], 5)
+    c.forma([(-40, 60), (-12, 80), (14, 87), (36, 86), (49, 76), (44, 96), (14, 100), (-20, 92)], t.base, 0)
+    c.plumas([[(-26, 84), (-14, 106), (2, 126)], [(-6, 92), (4, 112), (14, 134)], [(16, 96), (20, 114), (22, 132)],
+              [(36, 94), (34, 110), (30, 124)]], 4, t.luz)
 
 
 # ════════════════════════════════════════════════════════════ cara
+# El borde de la cara, de la frente a la coronilla pasando por el mentón. La mandíbula cambia de la mejilla (4) a la oreja (10).
+_ARRIBA, _ATRAS = [(54, -62), (63, -24), (56, -5)], [(-56, -44), (0, -92)]
+MANDIBULAS = {
+    'normal': [(63, 16), (56, 46), (47, 74), (38, 97), (18, 106), (-6, 97), (-44, 60), (-55, 14)],
+    'cuadrada': [(62, 16), (59, 46), (56, 76), (50, 99), (22, 107), (-14, 103), (-52, 68), (-56, 14)],
+    'puntiaguda': [(62, 14), (53, 42), (43, 70), (35, 100), (22, 115), (2, 103), (-40, 61), (-54, 13)],
+    'redonda': [(64, 18), (64, 46), (57, 74), (41, 95), (14, 101), (-18, 95), (-54, 64), (-59, 16)],
+    'hoyuelo': [(63, 16), (56, 46), (50, 72), (48, 98), (22, 110), (-6, 101), (-48, 64), (-55, 14)],
+    'pomulos': [(67, 12), (54, 40), (47, 72), (41, 98), (18, 107), (-6, 98), (-40, 62), (-54, 14)],
+}
+OREJAS = {'normales': 1, 'grandes': 1.5, 'pequenas': .72}
+CEJAS = {'finas': -3, 'normales': 3, 'tupidas': 10}
+# Alto de la ceja según la mirada: la cercana (sien, arco, entrecejo) y la lejana (entrecejo, sien)
+MIRADAS = {'fiera': (-24, -35, -17, -18, -32), 'seria': (-25, -31, -26, -27, -29), 'tranquila': (-23, -37, -34, -35, -28),
+           'risuena': (-27, -46, -38, -40, -36)}
+# Párpado de arriba, párpado de abajo, caída de la punta de afuera, iris (ancho, alto)
+OJOS = {'normales': (-10, 13, 0, 9, 12), 'rasgados': (-5, 10, -5, 8, 9), 'grandes': (-15, 17, 0, 10.5, 14), 'caidos': (-9, 14, 8, 9, 11),
+        'hundidos': (-6, 11, 1, 7.5, 9)}
+
+
+def _oreja(x, y, r: dict) -> tuple:
+    """Un punto de la oreja según su tamaño: crece desde donde se pega a la cara."""
+    k = OREJAS[r['orejas']]
+    return -50 + (x + 50) * k, 4 + (y - 4) * k
+
+
 def _cara(c, r: dict) -> None:
-    piel = PIELES[r['piel']]
-    c.forma([(-46, -10), (-62, -20), (-74, -6), (-66, 20), (-48, 28)], piel, 5.5,
-            lambda: c.forma([(-50, 0), (-62, -8), (-62, 10), (-50, 18)], TINTA, 0))
+    piel, t, oscura, mandibula = PIELES[r['piel']], Tinte(r), r['piel'] >= 5, r['mandibula']
+    borde = MANDIBULAS[mandibula]
+    c.forma([(-46, -10)] + [_oreja(x, y, r) for x, y in ((-62, -20), (-74, -6), (-66, 20))] + [(-48, 28)], piel, 5.5,
+            lambda: c.forma([_oreja(*p, r) for p in ((-50, 0), (-62, -8), (-62, 10), (-50, 18))], TINTA, 0))
 
     def sombras():
         c.forma([(-70, -60), (-40, -30), (-38, 22), (-20, 62), (12, 90), (42, 98), (10, 130), (-80, 80)], TRAMA, 0)
-        c.forma([(-60, 30), (-44, 54), (-12, 88), (16, 101), (0, 120), (-70, 90)], TINTA, 0)
+        if r['barba'] in ('no', 'bigote', 'chivera', 'candado', 'dias'):
+            (x1, y1), (x2, y2), (x3, y3) = borde[4:7]
+            c.forma([(-60, 30), (x3, y3 - 6), (x2 - 6, y2 - 9), (x1 - 2, y1 - 5), (0, 124), (-80, 110)], TINTA, 0)
         c.forma([(38, 2), (51, 31), (34, 38), (30, 20)], TRAMA, 0)
-        c.achurar((-22, 30), (2, 46), (-10, 17), 5, 3)
+        if mandibula == 'pomulos':       # la mejilla hundida bajo el hueso
+            c.pincel([(-46, 17), (-24, 28), (2, 32)], 4.5)
+            c.achurar((-32, 27), (-6, 34), (3, 18), 4, 3)
         c.achurar((54, 20), (50, 40), (-9, 9), 3, 2.6)
-    c.forma([(54, -62), (63, -24), (56, -5), (63, 16), (56, 46), (47, 74), (38, 97), (18, 106), (-6, 97), (-44, 60),
-             (-55, 14), (-56, -44), (0, -92)], piel, 7, sombras)
-    for p, ix, iy, rx, ry in (([(-15, 5, 1), (0, -10), (17, -8), (25, 5, 1), (11, 13), (-3, 12)], 10, 1, 9, 12),
-                              ([(40, 4, 1), (46, -9), (56, -9), (61, 1, 1), (54, 10), (45, 10)], 51, 0, 6.5, 11)):
-        def ojo():
-            c.elipse(ix, iy, rx, ry, TINTA)
-            c.elipse(ix + rx * .35, iy - ry * .4, rx * .36, ry * .3, 255)
-        c.forma(p, 255, 0, ojo)
-    c.plumas([[(-21, 6), (-8, -11), (10, -13), (24, -5), (28, 6)], [(38, 5), (45, -11), (56, -11), (64, 0)]], 10)
-    c.plumas([[(-4, 15), (9, 17), (21, 12)], [(45, 14), (53, 13)], [(31, -22), (34, -10)]], 3.2)
-    g = r['cejas'] * 4                    # cejas: finas, normales o tupidas
-    c.forma([(-28, -24 - g / 2, 1), (-4, -35 - g), (29, -17 - g / 2, 1), (28, -9, 1), (-2, -24)], TINTA, 0)
-    c.forma([(37, -9, 1), (41, -18 - g / 2, 1), (63, -32 - g, 1), (62, -20)], TINTA, 0)
-    c.pincel([(33, -4), (42, 14), (52, 31)], 5.5, TINTA, -1)
-    c.pincel([(53, 29), (47, 39), (34, 36)], 6)
+        if oscura:                       # en la piel oscura el volumen lo da la luz
+            luz = piel + 62
+            c.pincel([(-24, 24), (-8, 30), (10, 26)], 7, luz)
+            c.pincel([(-10, -52), (12, -58), (34, -54)], 6, luz)
+            c.pincel([(39, 4), (45, 16), (51, 26)], 4, luz)
+        _barba(c, t, r['barba'])
+    c.forma(_ARRIBA + borde + _ATRAS, piel, 7, sombras)
+    if mandibula == 'hoyuelo' and r['barba'] not in ('cerrada', 'larga', 'chivera', 'candado'):
+        c.pincel([(27, 87), (24, 95), (26, 104)], 6.5)
+    _ojos(c, r)
+    _cejas(c, r, piel, t)
+    _nariz(c, r['nariz'])
+    _arrugas(c, r)
 
 
-def _boca(c, cual: str) -> None:
-    if cual == 'dientes':
+def _ojos(c, r: dict) -> None:
+    cuales, mirada = r['ojos'], r['mirada']
+    sube, baja, cae, rx, ry = OJOS[cuales]
+    if mirada == 'tranquila':            # párpado a media asta
+        sube = sube * .45
+    elif mirada == 'risuena':            # la mejilla empuja el ojo hacia arriba
+        baja = baja * .5
+    elif mirada == 'seria':
+        sube = sube * .8
+    for x, ancho, fuera in ((5, 20, -1), (50.5, 10.5, 1)):
+        k = 1 if fuera < 0 else .7
+        px, dx = x + fuera * ancho, -fuera * ancho             # de la punta de afuera hacia la nariz
+        y0, y1 = 5 + cae, 5 + (3 if cuales == 'rasgados' else 0)
+        arco = (sube + cae * .35, sube - (2 if mirada != 'fiera' else -2))
+        if cuales == 'hundidos':         # la cuenca en sombra
+            c.forma([(px - fuera * -3, -4), (x, -22), (px + dx * 2, -12), (px + dx * 1.9, 2), (x, sube), (px, 5)], TINTA if r['piel'] < 5 else 30, 0)
+        parpado = [(px, y0, 1), (px + dx * .65, arco[0]), (px + dx * 1.45, arco[1]), (px + dx * 2, y1, 1)]
+
+        def ojo(x=x, k=k, fuera=fuera):
+            ix = x + (5 if fuera < 0 else .5)
+            c.elipse(ix, 1 + (2 if mirada == 'tranquila' else 0), rx * (1 if fuera < 0 else .72), ry * (1 if fuera < 0 else .92), TINTA)
+            c.elipse(ix + rx * .35 * k, -ry * .4 + (4 if mirada == 'tranquila' else 1), rx * .36 * k, ry * .3, 255)
+        c.forma(parpado + [(px + dx * 1.3, baja - 1), (px + dx * .6, baja)], 255, 0, ojo)
+        cola = (px + fuera * (6 if cuales != 'rasgados' else 9) * k, y0 + (1 if cuales != 'rasgados' else -5), 1)
+        c.pincel([cola] + [(a, b - 2) for a, b, *_e in parpado[1:3]] + [(px + dx * 2.12, y1 + 2)], 8 if cuales == 'grandes' else 10)
+        if mirada == 'tranquila':        # el pliegue del párpado
+            c.pincel([(px, y0 - 9), (x, sube - 11), (px + dx * 1.9, y1 - 11)], 3.6)
+        if mirada == 'risuena':
+            c.pincel([(px + dx * .1, baja + 5), (x, baja + 1), (px + dx * 1.9, baja + 5)], 5)
+            c.pincel([(px + dx * .3, baja + 13), (x, baja + 10), (px + dx * 1.7, baja + 12)], 3)
+        else:
+            c.pincel([(px + dx * .5, baja + 2), (x + 3 * k, baja + 4), (px + dx * 1.8, baja - 1)], 3.4)
+        if cuales in ('caidos', 'hundidos') and mirada != 'risuena':          # la ojera
+            c.pincel([(px + dx * .3, baja + 5), (x, baja + 11), (px + dx * 1.6, baja + 7)], 4.5)
+
+
+def _cejas(c, r: dict, piel: int, t: 'Tinte') -> None:
+    g, m = CEJAS[r['cejas']], r['mirada']
+    alza = {'grandes': -4, 'hundidos': 4}.get(r['ojos'], 0)
+    sien, arco, centro, centro2, sien2 = (y + alza for y in MIRADAS[m])
+    color = 105 if t.color in ('rubio', 'pelirrojo', 'cano') and piel > 170 else TINTA
+    borde = 2 if color != TINTA else 0
+    if m == 'fiera':
+        c.forma([(-28, sien - g / 2, 1), (-4, arco - g), (29, centro - g / 2, 1), (28, centro + 8, 1), (-2, arco + 11)], color, borde)
+        c.forma([(37, centro2 + 9, 1), (41, centro2 - g / 2, 1), (63, sien2 - g, 1), (62, sien2 + 12)], color, borde)
+        c.pincel([(31, -22), (34, -10)], 4)
+        return
+    c.forma([(-29, sien, 1), (-6, arco - g * .8), (26, centro - g * .5, 1), (27, centro + 7 + g * .2, 1), (-4, arco + 9)], color, borde)
+    c.forma([(39, centro2 + 7, 1), (40, centro2 - g * .5, 1), (52, min(centro2, sien2) - 2 - g * .8), (64, sien2 + 2, 1), (52, centro2 + 7)], color, borde)
+
+
+def _arrugas(c, r: dict) -> None:
+    """La edad: patas de gallo y surcos desde los 33; frente marcada desde los 37."""
+    if not r['anos']:
+        return
+    c.plumas([[(-24, 4), (-33, 0), (-39, -5)], [(-24, 10), (-33, 11), (-40, 10)]], 3)
+    c.pincel([(20, 36), (6, 46), (-3, 60)], 4)
+    if r['anos'] > 1:
+        c.plumas([[(-14, -56), (10, -60), (40, -56)], [(-8, -49), (12, -52), (36, -49)]], 3)
+        c.plumas([[(-16, 21), (0, 26), (16, 22)], [(-24, 40), (-28, 52), (-26, 62)]], 3)
+
+
+def _nariz(c, cual: str) -> None:
+    if cual == 'fina':
+        c.pincel([(38, 4), (43, 15), (49, 25)], 4, TINTA, -1)
+        c.pincel([(50, 24), (45, 32), (38, 31)], 4.5)
+    elif cual == 'ancha':
+        c.pincel([(36, 4), (43, 14), (55, 25)], 5, TINTA, -1)
+        c.pincel([(57, 23), (57, 38), (46, 39), (34, 42), (22, 36)], 8)
+        c.pincel([(24, 20), (16, 29), (22, 39)], 6)
+        c.elipse(36, 37, 5, 3, TINTA)
+    elif cual == 'larga':
+        c.pincel([(32, -12), (47, 4), (50, 20), (59, 38)], 8, TINTA, -1)
+        c.pincel([(60, 35), (52, 47), (32, 41)], 7.5)
+        c.pincel([(28, 28), (24, 35), (29, 41)], 4)
+    else:
+        c.pincel([(35, -2), (42, 14), (52, 30)], 5.5, TINTA, -1)
+        c.pincel([(53, 28), (47, 38), (34, 35)], 6)
+
+
+def _boca(c, cual: str, r: dict) -> None:
+    """Los labios y los dientes son de cada uno; `cual` es el gesto: seria, media, sonrisa, risa o dientes (apretados)."""
+    labios, piel = r['labios'], PIELES[r['piel']]
+    gruesos, separados, salientes = labios == 'gruesos', labios == 'dientes_separados', labios == 'dientes_salientes'
+    carne = round(piel * .84)
+    if cual in ('dientes', 'risa'):
+        rie = cual == 'risa'
+        borde = [(-3, 51, 1), (24, 55), (57, 47, 1), (52, 70), (30, 84), (8, 74)] if rie else \
+                [(2, 60, 1), (22, 52), (47, 52, 1), (46, 68), (26, 75), (8, 72)]
+        if gruesos:
+            c.forma([(x + (-5 if x < 20 else 0), y + (-6 if y < 60 else 6), *e) for x, y, *e in borde], carne, 2.4)
+
         def dientes():
+            if rie:
+                c.forma([(-8, 40), (62, 38), (56, 63), (28, 69), (0, 64)], 255, 0)
+                if salientes:
+                    c.forma([(22, 50, 1), (44, 50, 1), (44, 76, 1), (22, 77, 1)], 255, 3)
+                if separados or salientes:
+                    c.pincel([(33, 50), (33, 62), (33, 78)], 9 if separados else 3)
+                    for x in (12, 21, 45) if separados else ():
+                        c.pincel([(x, 50), (x, 60), (x, 70)], 3)
+                return
             c.forma([(-2, 46), (24, 44), (54, 44), (50, 63), (24, 66), (4, 68)], 255, 0)
             for i in range(1, 6):
-                c.pincel([(2 + 8 * i, 46), (1.5 + 8 * i, 56), (1 + 8 * i, 68)], 2.4)
-        c.forma([(2, 60, 1), (22, 52), (47, 52, 1), (46, 68), (26, 75), (8, 72)], TINTA, 5, dientes)
-    elif cual == 'sonrisa':
-        c.pincel([(2, 60), (20, 70), (40, 68), (55, 54)], 8)
-        c.plumas([[(-4, 54), (1, 60), (0, 67)], [(20, 81), (30, 83), (38, 79)]], 3.4)
+                c.pincel([(2 + 8 * i, 46), (1.5 + 8 * i, 56), (1 + 8 * i, 68)], 7 if separados and i == 4 else 2.4)
+        c.forma(borde, TINTA, 5, dientes)
+        if rie:
+            c.pincel([(-6, 44), (-11, 53), (-7, 62)], 4.5)
+        return
+    linea = {'sonrisa': [(-2, 55), (18, 69), (40, 67), (57, 50)], 'media': [(4, 61), (22, 66), (40, 63), (54, 54)]}.get(
+        cual, [(8, 66), (24, 62), (36, 63), (50, 60)])
+    if gruesos:
+        (x0, y0), (x1, y1), (x2, y2), (x3, y3) = linea
+        c.forma([(x0, y0, 1), (x1 + 2, y1 - 11), ((x1 + x2) / 2 + 2, y1 - 8), (x2 - 1, y2 - 11), (x3, y3, 1), (x2, y2 + 12), (x1, y1 + 12)], carne, 2)
+    if salientes:
+        y = {'sonrisa': 70, 'media': 67}.get(cual, 64)
+        for x in (19, 31):
+            c.forma([(x, y - 2, 1), (x + 12, y - 2, 1), (x + 11, y + 9), (x + 6, y + 11), (x + 1, y + 9)], 255, 2.6)
+    c.pincel(linea, {'finos': 5.5, 'gruesos': 6}.get(labios, 8))
+    if cual in ('sonrisa', 'media'):
+        c.pincel([(linea[0][0] - 6, linea[0][1] - 7), (linea[0][0] - 2, linea[0][1]), (linea[0][0] - 4, linea[0][1] + 7)], 4)
+    if not gruesos and not salientes and labios != 'finos':
+        y = 81 if cual == 'sonrisa' else 78
+        c.pincel([(20, y), (30, y + 2), (38, y - 2)], 4)
+
+
+# ════════════════════════════════════════════════════════════ extras
+def _vincha(c, pelo: str) -> None:
+    a = {'melena': 72, 'media_melena': 73, 'melena_rizada': 80, 'rizos': 72, 'afro': 88, 'rastas': 70}.get(pelo, 62)
+    c.forma([(-a, -46, 1), (-34, -58), (6, -64), (a, -60, 1), (a, -75, 1), (6, -80), (-34, -74), (-a, -62, 1)], 255, 4)
+
+
+def _extras_cara(c, r: dict) -> None:
+    """Lo que va sobre la piel y debajo del pelo."""
+    e, piel = r['extras'], PIELES[r['piel']]
+    if 'pecas' in e:
+        for x, y in ((-12, 24), (-3, 29), (5, 22), (12, 29), (20, 24), (-7, 34), (30, 27), (54, 18), (52, 24)):
+            c.elipse(x, y, 2.3, 2.3, 70 if piel > 130 else 20)
+    if 'mascara' in e:
+        def huecos():
+            c.pincel([(-44, -22), (-10, -36), (20, -28)], 4, 120)
+        c.forma([(-52, -26, 1), (-20, -42), (32, -30), (66, -38, 1), (65, 2), (56, 14), (59, 24, 1), (46, 24), (38, 12), (14, 24), (-20, 22), (-53, 2, 1)],
+                28, 4, huecos)
+        for p, ix, rx in (([(-15, 3, 1), (0, -11), (17, -9), (25, 4, 1), (11, 12), (-3, 11)], 10, 7),
+                          ([(40, 3, 1), (46, -10), (55, -10), (60, 0, 1), (54, 9), (45, 9)], 51, 5)):
+            c.forma(p, 255, 0, lambda ix=ix, rx=rx: c.elipse(ix, 0, rx, 9, TINTA))
+    if 'gafas' in e:
+        for p in ([(-22, -12), (4, -17), (28, -11), (27, 10), (4, 20), (-20, 13)], [(38, -11), (52, -16), (66, -11), (64, 9), (52, 16), (39, 10)]):
+            c.c._contorno(_suave(c._p(p)), 6.5)
+        c.plumas([[(27, -4), (33, -8), (39, -4)]], 6)
+        c.plumas([[(-62, -6), (-40, -8), (-20, -6)]], 9)
+
+
+def _extras_encima(c, r: dict) -> None:
+    e = r['extras']
+    if 'vincha' in e and 'casco' not in e:
+        _vincha(c, r['pelo'])
+    if 'aretes' in e:
+        x, y = _oreja(-62, 26, r)
+        c.elipse(x, y, 6.5, 6.5, TINTA)
+        c.elipse(x, y, 4, 4, 255)
+    if 'casco' in e:
+        c.forma([(-46, 34, 1), (-74, 28), (-78, -20), (-68, -76), (-30, -110), (22, -112), (62, -88), (68, -54, 1), (30, -58), (-14, -50),
+                 (-30, -24), (-34, 10)], 44, 6, lambda: (
+                     c.pincel([(56, -70), (4, -82), (-62, -46)], 6, 200), c.pincel([(8, -112), (-6, -82), (-20, -52)], 5, 200),
+                     c.elipse(-56, 2, 13, 15, 200), c.elipse(-56, 2, 8, 10, TINTA)))
+        c.pincel([(-44, 30), (-34, 74), (4, 108)], 7, 44)
+
+
+def cuello_tatuado(c, r: dict) -> None:
+    """Tinta en el cuello: va después del torso y antes de la cabeza."""
+    if 'tatuajes_cuello' in r['extras']:
+        c.plumas([[(-28, 100), (-16, 110), (-26, 122)], [(-10, 108), (2, 114), (-6, 126)], [(12, 108), (22, 114), (14, 126)],
+                  [(-20, 122), (-8, 118), (0, 126)]], 6, PIELES[r['piel']])                    # sobre la sombra, en claro
+        c.plumas([[(-26, 134), (-14, 140), (-22, 150)], [(-4, 138), (8, 146), (0, 158)], [(20, 134), (30, 140), (22, 150)]], 6)
+
+
+# ════════════════════════════════════════════════════════════ la cabeza entera
+def pelo_atras(c, r: dict) -> None:
+    """El pelo que cae por detrás del cuello: se pinta antes que el torso."""
+    atras = PEINADOS[r['pelo']][1]
+    if atras and 'casco' not in r['extras']:
+        atras(_Molde(c, r['cara']), Tinte(r))
+
+
+def cabeza(c, r: dict, boca: Any = None) -> None:
+    """La cabeza en su marco (centro de la cara en 0, 0). `boca`: una función que la pinta, o la suya de siempre."""
+    m, t = _Molde(c, r['cara']), Tinte(r)
+    if r['barba'] == 'larga':
+        _barba_larga(m, t)
+    _cara(m, r)
+    if r['barba'] == 'larga':                      # tapa el filo del mentón: barba y cara son una sola pieza
+        m.forma([(-34, 74), (-10, 90), (16, 97), (34, 90), (40, 96), (20, 114), (-10, 106)], t.base, 0)
+    boca(m) if callable(boca) else _boca(m, boca or r['boca'], r)
+    _extras_cara(m, r)
+    if 'casco' not in r['extras']:
+        PEINADOS[r['pelo']][0](m, t)
+    _extras_encima(m, r)
+
+
+def nuca(c, r: dict) -> None:
+    """La cabeza vista de espaldas, con el mismo pelo."""
+    m, t, pelo = _Molde(c, r['cara']), Tinte(r), r['pelo']
+    for s in (-1, 1):
+        k = OREJAS[r['orejas']]
+        m.forma([(s * 56, 3 - 17 * k), (s * (56 + 16 * k), 3 - 23 * k), (s * (56 + 16 * k), 3 + 7 * k), (s * 56, 3 + 19 * k)], t.piel, 5)
+    m.forma([(-58, -40), (-60, 20), (-40, 76), (0, 92), (40, 76), (60, 20), (58, -40), (0, -90)], t.piel, 6)
+    corona = [(-60, 14), (-64, -40), (-40, -94), (0, -106), (42, -94), (66, -40), (60, 14), (42, 48, 1), (0, 44), (-42, 48, 1)]
+    if 'casco' in r['extras']:
+        m.forma([(-68, 24), (-72, -40), (-44, -102), (0, -114), (46, -102), (74, -40), (68, 24), (40, 58), (-40, 58)], 44, 6,
+                lambda: m.plumas([[(0, -110), (-4, -30), (0, 56)], [(-70, -30), (0, -44), (70, -30)]], 6, 200))
+    elif pelo == 'calvo':
+        m.pincel([(-34, -56), (-22, -74), (0, -80)], 6, 255)
+    elif pelo in ('rapado', 'trenzas'):
+        linea = 20 if t.ralo > 60 else 150
+        if pelo == 'rapado':
+            m.forma(corona, t.ralo, 5, lambda: [m.achurar((-56, y), (56, y - 3), (2, -9), 15, 2.4, linea) for y in (-74, -44, -14, 16, 42)])
+        else:
+            surco = t.piel if t.base < 100 else 60
+            m.forma(corona, t.base, 5, lambda: m.plumas([[(x * .3, -104), (x, -40), (x * .8, 48)] for x in (-48, -24, 0, 24, 48)], 5, surco))
+        if pelo == 'trenzas':
+            for x in (-32, -11, 11, 32):
+                _trenza(m, t, [(x, 36), (x * 1.1, 76), (x * 1.2, 124)], 8)
+    elif pelo in ('degradado', 'lado', 'puntas', 'copete', 'rizos_cortos', 'mohicano'):
+        m.forma(corona, round(t.ralo * .6 + t.piel * .4), 5)
+        if pelo == 'mohicano':
+            _mancha(m, t, [(-16, 40, 1), (-20, -40), (-24, -112), (0, -138, 1), (24, -112), (20, -40), (16, 40, 1)])
+        else:
+            _mancha(m, t, [(-62, -20, 1), (-62, -70), (-36, -108), (0, -118), (38, -108), (64, -70), (62, -20, 1), (30, -6), (-30, -6)], 5,
+                    lambda: _rulos(m, t, 3, 30, -58, 58, -112, -10, .8) if pelo in ('rizos_cortos', 'degradado') else
+                    m.plumas([[(x * .2, -108), (x, -70), (x * 1.1, -16)] for x in (-44, -20, 4, 26, 48)], 4.5, t.luz))
+    elif pelo in ('rizos', 'afro', 'melena_rizada'):
+        rx, ry, cy = {'rizos': (76, 82, -38), 'afro': (96, 90, -52), 'melena_rizada': (88, 112, 0)}[pelo]
+        _mancha(m, t, _nube(0, cy, rx, ry, 0, 345, 16, .06), 6, lambda: _rulos(m, t, 7, 70, -rx, rx, cy - ry, cy + ry, .9))
     else:
-        c.pincel([(8, 66), (24, 62), (36, 63), (50, 60)], 7.5)
-        c.plumas([[(20, 78), (30, 80), (38, 77)]], 3.4)
+        largo = {'melena': 124, 'media_melena': 84, 'rastas': 60}.get(pelo, 56)
+        _mancha(m, t, [(-62, 20), (-68, -40), (-42, -100), (0, -114), (46, -100), (70, -40), (64, 20), (50, largo, 1), (20, largo - 8),
+                       (0, largo + 2, 1), (-22, largo - 8), (-50, largo, 1)], 6)
+        if pelo == 'rastas':
+            for x in (-50, -30, -10, 10, 30, 50):
+                _trenza(m, t, [(x * .6, -84), (x * 1.1, 0), (x * 1.15, 92)], 10)
+        m.plumas([[(0, -100), (-20, -40), (-16, largo - 16)], [(8, -100), (26, -30), (22, largo - 16)],
+                  [(-14, -100), (-46, -40), (-42, largo - 26)], [(20, -96), (50, -40), (46, largo - 26)]], 4.5, t.luz)
+        if pelo in ('coleta', 'mono'):
+            _mancha(m, t, _nube(0, -84, 30, 27, 0, 340, 6, .05) if pelo == 'mono' else
+                    [(-14, -40), (-26, 20), (-22, 80), (-8, 118, 1), (4, 100), (16, 114, 1), (24, 60), (22, 0), (14, -40)])
+            if pelo == 'coleta':
+                m.forma([(-16, -46), (16, -46), (16, -32), (-16, -32)], 255 if t.base < 60 else TINTA, 3.5)
+    if 'vincha' in r['extras']:
+        m.forma([(-66, -46, 1), (0, -40), (68, -46, 1), (68, -28, 1), (0, -22), (-66, -28, 1)], 255, 4)
 
 
 # ════════════════════════════════════════════════════════════ camiseta
@@ -405,10 +892,8 @@ def _torso(c, camiseta: tuple, piel: int) -> None:
 
 # ════════════════════════════════════════════════════════════ quién y cómo
 def rasgos(jugador: Any, n: int = 0) -> dict:
-    """Los rasgos fijos del jugador. `n` corre el peinado (y luego la barba) cuando ya lo lleva otra figura."""
-    h = _hash(getattr(jugador, 'id', 0) or getattr(jugador, 'nombre_completo', ''))
-    return {'pelo': (h + n) % len(PEINADOS), 'barba': ((h >> 5) + n // len(PEINADOS)) % len(BARBAS),
-            'piel': (h >> 9) % len(PIELES), 'cejas': (h >> 14) % 3, 'boca': (h >> 17) % len(BOCAS)}
+    """Los rasgos del jugador (ver aspecto.py). `n` cambia la cara genérica cuando su peinado ya lo lleva otra figura."""
+    return aspecto.de(jugador, n)
 
 
 def figura(equipo: Any) -> Optional[Any]:
@@ -427,6 +912,8 @@ def _entero(x) -> int:
 
 def salto(estado: dict, jugador: Any, equipos: list) -> int:
     """El salto de `jugador` para que no repita el peinado de las otras figuras de su liga; se recuerda."""
+    if aspecto.ficha(jugador):                         # su cara es la suya: no se cambia
+        return 0
     dc = estado.setdefault('datos_carrera', {}) if isinstance(estado.get('datos_carrera', {}), dict) else {}
     guardados = dc.get('caras_salto')
     if not isinstance(guardados, dict):
@@ -435,11 +922,12 @@ def salto(estado: dict, jugador: Any, equipos: list) -> int:
         return _entero(guardados[str(jugador.id)])
     figuras = {j.id: j for j in map(figura, equipos) if j is not None}
     figuras[jugador.id] = jugador
-    usados = {rasgos(j, _entero(guardados[str(i)]))['pelo'] for i, j in figuras.items() if str(i) in guardados}
+    fijas = {i for i, j in figuras.items() if aspecto.ficha(j)}
+    usados = {rasgos(j, _entero(guardados.get(str(i))))['pelo'] for i, j in figuras.items() if i in fijas or str(i) in guardados}
     for i in sorted(figuras, key=str):                 # las que ya tienen cara no se tocan
-        if str(i) in guardados:
+        if i in fijas or str(i) in guardados:
             continue
-        n = next((k for k in range(len(PEINADOS)) if rasgos(figuras[i], k)['pelo'] not in usados), 0)
+        n = next((k for k in range(len(aspecto.GENERICAS)) if rasgos(figuras[i], k)['pelo'] not in usados), 0)
         guardados[str(i)] = n
         usados.add(rasgos(figuras[i], n)['pelo'])
     return _entero(guardados[str(jugador.id)])
@@ -452,13 +940,9 @@ def busto(jugador: Any, club: str, alto: int, n: int = 0, camiseta: Optional[tup
     def crear():
         k = alto / CAMPO.h
         c = Pluma(CAMPO, k * DETALLE)
-        delante, atras = PEINADOS[r['pelo']]
-        if atras:
-            atras(c)
+        pelo_atras(c, r)
         _torso(c, camiseta, PIELES[r['piel']])
-        _cara(c, r)
-        _barba(c, BARBAS[r['barba']])
-        _boca(c, BOCAS[r['boca']])
-        delante(c)
+        cuello_tatuado(c, r)
+        cabeza(c, r)
         return pygame.transform.smoothscale(c.s, (round(CAMPO.w * k), alto))
     return M.capa(('busto', alto, tuple(r.values()), camiseta), crear)

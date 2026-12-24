@@ -8,6 +8,7 @@ vivas + agentes libres, filtros y orden), el fichaje del user, el historial de p
 from __future__ import annotations
 
 import logging
+import random
 import unicodedata
 from typing import Any, Optional
 
@@ -228,8 +229,11 @@ def asegurar_agentes_libres(estado: dict) -> list:
         ya = {(str(j.id), j.nombre_completo) for j in conservar}      # v4.6.0: + los libres del editor
         del_editor = [j for j in libres_editor(estado) if (str(j.id), j.nombre_completo) not in ya]
         base = conservar + del_editor
+        dc = estado.setdefault('datos_carrera', {})
+        if 'semilla_libres' not in dc:                 # cada carrera trae otros veteranos
+            dc['semilla_libres'] = random.randrange(1, 10 ** 9)
         estado['free_agents_list'] = base + relleno_libres(clave[0], MIN_LIBRES - len(base),
-                                                           {j.nombre_completo for j in base})
+                                                           {j.nombre_completo for j in base}, dc['semilla_libres'])
     except Exception as e:
         logger.error(f"No se pudieron generar los agentes libres: {e}")
         estado['free_agents_list'] = conservar

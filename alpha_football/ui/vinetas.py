@@ -15,13 +15,13 @@ import logging
 import math
 import queue
 import threading
-import unicodedata
 from collections import OrderedDict
 from typing import Any, Optional
 
 import pygame
 
 from alpha_football import identidad
+from alpha_football.ui import escudos
 from alpha_football.ui import manga as M
 from alpha_football.ui import muneco as Y
 from alpha_football.ui import personajes as PJ
@@ -75,7 +75,7 @@ def persona(j: Any, ficha: dict, dorsal: Any = None, estado: Optional[dict] = No
 
 
 def arbitro(nombre: str = '') -> Y.Persona:
-    r = {**PJ.rasgos(type('Arbitro', (), {'id': 0, 'nombre_completo': nombre or 'juez'})()), 'pelo': 3, 'boca': 0}
+    r = {**PJ.rasgos(type('Arbitro', (), {'id': 0, 'nombre_completo': nombre or 'juez'})()), 'pelo': 'corto', 'boca': 'seria', 'extras': ()}
     return Y.Persona(r, dict(Y.ARBITRO), None, ('arbitro', nombre))
 
 
@@ -710,62 +710,6 @@ def figura(p: Y.Persona, pose: str, alto: int, espejo: bool = False, mano: Optio
 
 
 # ════════════════════════════════════════════════════════════ insignia
-def iniciales(nombre: str) -> str:
-    """La inicial de las dos palabras con peso del nombre («Real Vadrid» → RV)."""
-    limpio = unicodedata.normalize('NFKD', str(nombre or '?')).encode('ascii', 'ignore').decode()
-    p = [w for w in limpio.replace('-', ' ').split() if w.lower() not in ('de', 'del', 'la', 'el', 'los', 'fc', 'cf', 'cd', 'ac', 'club')]
-    return ''.join(w[0] for w in p[:2]).upper() or '?'
-
-
 def insignia(equipo: Any, alto: int) -> pygame.Surface:
-    """El escudo del club: su color, su diseño y sus iniciales, con borde de tinta y filo de papel."""
-    ficha, letras = identidad.de(equipo), iniciales(getattr(equipo, 'nombre', None) or str(equipo))
-    uno, dos, diseno = tuple(ficha['principal']), tuple(ficha['secundario']), ficha['diseno']
-
-    def crear():
-        k = 3 * alto / 120
-        w, h = round(104 * k), round(120 * k)
-
-        def forma(m):
-            return [(x * k, y * k) for x, y in [
-                (m, 10 + m * .5), (30, 10 + m), (52, m), (74, 10 + m), (104 - m, 10 + m * .5), (104 - m, 62), (92 - m * .7, 90 - m * .4),
-                (52, 120 - m * 1.15), (12 + m * .7, 90 - m * .4), (m, 62)]]
-        s = pygame.Surface((w, h), pygame.SRCALPHA)
-        pygame.draw.polygon(s, PAPEL, forma(0))
-        pygame.draw.polygon(s, TINTA, forma(3))
-        tela = pygame.Surface((w, h), pygame.SRCALPHA)
-        tela.fill(uno)
-
-        def caja(x, y, a, b):
-            pygame.draw.rect(tela, dos, (round(x * k), round(y * k), round(a * k), round(b * k)))
-        if diseno == 'rayas':
-            for x in (22, 48, 74):
-                caja(x, 0, 13, 120)
-        elif diseno == 'franjas':
-            for y in (20, 52, 84):
-                caja(0, y, 104, 16)
-        elif diseno == 'mitades':
-            caja(52, 0, 52, 120)
-        elif diseno == 'banda':
-            pygame.draw.polygon(tela, dos, [(0, 8 * k), (30 * k, 0), (104 * k, 84 * k), (80 * k, 116 * k)])
-        elif diseno == 'ajedrez':
-            for i in range(5):
-                for j in range(6):
-                    if (i + j) % 2:
-                        caja(i * 21, j * 21, 21, 21)
-        elif diseno == 'franja':
-            caja(0, 44, 104, 34)
-        else:
-            caja(0, 0, 104, 30)
-        m = pygame.Surface((w, h), pygame.SRCALPHA)
-        pygame.draw.polygon(m, (255, 255, 255, 255), forma(8))
-        tela.blit(m, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
-        s.blit(tela, (0, 0))
-        f = M.fuente(max(10, round((58 if len(letras) > 1 else 70) * k)), 'titulo')
-        dentro, fuera = f.render(letras, True, PAPEL), f.render(letras, True, TINTA)
-        r = dentro.get_rect(center=(w // 2, round(61 * k)))
-        for i in range(16):
-            s.blit(fuera, r.move(round(math.cos(i * math.pi / 8) * 4.4 * k), round(math.sin(i * math.pi / 8) * 4.4 * k)))
-        s.blit(dentro, r)
-        return pygame.transform.smoothscale(s, (round(104 * alto / 120), alto))
-    return M.capa(('insignia', letras, uno, dos, diseno, alto), crear)
+    """El escudo del club, con borde de tinta y filo de papel."""
+    return escudos.insignia(equipo, alto)

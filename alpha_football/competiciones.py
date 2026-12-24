@@ -715,15 +715,17 @@ def clasificados(estado: dict, tipo: str) -> list:
     """
     v3.8.0: 36 (Champions) / 32 (Libertadores) clubes {'nombre','ovr','pais','liga'}: los cupos de
     cada 1ª división (T1 por media, luego por la tabla final) + el relleno del banco internacional.
-    Nunca repite nombres ni mete del banco un club que ya juega en alguna liga de la partida.
+    Nunca repite un club ni mete del banco uno que ya juega en alguna liga de la partida: se compara el club
+    REAL (data/procedencia_clubes.py), porque dos parodias distintas pueden ser el mismo.
     """
+    from alpha_football.data.procedencia_clubes import club_real
     n_total = N_CLUBES.get(tipo, 0)
     res: list = []
     usados: set = set()
 
     def agregar(nombre, ovr, pais, liga) -> None:
-        if nombre and nombre not in usados and len(res) < n_total:
-            usados.add(nombre)
+        if nombre and club_real(nombre) not in usados and len(res) < n_total:
+            usados.add(club_real(nombre))
             res.append({'nombre': nombre, 'ovr': round(float(ovr), 1), 'pais': pais, 'liga': liga})
 
     # v0.4.26.0: el campeón de la edición anterior la juega sí o sí; como ya está adentro, su liga no lo
@@ -738,18 +740,18 @@ def clasificados(estado: dict, tipo: str) -> list:
         for eq in ordenados[liga_id]:
             if tomados >= cupo:
                 break
-            if eq.nombre not in usados:
+            if club_real(eq.nombre) not in usados:
                 agregar(eq.nombre, _ovr(eq), _nombre_pais(liga_id), liga_id)
                 tomados += 1
     # nombres de clubes de liga: el banco no puede duplicarlos (p. ej. "Penarol Roto" vive en Uruguay)
-    en_ligas = {e.nombre for lg in _ligas_vivas(estado) for e in (getattr(lg, 'equipos', None) or [])}
-    en_ligas |= {e.nombre for eqs in ordenados.values() for e in eqs}
+    en_ligas = {club_real(e.nombre) for lg in _ligas_vivas(estado) for e in (getattr(lg, 'equipos', None) or [])}
+    en_ligas |= {club_real(e.nombre) for eqs in ordenados.values() for e in eqs}
     relleno, datos = _datos_intl(tipo)
     pool = _pool(estado, tipo)
     from alpha_football.data.internacional import EN_LIGA_PROPIA
     extra = sorted((n for n in pool if n not in relleno and n not in EN_LIGA_PROPIA), key=lambda n: -_ovr(pool[n]))
     for nombre in relleno + extra:
-        if nombre in pool and nombre not in en_ligas:
+        if nombre in pool and club_real(nombre) not in en_ligas:
             agregar(nombre, _ovr(pool[nombre]), (datos.get(nombre) or {}).get('pais', ''), 'internacional')
     # último recurso: los siguientes de cada liga con cupo
     for liga_id, eqs in ordenados.items():
@@ -1333,6 +1335,14 @@ def _eliminado(c: dict, nombre: str) -> bool:
         return True
     # terminó la 1ª etapa (hay llaves) y no pasó
     return bool(c['llaves']) and c['mejor_fase'].get(nombre) == FASES[c['tipo']][0]
+
+
+def sigue_vivo(estado: dict, tipo: Optional[str]) -> bool:
+    """True si el club del usuario juega esa copa y todavía no lo han eliminado ni se ha terminado."""
+    c = copa(estado, tipo) if tipo else None
+    user = _nombre_user(estado)
+    return bool(c and user in {x.get('nombre') for x in c.get('clubes', [])} and not c.get('campeon')
+                and not _eliminado(c, user))
 
 
 def fase_user(estado: dict) -> str:
