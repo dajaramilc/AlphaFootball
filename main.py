@@ -300,6 +300,8 @@ def procesar_eventos_volumen(estado: dict, eventos_frame: list) -> list:
     if any(e.key != pygame.K_s for e in eventos_a_eliminar):      # el volumen queda para la próxima vez
         try:
             audio.guardar_preferencias({'volumen': audio.CURRENT_VOLUME})
+            from alpha_football.ui import volumen
+            volumen.avisar(estado)
         except Exception as e_guardar:
             logger.error(f"No se pudo guardar el volumen: {e_guardar}")
     return eventos_a_eliminar
@@ -705,8 +707,15 @@ def main():
                 except Exception:
                     pass
                     
-            # Fase 7: el widget de volumen flotante se retiró de todas las pantallas;
-            # el control de volumen vive ahora en la pantalla de Opciones (atajos +/-/M siguen activos).
+            # Al cambiar el volumen con + o -, la tarjeta lo enseña un momento (el control completo está en Opciones).
+            try:
+                if estado.get('volumen_hasta'):
+                    from alpha_football import audio as _audio_vol
+                    from alpha_football.ui import volumen as _volumen
+                    if not _volumen.tarjeta(screen, estado, _audio_vol.CURRENT_VOLUME):
+                        estado.pop('volumen_hasta', None)
+            except Exception as e_tarjeta:
+                logger.debug(f"No se pudo mostrar el volumen: {e_tarjeta}")
 
             # Aviso de "sonando ahora": al cambiar de canción aparece abajo unos segundos y se oculta solo.
             try:

@@ -6,7 +6,7 @@ música y el importador de música de YouTube (yt-dlp asíncrono). Persiste pref
 """
 from __future__ import annotations
 
-from alpha_football.ui import explicaciones, manga as M, navegacion
+from alpha_football.ui import explicaciones, manga as M, navegacion, volumen as V
 import logging
 import pygame
 
@@ -53,10 +53,10 @@ def rects_opciones() -> dict:
         'panel': panel,
         'lectura': lectura,
         'volumen': pygame.Rect(panel.left + 48, 120, 624, 102),
-        'menos': pygame.Rect(panel.left + 60, 162, 60, 50),
-        'mute': pygame.Rect(panel.left + 130, 162, 70, 50),
-        'mas': pygame.Rect(panel.left + 210, 162, 60, 50),
-        'barra': pygame.Rect(panel.left + 290, 177, 360, 16),
+        'mute': pygame.Rect(panel.left + 60, 132, 60, 56),
+        'menos': pygame.Rect(panel.left + 132, 140, 44, 48),
+        'barra': pygame.Rect(panel.left + 192, 132, 300, 56),
+        'mas': pygame.Rect(panel.left + 506, 140, 44, 48),
         'input': pygame.Rect(panel.left + 60, 296, 470, 50),      # v3.9.0: "BUSCAR" no cabía en 90 px
         'descargar': pygame.Rect(panel.left + 545, 296, 120, 50),
         'resultados': pygame.Rect(panel.left + 60, 384, 605, 5 * 30),
@@ -264,6 +264,9 @@ def render(screen, estado: dict):
                 audio.set_volume(max(0.0, volumen - 0.1)); _persistir(audio, estado)
             elif audio and rect_mas.collidepoint(cp):
                 audio.set_volume(min(1.0, volumen + 0.1)); _persistir(audio, estado)
+            elif audio and _r['barra'].collidepoint(cp):
+                estado['opt_vol_arrastre'] = True
+                audio.set_volume(V.volumen_en(_r['barra'], cp[0])); _persistir(audio, estado)
             elif audio and rect_mute.collidepoint(cp):
                 if volumen > 0.0:
                     estado['last_non_zero_volume'] = volumen; audio.set_volume(0.0)
@@ -350,6 +353,15 @@ def render(screen, estado: dict):
             elif event.unicode and event.unicode.isprintable() and len(estado['opt_url']) < 200:
                 estado['opt_url'] += event.unicode
 
+    if estado.get('opt_vol_arrastre') and audio:          # el dedo sigue puesto en las barras
+        if pygame.mouse.get_pressed()[0]:
+            audio.set_volume(V.volumen_en(_r['barra'], mouse_pos[0]))
+        else:
+            estado.pop('opt_vol_arrastre')
+            _persistir(audio, estado)
+    if audio:
+        volumen = audio.CURRENT_VOLUME
+
     # --- Dibujo ---
     draw_gradient_bg(screen)
     M.cabecera(screen, "Opciones", mouse_pos, "Flechas mover · Enter elegir · Esc volver", estado.get('mi_equipo'), None)
@@ -365,17 +377,17 @@ def render(screen, estado: dict):
         M.texto(screen, ayuda, (r.x, r.bottom + 14), 16, color=M.GRIS, ancla='midleft', ancho=r.width)
 
     # Volumen
-    draw_text(screen, f"VOLUMEN: {int(volumen * 100)}%", (panel.left + 60, 122), size='md', color='blanco')
-    draw_button(screen, rect_menos, "-", rect_menos.collidepoint(mouse_pos))
-    navegacion.registrar(rect_menos, principal=True)
-    draw_button(screen, rect_mute, "M", rect_mute.collidepoint(mouse_pos))
-    draw_button(screen, rect_mas, "+", rect_mas.collidepoint(mouse_pos))
-    # Barra de volumen
+    M.boton(screen, rect_mute, "", rect_mute.collidepoint(mouse_pos))
+    navegacion.registrar(rect_mute, 'SILENCIAR')
+    V.altavoz(screen, rect_mute.center, volumen, M.PAPEL if M.es_oscuro(screen, rect_mute) else M.TINTA)
+    V.boton_signo(screen, rect_menos, False, rect_menos.collidepoint(mouse_pos), principal=True)
     barra = _r['barra']
-    pygame.draw.rect(screen, COLORS['pista'], barra)
-    relleno = pygame.Rect(barra.left, barra.top, int(barra.width * volumen), barra.height)
-    pygame.draw.rect(screen, COLORS.get('verde', (0, 255, 136)), relleno)
-    draw_text(screen, "También con + y - en todo el juego", (panel.left + 290, 142), size='sm', color='azul')
+    V.barras(screen, barra, volumen,
+             V.nivel(V.volumen_en(barra, mouse_pos[0])) if barra.collidepoint(mouse_pos) else 0)
+    V.boton_signo(screen, rect_mas, True, rect_mas.collidepoint(mouse_pos))
+    V.numero(screen, volumen, (_r['volumen'].right - 6, 162), 58)
+    M.texto(screen, "Toca o arrastra las barras. También con + y − en todo el juego.", (rect_mute.x, 206), 16,
+            color=M.GRIS, ancla='midleft')
 
     # Importador de música
     draw_text(screen, "IMPORTAR MÚSICA (URL o nombre de canción)", (panel.left + 60, 256), size='md', color='blanco')

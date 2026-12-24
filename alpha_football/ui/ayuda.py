@@ -479,8 +479,8 @@ def _ayuda_opciones(estado: dict) -> list:
             (r['volver'], "Volver", "Regresa a las opciones (también ESC)."),
         ]
     return [
-        (r['volumen'], "Volumen", "Nivel de la música. ← → lo ajustan; también - y + en cualquier pantalla."),
-        (_union([r['menos'], r['mute'], r['mas']]), "Botones de volumen", "Baja, silencia / restaura o sube el volumen 10%."),
+        (r['volumen'], "Volumen", "Toca o arrastra las barras. ← → lo ajustan; también - y + en cualquier pantalla."),
+        (r['mute'], "Silenciar", "Calla la música o la devuelve a como estaba. − y + la mueven de 10 en 10."),
         (r['pantalla'], "Pantalla completa", "Alterna entre ventana y pantalla completa."),
         (r['texto_grande'], "Texto grande", "Agranda la letra chica en todo el juego."),
         (r['daltonicos'], "Daltónicos", "Lo que va mal o el puesto ajeno llevan trama, puntos o letra además del color."),
