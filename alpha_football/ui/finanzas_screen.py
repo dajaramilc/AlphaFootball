@@ -266,8 +266,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         M.vineta(screen, R_ESP)
         M.titulo_bloque(screen, (R_ESP.x, R_ESP.y, R_CAMISETAS.x - R_ESP.x, R_ESP.height), "Espaldarazo financiero", "", 36)
         ex, ancho = R_ESP.x + 20, 560
-        M.parrafo(screen, "Dinero de la directiva ahora a cambio de una meta de liga más alta. La mitad se descuenta "
-                          "de las ganancias al cierre.", (ex, R_ESP.y + 48, ancho, 50), 19)
+        M.parrafo(screen, "Dinero de la directiva ahora a cambio de una meta más alta en la liga o, si ya es el título, "
+                          "en la copa internacional. La mitad se descuenta al cierre.", (ex, R_ESP.y + 48, ancho, 50), 19)
         EXP.registrar((ex, R_ESP.y + 100, ancho, 46), 'calificacion_dt')
         M.parrafo(screen, f"Una vez por temporada, hasta la mitad de la liga, con calificación de DT de "
                           f"{D.CALIF_ESPALDARAZO} o más.", (ex, R_ESP.y + 100, ancho, 46), 17, color=M.GRIS)
@@ -321,13 +321,12 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             for op, r in zip(D.opciones_espaldarazo(estado), _rects_espaldarazo()):
                 disp = op['disponible']
                 navegacion.registrar(r, principal=op['nivel'] == 0)
-                t = (f"{op['nivel'] + 1}) +{int(op['pct'] * 100)}% (${op['monto'] / 1_000_000:.1f}M) → meta "
-                     f"{op['puestos']} puesto{'s' if op['puestos'] > 1 else ''} más alta"
+                t = (f"{op['nivel'] + 1}) +{int(op['pct'] * 100)}% (${op['monto'] / 1_000_000:.1f}M) → {op['texto']}"
                      + ("" if disp else " (no disponible)"))
                 M.boton(screen, r, t, disp and r.collidepoint(mouse_pos), activo=disp, px=24, registrar=False)
             M.texto(screen, "También sube el tope de masa salarial, en el mismo porcentaje.",     # v0.4.26.0
                     (R_OVERLAY.x + 20, R_OVERLAY.bottom - 56), 18, 'negrita', ancla='midleft')
-            M.texto(screen, "La mitad se descuenta de las ganancias al cerrar la temporada. ESC cierra.",
+            M.texto(screen, "Al cierre se devuelve la mitad; completo si fallas la meta internacional que pediste. ESC cierra.",
                     (R_OVERLAY.x + 20, R_OVERLAY.bottom - 28), 17, 'texto', M.GRIS, 'midleft')
         return None
     except Exception as e:

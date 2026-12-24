@@ -441,7 +441,7 @@ def render(screen, estado: dict):
     draw_button(screen, rect_volver, "VOLVER", rect_volver.collidepoint(mouse_pos))
     draw_button(screen, rect_playlist, "VER PLAYLIST", rect_playlist.collidepoint(mouse_pos))
     if 'guardar' in items:   # v4.2.0
-        draw_button(screen, rects_opciones()['guardar'], "GUARDAR",
+        draw_button(screen, rects_opciones()['guardar'], "GUARDAR PARTIDA",
                     rects_opciones()['guardar'].collidepoint(mouse_pos))
 
     # v3.6.0: resaltado del elemento con foco de teclado

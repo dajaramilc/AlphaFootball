@@ -1021,9 +1021,9 @@ def _ayuda_finanzas(estado: dict) -> list:
     if estado.get('espaldarazo_abierto'):      # v4.7.0: el espaldarazo vive en FINANZAS
         rs = F._rects_espaldarazo()
         return [
-            (rs[0], "Nivel 1", "Más presupuesto a cambio de subir la meta 1 puesto (tecla 1)."),
-            (rs[1], "Nivel 2", "Más dinero, meta 2 puestos más alta (tecla 2)."),
-            (rs[2], "Nivel 3", "El mayor aporte, meta 3 puestos más alta (tecla 3). ESC cierra sin pedir."),
+            (rs[0], "Nivel 1", "Más presupuesto a cambio de subir la meta un paso: liga o, si ya es el título, copa (tecla 1)."),
+            (rs[1], "Nivel 2", "Más dinero, meta dos pasos más alta (tecla 2)."),
+            (rs[2], "Nivel 3", "El mayor aporte, meta tres pasos más alta (tecla 3). ESC cierra sin pedir."),
         ]
     if estado.get('historial_trans_abierto'):      # v0.4.27.0: HISTORIAL DE TRANSACCIONES
         return [

@@ -1337,6 +1337,14 @@ def _eliminado(c: dict, nombre: str) -> bool:
     return bool(c['llaves']) and c['mejor_fase'].get(nombre) == FASES[c['tipo']][0]
 
 
+def sigue_vivo(estado: dict, tipo: Optional[str]) -> bool:
+    """True si el club del usuario juega esa copa y todavía no lo han eliminado ni se ha terminado."""
+    c = copa(estado, tipo) if tipo else None
+    user = _nombre_user(estado)
+    return bool(c and user in {x.get('nombre') for x in c.get('clubes', [])} and not c.get('campeon')
+                and not _eliminado(c, user))
+
+
 def fase_user(estado: dict) -> str:
     """Mejor fase alcanzada por el user en su copa (etiqueta de FASES); '' si no juega copa."""
     t = tipo_copa_user(estado)
