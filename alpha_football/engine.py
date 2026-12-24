@@ -1366,9 +1366,10 @@ def _incidencias_minuto(m: int, local, visitante, ctx, eventos: list) -> None:
             elif r < _C_LESION:
                 # se acepta según la energía media (más cansados, más lesiones) y los que quedan
                 energias = [(j.energia_vivo if j.energia_vivo is not None else j.energia) for j in cancha]
-                acepta = factor_lesion(sum(energias) / len(energias)) / _FACTOR_LESION_MAX * len(cancha) / 11
+                riesgos = [factor_lesion(e, x) for e, x in zip(energias, cancha)]
+                acepta = sum(riesgos) / len(riesgos) / _FACTOR_LESION_MAX * len(cancha) / 11
                 if random.random() < acepta:
-                    j = random.choices(cancha, weights=[factor_lesion(e) for e in energias])[0]
+                    j = random.choices(cancha, weights=riesgos)[0]
                     emitir({**base, "tipo": "lesion", "jugador": j, "jugador_id": j.id,
                             "dias": duracion_lesion(),
                             "detalle": random.choice(_LESION).format(j=j.nombre_completo)})

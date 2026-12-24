@@ -100,7 +100,7 @@ def _vista(estado: dict) -> dict:
     """Lo que cuesta calcular (calendario y balances), guardado mientras no cambie la semana ni el plantel."""
     plan = tuple(E.datos(estado)['semana'])
     js = E._jugadores(estado)
-    clave = (id(estado), E._hoy(estado), plan, len(js), sum(int(j.energia) for j in js),
+    clave = (id(estado), E._hoy(estado), plan, tuple(E.datos(estado)['cuida']), len(js), sum(int(j.energia) for j in js),
              getattr(estado.get('liga'), 'jornada_actual', 0), pygame.time.get_ticks() // 2000)
     if _cache.get('clave') != clave:
         dias = E.semana(estado)
@@ -109,7 +109,7 @@ def _vista(estado: dict) -> dict:
         for k, (_n, s) in E.SEMANAS.items():
             efectivo = [s[d] for d in libres]
             listas[k] = medidores(efectivo, balance(estado, efectivo))
-        _cache.update(clave=clave, dias=dias, listas=listas, balance=balance(estado, [plan[d] for d in libres]))
+        _cache.update(clave=clave, dias=dias, listas=listas, balance=balance(estado, [d['intensidad'] for d in dias if not d['partido']]))
     return _cache
 
 
@@ -361,7 +361,7 @@ def _dibujar_balance(screen, estado) -> None:
     r = R_BALANCE
     pygame.draw.rect(screen, M.TONO, r)
     pygame.draw.line(screen, M.TINTA, (r.x, r.y), (r.right - 1, r.y), M.BORDE)
-    aviso = E.aviso_sobrecarga(estado)
+    aviso = E.aviso_vispera(estado) or E.aviso_sobrecarga(estado)
     jovenes = b['jovenes'] if b['jovenes'] is not None else b['resto'] or 0.0
     resto = f"; los demás, {_signo(b['resto'])}" if b['jovenes'] is not None and b['resto'] is not None else ""
     quien = f"de media al mes hasta los {E.EDAD_JUVENIL} años" if b['jovenes'] is not None else "de media al mes"

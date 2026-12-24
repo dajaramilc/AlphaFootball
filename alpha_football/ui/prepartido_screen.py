@@ -511,6 +511,12 @@ def _datos_previa(estado: dict, local, visitante, controlado, match_mode: str) -
         bono = bono_estilo(getattr(yo, 'estilo_dt', ''), getattr(rival, 'estilo_dt', ''))
         if bono != 1.0:
             notas.append(("Tu estilo le complica la vida." if bono > 1 else "Su estilo te complica la vida.", bono < 1))
+        from alpha_football.energia import piernas
+        p = [piernas(js[i]) for i in titulares if 0 <= i < len(js)] if match_mode != 'amistoso' else []
+        if p and max(p) > 0:
+            notas.append(("Piernas pesadas: entrenaron fuerte antes del partido.", True))
+        elif p and min(p) < 0:
+            notas.append(("Piernas frescas: descansaron la víspera.", False))
         cansados = [js[i] for i in titulares if 0 <= i < len(js) and float(getattr(js[i], 'energia', 100)) < 60]
         if cansados and match_mode != 'amistoso':
             n = len(cansados)

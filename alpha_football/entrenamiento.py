@@ -84,6 +84,8 @@ def datos(estado: dict) -> dict:
     sem = d.get('semana')
     if not (isinstance(sem, list) and len(sem) == 7 and all(x in INTENSIDADES for x in sem)):
         d['semana'] = list(SEMANAS[SEMANA_AUTO][1])
+    if not isinstance(d.get('cuida'), list):         # días en que el preparador afloja solo si viene partido
+        d['cuida'] = list(range(7)) if d['semana'] == list(SEMANAS[SEMANA_AUTO][1]) else []
     d['especiales'] = [p for p in d.get('especiales') or [] if _plan_valido(p)][:MAX_ESPECIALES]
     d['dias_enfoque'] = int(d.get('dias_enfoque', 0) or 0)
     if not isinstance(d.get('semilla'), int):
@@ -150,14 +152,51 @@ def _dias_de_partido(estado: dict) -> set:
     return {e['fecha'] for e in CAL.eventos_user(estado)}
 
 
+def intensidad_del(estado: dict, fecha: date, partidos: Optional[set] = None) -> str:
+    """Lo que se entrena ese día: el plan; con la semana Equilibrada, lo fuerte de los dos días antes de un partido
+    pasa a suave. El día que se toca a mano se respeta tal cual."""
+    d, w = datos(estado), fecha.weekday()
+    if d['semana'][w] == _F and w in d['cuida'] and _cerca(fecha, partidos if partidos is not None else _dias_de_partido(estado)):
+        return _S
+    return d['semana'][w]
+
+
+def _cerca(fecha: date, partidos: set) -> int:
+    """1 si mañana hay partido, 2 si es pasado mañana, 0 si no."""
+    return next((k for k in (1, 2) if fecha + timedelta(days=k) in partidos), 0)
+
+
+def _piernas(j, intensidad: str, cerca: int) -> None:
+    """Apunta cómo llega al partido (energia.piernas): fuerte la víspera pesa 1 y dos días antes la mitad; descansar la
+    víspera lo deja fresco."""
+    antes = float(j.forma_datos.pop('piernas', 0) or 0) if cerca == 1 else 0.0
+    j.forma_datos.pop('piernas', None)
+    suma = {_F: 1.0 if cerca == 1 else 0.5, _D: -1.0 if cerca == 1 else 0.0}.get(intensidad, 0.0) if cerca else 0.0
+    total = max(-1.0, min(1.0, antes + suma))
+    if total:
+        j.forma_datos['piernas'] = total
+
+
+def aviso_vispera(estado: dict) -> str:
+    """Aviso si lo que viene deja las piernas pesadas para el próximo partido ('' si no)."""
+    partidos = _dias_de_partido(estado)
+    h = _hoy(estado)
+    proximo = min((f for f in partidos if h < f <= h + timedelta(days=7)), default=None)
+    for k, texto in ((1, "un día antes"), (2, "dos días antes")):
+        f = proximo - timedelta(days=k) if proximo else None
+        if f and f > h and f not in partidos and intensidad_del(estado, f, partidos) == _F:
+            return f"El {DIAS_SEMANA[f.weekday()]} hay fuerte {texto} del partido: llegarán con las piernas pesadas."
+    return ""
+
+
 def semana(estado: dict) -> list:
     """Los 7 días desde hoy: [{'dia': 0..6 (0 = lunes), 'nombre', 'fecha', 'intensidad', 'partido'}]."""
-    plan, partidos, h = datos(estado)['semana'], _dias_de_partido(estado), _hoy(estado)
+    partidos, h = _dias_de_partido(estado), _hoy(estado)
     out = []
     for k in range(7):
         f = h + timedelta(days=k)
         w = f.weekday()
-        out.append({'dia': w, 'nombre': DIAS_SEMANA[w], 'fecha': f, 'intensidad': plan[w],
+        out.append({'dia': w, 'nombre': DIAS_SEMANA[w], 'fecha': f, 'intensidad': intensidad_del(estado, f, partidos),
                     'partido': f in partidos})
     return out
 
@@ -166,14 +205,18 @@ def cambiar_dia(estado: dict, dia: int, intensidad: str) -> bool:
     """Cambia ese día de la semana (0 = lunes). False si no es válido o si cae en partido."""
     if intensidad not in INTENSIDADES or not any(x['dia'] == dia and not x['partido'] for x in semana(estado)):
         return False
-    datos(estado)['semana'][dia] = intensidad
+    d = datos(estado)
+    d['semana'][dia] = intensidad
+    d['cuida'] = [x for x in d['cuida'] if x != dia]
     return True
 
 
 def aplicar_semana(estado: dict, clave: str) -> bool:
     if clave not in SEMANAS:
         return False
-    datos(estado)['semana'] = list(SEMANAS[clave][1])
+    d = datos(estado)
+    d['semana'] = list(SEMANAS[clave][1])
+    d['cuida'] = list(range(7)) if clave == SEMANA_AUTO else []
     return True
 
 
@@ -333,12 +376,13 @@ def _entrenar(j, intensidad: str, azar: random.Random) -> int:
 
 def pasar_dia(estado: dict, fecha: date) -> int:
     """El entrenamiento de ese día (nada si hay partido). Devuelve los correos enviados."""
-    if fecha in _dias_de_partido(estado):
+    partidos = _dias_de_partido(estado)
+    if fecha in partidos:
         return 0
     from alpha_football import correo as C
     from alpha_football.energia import texto_lesion
     d = datos(estado)
-    intensidad = d['semana'][fecha.weekday()]
+    intensidad, cerca = intensidad_del(estado, fecha, partidos), _cerca(fecha, partidos)
     club = getattr(estado.get('mi_equipo'), 'id', '')
     correos = 0
     d['dias_enfoque'] += 1
@@ -349,6 +393,7 @@ def pasar_dia(estado: dict, fecha: date) -> int:
     for j in _jugadores(estado):
         enfoque = d['lineas'].get(j.posicion, 'auto')
         _foco(j, enfoque)
+        _piernas(j, intensidad, cerca)
         if j.lesion_dias > 0:
             continue
         azar = random.Random(f"entreno|{d['semilla']}|{fecha.isoformat()}|{club}|{j.id}|{j.apellido}")
