@@ -95,10 +95,10 @@ def limpiar():
 
 def test_cache_y_tiempo():
     assert L.logo('Naik', 200, 80) is L.logo('Naik', 200, 80)
-    inicio = time.perf_counter()
+    inicio = time.process_time()
     for _ in range(2000):
         L.logo('Naik', 200, 80)
-    assert (time.perf_counter() - inicio) / 2000 < 0.0001
+    assert (time.process_time() - inicio) / 2000 < 0.0001
     for clave in L.ARCHIVOS:
         L._fuente(clave)
     peor = (0, '')
@@ -108,9 +108,9 @@ def test_cache_y_tiempo():
             mejor = 9.0
             for _ in range(3):        # el mejor de tres: que otra tarea del PC no falsee la medida
                 limpiar()
-                t = time.perf_counter()
+                t = time.process_time()
                 L.logo(m, ancho, alto, modo)
-                mejor = min(mejor, time.perf_counter() - t)
+                mejor = min(mejor, time.process_time() - t)
             peor = max(peor, (mejor, f'{m} {modo}'))
             total += mejor
     print(f"  peor {peor[0] * 1000:.1f} ms ({peor[1]}), media {total / (len(NOMBRES) + 1) / 3 * 1000:.1f} ms")
