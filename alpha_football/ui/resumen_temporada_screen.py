@@ -11,23 +11,10 @@ import logging
 import pygame
 from typing import Optional
 
-try:
-    from alpha_football.ui.theme import (
-        SCREEN_W, SCREEN_H, COLORS, get_font, draw_gradient_bg, draw_panel, draw_button, draw_text
-    )
-except Exception:
-    SCREEN_W, SCREEN_H = 1280, 720
-    COLORS = {
-        'bg': (10, 14, 26), 'verde': (0, 255, 136), 'dorado': (255, 215, 0),
-        'rojo': (255, 68, 68), 'azul': (0, 191, 255), 'blanco': (255, 255, 255), 'panel': (20, 26, 46)
-    }
-    def get_font(size): return pygame.font.Font(None, 24)
-    def draw_gradient_bg(screen): screen.fill((10, 14, 26))
-    def draw_panel(screen, rect): pygame.draw.rect(screen, (20, 26, 46), rect, border_radius=8)
-    def draw_button(screen, rect, text, hover): 
-        pygame.draw.rect(screen, (20, 26, 46), rect, border_radius=6)
-        return rect
-    def draw_text(screen, text, pos, size='md', color='blanco', shadow=True): pass
+from alpha_football.ui import figuras_tinta as F
+from alpha_football.ui import laminas as L
+from alpha_football.ui import manga as M
+from alpha_football.ui.paginas_temporada import persona_de
 
 logger = logging.getLogger(__name__)
 
@@ -89,6 +76,22 @@ def _premios_copa_temporada(estado: dict) -> int:
 
 
 def avanzar_nueva_temporada(estado: dict) -> None:
+    """Pasa a la temporada siguiente. En el juego real, con las páginas de manga delante; en las pruebas, directo."""
+    from alpha_football.ui import pantalla_carga as _pc
+    if _pc.PAGINAS_ACTIVAS and estado.get('liga') and estado.get('mi_equipo'):
+        try:
+            from alpha_football.ui import paginas_temporada as _pt
+            datos = _pt.resumen(estado)
+        except Exception as e_pag:
+            logger.error(f"No se pudieron preparar las páginas entre temporadas: {e_pag}", exc_info=True)
+        else:
+            _pc.con_paginas(lambda: _avanzar(estado), estado, datos)
+            _pc.fijar_titulares(None)
+            return
+    _avanzar(estado)
+
+
+def _avanzar(estado: dict) -> None:
     """Restablece los fixtures, jornadas, estadísticas de liga y avanza a la siguiente temporada."""
     from alpha_football.ui import pantalla_carga as _pc     # pasos reales con barra
     liga = mi_equipo = None
@@ -335,6 +338,7 @@ def avanzar_nueva_temporada(estado: dict) -> None:
         _promo = _TS.ascensos_descensos(estado, _paises, temp_anterior)
         user_asc, user_des = _promo['user_asc'], _promo['user_des']
         movimientos = _promo['movimientos']
+        _pc.anotar_movimientos(_promo['payload_user'])
         if _promo['payload_user']:
             estado['promo_releg_data'] = _promo['payload_user']
         if movimientos:
@@ -539,12 +543,74 @@ def avanzar_nueva_temporada(estado: dict) -> None:
         _pc.fijar_titulares(None)
 
 
-# v3.9.0: rects expuestos (ayuda H). AVANZAR sube a y=646 (antes 652: la barra de atajos lo pisaba).
-R_BANNER = pygame.Rect(100, 82, 1080, 84)
-R_BONO = pygame.Rect(100, 600, 1080, 40)
-R_CLASIFICACION = pygame.Rect(100, 180, 520, 408)
-R_PREMIOS = pygame.Rect(660, 180, 520, 408)
-R_AVANZAR = pygame.Rect(SCREEN_W // 2 - 200, 646, 400, 48)
+# Rects expuestos (los usa la ayuda H)
+R_BANNER = pygame.Rect(20, 16, 560, 424)
+R_CLASIFICACION = pygame.Rect(596, 16, 664, 424)
+R_PREMIOS = pygame.Rect(20, 454, 1240, 142)
+R_BONO = pygame.Rect(20, 610, 800, 76)
+R_AVANZAR = pygame.Rect(836, 610, 424, 76)
+
+
+def _clave_tabla(eq) -> tuple:
+    return (getattr(eq, 'puntos', 0), getattr(eq, 'gf', 0) - getattr(eq, 'gc', 0), getattr(eq, 'gf', 0))
+
+
+def premios(liga) -> list:
+    """[(premio, jugador, club, dato)] de la liga: goleador, asistente, valla invicta y mejor nota (los que haya)."""
+    todos = [(j, eq) for eq in liga.equipos for j in eq.jugadores]
+    porteros = [x for x in todos if x[0].posicion == 'POR']
+    con_partidos = [x for x in todos if x[0].partidos_jugados >= 4]
+
+    def mejor(lista, valor):
+        return max(lista, key=lambda x: valor(x[0]), default=None)
+    out = []
+    for premio, x, dato in (("Bota de oro", mejor(todos, lambda j: j.goles_liga), lambda j: f"{j.goles_liga} goles"),
+                            ("Máximo asistente", mejor(todos, lambda j: j.asistencias), lambda j: f"{j.asistencias} asistencias"),
+                            ("Guante de oro", mejor(porteros, lambda j: j.porterias_cero), lambda j: f"{j.porterias_cero} vallas invictas"),
+                            ("Jugador MVP", mejor(con_partidos, lambda j: j.promedio_nota), lambda j: f"Nota {j.promedio_nota}")):
+        if x:
+            out.append((premio, x[0], x[1], dato(x[0])))
+    return out
+
+
+def _tarjeta_premio(screen, r: pygame.Rect, estado: dict, liga, premio: str, j, eq, dato: str) -> None:
+    M.vineta(screen, r)
+    cara = L.retrato(persona_de(estado, eq, j, liga.equipos), 104, r.height - 2 * M.BORDE)
+    screen.blit(cara, (r.x + M.BORDE, r.y + M.BORDE))
+    pygame.draw.line(screen, M.TINTA, (r.x + 107, r.y), (r.x + 107, r.bottom - 1), M.BORDE)
+    x, w = r.x + 120, r.width - 130
+    mio = eq.id == estado['mi_equipo'].id
+    M.etiqueta(screen, premio + (", ¡tuyo!" if mio else ""), (x, r.y + 12), 15, ancho=w)
+    M.texto(screen, j.nombre_completo, (x, r.y + 44), 26, 'titulo', ancho=w, minimo=17)
+    M.texto(screen, eq.nombre, (x, r.y + 74), 16, 'texto', M.GRIS, ancho=w)
+    M.texto(screen, dato, (x, r.y + 98), 22, 'negrita', ancho=w)
+
+
+def _bono(estado: dict, liga, puesto: int) -> tuple:
+    """(liga, copa): lo que se cobra al cerrar, con las mismas tablas de `_avanzar`."""
+    tipo = getattr(liga, 'tipo', '') or ''
+    if getattr(liga, 'division', 1) == 2:
+        tabla = _BONO_LIGA_2A_X2.get(tipo) or _BONO_LIGA_2A_X2['betplay']
+    else:
+        tabla = BONO_LIGA.get(tipo) or BONO_LIGA['betplay']
+    return tabla[max(0, min(len(tabla) - 1, puesto - 1))], _premios_copa_temporada(estado)
+
+
+def _dibujar_campeon(screen, estado: dict, campeon, soy: bool, puesto: int, liga) -> None:
+    temporada = estado.get('temporada', 1)
+    p = persona_de(estado, campeon, None, liga.equipos)
+    L.en_pantalla(screen, R_BANNER, ('resumen', temporada, campeon.nombre), lambda c: L.ESCENAS['copa_arriba'](c, p, p, temporada, {}))
+    r = R_BANNER
+    M.etiqueta(screen, f"Temporada {temporada}: {liga.nombre}", (r.x, r.y), 17, ancho=r.width - 40)
+    ls, px = M.lineas_que_caben("¡Campeones!" if soy else campeon.nombre, 440, 56, 'titulo', 2, 30)
+    paso = round(px * .92)
+    hoja = pygame.Rect(r.x + M.BORDE, r.bottom - M.BORDE - paso * len(ls) - 48, 0, paso * len(ls) + 48)
+    hoja.width = max(max(M.fuente(px, 'titulo').size(ln)[0] for ln in ls), 330) + 60
+    M.poligono(screen, [hoja.topleft, (hoja.right, hoja.y), (hoja.right - 34, hoja.bottom), hoja.bottomleft], M.PAPEL)
+    for i, ln in enumerate(ls):
+        M.texto(screen, ln, (hoja.x + 14, hoja.y + 8 + i * paso), px, 'titulo')
+    pie = ('Y contigo en el banquillo' if soy else f"El campeón. Tú, {puesto}º: ya habrá revancha")
+    M.texto(screen, pie, (hoja.x + 14, hoja.bottom - 20), 19, 'negrita', ancla='midleft', ancho=hoja.width - 60)
 
 
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
@@ -554,29 +620,10 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         mi_equipo = estado.get('mi_equipo')
         if not liga or not mi_equipo:
             return "menu"
+        tabla = sorted(liga.equipos, key=_clave_tabla, reverse=True)
+        campeon = tabla[0]
+        puesto = next((i + 1 for i, eq in enumerate(tabla) if eq.id == mi_equipo.id), 1)
 
-        # 1. Calcular clasificación final
-        def clave_tabla(eq):
-            dg = getattr(eq, 'gf', 0) - getattr(eq, 'gc', 0)
-            return (getattr(eq, 'puntos', 0), dg, getattr(eq, 'gf', 0))
-        equipos_ordenados = sorted(liga.equipos, key=clave_tabla, reverse=True)
-        
-        campeon = equipos_ordenados[0]
-        usuario_es_campeon = (campeon.id == mi_equipo.id)
-
-        # 2. Encontrar estadísticas individuales de jugadores de toda la liga
-        todos_jugadores = []
-        for eq in liga.equipos:
-            for j in eq.jugadores:
-                # Guardamos el club junto al jugador para mostrarlo
-                todos_jugadores.append((j, eq))
-
-        goleador_j, goleador_eq = max(todos_jugadores, key=lambda x: x[0].goles_liga, default=(None, None))
-        asistidor_j, asistidor_eq = max(todos_jugadores, key=lambda x: x[0].asistencias, default=(None, None))
-        portero_j, portero_eq = max([x for x in todos_jugadores if x[0].posicion == 'POR'], key=lambda x: x[0].porterias_cero, default=(None, None))
-        mvp_j, mvp_eq = max([x for x in todos_jugadores if x[0].partidos_jugados >= 4], key=lambda x: x[0].promedio_nota, default=(None, None))
-
-        # Eventos y clics
         mouse_pos = pygame.mouse.get_pos()
         click_pos = None
         for event in pygame.event.get():
@@ -585,139 +632,45 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 click_pos = event.pos
             elif event.type == pygame.KEYDOWN and event.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
-                click_pos = R_AVANZAR.center   # v3.0.0: Enter/Espacio = EMPEZAR TEMPORADA (v3.9.0: centro del botón)
+                click_pos = R_AVANZAR.center   # Enter / Espacio = empezar la temporada
 
-        def _centrado(txt, y, size, color):   # v3.0.0: texto centrado en pantalla
-            draw_text(screen, txt, ((SCREEN_W - get_font(size).size(txt)[0]) // 2, y), size=size, color=color)
+        M.papel(screen)
+        _dibujar_campeon(screen, estado, campeon, campeon.id == mi_equipo.id, puesto, liga)
 
-        # Dibujar fondo base
-        draw_gradient_bg(screen)
+        r = M.vineta(screen, R_CLASIFICACION)
+        pygame.draw.rect(screen, M.TINTA, (r.x, r.y, r.width, 42))
+        M.texto(screen, "Clasificación final", (r.x + 16, r.y + 22), 28, 'titulo', M.PAPEL, 'midleft')
+        dt = f"DT {estado.get('dt_nombre') or 'DT'} ({estado.get('dt_nacionalidad') or 'Colombia'})"
+        M.texto(screen, dt, (r.right - 16, r.y + 22), 17, 'negrita', M.PAPEL, 'midright', 340)
+        alto = min(28, (r.height - 42 - 34) // max(1, len(tabla)))
+        columnas = [("Nº", 44, 'centro'), ("Club", 296, 'izq'), ("PJ", 60, 'centro'), ("GF", 60, 'centro'), ("GC", 60, 'centro'),
+                    ("DG", 56, 'centro'), ("Pts", 60, 'centro')]
+        filas = [[i + 1, eq.nombre, eq.pj, eq.gf, eq.gc, f"{eq.gf - eq.gc:+d}" if eq.gf != eq.gc else "0", eq.puntos]
+                 for i, eq in enumerate(tabla)]
+        M.tabla(screen, (r.x + 14, r.y + 46, r.width - 28, 0), columnas, filas, alto, min(18, alto - 6), puesto - 1, (0,))
 
-        # Título
-        _centrado("RESUMEN DE LA TEMPORADA", 18, 'xl', 'azul')
+        lista = premios(liga)
+        ancho = (R_PREMIOS.width - 12 * 3) // 4
+        for i, x in enumerate(lista):
+            _tarjeta_premio(screen, pygame.Rect(R_PREMIOS.x + i * (ancho + 12), R_PREMIOS.y, ancho, R_PREMIOS.height), estado, liga, *x)
 
-        # Banner de Campeón / Felicitaciones
-        banner_rect = R_BANNER
-        draw_panel(screen, banner_rect)
-        # v2.3 (Fase 1): inicializar pos_user ANTES del if para que esté disponible
-        # en el bloque del bono (líneas abajo) incluso si el user es campeón
-        # (rama del if no asignaba pos_user → UnboundLocalError por frame).
-        pos_user = 1
-        if usuario_es_campeon:
-            # Felicitaciones neón brillante al usuario por ganar la liga
-            pygame.draw.rect(screen, COLORS['verde'], banner_rect, width=3)
-            _centrado("¡¡¡FELICITACIONES, ERES EL CAMPEÓN DE LA LIGA!!!", 94, 'lg', 'verde')
-            _centrado(f"Has llevado a {mi_equipo.nombre} a la cima del fútbol local. ¡Una campaña histórica!", 136, 'sm', 'blanco')
-        else:
-            # El campeón es otro club de la IA
-            _centrado(f"¡EL CAMPEÓN ES {campeon.nombre.upper()}!", 94, 'lg', 'dorado')
-            pos_user = next((idx + 1 for idx, eq in enumerate(equipos_ordenados) if eq.id == mi_equipo.id), 1)
-            _centrado(f"Tu equipo ({mi_equipo.corto}) finalizó en la posición #{pos_user}. ¡A por la revancha la próxima temporada!", 136, 'sm', 'blanco')
-
-        # v0.8.2: F6/F7 — banner de bono de fin de temporada (variables por país/continente)
         try:
-            # v0.8.7.3: si el user no clasificó, no hay bono de copa.
-            # v3.8.0: fase de copa derivada del motor
-            mejor_fase = (estado.get('copa_mejor_fase_temp') or 'Fase de liga') if estado.get('copa_user_en_copa') else 'No clasificado'
-            # Reutilizamos las mismas tablas (deben coincidir con las de avanzar_nueva_temporada)
-            # v2.3: tabla de 2ª división ×2 (declarada a nivel de módulo arriba)
-            # — _BONO_LIGA_2A_X2
-            tipo_liga_b = getattr(liga, 'tipo', '') or ''
-            # v2.3: si la liga es de 2ª división, usar tabla ×2
-            liga_division_b = getattr(liga, 'division', 1)
-            if liga_division_b == 2:
-                tabla_bonos_b = _BONO_LIGA_2A_X2.get(tipo_liga_b) or _BONO_LIGA_2A_X2['betplay']
-            else:
-                tabla_bonos_b = BONO_LIGA.get(tipo_liga_b) or BONO_LIGA['betplay']
-            idx_b = max(0, min(len(tabla_bonos_b) - 1, pos_user - 1))
-            bono_liga = tabla_bonos_b[idx_b]
-            bono_copa = _premios_copa_temporada(estado)      # v3.8.0: premios por fase ya cobrados
-            bono_total = bono_liga + bono_copa
-            if bono_total > 0:
-                bono_rect = R_BONO
-                draw_panel(screen, bono_rect)
-                pygame.draw.rect(screen, COLORS['verde'], bono_rect, width=2)
-                _centrado(f"BONO DE FIN DE TEMPORADA: +${bono_total:,}  "
-                          f"(Liga: ${bono_liga:,}  ·  Copa: ${bono_copa:,})", 609, 'sm', 'verde')
+            de_liga, de_copa = _bono(estado, liga, puesto)
+            r = M.vineta(screen, R_BONO)
+            M.texto(screen, f"+${de_liga + de_copa:,}", (r.x + 18, r.centery + 3), 50, 'titulo', ancla='midleft', ancho=330)
+            M.texto(screen, "Bono de fin de temporada", (r.x + 370, r.y + 14), 20, 'negrita', ancho=410)
+            M.texto(screen, f"Liga ${de_liga:,}  ·  Copa ${de_copa:,}", (r.x + 370, r.y + 41), 18, 'texto', M.GRIS, ancho=410)
         except Exception as e_bono:
-            logger.error(f"Error al mostrar banner de bono: {e_bono}")
+            logger.error(f"Error al mostrar el bono de la temporada: {e_bono}")
 
-        # PANEL IZQUIERDO: Clasificación Final
-        panel_izq = R_CLASIFICACION
-        draw_panel(screen, panel_izq)
-        draw_text(screen, "CLASIFICACIÓN FINAL", (120, 190), size='md', color='azul')
-        
-        headers = ["#", "Equipo", "PJ", "DG", "PTS"]
-        h_x = [120, 160, 430, 480, 540]
-        for h, x in zip(headers, h_x):
-            draw_text(screen, h, (x, 226), size='sm', color='dorado')
-            
-        pygame.draw.line(screen, COLORS['azul'], (120, 246), (600, 246), 1)
-        
-        # Filas de la clasificación (v3.0.0: TODOS los equipos, alto de fila según cuántos haya)
-        alto_fila = min(42, 330 // max(1, len(equipos_ordenados)))
-        for idx, eq in enumerate(equipos_ordenados, 1):
-            y = 252 + (idx - 1) * alto_fila
-            color_row = 'verde' if eq.id == mi_equipo.id else ('dorado' if idx == 1 else 'blanco')
-            
-            draw_text(screen, str(idx), (120, y), size='sm', color=color_row)
-            draw_text(screen, eq.nombre[:22], (160, y), size='sm', color=color_row)
-            draw_text(screen, str(eq.pj), (430, y), size='sm', color=color_row)
-            dg = eq.gf - eq.gc
-            dg_str = f"+{dg}" if dg > 0 else str(dg)
-            draw_text(screen, dg_str, (480, y), size='sm', color=color_row)
-            draw_text(screen, str(eq.puntos), (540, y), size='sm', color=color_row)
+        M.boton(screen, R_AVANZAR, f"Empezar temporada {estado.get('temporada', 1) + 1}", R_AVANZAR.collidepoint(mouse_pos),
+                principal=True, px=38, estilo='titulo')
 
-        # PANEL DERECHO: Premios de la Temporada
-        panel_der = R_PREMIOS
-        draw_panel(screen, panel_der)
-        draw_text(screen, "PREMIOS Y DISTINCIONES", (680, 190), size='md', color='azul')
-        
-        awards_y = 240
-        
-        # 1. Goleador
-        if goleador_j:
-            draw_text(screen, "BOTA DE ORO (MÁX. GOLEADOR)", (680, awards_y), size='sm', color='dorado')
-            g_str = f"{goleador_j.nombre_completo} ({goleador_eq.corto}) — {goleador_j.goles_liga} Goles"
-            draw_text(screen, g_str, (680, awards_y + 20), size='sm', color='blanco')
-            
-        # 2. Asistidor
-        if asistidor_j:
-            draw_text(screen, "MÁXIMO ASISTENTE", (680, awards_y + 55), size='sm', color='dorado')
-            a_str = f"{asistidor_j.nombre_completo} ({asistidor_eq.corto}) — {asistidor_j.asistencias} Asist."
-            draw_text(screen, a_str, (680, awards_y + 75), size='sm', color='blanco')
-
-        # 3. Valla Invicta
-        if portero_j:
-            draw_text(screen, "GUANTE DE ORO (VALLAS INVICTAS)", (680, awards_y + 110), size='sm', color='dorado')
-            p_str = f"{portero_j.nombre_completo} ({portero_eq.corto}) — {portero_j.porterias_cero} Vallas"
-            draw_text(screen, p_str, (680, awards_y + 130), size='sm', color='blanco')
-
-        # 4. MVP Nota
-        if mvp_j:
-            draw_text(screen, "JUGADOR MVP (MEJOR RENDIMIENTO)", (680, awards_y + 165), size='sm', color='dorado')
-            m_str = f"{mvp_j.nombre_completo} ({mvp_eq.corto}) — Nota: {mvp_j.promedio_nota}"
-            draw_text(screen, m_str, (680, awards_y + 185), size='sm', color='blanco')
-
-        # Hito del DT
-        dt_text = f"Director Técnico: {estado.get('dt_nombre', 'DT')} ({estado.get('dt_nacionalidad', 'Colombia')})"
-        draw_text(screen, dt_text, (680, awards_y + 240), size='sm', color='verde')
-
-        # Botón Avanzar a Temporada 2
-        btn_avanzar = R_AVANZAR
-        hover_av = btn_avanzar.collidepoint(mouse_pos)
-        
-        texto_sig_temp = f"EMPEZAR TEMPORADA {estado.get('temporada', 1) + 1}  (Enter)"
-        draw_button(screen, btn_avanzar, texto_sig_temp, hover_av)
-
-        if click_pos and btn_avanzar.collidepoint(click_pos):
-            # v2.3.4: primero ejecutar el swap, luego ver si hay datos de promo/releg.
-            # El swap (avanzar_nueva_temporada) es quien CREA promo_releg_data, así que
-            # debemos llamarlo ANTES de verificar el flag.
+        if click_pos and R_AVANZAR.collidepoint(click_pos):
+            # primero el cierre (es quien crea promo_releg_data) y luego a dónde se va
             avanzar_nueva_temporada(estado)
             return siguiente_pantalla_tras_temporada(estado)
-
         return None
     except Exception as e_render:
-        logger.error(f"Error al renderizar resumen_temporada_screen: {e_render}")
+        logger.error(f"Error al renderizar resumen_temporada_screen: {e_render}", exc_info=True)
         return "menu"

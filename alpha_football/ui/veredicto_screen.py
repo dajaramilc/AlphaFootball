@@ -11,30 +11,26 @@ import logging
 from typing import Optional
 import pygame
 
-try:
-    from alpha_football.ui.theme import (
-        SCREEN_W, SCREEN_H, COLORS, get_font, draw_gradient_bg, draw_panel, draw_button, draw_text
-    )
-except Exception:
-    SCREEN_W, SCREEN_H = 1280, 720
-    COLORS = {'bg': (10, 14, 26), 'verde': (0, 255, 136), 'dorado': (255, 215, 0),
-              'rojo': (255, 68, 68), 'azul': (0, 191, 255), 'blanco': (255, 255, 255), 'panel': (20, 26, 46)}
-    def get_font(size): return pygame.font.Font(None, 24)
-    def draw_gradient_bg(screen): screen.fill((10, 14, 26))
-    def draw_panel(screen, rect): pygame.draw.rect(screen, (20, 26, 46), rect, border_radius=8)
-    def draw_button(screen, rect, text, hover): pygame.draw.rect(screen, (20, 26, 46), rect, border_radius=6); return rect
-    def draw_text(screen, text, pos, size='md', color='blanco', shadow=True): pass
+from alpha_football.ui import figuras_tinta as F
+from alpha_football.ui import laminas as L
+from alpha_football.ui import manga as M
+from alpha_football.ui.paginas_temporada import persona_de
 
 from alpha_football import correo as C
 
 logger = logging.getLogger(__name__)
 
-VEREDICTOS = {'felicitacion': ("¡FELICITACIONES!", 'dorado'), 'neutro': ("TEMPORADA CUMPLIDA", 'azul'),
-              'regano': ("LA DIRECTIVA NO ESTÁ CONFORME", 'rojo'), 'despido': ("¡DESPEDIDO!", 'rojo'),
-              'fin_contrato': ("FIN DE CONTRATO", 'blanco')}
+# tipo -> (título, frase, escena)
+VEREDICTOS = {'felicitacion': ("¡Felicitaciones!", "La directiva quiere una foto contigo. Y tu firma.", L.apreton),
+              'neutro': ("Temporada cumplida", "Ni estatua ni silbidos: el puesto sigue siendo tuyo.", L.apreton),
+              'regano': ("La directiva no está conforme", "Te llaman a la oficina. No es para el café.", L.regano),
+              'despido': ("¡Despedido!", "Tus cosas ya están en una caja. Muy eficientes.", L.se_va_con_caja),
+              'fin_contrato': ("Fin de contrato", "Se acabó el papel. Quedan los recuerdos.", L.despedida)}
 
-
-R_CORREO = pygame.Rect(16, 80, SCREEN_W - 32, 540)     # v3.9.0: expuesto (ayuda H)
+R_ESCENA = pygame.Rect(20, 16, 500, 670)               # expuestos (ayuda H)
+R_CORREO = pygame.Rect(536, 16, 724, 580)
+R_VEREDICTO = pygame.Rect(536, 16, 724, 580)
+R_CONTINUAR = pygame.Rect(886, 610, 374, 76)
 
 
 def _siguiente(estado: dict) -> str:
@@ -48,19 +44,8 @@ def _siguiente(estado: dict) -> str:
     return 'league_screen'
 
 
-def _envolver(texto: str, ancho: int = 92) -> list:
-    lineas, linea = [], ""
-    for p in texto.split():
-        if len(linea) + len(p) + 1 > ancho:
-            lineas.append(linea)
-            linea = p
-        else:
-            linea = (linea + " " + p).strip()
-    return lineas + ([linea] if linea else [])
-
-
 def lineas_veredicto(vp: dict) -> list:
-    """v0.4.17.0: [(texto, color)] bajo el título: por qué no está conforme la directiva (regaño o
+    """v0.4.17.0: [(texto, tono)] de la parte de abajo: por qué no está conforme la directiva (regaño o
     despido), la sanción de la liga si la hay y las cifras de siempre."""
     info = vp.get('info') or {}
     lineas = []
@@ -112,24 +97,83 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 return None
             return _siguiente(estado)
 
-        draw_gradient_bg(screen)
+        M.papel(screen)
+        titulo, frase, escena = VEREDICTOS.get(vp.get('tipo'), ("Temporada terminada", "Y ya está.", L.apreton))
+        mi = getattr(estado.get('mi_equipo'), 'nombre', '')
         if paso == 0:
-            draw_text(screen, "CORREO NUEVO", (16, 16), size='lg', color='azul')
-            r = R_CORREO
-            draw_panel(screen, r)
-            draw_text(screen, "De: Directiva", (r.x + 24, r.y + 20), size='sm', color='azul')
-            draw_text(screen, (msg or {}).get('asunto', 'Evaluación de la temporada'), (r.x + 24, r.y + 50),
-                      size='lg', color='dorado')
-            for i, linea in enumerate(_envolver((msg or {}).get('cuerpo', ''))):
-                draw_text(screen, linea, (r.x + 24, r.y + 110 + i * 32), size='md', color='blanco')
-            draw_text(screen, "Enter para continuar", (16, 660), size='md', color='verde')
-            return None
-        titulo, color = VEREDICTOS.get(vp.get('tipo'), ("TEMPORADA TERMINADA", 'blanco'))
-        draw_text(screen, titulo, (SCREEN_W // 2 - get_font('xl').size(titulo)[0] // 2, 200), size='xl', color=color)
-        for i, (t, col) in enumerate(lineas_veredicto(vp)):      # v0.4.17.0: motivos y sanción antes de las cifras
-            draw_text(screen, t, (SCREEN_W // 2 - get_font('md').size(t)[0] // 2, 300 + i * 40), size='md', color=col)
-        draw_text(screen, "Enter para continuar", (16, 660), size='md', color='verde')
+            escena = L.telefono_mudo
+        L.en_pantalla(screen, R_ESCENA, ('veredicto', escena.__name__, mi, estado.get('dt_nombre')),
+                      lambda c: escena(c, L.dt_de(estado), L.presidente(estado), 3))
+        if paso == 0:
+            _dibujar_correo(screen, msg or {}, mi)
+        else:
+            _dibujar_veredicto(screen, estado, vp, titulo, frase)
+        M.boton(screen, R_CONTINUAR, "Continuar", R_CONTINUAR.collidepoint(pygame.mouse.get_pos()), principal=True, px=38, estilo='titulo')
         return None
     except Exception as e:
         logger.error(f"Error en veredicto_screen: {e}", exc_info=True)
         return _siguiente(estado)
+
+
+def _dibujar_correo(screen, msg: dict, club: str) -> None:
+    """Paso 1: la carta de la directiva."""
+    r = M.vineta(screen, R_CORREO)
+    pygame.draw.rect(screen, M.TINTA, (r.x, r.y, r.width, 44))
+    M.texto(screen, "Correo nuevo", (r.x + 18, r.y + 23), 30, 'titulo', M.PAPEL, 'midleft')
+    M.texto(screen, f"De: la directiva de {club}" if club else "De: la directiva", (r.right - 18, r.y + 22), 18, 'negrita', M.PAPEL,
+            'midright', 420)
+    ls, px = M.lineas_que_caben(msg.get('asunto', "Evaluación de la temporada"), r.width - 48, 42, 'titulo', 2, 26)
+    y = r.y + 62
+    for ln in ls:
+        M.texto(screen, ln, (r.x + 24, y), px, 'titulo')
+        y += px
+    y += 14
+    libre = r.bottom - 16 - y
+    from alpha_football.noticias import sin_marcas
+    cuerpo = sin_marcas(msg.get('cuerpo', ''))
+    px = next((p for p in (22, 20, 18, 17, 16, 15) if len(M.lineas(cuerpo, r.width - 48, p)) * M.fuente(p).get_linesize() * 1.15 <= libre), 14)
+    M.parrafo(screen, cuerpo, (r.x + 24, y, r.width - 48, libre), px, salto=1.15)
+
+
+def _dibujar_veredicto(screen, estado: dict, vp: dict, titulo: str, frase: str) -> None:
+    """Paso 2: el veredicto en grande, cuatro cifras y los motivos."""
+    r = M.vineta(screen, R_VEREDICTO)
+    info = vp.get('info') or {}
+    malo = vp.get('tipo') in ('regano', 'despido')
+    ls, px = M.lineas_que_caben(titulo, r.width - 48, 76, 'titulo', 2, 44)
+    y = r.y + 20
+    for ln in ls:
+        M.texto(screen, ln, (r.x + 24, y), px, 'titulo')
+        y += round(px * .92)
+    M.texto(screen, frase, (r.x + 24, y + 16), 21, 'texto', M.GRIS, ancho=r.width - 48)
+    y += 56
+    monto = int(info.get('monto', 0) or 0)
+    cifras = [(f"{info.get('posicion', '?')}º", "puesto final"), (f"${abs(monto) / 1_000_000:.1f}M", "de premio" if monto >= 0 else "de multa"),
+              (info.get('calif', '?'), "calificación de DT"), (info.get('confianza', '?'), "confianza")]
+    w = (r.width - 48 - 3 * 10) // 4
+    for i, (valor, t) in enumerate(cifras):
+        c = pygame.Rect(r.x + 24 + i * (w + 10), y, w, 98)
+        pygame.draw.rect(screen, M.TINTA if i == 0 else M.PAPEL, c)
+        pygame.draw.rect(screen, M.TINTA, c, M.BORDE_FINO)
+        color = M.PAPEL if i == 0 else M.TINTA
+        M.texto(screen, valor, (c.x + 12, c.y + 38), 50, 'titulo', color, 'midleft', w - 20)
+        M.texto(screen, t, (c.x + 12, c.bottom - 17), 16, 'negrita', color, 'midleft', w - 20)
+    y += 118
+    textos = [t for t, _c in lineas_veredicto(vp) if not t.startswith(("Premio:", "Multa:", "Calificación de DT"))]
+    partidos = [M.lineas_que_caben(t, r.width - 80, 20, 'negrita' if t.startswith(("Motivo", "Sanción")) else 'texto', 2, 15) for t in textos]
+    libre = r.bottom - 14 - y - 24 * sum(len(p) for p, _px in partidos)
+    aire = max(2, min(14, libre // max(1, len(textos))))
+    for t, (partes, px) in zip(textos, partidos):
+        pygame.draw.rect(screen, M.TINTA if malo and t.startswith("Motivo") else M.PISTA, (r.x + 24, y + 4, 8, 24 * len(partes) - 4))
+        for i, ln in enumerate(partes):
+            M.texto(screen, ln, (r.x + 44, y + 2 + i * 24), px, 'negrita' if t.startswith(("Motivo", "Sanción")) else 'texto',
+                    ancho=r.width - 70)
+        y += 24 * len(partes) + aire
+    foto = pygame.Rect(r.x, y + 10, r.width, r.bottom - y - 10)
+    club = estado.get('mi_equipo')
+    if foto.height >= 130 and club is not None:                 # pocos motivos: la tribuna opina con una imagen
+        p = persona_de(estado, club)
+        nombre = {'felicitacion': 'abrazo', 'fin_contrato': 'hinchada'}.get(vp.get('tipo'), 'estadio_lleno')
+        if nombre not in L.ESCENAS:
+            nombre = 'estadio_lleno'
+        L.en_pantalla(screen, foto, ('veredicto_pie', nombre, p.clave), lambda c: L.ESCENAS[nombre](c, p, p, 4, {}))

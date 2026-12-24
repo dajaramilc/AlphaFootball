@@ -13,21 +13,20 @@ from datetime import date
 from typing import Optional
 import pygame
 
-try:
-    from alpha_football.ui.theme import SCREEN_W, SCREEN_H, get_font, draw_gradient_bg, draw_text
-except Exception:
-    SCREEN_W, SCREEN_H = 1280, 720
-    def get_font(size): return pygame.font.Font(None, 24)
-    def draw_gradient_bg(screen): screen.fill((10, 14, 26))
-    def draw_text(screen, text, pos, size='md', color='blanco', shadow=True): pass
+from alpha_football.ui import figuras_tinta as F
+from alpha_football.ui import laminas as L
+from alpha_football.ui import manga as M
+from alpha_football.ui.paginas_temporada import persona_de
 
 logger = logging.getLogger(__name__)
 
 MESES = ('enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre',
          'noviembre', 'diciembre')
-R_PREMIO = pygame.Rect(140, 70, 1000, 110)       # expuestos (ayuda H)
-R_GANADOR = pygame.Rect(140, 210, 1000, 170)
-R_PODIO = pygame.Rect(140, 410, 1000, 120)
+R_PREMIO = pygame.Rect(20, 14, 1240, 84)         # expuestos (ayuda H)
+R_ESCENA = pygame.Rect(20, 110, 660, 576)
+R_GANADOR = pygame.Rect(696, 110, 564, 290)
+R_PODIO = pygame.Rect(696, 412, 564, 186)
+R_CONTINUAR = pygame.Rect(886, 610, 374, 76)
 
 
 def _pendientes(estado: dict) -> list:
@@ -49,8 +48,39 @@ def _fecha_larga(txt) -> str:
         return ""
 
 
-def _centrado(screen, txt: str, y: int, size: str, color: str) -> None:
-    draw_text(screen, txt, (SCREEN_W // 2 - get_font(size).size(txt)[0] // 2, y), size=size, color=color)
+def es_tuyo(gala: dict, x: dict, mi: Optional[str]) -> bool:
+    """¿Juega contigo? Manda `tuyos` (los de tu club hoy); una gala guardada sin la clave se mira por club."""
+    tuyos = gala.get('tuyos')
+    return x.get('nombre') in tuyos if isinstance(tuyos, list) else bool(mi and x.get('equipo') == mi)
+
+
+def _persona(estado: dict, x: dict):
+    """El premiado con su cara y su camiseta (si ya no está en el juego, uno con su nombre)."""
+    from alpha_football import noticias as N
+    try:
+        hallado = N.jugadores_de(estado, {'jugadores_ids': [x.get('id', -1)], 'jugadores_nombres': [x.get('nombre')]})
+        if hallado:
+            j, club = hallado[0]
+            eq = next((e for e in [estado.get('mi_equipo')] + list(getattr(estado.get('liga'), 'equipos', None) or [])
+                       if e is not None and e.nombre == club), None)
+            if eq is not None:
+                return persona_de(estado, eq, j)
+            return F.persona(j, str(x.get('equipo') or club))
+    except Exception as e:
+        logger.error(f"No se encontró al premiado {x.get('nombre')}: {e}")
+    return F.persona({'id': x.get('nombre'), 'nombre': x.get('nombre')}, str(x.get('equipo') or ''))
+
+
+def _con_balon(c, a, n) -> tuple:
+    """El ganador levanta el balón bajo los reflectores."""
+    L._cielo(c)
+    for x in (200, 760):
+        c.mancha([(x - 50, -10), (x + 50, -10), (660 if x < 480 else 520, 600), (440 if x < 480 else 300, 600)], (64, 64, 64), 0)
+    L._rayos(c, 480, 110, F.PAPEL, 40, 130, n, 1.1)
+    c.caja(300, 530, 360, 100, F.PAPEL, 8)
+    F.cuerpo(c, 480, 378, .98, a, 'alza', sostiene=lambda c, q: F.balon_oro(c, 3, -204, .74))
+    L._confeti(c, n, 46)
+    return 480, 290
 
 
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
@@ -82,24 +112,49 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         g = datos['ganador']
         nombre = (PREMIOS.get(gala.get('premio')) or {}).get('nombre', "Premio de la temporada")
         mi = getattr(estado.get('mi_equipo'), 'nombre', None)
-        tuyos = gala.get('tuyos')                    # los de tu club hoy; una gala guardada sin la clave: por club
-        color = lambda x: 'verde' if (x.get('nombre') in tuyos if isinstance(tuyos, list)
-                                      else mi and x.get('equipo') == mi) else 'blanco'
+        M.papel(screen)
+        cab = R_PREMIO
+        pygame.draw.rect(screen, M.TINTA, cab)
+        M.texto(screen, nombre, (cab.x + 20, cab.centery + 3), 60, 'titulo', M.PAPEL, 'midleft', 780)
+        M.texto(screen, f"Temporada {datos.get('temporada', '?')}", (cab.right - 20, cab.y + 26), 20, 'negrita', M.PAPEL, 'midright', 380)
+        M.texto(screen, _fecha_larga(gala.get('fecha')), (cab.right - 20, cab.y + 56), 18, 'texto', M.GRIS_CLARO, 'midright', 380)
+        clave = ('gala', gala.get('premio'), datos.get('temporada'), g.get('nombre'))
+        L.en_pantalla(screen, R_ESCENA, clave, lambda c: _con_balon(c, _persona(estado, g), 7))
 
-        draw_gradient_bg(screen)
-        _centrado(screen, nombre.upper(), 90, 'xl', 'dorado')
-        _centrado(screen, " · ".join(t for t in (f"Temporada {datos.get('temporada', '?')}",
-                                                 _fecha_larga(gala.get('fecha'))) if t), 150, 'sm', 'azul')
-        _centrado(screen, str(g.get('nombre', '?'))[:40], 230, 'xl', color(g))
-        _centrado(screen, f"{str(g.get('equipo', '?'))[:28]} · {str(g.get('liga', '?'))[:32]} · "
-                          f"{g.get('posicion', '?')} {g.get('ovr', '?')}", 300, 'md', 'blanco')
-        _centrado(screen, f"{g.get('goles', 0)} goles · {g.get('asistencias', 0)} asistencias · "
-                          f"nota {float(g.get('nota', 0) or 0):.2f} · {g.get('pj', 0)} partidos", 340, 'md', 'azul')
-        for i, x in enumerate((datos.get('podio') or [])[1:3]):
-            _centrado(screen, f"{i + 2}º  {str(x.get('nombre', '?'))[:30]} ({str(x.get('equipo', '?'))[:24]}) · "
-                              f"{x.get('goles', 0)} G · nota {float(x.get('nota', 0) or 0):.2f}",
-                      430 + i * 44, 'md', color(x))
-        draw_text(screen, "Enter para continuar", (16, 660), size='md', color='verde')
+        r = M.vineta(screen, R_GANADOR)
+        x, w = r.x + 22, r.width - 44
+        M.etiqueta(screen, "Ganó uno de los tuyos" if es_tuyo(gala, g, mi) else "El ganador", (r.x, r.y), 17)
+        ls, px = M.lineas_que_caben(str(g.get('nombre', '?')), w, 60, 'titulo', 2, 32)
+        y = r.y + 40
+        for ln in ls:
+            M.texto(screen, ln, (x, y), px, 'titulo')
+            y += round(px * .9)
+        M.texto(screen, f"{g.get('equipo', '?')}, {g.get('liga', '?')}", (x, y + 12), 19, 'negrita', ancho=w)
+        M.texto(screen, f"{g.get('posicion', '?')}, media {g.get('ovr', '?')}", (x, y + 38), 18, 'texto', M.GRIS, ancho=w)
+        for i, (v, t) in enumerate(((g.get('goles', 0), "goles"), (g.get('asistencias', 0), "asistencias"),
+                                    (f"{float(g.get('nota', 0) or 0):.2f}", "nota"), (g.get('pj', 0), "partidos"))):
+            M.texto(screen, v, (x + i * w // 4, r.bottom - 76), 44, 'titulo', ancho=w // 4 - 8)
+            M.texto(screen, t, (x + i * w // 4, r.bottom - 30), 16, 'negrita', M.GRIS, ancho=w // 4 - 8)
+
+        r = M.vineta(screen, R_PODIO)
+        otros = [x for x in (datos.get('podio') or [])[1:3] if isinstance(x, dict)]
+        if not otros:
+            L.en_pantalla(screen, r, clave + ('solo',), lambda c: L.ESCENAS['estadio_lleno'](c, _persona(estado, g), _persona(estado, g), 3, {}))
+            M.etiqueta(screen, "Sin más candidatos: arrasó", (r.x, r.y), 17)
+        for i, x_ in enumerate(otros):
+            f = pygame.Rect(r.x + 3, r.y + 3 + i * 90, r.width - 6, 90)
+            suyo = es_tuyo(gala, x_, mi)
+            pygame.draw.rect(screen, M.TINTA if suyo else M.PAPEL, f)
+            if i:
+                pygame.draw.line(screen, M.TINTA, f.topleft, f.topright, 2)
+            screen.blit(M.capa(('podio',) + clave + (i, x_.get('nombre')), lambda x_=x_: L.retrato(_persona(estado, x_), 96, 90)), f.topleft)
+            color, apoyo = (M.PAPEL, M.GRIS_CLARO) if suyo else (M.TINTA, M.GRIS)
+            M.texto(screen, f"{i + 2}º", (f.x + 112, f.centery + 3), 44, 'titulo', color, 'midleft')
+            M.texto(screen, str(x_.get('nombre', '?')), (f.x + 172, f.y + 14), 28, 'titulo', color, ancho=f.width - 188)
+            M.texto(screen, f"{x_.get('equipo', '?')}: {x_.get('goles', 0)} goles, nota {float(x_.get('nota', 0) or 0):.2f}",
+                    (f.x + 172, f.y + 52), 17, 'negrita', apoyo, ancho=f.width - 188)
+        M.boton(screen, R_CONTINUAR, "Siguiente premio" if len(pend) > 1 else "Continuar", R_CONTINUAR.collidepoint(pygame.mouse.get_pos()),
+                principal=True, px=36, estilo='titulo')
         return None
     except Exception as e:
         logger.error(f"Error en gala_balon_screen: {e}", exc_info=True)
