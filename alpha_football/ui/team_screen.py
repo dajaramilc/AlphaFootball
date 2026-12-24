@@ -11,6 +11,7 @@ import os
 import random
 from alpha_football.ui import rueda
 import logging
+from functools import lru_cache
 from typing import Optional, Any, Dict, List
 
 from alpha_football import formaciones as F
@@ -31,7 +32,7 @@ except ImportError as error_pygame:
     logger.critical(f"Error crítico al importar pygame en team_screen: {error_pygame}.")
     raise error_pygame
 
-from alpha_football.ui import manga as M, navegacion              # noqa: E402
+from alpha_football.ui import manga as M, navegacion, personajes  # noqa: E402
 from alpha_football.ui.theme import draw_gradient_bg              # noqa: E402
 from alpha_football.ui import explicaciones as EXP, ordenes_panel as OP, tacticas_ventana as TV   # noqa: E402
 
@@ -77,7 +78,7 @@ R_COBRA_LIBRES = pygame.Rect(_FICHA.x + 14, _FICHA.bottom - 34, 198, 26)
 R_COBRA_CORNERS = pygame.Rect(_FICHA.x + 222, _FICHA.bottom - 34, 198, 26)
 _COBRADORES = (("cobra_libres", R_COBRA_LIBRES, "TIRO LIBRE", "Tiros libres"),
                ("cobra_corners", R_COBRA_CORNERS, "CÓRNERS", "Córners"))
-ANCHO_PLACA = 128                    # la placa negra con el nombre de cada titular
+ANCHO_FICHA, ALTO_FICHA = 132, 116    # la ficha de cada titular; más baja si la formación tiene muchas filas
 MS_TITILAR = 400                     # el imparable cambia de tinta a rojo
 FALLA_PUESTO = {"amarillo": "!", "naranja": "!!", "rojo": "!!!"}     # cuánto rinde de menos fuera de puesto
 
@@ -160,50 +161,96 @@ def _dibujar_cancha(screen, r: pygame.Rect) -> None:
     screen.blit(M.capa(('cancha', r.size), crear), r.topleft)
 
 
-def _numero(screen, n, centro: tuple, px: int, color=M.TINTA) -> pygame.Rect:
-    """Un número grande con halo de papel, legible sobre las líneas de la cancha."""
+@lru_cache(maxsize=64)
+def lugares(formacion: str) -> tuple:
+    """(alto de la ficha, [centro de cada puesto dentro del campo]). Las filas se estiran a todo el alto y la ficha
+    mide lo que dejan libre: ninguna tapa a otra."""
+    pos = [(_CAMPO.width * x, y) for x, y in F.posiciones(formacion)]
+    arriba, abajo = min(y for _x, y in pos), max(y for _x, y in pos)
+    alto = ALTO_FICHA
+    for _ in range(4):
+        margen = alto / 2 + 10
+        k = (_CAMPO.height - 2 * margen) / (abajo - arriba)
+        ys = [margen + (y - arriba) * k for _x, y in pos]
+        libre = min((abs(ys[a] - ys[b]) for a in range(11) for b in range(a) if abs(pos[a][0] - pos[b][0]) < ANCHO_FICHA + 4),
+                    default=alto + 6)
+        if libre - 6 >= alto:
+            break
+        alto = int(libre - 6)
+    return alto, [(round(x), round(y)) for (x, _y), y in zip(pos, ys)]
+
+
+def rect_titular(formacion: str, k: int, campo: pygame.Rect = _CAMPO) -> pygame.Rect:
+    """La ficha del titular `k` en la pantalla."""
+    alto, centros = lugares(formacion)
+    r = pygame.Rect(0, 0, ANCHO_FICHA, alto)
+    r.center = (campo.x + centros[k][0], campo.y + centros[k][1])
+    return r
+
+
+def _fondo_ficha(tam: tuple, oscuro: bool) -> pygame.Surface:
+    """Papel con el corte en diagonal: a la izquierda la media, a la derecha la trama de la cara. El arquero, en tinta."""
     def crear():
-        t, halo = M.imagen_texto(str(n), px, 'titulo', color), M.imagen_texto(str(n), px, 'titulo', M.PAPEL)
-        s = pygame.Surface((t.get_width() + 8, t.get_height() + 8), pygame.SRCALPHA)
-        for dx, dy in ((0, 4), (8, 4), (4, 0), (4, 8), (1, 1), (7, 1), (1, 7), (7, 7)):
-            s.blit(halo, (dx, dy))
-        s.blit(t, (4, 4))
-        return s
-    s = M.capa(('numero', str(n), px, tuple(color)), crear)
-    return screen.blit(s, s.get_rect(center=centro))
+        w, h = tam
+        s = pygame.Surface(tam)
+        s.fill(M.TINTA if oscuro else M.PAPEL)
+        M.poligono(s, [(w * .54, 0), (w, 0), (w, h), (w * .28, h)], M.TONO)
+        M.trama(s, (0, 0, w, h), [(int(w * .72), 0), (w, 0), (w, h), (int(w * .46), h)], 6, 1.1, (120, 120, 120))
+        for x, g, color in ((.54, 5, M.PAPEL if oscuro else M.TINTA), (1.06, 4, M.TINTA), (1.13, 2, M.TINTA)):
+            M.poligono(s, [(w * x, 0), (w * x + g, 0), (w * (x - .26) + g, h), (w * (x - .26), h)], color)
+        return s.convert() if pygame.display.get_surface() else s
+    return M.capa(('ficha_titular', tam, oscuro), crear)
 
 
-def _dibujar_titular(screen, j, puesto: str, cx: int, cy: int, sel=False, encima=False, aviso=None, baja=None,
+def _dibujar_titular(screen, j, puesto: str, r: pygame.Rect, equipo=None, sel=False, encima=False, aviso=None, baja=None,
                      amarilla=False, energia=None, nota=None) -> None:
-    """La media en grande y la placa negra «Apellido, PUESTO». Roja: seleccionado. Con ! rinde menos en ese puesto."""
+    """La ficha del titular: la media, su cara y la placa «Apellido, PUESTO». Roja: seleccionado. Con ! rinde menos ahí."""
+    arquero = puesto == 'POR'
+    pygame.draw.rect(screen, M.PAPEL, r.inflate(6, 6))
+    screen.blit(_fondo_ficha(r.size, arquero), r)
+    placa = pygame.Rect(r.x, r.bottom - 23, r.width, 23)
+    try:
+        from alpha_football.ui.ficha_jugador import _estado_activo
+        cara = personajes.busto(j, getattr(equipo, 'nombre', ''), r.height + 4,
+                                personajes.salto_guardado(_estado_activo(), j),
+                                camiseta=personajes.tela(equipo) if equipo is not None else None)
+        antes = screen.get_clip()
+        screen.set_clip(pygame.Rect(r.x, r.y, r.width, r.height - 23).clip(antes))
+        screen.blit(cara, cara.get_rect(midbottom=(r.x + round(r.width * .67), r.bottom - 4)))
+        screen.set_clip(antes)
+    except Exception as e:
+        logger.error(f"No se pudo dibujar la cara de {getattr(j, 'apellido', '?')}: {e}")
     titila = not baja and FORMA.nivel(j) == 'imparable' and not M.LECTURA['quieto'] and (pygame.time.get_ticks() // MS_TITILAR) % 2 == 0      # v0.4.26.0
-    num = _numero(screen, j.overall, (cx, cy - 13), 58, M.GRIS if baja else (M.ROJO if titila else M.TINTA))
-    placa = pygame.Rect(0, 0, ANCHO_PLACA, 24)
-    placa.center = (cx, cy + 25)
-    pygame.draw.rect(screen, M.PAPEL, placa.inflate(4, 4))
+    tinta = M.PAPEL if arquero else M.TINTA
+    num = M.texto(screen, j.overall, (r.x + 7, r.y + 22), 42, 'titulo',
+                  (M.GRIS_CLARO if arquero else M.GRIS) if baja else (M.ROJO if titila else tinta), 'midleft')
     pygame.draw.rect(screen, M.ROJO if sel else (M.GRIS if encima or baja else M.TINTA), placa)
     fn, fp = M.fuente(17, 'negrita'), M.fuente(14, 'negrita')
     sufijo = f", {puesto}"
-    apellido = M.recortar(getattr(j, 'apellido', '') or j.nombre, fn, placa.width - 10 - fp.size(sufijo)[0])
-    x = cx - (fn.size(apellido)[0] + fp.size(sufijo)[0]) // 2
+    apellido = M.recortar(getattr(j, 'apellido', '') or j.nombre, fn, placa.width - 12 - fp.size(sufijo)[0])
+    x = r.centerx - (fn.size(apellido)[0] + fp.size(sufijo)[0]) // 2
     d = M.texto(screen, apellido, (x, placa.centery), 17, 'negrita', M.PAPEL, 'midleft')
     M.texto(screen, sufijo, (d.right, placa.centery + 1), 14, 'negrita', M.PAPEL, 'midleft')
     if energia is not None:
-        r = pygame.Rect(placa.x, placa.bottom + 2, placa.width, 6)
-        pygame.draw.rect(screen, M.PAPEL, r.inflate(4, 2))
-        _barra_energia(screen, r.x, r.y, r.width, energia)
-    x = num.right + 8
-    if baja:
-        _icono_baja(screen, baja, (x, num.y + 18))
-    elif amarilla:
-        _icono_baja(screen, 'amarilla', (x, num.y + 18))      # amonestado: cuidado con la 2ª
+        pygame.draw.rect(screen, M.PAPEL, (r.x, placa.y - 7, r.width, 7))
+        _barra_energia(screen, r.x + 3, placa.y - 6, r.width - 6, energia)
+    # lo que hay que saber de él va bajo la media; en las fichas bajas no cabe y va arriba a la derecha
+    baja_o_tarjeta = baja or ('amarilla' if amarilla else None)       # amonestado: cuidado con la 2ª
+    holgada = placa.y - num.bottom >= 26
+    y = num.bottom + 9 if holgada else r.y + 15
+    if baja_o_tarjeta:
+        _icono_baja(screen, baja_o_tarjeta, (r.x + 16 if holgada else r.right - 14, y))
     if aviso:                                                # fuera de puesto
-        M.etiqueta(screen, FALLA_PUESTO[aviso], (num.x - 2, num.centery), 15, M.ROJO, 'midright')
+        corre = 24 if baja_o_tarjeta else 0
+        M.etiqueta(screen, FALLA_PUESTO[aviso], (r.x + 6 + corre, y) if holgada else (r.right - 3 - corre, y), 15, M.ROJO,
+                   'midleft' if holgada else 'midright')
     if nota:                                                 # v3.6.0: nota en vivo
-        r = pygame.Rect(x - 6, num.bottom - 30, 34, 20)
-        pygame.draw.rect(screen, M.PAPEL, r)
-        pygame.draw.rect(screen, M.TINTA, r, 1)
-        M.texto(screen, nota[0], r.center, 15, 'negrita', M.ROJO if nota[1] == 'rojo' else M.TINTA, 'center')
+        debajo = not holgada and (aviso or baja_o_tarjeta)
+        n = pygame.Rect(r.right - 37, r.y + (28 if debajo else 3), 34, 20)
+        pygame.draw.rect(screen, M.PAPEL, n)
+        pygame.draw.rect(screen, M.TINTA, n, 1)
+        M.texto(screen, nota[0], n.center, 15, 'negrita', M.ROJO if nota[1] == 'rojo' else M.TINTA, 'center')
+    pygame.draw.rect(screen, M.ROJO if sel else M.TINTA, r, 4 if sel else 3)
 
 
 def _render_team_view_mode(screen, estado, team_objetivo, f_riv, mejores, jugadores_riv, mouse_pos, click_pos):
@@ -219,10 +266,9 @@ def _render_team_view_mode(screen, estado, team_objetivo, f_riv, mejores, jugado
 
     _dibujar_cancha(screen, R_VISOR_CAMPO)
     detalle = F.puestos_detalle(f_riv.formacion)
-    for j, (px, py), puesto in zip(mejores, F.posiciones(f_riv.formacion), detalle):
+    for k, (j, puesto) in enumerate(zip(mejores, detalle)):
         try:
-            _dibujar_titular(screen, j, puesto, R_VISOR_CAMPO.x + int(R_VISOR_CAMPO.width * px),
-                             R_VISOR_CAMPO.y + int(R_VISOR_CAMPO.height * py))
+            _dibujar_titular(screen, j, puesto, rect_titular(f_riv.formacion, k, R_VISOR_CAMPO), team_objetivo)
         except Exception as e:
             logger.error(f"No se pudo dibujar a {getattr(j, 'apellido', '?')}: {e}")
 
@@ -586,15 +632,14 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
     _dibujar_cancha(screen, _CAMPO)
     detalle = F.puestos_detalle(alin.formacion)
     hits = []   # (rect, seleccion)
-    for k, (px, py) in enumerate(F.posiciones(alin.formacion)):
+    for k in range(len(detalle)):
         if k >= len(alin.titulares) or not (0 <= alin.titulares[k] < len(jugadores)):
             continue
         j = jugadores[alin.titulares[k]]
-        cx, cy = _CAMPO.x + int(_CAMPO.width * px), _CAMPO.y + int(_CAMPO.height * py)
-        area = pygame.Rect(cx - ANCHO_PLACA // 2, cy - 38, ANCHO_PLACA, 84)
+        area = rect_titular(alin.formacion, k)
         hits.append((area, ('campo', k)))
         # fuera de puesto: !, !! o !!!; expulsado / lesionado: ya no lo tenemos
-        _dibujar_titular(screen, j, detalle[k], cx, cy, sel == ('campo', k), area.collidepoint(mouse_pos),
+        _dibujar_titular(screen, j, detalle[k], area, mi_equipo, sel == ('campo', k), area.collidepoint(mouse_pos),
                          PS.color(PS.rendimiento(j, detalle[k])), baja_de(estado, j, en_partido),
                          bool(amarillas_de(estado, j, en_partido)), _energia_de(estado, j, en_partido),
                          texto_nota_vivo(j, estado) if en_partido else None)

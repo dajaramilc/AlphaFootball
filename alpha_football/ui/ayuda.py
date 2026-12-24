@@ -1236,7 +1236,7 @@ def _items_direccion(estado: dict, en_partido: bool) -> list:
         its += [
             (rc['ok'], "Reanudar", "Vuelve al partido con los cambios hechos (Enter)."),
             (rc['cancel'], "Deshacer", "Revierte lo hecho desde que abriste la dirección (ESC)."),
-            (T._CAMPO, "Campo", "Media, apellido, puesto y energía. ! = rinde menos ahí. Clic en dos titulares: cambian de puesto."),
+            (T._CAMPO, "Campo", "Media, cara, apellido, puesto y energía. ! = rinde menos ahí. Clic en dos titulares: cambian de puesto."),
         (_union([T.R_COBRA_LIBRES, T.R_COBRA_CORNERS]), "Balón parado",
          "Elige un jugador y márcalo para que cobre tiros libres o córners; sin marca, cobra el de mejor técnica."),
             (T._FICHA, "Ficha", "Datos y nota en vivo del jugador."),
@@ -1250,7 +1250,7 @@ def _items_direccion(estado: dict, en_partido: bool) -> list:
         (rc['auto'], "Auto", "Arma el mejor once para la formación elegida (tecla A)."),
         (rc['ok'], "Confirmar", "Guarda la alineación y vuelve (Enter)."),
         (rc['cancel'], "Cancelar", "Descarta los cambios y vuelve (ESC)."),
-        (T._CAMPO, "Campo", "Media, apellido, puesto y energía. ! = rinde menos ahí. Clic en uno y luego en otro: se cambian."),
+        (T._CAMPO, "Campo", "Media, cara, apellido, puesto y energía. ! = rinde menos ahí. Clic en uno y luego en otro: se cambian."),
         (_union([T.R_COBRA_LIBRES, T.R_COBRA_CORNERS]), "Balón parado",
          "Elige un jugador y márcalo para que cobre tiros libres o córners; sin marca, cobra el de mejor técnica."),
         (T._FICHA, "Ficha", "Atributos y estado del jugador."),

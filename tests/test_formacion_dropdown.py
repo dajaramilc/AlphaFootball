@@ -92,7 +92,17 @@ def test_ayuda_de_afines():
     print("  test_ayuda_de_afines: OK")
 
 
-TESTS = [test_afines_hasta_4_y_validas, test_motor_bonus_con_cualquier_afin, test_dropdown_de_formacion,
+def test_ninguna_ficha_tapa_a_otra():
+    from alpha_football.ui import team_screen as TS
+    for f in F.lista_formaciones():
+        rs = [TS.rect_titular(f, k) for k in range(11)]
+        assert rs[0].height >= 76, (f, rs[0].height)
+        assert all(TS._CAMPO.contains(r) for r in rs), f
+        assert not any(a.colliderect(b) for i, a in enumerate(rs) for b in rs[i + 1:]), f
+    print("  test_ninguna_ficha_tapa_a_otra: OK")
+
+
+TESTS = [test_ninguna_ficha_tapa_a_otra, test_afines_hasta_4_y_validas, test_motor_bonus_con_cualquier_afin, test_dropdown_de_formacion,
          test_ayuda_de_afines]
 
 

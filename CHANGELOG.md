@@ -6,6 +6,7 @@
 - Todas las pantallas en estilo manga, logo e icono nuevos («Balón de impacto»), tres intros animadas y pantalla de inicio con doce jugadas.
 - Más de 1.500 caras hechas según el futbolista que se parodia y 40 genéricas para el resto. Escudos, colores y camisetas por club.
 - Efectos de sonido al moverse, elegir, entrar y volver, con interruptor en OPCIONES.
+- Dirección de equipo con fichas: la media, la cara y el puesto de cada titular sobre la cancha.
 - Anuncio de gol más largo y fluido, con la cara de quien marcó.
 
 **Mundo**
