@@ -21,7 +21,8 @@ from alpha_football.models import Jugador
 from alpha_football.ui import figuras_tinta as F, muneco as Y, personajes as P
 
 BASE = dict(piel=2, pelo='corto', color='negro', barba='no', cejas='normales', cara='normal', nariz='normal', cuerpo='normal',
-            talla='media', extras=(), boca='seria')
+            talla='media', extras=(), ojos='normales', mirada='seria', labios='normales', mandibula='normal', orejas='normales',
+            boca='seria', anos=0)
 FICHA = dict(BASE, real='Fulano Real', confianza='alta', pelo='rastas', color='rubio', extras=('vincha',))
 
 
@@ -46,6 +47,13 @@ def test_todo_el_vocabulario_se_dibuja_y_se_distingue():
             continue
         dibujos = {pygame.image.tobytes(_cara(dict(BASE, **{campo: v})), 'RGBA') for v in valores}
         assert len(dibujos) == len(valores), campo
+    risa = dict(BASE, boca='risa')                          # los dientes solo se ven al reír
+    for campo, valores in A.GESTOS.items():
+        dibujos = {pygame.image.tobytes(_cara(dict(risa if campo == 'labios' else BASE, **{campo: v})), 'RGBA') for v in valores}
+        assert len(dibujos) >= len(valores) - (campo == 'labios'), campo     # riendo, labios finos y normales son iguales
+    bocas = {b for v in A.BOCAS.values() for b in v}
+    assert len({pygame.image.tobytes(_cara(dict(BASE, boca=b)), 'RGBA') for b in bocas}) == len(bocas) == 5
+    assert len({pygame.image.tobytes(_cara(dict(BASE, anos=n)), 'RGBA') for n in (0, 1, 2)}) == 3
     normal = pygame.image.tobytes(_cara(BASE), 'RGBA')
     for e in A.EXTRAS:
         if e != 'tatuajes_brazos':
@@ -85,6 +93,7 @@ def test_fichas_y_genericas_validas():
             assert r[campo] in valores, (quien, campo, r[campo])
         assert isinstance(r['extras'], tuple) and set(r['extras']) <= set(A.EXTRAS), (quien, r['extras'])
     for k, f in FICHAS.items():
+        assert all(f[c] in v for c, v in A.GESTOS.items() if c in f), (k, f)
         assert k == A.normal(k) and f['real'] and f['confianza'] in A.CONFIANZAS, k
     assert {g['pelo'] for _z, g in A.GENERICAS} == set(A.VOCABULARIO['pelo'])
     assert all(set(z) <= set(A.ZONAS) for z, _g in A.GENERICAS)
@@ -98,6 +107,29 @@ def test_la_misma_persona_la_misma_cara():
     A.de(_j(3))['pelo'] = 'otro'                           # cambiar lo que devuelve no daña el set
     assert all(g['pelo'] != 'otro' for _z, g in A.GENERICAS)
     assert A.origen(_j(5), 99999).startswith('generico:')  # un salto raro de una partida vieja
+
+
+def test_mismo_peinado_distinta_cara():
+    conocidos = [f for f in FICHAS.values() if 'mirada' in f]
+    assert len(conocidos) > 300
+    for caras in (conocidos, [A.de(_j(i)) for i in range(1, 1500)]):
+        miradas = Counter(c['mirada'] for c in caras)
+        assert set(miradas) == set(A.GESTOS['mirada']) and max(miradas.values()) < len(caras) * .4, miradas
+        assert miradas['fiera'] < len(caras) * .25 < miradas['risuena'] + miradas['tranquila'], miradas
+    # entre dos del mismo peinado casi siempre cambian al menos dos gestos
+    caras = [A.de(_j(i)) for i in range(1, 400)]
+    pares = [sum(a[k] != b[k] for k in A.GESTOS) for i, a in enumerate(caras) for b in caras[:i] if a['pelo'] == b['pelo']]
+    assert sum(p >= 2 for p in pares) > len(pares) * .95
+    for quien, mirada in (('Ousmane Dembelesión', 'risuena'), ('Lamine Yabien', 'risuena'), ('Lionel Pecsi', 'tranquila'),
+                          ('Antonio Lokiger', 'fiera')):
+        assert A.de(_j(1, quien))['mirada'] == mirada, quien
+
+
+def test_la_edad_solo_pone_arrugas():
+    for edad, anos in ((18, 0), (32, 0), (33, 1), (36, 1), (37, 2), (None, 0)):
+        j = _j(12)
+        j.edad = edad
+        assert A.de(j) == dict(A.de(_j(12)), anos=anos), edad
 
 
 def test_la_nacionalidad_pesa_sin_mandar():
@@ -131,7 +163,8 @@ def test_la_ficha_manda_sobre_el_salto():
 
 def test_la_noticia_lleva_la_misma_cara():
     j = _j(41, pais='Senegal')
-    d = {'id': j.id, 'nombre': j.nombre_completo, 'dorsal': 9, 'pos': 'DEL', 'pais': j.nacionalidad, 'salto': 2}
+    j.edad = 35
+    d = {'id': j.id, 'nombre': j.nombre_completo, 'dorsal': 9, 'pos': 'DEL', 'pais': j.nacionalidad, 'edad': j.edad, 'salto': 2}
     assert F.persona(d, 'Club', 2).rasgos == P.rasgos(j, 2)
 
 
