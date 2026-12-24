@@ -229,7 +229,7 @@ TARJETAS = {
         ("ESTADÍSTICAS", "Goleadores, asistencias, vallas", 'stats_screen'),
         ("COPA INTERNACIONAL", "Grupos, llaves y estadísticas", 'copa_screen'),
         ("HISTORIAL DE CARRERA", "Tus temporadas y títulos", 'career_screen'),
-        ("OTRAS LIGAS", "Las 10 ligas en vivo", 'otras_ligas_screen'),
+        ("OTRAS LIGAS", "Las 22 ligas en vivo", 'otras_ligas_screen'),
         ("OBJETIVOS", "Lo que exige la directiva y su confianza", 'objetivos_screen'),
         ("MI CONTRATO", "Sueldo, años, patrimonio y renovación", 'contrato_dt_screen'),   # v3.2.0
         ("OFERTAS DT", "Clubes que te quieren como DT", 'ofertas_dt_screen'),   # v3.4.0

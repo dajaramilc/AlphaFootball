@@ -49,7 +49,144 @@ NOMBRES_LIBRES = [
     ("Luis", "Suarez-muerde-menos"),
     ("Alexis", "Sanchez-quebrado"),
     ("Alex", "Sandropastoso"),
+    # más veteranos sin club, para que cada carrera tenga otros
+    ("Andrés", "Iniestita"),
+    ("David", "Silvato"),
+    ("Diego", "Costalazo"),
+    ("Pedro", "Rodrigüez-suplente"),
+    ("Jesús", "Navajas"),
+    ("Santi", "Cazorlita"),
+    ("Wayne", "Runi"),
+    ("Jamie", "Vardy-party"),
+    ("Ashley", "Joven"),
+    ("Joe", "Jarrón"),
+    ("Phil", "Jonesgesto"),
+    ("Jesse", "Linternard"),
+    ("Dani", "Alveolo"),
+    ("Thiago", "Silvado"),
+    ("Fernandinho", "Cansadinho"),
+    ("Willian", "Bigotinho"),
+    ("Hulk", "Descolorido"),
+    ("Paulinho", "Volantinho"),
+    ("Radamel", "Falcado"),
+    ("Juan Guillermo", "Cuadradito"),
+    ("David", "Ospinado"),
+    ("Carlos", "Bacca-lao"),
+    ("Gonzalo", "Higuaín't"),
+    ("Ezequiel", "Lavezzi-playa"),
+    ("Javier", "Mascherazo"),
+    ("Sergio", "Agüerito"),
+    ("Éver", "Banegado"),
+    ("Diego", "Godínez"),
+    ("Edinson", "Cavanito"),
+    ("Fernando", "Muslerazo"),
+    ("Franck", "Riberito"),
+    ("Hugo", "Llorón"),
+    ("Olivier", "Giroudo"),
+    ("Blaise", "Matuidín"),
+    ("Raphaël", "Varanda"),
+    ("Arjen", "Roblón"),
+    ("Wesley", "Esnáider"),
+    ("Memphis", "Depende"),
+    ("Leonardo", "Bonuchi"),
+    ("Giorgio", "Chielindro"),
+    ("Gianluigi", "Bufón"),
+    ("Andrea", "Pirlito"),
+    ("Bastian", "Esvainestáiguer"),
+    ("Jérôme", "Boatengo"),
+    ("Mario", "Gotzilla"),
+    ("Marek", "Hamsikito"),
+    ("Petr", "Chequeado"),
+    ("Yaya", "Turé"),
+    ("Didier", "Drogbado"),
+    ("Claudio", "Bravísimo"),
+    ("Gary", "Medelón"),
+    ("Javier", "Chicharrito"),
+    ("Guillermo", "Ochoarenta"),
+    ("Pepe", "Patadón"),
+    ("Ricardo", "Cuaresma"),
 ]
+
+# El puesto de cada uno (el del futbolista al que parodia).
+PUESTO_LIBRES = {
+    "Mario Balotellin": "DEL",
+    "Eden Hazarrica": "DEL",
+    "Zlatan Ibrahimo-viejito": "DEL",
+    "Paul Pogbanned": "MED",
+    "Dele Alli-triste": "MED",
+    "David De Gea-silla": "POR",
+    "James Rodriguez-vidrio": "MED",
+    "Neymar Duro-en-fiesta": "DEL",
+    "Keylor Navas-banca": "POR",
+    "Marcelo Gordito": "DEF",
+    "Arturo Vidal-copas": "MED",
+    "Sergio Ramos-pega": "DEF",
+    "Mauro Icardi-flojo": "DEL",
+    "Pierre-Emerick Auba-viejo": "DEL",
+    "Karim Benzemóvil": "DEL",
+    "Carlos Tequila-Vela": "DEL",
+    "Mesut Ozil-retirado": "MED",
+    "Gareth Bale-pensionado": "DEL",
+    "Antoine Griezman-mediocre": "DEL",
+    "Luis Suarez-muerde-menos": "DEL",
+    "Alexis Sanchez-quebrado": "DEL",
+    "Alex Sandropastoso": "DEF",
+    "Andrés Iniestita": "MED",
+    "David Silvato": "MED",
+    "Diego Costalazo": "DEL",
+    "Pedro Rodrigüez-suplente": "DEL",
+    "Jesús Navajas": "DEF",
+    "Santi Cazorlita": "MED",
+    "Wayne Runi": "DEL",
+    "Jamie Vardy-party": "DEL",
+    "Ashley Joven": "DEF",
+    "Joe Jarrón": "POR",
+    "Phil Jonesgesto": "DEF",
+    "Jesse Linternard": "MED",
+    "Dani Alveolo": "DEF",
+    "Thiago Silvado": "DEF",
+    "Fernandinho Cansadinho": "MED",
+    "Willian Bigotinho": "DEL",
+    "Hulk Descolorido": "DEL",
+    "Paulinho Volantinho": "MED",
+    "Radamel Falcado": "DEL",
+    "Juan Guillermo Cuadradito": "MED",
+    "David Ospinado": "POR",
+    "Carlos Bacca-lao": "DEL",
+    "Gonzalo Higuaín't": "DEL",
+    "Ezequiel Lavezzi-playa": "DEL",
+    "Javier Mascherazo": "DEF",
+    "Sergio Agüerito": "DEL",
+    "Éver Banegado": "MED",
+    "Diego Godínez": "DEF",
+    "Edinson Cavanito": "DEL",
+    "Fernando Muslerazo": "POR",
+    "Franck Riberito": "DEL",
+    "Hugo Llorón": "POR",
+    "Olivier Giroudo": "DEL",
+    "Blaise Matuidín": "MED",
+    "Raphaël Varanda": "DEF",
+    "Arjen Roblón": "DEL",
+    "Wesley Esnáider": "MED",
+    "Memphis Depende": "DEL",
+    "Leonardo Bonuchi": "DEF",
+    "Giorgio Chielindro": "DEF",
+    "Gianluigi Bufón": "POR",
+    "Andrea Pirlito": "MED",
+    "Bastian Esvainestáiguer": "MED",
+    "Jérôme Boatengo": "DEF",
+    "Mario Gotzilla": "MED",
+    "Marek Hamsikito": "MED",
+    "Petr Chequeado": "POR",
+    "Yaya Turé": "MED",
+    "Didier Drogbado": "DEL",
+    "Claudio Bravísimo": "POR",
+    "Gary Medelón": "DEF",
+    "Javier Chicharrito": "DEL",
+    "Guillermo Ochoarenta": "POR",
+    "Pepe Patadón": "DEF",
+    "Ricardo Cuaresma": "DEL",
+}
 
 POSICIONES = ["POR", "DEF", "MED", "DEL"]
 RASGOS = ["regateador", "lider", "rustico", "pulmon_de_hierro"]
@@ -82,7 +219,7 @@ def get_free_agents(jornada: int, rng: Optional[random.Random] = None,
         id_base = 5000 + (max(1, int(jornada)) * 10)
 
         for idx, (nombre, apellido) in enumerate(seleccionados):
-            pos = azar.choice(POSICIONES)
+            pos = PUESTO_LIBRES.get(f"{nombre} {apellido}") or azar.choice(POSICIONES)
             # v0.8.x: los agentes libres suelen ser veteranos → OVR un poco más bajo
             # pero el rango refleja "free agents decentes", no estrellas.
             ovr = azar.randint(64, 76)
@@ -140,15 +277,15 @@ def get_free_agents(jornada: int, rng: Optional[random.Random] = None,
         return []
 
 
-def relleno_libres(temporada: int, faltan: int, presentes=()) -> list[Jugador]:
+def relleno_libres(temporada: int, faltan: int, presentes=(), carrera='') -> list[Jugador]:
     """v0.4.21.0: veteranos de parodia para cuando la bolsa real de agentes libres tiene pocos. Salen de una
-    semilla por temporada: son los mismos toda la temporada (ya no cambian de posición ni de media de una
+    semilla por carrera y temporada (cada partida nueva tiene otros): son los mismos toda la temporada (ya no cambian de posición ni de media de una
     jornada a otra). Se descartan los que ya juegan en algún club y los que ya están en la lista."""
     if faltan <= 0:
         return []
     from alpha_football.nombres import en_uso
     temporada = max(1, int(temporada or 1))
-    lote = get_free_agents(temporada * 3, random.Random(f"libres-{temporada}"), len(NOMBRES_LIBRES))
+    lote = get_free_agents(temporada * 3, random.Random(f"libres-{carrera}-{temporada}"), len(NOMBRES_LIBRES))
     return [j for j in lote if not en_uso(j.nombre, j.apellido) and j.nombre_completo not in presentes][:faltan]
 
 

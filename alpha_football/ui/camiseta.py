@@ -6,7 +6,7 @@ los mismos colores. Sirve con un Equipo, el dict de un club de la base editada o
 
 - camiseta(equipo, tamano, dorsal): la imagen, ya guardada. `tamano`: 'chica', 'media', 'grande' o un ancho en px.
 - dibujar(screen, equipo, centro, tamano, dorsal): la pone centrada y devuelve su rect.
-- insignia(equipo, alto): el escudo pequeño.
+- insignia(equipo, alto): el escudo del club (ui/escudos.py) en un cuadro.
 
 Diseños: liso, rayas, franjas, franja, banda, mitades, ajedrez y mangas.
 """
@@ -17,6 +17,7 @@ from typing import Any, Optional
 import pygame
 
 from alpha_football import identidad
+from alpha_football.ui import escudos
 from alpha_football.ui import manga as M
 
 TAMANOS = {'chica': 44, 'media': 96, 'grande': 220}
@@ -28,10 +29,9 @@ CUERPO = [(76, 14), (48, 22), (6, 58), (27, 95), (52, 80), (52, 188), (148, 188)
 MANGAS = ([(48, 22), (6, 58), (27, 95), (52, 80), (60, 42), (66, 17)],
           [(152, 22), (194, 58), (173, 95), (148, 80), (140, 42), (134, 17)])
 CUELLO = [(76, 14), (87, 27), (100, 31), (113, 27), (124, 14)]
-ESCUDO = [(20, 12), (180, 12), (180, 98), (162, 145), (100, 192), (38, 145), (20, 98)]
 
 
-def _patron(s: pygame.Surface, diseno: str, dos: tuple, k: float, mangas: bool) -> None:
+def _patron(s: pygame.Surface, diseno: str, dos: tuple, k: float) -> None:
     """El dibujo de la tela (lo que sobra se recorta después con la silueta)."""
     def poli(pts):
         pygame.draw.polygon(s, dos, [(x * k, y * k) for x, y in pts])
@@ -57,19 +57,16 @@ def _patron(s: pygame.Surface, diseno: str, dos: tuple, k: float, mangas: bool) 
                 if (fila + col) % 2:
                     caja(4 + col * 24, 8 + fila * 24, 24, 24)
     elif diseno == 'mangas':
-        if mangas:
-            for manga_ in MANGAS:
-                poli(manga_)
-        else:                         # el escudo no tiene mangas: la cabecera
-            caja(0, 0, 200, 56)
+        for manga_ in MANGAS:
+            poli(manga_)
 
 
-def _recortada(forma: list, ficha: dict, lado: int, mangas: bool) -> pygame.Surface:
+def _recortada(forma: list, ficha: dict, lado: int) -> pygame.Surface:
     """La silueta rellena con los colores y el diseño del club, con una trama de sombra a la derecha."""
     k = lado / LADO
     s = pygame.Surface((lado, lado), pygame.SRCALPHA)
     s.fill(ficha['principal'])
-    _patron(s, ficha['diseno'], ficha['secundario'], k, mangas)
+    _patron(s, ficha['diseno'], ficha['secundario'], k)
     sombra = M._puntos(lado, lado, max(4, round(7 * k)), max(1.0, 1.5 * k), (0, 0, 0, 90))
     m = pygame.Surface((lado, lado), pygame.SRCALPHA)
     pygame.draw.polygon(m, (255, 255, 255, 255), [(x * k, y * k) for x, y in ((150, 0), (200, 0), (200, 200), (96, 200))])
@@ -114,7 +111,7 @@ def camiseta(equipo: Any, tamano: Any = 'media', dorsal: Optional[int] = None) -
     def crear():
         lado = int(ancho) * TRIPLE
         k = lado / LADO
-        s = _recortada(CUERPO, ficha, lado, True)
+        s = _recortada(CUERPO, ficha, lado)
         fino = max(2, round(lado * .008))
         grueso = max(TRIPLE * 2, round(lado * .016))
         cuello = ficha['secundario'] if ficha['secundario'] != ficha['principal'] else M.TINTA
@@ -139,13 +136,11 @@ def dibujar(screen: pygame.Surface, equipo: Any, centro: tuple, tamano: Any = 'm
 
 
 def insignia(equipo: Any, alto: int = 30) -> pygame.Surface:
-    """Escudo pequeño con los colores y el diseño del club."""
-    ficha = identidad.de(equipo)
+    """El escudo del club centrado en un cuadro de `alto` × `alto`."""
+    esc = escudos.insignia(equipo, int(alto))
 
     def crear():
-        lado = int(alto) * TRIPLE
-        k = lado / LADO
-        s = _recortada(ESCUDO, ficha, lado, False)
-        _trazo(s, ESCUDO, k, max(TRIPLE * 2, round(lado * .045)))
-        return pygame.transform.smoothscale(s, (int(alto), int(alto)))
-    return M.capa(('insignia', _clave(ficha), int(alto)), crear)
+        s = pygame.Surface((int(alto), int(alto)), pygame.SRCALPHA)
+        s.blit(esc, esc.get_rect(center=(int(alto) // 2, int(alto) // 2)))
+        return s
+    return M.capa(('insignia_cuadrada', esc), crear)

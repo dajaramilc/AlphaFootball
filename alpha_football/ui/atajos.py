@@ -76,6 +76,17 @@ def _parte_plantilla(estado: dict) -> str:
             else estado.get('plantilla_tab') or 'jugadores')
 
 
+# Al empezar la carrera solo se firma: ni se rechaza una renovación ni hay a dónde volver.
+CONTRATO_DT = {'alta': "← → Contrato · Enter Firmar · H Ayuda",
+               'renovacion': "← → Oferta · Enter Aceptar · R Rechazar renovación · H Ayuda · ESC Volver",
+               'ver': "H Ayuda · ESC Volver"}
+
+
+def _modo_contrato(estado: dict) -> str:
+    from alpha_football.ui.contrato_dt_screen import modo
+    return modo(estado)
+
+
 def texto(nombre_pantalla: str, estado: dict) -> str:
     """v3.6.0: texto de la barra para la pantalla (por defecto "H Ayuda · ESC Volver")."""
     try:
@@ -92,6 +103,8 @@ def texto(nombre_pantalla: str, estado: dict) -> str:
             return ATAJOS['league_screen'].replace("ESC Salir", "ESC Inicio")
         if nombre_pantalla == 'prepartido_screen' and estado.get('prepartido_resultado'):   # v4.1.0
             return "↑ ↓ Desplazar · ← → Pestaña · Enter Continuar · H Ayuda"
+        if nombre_pantalla == 'contrato_dt_screen':
+            return CONTRATO_DT[_modo_contrato(estado)]
         if nombre_pantalla == 'plantilla_screen':
             return PLANTILLA.get(_parte_plantilla(estado), ATAJOS['plantilla_screen'])
         if nombre_pantalla in ('buscador_screen', 'favoritos_screen') and estado.get('ficha_mercado'):
@@ -114,8 +127,11 @@ def texto_mando(nombre_pantalla: str, estado: dict) -> str:
     """Los botones del control (Xbox o PlayStation) de la pantalla."""
     a, b, x, y, hombros, start, select = NOMBRES_MANDO[estado.get('dispositivo')]
     partes = [f"{a} Elegir", f"{b} Volver"]
+    contrato = _modo_contrato(estado) if nombre_pantalla == 'contrato_dt_screen' else ''
+    if contrato == 'alta':
+        partes = [f"{a} Firmar"]
     if nombre_pantalla in ACCION_X:
-        nombre_x = ACCION_X[nombre_pantalla][1]
+        nombre_x = ACCION_X[nombre_pantalla][1] if contrato in ('', 'renovacion') else ''
         if nombre_pantalla == 'negociacion_screen' and (estado.get('neg') or {}).get('etapa') == 'club':
             nombre_x = "Teclear monto"
         elif nombre_pantalla == 'ofertas_screen' and estado.get('contra_abierta'):

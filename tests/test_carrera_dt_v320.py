@@ -9,6 +9,7 @@ screen = pygame.display.set_mode((1280, 720))
 
 from alpha_football import directiva as D, save
 from alpha_football import carrera_dt as CD, correo as C
+from alpha_football import finanzas as F
 from alpha_football.models import alineacion_por_defecto
 from alpha_football.ui.menu import load_league_teams, _ligas_por_division
 
@@ -176,11 +177,51 @@ def test_espaldarazo_negado_y_limites():
     assert not D.pedir_espaldarazo(e, 0)[0]
 
 
-def test_espaldarazo_no_baja_de_1():
-    e = _con_objetivo(2)
-    disp = [o['disponible'] for o in D.opciones_espaldarazo(e)]
-    assert disp == [True, False, False]
-    assert not D.pedir_espaldarazo(e, 2)[0]
+def _con_copa_viva(e, fase):
+    e['datos_carrera']['objetivo_copa'] = {'temporada': 1, 'fase': fase, 'texto': D.TEXTO_META_COPA[fase], 'tipo': 'champions'}
+    from alpha_football import competiciones as CP
+    CP.sigue_vivo = lambda _e, _t: True
+    return e
+
+
+def test_espaldarazo_con_la_meta_en_el_puesto_1():
+    """Se puede pedir aunque la meta ya sea ser campeón: lo que falta por subir va a la copa internacional."""
+    from alpha_football import competiciones as CP
+    orig = CP.sigue_vivo
+    try:
+        e = _con_copa_viva(_con_objetivo(1, balance=40_000_000), 'Cuartos')
+        ops = D.opciones_espaldarazo(e)
+        assert all(o['disponible'] for o in ops) and [o['fase'] for o in ops] == ['Semifinal', 'Finalista', 'Campeón']
+        assert [o['sin_subir'] for o in ops] == [0, 0, 0]
+        ok, msg = D.pedir_espaldarazo(e, 1)
+        oc = e['datos_carrera']['objetivo_copa']
+        assert ok and "final" in msg and oc['fase'] == 'Finalista' and D.deuda_espaldarazo(e) == 6_000_000
+        assert e['datos_carrera']['objetivo']['pos_max'] == 1 and e['mi_equipo'].balance == 52_000_000
+        # mitad y mitad: dos puestos de liga y el tercero en la copa
+        op = D.opciones_espaldarazo(_con_copa_viva(_con_objetivo(3, balance=40_000_000), 'Octavos'))[2]
+        assert op['liga'] == 2 and op['fase'] == 'Cuartos' and op['texto'] == "Ser campeón de liga y llegar a cuartos de final"
+        # si falla la meta internacional que lo pagaba, devuelve todo; si la cumple, la mitad
+        for alcanzada, devuelto in (('Octavos', 12_000_000), ('Finalista', 6_000_000)):
+            e = _con_copa_viva(_con_objetivo(1, balance=40_000_000), 'Cuartos'); D.pedir_espaldarazo(e, 1)
+            e['copa_mejor_fase_temp'] = alcanzada
+            apuntes, reg = [], F.registrar
+            F.registrar = lambda est, cat, m, *a, **k: apuntes.append((cat, m))
+            try:
+                D.evaluar_temporada(e, 1)
+            finally:
+                F.registrar = reg
+            assert ('directiva', -devuelto) in apuntes, (alcanzada, apuntes)
+    finally:
+        CP.sigue_vivo = orig
+
+
+def test_espaldarazo_sin_nada_que_subir_se_devuelve_completo():
+    e = _con_objetivo(1, balance=40_000_000); e['datos_carrera']['objetivo_copa'] = {'temporada': 1, 'fase': None}
+    op = D.opciones_espaldarazo(e)[0]
+    assert op['disponible'] and op['sin_subir'] == 1 and "completo" in op['texto']
+    ok, msg = D.pedir_espaldarazo(e, 0)
+    assert ok and "todo" in msg and D.deuda_espaldarazo(e) == 6_000_000
+    assert e['datos_carrera']['objetivo']['pos_max'] == 1
 
 
 def test_objetivo_copa():
@@ -291,7 +332,8 @@ TESTS = [test_fin_contrato_siempre_hay_oferta, test_ofertas_contrato_variantes, 
          test_asegurar_contrato_save_viejo,
          test_veredictos, test_correo_rendimiento_y_pendiente, test_fin_de_contrato,
          test_marcar_despido_indemniza, test_espaldarazo, test_espaldarazo_negado_y_limites,
-         test_espaldarazo_no_baja_de_1, test_objetivo_copa, test_meta_copa_por_ranking,
+         test_espaldarazo_con_la_meta_en_el_puesto_1,
+         test_espaldarazo_sin_nada_que_subir_se_devuelve_completo, test_objetivo_copa, test_meta_copa_por_ranking,
          test_contrato_screen_alta, test_contrato_screen_renovacion_y_ver, test_veredicto_screen_flujo,
          test_despido_lleva_a_contrato, test_objetivos_screen_espaldarazo_y_copa]
 

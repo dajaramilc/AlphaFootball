@@ -429,6 +429,7 @@ def _reparto(estado: dict, n: dict, equipos, jugadores) -> dict:
             from alpha_football import identidad
             identidad.dorsales(club)
         fuera.append({'id': j.id, 'nombre': j.nombre_completo, 'dorsal': j.dorsal, 'pos': j.posicion,
+                      'pais': getattr(j, 'nacionalidad', '') or '', 'edad': getattr(j, 'edad', 0) or 0, 'cara': getattr(j, 'cara', '') or '',
                       'salto': _entero(saltos.get(str(j.id)) if isinstance(saltos, dict) else 0, 0)})
     d = {'clubes': [_color_ficha(e) for e in clubes], 'jugadores': fuera}
     return dict(d, goles=goles) if goles else d

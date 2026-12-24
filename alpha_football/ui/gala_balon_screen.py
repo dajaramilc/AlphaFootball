@@ -78,7 +78,7 @@ def _con_balon(c, a, n) -> tuple:
         c.mancha([(x - 50, -10), (x + 50, -10), (660 if x < 480 else 520, 600), (440 if x < 480 else 300, 600)], (64, 64, 64), 0)
     L._rayos(c, 480, 110, F.PAPEL, 40, 130, n, 1.1)
     c.caja(300, 530, 360, 100, F.PAPEL, 8)
-    F.cuerpo(c, 480, 378, .98, a, 'alza', sostiene=lambda c, q: F.balon_oro(c, 3, -204, .74))
+    F.cuerpo(c, 480, 378, .98, a, 'alza', sostiene=lambda c, q: F.balon_oro(c, *L._en_alto(q), .74))
     L._confeti(c, n, 46)
     return 480, 290
 

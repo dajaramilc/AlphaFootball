@@ -253,6 +253,10 @@ def evaluar_temporada(estado: dict, posicion: int) -> dict:
     if mi is not None:
         mi.balance = int(getattr(mi, 'balance', 0) or 0) + monto
     deuda = int((obj.get('espaldarazo') or {}).get('deuda', 0) or 0)
+    oc = dc.get('objetivo_copa')
+    if deuda and isinstance(oc, dict) and oc.get('fase') and oc.get('temporada') == obj.get('temporada') and \
+            _indice_fase_copa(estado.get('copa_mejor_fase_temp') or 'Fase de liga') < _indice_fase_copa(oc['fase']):
+        deuda += int(oc.get('recargo_espaldarazo', 0) or 0)      # no cumplió la meta internacional que lo pagaba
     if deuda and mi is not None:   # v4.6.0: el espaldarazo se devuelve de las ganancias (puede dejarte en rojo)
         mi.balance = int(mi.balance) - deuda
         try:
@@ -1000,13 +1004,39 @@ def deuda_espaldarazo(estado: dict) -> int:
     return int((obj.get('espaldarazo') or {}).get('deuda', 0) or 0)
 
 
+def _copa_en_juego(estado: dict) -> Optional[dict]:
+    """El objetivo internacional si todavía se puede pelear (None sin copa o ya eliminado)."""
+    oc = definir_objetivo_copa(estado)
+    if not oc:
+        return None
+    try:
+        from alpha_football import competiciones as CP
+        return oc if CP.sigue_vivo(estado, oc.get('tipo')) else None
+    except Exception as e:
+        logger.error(f"No se pudo saber si sigues en la copa: {e}")
+        return None
+
+
 def opciones_espaldarazo(estado: dict) -> list:
+    """Los tres niveles. Cada paso sube la meta de liga un puesto; desde el puesto 1, los pasos que faltan suben la
+    meta internacional una fase; si tampoco queda copa que subir, el aporte se devuelve completo ('sin_subir')."""
     obj = definir_objetivo(estado) or {}
     ref = int(obj.get('presupuesto_ref', 0) or 0)
-    pos_max = int(obj.get('pos_max', 1))
-    return [{'nivel': i, 'pct': pct, 'puestos': p, 'monto': int(ref * pct),
-             'disponible': pos_max - p >= 1 and ref > 0}       # en rojo el "aporte" te quitaría dinero
-            for i, (pct, p) in enumerate(ESPALDARAZO)]
+    pos_max = max(1, int(obj.get('pos_max', 1)))
+    oc = _copa_en_juego(estado)
+    out = []
+    for i, (pct, p) in enumerate(ESPALDARAZO):
+        liga = min(p, pos_max - 1)
+        ifase = _indice_fase_copa(oc['fase']) if oc else 0
+        copa = min(p - liga, len(FASES_COPA) - 1 - ifase) if oc else 0
+        fase = FASES_COPA[ifase + copa] if copa else None
+        metas = ([_texto_meta(pos_max - liga)] if liga else []) + ([TEXTO_META_COPA[fase]] if fase else [])
+        falta = p - liga - copa
+        texto = " y ".join([metas[0]] + [m[0].lower() + m[1:] for m in metas[1:]]) if metas else "Misma meta"
+        out.append({'nivel': i, 'pct': pct, 'puestos': p, 'monto': int(ref * pct), 'liga': liga, 'fase': fase,
+                    'sin_subir': falta, 'texto': texto + (", y se devuelve completo" if falta else ""),
+                    'disponible': ref > 0})       # en rojo el "aporte" te quitaría dinero
+    return out
 
 
 def pedir_espaldarazo(estado: dict, nivel: int) -> tuple:
@@ -1026,16 +1056,24 @@ def pedir_espaldarazo(estado: dict, nivel: int) -> tuple:
         return False, "Empezaste la temporada sin presupuesto: no hay sobre qué calcular el aporte."
     op = opciones_espaldarazo(estado)[int(nivel)]
     if not op['disponible']:
-        return False, "La meta no puede subir tanto."
+        return False, "Sin presupuesto no hay aporte."
     mi.balance = int(getattr(mi, 'balance', 0) or 0) + op['monto']
-    obj['pos_max'] = int(obj['pos_max']) - op['puestos']
+    obj['pos_max'] = int(obj['pos_max']) - op['liga']
     # v0.4.26.0: el espaldarazo también sube el límite de masa salarial, el mismo % que el presupuesto
     tope_antes = int(obj.get('tope_salarial', 0) or 0)
     tope_extra = int(tope_antes * op['pct'])
     obj['tope_salarial'] = tope_antes + tope_extra
     obj['tope_espaldarazo'] = tope_extra            # fuera del dict 'espaldarazo' (sus tests lo comparan entero)
-    obj['espaldarazo'] = {'pct': op['pct'], 'puestos': op['puestos'], 'deuda': int(op['monto'] * DEVOLUCION_ESPALDARAZO)}   # v4.7.0: se devuelve la mitad
-    obj['texto'] = _texto_meta(obj['pos_max']) + " (espaldarazo)"
+    parte = 1.0 if op['sin_subir'] else DEVOLUCION_ESPALDARAZO      # v4.7.0: se devuelve la mitad
+    obj['espaldarazo'] = {'pct': op['pct'], 'puestos': op['puestos'], 'deuda': int(op['monto'] * parte)}
+    if op['liga']:
+        obj['texto'] = _texto_meta(obj['pos_max']) + " (espaldarazo)"
+    if op['fase']:                 # la otra mitad se debe también si no se cumple la meta internacional
+        oc = definir_objetivo_copa(estado)
+        oc['fase'], oc['texto'] = op['fase'], TEXTO_META_COPA[op['fase']] + " (espaldarazo)"
+        oc['recargo_espaldarazo'] = max(0, op['monto'] - obj['espaldarazo']['deuda'])
+    devuelve = "todo el importe" if op['sin_subir'] else "la mitad de este importe"
+    recargo = " Si no se alcanza la meta internacional, se devolverá completo." if (op['fase'] and not op['sin_subir']) else ""
     try:
         from alpha_football.finanzas import registrar
         registrar(estado, 'directiva', op['monto'], concepto="Espaldarazo financiero de la directiva")   # v0.4.27.0
@@ -1044,13 +1082,13 @@ def pedir_espaldarazo(estado: dict, nivel: int) -> tuple:
     from alpha_football import correo as C
     C.enviar(estado, 'directiva', "Espaldarazo financiero aprobado",
              f"La directiva aprueba un aporte de ${op['monto'] / 1_000_000:.1f}M. A cambio, el objetivo pasa "
-             f"a ser: {obj['texto']}. Le recordamos que la mitad de este importe "
+             f"a ser: {op['texto'].split(', y se')[0]}. Le recordamos que {devuelve} "
              f"(${obj['espaldarazo']['deuda'] / 1_000_000:.1f}M) se descontará de las ganancias del club al cierre "
-             f"de la temporada. El tope de masa salarial sube un {int(op['pct'] * 100)}%, hasta "
+             f"de la temporada.{recargo} El tope de masa salarial sube un {int(op['pct'] * 100)}%, hasta "
              f"${obj['tope_salarial'] / 1_000_000:.1f}M.",
              C.accion('objetivos_screen', "VER OBJETIVOS"))
-    return True, (f"Aprobado: +${op['monto'] / 1_000_000:.1f}M · nueva meta: puesto {obj['pos_max']} · tope salarial "
-                  f"+{int(op['pct'] * 100)}% · al cierre se devuelve la mitad.")
+    return True, (f"Aprobado: +${op['monto'] / 1_000_000:.1f}M · nueva meta: {op['texto'].split(', y se')[0]} · tope "
+                  f"salarial +{int(op['pct'] * 100)}% · al cierre se devuelve {'todo' if op['sin_subir'] else 'la mitad'}.")
 
 
 def motivos_fallo(info: dict) -> list:
