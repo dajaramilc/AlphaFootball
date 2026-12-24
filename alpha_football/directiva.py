@@ -24,6 +24,9 @@ CALIF = {'superado': 8, 'cumplido': 4, 'fallado': -8, 'liga': 10, 'copa': 12, 'd
 PUESTOS_CATASTROFE = 4
 PUNTOS_PEDIDO = 8
 JORNADAS_PEDIDO = 5
+CONFIANZA_PERDON = 60           # con esta confianza al cerrar, el primer fracaso es solo advertencia
+CONFIANZA_ULTIMATUM = 15        # por debajo, desde mitad de temporada: ultimátum (uno por temporada)
+PUNTOS_ULTIMATUM = 7
 
 
 MARGEN_OBJETIVO = 0            # v4.6.0: la meta es el ranking por media (antes +1: ~70-85% de cumplimiento)
@@ -165,6 +168,8 @@ def definir_objetivo(estado: dict) -> Optional[dict]:
             cupo = 3
         ventaja = (ranking[0].ovr_promedio - ranking[1].ovr_promedio) if len(ranking) > 1 else 0
         tipo, pos_max, texto = objetivo_por_ranking(r, len(ranking), division, cupo, ventaja, exigente=True)
+        if division == 1 and (dc.get('ascendidos') or {}).get(mi.nombre) == temporada:     # recién ascendido
+            tipo, pos_max, texto = 'salvarse', max(1, len(ranking) - 1), "No terminar último"
         obj = dc['objetivo'] = {'temporada': temporada, 'tipo': tipo, 'pos_max': pos_max, 'texto': texto,
                                 'ranking_inicial': r, 'presupuesto_ref': int(getattr(mi, 'balance', 0) or 0)}
         dc.setdefault('confianza', CONFIANZA_INICIAL)
@@ -216,7 +221,8 @@ def _desciende(estado: dict, posicion: int) -> bool:
 
 
 def es_catastrofico(estado: dict, posicion: int, pos_max: int) -> bool:
-    """Descender o quedar 4+ puestos por debajo de la meta: despido sin segunda oportunidad."""
+    """Descender o quedar 4+ puestos por debajo de la meta: despido sin segunda oportunidad (salvo que la
+    confianza o un título reciente lo salven, ver evaluar_temporada; el descenso no lo salva nada)."""
     return _desciende(estado, posicion) or posicion - pos_max >= PUESTOS_CATASTROFE
 
 
@@ -226,6 +232,7 @@ def evaluar_temporada(estado: dict, posicion: int) -> dict:
     sobre el presupuesto con que empezó la temporada y decide el despido.
     """
     dc = _dc(estado)
+    confianza_cierre = confianza(estado)        # antes de tocarla en esta evaluación
     # El objetivo guardado es el de la temporada que termina (al cerrar, estado['temporada']
     # ya puede apuntar a la siguiente).
     obj = dc.get('objetivo') or definir_objetivo(estado) or {}
@@ -275,9 +282,21 @@ def evaluar_temporada(estado: dict, posicion: int) -> dict:
     if _desciende(estado, posicion):
         ajustar_calif(estado, CALIF['descenso'])
     temporada_fin = int(obj.get('temporada') or estado.get('temporada', 1) or 1)
+    # el crédito de un título vale solo para la temporada siguiente: aquí se gasta, haga falta o no
+    credito = dc.pop('credito_titulo', None) == temporada_fin
+    if posicion == 1 or estado.get('copa_mejor_fase_temp') == 'Campeón':
+        dc['credito_titulo'] = temporada_fin + 1
+    perdon = None
     if fallo:
         # v3.1.0: segunda oportunidad salvo reincidencia o catástrofe
-        if es_catastrofico(estado, posicion, pos_max) or dc.get('advertencia_dt'):
+        previo = bool(dc.get('advertencia_dt'))
+        echar = es_catastrofico(estado, posicion, pos_max) or previo
+        if echar and not _desciende(estado, posicion):
+            if credito:
+                perdon = 'credito'
+            elif not previo and confianza_cierre >= CONFIANZA_PERDON:
+                perdon = 'confianza'
+        if echar and not perdon:
             despido = True
             ajustar_calif(estado, CALIF['despido'])
         else:
@@ -315,7 +334,7 @@ def evaluar_temporada(estado: dict, posicion: int) -> dict:
     info = {'temporada': obj.get('temporada'), 'texto': obj.get('texto', ''), 'posicion': posicion,
             'resultado': resultado, 'monto': monto, 'despido': despido, 'veredicto': veredicto,
             'copa': copa_ev, 'marca': marca_ev, 'juveniles': juveniles_ev, 'calif': calif_dt(estado), 'confianza': confianza(estado), 'indemnizacion': indem,
-            'fallos_financieros': fallos_fin, 'deuda': deuda,
+            'fallos_financieros': fallos_fin, 'deuda': deuda, 'perdon': perdon,
             'sancion': dict(sancion) if sancion else None}     # v0.4.17.0
     info['motivos'] = motivos_fallo(info)
     dc['directiva_ultimo'] = info
@@ -461,6 +480,8 @@ def cambiar_de_club(estado: dict, nuevo) -> None:
     dc.pop('objetivo_juveniles', None)
     dc['advertencia_dt'] = False
     dc.pop('pedido', None)
+    dc.pop('credito_titulo', None)       # el título era con el club viejo
+    dc.pop('ultimatum_temporada', None)
     dc.pop('racha', None)
     dc.pop('racha_g', None)                # v0.4.18.0: la cuenta de victorias seguidas era del club viejo
     dc.pop('despido_pendiente', None)
@@ -531,6 +552,48 @@ def puntos_pedido(estado: dict) -> int:
         return PUNTOS_PEDIDO
 
 
+def _lanzar_ultimatum(estado: dict, jugadas: int) -> bool:
+    """Desde mitad de temporada y con la confianza por los suelos: PUNTOS_ULTIMATUM puntos en los próximos
+    JORNADAS_PEDIDO partidos de liga o despido. Ocupa el lugar del pedido (nunca corren los dos). Uno por
+    temporada. True si lo lanzó."""
+    dc, liga, mi = _dc(estado), estado['liga'], estado['mi_equipo']
+    temporada = int(estado.get('temporada', 1) or 1)
+    if (confianza(estado) >= CONFIANZA_ULTIMATUM or dc.get('ultimatum_temporada') == temporada
+            or jugadas < liga.num_jornadas // 2 or liga.num_jornadas - jugadas < JORNADAS_PEDIDO
+            or estado.get('despido_pendiente')):
+        return False
+    previo = pedido_activo(estado)          # el pedido en curso queda anulado, sin premio ni castigo
+    texto = f"{PUNTOS_ULTIMATUM} puntos en {JORNADAS_PEDIDO} partidos o fuera"
+    dc['ultimatum_temporada'] = temporada
+    dc['pedido'] = {'temporada': temporada, 'tipo': 'ultimatum', 'texto': texto, 'hasta': jugadas + JORNADAS_PEDIDO,
+                    'puntos_ini': int(mi.puntos), 'puntos': PUNTOS_ULTIMATUM, 'resuelto': False, 'cumplido': False,
+                    'creado_en': [temporada, jugadas]}
+    from alpha_football import correo as C
+    C.enviar(estado, 'directiva', f"Ultimátum: {texto}",
+             f"La confianza de la directiva está en {confianza(estado)}. Sume {PUNTOS_ULTIMATUM} puntos en los "
+             f"próximos {JORNADAS_PEDIDO} partidos de liga o prescindiremos de sus servicios."
+             + (f" El pedido anterior ({previo['texto']}) queda anulado." if previo else ""),
+             C.accion('objetivos_screen', "VER OBJETIVOS"))
+    return True
+
+
+def _resolver_ultimatum(estado: dict) -> None:
+    """Cumplido: la confianza sube a CONFIANZA_TRAS_AVISO. Fallado: despido por el camino de siempre."""
+    p, dc, mi = pedido_activo(estado), _dc(estado), estado['mi_equipo']
+    sumados = int(mi.puntos) - int(p.get('puntos_ini', 0))
+    p['resuelto'], p['cumplido'] = True, sumados >= int(p.get('puntos', PUNTOS_ULTIMATUM))
+    if p['cumplido']:
+        dc['confianza'] = max(confianza(estado), CONFIANZA_TRAS_AVISO)
+        from alpha_football import correo as C
+        C.enviar(estado, 'directiva', "Ultimátum superado",
+                 f"Sumó {sumados} puntos. Sigue en su cargo; la confianza vuelve a {dc['confianza']}. "
+                 "No nos haga repetirlo.", C.accion('objetivos_screen', "VER OBJETIVOS"))
+        return
+    ajustar_calif(estado, CALIF['despido'])
+    marcar_despido(estado, f"No cumpliste el ultimátum: {sumados} puntos de {p.get('puntos', PUNTOS_ULTIMATUM)}.",
+                   temporada_fin=int(p.get('temporada', 1) or 1))
+
+
 def _crear_pedido(estado: dict, jugadas: int, azar: random.Random) -> None:
     liga, mi = estado['liga'], estado['mi_equipo']
     puntos = puntos_pedido(estado)
@@ -571,7 +634,9 @@ def revisar_pedido(estado: dict, rng: Optional[random.Random] = None) -> None:
         jugadas = _jugadas(liga, mi)
         p = pedido_activo(estado)
         if p and jugadas >= int(p.get('hasta', 99)):
-            if p['tipo'] == 'puntos':
+            if p['tipo'] == 'ultimatum':
+                _resolver_ultimatum(estado)
+            elif p['tipo'] == 'puntos':
                 resolver_pedido(estado, mi.puntos - int(p.get('puntos_ini', 0))
                                 >= int(p.get('puntos', PUNTOS_PEDIDO) or PUNTOS_PEDIDO))
             elif p['tipo'] == 'sub21':
@@ -581,6 +646,8 @@ def revisar_pedido(estado: dict, rng: Optional[random.Random] = None) -> None:
                     for j in mi.jugadores))
             else:
                 resolver_pedido(estado, False)
+        if (pedido_activo(estado) or {}).get('tipo') != 'ultimatum' and _lanzar_ultimatum(estado, jugadas):
+            return
         actual = _dc(estado).get('pedido') or {}
         clave = [int(estado.get('temporada', 1) or 1), jugadas]
         if jugadas in (1, liga.num_jornadas // 2) and actual.get('creado_en') != clave and not pedido_activo(estado):
@@ -590,7 +657,10 @@ def revisar_pedido(estado: dict, rng: Optional[random.Random] = None) -> None:
 
 
 def cerrar_pedido_temporada(estado: dict) -> None:
-    if pedido_activo(estado):
+    p = pedido_activo(estado)
+    if p and p.get('tipo') == 'ultimatum':      # no llegó a vencer: se cae con la temporada
+        p['resuelto'] = True
+    elif p:
         resolver_pedido(estado, False)
 
 
@@ -1030,6 +1100,11 @@ def texto_evaluacion(info: dict) -> str:
         partes.append(f"También quedó pendiente {_lista(secundarios)}.")
     if v == 'fin_contrato':
         partes.insert(0, "Su contrato ha finalizado y no continuará en el club.")
+    if v == 'regano' and info.get('perdon') == 'credito':
+        partes.append("No lo despedimos porque el título de la temporada pasada le dio un año de crédito, "
+                      "que ya está gastado.")
+    elif v == 'regano' and info.get('perdon') == 'confianza':
+        partes.append("No lo despedimos porque todavía confiábamos en usted al cerrar la temporada.")
     if v == 'regano':
         partes.append("Es su advertencia: si la próxima temporada vuelve a fallar un objetivo principal, "
                       "prescindiremos de sus servicios.")

@@ -3,7 +3,7 @@
 ALPHA FOOTBALL — Cantera (v4.8.0)
 Juveniles del club aparte de la plantilla. La cantera del user vive en datos_carrera['cantera']
 (lista de dicts, va con el guardado) y se renueva dos veces por temporada: inicio y mitad.
-Los clubes de la IA no guardan lista: en cada renovación sortean un alta directa a su plantilla.
+Los clubes de la IA no guardan lista: en cada renovación suben uno directo a su plantilla.
 """
 from __future__ import annotations
 
@@ -18,8 +18,12 @@ logger = logging.getLogger(__name__)
 TAMANO_INICIAL, TAMANO_MIN, TAMANO_MAX = 8, 6, 12
 EDAD_SALIDA = 20                 # a esta edad sin subir, se va
 PROB_JOYA_USER = 0.08            # por renovación (máximo una)
-PROB_CANTERANO_IA = 0.15         # por club de la IA y renovación
-PROB_JOYA_IA = 0.01              # muy raro
+PROB_JOYA_IA = 0.01              # por canterano de la IA: muy raro
+POTENCIAL_IA = (-4, 6)           # potencial del canterano de la IA respecto de la media de su once
+BRECHA_IA = (3, 9)               # cuánto le falta de media para su potencial al subir
+EDAD_CANTERANO_IA = (18, 21)
+PLANTILLA_CANTERA_IA = 26        # con esta plantilla, subir uno saca al peor suplente
+EDAD_VETERANO_IA = 33            # desde aquí, el suplente de la IA se va
 BRECHA_MIN = 10                  # v0.4.18.0: mínimo de diferencia entre media y potencial de un canterano
 TOPE_MEDIA = 99 - BRECHA_MIN     # v0.4.18.0: con el potencial en 99 como máximo, la media llega a 89
 PESOS_POSICION = (('POR', 1), ('DEF', 3), ('MED', 3), ('DEL', 2))
@@ -282,13 +286,41 @@ def liberar(estado: dict, jugador_id: int) -> bool:
         return False
 
 
+def _suelta_veteranos(estado: dict, eq: Any, titulares: set) -> None:
+    """Los SUPLENTES de EDAD_VETERANO_IA o más quedan libres, sin bajar de los mínimos por posición ni de
+    plantilla. Nunca titulares, el último portero, cedidos ni los ya traspasados."""
+    from alpha_football.finanzas import MINIMO_POR_POSICION, PLANTILLA_MINIMA, quitar_de_plantilla
+    from alpha_football.market import traspasado_en_ventana
+    from alpha_football import traspasos_pendientes as TP
+    veteranos = sorted((j for j in eq.jugadores if int(getattr(j, 'edad', 25) or 25) >= EDAD_VETERANO_IA
+                        and id(j) not in titulares and not getattr(j, 'prestamo', None)),
+                       key=lambda j: (-j.edad, j.overall))
+    for j in veteranos:
+        if len(eq.jugadores) <= PLANTILLA_MINIMA:
+            break
+        if sum(1 for x in eq.jugadores if x.posicion == j.posicion) <= MINIMO_POR_POSICION.get(j.posicion, 0):
+            continue
+        if traspasado_en_ventana(estado, j) or TP.pendiente_de(estado, j) is not None:
+            continue
+        quitar_de_plantilla(eq, j)
+        _a_los_libres(estado, eq, j)
+
+
+def _a_los_libres(estado: dict, eq: Any, j: Any) -> None:
+    from alpha_football.negociacion import liberar, registrar_pase
+    liberar(estado, j)
+    registrar_pase(estado, j, eq.nombre, 'Libre', 0, False)
+
+
 def renovar_ia(estado: dict, rng: Optional[random.Random] = None) -> list:
-    """Clubes de la IA (menor medida): cada uno puede subir un canterano directo a su plantilla;
-    muy rara vez, una joya. Con la plantilla llena reemplaza al de peor media, en su misma posición."""
+    """Clubes de la IA, dos veces por temporada: cada uno suelta a sus suplentes veteranos y sube un canterano
+    directo a la plantilla (dos por temporada), con potencial alrededor de la media de su once; muy rara vez,
+    una joya. Con PLANTILLA_CANTERA_IA o más sale el peor suplente, y el canterano llega en su misma posición."""
     from alpha_football import noticias
-    from alpha_football.mercado_ia import ligas_de_la_partida, PLANTILLA_MAX_IA
+    from alpha_football.mercado_ia import ligas_de_la_partida, _ultimo_portero
     from alpha_football.market import calcular_valor, registrar_region_jugador
     from alpha_football.finanzas import contrato_inicial, quitar_de_plantilla
+    from alpha_football.formaciones import mejor_once
     azar = rng or random.Random()
     mi = estado.get('mi_equipo')
     altas = []
@@ -298,25 +330,32 @@ def renovar_ia(estado: dict, rng: Optional[random.Random] = None) -> list:
             if eq is mi:
                 continue
             try:
-                r = azar.random()
-                if r >= PROB_JOYA_IA + PROB_CANTERANO_IA:
+                once = [eq.jugadores[i] for i in mejor_once(eq.jugadores, "4-3-3") if 0 <= i < len(eq.jugadores)]
+                if not once:
                     continue
-                joya = r < PROB_JOYA_IA
-                peor = None
-                if len(eq.jugadores) >= PLANTILLA_MAX_IA:
-                    propios = [j for j in eq.jugadores if not getattr(j, 'prestamo', None)]
+                titulares = {id(j) for j in once}
+                media = sum(j.overall for j in once) / len(once)
+                antes = len(eq.jugadores)
+                _suelta_veteranos(estado, eq, titulares)
+                posicion = None
+                if len(eq.jugadores) >= PLANTILLA_CANTERA_IA:
+                    propios = [j for j in eq.jugadores if id(j) not in titulares
+                               and not getattr(j, 'prestamo', None) and not _ultimo_portero(eq, j)]
                     if not propios:
                         continue
                     peor = min(propios, key=lambda j: j.overall)
-                nuevo = generar_canterano(estado, eq, azar, joya=joya,
-                                          posicion=peor.posicion if peor is not None else None)
-                nuevo.joya = False               # la marca solo sirve en la cantera del user
-                if peor is not None:
-                    if nuevo.overall <= peor.overall:
-                        continue
+                    posicion = peor.posicion
                     quitar_de_plantilla(eq, peor)
-                    peor.fin_de_contrato = True          # queda libre: sigue en el mercado
-                    estado.setdefault('free_agents_list', []).append(peor)
+                    _a_los_libres(estado, eq, peor)
+                joya = azar.random() < PROB_JOYA_IA
+                nuevo = generar_canterano(estado, eq, azar, posicion=posicion)
+                potencial = min(99, round(media) + azar.randint(*POTENCIAL_IA))
+                ovr = min(potencial, max(40, potencial - (0 if joya else azar.randint(*BRECHA_IA))))
+                from alpha_football.retiros import _atributos_para
+                (nuevo.ataque, nuevo.defensa, nuevo.fisico, nuevo.tecnica,
+                 nuevo.mental) = _atributos_para(nuevo.posicion, ovr, azar)
+                nuevo.potencial = max(potencial, nuevo.overall)
+                nuevo.edad = azar.randint(*EDAD_CANTERANO_IA)
                 registrar_region_jugador(nuevo, tipo)
                 nuevo.valor = calcular_valor(nuevo)
                 nuevo.salario, nuevo.contrato_anios, nuevo.clausula = contrato_inicial(nuevo)
@@ -324,7 +363,7 @@ def renovar_ia(estado: dict, rng: Optional[random.Random] = None) -> list:
                 eq.jugadores.append(nuevo)
                 eq.alineacion_activa = None      # la IA rearma su once
                 altas.append({'club': eq.nombre, 'jugador': nuevo.nombre_completo, 'media': nuevo.overall,
-                              'joya': joya})
+                              'joya': joya, 'antes': antes})
                 if joya and en_mi_liga:      # v0.4.23.0: es una noticia (antes, un correo de Prensa)
                     noticias.publicar(estado, 'cantera',
                                       noticias.titular(f"{eq.nombre} presenta a una joya de su cantera",

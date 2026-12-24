@@ -151,7 +151,8 @@ def test_el_cierre_fija_el_presupuesto_y_avisa():
     F.cierre_temporada(e)
     base = F.presupuesto_base(mi, e['liga'].tipo, 1)
     esperado = F.presupuesto_temporada(base, 999_000_000, 'cumplido')
-    assert mi.balance == esperado['total'] < 999_000_000
+    ahorro = min(int(base * F.AHORRO_TOPE_PCT), F.TECHO_PRESUPUESTO - esperado['total'])   # el 25% topa en 30% de la base
+    assert mi.balance == esperado['total'] + ahorro < 999_000_000
     assert e['datos_carrera']['presupuesto_temporada']['total'] == mi.balance
     m = next(x for x in C.bandeja(e) if x['asunto'] == "Presupuesto de la temporada 2")
     assert m['remitente'] == 'directiva' and m['accion']['pantalla'] == 'finanzas_screen'

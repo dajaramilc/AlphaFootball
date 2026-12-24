@@ -149,6 +149,12 @@ def ascensos_descensos(estado: dict, paises: Optional[Iterable[str]] = None,
             continue
         if not ascenden and not descienden:
             continue
+        try:   # tras el intercambio, los que se salvaron son los de 1ª que no acaban de subir: los tres últimos
+            from alpha_football.finanzas import anotar_ascenso
+            salvados = sorted((e for e in l1.equipos if e not in ascenden), key=_clave_tabla)[:3]
+            anotar_ascenso(estado, ascenden, salvados, tipo_x)
+        except Exception as e_fondo:
+            logger.error(f"No se pudo anotar el fondo de ascenso de '{tipo_x}': {e_fondo}")
         # v4.4.0: ascenso +3..+6 (techo 83) y descenso −2..−5 según rendimiento (nivel_temporada);
         # el que asciende cobra el premio de ascenso.
         for eq in ascenden:
@@ -426,7 +432,12 @@ def cerrar_continente(estado: dict, cont: str) -> dict:
 def revisar_jornada(estado: dict) -> None:
     """Cada día (dias.revisar_dia) y, sin reloj, al cerrar tu jornada: el otro continente juega lo que le
     toca por fecha y, si su temporada ya terminó, se cierra y empieza la siguiente. Idempotente; nunca toca
-    tu continente. Sin desfase no hace nada."""
+    tu continente. Sin desfase solo caduca los fondos de ascenso."""
+    try:
+        from alpha_football.finanzas import caducar_fondos_ascenso
+        caducar_fondos_ascenso(estado)          # sin reloj, esta es la única revisión
+    except Exception as e:
+        logger.error(f"temporadas: no se pudieron caducar los fondos de ascenso: {e}", exc_info=True)
     try:
         if not activo(estado) or estado.get('liga') is None or estado.get('mi_equipo') is None:
             return

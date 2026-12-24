@@ -651,6 +651,12 @@ def registrar_pase(estado: dict, jugador, de: str, a: str, monto: int, propio: b
     es una liberación, publica la noticia del fichaje (`confirmado`: el titular empieza por "Confirmado:").
     v0.4.27.0: cuando un club suelta a un jugador (rescisión o sobrante de la IA) publica la noticia de la liberación;
     el fin de contrato no (son cientos al cerrar la temporada)."""
+    if not propio or a != getattr(estado.get('mi_equipo'), 'nombre', None):   # lo tuyo se cuenta al pagar
+        try:
+            from alpha_football.finanzas import gasto_del_fondo
+            gasto_del_fondo(estado, str(a), monto)
+        except Exception as e:
+            logger.error(f"No se pudo descontar el fichaje del fondo de ascenso: {e}")
     if not str(a).startswith('Libre'):
         try:
             _noticia_fichaje(estado, jugador, de, a, monto, propio, confirmado)

@@ -121,7 +121,8 @@ def ingresos_fin_temporada(estado: dict, rng: Optional[random.Random] = None, pa
     mala); la quiebra se decide antes, con el saldo real.
     Devuelve los nombres de los clubes que quebraron.
     """
-    from alpha_football.finanzas import ingresos_esperados, masa_salarial, presupuesto_nuevo_ia
+    from alpha_football.finanzas import (ingresos_esperados, masa_salarial, presupuesto_nuevo_ia,
+                                         entregar_fondo_ascenso)
     from alpha_football.entrenadores import dt_de, sueldo as sueldo_dt
     azar = rng or random.Random()
     mi_equipo = estado.get('mi_equipo')
@@ -152,6 +153,7 @@ def ingresos_fin_temporada(estado: dict, rng: Optional[random.Random] = None, pa
                 eq.balance = presupuesto_nuevo_ia(eq, tipo, division, resultado, bool(campeon), cobertura=hueco)
             except Exception as e_pres:
                 logger.error(f"No se pudo reajustar el presupuesto de {getattr(eq, 'nombre', '?')}: {e_pres}")
+            entregar_fondo_ascenso(estado, eq)     # recién ascendido: aparte del presupuesto
     # v0.4.27.0: sin recorte general aquí: presupuesto_nuevo_ia ya topa el presupuesto de cada club que cierra
     # (un recorte a todos tocaría de paso a los clubes del otro continente, que aún están a mitad de temporada)
     for eq in quebrados:
@@ -627,7 +629,7 @@ def _fichar_libre(estado: dict, club: Any, tipo_c: str, div_c: int, rng: random.
         if j.overall > nivel_c + TECHO_LIBRE:          # demasiado bueno para este club: espera algo mejor
             continue
         mejora = flojo is not None and j.posicion == flojo[0] and j.overall >= flojo[1] + MEJORA_MINIMA
-        if not mejora and not (corta and j.overall >= nivel_c - TECHO_LIBRE):
+        if not mejora and not (corta and j.overall >= nivel_c - TECHO_LIBRE and j.edad < 33):
             continue
         sueldo_j = salario_mercado(j)
         if gasto + sueldo_j > ingresos or sueldo_j > margen:

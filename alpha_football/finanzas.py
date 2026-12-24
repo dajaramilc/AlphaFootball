@@ -394,6 +394,8 @@ def registrar(estado: dict, clave: str, monto: int, temporada: Optional[int] = N
     else:
         lib = libro(estado)
     lib[clave] = int(lib.get(clave, 0)) + int(monto)
+    if clave == 'fichajes':
+        gasto_del_fondo(estado, getattr(estado.get('mi_equipo'), 'nombre', None), monto)
     es_gasto = clave in GASTOS_LIBRO
     importe = -int(monto) if es_gasto else int(monto)
     if not concepto:
@@ -554,7 +556,7 @@ def procesar_jornada(estado: dict, es_local: bool, gf: int, gc: int) -> dict:
     return {'patrocinio': patrocinio, 'taquilla': taquilla, 'salarios': salarios, 'camisetas': camisetas}
 
 
-# v0.4.11.0: presupuesto por temporada. El saldo no se arrastra: al cerrar, el club se queda con
+# v0.4.11.0: presupuesto por temporada. Del saldo solo se arrastra el ahorro del user (AHORRO_PCT): al cerrar, el club se queda con
 # el sobrante y fija un presupuesto nuevo según su tamaño (base), su salud y el objetivo deportivo.
 SALUD_ROJO = 0.80
 SALUD_TRAMOS = ((0.25, 0.90), (0.75, 1.00), (1.50, 1.10))    # (saldo/base menor que, factor)
@@ -565,6 +567,86 @@ PARTE_OBJETIVO = {'superado': 0.80, 'cumplido': 0.55, 'fallado': 0.15}
 PARTE_NEUTRA = 0.60               # sin dato del objetivo (club nuevo, save viejo): la base tal cual
 BONO_LIGA, BONO_COPA = 0.20, 0.25
 PISO_PRESUPUESTO = 0.10
+AHORRO_PCT, AHORRO_TOPE_PCT = 0.25, 0.30     # del saldo positivo pasa el 25%, hasta el 30% del presupuesto base
+FONDO_ASCENSO_PCT = 0.50                     # del presupuesto medio de los tres últimos que se salvaron
+
+
+# --- Fondo de recién ascendidos: datos_carrera['fondos_ascenso'] = {club: {...}} -------------------------
+
+def anotar_ascenso(estado: dict, ascendidos: list, salvados: list, tipo: str) -> None:
+    """Deja anotado el fondo de cada ascendido (se entrega después de fijar los presupuestos nuevos, que
+    si no lo pisarían). `salvados`: los tres últimos de 1ª que no bajaron."""
+    if not salvados:
+        return
+    medio = sum(presupuesto_base(e, tipo, 1) for e in salvados) // len(salvados)
+    dc = estado.setdefault('datos_carrera', {})
+    temporada = int(estado.get('temporada', 1) or 1)
+    for eq in ascendidos:
+        dc.setdefault('ascendidos', {})[eq.nombre] = temporada
+        dc.setdefault('fondos_ascenso', {})[eq.nombre] = {
+            'monto': int(medio * FONDO_ASCENSO_PCT), 'gastado': 0, 'entregado': False, 'vence': None, 'tipo': tipo}
+
+
+def entregar_fondo_ascenso(estado: dict, equipo) -> int:
+    """Suma al saldo del club su fondo pendiente (bajo TECHO_PRESUPUESTO). Devuelve lo entregado."""
+    f = ((estado.get('datos_carrera') or {}).get('fondos_ascenso') or {}).get(getattr(equipo, 'nombre', None))
+    if not f or f.get('entregado'):
+        return 0
+    saldo = int(getattr(equipo, 'balance', 0) or 0)
+    monto = max(0, min(int(f.get('monto', 0)), TECHO_PRESUPUESTO - saldo))
+    equipo.balance = saldo + monto
+    f.update(monto=monto, gastado=0, entregado=True)
+    if equipo is estado.get('mi_equipo') and monto:
+        registrar(estado, 'directiva', monto, concepto="Fondo de recién ascendido")
+        from alpha_football import correo as C
+        C.enviar(estado, 'directiva', "Fondo de recién ascendido",
+                 f"Por el ascenso, el club recibe ${monto / 1_000_000:.1f}M para reforzarse. Lo que no gaste en "
+                 "fichajes se pierde al cerrar el mercado de inicio. La meta de este año es no terminar último.",
+                 C.accion('finanzas_screen', "VER FINANZAS"))
+    return monto
+
+
+def gasto_del_fondo(estado: dict, club: str, monto: int) -> None:
+    """Un fichaje de `club` (negativo si se le devuelve la plata) se descuenta de su fondo de ascenso."""
+    f = ((estado.get('datos_carrera') or {}).get('fondos_ascenso') or {}).get(club)
+    if f and f.get('entregado'):
+        f['gastado'] = max(0, int(f.get('gastado', 0)) + int(monto))
+
+
+def caducar_fondos_ascenso(estado: dict) -> None:
+    """Pasado el cierre del mercado de inicio de su continente, el club pierde lo que no gastó del fondo
+    (nunca más que su saldo positivo). Idempotente: se revisa cada día."""
+    fondos = (estado.get('datos_carrera') or {}).get('fondos_ascenso')
+    if not fondos:
+        return
+    from datetime import date
+    from alpha_football import temporada as T, temporadas as TS, calendario as CAL
+    clubes = {e.nombre: e for e in _todos_los_equipos(estado)}
+    hoy = T.fecha(estado)
+    for nombre, f in list(fondos.items()):
+        if not f.get('entregado'):
+            continue
+        if not f.get('vence'):
+            cont = TS.continente_de(f.get('tipo', '')) if TS.activo(estado) else CAL.continente(estado)
+            mes, dia, suma = T.CALENDARIO[cont]['cierre1']
+            anio = TS.anio(estado, cont) if TS.activo(estado) else CAL.anio(estado)
+            f['vence'] = date(anio + suma, mes, dia).isoformat()
+        if hoy <= date.fromisoformat(f['vence']):
+            continue
+        del fondos[nombre]
+        eq = clubes.get(nombre)
+        if eq is None:
+            continue
+        resta = min(max(0, int(f.get('monto', 0)) - int(f.get('gastado', 0))), max(0, int(eq.balance)))
+        if resta <= 0:
+            continue
+        eq.balance = int(eq.balance) - resta
+        if eq is estado.get('mi_equipo'):
+            registrar(estado, 'directiva', -resta, concepto="Caduca el fondo de recién ascendido")
+            from alpha_football import correo as C
+            C.enviar(estado, 'directiva', "Caducó el fondo de recién ascendido",
+                     f"Cerró el mercado de inicio: se pierden ${resta / 1_000_000:.1f}M del fondo que no gastó "
+                     "en fichajes.", C.accion('finanzas_screen', "VER FINANZAS"))
 
 
 def factor_salud(saldo: int, base: int) -> float:
@@ -622,8 +704,12 @@ def aplicar_presupuesto_temporada(estado: dict) -> Optional[dict]:
                                  reg.get('objetivo_resultado', '') if propio else '',
                                  propio and reg.get('campeon_liga') == mi.nombre, campeon_copa)
     saldo_previo = int(getattr(mi, 'balance', 0) or 0)
+    ahorro = min(int(max(0, saldo_previo) * AHORRO_PCT), int(base * AHORRO_TOPE_PCT),
+                 TECHO_PRESUPUESTO - info['total'])
+    info['ahorro'] = ahorro
+    info['total'] += ahorro
     mi.balance = info['total']
-    anotar_movimiento(estado, f"Presupuesto de la temporada {temporada} (el saldo no se arrastra)",
+    anotar_movimiento(estado, f"Presupuesto de la temporada {temporada}" + (" (con ahorro)" if ahorro else ""),
                       info['total'] - saldo_previo, 'presupuesto')      # v0.4.27.0: el reinicio también es un movimiento
     try:   # v0.4.26.0: la temporada que cierra deja huella en la popularidad de las camisetas
         resultado = reg.get('objetivo_resultado', '') if propio else ''
@@ -640,10 +726,15 @@ def aplicar_presupuesto_temporada(estado: dict) -> Optional[dict]:
         # v0.4.14.1: sin la cuenta a la vista: solo el monto y por qué
         C.enviar(estado, 'directiva', f"Presupuesto de la temporada {temporada}",
                  f"Este es su presupuesto para la nueva temporada, debido a sus resultados: "
-                 f"${info['total'] / 1_000_000:.1f}M.",
+                 f"${info['total'] / 1_000_000:.1f}M."
+                 + (f" Incluye ${ahorro / 1_000_000:.1f}M de lo que ahorró el año pasado." if ahorro else ""),
                  C.accion('finanzas_screen', "VER FINANZAS"))
     except Exception as e:
         logger.error(f"No se pudo avisar el presupuesto de la temporada: {e}")
+    try:    # después del reinicio del saldo, que si no lo pisaría
+        entregar_fondo_ascenso(estado, mi)
+    except Exception as e_fondo:
+        logger.error(f"No se pudo entregar el fondo de ascenso: {e_fondo}")
     return info
 
 
@@ -744,7 +835,7 @@ def cierre_temporada(estado: dict) -> list:
                              C.accion('finanzas_screen', "VER FINANZAS"))
         else:
             dc['temporadas_en_rojo'] = 0
-    try:    # v0.4.11.0: el saldo no se arrastra; va después del control de números rojos
+    try:    # v0.4.11.0: presupuesto nuevo (+ ahorro); va después del control de números rojos
         aplicar_presupuesto_temporada(estado)
     except Exception as e_pres:
         logger.error(f"Error fijando el presupuesto de la temporada: {e_pres}")
