@@ -109,8 +109,8 @@ def test_las_pantallas_muestran_el_tiempo():
     e = _e(); mi = e['mi_equipo']
     t0 = mi.jugadores[e['alineacion_activa'].titulares[0]]
     t0.lesion_dias = 21
-    avisos = L._alertas_inicio(e, mi)
-    assert any(t0.apellido in t and "3 sem" in t for t, _c in avisos)
+    from alpha_football import pendientes
+    assert any(t0.apellido in p['texto'] and "3 sem" in p['texto'] for p in pendientes.listar(e))
 
 
 if __name__ == '__main__':

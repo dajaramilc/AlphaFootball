@@ -551,6 +551,9 @@ def _cargar_slot(estado: dict, slot: int, nombre: str) -> bool:
         loaded = save.cargar_slot(slot)
         estado['slot_activo'] = slot
         if _aplicar_estado_cargado(estado, loaded):
+            estado.pop('resumen_ventana', None)
+            estado.pop('_resumen_foto', None)
+            estado['resumen_al_cargar'] = True       # el hub abre «Dónde ibas»
             return True
     except Exception as e_ld:
         logger.error(f"Error al cargar slot {slot}: {e_ld}")

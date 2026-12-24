@@ -10,7 +10,7 @@ screen = pygame.display.set_mode((1280, 720))
 from alpha_football.models import alineacion_por_defecto
 from alpha_football.ui.menu import load_league_teams, _ligas_por_division
 from alpha_football.ui import copa_screen, league_screen
-from alpha_football import competiciones as CP       # v3.8.0
+from alpha_football import competiciones as CP, pendientes       # v3.8.0
 
 
 def click(pos):
@@ -269,10 +269,10 @@ def test_alertas_inicio():
     t0 = mi.jugadores[e['alineacion_activa'].titulares[0]]
     t0.lesion_dias = 2
     e['ofertas_recibidas'] = [{}, {}]
-    avisos = league_screen._alertas_inicio(e, mi)
-    assert any(t0.apellido in texto for texto, _ in avisos)
-    assert avisos[-1][0] == "2 ofertas sin responder"
-    assert len(avisos) <= 3
+    lista = pendientes.listar(e)
+    assert any(t0.apellido in p['texto'] for p in lista)
+    assert any(p['texto'] == "2 ofertas sin responder" and p['destino'] == 'ofertas_screen' for p in lista)
+    assert len(league_screen.pendientes_visibles(e, lista)) <= 4
     print("  test_alertas_inicio: OK")
 
 

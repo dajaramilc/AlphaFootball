@@ -18,8 +18,7 @@ import pygame
 # Configuración básica del logger
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - [%(filename)s:%(lineno)d] - %(message)s')
 logger = logging.getLogger(__name__)
-from alpha_football.sanciones import sancionado_en_algo  # noqa: E402
-from alpha_football.energia import texto_lesion as _texto_lesion  # noqa: E402  v0.4.19.0
+from alpha_football import pendientes, resumen_vuelta  # noqa: E402
 
 from alpha_football.ui.theme import SCREEN_W, SCREEN_H, draw_gradient_bg  # noqa: E402
 from alpha_football.models import Partido
@@ -194,7 +193,7 @@ def completar_ligas_de_fondo(estado: dict, paises=None) -> None:
 
 # --- Funciones de Dibujo Auxiliares ═══════════════════════════════════════════
 
-from alpha_football.ui import hub_tarjetas, manga as M, navegacion, personajes   # noqa: E402
+from alpha_football.ui import hub_tarjetas, manga as M, navegacion, personajes, ventanas_comodidad as VC   # noqa: E402
 
 # --- Hub por secciones (v2.4.0) ══════════════════════════════════════════════
 
@@ -424,51 +423,6 @@ def _jornada_vista(estado, liga) -> int:
 def _mover_jornada(estado, liga, paso: int) -> None:
     n = int(getattr(liga, 'num_jornadas', 1) or 1)
     estado['hub_jornada_vista'] = max(1, min(n, _jornada_vista(estado, liga) + paso))
-
-
-def _alertas_inicio(estado, mi_equipo) -> list:
-    """Avisos antes de jugar: lesionados/sancionados del once y ofertas sin responder (máx. 3)."""
-    avisos = []
-    try:
-        if estado.get('aviso_finanzas'):
-            avisos.append((str(estado['aviso_finanzas'])[:72], 'rojo'))
-        alin = getattr(mi_equipo, 'alineacion_activa', None) or estado.get('alineacion_activa')
-        jugadores = list(getattr(mi_equipo, 'jugadores', []) or [])
-        for i in list(getattr(alin, 'titulares', []) or []):
-            if not (0 <= i < len(jugadores)):
-                continue
-            j = jugadores[i]
-            if getattr(j, 'lesion_dias', 0) > 0:
-                avisos.append((f"Lesionado en tu once: {j.nombre} {j.apellido} ({_texto_lesion(j.lesion_dias, corto=True)})", 'rojo'))
-            elif sancionado_en_algo(j):
-                from alpha_football.sanciones import sancionado as _sc
-                cual = " y ".join(c for c in ('liga', 'copa') if _sc(j, c))
-                avisos.append((f"Sancionado en tu once ({cual}): {j.nombre} {j.apellido}", 'rojo'))
-        liga = estado.get('liga')
-        if liga is not None and getattr(liga, 'jornada_actual', 1) >= getattr(liga, 'num_jornadas', 10) - 3:
-            vencen = sum(1 for j in jugadores if int(getattr(j, 'contrato_anios', 2) or 2) <= 1)
-            if vencen:
-                avisos.append((f"{vencen} contrato{'s' if vencen != 1 else ''} vence{'n' if vencen != 1 else ''} "
-                               f"al final de la temporada (FINANZAS > CONTRATOS)", 'dorado'))
-        from alpha_football.correo import no_leidos       # v3.1.0: correo sin leer primero
-        k = no_leidos(estado)
-        if k:
-            avisos.insert(0, (f"{k} notificaci{'ones' if k != 1 else 'ón'} sin leer (OFICINA > NOTIFICACIONES)", 'dorado'))
-        try:  # v3.4.0: clubes que te ofrecen el banquillo
-            from alpha_football.entrenadores import ofertas_activas
-            k_dt = len(ofertas_activas(estado))
-            if k_dt:
-                avisos.insert(0, (f"{k_dt} club{'es' if k_dt != 1 else ''} te quiere{'n' if k_dt != 1 else ''} "
-                                  f"como DT (OFICINA > OFERTAS DT)", 'dorado'))
-        except Exception as e_odt:
-            logger.error(f"Error al leer las ofertas de banquillo: {e_odt}")
-        n = len(estado.get('ofertas_recibidas') or [])
-        avisos = avisos[:2 if n else 3]
-        if n:
-            avisos.append((f"{n} oferta{'s' if n != 1 else ''} sin responder", 'dorado'))
-    except Exception as e_av:
-        logger.error(f"Error al calcular alertas de Inicio: {e_av}")
-    return avisos
 
 
 def _toast(estado, texto: str, color: str = 'verde', ms: int = 3000) -> None:
@@ -1177,26 +1131,100 @@ def _render_club(screen, estado, mi_equipo, jugados: list) -> None:
                 ancho=derecha - fx - 14)
 
 
-def _render_avisos(screen, estado, mi_equipo, fase_copa) -> None:
-    """Tu copa y lo que conviene mirar antes de jugar, en dos columnas."""
-    lineas = []
-    if not fase_copa:
-        from alpha_football.ui.copa_screen import linea_copa_user
-        linea = linea_copa_user(estado)
-        if linea:
-            lineas.append((linea, 'dorado'))
-    lineas += _alertas_inicio(estado, mi_equipo)
-    r = pygame.draw.rect(screen, M.PAPEL, R_AVISOS)
-    pygame.draw.rect(screen, M.TINTA, r, 2)
-    if not lineas:
-        M.texto(screen, "Nada pendiente. Sospechoso.", r.center, 18, color=M.GRIS, ancla='center')
-        return
-    w = r.width // 2
-    for i, (texto, color) in enumerate(lineas[:4]):
-        x, y = r.x + 12 + i % 2 * w, r.y + (25 if len(lineas) <= 2 else 14 + i // 2 * 22)
-        malo = color == 'rojo'
-        pygame.draw.rect(screen, M.ROJO if malo else M.TINTA, (x, y - 5, 10, 10))
-        M.texto(screen, texto, (x + 18, y), 17, 'negrita' if malo else 'texto', M.ROJO if malo else M.TINTA, 'midleft', w - 40)
+R_PEND_CAB = pygame.Rect(R_AVISOS.x, R_AVISOS.y, 150, R_AVISOS.height)
+R_PEND_MAS = pygame.Rect(R_PEND_CAB.x + 8, R_PEND_CAB.y + 27, R_PEND_CAB.width - 16, 20)
+R_COPA_LINEA = pygame.Rect(R_AVISOS.right - 330, R_AVISOS.y, 330, R_AVISOS.height)
+VISIBLES_PENDIENTES = 4
+SIN_PENDIENTES = "Nada pendiente. Sospechoso: revisa que el club siga ahí."
+
+
+def rects_pendientes() -> list:
+    """Las cuatro líneas de pendientes (dos columnas, de arriba abajo)."""
+    x0 = R_PEND_CAB.right + 6
+    w = (R_COPA_LINEA.x - x0 - 6) // 2
+    return [pygame.Rect(x0 + i // 2 * w, R_AVISOS.y + 3 + i % 2 * 22, w - 4, 22) for i in range(VISIBLES_PENDIENTES)]
+
+
+def pendientes_visibles(estado: dict, lista: list) -> list:
+    """Las cuatro que tocan; «y N más» pasa a las siguientes."""
+    pagina = int(estado.get('hub_pend_pagina', 0))
+    if pagina * VISIBLES_PENDIENTES >= len(lista):
+        pagina = estado['hub_pend_pagina'] = 0
+    return lista[pagina * VISIBLES_PENDIENTES:(pagina + 1) * VISIBLES_PENDIENTES]
+
+
+def _render_pendientes(screen, estado, mouse_pos) -> None:
+    """La franja de abajo: lo que pide atención (cada línea lleva a su pantalla) y tu copa."""
+    from alpha_football.ui.copa_screen import linea_copa_user
+    lista = pendientes.listar(estado)
+    pygame.draw.rect(screen, M.PAPEL, R_AVISOS)
+    pygame.draw.rect(screen, M.TINTA, R_AVISOS, 2)
+    pygame.draw.rect(screen, M.TINTA, R_PEND_CAB)
+    mas = len(lista) - VISIBLES_PENDIENTES
+    M.texto(screen, "Pendientes", (R_PEND_CAB.centerx, R_PEND_CAB.y + (15 if mas > 0 else 25)), 26, 'titulo', M.PAPEL,
+            'center')
+    if mas > 0:
+        navegacion.registrar(R_PEND_MAS, "MÁS PENDIENTES")
+        encima = R_PEND_MAS.collidepoint(mouse_pos)
+        if encima:
+            pygame.draw.rect(screen, M.PAPEL, R_PEND_MAS)
+        M.texto(screen, f"y {mas} más", R_PEND_MAS.center, 15, 'negrita', M.TINTA if encima else M.PAPEL, 'center')
+    visibles = pendientes_visibles(estado, lista)
+    if not lista:
+        M.texto(screen, SIN_PENDIENTES, ((R_PEND_CAB.right + R_COPA_LINEA.x) // 2, R_AVISOS.centery), 18,
+                color=M.GRIS, ancla='center', ancho=R_COPA_LINEA.x - R_PEND_CAB.right - 24, minimo=14)
+    for p, r in zip(visibles, rects_pendientes()):
+        navegacion.registrar(r, p['texto'])
+        encima = r.collidepoint(mouse_pos)
+        color = M.ROJO if p['malo'] else M.TINTA
+        if encima:
+            pygame.draw.rect(screen, M.TINTA, r)
+            color = M.PAPEL
+        pygame.draw.rect(screen, color, (r.x + 6, r.centery - 4, 8, 8))
+        M.texto(screen, p['texto'], (r.x + 22, r.centery), 16, 'negrita' if p['malo'] else 'texto', color, 'midleft',
+                r.width - 28, 14)
+    pygame.draw.line(screen, M.TINTA, (R_COPA_LINEA.x, R_AVISOS.y), (R_COPA_LINEA.x, R_AVISOS.bottom - 1), 2)
+    linea = linea_copa_user(estado) or "Sin copa este año. Más siesta."
+    ancho = R_COPA_LINEA.width - 24
+    lineas, px = M.lineas_que_caben(linea, ancho, 16, 'negrita', 2, 14)
+    for i, t in enumerate(lineas):
+        M.texto(screen, t, (R_COPA_LINEA.x + 14, R_COPA_LINEA.centery + (2 * i - len(lineas) + 1) * 9), px, 'negrita',
+                ancla='midleft',
+                ancho=ancho)
+
+
+def _clic_pendientes(estado, pos) -> Optional[str]:
+    lista = pendientes.listar(estado)
+    if len(lista) > VISIBLES_PENDIENTES and R_PEND_MAS.collidepoint(pos):
+        estado['hub_pend_pagina'] = int(estado.get('hub_pend_pagina', 0)) + 1
+        return None
+    for p, r in zip(pendientes_visibles(estado, lista), rects_pendientes()):
+        if r.collidepoint(pos):
+            return _abrir(estado, p['destino'])
+    return None
+
+
+def _revisar_resumen(estado, anterior) -> None:
+    """Abre «Dónde ibas» al cargar y «Mientras no mirabas» cuando pasaron varios días de golpe."""
+    try:
+        if estado.pop('resumen_al_cargar', False):
+            estado['resumen_ventana'] = {'titulo': "Dónde ibas", 'lineas': resumen_vuelta.donde_ibas(estado)}
+            estado.pop('_resumen_foto', None)
+        from alpha_football import dias as _dias
+        ahora = pygame.time.get_ticks()
+        antes = estado.get('_resumen_foto')
+        mismo_dia = antes is not None and antes['dia'] == _dias.hoy(estado).isoformat()
+        if mismo_dia and anterior is None and 0 <= ahora - antes['ms'] < 500:
+            return
+        nueva = dict(resumen_vuelta.foto(estado), ms=ahora)
+        estado['_resumen_foto'] = nueva
+        if (antes and antes['partida'] == nueva['partida'] and anterior not in VUELVEN_A_JUGAR
+                and resumen_vuelta.dias_entre(antes, nueva) >= resumen_vuelta.DIAS_MINIMOS):
+            lineas = resumen_vuelta.que_paso(estado, antes)
+            if lineas:
+                estado['resumen_ventana'] = {'titulo': "Mientras no mirabas", 'lineas': lineas}
+    except Exception as e:
+        logger.error(f"No se pudo armar el resumen: {e}", exc_info=True)
 
 
 def _render_inicio(screen, estado, liga, mi_equipo, info, jugados, mouse_pos, click_pos) -> Optional[str]:
@@ -1236,7 +1264,7 @@ def _render_inicio(screen, estado, liga, mi_equipo, info, jugados, mouse_pos, cl
                             ('JUGAR', jugar), ('el panel de la derecha', panel),
                             ('la jornada', lambda: _render_jornada(screen, estado, liga, mi_equipo, foco, mouse_pos)),
                             ('tu club', lambda: _render_club(screen, estado, mi_equipo, jugados)),
-                            ('los avisos', lambda: _render_avisos(screen, estado, mi_equipo, fase_copa))):
+                            ('los pendientes', lambda: _render_pendientes(screen, estado, mouse_pos))):
         try:
             dibujar()
         except Exception as e:
@@ -1279,6 +1307,8 @@ def _render_inicio(screen, estado, liga, mi_equipo, info, jugados, mouse_pos, cl
     elif r_next.collidepoint(click_pos):
         estado['hub_foco'] = 1
         _mover_jornada(estado, liga, 1)
+    else:
+        return _clic_pendientes(estado, click_pos)
     return None
 
 
@@ -1518,6 +1548,12 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         elif animando:
             animando = _paso_avance(estado)
 
+        if not animando and not estado.get('hub_avance'):
+            _revisar_resumen(estado, anterior)
+        if estado.get('resumen_ventana') and (key_events or click_pos):     # cualquier tecla la cierra
+            estado.pop('resumen_ventana', None)
+            key_events, click_pos = [], None
+
         try:  # v4.4.0: cartel de apertura/cierre del mercado (consume teclas y clics mientras está abierto)
             from alpha_football.ui import aviso_mercado as _am
             destino_am, key_events, click_pos = _am.manejar(estado, key_events, click_pos,
@@ -1652,6 +1688,13 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             _am2.dibujar(screen, estado, mouse_pos)
         except Exception as e_am2:
             logger.error(f"Error al dibujar el aviso de mercado: {e_am2}")
+
+        if estado.get('resumen_ventana') and not dialogo_visible:
+            try:
+                VC.dibujar_resumen(screen, estado['resumen_ventana'], mouse_pos)
+            except Exception as e_res:
+                logger.error(f"Error al dibujar el resumen: {e_res}", exc_info=True)
+                estado.pop('resumen_ventana', None)
 
         if dialogo_visible or estado.get('dialogo_salir'):
             try:

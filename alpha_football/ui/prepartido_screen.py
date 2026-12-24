@@ -14,7 +14,8 @@ from typing import Optional
 
 import pygame
 
-from alpha_football.ui import manga as M
+from alpha_football import revision_once, tacticas_guardadas as TG
+from alpha_football.ui import manga as M, ventanas_comodidad as VC
 from alpha_football.ui import navegacion
 from alpha_football.ui.foco import marcar
 
@@ -188,12 +189,57 @@ def botones_menu(dir_hab: bool = True, rival_disponible: bool = True) -> list:
     """v3.6.0: botones numerados del prepartido como (texto, rect), en orden de foco de teclado."""
     x, w = 846, 414
     return [
-        ("1. Jugar partido", pygame.Rect(x, 416, w, 76)),
-        ("2. Simular al instante", pygame.Rect(x, 502, w, 54)),
-        ("3. Dirección de equipo" if dir_hab else "3. Dirección (bloqueada)", pygame.Rect(x, 566, w, 54)),
-        ("4. Once rival" if rival_disponible else "4. Sin rival", pygame.Rect(x, 630, 250, 54)),
-        ("Volver", pygame.Rect(x + 260, 630, w - 260, 54)),
+        ("1. Jugar partido", pygame.Rect(x, 416, w, 68)),
+        ("2. Simular al instante", pygame.Rect(x, 490, w, 46)),
+        ("3. Dirección de equipo" if dir_hab else "3. Dirección (bloqueada)", pygame.Rect(x, 542, w, 46)),
+        ("4. Once rival" if rival_disponible else "4. Sin rival", pygame.Rect(x, 642, 250, 42)),
+        ("Volver", pygame.Rect(x + 260, 642, w - 260, 42)),
     ]
+
+
+def rects_tacticas() -> list:
+    """Las tres tácticas guardadas (teclas 5, 6 y 7)."""
+    return [pygame.Rect(846 + i * 140, 594, 134, 42) for i in range(TG.TOTAL)]
+
+
+ORDEN_FOCO = (0, 1, 2, 5, 6, 7, 3, 4)          # de arriba abajo: las tácticas van entre Dirección y el rival
+
+
+def _aviso(estado: dict, texto: str) -> None:
+    estado['prepartido_aviso'] = (texto, pygame.time.get_ticks() + 5000)
+
+
+def _aplicar_tactica(estado: dict, n: int) -> None:
+    avisos = TG.aplicar(estado, n)
+    if avisos is None:
+        return
+    nombre = TG.listar(estado)[n]['nombre']
+    _aviso(estado, f"Puesta «{nombre}»" + (": " + " · ".join(avisos) if avisos else ". A sufrir con estilo."))
+    estado.pop('revision_ok', None)
+
+
+def _cerrar_revision(estado: dict, controlado, teclas: list, click_pos) -> Optional[str]:
+    """Atiende la ventana de revisión. Devuelve la acción a seguir ('jugar' / 'sim') si se eligió jugar así."""
+    accion = estado['revision_once']
+    rects = VC.rects_revision(len(revision_once.revisar(controlado)))
+    elegido = next((c for c, r in rects.items() if click_pos and r.collidepoint(click_pos)), None)
+    for ev in teclas:
+        if ev.key == pygame.K_ESCAPE:
+            elegido = 'volver'
+        elif ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
+            elegido = 'arreglar'
+    if elegido is None:
+        return None
+    estado.pop('revision_once', None)
+    if elegido == 'arreglar':
+        cambios = revision_once.arreglar(controlado)
+        hechos = [f"{entra.apellido} por {sale.apellido}" for sale, entra in cambios if entra is not None]
+        _aviso(estado, "Entra " + ", ".join(hechos) if hechos else "No hay relevo para nadie: a rezar")
+        estado['revision_ok'] = revision_once.firma(controlado)
+    elif elegido == 'jugar':
+        estado['revision_ok'] = revision_once.firma(controlado)
+        return accion
+    return None
 
 
 def texto_lado_flojo(rival) -> str:
@@ -311,7 +357,7 @@ def _salir_resultado(estado: dict) -> str:
     for k in ('sim_penales_resuelto', 'sim_penales_marcador', 'sim_penales_gana_user',
               'sim_penales_secuencia', 'sim_penales_cobradores_l', 'sim_penales_cobradores_v',
               'sim_penales_sel', 'postpartido', 'postpartido_tab', 'postpartido_scroll',   # v4.1.0
-              'prepartido_paso', 'prepartido_scroll'):
+              'prepartido_paso', 'prepartido_scroll', 'prepartido_aviso', 'revision_once', 'revision_ok'):
         estado.pop(k, None)
     if mode == 'copa':
         estado['hub_tab'] = 'inicio'   # v2.4.0: la copa se juega desde Inicio
@@ -663,6 +709,10 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             return _render_resultado(screen, estado, mouse_pos, click_pos, [e.key for e in key_events])
 
         controlado = estado.get('amis_local') if match_mode == 'amistoso' else mi_equipo
+        seguir = None                                   # 'jugar' / 'sim' elegido en la ventana de revisión
+        if estado.get('revision_once'):
+            seguir = _cerrar_revision(estado, controlado, key_events, click_pos)
+            key_events, click_pos = [], None
         M.papel(screen)
         d = _datos_previa(estado, local, visitante, controlado, match_mode)
         _dibujar_cartel(screen, estado, local, visitante, d)
@@ -701,15 +751,28 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             if habilitado and i == _pp_kbd and not estado.get('prensa_overlay'):
                 marcar(screen, rect)
 
+        # Tácticas guardadas (solo en la carrera)
+        tacticas = TG.listar(estado) if match_mode != 'amistoso' else []
+        for n, (r_t, t) in enumerate(zip(rects_tacticas(), tacticas)):
+            hay = bool(t['once'])
+            rotulo = M.caber(f"{5 + n}. {t['nombre'] if hay else 'Libre'}", r_t.width - 16, 15, 'negrita', 15)[0]
+            M.boton(screen, r_t, rotulo, hay and r_t.collidepoint(mouse_pos), hay, px=15)
+            prepartido_buttons.append((r_t, f"tactica{n}", hay))
+            if hay and 5 + n == _pp_kbd and not estado.get('prensa_overlay'):
+                marcar(screen, r_t)
+        orden = [i for i in ORDEN_FOCO if i < len(prepartido_buttons) and (i < 5 or prepartido_buttons[i][2])]
+        if _pp_kbd not in orden:
+            _pp_kbd = 0
+
         navegacion.propio()
         # v2.3.3: navegacion por teclado. ↑↓ mueve el foco entre los 5 botones,
         # Enter dispara el handler del boton enfocado (solo si esta habilitado).
         try:
             for ev in key_events:
                 if ev.key == pygame.K_UP:
-                    estado['prepartido_kbd_focus'] = (_pp_kbd - 1) % len(prepartido_buttons)
+                    estado['prepartido_kbd_focus'] = orden[(orden.index(_pp_kbd) - 1) % len(orden)]
                 elif ev.key == pygame.K_DOWN:
-                    estado['prepartido_kbd_focus'] = (_pp_kbd + 1) % len(prepartido_buttons)
+                    estado['prepartido_kbd_focus'] = orden[(orden.index(_pp_kbd) + 1) % len(orden)]
                 elif ev.key in (pygame.K_RETURN, pygame.K_SPACE):
                     rect, _n, habilitado = prepartido_buttons[_pp_kbd]
                     if habilitado:
@@ -728,28 +791,49 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                     if rival_disponible:
                         estado['prepartido_kbd_focus'] = 3
                         click_pos = (btn_ver_rival.x + btn_ver_rival.width // 2, btn_ver_rival.y + btn_ver_rival.height // 2)
+                elif ev.key in (pygame.K_5, pygame.K_6, pygame.K_7) and tacticas:
+                    _aplicar_tactica(estado, ev.key - pygame.K_5)
                 elif ev.key == pygame.K_ESCAPE:
                     click_pos = (btn_volver.x + btn_volver.width // 2, btn_volver.y + btn_volver.height // 2)
                     estado['prepartido_kbd_focus'] = 4
         except Exception as e_kbd_pp:
             logger.error(f"Error en teclado de prepartido_screen: {e_kbd_pp}")
 
+        for n, r_t in enumerate(rects_tacticas()[:len(tacticas)]):
+            if click_pos and r_t.collidepoint(click_pos):
+                _aplicar_tactica(estado, n)
+
+        accion = seguir
         if click_pos and (btn_jugar.collidepoint(click_pos) or btn_sim.collidepoint(click_pos)):
+            accion = 'jugar' if btn_jugar.collidepoint(click_pos) else 'sim'
+            if (match_mode != 'amistoso' and revision_once.revisar(controlado)
+                    and estado.get('revision_ok') != revision_once.firma(controlado)):
+                estado['revision_once'] = accion
+                accion, click_pos = None, None
+
+        aviso = estado.get('prepartido_aviso')
+        if aviso and pygame.time.get_ticks() < aviso[1]:
+            M.aviso(screen, aviso[0], (SCREEN_W // 2, 404), px=18)
+        if estado.get('revision_once'):
+            VC.dibujar_revision(screen, revision_once.revisar(controlado), mouse_pos)
+
+        if accion:
             try:  # lesionados y sancionados: fuera del once y del banco (a reservas)
                 from alpha_football.formaciones import retirar_no_disponibles
-                controlado = estado.get('amis_local') if match_mode == 'amistoso' else mi_equipo
                 alin_c = getattr(controlado, 'alineacion_activa', None)
                 if alin_c is not None:
                     retirar_no_disponibles(alin_c, list(controlado.jugadores))
             except Exception as e_ret:
                 logger.error(f"No se pudo retirar a los no disponibles de la alineación: {e_ret}")
+        if accion == 'jugar':
+            estado.pop('sim_resultado', None)
+            estado.pop('sim_estado', None)
+            return "match_screen"
+        if accion == 'sim':
+            _simular_instantaneo(estado, local, visitante)
         if click_pos:
-            if btn_jugar.collidepoint(click_pos):
-                estado.pop('sim_resultado', None)
-                estado.pop('sim_estado', None)
-                return "match_screen"
-            elif btn_sim.collidepoint(click_pos):
-                _simular_instantaneo(estado, local, visitante)
+            if btn_jugar.collidepoint(click_pos) or btn_sim.collidepoint(click_pos):
+                pass
             elif btn_dir.collidepoint(click_pos) and dir_hab:
                 # Limpiar objetivo rival si está activo (vista de MI equipo)
                 estado['team_equipo_objetivo'] = None
@@ -779,6 +863,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 estado['team_contexto'] = 'amistoso' if match_mode == 'amistoso' else 'carrera'
                 return "team_screen"
             elif btn_volver.collidepoint(click_pos):
+                estado.pop('revision_ok', None)
                 if match_mode == 'copa':
                     estado['hub_tab'] = 'inicio'   # v2.4.0
                     return "league_screen"
