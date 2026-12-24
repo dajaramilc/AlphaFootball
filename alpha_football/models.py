@@ -16,6 +16,7 @@ from enum import Enum
 from typing import Any, Optional
 
 from alpha_football import energia as _E
+from alpha_football import posiciones as _P
 
 # Configuración del logger
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -113,6 +114,8 @@ class Jugador:
     imparable_partidos: int = 0
     racha_notas_altas: int = 0
     forma_datos: dict = field(default_factory=dict)
+    puesto: str = ""                           # puesto de los 15 ('' = derivar, ver posiciones.py)
+    puestos_sec: list = field(default_factory=list)   # secundarios (máx. 4)
     energia_vivo: Optional[float] = None       # transitorio: energía en el tramo que se simula
 
     def __post_init__(self):
@@ -256,6 +259,8 @@ class Jugador:
                 nombre=nombre,
                 apellido=apellido,
                 posicion=posicion,
+                puesto=str(datos.get("puesto", "") or ""),
+                puestos_sec=[str(p) for p in (datos.get("puestos_sec") or [])][:4],
                 ataque=ataque,
                 defensa=defensa,
                 fisico=fisico,
@@ -368,6 +373,13 @@ class Equipo:
     pp: int = 0
     gf: int = 0
     gc: int = 0
+
+    def __post_init__(self):
+        # Puestos de quienes no los traen, repartidos dentro de la plantilla
+        try:
+            _P.asignar_puestos(self.jugadores)
+        except Exception as e:
+            logger.error(f"No se pudieron asignar los puestos: {e}")
 
     @property
     def id(self) -> str:
@@ -851,6 +863,20 @@ class EstadoJuego:
             except Exception as e_alin_load:
                 logger.error(f"Error recuperable al cargar alineación activa: {e_alin_load}. Usando alineación nula.")
                 alineacion_activa = None
+
+            # Partidas sin puestos: el once del usuario se acomoda una vez a los derivados
+            try:
+                uid = datos.get("equipo_usuario_id")
+                viejas = [j for l in datos.get("ligas", []) for e in l.get("equipos", [])
+                          for j in e.get("jugadores", []) if not j.get("puesto")]
+                if alineacion_activa and viejas:
+                    eq = next((e for l in ligas for e in l.equipos if e.id == uid), None)
+                    if eq:
+                        from alpha_football.formaciones import acomodar_en_puestos
+                        alineacion_activa.titulares = acomodar_en_puestos(
+                            alineacion_activa.titulares, eq.jugadores, alineacion_activa.formacion)
+            except Exception as e_pst:
+                logger.error(f"No se pudo acomodar el once guardado: {e_pst}")
 
             # Cargar historial y transfer_log con retrocompatibilidad
             hist_cargado = datos.get("historial", [])

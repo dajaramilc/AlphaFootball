@@ -775,7 +775,7 @@ def _resimular(estado: dict, local: Any, visitante: Any, user_eq: Any, minuto: i
     try:
         lado = _lado_user(local, user_eq)
         if ctx is not None and lado is not None:
-            salen, entran = PCX.resincronizar_user(ctx, lado, _once_titular(user_eq), minuto)
+            salen, entran = PCX.resincronizar_user(ctx, lado, _once_titular(user_eq), minuto, user_eq)
             for s_, e_ in zip(salen, entran):
                 ev = evento_cambio(minuto, lado, user_eq, s_, e_, ya_fuera=True)
                 ev['_aplicado'] = True

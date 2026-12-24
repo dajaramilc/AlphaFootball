@@ -21,6 +21,7 @@ from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
 from alpha_football.sanciones import sancionado as _sancionado  # noqa: E402  sanción de la competición que se juega
+from alpha_football import posiciones as _P  # noqa: E402
 
 # ── Parametros tacticos ───────────────────────────────────────────────────────
 # v0.7: "anchelottismo" es la tactica equilibrada: bono_estilo devuelve 1.0 contra
@@ -294,7 +295,7 @@ def synergy_equipo(equipo) -> float:
     más la FAMILIARIDAD acumulada con esa táctica (jugar mucho una táctica con buenos
     resultados la potencia, hasta poder superar el bonus base de la formación).
 
-    Devuelve un factor en [0.97, 1.09]. Resiliente: 1.0 si faltan datos.
+    Devuelve un factor en [0.97, 1.09], por ±4% de los puestos clave del estilo. Resiliente: 1.0 si faltan datos.
     """
     try:
         estilo = getattr(equipo, "estilo_dt", "") or ""
@@ -317,7 +318,14 @@ def synergy_equipo(equipo) -> float:
             syn += min(0.05, max(0.0, float(fam.get(estilo, 0.0))) * 0.05)
         except Exception:
             pass
-        return max(0.97, min(1.09, syn))
+        syn = max(0.97, min(1.09, syn))
+        # Puestos clave del estilo: hasta ±4%
+        try:
+            from alpha_football.formaciones import puestos_detalle
+            syn *= 1.0 + _P.bono_clave(estilo, _once_titular(equipo), puestos_detalle(formacion or "4-3-3"))
+        except Exception as e_cl:
+            logger.debug(f"bono de puestos clave: {e_cl}")
+        return syn
     except Exception:
         return 1.0
 
@@ -461,23 +469,24 @@ def _once_titular(equipo: Equipo) -> list:
         alin = getattr(equipo, "alineacion_activa", None)
         if alin and getattr(alin, "titulares", None):
             disp = []
+            huecos = []      # slots sin titular disponible
             usados = set()
             for idx in alin.titulares:
-                if 0 <= idx < len(jugadores) and idx not in usados:
-                    j = jugadores[idx]
-                    if getattr(j, "lesion_dias", 0) == 0 and not _sancionado(j):
-                        disp.append(j)
-                        usados.add(idx)
-                        if len(disp) == 11:
-                            return disp
-            # Si faltan titulares por lesión, completar con los mejores no lesionados
-            if len(disp) < 11:
-                candidatos = [j for j in jugadores if j not in disp and getattr(j, "lesion_dias", 0) == 0 and not _sancionado(j)]
-                candidatos.sort(key=lambda x: getattr(x, "overall", 0), reverse=True)
-                for j in candidatos:
-                    if len(disp) >= 11:
-                        break
+                j = jugadores[idx] if 0 <= idx < len(jugadores) and idx not in usados else None
+                if j is not None and getattr(j, "lesion_dias", 0) == 0 and not _sancionado(j):
                     disp.append(j)
+                    usados.add(idx)
+                else:
+                    huecos.append(len(disp) + len(huecos))
+                if len(disp) == 11:
+                    return disp
+            # Si faltan titulares por lesión, completar con los mejores no lesionados
+            candidatos = [j for j in jugadores if j not in disp and getattr(j, "lesion_dias", 0) == 0 and not _sancionado(j)]
+            candidatos.sort(key=lambda x: getattr(x, "overall", 0), reverse=True)
+            for slot in huecos + list(range(len(disp) + len(huecos), 11)):
+                if len(disp) >= 11 or not candidatos:
+                    break
+                disp.insert(slot, candidatos.pop(0))
             if len(disp) == 11:
                 return disp
         # Fallback (equipos de la IA sin alineación): v2.3.6 el mejor 4-3-3 disponible.
@@ -870,9 +879,14 @@ def procesar_minuto(
             except Exception:
                 atacante = random.choice(ja)
         defensor  = random.choice(jd)
+        # Fuera de puesto se aporta menos (1.0 si está en el suyo)
+        r_a = r_d = 1.0
+        if ctx is not None:
+            r_a = _P.rendimiento(atacante, ctx.puestos.get(_clave(atacante), ""))
+            r_d = _P.rendimiento(defensor, ctx.puestos.get(_clave(defensor), ""))
         resultado = resolver_choque(
-            atacante.poder_ataque_efectivo(ma),
-            defensor.poder_defensa_efectivo(md),
+            atacante.poder_ataque_efectivo(ma * r_a),
+            defensor.poder_defensa_efectivo(md * r_d),
             eq_a.estilo_dt,
             eq_d.estilo_dt,
             suerte,
@@ -1220,7 +1234,7 @@ def simular_rango(
     else:
         for lado, eq in (('l', local), ('v', visitante)):
             if not ctx.auto_cambios.get(lado, True):
-                _pc.resincronizar_user(ctx, lado, _once_titular(eq), int(min_inicio) - 1)
+                _pc.resincronizar_user(ctx, lado, _once_titular(eq), int(min_inicio) - 1, eq)
     if 'suerte_l' in m and 'suerte_v' in m:
         sl, sv = float(m['suerte_l']), float(m['suerte_v'])
     else:

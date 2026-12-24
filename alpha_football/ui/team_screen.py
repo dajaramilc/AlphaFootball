@@ -14,6 +14,7 @@ from typing import Optional, Any, Dict, List
 
 from alpha_football import formaciones as F
 from alpha_football import forma as FORMA            # v0.4.26.0
+from alpha_football import posiciones as PS          # los 15 puestos
 from alpha_football.energia import texto_lesion      # v0.4.19.0
 from alpha_football.vestuario import PERSONALIDAD_TXT
 
@@ -492,7 +493,7 @@ def _dibujar_tarjeta(screen, rect, j, seleccionada, hover, sustituido=False, ene
     pygame.draw.rect(screen, ((30, 45, 75) if hover else (15, 22, 40)) if not baja else (8, 10, 18), rect, border_radius=6)
     pygame.draw.rect(screen, col, pygame.Rect(rect.x, rect.y, rect.width, 22),
                      border_top_left_radius=6, border_top_right_radius=6)
-    draw_text(screen, f"{j.posicion}  {j.overall}", (rect.x + 8, rect.y + 2), size='sm', color='blanco', shadow=False)
+    draw_text(screen, f"{PS.puesto_de(j)}  {j.overall}", (rect.x + 8, rect.y + 2), size='sm', color='blanco', shadow=False)
     draw_text(screen, _truncar(getattr(j, 'apellido', '') or j.nombre, 11), (rect.x + 8, rect.y + 30), size='sm', color='blanco')
     draw_text(screen, _truncar(getattr(j, 'nombre', ''), 11), (rect.x + 8, rect.y + 52), size='sm', color='azul', shadow=False)
     if baja == 'roja':
@@ -654,7 +655,7 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
     pygame.draw.rect(screen, (220, 220, 220), pygame.Rect(_CAMPO.centerx - 150, _CAMPO.bottom - 80, 300, 80), 1)
     pygame.draw.rect(screen, (220, 220, 220), pygame.Rect(_CAMPO.centerx - 150, _CAMPO.y, 300, 80), 1)
 
-    tipos = F.puestos(alin.formacion)
+    detalle = F.puestos_detalle(alin.formacion)
     hits = []   # (rect, seleccion)
     for k, (px, py) in enumerate(F.posiciones(alin.formacion)):
         if k >= len(alin.titulares) or not (0 <= alin.titulares[k] < len(jugadores)):
@@ -664,7 +665,7 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
         area = pygame.Rect(cx - 50, cy - 28, 100, 70)
         hits.append((area, ('campo', k)))
         es_sel = sel == ('campo', k)
-        fuera = tipos[k] != j.posicion           # jugando fuera de su puesto
+        aviso = PS.color(PS.rendimiento(j, detalle[k]))   # fuera de puesto: amarillo/naranja/rojo
         baja = baja_de(estado, j, en_partido)    # expulsado / lesionado: ya no lo tenemos
         pygame.draw.circle(screen, (0, 0, 0), (cx + 2, cy + 3), 25)
         color_pos = POS_COLOR.get(j.posicion, GRIS_CLAR)
@@ -673,6 +674,8 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
         pygame.draw.circle(screen, BLANCO if titila else (_oscurecer(color_pos) if baja else color_pos), (cx, cy), 25)
         pygame.draw.circle(screen, AMARILLO if es_sel else (BLANCO if not area.collidepoint(mouse_pos) else COLORS['verde']),
                            (cx, cy), 25, 4 if es_sel else 2)
+        if aviso:
+            pygame.draw.circle(screen, PS.RGB[aviso], (cx, cy), 30, 4)
         f = get_font('sm')
         s = f.render(str(j.overall), True, (10, 14, 26) if titila else (BLANCO if not baja else (120, 120, 130)))
         screen.blit(s, s.get_rect(center=(cx, cy)))
@@ -692,8 +695,7 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
             caja = s.get_rect(midleft=(cx + 30, cy - 14)).inflate(8, 2)
             pygame.draw.rect(screen, (10, 14, 26), caja, border_radius=4)
             screen.blit(s, s.get_rect(center=caja.center))
-        etiqueta_puesto = f"{tipos[k]}" + (" !" if fuera else "")
-        draw_text(screen, etiqueta_puesto, (cx - 16, cy - 44), size='sm', color='rojo' if fuera else 'blanco', shadow=True)
+        draw_text(screen, detalle[k], (cx - 16, cy - 48), size='sm', color='blanco', shadow=True)
 
     # --- Ficha del jugador seleccionado ---
     draw_panel(screen, _FICHA)
@@ -724,7 +726,7 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
     else:
         zona_txt = {'campo': "TITULAR", 'banco': "BANCO", 'reserva': "RESERVA"}[sel[0]]
         draw_text(screen, _truncar(f"{jsel.nombre} {jsel.apellido}", 20), (_FICHA.x + 16, _FICHA.y + 14), size='md', color='dorado')
-        draw_text(screen, f"{jsel.posicion}  ·  OVR {jsel.overall}  ·  {zona_txt}", (_FICHA.x + 16, _FICHA.y + 48), size='sm', color='verde')
+        draw_text(screen, f"{'/'.join([PS.puesto_de(jsel)] + PS.secundarios_de(jsel))}  ·  OVR {jsel.overall}  ·  {zona_txt}", (_FICHA.x + 16, _FICHA.y + 48), size='sm', color='verde')
         try:   # v0.4.26.0: forma con el color de su nivel (en la franja libre entre el encabezado y las filas)
             from alpha_football.ui.ficha_jugador import dibujar_texto_rgb
             dibujar_texto_rgb(screen, f"Forma: {FORMA.texto_forma(jsel)}", (_FICHA.x + 16, _FICHA.y + 66),
@@ -1137,7 +1139,8 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             if len(set(alin.titulares)) != 11 or not all(0 <= i < len(mi_equipo.jugadores) for i in alin.titulares):
                 alin.titulares = F.mejor_once(mi_equipo.jugadores, alin.formacion)
                 F.normalizar_convocados(alin, mi_equipo.jugadores)
-            alin.titulares = F.acomodar_en_puestos(alin.titulares, mi_equipo.jugadores, alin.formacion)
+            if [mi_equipo.jugadores[i].posicion for i in alin.titulares] != F.puestos(alin.formacion):
+                alin.titulares = F.acomodar_en_puestos(alin.titulares, mi_equipo.jugadores, alin.formacion)
 
         return _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepartido,
                                  ret_screen, mouse_pos, click_pos)

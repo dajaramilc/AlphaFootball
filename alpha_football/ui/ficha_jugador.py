@@ -10,6 +10,8 @@ import logging
 from typing import Optional
 import pygame
 
+from alpha_football import posiciones as PS
+
 try:
     from alpha_football.ui.theme import COLORS, draw_panel, draw_text, get_font
 except Exception:
@@ -78,11 +80,15 @@ def dibujar_ficha(screen, rect: pygame.Rect, j, estado_txt: str = "", extra: Opt
     try:
         draw_text(screen, f"{j.nombre} {j.apellido}"[:26], (x, y), size='lg', color='dorado')
         y += 40
-        linea = f"{j.posicion}  ·  {j.edad} años  ·  {getattr(j, 'nacionalidad', '') or '—'}"
+        linea = f"{PS.puesto_de(j)}  ·  {j.edad} años  ·  {getattr(j, 'nacionalidad', '') or '—'}"
         if estado_txt:
             linea += f"  ·  {estado_txt}"
         draw_text(screen, _ajustar(linea, rect.width - 40), (x, y), size='sm', color='azul')
         y += 30
+        sec = PS.secundarios_de(j)
+        draw_text(screen, _ajustar(f"Puesto: {PS.PUESTOS[PS.puesto_de(j)][0]}" + (f"  ·  También: {', '.join(sec)}" if sec else ""),
+                                   rect.width - 40), (x, y), size='sm', color='blanco')
+        y += 22
         dias_lesion = int(getattr(j, 'lesion_dias', 0) or 0)
         if dias_lesion > 0:     # v0.4.27.0: la lesión a la vista (y de paso, que por eso vale menos)
             try:

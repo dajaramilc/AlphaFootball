@@ -17,6 +17,8 @@ import random
 from dataclasses import dataclass, field
 from typing import Optional
 
+from alpha_football.formaciones import puestos_detalle
+
 logger = logging.getLogger(__name__)
 
 NOTA_BASE = 6.0
@@ -60,6 +62,7 @@ class EstadoPartido:
     jugadores: dict = field(default_factory=dict)   # clave -> objeto Jugador
     objetivo_cambios: dict = field(default_factory=dict)   # lado -> cambios que hará la IA
     fin: int = 90                                   # v4.4.0: último minuto (90 + adición)
+    puestos: dict = field(default_factory=dict)     # jid -> puesto que ocupa en la cancha
     factor_tarjetas: float = 1.0                    # v0.4.23.0: tono agresivo en la prensa (1.0 = sin tensión)
 
     def copia(self) -> 'EstadoPartido':
@@ -69,7 +72,7 @@ class EstadoPartido:
             auto_cambios=dict(self.auto_cambios), ids_equipo=dict(self.ids_equipo),
             amarillas=dict(self.amarillas), expulsados=dict(self.expulsados), fuera=set(self.fuera),
             cambios=dict(self.cambios), notas=dict(self.notas), goles=dict(self.goles),
-            asist=dict(self.asist), entrada=dict(self.entrada), salida=dict(self.salida),
+            asist=dict(self.asist), entrada=dict(self.entrada), puestos=dict(self.puestos), salida=dict(self.salida),
             incidencias=[dict(i) for i in self.incidencias], posicion=dict(self.posicion),
             lado_jugador=dict(self.lado_jugador), jugadores=dict(self.jugadores),
             objetivo_cambios=dict(self.objetivo_cambios), fin=self.fin, factor_tarjetas=self.factor_tarjetas)
@@ -102,7 +105,16 @@ def nuevo_estado(local, visitante, once_l: list, once_v: list, auto_l: bool = Tr
     for lado in ('l', 'v'):
         for j in ctx.en_cancha[lado]:
             _registrar(ctx, lado, j, 0)
+    for lado, eq in (('l', local), ('v', visitante)):
+        _ubicar(ctx, eq, ctx.en_cancha[lado])
     return ctx
+
+
+def _ubicar(ctx: EstadoPartido, equipo, once: list) -> None:
+    """El slot k del once ocupa el puesto k de su formación."""
+    formacion = getattr(getattr(equipo, 'alineacion_activa', None), 'formacion', None) or '4-3-3'
+    for j, puesto in zip(once, puestos_detalle(formacion)):
+        ctx.puestos[clave(j)] = puesto
 
 
 def _sumar(ctx: EstadoPartido, jid, clave: str) -> None:
@@ -155,6 +167,8 @@ def aplicar_evento(ctx: EstadoPartido, ev: dict) -> None:
             if sale is not None and sale not in ctx.fuera:
                 _sacar(ctx, lado, sale, m)
             if entra is not None:
+                if sale in ctx.puestos:   # entra al puesto del que sale
+                    ctx.puestos[clave(entra)] = ctx.puestos[sale]
                 ctx.en_cancha[lado].append(entra)
                 _registrar(ctx, lado, entra, m)
             ctx.cambios[lado] = ctx.cambios.get(lado, 0) + 1
@@ -227,7 +241,7 @@ def notas_finales(ctx: EstadoPartido, goles_l: int, goles_v: int, rng=None) -> d
     return out
 
 
-def resincronizar_user(ctx: EstadoPartido, lado: str, once: list, minuto: int) -> tuple:
+def resincronizar_user(ctx: EstadoPartido, lado: str, once: list, minuto: int, equipo=None) -> tuple:
     """
     v4.0.0: el lado del user en vivo toma su once de la alineación (el menú táctico hace los
     cambios ahí). Quien ya no está sale en `minuto`; quien aparece entra en `minuto`; los que
@@ -245,6 +259,8 @@ def resincronizar_user(ctx: EstadoPartido, lado: str, once: list, minuto: int) -
         if clave(j) not in ctx.entrada:
             _registrar(ctx, lado, j, minuto)
     ctx.en_cancha[lado] = nuevos
+    if equipo is not None:   # puestos según el orden actual del once (cambios de puesto)
+        _ubicar(ctx, equipo, once)
     return salen, entran
 
 
