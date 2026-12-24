@@ -253,6 +253,7 @@ def test_enter_en_aviso_del_45_no_salta_medio_tiempo():
 def test_selector_en_descanso_no_reanuda():
     e = estado_carrera(); p, lado = _vivo(e)
     ctx = e['sim_ctx']; j = ctx.en_cancha[lado][6]
+    e['sim_eventos'] = []                                # sin otra baja del mismo jugador antes del 45
     _inyectar(e, {'minuto': 45, 'tipo': 'lesion', 'lado': lado, 'equipo_id': ctx.ids_equipo[lado], 'jugador': j,
                   'jugador_id': j.id, 'dias': 14, 'detalle': 'lesion'})
     _hasta(e, 45)

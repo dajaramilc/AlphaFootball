@@ -72,6 +72,7 @@ def test_visor_rival_pausa_y_cierra():
     for _ in range(20):                                          # unos minutos de partido
         e['sim_last_tick'] = -10**9; e['sim_pausa_hasta'] = 0
         pygame.event.clear(); MS.render(screen, e)
+    e['sim_flash_goles'] = 0; e['sim_eventos'] = []                  # el azar no mete un gol justo aquí
     key(pygame.K_r); MS.render(screen, e)
     assert e.get('sim_rival_abierto')
     minuto = e['sim_minuto']
