@@ -315,16 +315,31 @@ def alternar_favorito(estado: dict, jugador) -> bool:
     """Agrega o quita al jugador de favoritos. Devuelve si quedó como favorito."""
     favs, nombre = _favs(estado), jugador.nombre_completo
     if nombre in favs:
-        favs.remove(nombre)
+        quitar_favorito(estado, jugador)
         return False
     favs.append(nombre)
+    try:        # cómo estaba al empezar a seguirlo: Favoritos cuenta lo que cambió
+        club = next((c for x, c, _e in pool_buscador(estado) if x is jugador), None)
+        fotos_favoritos(estado)[nombre] = foto_favorito(jugador, club)
+    except Exception as e:
+        logger.error(f"No se pudo anotar cómo estaba el favorito {nombre}: {e}")
     return True
+
+
+def fotos_favoritos(estado: dict) -> dict:
+    return estado.setdefault('datos_carrera', {}).setdefault('favoritos_foto', {})
+
+
+def foto_favorito(jugador, club) -> dict:
+    return {'precio': precio_fichaje(jugador), 'media': int(jugador.overall),
+            'club': getattr(club, 'nombre', '') or ''}
 
 
 def quitar_favorito(estado: dict, jugador) -> None:
     nombre = getattr(jugador, 'nombre_completo', None)
     if nombre in _favs(estado):
         _favs(estado).remove(nombre)
+    fotos_favoritos(estado).pop(nombre, None)
 
 
 def favoritos(estado: dict) -> list:
@@ -913,6 +928,7 @@ def recomendar_fichajes(estado: dict, n: int = 3) -> list:
     mi = estado.get('mi_equipo')
     if mi is None:
         return []
+    from alpha_football.voluntad import opinion
     peor = necesidades(mi)
     try:
         from alpha_football.market import puede_fichar
@@ -930,9 +946,12 @@ def recomendar_fichajes(estado: dict, n: int = 3) -> list:
             continue
         if not es_comprable(estado, j, club):
             continue
+        op = opinion(estado, j, club)            # el ojeador no trae a quien no quiere venir
+        if not op['quiere']:
+            continue
         mejora = j.overall - base
         extra_pot = max(0, (getattr(j, 'potencial', 0) or j.overall) - j.overall) * 0.3 if j.edad <= 23 else 0
-        puntaje = (mejora + extra_pot) / (1 + precio / max(1, mi.balance))
+        puntaje = (mejora + extra_pot) / (1 + precio / max(1, mi.balance)) / op['exigencia']
         motivo = f"+{mejora} sobre tu {j.posicion} más flojo ({base})"
         if extra_pot:
             motivo += f" · joven con potencial {j.potencial}"
@@ -1063,6 +1082,10 @@ def evaluar_compra(estado: dict, jugador, club, monto: int) -> tuple:
         if p_pr.get('dueno') == getattr(mi, 'nombre', None):
             return 'rechaza', f"{jugador.nombre_completo} es tuyo (cedido): usa CONCLUIR PRÉSTAMO en PLANTILLA.", 0
         return 'rechaza', f"{jugador.nombre_completo} está a préstamo en {getattr(club, 'nombre', 'otro club')}: no se vende.", 0
+    from alpha_football import voluntad
+    op = voluntad.opinion(estado, jugador, club)       # él también decide: ni la cláusula lo obliga
+    if not op['quiere']:
+        return 'rechaza', f"{jugador.nombre_completo}: {op['texto'][0].lower()}{op['texto'][1:]}.", 0
     if club is None:
         return 'acepta', "Agente libre: no hay club con quien negociar.", 0
     from alpha_football.market import traspasado_en_ventana
@@ -1126,6 +1149,8 @@ def salario_pedido(jugador, modo: str, clausula_mult: float) -> int:
     base = max(SALARIO_MIN, int(_valor(jugador) * SALARIO_PCT_VALOR))
     actual = int(jugador.salario or base)
     pedido = max(base, int(actual * (1.2 if modo == 'fichaje' else 1.1)))
+    if modo == 'fichaje':
+        pedido *= float(getattr(jugador, 'exigencia', 1.0) or 1.0)       # lo deja voluntad.opinion
     return int(pedido * MULT_CLAUSULA.get(clausula_mult, 1.0))
 
 

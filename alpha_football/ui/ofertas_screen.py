@@ -10,7 +10,7 @@ v3.5.0: lista a la izquierda, ficha del jugador a la derecha y CONTRAOFERTAR (co
 from __future__ import annotations
 
 from alpha_football.ui import rueda
-from alpha_football.ui import manga as M, navegacion
+from alpha_football.ui import manga as M, mercado_comun as MC, navegacion
 import logging
 from typing import Optional
 import pygame
@@ -60,24 +60,26 @@ def _aceptar(estado: dict, of: dict) -> bool:
 
 MAX_VISIBLES = 5
 R_VOLVER = pygame.Rect(M.R_VOLVER)
-R_LISTA = pygame.Rect(24, 64, 624, 588)
-R_FICHA = pygame.Rect(664, 64, 592, 512)
-R_ACEPTAR = pygame.Rect(664, 592, 170, 48)       # anchos según el texto (CONTRAOFERTAR no entra en 186)
-R_RECHAZAR = pygame.Rect(846, 592, 170, 48)
-R_CONTRA = pygame.Rect(1028, 592, 228, 48)
+R_LISTA = pygame.Rect(24, 104, 756, 592)
+R_FICHA = pygame.Rect(792, 104, 464, 440)
+R_MSG = pygame.Rect(792, 552, 464, 84)
+R_ACEPTAR = pygame.Rect(792, 644, 136, 50)       # anchos según el texto (CONTRAOFERTAR es el largo)
+R_RECHAZAR = pygame.Rect(938, 644, 140, 50)
+R_CONTRA = pygame.Rect(1088, 644, 168, 50)
 R_PANEL = pygame.Rect(680, 300, 560, 264)
 R_MONTO = pygame.Rect(704, 360, 360, 48)
 R_MAS5 = pygame.Rect(704, 424, 120, 44)
 R_MAS10 = pygame.Rect(838, 424, 120, 44)
 R_MAS25 = pygame.Rect(972, 424, 120, 44)
 R_ENVIAR = pygame.Rect(892, 494, 240, 48)
-R_VACIO = pygame.Rect(24, 64, 1232, 588)         # v3.9.0: aviso sin ofertas
+R_VACIO = pygame.Rect(24, 104, 756, 592)         # v3.9.0: aviso sin ofertas
+R_COTIZADOS = pygame.Rect(792, 104, 464, 592)
 _COLOR_RESULTADO = {'aceptada': 'verde', 'analizando': 'azul', 'rechazada': 'rojo', 'invalida': 'rojo'}
 
 
 def rect_oferta(i: int) -> pygame.Rect:
     """Tarjeta visible i de la lista (0 = primera)."""
-    return pygame.Rect(32, 108 + i * 104, 608, 98)
+    return pygame.Rect(24, 104 + i * 119, 742, 114)
 
 
 def _dinero(v) -> str:
@@ -138,30 +140,104 @@ def _enviar_contra(estado: dict, of: dict) -> None:
         _cerrar_contra(estado)
 
 
-def _dibujar_tarjeta(screen, r: pygame.Rect, of: dict, seleccionada: bool, mouse_pos, i: int = 0) -> None:
-    color, sec = M.franja(screen, r, i, seleccionada, r.collidepoint(mouse_pos))
+def _valor_de(jug) -> int:
+    return int(getattr(jug, 'valor', 0) or calcular_valor(jug))
+
+
+def hueco_en_once(estado: dict, jug) -> str:
+    """Qué le pasa a tu once si se va: quién entra en su sitio y cuánta media pierdes."""
+    titulares = MC.once(estado)
+    if not any(t is jug for t in titulares):
+        return "Es suplente: el once ni se entera."
+    mi = estado.get('mi_equipo')
+    banca = [x for x in getattr(mi, 'jugadores', []) or []
+             if x.posicion == jug.posicion and not any(x is t for t in titulares)
+             and not getattr(x, 'lesion_dias', 0)]
+    if not banca:
+        return "Titular sin relevo: suerte con eso."
+    entra = max(banca, key=lambda x: x.overall)
+    d = entra.overall - jug.overall
+    return f"Titular: entra {entra.apellido or entra.nombre} ({entra.overall}, {d:+d})"
+
+
+def texto_vence(estado: dict) -> str:
+    """Las ofertas caen al cerrar el mercado (dia_final.cerrar); no tienen otro plazo."""
+    try:
+        from alpha_football import temporada as T
+        dias = T.dias_para_cierre(estado)
+        if dias is None:
+            return "Sin fecha límite"
+        if dias <= 0:
+            return "Vence hoy con el mercado"
+        return f"Vence con el mercado: {dias} día{'s' if dias != 1 else ''}"
+    except Exception as e:
+        logger.error(f"No se pudo saber cuándo vence la oferta: {e}")
+        return "Sin fecha límite"
+
+
+def _datos_tarjeta(estado: Optional[dict], of: dict) -> tuple:
+    """(valor, hueco, vence), una vez por oferta mientras no cambie la plantilla."""
+    jug = of['jugador']
+    if estado is None:
+        return _valor_de(jug), "", ""
+    mi = estado.get('mi_equipo')
+    alin = getattr(mi, 'alineacion_activa', None) or estado.get('alineacion_activa')
+    clave = (id(jug), len(mi.jugadores), tuple(getattr(alin, 'titulares', None) or ()),
+             getattr(estado.get('liga'), 'jornada_actual', 0), MC.mercado(estado)[1])
+    cache = estado.setdefault('_ofertas_datos', {})
+    r = cache.get(clave)
+    if r is None:
+        if len(cache) > 60:
+            cache.clear()
+        r = cache[clave] = (_valor_de(jug), hueco_en_once(estado, jug), texto_vence(estado))
+    return r
+
+
+def _dibujar_tarjeta(screen, r: pygame.Rect, of: dict, seleccionada: bool, mouse_pos, i: int = 0,
+                     estado: Optional[dict] = None) -> None:
     jug, comp, monto = of.get('jugador'), of.get('comprador'), of.get('monto', 0)
-    x = r.x + 56
     if not jug or not comp:
         return
-    M.insignia(screen, comp, (r.x + 30, r.y + 34), 40)
+    color, sec = M.franja(screen, r, 0, seleccionada, r.collidepoint(mouse_pos))
+    pygame.draw.rect(screen, M.TINTA, r, M.BORDE)
+    foto = pygame.Rect(r.x + 14, r.y + 8, 88, r.height - 16)
+    MC.figura(screen, foto, estado or {}, jug, (estado or {}).get('mi_equipo'))
+    x = foto.right + 14
     pr = of.get('prestamo')
-    M.texto(screen, jug.nombre_completo, (x, r.y + 20), 23, 'negrita', color, 'midleft', 340)
+    valor, hueco, vence = _datos_tarjeta(estado, of)
+    M.texto(screen, jug.nombre_completo, (x, r.y + 18), 23, 'negrita', color, 'midleft', 350)
     M.texto(screen, f"préstamo {pr['meses']} meses, paga {pr['pct_ellos']}%" if pr else _dinero(monto),
-            (r.right - 14, r.y + 22), 20 if pr else 34, 'negrita' if pr else 'titulo', color, 'midright', 200)
+            (r.right - 14, r.y + 22), 20 if pr else 38, 'negrita' if pr else 'titulo', color, 'midright', 260)
     donde = "Exterior" if of.get('exterior') else "Local"
-    M.texto(screen, f"{'Lo pide' if pr else 'Ofrece'} {comp.nombre}  ·  {donde}", (x, r.y + 48), 17, 'texto', sec,
-            'midleft', r.right - x - 14)
-    _valor_mostrar = getattr(jug, 'valor', 0) or calcular_valor(jug)
-    d = M.texto(screen, f"{jug.posicion}  ·  MED {jug.overall}  ·  Valor {_dinero(_valor_mostrar)}", (x, r.y + 76), 17,
-                'texto', sec, 'midleft', 340)
+    M.insignia(screen, comp, (x + 12, r.y + 43), 24)
+    M.texto(screen, f"{'Lo pide' if pr else 'Ofrece'} {comp.nombre}, {donde.lower()}", (x + 30, r.y + 43), 17, 'texto',
+            sec, 'midleft', 340)
+    M.texto(screen, f"{jug.posicion}, media {jug.overall}, {jug.edad} años", (r.right - 14, r.y + 50), 16, 'texto',
+            sec, 'midright', 240)
+    # frente a su valor: la marca es el 100 %
+    pct = round(int(monto or 0) / max(1, valor) * 100)
+    if pr:
+        M.texto(screen, f"Vale {_dinero(valor)}: se va un rato y vuelve.", (x, r.y + 68), 16, 'texto', sec,
+                'midleft', r.right - x - 14)
+    else:
+        barra = pygame.Rect(x, r.y + 61, 260, 14)
+        pygame.draw.rect(screen, M.PISTA, barra)
+        pygame.draw.rect(screen, M.ROJO if pct < 100 else M.GRIS, (barra.x, barra.y, min(260, pct * 260 // 200),
+                                                                   barra.height))
+        pygame.draw.rect(screen, color, barra, 1)
+        pygame.draw.rect(screen, color, (barra.centerx - 1, barra.y - 3, 3, barra.height + 6))
+        M.texto(screen, f"{pct}% de su valor ({MC.M_dinero(valor)})", (barra.right + 14, barra.centery), 17,
+                'negrita', color, 'midleft', r.right - barra.right - 26)
     fin = r.right - 12
     if getattr(jug, 'transferible', False):     # v4.7.0: la oferta es por un jugador que pusiste en venta
-        fin = M.etiqueta(screen, "TRANSFERIBLE", (fin, r.y + 76), 14, M.ROJO, 'midright').x - 8
+        fin = M.etiqueta(screen, "TRANSFERIBLE", (fin, r.y + 96), 14, M.ROJO, 'midright').x - 8
     c = of.get('contra') or {}
+    pie = hueco
     if c.get('estado') == 'analizando':
         pedido = f"{c.get('pedido', 0)}%" if pr else _dinero(c.get('pedido', 0))
-        M.texto(screen, f"Analizando: pediste {pedido}", (fin, r.y + 76), 16, 'negrita', color, 'midright', fin - d.right - 12)
+        pie = f"Analizando: pediste {pedido}"
+    d = M.texto(screen, vence, (fin, r.y + 96), 15, 'texto', sec, 'midright', 220) if vence else None
+    M.texto(screen, pie, (x, r.y + 96), 17, 'negrita', color, 'midleft', (d.x if d else fin) - x - 12)
 
 
 def _en_analisis(of: Optional[dict]) -> bool:
@@ -185,6 +261,7 @@ def _texto_respuesta_club(of: dict) -> str:
 
 def _dibujar_panel_contra(screen, estado: dict, of: dict, mouse_pos) -> None:
     navegacion.modal()
+    M.velo(screen, 120)
     M.vineta(screen, R_PANEL)
     pr = of.get('prestamo')
     titulo = (f"Contraoferta de préstamo (pagan {pr['pct_ellos']}%)" if pr
@@ -203,6 +280,32 @@ def _dibujar_panel_contra(screen, estado: dict, of: dict, mouse_pos) -> None:
     M.boton(screen, R_ENVIAR, "ENVIAR (Enter)", R_ENVIAR.collidepoint(mouse_pos), principal=True)
 
 
+def _cotizados(estado: dict) -> list:
+    mi = estado.get('mi_equipo')
+    clave = (id(mi), len(getattr(mi, 'jugadores', []) or []), getattr(estado.get('liga'), 'jornada_actual', 0))
+    cache = estado.get('_ofertas_cotizados')
+    if not cache or cache[0] != clave:
+        filas = sorted(((j, _valor_de(j)) for j in getattr(mi, 'jugadores', []) or []), key=lambda x: -x[1])[:7]
+        cache = estado['_ofertas_cotizados'] = (clave, filas)
+    return cache[1]
+
+
+def _dibujar_vacio(screen, estado: dict) -> None:
+    M.vineta(screen, R_VACIO)
+    M.vacio(screen, R_VACIO, 'dormido', "Nadie quiere a tus jugadores. Todavía.",
+            "Pon alguno como transferible en la plantilla y que suene el teléfono.")
+    M.vineta(screen, R_COTIZADOS)
+    y = M.titulo_bloque(screen, R_COTIZADOS, "Tus joyas sin pretendiente", "", 40)
+    for i, (j, valor) in enumerate(_cotizados(estado)):
+        r = pygame.Rect(R_COTIZADOS.x + 3, y + 3 + i * 76, R_COTIZADOS.width - 6, 76)
+        M.franja(screen, r, i)
+        MC.figura(screen, (r.x + 10, r.y + 6, 58, 64), estado, j, estado.get('mi_equipo'))
+        M.texto(screen, j.nombre_completo, (r.x + 82, r.y + 26), 20, 'negrita', ancla='midleft', ancho=240)
+        M.texto(screen, f"{j.posicion}, media {j.overall}, {j.edad} años", (r.x + 82, r.y + 52), 16, 'texto', M.GRIS,
+                'midleft', 240)
+        M.texto(screen, MC.M_dinero(valor), (r.right - 14, r.centery), 30, 'titulo', ancla='midright')
+
+
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
     try:
         from alpha_football.ui.entrada_monto import editar_valor
@@ -211,7 +314,12 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         mouse_pos = pygame.mouse.get_pos()
         click_pos = None
         key_events = []
-        for event in pygame.event.get():
+        eventos = list(pygame.event.get())
+        if not estado.get('contra_abierta'):
+            destino, eventos = MC.atender(estado, 'ofertas_screen', eventos)
+            if destino:
+                return destino
+        for event in eventos:
             if event.type == pygame.QUIT:
                 return "menu"
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
@@ -293,39 +401,37 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
 
         # --- Dibujo ---
         draw_gradient_bg(screen)
-        M.cabecera(screen, "Ofertas recibidas", mouse_pos,
-                   f"{len(ofertas)} pendiente{'s' if len(ofertas) != 1 else ''}  ·  "
-                   f"Presupuesto {_dinero(getattr(mi_equipo, 'balance', 0))}", mi_equipo, R_VOLVER)
+        MC.cabecera(screen, estado, 'ofertas_screen', mouse_pos, R_VOLVER)
         msg = estado.get('oferta_msg')
-        if msg:
-            ls, px = M.lineas_que_caben(str(msg[0]), 1200, 19, 'negrita', 2, 14)
-            r_msg = pygame.Rect(24, 656, 1232, 40)
-            pygame.draw.rect(screen, M.ROJO if msg[1] == 'rojo' else M.TINTA, r_msg)
+
+        def mensaje(r):
+            ls, px = M.lineas_que_caben(str(msg[0]), r.width - 28, 19, 'negrita', 3, 14)
+            pygame.draw.rect(screen, M.ROJO if msg[1] == 'rojo' else M.TINTA, r)
             for k, t in enumerate(ls):
-                M.texto(screen, t, (r_msg.x + 14, r_msg.centery + (k * 2 - len(ls) + 1) * 9), px if len(ls) == 1 else 15,
-                        'negrita', M.PAPEL, 'midleft')
+                M.texto(screen, t, (r.x + 14, r.centery + (k * 2 - len(ls) + 1) * 11), px, 'negrita', M.PAPEL,
+                        'midleft')
 
         if of is None:
-            M.vineta(screen, R_VACIO)
-            M.vacio(screen, R_VACIO, 'dormido', "Nadie quiere a tus jugadores. Todavía.",
-                    "Pon alguno como transferible en la plantilla y que suene el teléfono.")
+            navegacion.registrar(R_VOLVER, "VOLVER", principal=True)   # sin ofertas, Enter se va
+            _dibujar_vacio(screen, estado)
+            if msg:
+                mensaje(pygame.Rect(R_VACIO.x + 20, R_VACIO.bottom - 80, R_VACIO.width - 40, 62))
             return None
 
-        M.vineta(screen, R_LISTA)
-        rango = (f"{inicio + 1}-{min(len(ofertas), inicio + MAX_VISIBLES)} de {len(ofertas)}"
-                 if len(ofertas) > MAX_VISIBLES else "")
-        M.titulo_bloque(screen, R_LISTA, "Quién toca la puerta", rango, 40)
         for i, o in enumerate(ofertas[inicio:inicio + MAX_VISIBLES]):
-            _dibujar_tarjeta(screen, rect_oferta(i), o, inicio + i == sel, mouse_pos, i)
+            _dibujar_tarjeta(screen, rect_oferta(i), o, inicio + i == sel, mouse_pos, i, estado)
             navegacion.fila(rect_oferta(i), 'ofertas', inicio + i, sel, len(ofertas))
-        M.deslizador(screen, (R_LISTA.right - 9, rect_oferta(0).y, 6, rect_oferta(MAX_VISIBLES - 1).bottom - rect_oferta(0).y),
+        M.deslizador(screen, (R_LISTA.right - 8, rect_oferta(0).y, 6, rect_oferta(MAX_VISIBLES - 1).bottom - rect_oferta(0).y),
                      inicio, MAX_VISIBLES, len(ofertas), R_LISTA, lambda n: estado.__setitem__('ofertas_ini', n))
 
         try:
             from alpha_football.ui.ficha_jugador import dibujar_ficha
-            dibujar_ficha(screen, R_FICHA, of['jugador'], f"Oferta de {getattr(of.get('comprador'), 'nombre', '?')}"[:34])
+            dibujar_ficha(screen, R_FICHA, of['jugador'], f"Oferta de {getattr(of.get('comprador'), 'nombre', '?')}"[:34],
+                          None, mi_equipo)     # con el club a mano no lo busca en todas las ligas cada cuadro
         except Exception as e_ficha:
             logger.error(f"No se pudo dibujar la ficha de la oferta: {e_ficha}")
+        if msg:
+            mensaje(R_MSG)
         if _en_analisis(of):
             # el club está pensando tu contraoferta: no se puede aceptar ni rechazar mientras tanto
             M.texto(screen, _texto_respuesta_club(of), (R_ACEPTAR.x, R_ACEPTAR.centery), 17, 'negrita',

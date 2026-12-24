@@ -1078,7 +1078,9 @@ def _desarrollo_copa(equipo, gf: int, gc: int, stats_partido: Optional[dict] = N
     try:
         from alpha_football.desarrollo import desarrollar_plantilla_post_partido
         previo = {id(j): tuple(getattr(j, k, 0) for k in _CAMPOS_LIGA) for j in equipo.jugadores}
-        reporte = desarrollar_plantilla_post_partido(equipo, gf, gc, stats_partido=stats_partido)
+        from alpha_football import album
+        with album.en_copa():
+            reporte = desarrollar_plantilla_post_partido(equipo, gf, gc, stats_partido=stats_partido)
         for j in equipo.jugadores:
             if id(j) in previo:
                 for k, v in zip(_CAMPOS_LIGA, previo[id(j)]):

@@ -217,6 +217,8 @@ def _entregar(estado: dict, p: dict, gala: bool = True, frenar: bool = True) -> 
         return False
     dc = estado.setdefault('datos_carrera', {})
     dc.setdefault(cfg['palmares'], []).append(datos)
+    from alpha_football import album
+    album.anotar_premio(estado, p['premio'], datos)
     podio = datos.get('podio') or [g]
     try:    # v0.4.23.0: es una noticia (antes, un correo de Prensa)
         from alpha_football import correo as C, noticias

@@ -179,6 +179,7 @@ MODULOS_PANTALLA = {
     'veredicto_screen': 'alpha_football.ui.veredicto_screen',
     'gala_balon_screen': 'alpha_football.ui.gala_balon_screen',        # v0.4.17.0
     'ofertas_dt_screen': 'alpha_football.ui.ofertas_dt_screen',        # v3.4.0
+    'album_screen': 'alpha_football.ui.album_screen',
 }
 
 
@@ -575,6 +576,11 @@ def main():
                 market.ACTIVE_ESTADO = estado
             except Exception:
                 pass
+            try:     # el álbum del club anota lo que hacen tus jugadores
+                from alpha_football import album
+                album.vincular(estado)
+            except Exception as e_album:
+                logger.error(f"No se pudo vincular el álbum del club: {e_album}")
             # Consumir y cachear todos los eventos acumulados al inicio del frame
             try:
                 global _cached_frame_events
