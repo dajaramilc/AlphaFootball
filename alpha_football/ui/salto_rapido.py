@@ -51,6 +51,7 @@ PANTALLAS = (
     ("Estadísticas", "Goleadores y notas", 'stats_screen', {}),
     ("Copa internacional", "Grupos y llaves", 'copa_screen', {}),
     ("Historial de carrera", "Temporadas y títulos", 'career_screen', {}),
+    ("Álbum del club", "Leyendas y jugadores que has tenido", 'album_screen', {}),
     ("Otras ligas", "Tablas y resultados", 'otras_ligas_screen', {}),
     ("Objetivos", "Lo que pide la directiva", 'objetivos_screen', {}),
     ("Ofertas para el DT", "Clubes que te quieren", 'ofertas_dt_screen', {}),

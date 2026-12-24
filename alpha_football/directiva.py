@@ -458,6 +458,8 @@ def cambiar_de_club(estado: dict, nuevo) -> None:
         logger.error(f"cambiar_de_club: {getattr(nuevo, 'nombre', '?')} no está en ninguna liga")
         return
     viejo = estado.get('mi_equipo')
+    from alpha_football import album
+    album.sincronizar(estado)            # la plantilla que dejas, tal como estaba
     if viejo is not None and viejo is not nuevo:
         viejo.alineacion_activa = None      # v2.9.1: la IA vuelve a su mejor 4-3-3
     from alpha_football import temporadas as _temporadas     # v0.4.16.0: ¿cambias de continente?
@@ -511,6 +513,7 @@ def cambiar_de_club(estado: dict, nuevo) -> None:
         al_cambiar_club(estado, viejo, nuevo)
     except Exception as e_dt:
         logger.error(f"cambiar_de_club: error con los DTs: {e_dt}")
+    album.sincronizar(estado)
     estado['hub_tab'] = 'inicio'
     logger.info(f"Cambio de club: {getattr(viejo, 'nombre', '?')} → {nuevo.nombre} ({liga_nueva.nombre})")
 

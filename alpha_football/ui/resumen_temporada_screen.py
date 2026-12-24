@@ -267,6 +267,10 @@ def _avanzar(estado: dict) -> None:
         except Exception as e_hist:
             logger.error(f"Error al guardar historial de campaña: {e_hist}")
 
+        # 2-bis. El álbum del club, antes de que algo se ponga a cero
+        from alpha_football import album as _album
+        _album.cerrar_temporada(estado, temp_anterior, campeones_copas)
+
         # 2a. v2.9.1: las ofertas pendientes no pasan a la temporada siguiente.
         estado['ofertas_recibidas'] = []
 
@@ -338,6 +342,8 @@ def _avanzar(estado: dict) -> None:
         _promo = _TS.ascensos_descensos(estado, _paises, temp_anterior)
         user_asc, user_des = _promo['user_asc'], _promo['user_des']
         movimientos = _promo['movimientos']
+        if user_asc:
+            _album.anotar_titulo(estado, 'ascenso', temp_anterior)
         _pc.anotar_movimientos(_promo['payload_user'])
         if _promo['payload_user']:
             estado['promo_releg_data'] = _promo['payload_user']
@@ -489,6 +495,8 @@ def _avanzar(estado: dict) -> None:
                 _TS.arrancar_desfase(estado)
             except Exception as e_desfase:
                 logger.error(f"No se pudo desfasar los continentes tras el cierre: {e_desfase}")
+
+        _album.sincronizar(estado, sale_en=temp_anterior)       # retiros y contratos vencidos, antes de guardar
 
         _pc.mostrar("PASANDO DE TEMPORADA", "Guardando la partida", 0.97)
         # 6. Autoguardar la partida de forma automática y atómica en el slot activo
