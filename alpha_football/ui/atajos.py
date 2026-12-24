@@ -112,6 +112,8 @@ def texto(nombre_pantalla: str, estado: dict) -> str:
             return "F Favorito · Flechas Mover · Enter Elegir · H Ayuda · ESC Cerrar"
         if nombre_pantalla == 'buscador_screen' and estado.get('filtros_abierto'):
             return "Clic Campo · 0-9 Escribir · Tab Siguiente · Enter Aplicar · H Ayuda · ESC Cerrar"
+        if nombre_pantalla == 'otras_ligas_screen' and estado.get('otras_ligas_copas'):
+            return "← → Copa · C Ligas · H Ayuda · ESC Volver"
         return ATAJOS.get(nombre_pantalla, POR_DEFECTO)
     except Exception as e:
         logger.error(f"No se pudo armar la barra de atajos de {nombre_pantalla}: {e}")

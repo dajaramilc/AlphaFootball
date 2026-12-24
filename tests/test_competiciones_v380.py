@@ -529,7 +529,8 @@ def test_otras_ligas_copas():
     pygame.event.clear(); assert O.render(screen, e) is None
     CP.simular_todo(e, random.Random(3))
     for k in (0, 1):
-        click(O.rect_pais(k).center); assert O.render(screen, e) is None
+        click(O.rect_copa(k).center); assert O.render(screen, e) is None
+        assert e['otras_ligas_copa_sel'] == O.COPAS_OTRAS[k]
     print("  test_otras_ligas_copas: OK")
 
 

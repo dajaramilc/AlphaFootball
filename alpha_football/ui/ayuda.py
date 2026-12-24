@@ -682,8 +682,8 @@ def _ayuda_otras_ligas(estado: dict) -> list:
     if estado.get('otras_ligas_copas'):
         return [
             (O.rect_tab_copas(), "Ver ligas", "Vuelve a las tablas de las ligas (tecla C)."),
-            (_union([O.rect_pais(0), O.rect_pais(1), O.rect_pais(2)]), "Copas", f"{_copas('o')}; ↑ ↓ cambian. Debajo, cómo va cada una."),
-            (O.R_PANEL, "Copa elegida", f"Fase de liga, grupos o llaves (global y penales). {nombre_copa('intercontinental')}: su final y campeones."),
+            (_union([O.rect_copa(0), O.rect_copa(1), O.rect_copa(2)]), "Copas", f"{_copas('o')}; ← → cambian. Cada una dice cómo va."),
+            (O.R_COPA, "Copa elegida", "Negro pasa, gris al playoff. En las llaves gana la tinta. En la última, la gran final y su palmarés."),
             (O.R_VOLVER, "Volver", "Regresa al hub (también ESC)."),
         ]
     from alpha_football.paises import TIPOS_LIGA
@@ -692,7 +692,10 @@ def _ayuda_otras_ligas(estado: dict) -> list:
         (O.rect_tab_copas(), "Copas", f"Muestra cómo van {_copas('e')} (tecla C)."),
         (_union([O.rect_division(0), O.rect_division(1)]), "División", "1ª o 2ª división del país elegido (← →)."),
         (_union(O.rect_pais(i) for i in range(n)), "Países", "Clic o ↑ ↓ para ver la liga de otro país."),
-        (O.R_PANEL, "Tabla y resultados", "Posiciones con cupos de copa y descenso, DT de cada club y últimos resultados."),
+        (O.R_PANEL, "Tabla", "Negro: va a copa o sube. Rojo: baja. La flecha compara con la jornada pasada. G, E y P: los últimos 5."),
+        (O.R_LIDER, "Líder", "El primero con su figura y su ventaja; al terminar la liga, el campeón."),
+        (O.R_GOLEADORES, "Goleador", "Los tres que más goles llevan en esa liga."),
+        (O.R_RESULTADOS, "Jornada", "Los marcadores de la última jornada jugada."),
         (O.R_VOLVER, "Volver", "Regresa al hub (también ESC)."),
     ]
 
@@ -1319,12 +1322,12 @@ AYUDA['match_screen'] = _ayuda_partido
 
 # ---------------------------------------------------------------- copa internacional (por pestaña y tipo)
 _TEXTO_CONTENIDO_COPA = {
-    ('liga_grupos', 'champions'): "Tabla de la fase de liga de 36: barra negra 1-8 a octavos, gris 9-24 al playoff, clara eliminados.",
-    ('liga_grupos', 'libertadores'): "Los 8 grupos de 4: pasan a octavos el 1º y el 2º de cada grupo.",
-    ('llaves', 'champions'): "Cruces de eliminación directa con el global de ida y vuelta y los penales.",
-    ('llaves', 'libertadores'): "Cruces de eliminación directa con el global de ida y vuelta y los penales.",
-    ('estadisticas', 'champions'): "Goleadores, asistidores y vallas invictas de la copa; tu club resaltado.",
-    ('estadisticas', 'libertadores'): "Goleadores, asistidores y vallas invictas de la copa; tu club resaltado.",
+    ('liga_grupos', 'champions'): "Los 36: banda negra 1º-8º a octavos, gris 9º-24º al playoff, punteada a casa. G, E y P: últimos 5.",
+    ('liga_grupos', 'libertadores'): "Los 8 grupos: 1º y 2º, sobre la raya gruesa, van a octavos. Tu grupo, con borde rojo.",
+    ('llaves', 'champions'): "De los dos lados hacia la final. En tinta quien pasó, con el global; en rojo, el camino de tu club.",
+    ('llaves', 'libertadores'): "De los dos lados hacia la final. En tinta quien pasó, con el global; en rojo, el camino de tu club.",
+    ('estadisticas', 'champions'): "Podio de goleadores, asistencias y vallas invictas de la copa; los tuyos, en tinta.",
+    ('estadisticas', 'libertadores'): "Podio de goleadores, asistencias y vallas invictas de la copa; los tuyos, en tinta.",
 }
 
 
@@ -1333,12 +1336,12 @@ def _ayuda_copa(estado: dict) -> list:
     tipo = estado.get('copa_vista') if estado.get('copa_vista') in ('champions', 'libertadores') else 'champions'
     pestana = estado.get('copa_pestana') if estado.get('copa_pestana') in S.PESTANAS else 'liga_grupos'
     its = [
-        (R(24, 10, 740, 82), "Estado de la copa", "Fase en juego o campeón, y cómo va tu club."),
-        (R(24, 10, 740, 82), nombre_copa('intercontinental'),     # v0.4.26.0
+        (S.R_BANDA, "Estado de la copa", "Fase en juego o campeón, y cómo va tu club."),
+        (S.R_BANDA, nombre_copa('intercontinental'),     # v0.4.26.0
          f"Diciembre, una semana tras la final de {nombre_copa('libertadores')}: su campeón contra el de Europa."),
-        (R(24, 10, 740, 82), "Final y premios",
+        (S.R_BANDA, "Final y premios",
          "Partido único (empate = penales). El campeón cobra $20M y el finalista $6M."),
-        (R(24, 10, 740, 82), "Si la juegas", "Aparece en tu calendario y se juega desde JUGAR."),
+        (S.R_BANDA, "Si la juegas", "Aparece en tu calendario y se juega desde JUGAR."),
         (S.R_SELECTOR_COPA, f"{nombre_copa('champions')} / {nombre_copa('libertadores')}", "Alterna la copa que ves (tecla C)."),
         (_union(S.rect_pestana(p) for p in S.PESTANAS), "Pestañas", "Fase de liga o grupos, llaves, partidos y estadísticas (1-4 o ← →)."),
     ]

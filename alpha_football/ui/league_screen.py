@@ -709,6 +709,9 @@ def _textos_jugar(liga, mi_equipo, info, estado: Optional[dict] = None) -> tuple
 PESTANAS_TABLA = [('noticias', "Noticias"), ('liga', "Liga"), ('copa', "Copa"), ('partidos', "Partidos")]
 
 
+R_CUERPO_TABLA = pygame.Rect(R_TABLA.x + 10, R_TABLA.y + 46, R_TABLA.width - 20, R_TABLA.height - 52)     # pestañas LIGA y COPA
+
+
 def rect_tab_tabla(clave: str) -> pygame.Rect:
     """v3.8.0: pestañas del panel de la derecha, arriba a la derecha (v0.4.23.0: noticias; también tus partidos)."""
     i = [c for c, _t in PESTANAS_TABLA].index(clave)
@@ -830,35 +833,16 @@ def _render_feed(screen, estado: dict, ahora: int) -> None:
 
 
 def _render_tabla_liga(screen, estado, liga, mi_equipo) -> None:
-    """Pestaña LIGA: la tabla de posiciones con tu club en tinta y las rayas gruesas de copa, ascenso y descenso."""
-    equipos = sorted(liga.equipos, key=_clave_tabla, reverse=True)
-    n = len(equipos)
-    if getattr(liga, 'division', 1) == 2:
-        arriba, pie, baja = 2, "Sobre la raya se sube.", False
-    else:
-        try:
-            from alpha_football.ui.copa_screen import cupos_copa
-            arriba = cupos_copa(getattr(liga, 'tipo', ''))
-        except Exception:
-            arriba = 3
-        from alpha_football.paises import tiene_2a
-        baja = tiene_2a(getattr(liga, 'tipo', ''))
-        pie = ("Sobre la primera raya, copa; bajo la segunda, descenso." if arriba and baja else
-               "Bajo la raya se desciende." if baja else "Sobre la raya, copa." if arriba else
-               "Aquí no baja nadie. Tampoco hay copa: pura vitrina.")
-    gruesas = ((arriba - 1,) if arriba else ()) + ((n - 3,) if getattr(liga, 'division', 1) != 2 and baja else ())
-    filas = []
-    for i, eq in enumerate(equipos, 1):
-        dg = eq.gf - eq.gc
-        filas.append([i, eq.nombre, eq.pj, eq.pg, eq.pe, eq.pp, eq.gf, eq.gc, f"+{dg}" if dg > 0 else dg, eq.puntos])
-    r = pygame.Rect(R_TABLA.x + 16, R_TABLA.y + 42, R_TABLA.width - 32, R_TABLA.height - 66)
-    alto = min(25, (r.height - 26) // max(1, n))
-    mia = next((i for i, eq in enumerate(equipos) if eq.id == mi_equipo.id), -1)
-    y = M.tabla(screen, r, [("#", 32, 'centro'), ("Equipo", 214, 'izq'), ("PJ", 42, 'centro'), ("PG", 42, 'centro'),
-                            ("PE", 42, 'centro'), ("PP", 42, 'centro'), ("GF", 46, 'centro'), ("GC", 46, 'centro'),
-                            ("DG", 48, 'centro'), ("PTS", 52, 'centro')],
-                filas, alto, min(17, alto - 3), mia, gruesas)
-    M.texto(screen, pie, (r.x + 4, min(y + 3, R_TABLA.bottom - 22)), 14, color=M.GRIS)
+    """Pestaña LIGA: la tabla con escudos, zonas, flechas y forma, y tu club en tinta."""
+    from alpha_football.ui import torneo as TO
+
+    def pintar(s, r):
+        filas, z = TO.filas_liga(estado, liga), TO.zonas_liga(liga)
+        n = max(1, len(filas))
+        cortes = ((z['arriba'],) if z['arriba'] else ()) + ((n - z['abajo'],) if z['abajo'] else ())
+        y = TO.tabla(s, (r.x, r.y, r.width, 0), filas, TO.COLS_INICIO, min(26, (r.height - 22 - 22) // n), 22, True, cortes, 17)
+        TO.leyenda(s, r.x + 4, (y + r.bottom) // 2 + 1, z['leyenda'], r.width - 8)
+    TO.lienzo(screen, ('inicio_liga', TO.version_liga(estado, liga), TO.zonas_liga(liga)['leyenda'][-1]), R_CUERPO_TABLA, pintar)
 
 
 def _render_historial(screen, estado, historial: list, mouse_pos) -> None:
@@ -909,7 +893,7 @@ def _letra_forma(screen, r, letra: str, oscuro: bool = False) -> None:
     M.texto(screen, letra, r.center, 15, 'negrita', color, 'center')
 
 
-R_VER_COPA = pygame.Rect(R_TABLA.centerx - 130, R_TABLA.centery - 24, 260, 48)    # v0.4.26.0
+R_VER_COPA = pygame.Rect(R_TABLA.x + 60, R_TABLA.bottom - 118, 260, 48)    # v0.4.26.0
 
 
 def _sin_copa_continental(estado: dict) -> bool:
@@ -938,21 +922,42 @@ def _render_tabla_copa(screen, estado, mouse_pos=(0, 0)) -> None:
     tipo = S.copa_de_region(estado)
     c = CP.copa(estado, tipo)
     user = getattr(estado.get('mi_equipo'), 'nombre', '')
+    from alpha_football.ui import torneo as TO, trofeos
     if _sin_copa_continental(estado):
-        M.texto(screen, "Este año la copa se ve por la tele", (R_TABLA.centerx, R_VER_COPA.y - 30), 28, 'titulo', ancla='center')
+        x = R_TABLA.x + 60
+        M.trama(screen, R_CUERPO_TABLA, [(330, 0), (R_CUERPO_TABLA.width, 0), (R_CUERPO_TABLA.width, R_CUERPO_TABLA.height),
+                                         (250, R_CUERPO_TABLA.height)])
+        trofeos.trofeo(screen, tipo, (R_TABLA.right - 146, R_CUERPO_TABLA.centery), 290, 4)
+        for i, ln in enumerate(("Este año", "la copa se ve", "por la tele")):
+            M.texto(screen, ln, (x, R_TABLA.y + 98 + i * 44), 50, 'titulo', ancla='midleft', ancho=300)
+        if c:
+            sub = f"Campeón: {c['campeon']}" if c.get('campeon') else f"Va por: {c.get('fase_actual', '')}"
+            M.texto(screen, sub, (x, R_TABLA.y + 230), 18, 'negrita', M.GRIS, 'midleft', 280)
         M.boton(screen, R_VER_COPA, "VER COPA", R_VER_COPA.collidepoint(mouse_pos))
         return
-    cuerpo = pygame.Rect(R_TABLA.x + 12, R_TABLA.y + 46, R_TABLA.width - 24, R_TABLA.height - 54)
     if not c:
-        M.texto(screen, "La copa todavía no se sorteó", R_TABLA.center, 28, 'titulo', ancla='center')
+        M.vacio(screen, R_CUERPO_TABLA, 'copa', "La copa todavía no se sorteó")
         return
-    if c.get('llaves'):
-        # v0.4.27.0: terminada la fase de liga / de grupos (ya hay eliminatorias armadas) el panel muestra las llaves
-        S.dibujar_llaves(screen, cuerpo, c, user, compacto=True)
+    r = R_CUERPO_TABLA
+    ini = 0
+    if c.get('llaves'):                                       # v0.4.27.0: con eliminatorias armadas, el cuadro
+        def pintar(s, q):
+            S.dibujar_llaves(s, q, c, user, True, estado)
     elif tipo == 'champions':
-        S.dibujar_tabla_liga(screen, cuerpo, c, user, compacto=True)
+        filas = TO.filas_copa(estado, c, S.tabla_fase_liga(c), user, TO.zona_champions) if 'hub_copa_scroll' not in estado else None
+        if filas is not None:                                 # se abre con tu club en el medio
+            estado['hub_copa_scroll'] = S._primera_visible(None, filas, user)
+        ini = estado['hub_copa_scroll']
+
+        def pintar(s, q):
+            S.dibujar_tabla_liga(s, q, c, user, True, estado)
     else:
-        S.dibujar_grupos(screen, cuerpo, c, user, compacto=True, solo=S.grupo_de(c, user))
+        def pintar(s, q):
+            S.dibujar_grupos(s, q, c, user, True, S.grupo_de(c, user), estado)
+    TO.lienzo(screen, ('inicio_copa', user, ini, TO.version_copa(c)), r, pintar)
+    if not c.get('llaves') and tipo == 'champions':
+        M.deslizador(screen, (r.right - 9, r.y + 26, 8, r.height - 50), ini, S.VISIBLES_COPA, len(c['clubes']), R_TABLA,
+                     lambda n: estado.__setitem__('hub_copa_scroll', n))
 
 
 def _proximo_rival(estado, liga, mi_equipo, info) -> Optional[dict]:
