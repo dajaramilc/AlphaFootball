@@ -127,6 +127,7 @@ def test_guardar_y_cargar():
 def test_club_otros():
     from alpha_football.data import otros
     from alpha_football import negociacion as N
+    ruta, otros.RUTA_DB_EDITADA = otros.RUTA_DB_EDITADA, "no-existe.json"      # la base trae su propio «Otros»
     assert otros.club({}) is None                       # sin contenido no existe
     otros.JUGADORES_OTROS.append(('Fulano', 'De Tal', 'DEL', 74, None, 24, 'ST', 80, 'Chile'))
     try:
@@ -146,6 +147,7 @@ def test_club_otros():
         assert otros.club(e).jugadores == []             # al cargar, el fichado no reaparece
     finally:
         otros.JUGADORES_OTROS.clear()
+        otros.RUTA_DB_EDITADA = ruta
 
 
 def test_nadie_juega_en_dos_clubes_al_empezar():

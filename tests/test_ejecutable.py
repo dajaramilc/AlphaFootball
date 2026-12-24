@@ -122,6 +122,27 @@ def test_preparar_copia_las_semillas_una_sola_vez():
             assert not base.exists()                                     # «restaurar base» no se deshace
 
 
+def test_la_base_sin_editar_se_renueva_y_la_editada_no():
+    import gzip, hashlib
+    raiz = Path(rutas.__file__).resolve().parent
+    fabrica = gzip.decompress((raiz / 'data' / 'base_de_fabrica.json.gz').read_bytes())
+    assert fabrica == (raiz.parent / rutas.BASE_EDITADA).read_bytes(), "falta regenerar base_de_fabrica.json.gz"
+    assert hashlib.md5(fabrica).hexdigest() not in rutas.BASES_ANTERIORES
+    antes = rutas.BASES_ANTERIORES
+    with tempfile.TemporaryDirectory() as d:
+        final = Path(d) / rutas.BASE_EDITADA
+        assert not rutas.renovar_base(Path(d)) and not final.exists()        # quien la borró no la quiere
+        final.write_bytes(b'{"vieja":\r\n 1}')
+        assert not rutas.renovar_base(Path(d))                               # editada: se respeta
+        rutas.BASES_ANTERIORES = {hashlib.md5(b'{"vieja":\n 1}').hexdigest()}
+        try:
+            assert rutas.renovar_base(Path(d)) and final.read_bytes() == fabrica
+            assert (Path(d) / (rutas.BASE_EDITADA + '.anterior.bak')).read_bytes() == b'{"vieja":\r\n 1}'
+            assert not rutas.renovar_base(Path(d))
+        finally:
+            rutas.BASES_ANTERIORES = antes
+
+
 def test_congelado_nunca_llama_a_pip():
     with congelado() as llamadas:
         assert main.instalar_dependencia('pygame-ce') is False

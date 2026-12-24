@@ -9,6 +9,8 @@ relativas ('saves', la base editada…) caen ahí.
 """
 from __future__ import annotations
 
+import gzip
+import hashlib
 import logging
 import os
 import shutil
@@ -21,6 +23,10 @@ NOMBRE = 'AlphaFootball'
 # Archivos que vienen con el juego y que el jugador puede modificar: se copian solo la primera vez
 SEMILLAS = ('alpha_football_edited_db.json', 'musica.txt')
 _MARCA_SEMBRADO = '.sembrado'
+BASE_EDITADA = SEMILLAS[0]
+# md5 (sin \r) de las bases que salieron con versiones anteriores: quien tenga una de estas no la ha editado
+BASES_ANTERIORES = {'8257baa031e1465b3023df4a3e5b111b', 'a86703aec68e93bdfa441eeae8d97f68',
+                    'c893711b66063af7d515f1c4a039f5d4', '97b56c14fce1fb4050f287904fb3ab90'}
 
 
 def congelado() -> bool:
@@ -98,13 +104,35 @@ def _buscar_certificados() -> None:
             return
 
 
+def renovar_base(carpeta: Path) -> bool:
+    """El actualizador nunca pisa la base editada; si sigue siendo la de una versión anterior, sin cambios del jugador,
+    se cambia por la de esta versión (data/base_de_fabrica.json.gz) y la vieja queda como .anterior.bak."""
+    final = Path(carpeta) / BASE_EDITADA
+    try:
+        if not final.exists():
+            return False
+        if hashlib.md5(final.read_bytes().replace(b'\r', b'')).hexdigest() not in BASES_ANTERIORES:
+            return False
+        nueva = gzip.decompress((raiz_juego() / 'alpha_football' / 'data' / 'base_de_fabrica.json.gz').read_bytes())
+        shutil.copyfile(final, final.with_name(BASE_EDITADA + '.anterior.bak'))
+        temporal = final.with_name(BASE_EDITADA + '.tmp')
+        temporal.write_bytes(nueva)
+        os.replace(temporal, final)
+        return True
+    except (OSError, EOFError) as e:
+        logger.error(f"rutas: no se pudo renovar la base: {e}")
+        return False
+
+
 def preparar() -> None:
-    """Llamar al arrancar, antes de leer o escribir datos. Desde el código no hace nada."""
+    """Llamar al arrancar, antes de leer o escribir datos."""
     if not congelado():
+        renovar_base(raiz_juego())
         return
     _restaurar_librerias()
     _buscar_certificados()
     destino = carpeta_datos()
     destino.mkdir(parents=True, exist_ok=True)
     _sembrar(destino)
+    renovar_base(destino)
     os.chdir(destino)
