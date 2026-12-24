@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 PAIS_POR_LIGA = {p['liga_id']: p['nombre'] for p in PAISES}
 DIFERENCIA_GOLEADA = 4          # goles de diferencia para contar como goleada
-GAP_SORPRESA = 8                # puntos de nivel (media del mejor XI) que el ganador tiene de menos
+GAP_SORPRESA = 5                # puntos de nivel (media del mejor XI) que el ganador tiene de menos
 MAX_RESULTADOS_TUYOS = 2        # noticias de resultados de tu liga por jornada
 LESION_MIN_DIAS = 21
 OVR_FIGURA = 80
@@ -172,7 +172,10 @@ def _texto_resultado(liga, c: dict) -> tuple:
         titular = (f"Clásico para {g.nombre}: {marcador} ante {per.nombre}" if g is not None
                    else f"Clásico igualado: {loc.nombre} {gl}-{gv} {vis.nombre}")
     elif c['tipo'] == 'sorpresa':
-        titular = f"Sorpresa: {g.nombre} vence a {per.nombre} ({marcador})"
+        frases = (f"Sorpresa: {g.nombre} vence a {per.nombre} ({marcador})",
+                  f"Sorpresa: {per.nombre} hace el ridículo ({marcador})",
+                  f"Sorpresa: {g.nombre} estaba poseído ({marcador})")
+        titular = frases[(int(c['p'].jornada) + gl * 3 + gv) % len(frases)]
     else:
         titular = f"{g.nombre} golea {marcador} a {per.nombre}"
     if g is not None:

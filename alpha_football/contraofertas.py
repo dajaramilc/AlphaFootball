@@ -17,14 +17,27 @@ logger = logging.getLogger(__name__)
 TOPE_RANGO = (1.10, 1.35)
 MARGEN_ANALISIS = 1.30
 PROB_ACEPTA_ANALISIS = 0.5
-RETENCION_CLUB = 0.25        # v4.4.0: de cada venta el club se queda el 25%; el resto va al presupuesto
+RETENCION_CLUB = 0.25        # de cada venta el club se queda el 25%; el resto va al presupuesto
+RETENCION_CANTERANO = 0.15   # formado en casa y con 2 temporadas o más en el primer equipo
+RETENCION_RECIEN = 0.35      # comprado esta misma temporada
+
+
+def retencion_venta(estado: dict, jugador) -> float:
+    """Parte de la venta que se queda el club, según de dónde salió el jugador."""
+    anios = int(estado.get('temporada', 1) or 1) - int(getattr(jugador, 'llegada', 0) or 0)
+    club = getattr(estado.get('mi_equipo'), 'nombre', '')
+    if club and getattr(jugador, 'canterano', '') == club:
+        return RETENCION_CANTERANO if anios >= 2 or not jugador.llegada else RETENCION_CLUB
+    return RETENCION_RECIEN if anios <= 0 else RETENCION_CLUB
 
 
 def acreditar_venta(estado: dict, jugador, comprador, monto: int, asunto: Optional[str] = None,
                     remitente: str = 'directiva', extra: str = '') -> int:
-    """v4.4.0: cobra una venta del user (75% al presupuesto) y avisa por correo. Retorna lo acreditado."""
+    """v4.4.0: cobra una venta del user (menos lo que retiene el club) y avisa por correo. Retorna lo acreditado."""
     monto = int(monto or 0)
-    neto = monto - int(monto * RETENCION_CLUB)
+    retencion = retencion_venta(estado, jugador)
+    neto = monto - int(monto * retencion)
+    motivo = {RETENCION_CANTERANO: " por ser de la casa", RETENCION_RECIEN: " por venderlo recién comprado"}.get(retencion, "")
     mi = estado.get('mi_equipo')
     if mi is not None:
         mi.balance += neto
@@ -44,7 +57,7 @@ def acreditar_venta(estado: dict, jugador, comprador, monto: int, asunto: Option
         nombre = getattr(jugador, 'nombre_completo', None) or f"{jugador.nombre} {jugador.apellido}"
         C.enviar(estado, remitente, asunto or f"Venta cerrada: {nombre}",
                  f"Le confirmamos la venta de {nombre} a {getattr(comprador, 'nombre', 'otro club')} por "
-                 f"{dinero_exacto(monto)}. El club retiene el {int(RETENCION_CLUB * 100)}% y designamos "
+                 f"{dinero_exacto(monto)}. El club retiene el {round(retencion * 100)}%{motivo} y designamos "
                  f"{dinero_exacto(neto)} a su presupuesto de fichajes."
                  + (f" {extra}" if extra else ""),
                  C.accion('historial_pases_screen', "VER HISTORIAL"))

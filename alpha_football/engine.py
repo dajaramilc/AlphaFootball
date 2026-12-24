@@ -93,6 +93,22 @@ def mentalidad_ia(equipo, rival, minuto: int, goles_propios: int, goles_rival: i
     except Exception:
         return "normal"
 
+
+AUTOBUS_CANSADO: int = 60          # desde aquí el autobús solo da la mitad de su defensa extra
+TODO_O_NADA_DESDE: int = 75        # desde aquí, si va perdiendo, todo o nada genera más ocasiones
+BONO_TODO_O_NADA: float = 1.15
+
+
+def _efecto_mentalidad(ment: str, minuto: int, ventaja: int) -> dict:
+    """Efecto de la mentalidad en este minuto (`ventaja` = goles propios − del rival)."""
+    ef = EFECTO_MENTALIDAD.get(ment, EFECTO_MENTALIDAD["normal"])
+    if ment == "autobus" and minuto > AUTOBUS_CANSADO:
+        return {**ef, "def": 1.0 + (ef["def"] - 1.0) / 2}
+    if ment == "todo_o_nada" and minuto >= TODO_O_NADA_DESDE and ventaja < 0:
+        return {**ef, "prob": ef["prob"] * BONO_TODO_O_NADA}
+    return ef
+
+
 # ── Parametros de simulacion ──────────────────────────────────────────────────
 # Probabilidad de que ocurra un evento de ataque por equipo por minuto
 PROB_ATAQUE: float = 0.14
@@ -116,7 +132,7 @@ DIFF_REFERENCIA: float = 7.0     # diff bruta media de un duelo entre equipos pa
 COMPRESION_DIFF: float = 0.40    # cuánto pesa la ventaja individual sobre esa referencia
 # Suerte del día por equipo (se suma a sus ocasiones) y "batacazo" del pequeño.
 SUERTE_SIGMA: float = 5.0
-PROB_BATACAZO: float = 0.22      # prob. de que el equipo claramente inferior tenga su día
+PROB_BATACAZO: float = 0.15      # prob. de que el equipo claramente inferior tenga su día
 BONO_BATACAZO: float = 12.0
 BRECHA_BATACAZO: float = 3.0     # diferencia de media (once titular) para ser "pequeño"
 # Freno a las goleadas: con +3 o más el que gana levanta el pie (menos ocasiones).
@@ -279,15 +295,9 @@ class Standing:
 # ── Tactica ───────────────────────────────────────────────────────────────────
 
 def bono_estilo(estilo_atk: str, estilo_def: str) -> float:
-    """Bonus/malus tactico (matriz de 9 estilos). +10% al ganador, -9% al perdedor.
-    v3.9.0: bajado de +15%/-13% (con 9 estilos el contraestilo pesaba más que la media)."""
-    if estilo_def in ESTILO_VENTAJA.get(estilo_atk, ()): return 1.10
-    if estilo_atk in ESTILO_VENTAJA.get(estilo_def, ()): return 0.91
-    # v0.4.26.0: sin ventaja clara, el Kloppismo igual le saca un poco al rival (salvo el espejo)
-    conocidos = estilo_atk in ESTILOS_DT and estilo_def in ESTILOS_DT
-    if conocidos and estilo_atk != estilo_def and 'kloppismo' in (estilo_atk, estilo_def):
-        from alpha_football.estilos import VENTAJA_LEVE_KLOPP
-        return VENTAJA_LEVE_KLOPP[0] if estilo_atk == 'kloppismo' else VENTAJA_LEVE_KLOPP[1]
+    """Bonus/malus tactico (matriz de 9 estilos): ±6%, para que el estilo no pese más que la plantilla."""
+    if estilo_def in ESTILO_VENTAJA.get(estilo_atk, ()): return 1.06
+    if estilo_atk in ESTILO_VENTAJA.get(estilo_def, ()): return 0.94
     return 1.0
 
 
@@ -528,10 +538,11 @@ def _media(once: list) -> float:
     return sum(getattr(j, 'overall', 60) for j in once) / max(1, len(once))
 
 
-def sortear_suerte(local, visitante, rng=None, brecha: Optional[float] = None) -> tuple[float, float]:
+def sortear_suerte(local, visitante, rng=None, brecha: Optional[float] = None,
+                   poseidos: Optional[list] = None) -> tuple[float, float]:
     """
     v2.3.6: suerte del día de cada equipo para UN partido (se suma a sus ocasiones).
-    Si hay un favorito claro, el pequeño tiene PROB_BATACAZO de tener "su día".
+    Si hay un favorito claro, el pequeño tiene PROB_BATACAZO de tener "su día"; si le toca, su lado ('l'/'v') se agrega a `poseidos`.
     """
     azar = rng or random
     sl = azar.gauss(0.0, SUERTE_SIGMA)
@@ -546,7 +557,24 @@ def sortear_suerte(local, visitante, rng=None, brecha: Optional[float] = None) -
             sv += BONO_BATACAZO
         else:
             sl += BONO_BATACAZO
+        if poseidos is not None:
+            poseidos.append('v' if brecha > 0 else 'l')
     return sl, sv
+
+
+_POSEIDOS = (
+    "¡Hoy están poseídos! Los de {e} corren como si les debieran tres quincenas.",
+    "¡Hoy están poseídos! Alguien le echó algo al tinto de {e} y no fue azúcar.",
+    "¡Hoy están poseídos! {e} juega como si la abuela estuviera mirando desde la tribuna.",
+    "¡Hoy están poseídos! A {e} se le metió el diablo en los guayos.",
+)
+
+
+def evento_poseidos(lado: str, equipo) -> dict:
+    """Avisa en el relato que el equipo chico tiene su día."""
+    return {"minuto": random.randint(3, 15), "tipo": "poseidos", "lado": lado,
+            "equipo_id": getattr(equipo, "id", None),
+            "detalle": random.choice(_POSEIDOS).format(e=getattr(equipo, "nombre", "el chico"))}
 
 
 def _probs_ataque(local: Equipo, visitante: Equipo, jug_l: Optional[list] = None,
@@ -856,8 +884,8 @@ def procesar_minuto(
         _probs_ataque(local, visitante, ctx.en_cancha['l'], ctx.en_cancha['v']) if ctx is not None
         else _probs_ataque(local, visitante, jug_l, jug_v))
     silencio = True
-    ef_l = EFECTO_MENTALIDAD.get(ment_l, EFECTO_MENTALIDAD["normal"])
-    ef_v = EFECTO_MENTALIDAD.get(ment_v, EFECTO_MENTALIDAD["normal"])
+    ef_l = _efecto_mentalidad(ment_l, minuto, goles_l - goles_v)
+    ef_v = _efecto_mentalidad(ment_v, minuto, goles_v - goles_l)
 
     for es_local, eq_a, eq_d, prob, ma, md, ja, jd, suerte, ef_a in (
         (True,  local,    visitante, prob_l * ef_l["prob"], atk_l * ef_l["atk"], def_v * ef_v["def"],
@@ -1006,7 +1034,8 @@ def simular_partido(
     syn_l = synergy_equipo(local, con_clave=False)
     syn_v = synergy_equipo(visitante, con_clave=False)
     brecha = _media(jl) - _media(jv)
-    suerte_l, suerte_v = sortear_suerte(local, visitante, brecha=brecha)
+    poseidos: list = []
+    suerte_l, suerte_v = sortear_suerte(local, visitante, brecha=brecha, poseidos=poseidos)
 
     d = brecha if "ia" in (ment_l, ment_v) else 0.0
     previas: dict = {}
@@ -1022,6 +1051,9 @@ def simular_partido(
                                   al, dl, av, dv, eventos_partido, suerte_l, suerte_v,
                                   ment_l, ment_v, d, previas, ctx=ctx)
 
+    for lado in poseidos:
+        eventos_partido.append(evento_poseidos(lado, local if lado == 'l' else visitante))
+        eventos_partido.sort(key=lambda ev: ev.get("minuto", 0))
     for j in ctx.jugadores.values():
         j.energia_vivo = None
     from alpha_football.partido_ctx import notas_finales, minutos_por_id, incidencias_de

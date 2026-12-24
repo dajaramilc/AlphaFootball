@@ -259,6 +259,7 @@ def subir(estado: dict, jugador_id: int) -> tuple:
         j.valor = market.calcular_valor(j)
         j.salario, j.contrato_anios, j.clausula = contrato_inicial(j)
         j.contrato_anios = max(2, j.contrato_anios)
+        j.llegada = int(estado.get('temporada', 1) or 1)
         mi.jugadores.append(j)               # al final: los índices de la alineación no cambian
         _guardar(estado, [x for x in lista if x.id != jugador_id])
         return True, f"{j.nombre_completo} sube al primer equipo."

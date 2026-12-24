@@ -107,6 +107,7 @@ class Jugador:
     ventana_traspaso: str = ""
     remate: bool = False                        # v4.6.0: rematado por un club en quiebra (precio 60%)
     joya: bool = False                          # v4.8.0: joya de cantera (solo mientras está en la cantera)
+    llegada: int = 0                            # temporada en que llegó a tu club (0 = ya estaba)
     canterano: str = ""                         # v0.4.11.0: club que lo formó (subido desde su cantera); '' = no
     # v0.4.26.0: forma (forma.py). `forma` = nivel guardado ('' = se deriva de notas_recientes), `imparable_partidos` =
     # partidos que lleva en racha imparable, `racha_notas_altas` = notas seguidas >= 7.7 fuera de la racha y
@@ -309,6 +310,7 @@ class Jugador:
                 ventana_traspaso=str(datos.get("ventana_traspaso", "") or ""),
                 remate=bool(datos.get("remate", False)),
                 joya=bool(datos.get("joya", False)),
+                llegada=int(datos.get("llegada", 0) or 0),
                 canterano=str(datos.get("canterano", "") or ""),                     # v0.4.11.0
                 forma=(str(datos.get("forma", "") or "") if str(datos.get("forma", "") or "") in
                        ("pesima", "mala", "normal", "buena", "imparable") else ""),   # v0.4.26.0

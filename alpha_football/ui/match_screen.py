@@ -1225,8 +1225,9 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 except Exception as e_dep:
                     logger.error(f"No se pudieron depurar los titulares: {e_dep}")
             from alpha_football.engine import simular_rango
-            from alpha_football.engine import sortear_suerte
-            _sl, _sv = sortear_suerte(local, visitante)
+            from alpha_football.engine import evento_poseidos, sortear_suerte
+            _poseidos: list = []
+            _sl, _sv = sortear_suerte(local, visitante, poseidos=_poseidos)
             estado["sim_suerte"] = {"suerte_l": _sl, "suerte_v": _sv}  # v2.3.6: misma suerte en todo el partido
             # v4.1.0: estado REVELADO del partido; el motor simula sobre copias
             from alpha_football.partido_ctx import nuevo_estado
@@ -1242,6 +1243,9 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                                             minutos_previos=_minutos_previos(estado, user_eq, getattr(user_eq, 'alineacion_activa', None)),
                                             ctx=estado['sim_ctx'].copia(),
                 **_ments(local, visitante, user_eq))
+            for _lado in _poseidos:
+                ev1.append(evento_poseidos(_lado, local if _lado == 'l' else visitante))
+                ev1.sort(key=lambda e: e['minuto'])
             estado['sim_resultado'] = True            # marca de inicialización
             estado['sim_eventos'] = ev1               # eventos a revelar (crece con la 2ª mitad)
             estado['sim_minuto'] = 0
@@ -1406,7 +1410,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                                 estado.setdefault('sim_filas', {})[linea] = clase
                             _pausar(estado, 'incidente', "", '')
                             continue
-                        elif tipo == 'caotico':
+                        elif tipo in ('caotico', 'poseidos'):
                             detalle = f"(!) {detalle}"   # v4.1.0: sin emoji (la fuente no lo tiene)
                         elif tipo == 'mentalidad':
                             # v2.5.0: la IA cambió de mentalidad (se ve en el marcador).
@@ -1543,7 +1547,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 elif tipo_fila in ('incidente', 'consecuencia'):
                     bar_color = (255, 215, 0)
                     bg_row_color = (40, 34, 12)
-                elif tipo_fila == 'caotico':
+                elif tipo_fila in ('caotico', 'poseidos'):
                     bar_color = (255, 68, 68)   # Rojo brillante para caos
                     bg_row_color = (45, 15, 20) # Fondo rojo translúcido
                 else:

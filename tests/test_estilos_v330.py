@@ -46,22 +46,22 @@ def test_matriz_de_diego():
 
 
 def test_bono_estilo():
-    assert engine.bono_estilo('artetismo', 'haramball') == 1.10      # v3.9.0: ventaja bajada a 10%
-    assert engine.bono_estilo('haramball', 'artetismo') == 0.91
-    assert engine.bono_estilo('artetismo', 'kloppismo') == 0.91          # Klopp le gana a Arteta
-    assert engine.bono_estilo('haramball', 'kloppismo') == 1.10          # v0.4.26.0: solo el Haramball le gana
-    assert engine.bono_estilo('kloppismo', 'haramball') == 0.91
-    assert engine.bono_estilo('kloppismo', 'choloismo') == 1.04          # sin ventaja clara: ventaja leve de Klopp
-    assert engine.bono_estilo('choloismo', 'kloppismo') == 0.96
-    assert engine.bono_estilo('cruyffismo', 'kloppismo') == 0.96
+    assert engine.bono_estilo('artetismo', 'haramball') == 1.06
+    assert engine.bono_estilo('haramball', 'artetismo') == 0.94
+    assert engine.bono_estilo('artetismo', 'kloppismo') == 0.94          # Klopp le gana a Arteta
+    assert engine.bono_estilo('haramball', 'kloppismo') == 1.06          # v0.4.26.0: solo el Haramball le gana
+    assert engine.bono_estilo('kloppismo', 'haramball') == 0.94
+    assert engine.bono_estilo('kloppismo', 'choloismo') == 1.0           # sin ventaja clara: parejos
+    assert engine.bono_estilo('choloismo', 'kloppismo') == 1.0
+    assert engine.bono_estilo('cruyffismo', 'kloppismo') == 1.0
     assert engine.bono_estilo('kloppismo', 'kloppismo') == 1.0
-    assert engine.bono_estilo('artetismo', 'cruyffismo') == 0.91         # v3.9.0: Cruyff le gana a Arteta
-    assert engine.bono_estilo('anchelottismo', 'kloppismo') == 0.96
+    assert engine.bono_estilo('artetismo', 'cruyffismo') == 0.94         # v3.9.0: Cruyff le gana a Arteta
+    assert engine.bono_estilo('anchelottismo', 'kloppismo') == 1.0
     assert engine.bono_estilo('desconocido', 'haramball') == 1.0
 
 
 def test_kloppismo_gasta_mas():
-    assert ES.factor_gasto_estilo('kloppismo') == 1.2 and ES.factor_gasto_estilo('haramball') == 1.0
+    assert ES.factor_gasto_estilo('kloppismo') == 1.15 and ES.factor_gasto_estilo('haramball') == 1.0
     from alpha_football.ui.menu import load_league_teams
     liga = load_league_teams('premier')
     j = liga.equipos[0].jugadores[0]; j.energia = 100.0

@@ -610,6 +610,15 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             msg_w = get_font('sm').size(msg)[0]
             draw_text(screen, msg, (SCREEN_W // 2 - msg_w // 2, panel.y + 65), size='sm', color=c)
 
+            # Aviso del choque de estilos (mismo bono que usa el motor)
+            from alpha_football.engine import bono_estilo
+            _yo, _riv = (local, visitante) if user_is_local or match_mode == 'amistoso' else (visitante, local)
+            _bono = bono_estilo(getattr(_yo, 'estilo_dt', ''), getattr(_riv, 'estilo_dt', ''))
+            if _bono != 1.0:
+                aviso = "Tu estilo le complica" if _bono > 1 else "Su estilo te complica"
+                draw_text(screen, aviso, (SCREEN_W // 2 - get_font('sm').size(aviso)[0] // 2, panel.y + 92),
+                          size='sm', color='verde' if _bono > 1 else 'rojo')
+
         # Mostrar estilos tácticos del DT de cada equipo
         estilo_l = f"Estilo: {getattr(local, 'estilo_dt', 'Equilibrado').capitalize()}"
         estilo_v = f"Estilo: {getattr(visitante, 'estilo_dt', 'Equilibrado').capitalize()}"

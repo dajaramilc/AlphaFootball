@@ -783,6 +783,7 @@ def fichar(estado: dict, jugador, club, precio: Optional[int] = None) -> tuple[b
             _limpiar_salida(jugador)
         except Exception as e_lim:
             logger.error(f"No se pudo limpiar la salida: {e_lim}")
+        jugador.llegada = int(estado.get('temporada', 1) or 1)
         mi.jugadores.append(jugador)
         estado['fichajes_realizados'] = int(estado.get('fichajes_realizados', 0) or 0) + 1
         de = getattr(club, 'nombre', 'Libre') if club is not None else 'Libre'

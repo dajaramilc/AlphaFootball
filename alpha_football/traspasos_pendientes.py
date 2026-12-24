@@ -81,12 +81,14 @@ def pendiente_de(estado: dict, jugador) -> Optional[dict]:
 
 def diferir_venta(estado: dict, jugador, comprador, monto: int) -> str:
     """Venta cerrada con el mercado cerrado: queda anotada. Devuelve el texto para el correo."""
+    from alpha_football.contraofertas import retencion_venta
     j_ap = jornada_apertura(estado)
     mi = estado.get('mi_equipo')
     _pendientes(estado).append({
         'tipo': 'venta', 'jugador': _nombre(jugador), 'jugador_id': getattr(jugador, 'id', None),
         'origen': getattr(mi, 'nombre', ''), 'destino': getattr(comprador, 'nombre', ''),
-        'monto': int(monto or 0), 'jornada': j_ap, 'fecha': fecha_apertura(estado).isoformat(),
+        'monto': int(monto or 0), 'retencion': retencion_venta(estado, jugador),
+        'jornada': j_ap, 'fecha': fecha_apertura(estado).isoformat(),
         'temporada': int(estado.get('temporada', 1) or 1)})
     try:   # ya está vendido: deja de pedir salir (no sigue la escalada con la directiva)
         from alpha_football.salidas import limpiar
@@ -155,7 +157,7 @@ def _anular_venta(estado: dict, p: dict, origen) -> None:
     from alpha_football import correo as C
     from alpha_football.contraofertas import RETENCION_CLUB
     monto = int(p.get('monto', 0) or 0)
-    neto = monto - int(monto * RETENCION_CLUB)
+    neto = monto - int(monto * float(p.get('retencion', RETENCION_CLUB)))
     comprador = (estado.get('_compradores_pendientes') or {}).pop(p['jugador'], None) or _club(estado, p['destino'])
     if comprador is not None:
         comprador.balance = int(getattr(comprador, 'balance', 0) or 0) + monto
@@ -235,6 +237,7 @@ def _ejecutar_compra(estado: dict, p: dict) -> None:
             _dc(estado).setdefault('fichados_intl', []).append([origen.nombre, _nombre(j)])
     if destino is None:
         return
+    j.llegada = int(estado.get('temporada', 1) or 1)
     destino.jugadores.append(j)
     try:
         from alpha_football.negociacion import registrar_pase, avisar_llegada
