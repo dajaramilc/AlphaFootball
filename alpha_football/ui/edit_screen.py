@@ -55,6 +55,7 @@ R_COL_LISTAS = pygame.Rect(40, 100, 450, 500)
 R_EQ_UP, R_EQ_DOWN = pygame.Rect(440, 180, 30, 30), pygame.Rect(440, 315, 30, 30)
 R_JUG_UP, R_JUG_DOWN = pygame.Rect(440, 405, 30, 30), pygame.Rect(440, 540, 30, 30)
 R_LISTA_UP, R_LISTA_DOWN = pygame.Rect(440, 180, 30, 30), pygame.Rect(440, 540, 30, 30)   # listas de 10
+PX_PESTANA = 13
 R_LIBRES = pygame.Rect(155, 146, 100, 28)
 R_NUEVO = pygame.Rect(265, 146, 205, 28)
 R_FORMULARIO = pygame.Rect(510, 100, 730, 500)
@@ -88,6 +89,16 @@ R_APLICAR = pygame.Rect(40, 615, 300, 50)
 R_VOLVER = pygame.Rect(360, 615, 240, 50)          # v3.9.0: 240 (en 200 no cabía "VOLVER AL MENÚ")
 
 
+def get_font_px(px: int) -> pygame.font.Font:
+    """Fuente de tamaño exacto, para las pestañas angostas."""
+    if px not in _FUENTES_PX:
+        _FUENTES_PX[px] = pygame.font.SysFont("arial", px, bold=True)
+    return _FUENTES_PX[px]
+
+
+_FUENTES_PX: dict = {}
+
+
 def rect_seccion(i: int) -> pygame.Rect:
     """v4.6.0: pestaña i de las secciones (ENTRENADORES, CLUBES, LIGAS, JUGADORES)."""
     return pygame.Rect(40 + i * 200, 62, 190, 32)
@@ -95,7 +106,7 @@ def rect_seccion(i: int) -> pygame.Rect:
 
 def rect_tab_liga(i: int) -> pygame.Rect:
     """v3.9.0: pestaña i de ligas/copas (ING, ESP, ... LIB, UCL)."""
-    return pygame.Rect(50 + i * 44, 110, 41, 30)
+    return pygame.Rect(46 + i * 31, 110, 30, 30)      # 12 países + 2 copas en una fila
 
 
 def rect_division(k: int) -> pygame.Rect:
@@ -336,10 +347,10 @@ def _backfill_ligas(db: dict) -> None:
     clubes: bases viejas (5 países, ligas de 6/8, sin 2ª) se completan con los datos, sin
     repetir nombres de club en ninguna liga. Nunca pisa los clubes ya editados.
     """
-    claves = [_paises.clave_db(t, d) for t in _paises.TIPOS_LIGA for d in (1, 2)]
+    claves = [clave for clave, _t in ligas_editor()]
     usados = {eq.get('nombre') for c in claves for eq in (db.get(c) or []) if isinstance(eq, dict)}
     for tipo in _paises.TIPOS_LIGA:
-        for div in (1, 2):
+        for div in ((1, 2) if _paises.tiene_2a(tipo) else (1,)):
             clave = _paises.clave_db(tipo, div)
             lista = db.get(clave) if isinstance(db.get(clave), list) else []
             if len(lista) >= _paises.EQUIPOS_POR_LIGA:
@@ -367,7 +378,7 @@ def _backfill_ligas(db: dict) -> None:
 def cambiar_division_editor(estado: dict) -> None:
     """v3.7.0: alterna la pestaña del país entre su 1ª y su 2ª (las copas no tienen división)."""
     tipo, div = _tipo_div(estado.get('edit_liga_sel', 'premier'))
-    if div is None:
+    if div is None or not _paises.tiene_2a(tipo):
         return
     estado['edit_liga_sel'] = _paises.clave_db(tipo, 2 if div == 1 else 1)
     for k, v in (('edit_equipo_idx', 0), ('edit_jugador_idx', -1), ('edit_squad_offset', 0),
@@ -480,8 +491,9 @@ def campos_dt(libre: bool) -> tuple:
 
 
 def ligas_editor() -> list:
-    """v4.6.0: [(clave, texto)] de las 16 ligas (8 países × 1ª/2ª) de la sección LIGAS."""
-    return [(_paises.clave_db(p['liga_id'], d), f"{p['corto']} {d}ª") for p in _paises.PAISES for d in (1, 2)]
+    """v4.6.0: [(clave, texto)] de las ligas de la sección LIGAS (1ª y, si el país la tiene, 2ª)."""
+    return [(_paises.clave_db(p['liga_id'], d), f"{p['corto']} {d}ª") for p in _paises.PAISES for d in (1, 2)
+            if d == 1 or p['liga_2a']]
 
 
 def nuevo_dt_libre(db: dict) -> int:
@@ -1065,18 +1077,20 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                 c_bg = COLORS['dorado'] if is_active else COLORS['sel' if tab_rect.collidepoint(mouse_pos) else 'caja']
                 pygame.draw.rect(screen, c_bg, tab_rect)
                 pygame.draw.rect(screen, COLORS['dorado'] if is_active else COLORS['azul'], tab_rect, width=1)
-                draw_text(screen, tab_txt, (tab_rect.x + 5, tab_rect.y + 6), size='sm', color='bg' if is_active else 'blanco')
+                t_tab = get_font_px(PX_PESTANA).render(tab_txt, True, COLORS['bg'] if is_active else COLORS['blanco'])
+                screen.blit(t_tab, t_tab.get_rect(center=tab_rect.center))
                 if click_pos and tab_rect.collidepoint(click_pos):
                     # v3.7.0: al cambiar de país se conserva la división elegida
-                    estado['edit_liga_sel'] = (_paises.clave_db(l_id, div_sel) if div_sel and l_id in _paises.TIPOS_LIGA
-                                               else l_id)
+                    div_nueva = div_sel if div_sel == 1 or _paises.tiene_2a(l_id) else 1
+                    estado['edit_liga_sel'] = (_paises.clave_db(l_id, div_nueva)
+                                               if div_nueva and l_id in _paises.TIPOS_LIGA else l_id)
                     for k, v in (('edit_equipo_idx', 0), ('edit_jugador_idx', -1), ('edit_squad_offset', 0),
                                  ('edit_teams_offset', 0), ('edit_input_activo', None)):
                         estado[k] = v
             if libres:
                 pass
             elif div_sel is not None:
-                for k in (1, 2):
+                for k in ((1, 2) if _paises.tiene_2a(tipo_sel) else (1,)):
                     r_div = rect_division(k)
                     activo_div = (k == div_sel)
                     navegacion.registrar(r_div)

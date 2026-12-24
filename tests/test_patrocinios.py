@@ -461,7 +461,7 @@ def test_reales_existen_y_son_compatibles():
         if division == 1:
             for q in liga.equipos:
                 primeras[q.nombre] = tipo
-    assert len(primeras) == 96
+    assert len(primeras) == 144
     assert len(PAT.PATROCINIOS_REALES) >= 60
     viejos = list(PAT.PATROCINIOS_REALES.items())
     viejos = viejos[:[c for c, _d in viejos].index('Bayerna de Munich')]   # las ligas nuevas: test_identidad_clubes

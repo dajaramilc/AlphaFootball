@@ -65,7 +65,7 @@ def test_asignar_real_local_y_una_sola_vez():
 
 def test_regen_de_pais_sin_lista_toma_el_del_club():
     viejo = Jugador(nombre="Jean", apellido="Dupont", posicion="DEL", ataque=70, defensa=40, fisico=65,
-                    tecnica=70, mental=65, id=991, edad=36, nacionalidad="Francia")
+                    tecnica=70, mental=65, id=991, edad=36, nacionalidad="Japón")
     regen = R.generar_regen(viejo, random.Random(1), 992, set(), pais_club="Inglaterra")
     assert regen.nacionalidad == "Inglaterra"
     viejo.nacionalidad = "Brasil"

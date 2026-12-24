@@ -105,8 +105,8 @@ def test_direccion_clic_selecciona_y_cambia():
 def test_otras_ligas_muestra_las_10():
     e = estado_carrera(division=2)
     ligas = otras_ligas_screen.ligas_disponibles(e)
-    from alpha_football.paises import TIPOS_LIGA as _T   # v3.7.0: 8 países × 2 divisiones
-    assert len(ligas) == 2 * len(_T)
+    from alpha_football.paises import TIPOS_LIGA as _T, tiene_2a   # Arabia y MLS sin 2ª
+    assert len(ligas) == len(_T) + sum(tiene_2a(t) for t in _T)
     assert ligas[0][0].startswith("Inglaterra") and ligas[1][0].startswith("Inglaterra")
     pygame.event.clear()
     assert otras_ligas_screen.render(screen, e) is None

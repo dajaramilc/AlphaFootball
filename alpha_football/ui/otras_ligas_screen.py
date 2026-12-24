@@ -48,8 +48,8 @@ def rect_division(k: int) -> pygame.Rect:
 
 
 def rect_pais(i: int) -> pygame.Rect:
-    """v3.7.0: fila del país i (8 países)."""
-    return pygame.Rect(34, 176 + i * 54, 310, 46)
+    """v3.7.0: fila del país i (12 países)."""
+    return pygame.Rect(34, 176 + i * 38, 310, 33)
 
 
 def rect_tab_copas() -> pygame.Rect:
@@ -146,7 +146,7 @@ def _render_copas(screen, estado: dict, mouse_pos, click_pos, teclas: list) -> N
             tuya = bool(user) and user in (reg_int.get('local'), reg_int.get('visitante')) and not reg_int.get('jugado')
         else:
             tuya = CP.tipo_copa_user(estado) == tipo
-        draw_text(screen, f"{_nombre_copa(tipo).upper()}{'  (tu copa)' if tuya else ''}", (r.x + 12, r.y + 10),
+        draw_text(screen, f"{_nombre_copa(tipo).upper()}{'  (tu copa)' if tuya else ''}", (r.x + 12, r.y + 7),
                   size='sm', color='dorado' if activo else ('verde' if hover else 'blanco'))
     for i, tipo in enumerate(COPAS_OTRAS):          # resumen de cada copa debajo del selector
         y = rect_pais(len(COPAS_OTRAS)).y + i * 70
@@ -296,7 +296,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         lista = R_LISTA
         draw_panel(screen, lista)
         div_sel = getattr(ligas[sel][1], 'division', 1) or 1
-        for k, div in enumerate((1, 2)):
+        divisiones = (1, 2) if _paises.tiene_2a(getattr(ligas[sel][1], 'tipo', '')) else (1,)
+        for k, div in enumerate(divisiones):
             r = rect_division(k)
             activo = div == div_sel
             hover = r.collidepoint(mouse_pos)
@@ -319,7 +320,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             pygame.draw.rect(screen, COLORS['dorado'] if activo else COLORS['azul'], r,
                              width=3 if activo else 1)
             marca = "  (tu país)" if tipo == tipo_user else ""
-            draw_text(screen, f"{nombres_pais.get(tipo, tipo)}{marca}", (r.x + 12, r.y + 10), size='sm',
+            draw_text(screen, f"{nombres_pais.get(tipo, tipo)}{marca}", (r.x + 12, r.y + 7), size='sm',
                       color='dorado' if activo else ('verde' if hover else 'blanco'))
             if click_pos and r.collidepoint(click_pos):
                 sel = _indice(ligas, tipo, div_sel)
@@ -335,8 +336,10 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         nombre_l = _paises.nombre_liga(getattr(liga, 'tipo', ''), getattr(liga, 'division', 1) or 1)   # v3.7.0
         draw_text(screen, (nombre_l or getattr(liga, 'nombre', etiqueta)).upper()[:48],
                   (panel.x + 16, panel.y + 10), size='md', color='dorado')
-        draw_text(screen, f"Jornadas jugadas: {ult_jornada}/{getattr(liga, 'num_jornadas', '?')}  ·  "
-                          f"{'Top 2 ascienden' if es_segunda else f'Top {_cupo_copa(liga)} a copa · últimos 2 descienden'}",
+        baja = _paises.tiene_2a(getattr(liga, 'tipo', ''))
+        reglas = ('Top 2 ascienden' if es_segunda else
+                  f'Top {_cupo_copa(liga)} a copa · últimos 2 descienden' if baja else 'Sin copa ni descenso')
+        draw_text(screen, f"Jornadas jugadas: {ult_jornada}/{getattr(liga, 'num_jornadas', '?')}  ·  {reglas}",
                   (panel.x + 16, panel.y + 42), size='sm', color='azul')
 
         headers = ["#", "Equipo", "PJ", "PG", "PE", "PP", "GF", "GC", "DG", "PTS", "DT"]   # v3.4.0: + DT
@@ -352,7 +355,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             if es_segunda:
                 col = 'verde' if idx <= 2 else 'blanco'
             else:
-                col = 'verde' if idx <= _cupo_copa(liga) else ('rojo' if idx >= n - 1 else 'blanco')
+                col = 'verde' if idx <= _cupo_copa(liga) else ('rojo' if baja and idx >= n - 1 else 'blanco')
             if mi_equipo is not None and eq.id == mi_equipo.id:
                 pygame.draw.rect(screen, COLORS['sel'], pygame.Rect(tx - 6, y - 3, 850, FILA - 2))
             dg = eq.gf - eq.gc

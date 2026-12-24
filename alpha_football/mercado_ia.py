@@ -30,26 +30,8 @@ def _ultimo_portero(equipo: Any, jugador: Any) -> bool:
     except Exception:
         return False
 
-# Rango de presupuesto de fichajes (USD) por (liga, división): club de 2 estrellas → 5 estrellas.
-PRESUPUESTO_RANGO = {
-    ('premier', 1): (60_000_000, 220_000_000),
-    ('laliga', 1): (35_000_000, 200_000_000),
-    ('brasil', 1): (10_000_000, 45_000_000),
-    ('argentina', 1): (6_000_000, 30_000_000),
-    ('betplay', 1): (2_000_000, 12_000_000),
-    ('premier', 2): (12_000_000, 40_000_000),
-    ('laliga', 2): (4_000_000, 15_000_000),
-    ('brasil', 2): (2_000_000, 8_000_000),
-    ('argentina', 2): (1_000_000, 4_000_000),
-    ('betplay', 2): (500_000, 2_500_000),
-    # v3.7.0: Italia como LaLiga; Uruguay y Ecuador como BetPlay.
-    ('seriea', 1): (35_000_000, 200_000_000),
-    ('seriea', 2): (4_000_000, 15_000_000),
-    ('uruguay', 1): (2_000_000, 12_000_000),
-    ('uruguay', 2): (500_000, 2_500_000),
-    ('ecuador', 1): (2_000_000, 12_000_000),
-    ('ecuador', 2): (500_000, 2_500_000),
-}
+# Rango de presupuesto de fichajes (USD) por (liga, división): club de 2 estrellas → 5 estrellas (paises.ECONOMIA).
+from alpha_football.paises import PRESUPUESTO_RANGO  # noqa: E402
 INGRESO_TEMPORADA = 0.7        # fracción del presupuesto base que ingresa cada temporada (IA)
 PRECIO_REMATE = 0.60           # v4.6.0: un club en quiebra remata a sus figuras al 60% del valor
 N_REMATE = (2, 3)
@@ -515,6 +497,9 @@ def _buscar_refuerzo(comprador: Any, tipo_c: str, div_c: int, equipos: list, mi_
         top3 = None   # v3.7.0: perezoso (16 ligas: ordenar cada plantilla para cada comprador era lo más caro)
         nivel_v = None
         for j in vendedor.jugadores:
+            # primero lo barato: casi todos caen aquí y lo de abajo (ventana, portero) cuesta mucho con 22 ligas
+            if j.posicion != posicion or j.overall < ovr_flojo + MEJORA_MINIMA:
+                continue
             if getattr(j, 'prestamo', None):   # a préstamo: no se toca
                 continue
             if _ultimo_portero(vendedor, j):    # no se vende al último portero
@@ -522,8 +507,6 @@ def _buscar_refuerzo(comprador: Any, tipo_c: str, div_c: int, equipos: list, mi_
             if getattr(j, 'remate', False):    # v0.4.21.0: en remate: primero el user (resolver_remates)
                 continue
             if traspasado_en_ventana(estado, j):   # ya cambió de club en esta ventana
-                continue
-            if j.posicion != posicion or j.overall < ovr_flojo + MEJORA_MINIMA:
                 continue
             if getattr(j, 'lesion_dias', 0) > 0:
                 continue

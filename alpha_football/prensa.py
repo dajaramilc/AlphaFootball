@@ -782,7 +782,8 @@ def situacion_liga(estado: dict, ctx: dict, fase: str) -> dict:
         p0, q0 = antes[mi.id], rival_fuerte(antes)
         s['campeon_ya'] = p0 > q0 + 3 * quedan
         s['cerca'] = (not s['campeon_ya']) and p0 + 3 > q0 + 3 * quedan
-        primera = getattr(liga, 'division', 1) == 1
+        from alpha_football.paises import sin_descenso
+        primera = getattr(liga, 'division', 1) == 1 and not sin_descenso(getattr(liga, 'tipo', ''))   # sin 2ª nadie baja
         ref, r = (ahora, quedan - 1) if post else (antes, quedan)      # r = partidos que le quedan después
         if primera:
             s['descendido'] = sum(1 for k, v in ref.items() if k != mi.id and v > ref[mi.id] + 3 * r) >= n - 2
@@ -862,7 +863,8 @@ def _motivo_liga(estado: dict, ctx: dict, fase: str) -> tuple:
     diferencia = ctx.get('diferencia_lider', 0)
     if quedan <= 6 and (puesto == 1 or diferencia <= 3) and (not post or sl['titulo_vivo']):
         return 'titulo', sl
-    if getattr(liga, 'division', 1) == 1 and puesto >= n - 1 and jornada >= 4:
+    from alpha_football.paises import sin_descenso
+    if getattr(liga, 'division', 1) == 1 and not sin_descenso(getattr(liga, 'tipo', '')) and puesto >= n - 1 and jornada >= 4:
         return 'descenso', sl
     if puesto == 1 and jornada >= 4:
         return 'lider', sl

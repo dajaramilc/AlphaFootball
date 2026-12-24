@@ -31,18 +31,13 @@ except Exception:
 
 logger = logging.getLogger(__name__)
 
+from alpha_football.paises import BONO_LIGA, BONO_LIGA_2A  # noqa: E402
+
 
 # v2.3 (Fase 2): tabla de bono de 2ª división DUPLICADO (×2) en todas las ligas.
 # Expuesta a nivel de módulo para que los tests la puedan importar.
 # Pedido de Diego: "en bono de 2da division duplicalo en todas las ligas".
-_BONO_LIGA_2A_X2 = {
-    'premier':    [30_000_000, 16_000_000,  8_000_000, 4_000_000, 4_000_000, 2_000_000],
-    'laliga':     [24_000_000, 12_000_000,  6_000_000, 3_000_000, 3_000_000, 1_600_000],
-    'seriea':     [24_000_000, 12_000_000,  6_000_000, 3_000_000, 3_000_000, 1_600_000],   # v3.7.0
-    'brasil':     [12_000_000,  6_000_000,  3_000_000, 1_600_000, 1_600_000, 1_000_000],
-    'argentina':  [ 6_000_000,  3_000_000,  1_600_000, 1_000_000, 1_000_000,   600_000],
-    'betplay':    [ 4_000_000,  2_000_000,  1_000_000,   600_000,   600_000,   400_000],
-}
+_BONO_LIGA_2A_X2 = BONO_LIGA_2A
 
 
 def _swap_promocion(liga_1a, liga_2a) -> tuple[list, list]:
@@ -172,14 +167,6 @@ def avanzar_nueva_temporada(estado: dict) -> None:
             # F6/F7 (v0.8.2): bono de fin de temporada VARIABLE por país del usuario
             # (liga) y por continente (copa).
             # Recompensas de LIGA (per-country, ya acordadas):
-            _BONO_LIGA_POR_PAIS = {
-                'premier':    [150_000_000, 90_000_000, 50_000_000, 50_000_000, 25_000_000, 25_000_000, 10_000_000, 10_000_000, 10_000_000, 10_000_000, 10_000_000, 10_000_000],
-                'laliga':     [100_000_000, 60_000_000, 30_000_000, 30_000_000, 15_000_000, 15_000_000,  5_000_000,  5_000_000,  5_000_000,  5_000_000,  5_000_000,  5_000_000],
-                'seriea':     [100_000_000, 60_000_000, 30_000_000, 30_000_000, 15_000_000, 15_000_000,  5_000_000,  5_000_000,  5_000_000,  5_000_000,  5_000_000,  5_000_000],   # v3.7.0
-                'brasil':     [ 60_000_000, 35_000_000, 20_000_000, 20_000_000, 10_000_000, 10_000_000,  3_000_000,  3_000_000,  3_000_000,  3_000_000,  3_000_000,  3_000_000],
-                'argentina':  [ 30_000_000, 18_000_000, 10_000_000, 10_000_000,  5_000_000,  5_000_000,  2_000_000,  2_000_000,  2_000_000,  2_000_000,  2_000_000,  2_000_000],
-                'betplay':    [ 20_000_000, 12_000_000,  7_000_000,  7_000_000,  3_000_000,  3_000_000,  1_000_000,  1_000_000,  1_000_000,  1_000_000,  1_000_000,  1_000_000],
-            }
             # v2.3 (Fase 2): tabla de 2ª división ×2 (declarada a nivel de módulo arriba)
             # — _BONO_LIGA_2A_X2
             tipo_liga = getattr(liga, 'tipo', '') or ''
@@ -188,7 +175,7 @@ def avanzar_nueva_temporada(estado: dict) -> None:
             if liga_division == 2:
                 tabla_bonos = _BONO_LIGA_2A_X2.get(tipo_liga) or _BONO_LIGA_2A_X2['betplay']
             else:
-                tabla_bonos = _BONO_LIGA_POR_PAIS.get(tipo_liga) or _BONO_LIGA_POR_PAIS['betplay']
+                tabla_bonos = BONO_LIGA.get(tipo_liga) or BONO_LIGA['betplay']
             # índice por posición (1..N) con cap a la longitud de la tabla
             idx_liga = max(0, min(len(tabla_bonos) - 1, posicion - 1))
             bono_liga = tabla_bonos[idx_liga]
@@ -402,6 +389,14 @@ def avanzar_nueva_temporada(estado: dict) -> None:
             if _paises is None or getattr(liga_r, 'tipo', None) in _paises:
                 _TS.reiniciar_ligas([liga_r])   # 4 y 5: tablas, estadísticas, sanciones y calendario nuevo (tu continente)
             _TS.envejecer_ligas([liga_r])       # 4b: desarrollo pasivo de fin de temporada: anual y para todos
+
+        try:    # los de «Otros» también cumplen años
+            from alpha_football.data import otros
+            from alpha_football.desarrollo import progresar_pasivo
+            if otros.club(estado) is not None:
+                progresar_pasivo(otros.club(estado), 1)
+        except Exception as e_ot:
+            logger.error(f"Error envejeciendo el club «Otros»: {e_ot}")
 
         try:  # v4.4.0: tope bajón + curva por edad y correo al user con los cambios de nivel
             from alpha_football.nivel_temporada import aplicar_topes
@@ -625,14 +620,6 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             # v3.8.0: fase de copa derivada del motor
             mejor_fase = (estado.get('copa_mejor_fase_temp') or 'Fase de liga') if estado.get('copa_user_en_copa') else 'No clasificado'
             # Reutilizamos las mismas tablas (deben coincidir con las de avanzar_nueva_temporada)
-            _BONO_LIGA_POR_PAIS = {
-                'premier':    [150_000_000, 90_000_000, 50_000_000, 50_000_000, 25_000_000, 25_000_000, 10_000_000, 10_000_000, 10_000_000, 10_000_000, 10_000_000, 10_000_000],
-                'laliga':     [100_000_000, 60_000_000, 30_000_000, 30_000_000, 15_000_000, 15_000_000,  5_000_000,  5_000_000,  5_000_000,  5_000_000,  5_000_000,  5_000_000],
-                'seriea':     [100_000_000, 60_000_000, 30_000_000, 30_000_000, 15_000_000, 15_000_000,  5_000_000,  5_000_000,  5_000_000,  5_000_000,  5_000_000,  5_000_000],   # v3.7.0
-                'brasil':     [ 60_000_000, 35_000_000, 20_000_000, 20_000_000, 10_000_000, 10_000_000,  3_000_000,  3_000_000,  3_000_000,  3_000_000,  3_000_000,  3_000_000],
-                'argentina':  [ 30_000_000, 18_000_000, 10_000_000, 10_000_000,  5_000_000,  5_000_000,  2_000_000,  2_000_000,  2_000_000,  2_000_000,  2_000_000,  2_000_000],
-                'betplay':    [ 20_000_000, 12_000_000,  7_000_000,  7_000_000,  3_000_000,  3_000_000,  1_000_000,  1_000_000,  1_000_000,  1_000_000,  1_000_000,  1_000_000],
-            }
             # v2.3: tabla de 2ª división ×2 (declarada a nivel de módulo arriba)
             # — _BONO_LIGA_2A_X2
             tipo_liga_b = getattr(liga, 'tipo', '') or ''
@@ -641,7 +628,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             if liga_division_b == 2:
                 tabla_bonos_b = _BONO_LIGA_2A_X2.get(tipo_liga_b) or _BONO_LIGA_2A_X2['betplay']
             else:
-                tabla_bonos_b = _BONO_LIGA_POR_PAIS.get(tipo_liga_b) or _BONO_LIGA_POR_PAIS['betplay']
+                tabla_bonos_b = BONO_LIGA.get(tipo_liga_b) or BONO_LIGA['betplay']
             idx_b = max(0, min(len(tabla_bonos_b) - 1, pos_user - 1))
             bono_liga = tabla_bonos_b[idx_b]
             bono_copa = _premios_copa_temporada(estado)      # v3.8.0: premios por fase ya cobrados

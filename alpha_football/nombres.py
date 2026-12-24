@@ -14,6 +14,8 @@ from typing import Optional
 logger = logging.getLogger(__name__)
 
 _USADOS: set = set()
+# sin país conocido no se sortean: así los rellenos de las ligas de siempre salen como antes
+FUERA_DEL_AZAR = ('Alemania', 'Arabia Saudita', 'Estados Unidos', 'Francia')
 
 
 def _clave(nombre: str, apellido: str) -> str:
@@ -23,7 +25,8 @@ def _clave(nombre: str, apellido: str) -> str:
 def _pools(pais: str, rng) -> tuple:
     """(nombres, apellidos) del país; sin país conocido, los de un país al azar (no mezcla)."""
     from alpha_football.retiros import NOMBRES_POR_PAIS
-    return NOMBRES_POR_PAIS.get(pais) or NOMBRES_POR_PAIS[rng.choice(sorted(NOMBRES_POR_PAIS))]
+    return NOMBRES_POR_PAIS.get(pais) or NOMBRES_POR_PAIS[rng.choice(
+        sorted(p for p in NOMBRES_POR_PAIS if p not in FUERA_DEL_AZAR))]
 
 
 def en_uso(nombre: str, apellido: str) -> bool:
@@ -92,6 +95,32 @@ def _todos_los_jugadores(estado: dict) -> list:
             vistos_j.add(id(j))
             jugadores.append(j)
     return jugadores
+
+
+MINIMO_PLANTILLA, MINIMO_PORTEROS = 18, 2
+
+
+def quitar_copias(estado: dict) -> int:
+    """Carrera nueva: quien ya juega en las ligas de siempre (las que manda el editor) no sale además en una de las
+    ligas nuevas. Sin esto, `desduplicar` bautizaría a la copia con un nombre cualquiera. Tu club no se toca."""
+    from alpha_football.paises import LIGAS_NUEVAS
+    mi, viejos, nuevos = estado.get('mi_equipo'), set(), []
+    for clave in ('primera_division', 'segunda_division'):
+        for tipo, liga in (estado.get(clave) or {}).items():
+            for eq in getattr(liga, 'equipos', []) or []:
+                if getattr(liga, 'tipo', tipo) in LIGAS_NUEVAS and eq is not mi:
+                    nuevos.append(eq)
+                else:
+                    viejos.update(_clave(j.nombre, j.apellido) for j in eq.jugadores)
+    quitados = 0
+    for eq in nuevos:
+        for j in [x for x in eq.jugadores if _clave(x.nombre, x.apellido) in viejos]:
+            if len(eq.jugadores) <= MINIMO_PLANTILLA or (
+                    j.posicion == 'POR' and sum(x.posicion == 'POR' for x in eq.jugadores) <= MINIMO_PORTEROS):
+                continue                        # se queda, y desduplicar lo renombra
+            eq.jugadores.remove(j)
+            quitados += 1
+    return quitados
 
 
 def desduplicar(estado: dict) -> int:

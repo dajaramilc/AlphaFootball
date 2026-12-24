@@ -157,6 +157,11 @@ class Jugador:
         return f"{self.nombre} {self.apellido}".strip()
 
     @property
+    def nombre_corto(self) -> str:
+        """Inicial y apellido; solo el apellido si tiene un único nombre."""
+        return f"{self.nombre[:1]}. {self.apellido}" if self.nombre else self.apellido
+
+    @property
     def disponible(self) -> bool:
         """Indica si el jugador puede ser alineado en el partido."""
         from alpha_football.sanciones import sancionado   # la sanción de la competición que se juega

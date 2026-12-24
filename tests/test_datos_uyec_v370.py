@@ -60,8 +60,8 @@ def test_dt_y_clasicos_1a():
 
 def test_relleno_internacional():
     from alpha_football.data import internacional as I
-    assert len(I.RELLENO_CHAMPIONS) == 21 and len(I.RELLENO_LIBERTADORES) == 4
-    assert len(set(I.RELLENO_CHAMPIONS)) == 21 and len(set(I.RELLENO_LIBERTADORES)) == 4
+    assert len(I.RELLENO_CHAMPIONS) == 12 and len(I.RELLENO_LIBERTADORES) == 4
+    assert len(set(I.RELLENO_CHAMPIONS)) == 12 and len(set(I.RELLENO_LIBERTADORES)) == 4
     datos = {**I.DATOS_CHAMPIONS, **I.DATOS_LIBERTADORES}
     for club in I.RELLENO_CHAMPIONS:
         assert club in I.DATOS_CHAMPIONS, club
@@ -72,7 +72,7 @@ def test_relleno_internacional():
         assert datos[club].get('pais'), club
         _validar_plantel('internacional', club, datos[club]['jugadores'], 93, vistos)
     paises = [datos[c]['pais'] for c in I.RELLENO_CHAMPIONS]
-    esperado = {'Alemania': 5, 'Francia': 4, 'Portugal': 3, 'Países Bajos': 3, 'Bélgica': 1,
+    esperado = {'Portugal': 3, 'Países Bajos': 3, 'Bélgica': 1,
                 'Escocia': 1, 'Turquía': 1, 'Austria': 1, 'Croacia': 1, 'Ucrania': 1}
     assert {p: paises.count(p) for p in set(paises)} == esperado, paises
     assert sorted(datos[c]['pais'] for c in I.RELLENO_LIBERTADORES) == sorted(['Chile', 'Paraguay', 'Perú', 'Bolivia'])

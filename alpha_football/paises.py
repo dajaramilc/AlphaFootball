@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-v3.7.0: registro central de países y ligas (8 países × 1ª/2ª = 16 ligas).
+v3.7.0: registro central de países y ligas (12 países; Arabia y la MLS solo tienen 1ª).
 
 Reemplaza las listas fijas de ligas que estaban repartidas por el código (menu, market,
 plantilla, copa, premios, negociación...). Todo lo que necesite "qué ligas hay", "de qué
@@ -15,6 +15,8 @@ from typing import Any, Optional
 logger = logging.getLogger(__name__)
 
 # v3.7.0: orden de la grilla del alta. Los nombres de las ligas que ya existían se conservan.
+# 'region' decide la copa y la valoración; 'calendario' (si falta, el de su región) los meses en que se
+# juega; 'liga_2a' None = país sin 2ª división; 'datos_reales' = sus medias no se reajustan al cargar.
 PAISES = [
     {'codigo': 'inglaterra', 'nombre': 'Inglaterra', 'liga_id': 'premier', 'emoji': 'EN', 'region': 'europa',
      'liga': 'Premier League Parodia', 'liga_2a': 'Premier League Parodia - Championship', 'corto': 'ING'},
@@ -34,11 +36,93 @@ PAISES = [
      'liga': 'Liga AUF Uruguaya Parodia', 'liga_2a': 'Segunda AUF Parodia', 'corto': 'URU'},
     {'codigo': 'ecuador', 'nombre': 'Ecuador', 'liga_id': 'ecuador', 'emoji': 'EC', 'region': 'sudamerica',
      'liga': 'LigaPro Ecuador Parodia', 'liga_2a': 'LigaPro Serie B Parodia', 'corto': 'ECU'},
+    {'codigo': 'alemania', 'nombre': 'Alemania', 'liga_id': 'alemania', 'emoji': 'DE', 'region': 'europa',
+     'liga': 'League Hit', 'liga_2a': 'Ler League', 'corto': 'ALE', 'datos_reales': True},
+    {'codigo': 'francia', 'nombre': 'Francia', 'liga_id': 'francia', 'emoji': 'FR', 'region': 'europa',
+     'liga': 'Farmers League', 'liga_2a': 'Baggette League', 'corto': 'FRA', 'datos_reales': True},
+    {'codigo': 'arabia', 'nombre': 'Arabia Saudita', 'liga_id': 'arabia', 'emoji': 'SA', 'region': 'asia',
+     'calendario': 'europa', 'liga': 'Liga de Camellos', 'liga_2a': None, 'corto': 'ARA', 'datos_reales': True},
+    {'codigo': 'mls', 'nombre': 'Estados Unidos', 'liga_id': 'mls', 'emoji': 'US', 'region': 'norteamerica',
+     'calendario': 'sudamerica', 'liga': 'Messi Love Sucks', 'liga_2a': None, 'corto': 'MLS', 'datos_reales': True},
 ]
 TIPOS_LIGA = tuple(p['liga_id'] for p in PAISES)
 EUROPA = tuple(p['liga_id'] for p in PAISES if p['region'] == 'europa')
 SUDAMERICA = tuple(p['liga_id'] for p in PAISES if p['region'] == 'sudamerica')
+LIGAS_NUEVAS = ('alemania', 'francia', 'arabia', 'mls')      # las que llegaron después de la base editada
 EQUIPOS_POR_LIGA = 12
+
+_M = 1_000_000
+# Premio de liga según el puesto (1º..12º) y, en 2ª, del 1º al 6º (el resto cobra como el 6º).
+_BONO_TOP = [150, 90, 50, 50, 25, 25, 10, 10, 10, 10, 10, 10]
+_BONO_ALTO = [100, 60, 30, 30, 15, 15, 5, 5, 5, 5, 5, 5]
+_BONO_MEDIO = [60, 35, 20, 20, 10, 10, 3, 3, 3, 3, 3, 3]
+_BONO_BAJO = [30, 18, 10, 10, 5, 5, 2, 2, 2, 2, 2, 2]
+_BONO_MINIMO = [20, 12, 7, 7, 3, 3, 1, 1, 1, 1, 1, 1]
+_2A_TOP = [30, 16, 8, 4, 4, 2]
+_2A_ALTO = [24, 12, 6, 3, 3, 1.6]
+_2A_MEDIO = [12, 6, 3, 1.6, 1.6, 1]
+_2A_BAJO = [6, 3, 1.6, 1, 1, .6]
+_2A_MINIMO = [4, 2, 1, .6, .6, .4]
+# Economía de cada liga. 'presupuesto' y 'factor_ingresos': (1ª, 2ª); el presupuesto va en millones, del club
+# de 2 estrellas al de 5. 'cupos' = plazas a su copa internacional (0 = no tiene). 'fuerza' = tope de media.
+ECONOMIA = {
+    'premier':   {'presupuesto': ((60, 220), (12, 40)), 'factor_ingresos': (1.0, 1.5), 'fuerza': 85, 'cupos': 5,
+                  'bono': (_BONO_TOP, _2A_TOP)},
+    'laliga':    {'presupuesto': ((35, 200), (4, 15)), 'factor_ingresos': (1.0, 3.4), 'fuerza': 85, 'cupos': 5,
+                  'bono': (_BONO_ALTO, _2A_ALTO)},
+    'seriea':    {'presupuesto': ((35, 200), (4, 15)), 'factor_ingresos': (1.0, 2.7), 'fuerza': 85, 'cupos': 5,
+                  'bono': (_BONO_ALTO, _2A_ALTO)},
+    'brasil':    {'presupuesto': ((10, 45), (2, 8)), 'factor_ingresos': (1.0, 1.2), 'fuerza': 80, 'cupos': 7,
+                  'bono': (_BONO_MEDIO, _2A_MEDIO)},
+    'argentina': {'presupuesto': ((6, 30), (1, 4)), 'factor_ingresos': (1.0, 2.4), 'fuerza': 80, 'cupos': 6,
+                  'bono': (_BONO_BAJO, _2A_BAJO)},
+    'betplay':   {'presupuesto': ((2, 12), (.5, 2.5)), 'factor_ingresos': (2.7, 4.4), 'fuerza': 76, 'cupos': 5,
+                  'bono': (_BONO_MINIMO, _2A_MINIMO)},
+    'uruguay':   {'presupuesto': ((2, 12), (.5, 2.5)), 'factor_ingresos': (1.6, 2.6), 'fuerza': 76, 'cupos': 5,
+                  'bono': (_BONO_MINIMO, _2A_MINIMO)},
+    'ecuador':   {'presupuesto': ((2, 12), (.5, 2.5)), 'factor_ingresos': (1.3, 2.5), 'fuerza': 76, 'cupos': 5,
+                  'bono': (_BONO_MINIMO, _2A_MINIMO)},
+    'alemania':  {'presupuesto': ((30, 170), (3, 12)), 'factor_ingresos': (.85, 5.6), 'fuerza': 85, 'cupos': 5,
+                  'bono': (_BONO_ALTO, _2A_MEDIO)},
+    'francia':   {'presupuesto': ((20, 150), (2, 9)), 'factor_ingresos': (1.0, 5.8), 'fuerza': 85, 'cupos': 4,
+                  'bono': (_BONO_ALTO, _2A_BAJO)},
+    'arabia':    {'presupuesto': ((50, 200), None), 'factor_ingresos': (.85, None), 'fuerza': 82, 'cupos': 0,
+                  'factor_sueldo': 2.0, 'bono': (_BONO_TOP, None)},
+    'mls':       {'presupuesto': ((8, 40), None), 'factor_ingresos': (1.5, None), 'fuerza': 78, 'cupos': 0,
+                  'bono': (_BONO_MEDIO, None)},
+}
+PRESUPUESTO_RANGO = {(t, d): (int(r[0] * _M), int(r[1] * _M))
+                     for t, e in ECONOMIA.items() for d, r in enumerate(e['presupuesto'], 1) if r}
+FACTOR_INGRESOS = {(t, d): f for t, e in ECONOMIA.items() for d, f in enumerate(e['factor_ingresos'], 1) if f}
+FUERZA_LIGA = {t: e['fuerza'] for t, e in ECONOMIA.items()}
+BONO_LIGA = {t: [int(x * _M) for x in e['bono'][0]] for t, e in ECONOMIA.items()}
+BONO_LIGA_2A = {t: [int(x * _M) for x in e['bono'][1]] for t, e in ECONOMIA.items() if e['bono'][1]}
+
+
+def tiene_2a(tipo: str) -> bool:
+    return bool((pais_de(tipo) or {}).get('liga_2a'))
+
+
+def sin_descenso(tipo: str) -> bool:
+    """Los países conocidos que no tienen 2ª: ahí nadie baja."""
+    return pais_de(tipo) is not None and not tiene_2a(tipo)
+
+
+def calendario_de(tipo: str) -> str:
+    """'europa' o 'sudamerica': en qué meses se juega esa liga (o copa)."""
+    p = pais_de(tipo) or {}
+    cal = p.get('calendario') or p.get('region')
+    return 'sudamerica' if cal == 'sudamerica' or tipo == 'libertadores' else 'europa'
+
+
+def paises_del_calendario(cal: str) -> tuple:
+    return tuple(t for t in TIPOS_LIGA if calendario_de(t) == cal)
+
+
+def copa_de_liga(tipo: str) -> Optional[str]:
+    """'champions' / 'libertadores' según la región; None si ese país no tiene torneo internacional."""
+    return 'champions' if es_europa(tipo) else 'libertadores' if es_sudamerica(tipo) else None
+
 
 _POR_TIPO = {p['liga_id']: p for p in PAISES}
 _POR_CODIGO = {p['codigo']: p for p in PAISES}
@@ -97,7 +181,7 @@ def nombre_liga_defecto(tipo: str, division: int = 1) -> str:
     p = pais_de(tipo)
     if not p:
         return f"Liga {str(tipo).upper()} Parodia"
-    return p['liga_2a'] if int(division or 1) == 2 else p['liga']
+    return (p['liga_2a'] or p['liga']) if int(division or 1) == 2 else p['liga']
 
 
 def nombre_liga(tipo: str, division: int = 1) -> str:
@@ -160,7 +244,7 @@ def cargar_datos_liga(tipo: str, division: int = 1) -> Optional[Any]:
     Liga cruda desde data/<tipo>.py o data/segunda_<tipo>.py (sin post-procesos).
     None si el país todavía no tiene datos (módulo inexistente) o la liga viene vacía.
     """
-    if tipo not in TIPOS_LIGA:
+    if tipo not in TIPOS_LIGA or (int(division or 1) == 2 and not tiene_2a(tipo)):
         return None
     modulo = f"alpha_football.data.{'segunda_' if int(division or 1) == 2 else ''}{tipo}"
     try:
@@ -235,7 +319,7 @@ def completar_ligas(estado: dict) -> None:
                     continue
                 if len(liga.equipos) < EQUIPOS_POR_LIGA:
                     usados = _usados()
-                    for fuente_div in (div, 3 - div):
+                    for fuente_div in ((div, 3 - div) if tiene_2a(tipo) else (div,)):
                         fuente = _cargada(tipo, fuente_div)
                         for eq in (getattr(fuente, 'equipos', None) or []):
                             if len(liga.equipos) >= EQUIPOS_POR_LIGA:

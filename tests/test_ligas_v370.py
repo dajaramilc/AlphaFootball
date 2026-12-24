@@ -11,12 +11,13 @@ from alpha_football import paises as P
 
 
 def test_registro_paises():
-    assert P.TIPOS_LIGA == ('premier', 'laliga', 'seriea', 'brasil', 'argentina', 'betplay', 'uruguay', 'ecuador')
-    assert P.EUROPA == ('premier', 'laliga', 'seriea') and 'uruguay' in P.SUDAMERICA
+    assert P.TIPOS_LIGA == ('premier', 'laliga', 'seriea', 'brasil', 'argentina', 'betplay', 'uruguay', 'ecuador',
+                            'alemania', 'francia', 'arabia', 'mls')
+    assert P.EUROPA == ('premier', 'laliga', 'seriea', 'alemania', 'francia') and 'uruguay' in P.SUDAMERICA
     assert P.num_jornadas(12) == 22 and P.num_jornadas(6) == 10
     assert P.es_sudamerica('libertadores') and not P.es_europa('ecuador')
     from alpha_football.ui import menu
-    assert tuple(menu.TIPOS_LIGA) == P.TIPOS_LIGA and len(menu.PAISES_DISPONIBLES) == 8
+    assert tuple(menu.TIPOS_LIGA) == P.TIPOS_LIGA and len(menu.PAISES_DISPONIBLES) == 12
     print("  test_registro_paises: OK")
 
 
@@ -30,7 +31,7 @@ def test_sin_listas_fijas_de_5_ligas():
 
 
 def test_nombres_y_regiones():
-    # v3.7.0: los nombres de las ligas existentes se conservan; las tablas por liga cubren los 8 países.
+    # v3.7.0: los nombres de las ligas existentes se conservan; las tablas por liga cubren los 12 países.
     assert P.nombre_liga_defecto('premier', 1) == 'Premier League Parodia'
     assert P.nombre_liga_defecto('laliga', 2) == 'LaLiga EA Sports Parodia - Segunda División'
     assert P.nombre_liga_defecto('seriea', 1) == 'Serie A Parodia' and P.nombre_liga_defecto('seriea', 2) == 'Serie B Parodia'
@@ -42,8 +43,8 @@ def test_nombres_y_regiones():
     from alpha_football.ui.copa_screen import CUPOS_COPA, LIGAS_COPA
     from alpha_football.plantilla import TIPOS_SUDAMERICA
     for t in P.TIPOS_LIGA:
-        assert t in PESO_LIGA_1A and t in PAIS_CORTO and t in CUPOS_COPA, t
-        assert (t, 1) in PRESUPUESTO_RANGO and (t, 2) in PRESUPUESTO_RANGO, t
+        assert t in PESO_LIGA_1A and t in PAIS_CORTO and (t in CUPOS_COPA) == bool(P.copa_de_liga(t)), t
+        assert (t, 1) in PRESUPUESTO_RANGO and ((t, 2) in PRESUPUESTO_RANGO) == P.tiene_2a(t), t
     assert fuerza_liga('seriea') == fuerza_liga('laliga') and fuerza_liga('uruguay') == fuerza_liga('betplay')
     assert 'ecuador' in TIPOS_LATAM and 'uruguay' in TIPOS_SUDAMERICA and 'seriea' not in TIPOS_SUDAMERICA
     assert 'seriea' in LIGAS_COPA['Champions'] and 'ecuador' in LIGAS_COPA['Libertadores']
@@ -88,7 +89,7 @@ def _estado_compartido():
 def test_carga_16_ligas():
     e = _estado_compartido()
     for tipo in P.TIPOS_LIGA:
-        for div in (e['primera_division'], e['segunda_division']):
+        for div in (e['primera_division'], e['segunda_division']) if P.tiene_2a(tipo) else (e['primera_division'],):
             liga = div[tipo]
             assert len(liga.equipos) == 12 and liga.num_jornadas == 22, (tipo, len(liga.equipos))
             assert all(len(x.jugadores) >= 20 for x in liga.equipos), tipo
@@ -137,7 +138,7 @@ def test_migracion_save_viejo():
         e['primera_division'].pop(t); e['segunda_division'].pop(t)
     P.completar_ligas(e)
     for t in P.TIPOS_LIGA:
-        for d in ('primera_division', 'segunda_division'):
+        for d in ('primera_division', 'segunda_division') if P.tiene_2a(t) else ('primera_division',):
             l = e[d][t]
             assert len(l.equipos) == 12 and l.num_jornadas == 22, (t, d, len(l.equipos))
     nombres = [x.nombre for d in ('primera_division', 'segunda_division') for l in e[d].values() for x in l.equipos]
@@ -162,7 +163,8 @@ def test_avanzar_temporada_completa_save_viejo():
     R.avanzar_nueva_temporada(e)
     assert e['temporada'] == 2
     for t in P.TIPOS_LIGA:
-        assert len(e['primera_division'][t].equipos) == 12 and e['segunda_division'][t].num_jornadas == 22, t
+        assert len(e['primera_division'][t].equipos) == 12, t
+        assert not P.tiene_2a(t) or e['segunda_division'][t].num_jornadas == 22, t
     assert len(e['liga'].equipos) == 12 and e['liga'].calendario == []
     print("  test_avanzar_temporada_completa_save_viejo: OK")
 
@@ -219,29 +221,29 @@ def test_renombrar_liga():
     print("  test_renombrar_liga: OK")
 
 
-def test_alta_ocho_paises():
+def test_alta_paises():
     from alpha_football.ui import menu
     rects = menu.rects_paises()
-    assert len(rects) == 8 and all(0 <= r.x and r.right <= 1280 and r.bottom <= 698 for r in rects)
+    assert len(rects) == 12 and all(0 <= r.x and r.right <= 1280 and r.bottom <= 698 for r in rects)
     assert not any(a.colliderect(b) for i, a in enumerate(rects) for b in rects[i + 1:])
     assert menu.texto_division('premier', 1) == "12 equipos · 22 jornadas"
     assert menu.texto_division('ecuador', 2) == "12 equipos · 22 jornadas"
     e = {'menu_step': 'select_country'}
     pygame.event.clear()
     menu.render(screen, e)
-    print("  test_alta_ocho_paises: OK")
+    print("  test_alta_paises: OK")
 
 
 def test_editor_pestanas_paises():
     from alpha_football.ui import edit_screen as ES
     claves = [c for c, _t in ES.pestanas_editor()]
-    assert claves[:8] == list(P.TIPOS_LIGA) and claves[-2:] == ['libertadores', 'champions']
+    assert claves[:12] == list(P.TIPOS_LIGA) and claves[-2:] == ['libertadores', 'champions']
     e = {}
     db = {'premier': [], 'champions': [], 'libertadores': []}   # base vieja: sin 2ª ni países nuevos
     ES._backfill_ligas(db)
     for t in P.TIPOS_LIGA:
-        assert len(db[t]) == 12 and len(db[P.clave_db(t, 2)]) == 12, t
-    nombres = [x['nombre'] for t in P.TIPOS_LIGA for d in (1, 2) for x in db[P.clave_db(t, d)]]
+        assert len(db[t]) == 12 and (not P.tiene_2a(t) or len(db[P.clave_db(t, 2)]) == 12), t
+    nombres = [x['nombre'] for c, _t in ES.ligas_editor() for x in db[c]]
     assert len(nombres) == len(set(nombres))
     e['edited_db'] = db
     e['edit_liga_sel'] = 'seriea'
@@ -263,7 +265,7 @@ def test_editor_pestanas_paises():
 TESTS = [test_registro_paises, test_sin_listas_fijas_de_5_ligas, test_nombres_y_regiones,
          test_ligas_sin_datos_no_rompen, test_carga_16_ligas, test_sin_duplicados_globales,
          test_merge_base_editada, test_migracion_save_viejo, test_avanzar_temporada_completa_save_viejo,
-         test_ascenso_mantiene_12, test_rendimiento_jornada, test_renombrar_liga, test_alta_ocho_paises,
+         test_ascenso_mantiene_12, test_rendimiento_jornada, test_renombrar_liga, test_alta_paises,
          test_editor_pestanas_paises]
 
 

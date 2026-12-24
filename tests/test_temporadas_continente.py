@@ -9,7 +9,8 @@ from datetime import date, timedelta
 from test_calendario import screen, key, _e, _jugar   # noqa: E402  (deja save.guardar_en_slot sin efecto)
 from alpha_football import calendario as CAL, correo as C, dias as D, temporada as T, temporadas as TS
 from alpha_football import competiciones as CP
-from alpha_football.paises import EUROPA, SUDAMERICA
+from alpha_football.paises import TIPOS_LIGA, tiene_2a
+EUROPA, SUDAMERICA = TS.paises_de('europa'), TS.paises_de('sudamerica')   # por calendario (Arabia va con Europa, MLS con Sudamérica)
 
 
 def _ligas_de(e, paises):
@@ -27,8 +28,8 @@ def _jugados(liga) -> int:
 # --- Task 1: el mundo ─────────────────────────────────────────────────────────
 
 def test_continentes_y_anios():
-    assert set(TS.paises_de('europa')) == set(EUROPA) and set(TS.paises_de('sudamerica')) == set(SUDAMERICA)
-    assert len(EUROPA) == 3 and len(SUDAMERICA) == 5
+    assert set(EUROPA) | set(SUDAMERICA) == set(TIPOS_LIGA) and not set(EUROPA) & set(SUDAMERICA)
+    assert len(EUROPA) == 6 and len(SUDAMERICA) == 6
     assert TS.continente_de('premier') == 'europa' and TS.continente_de('betplay') == 'sudamerica'
     assert TS.otro('europa') == 'sudamerica' and TS.otro('sudamerica') == 'europa'
     assert TS.anio_en('europa', date(2027, 6, 30)) == 2026 and TS.anio_en('europa', date(2027, 7, 1)) == 2027
@@ -41,7 +42,7 @@ def test_sin_marca_no_hay_desfase():
     assert TS.anio(e, 'europa') == CAL.anio(e) == 2026
     assert TS.anio(e, 'sudamerica') == 2026                                # el 1 de julio de 2026 corre la 2026
     assert TS.fin(e, 'europa') == date(2027, 6, 30) and TS.fin(e, 'sudamerica') == date(2026, 12, 31)
-    assert len(TS.ligas(e)) == 16 and len(TS.ligas(e, SUDAMERICA)) == 10 and len(TS.ligas(e, EUROPA)) == 6
+    assert len(TS.ligas(e)) == 22 and len(TS.ligas(e, SUDAMERICA)) == 11 and len(TS.ligas(e, EUROPA)) == 11
 
 
 def test_la_jornada_del_otro_continente_sale_de_la_fecha():
@@ -105,16 +106,16 @@ def test_sin_filtro_todo_como_hoy():
     from alpha_football.ui.copa_screen import guardar_ranking_copas
     from alpha_football import nivel_temporada as NT
     e = _e()
-    assert len(L._ligas_de_fondo(e)) == 15 and len(L._ligas_de_fondo(e, SUDAMERICA)) == 10   # todas menos la tuya
+    assert len(L._ligas_de_fondo(e)) == 21 and len(L._ligas_de_fondo(e, SUDAMERICA)) == 11   # todas menos la tuya
     L.simular_jornada_segunda_division(e)
     assert all(_jugados(l) == 1 for l in _ligas_de(e, EUROPA + SUDAMERICA) if l is not e['liga'])
     e['datos_carrera']['copa_ranking'] = {'fantasma': ['x']}
     guardar_ranking_copas(e)
     assert set(e['datos_carrera']['copa_ranking']) == set(EUROPA + SUDAMERICA)               # sin filtro reemplaza
     NT.foto_objetivos_ia(e)
-    assert len(e['datos_carrera']['objetivos_ia']['pos_max']) >= 16 * 12 - 4
+    assert len(e['datos_carrera']['objetivos_ia']['pos_max']) >= 22 * 12 - 4
     NT.preparar(e)
-    assert len(e['_nivel_plan']) == 16 * 12
+    assert len(e['_nivel_plan']) == 22 * 12
 
 
 # --- Task 3: copas por continente ─────────────────────────────────────────────
@@ -197,14 +198,14 @@ def _envejecieron(e, antes: dict) -> float:
     return sum(1 for j in siguen if j.edad == antes[id(j)] + 1) / max(1, len(siguen))
 
 
-def test_el_cierre_de_un_save_sin_marca_cierra_las_16_ligas():
+def test_el_cierre_de_un_save_sin_marca_cierra_todas_las_ligas():
     from alpha_football.ui import resumen_temporada_screen as R
     e = _e(); _terminar_ligas(e)
     antes = _edades(e)
     R.avanzar_nueva_temporada(e)
     assert e['temporada'] == 2 and e['liga'].tipo == 'premier'
     movs = e['promo_releg_data']['todos_paises']
-    assert len(movs) == 8 and all(len(m['ascendidos']) == 2 and len(m['descendidos']) == 2 for m in movs)
+    assert len(movs) == sum(tiene_2a(t) for t in TIPOS_LIGA) == 10 and all(len(m['ascendidos']) == 2 and len(m['descendidos']) == 2 for m in movs)
     assert all(len(l.equipos) == 12 for l in _ligas_de(e, EUROPA + SUDAMERICA))
     assert all(_en_cero(l) for l in _ligas_de(e, EUROPA))                  # tu continente arranca de cero
     assert _envejecieron(e, antes) > 0.95                                  # un año más para todos
@@ -305,10 +306,11 @@ def test_cierre_del_otro_continente_a_mitad_de_tu_temporada():
     m = e['datos_carrera']['mundo']
     assert m['anio'] == {'europa': 2026, 'sudamerica': 2027} and m['campeones']['libertadores']
     for t in SUDAMERICA:
-        l1, l2 = e['primera_division'][t], e['segunda_division'][t]
-        assert _en_cero(l1) and _en_cero(l2) and len(l1.equipos) == 12 == len(l2.equipos)
-        ahora = {eq.nombre for eq in l1.equipos}
-        assert len(ahora - clubes_1a[t]) == 2 and len(clubes_1a[t] - ahora) == 2      # 2 suben y 2 bajan
+        for l in _ligas_de(e, (t,)):
+            assert _en_cero(l) and len(l.equipos) == 12
+        ahora = {eq.nombre for eq in e['primera_division'][t].equipos}
+        n = 2 if tiene_2a(t) else 0                                          # 2 suben y 2 bajan (sin 2ª, nadie)
+        assert len(ahora - clubes_1a[t]) == n == len(clubes_1a[t] - ahora)
     assert [_foto_liga(l) for l in _ligas_de(e, EUROPA)] == europa         # tu continente, intacto
     assert CP.copa(e, 'champions') is champions
     lib = CP.copa(e, 'libertadores')
@@ -384,7 +386,7 @@ def test_tu_cierre_solo_cierra_tu_continente():
     assert [_foto_liga(l) for l in _ligas_de(e, SUDAMERICA)] == sudamerica  # el otro sigue su temporada
     assert {t: {eq.nombre for eq in e['primera_division'][t].equipos} for t in SUDAMERICA} == clubes_sud
     movs = e['promo_releg_data']['todos_paises']
-    assert sorted(x['tipo'] for x in movs) == sorted(EUROPA)               # ascensos y descensos solo en tu continente
+    assert sorted(x['tipo'] for x in movs) == sorted(t for t in EUROPA if tiene_2a(t))# ascensos y descensos solo en tu continente
     assert _envejecieron(e, edades) > 0.95                                 # un año más para TODOS (también Sudamérica)
     assert CP.copa(e, 'libertadores') is libertadores                      # su copa sigue en juego
     nueva = CP.copa(e, 'champions')

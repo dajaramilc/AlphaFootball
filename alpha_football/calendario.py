@@ -110,8 +110,8 @@ def _dia(semilla: str, pesos: tuple) -> int:
 
 def continente(estado: dict) -> str:
     try:
-        from alpha_football.paises import es_sudamerica
-        return 'sudamerica' if es_sudamerica(getattr(estado.get('liga'), 'tipo', '') or '') else 'europa'
+        from alpha_football.paises import calendario_de
+        return calendario_de(getattr(estado.get('liga'), 'tipo', '') or '')
     except Exception:
         return 'europa'
 

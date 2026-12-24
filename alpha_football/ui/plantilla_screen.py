@@ -484,7 +484,7 @@ def _dibujar_lista(screen, estado, jugadores: list, orden: list, sel: int, scrol
         M.texto(screen, j.dorsal or '', (xs['dorsal'] + 16, yc + 1), 32, 'titulo', color, 'center')
         FJ.chip_puesto(screen, (xs['pos'], yc - 14, 50, 28), PS.puesto_de(j))
         estados = estados_de(estado, j)
-        M.texto(screen, f"{j.nombre[:1]}. {j.apellido}", (xs['nombre'], yc - 13), 21, 'negrita' if idx in titulares else 'texto', color,
+        M.texto(screen, j.nombre_corto, (xs['nombre'], yc - 13), 21, 'negrita' if idx in titulares else 'texto', color,
                 'midleft', 196, 16)
         if estados:
             _dibujar_etiquetas(screen, estados, xs['nombre'], yc + 14, 198, tinta)

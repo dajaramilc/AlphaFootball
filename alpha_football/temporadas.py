@@ -31,8 +31,8 @@ CONTINENTES = ('europa', 'sudamerica')
 
 def continente_de(tipo: str) -> str:
     """Continente de una liga por su tipo ('premier' → 'europa')."""
-    from alpha_football.paises import es_sudamerica
-    return 'sudamerica' if es_sudamerica(tipo or '') else 'europa'
+    from alpha_football.paises import calendario_de
+    return calendario_de(tipo or '')
 
 
 def otro(cont: str) -> str:
@@ -41,8 +41,8 @@ def otro(cont: str) -> str:
 
 def paises_de(cont: str) -> tuple:
     """Los tipos de liga (países) de ese continente."""
-    from alpha_football.paises import EUROPA, SUDAMERICA
-    return tuple(SUDAMERICA if cont == 'sudamerica' else EUROPA)
+    from alpha_football.paises import paises_del_calendario
+    return paises_del_calendario(cont)
 
 
 # --- El mundo ─────────────────────────────────────────────────────────────────

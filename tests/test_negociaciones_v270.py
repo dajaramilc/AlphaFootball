@@ -33,9 +33,12 @@ def estado_carrera(tipo='betplay'):
     mi = liga.equipos[0]
     mi.alineacion_activa = alineacion_por_defecto(mi)
     primeras, segunda = _ligas_por_division(liga, {}, {})
-    return {'liga': liga, 'mi_equipo': mi, 'equipos': liga.equipos, 'temporada': 1,
-            'alineacion_activa': mi.alineacion_activa, 'primera_division': primeras,
-            'segunda_division': segunda, 'datos_carrera': {}}
+    e = {'liga': liga, 'mi_equipo': mi, 'equipos': liga.equipos, 'temporada': 1,
+         'alineacion_activa': mi.alineacion_activa, 'primera_division': primeras,
+         'segunda_division': segunda, 'datos_carrera': {}}
+    from alpha_football.nombres import desduplicar
+    desduplicar(e)          # como al empezar carrera: el ojeador guarda a sus recomendados por nombre
+    return e
 
 
 def test_pool_excluye_al_user_y_mejores_ordenados():
@@ -44,9 +47,9 @@ def test_pool_excluye_al_user_y_mejores_ordenados():
     assert pool and all(club is not e['mi_equipo'] for _j, club, _et in pool)
     etiquetas = {et for _j, _c, et in pool}
     assert 'COL 1ª' in etiquetas and 'ING 1ª' in etiquetas
-    # v3.7.0: 8 países × 2 + agentes libres + clubes internacionales de relleno (UCL y Libertadores)
+    # 12 países × 2 (Arabia y MLS sin 2ª) + agentes libres + clubes internacionales de relleno (UCL y Libertadores)
     assert etiquetas == {et for et in etiquetas if et[-2:] in ('1ª', '2ª')} | {N.LIBRES, 'INT EUR', 'INT SUD'}
-    assert len(etiquetas) == 16 + 3
+    assert len(etiquetas) == 22 + 3
     top = N.mejores(pool)
     assert len(top) == N.N_MEJORES
     medias = [j.overall for j, _c, _e in top]

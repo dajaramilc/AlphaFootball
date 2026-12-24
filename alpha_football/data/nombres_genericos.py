@@ -4,7 +4,7 @@ Alpha Football v0.4.22.0 — NOMBRES Y APELLIDOS GENÉRICOS (no parodias) por pa
 
 Los usan los regens (retiros.py), los canteranos, los agentes libres y los jugadores nuevos del
 editor para que cada nacionalidad tenga nombres propios y la combinación nombre + apellido casi
-nunca se repita. Hay 8 países (los de paises.PAISES) con 100 o más nombres y 100 o más apellidos cada uno.
+nunca se repita. Hay 12 países (los de paises.PAISES) con 100 o más nombres y 100 o más apellidos cada uno.
 `retiros.NOMBRES_POR_PAIS` es este mismo diccionario.
 """
 from __future__ import annotations
@@ -227,6 +227,91 @@ Andrade, Bravo, Calero, Cedeño, Cobo, Cruz, Dávila, Egas, Flores, Gallegos, G�
 """)
 
 
+_ALEMANIA_N = _lista("""
+Lukas, Finn, Jonas, Leon, Paul, Elias, Noah, Ben, Luis, Felix, Maximilian, Moritz, Niklas, Tim, Jan, Florian,
+Julian, Tobias, Fabian, Simon, David, Daniel, Philipp, Sebastian, Dominik, Marcel, Kevin, Patrick, Dennis,
+Stefan, Michael, Thomas, Andreas, Christian, Markus, Matthias, Johannes, Alexander, Benjamin, Jakob, Anton,
+Emil, Oskar, Karl, Theo, Henry, Mats, Ole, Till, Bastian, Carsten, Dirk, Frank, Gerd, Holger, Jens, Klaus,
+Lars, Manfred, Nils, Olaf, Peter, Ralf, Sven, Torsten, Uwe, Volker, Werner, Armin, Bernd, Björn, Clemens,
+Detlef, Eckhard, Fritz, Günter, Hannes, Heiko, Ingo, Joachim, Jörg, Konstantin, Leopold, Lorenz, Marius,
+Mika, Nico, Pascal, Robin, Rolf, Rüdiger, Steffen, Tom, Valentin, Vincent, Wolfgang, Yannick, Jannik, Kai,
+Lennart, Malte, Arne, Hendrik, Timo, Marvin, Sascha
+""")
+_ALEMANIA_A = _lista("""
+Müller, Schmidt, Schneider, Fischer, Weber, Meyer, Wagner, Becker, Schulz, Hoffmann, Schäfer, Koch, Bauer,
+Richter, Klein, Wolf, Schröder, Neumann, Schwarz, Zimmermann, Braun, Krüger, Hofmann, Hartmann, Lange,
+Schmitt, Werner, Krause, Meier, Lehmann, Schmid, Schulze, Maier, Köhler, Herrmann, König, Walter, Mayer,
+Huber, Kaiser, Fuchs, Peters, Lang, Scholz, Möller, Weiß, Jung, Hahn, Schubert, Vogel, Friedrich, Keller,
+Günther, Frank, Berger, Winkler, Roth, Beck, Lorenz, Baumann, Franke, Albrecht, Schuster, Simon, Ludwig,
+Böhm, Winter, Kraus, Martin, Schumacher, Krämer, Vogt, Stein, Jäger, Otto, Sommer, Groß, Seidel, Heinrich,
+Brandt, Haas, Schreiber, Graf, Dietrich, Ziegler, Kuhn, Kühn, Pohl, Engel, Horn, Busch, Bergmann, Thomas,
+Voigt, Sauer, Arnold, Wolff, Pfeiffer, Ebert, Kessler, Brenner, Eichhorn
+""")
+_FRANCIA_N = _lista("""
+Lucas, Hugo, Louis, Gabriel, Raphaël, Arthur, Jules, Adam, Léo, Nathan, Théo, Enzo, Mathis, Tom, Maxime,
+Antoine, Paul, Clément, Alexandre, Romain, Julien, Nicolas, Thomas, Quentin, Florian, Kévin, Jérémy, Mickaël,
+Sébastien, Guillaume, Vincent, Benjamin, Valentin, Baptiste, Victor, Martin, Simon, Pierre, François,
+Philippe, Laurent, Olivier, Frédéric, Stéphane, Christophe, Damien, Fabien, Yann, Loïc, Cédric, Mathieu,
+Adrien, Aurélien, Bastien, Corentin, Dylan, Erwan, Gaël, Gaëtan, Grégoire, Killian, Lilian, Loris, Matthieu,
+Maxence, Morgan, Rémi, Robin, Tanguy, Tristan, Ulysse, William, Yanis, Ibrahim, Moussa, Mamadou, Sofiane,
+Karim, Malik, Rayan, Noah, Sacha, Timothée, Augustin, Côme, Gaspard, Marius, Oscar, Charles, Edouard,
+Henri, Félix, Achille, Basile, Célestin, Eliott, Ferdinand, Gustave, Honoré, Hector
+""")
+_FRANCIA_A = _lista("""
+Martin, Bernard, Dubois, Thomas, Robert, Richard, Petit, Durand, Leroy, Moreau, Simon, Laurent, Lefebvre,
+Michel, Garcia, David, Bertrand, Roux, Vincent, Fournier, Morel, Girard, André, Lefèvre, Mercier, Dupont,
+Lambert, Bonnet, François, Martinez, Legrand, Garnier, Faure, Rousseau, Blanc, Guérin, Muller, Henry,
+Roussel, Nicolas, Perrin, Morin, Mathieu, Clément, Gauthier, Dumont, Lopez, Fontaine, Chevalier, Robin,
+Masson, Sanchez, Gérard, Nguyen, Boyer, Denis, Lemaire, Duval, Joly, Gautier, Roger, Roche, Roy, Noël,
+Meyer, Lucas, Meunier, Jean, Perez, Marchand, Dufour, Blanchard, Marie, Barbier, Brun, Dumas, Brunet,
+Schmitt, Leroux, Colin, Fernandez, Pierre, Renard, Arnaud, Rolland, Caron, Aubert, Giraud, Leclerc, Vidal,
+Bourgeois, Renaud, Lemoine, Picard, Gaillard, Philippe, Leclercq, Lacroix, Fabre, Dupuis
+""")
+_ARABIA_N = _lista("""
+Abdullah, Mohammed, Ahmed, Khalid, Fahad, Faisal, Saud, Salem, Sultan, Nawaf, Turki, Yasser, Nasser, Majed,
+Saad, Hamad, Ali, Hassan, Hussain, Ibrahim, Yahya, Abdulaziz, Abdulrahman, Abdulelah, Abdulmalik, Bandar,
+Badr, Mansour, Mishal, Meshari, Rayan, Ziyad, Osama, Omar, Othman, Talal, Waleed, Sami, Samir, Adel, Anas,
+Bader, Basil, Daifallah, Essa, Fawaz, Ghanim, Haitham, Hamdan, Hazim, Hisham, Ismail, Jaber, Jalal, Jamal,
+Jawad, Kamel, Kareem, Mahdi, Mahmoud, Marwan, Mazen, Moataz, Muath, Mubarak, Muhannad, Murad, Musab,
+Mustafa, Nabil, Nader, Naif, Qasim, Raed, Rakan, Ramzi, Rashed, Riyadh, Saeed, Saleh, Salman, Sattam,
+Sharaf, Suhail, Tariq, Thamer, Waseem, Yazeed, Younes, Yousef, Zaid, Zakaria, Ayman, Akram, Amjad, Asim,
+Awad, Hatim, Malik, Munir, Rami
+""")
+_ARABIA_A = _lista("""
+Al Harbi, Al Otaibi, Al Qahtani, Al Ghamdi, Al Zahrani, Al Shehri, Al Dossari, Al Mutairi, Al Shammari,
+Al Enezi, Al Subaie, Al Yami, Al Malki, Al Juhani, Al Balawi, Al Amri, Al Asmari, Al Shahrani, Al Bishi,
+Al Sulami, Al Thaqafi, Al Rashidi, Al Hazmi, Al Faraj, Al Khaibari, Al Najjar, Al Sahli, Al Hamdan,
+Al Ahmari, Al Anazi, Al Bakr, Al Bulayhi, Al Burayk, Al Dhafiri, Al Fadhel, Al Fraidi, Al Ghannam,
+Al Habib, Al Hajri, Al Halafi, Al Hammami, Al Hassan, Al Jadani, Al Jahdali, Al Jowhar, Al Kassar,
+Al Khaldi, Al Khateeb, Al Khulaif, Al Kuwaykibi, Al Lajami, Al Mahyani, Al Majhad, Al Mansour, Al Marri,
+Al Masri, Al Mazroui, Al Muwallad, Al Nabit, Al Nakhli, Al Nemer, Al Obaid, Al Omran, Al Owais, Al Qarni,
+Al Qasim, Al Qunaibet, Al Rabiei, Al Ruwaili, Al Saadi, Al Saeed, Al Safri, Al Sagoor, Al Saiari, Al Salem, Al Sanbi,
+Al Sayari, Al Sharari, Al Shahri, Al Shamrani, Al Sharif, Al Shanqeeti, Al Sumayhan, Al Tambakti,
+Al Tayyar, Al Wakid, Al Zaidi, Al Zubaidi, Asiri, Bahebri, Bamasud, Barnawi, Hawsawi, Kadesh, Kanno,
+Khabrani, Madkhali, Majrashi, Masrahi, Sharahili
+""")
+_EEUU_N = _lista("""
+James, John, Robert, Michael, William, David, Joseph, Thomas, Charles, Christopher, Daniel, Matthew,
+Anthony, Mark, Steven, Andrew, Joshua, Kenneth, Kevin, Brian, George, Timothy, Ronald, Jason, Edward,
+Jeffrey, Ryan, Jacob, Gary, Nicholas, Eric, Jonathan, Stephen, Larry, Justin, Scott, Brandon, Benjamin,
+Samuel, Gregory, Alexander, Patrick, Frank, Raymond, Jack, Dennis, Jerry, Tyler, Aaron, Jose, Adam,
+Nathan, Henry, Zachary, Douglas, Peter, Kyle, Noah, Ethan, Jeremy, Walter, Christian, Keith, Roger,
+Terry, Austin, Sean, Gerald, Carl, Dylan, Harold, Jordan, Jesse, Bryan, Lawrence, Arthur, Gabriel,
+Bruce, Logan, Billy, Albert, Willie, Alan, Juan, Wayne, Roy, Ralph, Randy, Eugene, Vincent, Russell,
+Elijah, Louis, Bobby, Philip, Johnny, Mason, Caleb, Cole, Chase, Tanner, Hunter
+""")
+_EEUU_A = _lista("""
+Smith, Johnson, Williams, Brown, Jones, Miller, Davis, Rodriguez, Wilson, Anderson, Taylor, Moore,
+Jackson, Lee, Thompson, White, Harris, Clark, Lewis, Robinson, Walker, Young, Allen, King, Wright, Scott,
+Hill, Flores, Green, Adams, Nelson, Baker, Hall, Rivera, Campbell, Mitchell, Carter, Roberts, Gomez,
+Phillips, Evans, Turner, Diaz, Parker, Cruz, Edwards, Collins, Reyes, Stewart, Morris, Morales, Murphy,
+Cook, Rogers, Gutierrez, Ortiz, Morgan, Cooper, Peterson, Bailey, Reed, Kelly, Howard, Ramos, Kim, Cox,
+Ward, Richardson, Watson, Brooks, Wood, James, Bennett, Gray, Hughes, Price, Sanders, Myers, Long, Ross,
+Foster, Powell, Jenkins, Perry, Russell, Sullivan, Bell, Coleman, Butler, Henderson, Barnes, Fisher,
+Simmons, Patterson, Jordan, Reynolds, Hamilton, Graham, Wallace, Woods, West, Cole, Hayes
+""")
+
+
 # (nombres, apellidos) por nacionalidad; las claves son los nombres de paises.PAISES.
 NOMBRES_POR_PAIS = {
     'Colombia': (_COLOMBIA_N, _COLOMBIA_A),
@@ -237,4 +322,8 @@ NOMBRES_POR_PAIS = {
     'Italia': (_ITALIA_N, _ITALIA_A),
     'Uruguay': (_URUGUAY_N, _URUGUAY_A),
     'Ecuador': (_ECUADOR_N, _ECUADOR_A),
+    'Alemania': (_ALEMANIA_N, _ALEMANIA_A),
+    'Francia': (_FRANCIA_N, _FRANCIA_A),
+    'Arabia Saudita': (_ARABIA_N, _ARABIA_A),
+    'Estados Unidos': (_EEUU_N, _EEUU_A),
 }

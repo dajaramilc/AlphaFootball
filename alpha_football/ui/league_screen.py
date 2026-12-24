@@ -881,15 +881,19 @@ def _render_tabla_liga(screen, estado, liga, mi_equipo) -> None:
     equipos = sorted(liga.equipos, key=_clave_tabla, reverse=True)
     n = len(equipos)
     if getattr(liga, 'division', 1) == 2:
-        arriba, pie = 2, "Sobre la raya se sube."
+        arriba, pie, baja = 2, "Sobre la raya se sube.", False
     else:
         try:
             from alpha_football.ui.copa_screen import cupos_copa
             arriba = cupos_copa(getattr(liga, 'tipo', ''))
         except Exception:
             arriba = 3
-        pie = "Sobre la primera raya, copa; bajo la segunda, descenso."
-    gruesas = (arriba - 1,) if getattr(liga, 'division', 1) == 2 else (arriba - 1, n - 3)
+        from alpha_football.paises import tiene_2a
+        baja = tiene_2a(getattr(liga, 'tipo', ''))
+        pie = ("Sobre la primera raya, copa; bajo la segunda, descenso." if arriba and baja else
+               "Bajo la raya se desciende." if baja else "Sobre la raya, copa." if arriba else
+               "Aquí no baja nadie. Tampoco hay copa: pura vitrina.")
+    gruesas = ((arriba - 1,) if arriba else ()) + ((n - 3,) if getattr(liga, 'division', 1) != 2 and baja else ())
     filas = []
     for i, eq in enumerate(equipos, 1):
         dg = eq.gf - eq.gc

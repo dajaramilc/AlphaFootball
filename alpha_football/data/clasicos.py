@@ -36,6 +36,11 @@ CLASICOS = [
     ('independiente del valle', 'liga de quito rota'), ('aucas ausentes', 'universidad catolica atea'),
     ('tecnico universitario', 'macara macarena'), ('mushuc ruina', 'tecnico universitario'),
     ('cumbaya bailongo', 'independiente juniors'), ('9 de octubre', 'guayaquil city'),
+    # Alemania, Francia, Arabia y MLS
+    ('bayerna', 'dormund'), ('schalke cero', 'dormund'), ('hamburguesa', 'bremen'), ('sankt pirata', 'hannover 69'),
+    ('nuremberguer', 'kaiser chucrut'), ('saint-gayman', 'marsellesa'), ('olympique leon', 'san esteban'),
+    ('al-hilo', 'al-siuuu'), ('al-adrenalina', 'al-alhelí'), ('galaxia lejana', 'ángeles caídos'),
+    ('nueva york cheesecake', 'red bull sin alas'), ('inter mi ami', 'orlando mickey'),
 ]
 
 

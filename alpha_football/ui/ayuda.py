@@ -294,9 +294,11 @@ def _ayuda_menu(estado: dict) -> list:
         ]
     if paso in ('select_division', 'amistoso_division'):
         d1, d2 = M.rects_division(paso == 'amistoso_division')
+        from alpha_football.paises import tiene_2a
+        elegido = estado.get('amistoso_country_id' if paso == 'amistoso_division' else 'selected_country_id')
         return [
-            (d1, "1ª División", "Liga principal del país: más nivel y presupuesto, pelea por copas. ↑ ↓ y Enter."),
-            (d2, "2ª División", "Categoría de ascenso: plantillas más modestas; el objetivo es subir a 1ª."),
+            (d1, "1ª División", "Liga principal del país: más nivel y presupuesto, pelea por copas. ↑ ↓ y Enter.")
+        ] + [r for r in [(d2, "2ª División", "Categoría de ascenso: plantillas más modestas; el objetivo es subir a 1ª.")] if tiene_2a(elegido)] + [
             (M.R_VOLVER_ABAJO, "Volver", "Regresa a la elección de país (también ESC)."),
         ]
     if paso == 'select_team':
@@ -672,7 +674,8 @@ def _ayuda_otras_ligas(estado: dict) -> list:
             (O.R_PANEL, "Copa elegida", "Fase de liga, grupos o llaves (global y penales). Intercontinental: su final y campeones."),
             (O.R_VOLVER, "Volver", "Regresa al hub (también ESC)."),
         ]
-    n = len(O.ligas_disponibles(estado)) // 2 or 8
+    from alpha_football.paises import TIPOS_LIGA
+    n = len(TIPOS_LIGA)
     return [
         (O.rect_tab_copas(), "Copas", "Muestra cómo van Champions, Libertadores e Intercontinental (tecla C)."),
         (_union([O.rect_division(0), O.rect_division(1)]), "División", "1ª o 2ª división del país elegido (← →)."),

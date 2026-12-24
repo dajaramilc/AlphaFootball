@@ -134,6 +134,9 @@ def _equipos(estado: dict) -> list:
         out += [eq for eq, _et in clubes_internacionales(estado)]
     except Exception as e:
         logger.error(f"traspasos pendientes: no se pudieron leer los clubes internacionales: {e}")
+    from alpha_football.data import otros
+    if otros.club(estado) is not None:
+        out.append(otros.club(estado))
     mi = estado.get('mi_equipo')
     if mi is not None and all(eq is not mi for eq in out):
         out.append(mi)
