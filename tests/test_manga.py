@@ -12,7 +12,7 @@ import pygame
 pygame.init()
 screen = pygame.display.set_mode((1280, 720))
 
-from alpha_football import save
+from alpha_football import aspecto, save
 save.guardar_en_slot = lambda *a, **k: None
 from test_revision_v291 import estado_carrera   # noqa: E402
 from alpha_football.ui import manga as M, personajes as P, theme
@@ -65,8 +65,10 @@ def test_figuras_de_una_liga_sin_caras_repetidas_y_fijas():
     e = {'datos_carrera': {}}
     figuras = [P.figura(eq) for eq in equipos]
     caras = {j.id: P.rasgos(j, P.salto(e, j, equipos)) for j in figuras}
-    peinados = [c['pelo'] for c in caras.values()]
-    assert len(set(peinados)) == min(len(figuras), len(P.PEINADOS)), peinados
+    fijas = {j.id for j in figuras if aspecto.ficha(j)}          # con ficha llevan su peinado real, aunque coincidan
+    peinados = [c['pelo'] for i, c in caras.items() if i not in fijas]
+    ocupados = {caras[i]['pelo'] for i in fijas}
+    assert len(set(peinados) - ocupados) == min(len(peinados), len(P.PEINADOS) - len(ocupados)), peinados
     for j in reversed(figuras):                             # en otro orden y otra vez: la misma cara
         assert P.rasgos(j, P.salto(e, j, equipos)) == caras[j.id]
     e['datos_carrera']['caras_salto'] = 'dañado'            # un guardado raro no rompe

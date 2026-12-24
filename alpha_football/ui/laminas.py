@@ -909,7 +909,7 @@ def dt_de(estado: dict) -> F.Persona:
 def presidente(estado: dict) -> F.Persona:
     nombre = getattr(estado.get('mi_equipo'), 'nombre', '')
     p = F.persona({'id': f"presidente-{nombre}", 'nombre': 'Presidente'}, nombre, traje=True)
-    p.rasgos = dict(p.rasgos, pelo=11, barba=7)            # entradas y bigote: se nota quién firma los cheques
+    p.rasgos = dict(p.rasgos, pelo='entradas', barba='bigote', extras=())   # entradas y bigote: se nota quién firma los cheques
     return p
 
 

@@ -237,7 +237,7 @@ def persona(jugador: Any = None, club: Any = None, salto: int = 0, traje: bool =
     """La Persona de un jugador (objeto o dict con id, nombre, dorsal, pos) y su club (Equipo, dict o nombre)."""
     j = jugador if not isinstance(jugador, dict) else SimpleNamespace(
         id=jugador.get('id') or 0, nombre_completo=str(jugador.get('nombre') or ''), dorsal=jugador.get('dorsal') or '',
-        posicion=jugador.get('pos') or '')
+        posicion=jugador.get('pos') or '', nacionalidad=jugador.get('pais') or '')
     nombre = str(getattr(j, 'nombre_completo', '') or '')
     if j is None:
         j = SimpleNamespace(id=0, nombre_completo=f"{getattr(club, 'nombre', club)}", dorsal='', posicion='')
@@ -251,9 +251,8 @@ def persona(jugador: Any = None, club: Any = None, salto: int = 0, traje: bool =
 
 def comparsa(modelo: Persona, n: int) -> Persona:
     """Un compañero sin nombre: la misma camiseta, otra cara y otro número."""
-    r = P.rasgos(SimpleNamespace(id=f"{modelo.club}-{n}"))
-    if r['pelo'] == modelo.rasgos['pelo']:
-        r['pelo'] = (r['pelo'] + 5) % len(P.PEINADOS)
+    yo = SimpleNamespace(id=f"{modelo.club}-{n}")
+    r = next((x for x in (P.rasgos(yo, k) for k in range(9)) if x['pelo'] != modelo.rasgos['pelo']), P.rasgos(yo))
     ropa = modelo.ropa
     if ropa.get('guantes') or ropa.get('traje'):
         ropa = dict(ropa_de(identidad.de(modelo.club)))
@@ -487,29 +486,11 @@ def _boca_abierta(c) -> None:
 
 def cabeza(c, p: Persona, boca: int = 0) -> None:
     """La cara de personajes.py en su propio marco (centro en 0, 0; unos 200 de alto)."""
-    r = p.rasgos
-    delante, atras = P.PEINADOS[r['pelo']]
-    if atras:
-        atras(c)
-    P._cara(c, r)
-    P._barba(c, P.BARBAS[r['barba']])
-    _boca_abierta(c) if boca == 1 else P._boca(c, 'sonrisa' if boca == 2 else P.BOCAS[r['boca']])
-    delante(c)
-
-
-TONO_PELO = [76, 210, 235, 40, 143, 24, 45, 24, 40, 24, 90, 34]
+    P.cabeza(c, p.rasgos, _boca_abierta if boca == 1 else 'sonrisa' if boca == 2 else None)
 
 
 def _nuca(c, p: Persona) -> None:
-    piel, pelo = P.PIELES[p.rasgos['piel']], TONO_PELO[p.rasgos['pelo'] % len(TONO_PELO)]
-    for s in (-1, 1):
-        c.forma([(s * 56, -14), (s * 72, -20), (s * 72, 10), (s * 56, 22)], piel, 5)
-    c.forma([(-58, -40), (-60, 20), (-40, 76), (0, 92), (40, 76), (60, 20), (58, -40), (0, -90)], piel, 6)
-    c.forma([(-62, 20), (-66, -40), (-40, -100), (0, -114), (44, -100), (68, -40), (62, 20), (44, 60, 1), (20, 52), (0, 62, 1),
-             (-22, 52), (-44, 60, 1)], pelo, 6, lambda: c.forma([(-80, -110), (-34, -90), (-30, 0), (-40, 80), (-90, 60)], TRAMA, 0))
-    linea = 210 if pelo < 120 else TINTA
-    c.plumas([[(0, -100), (-20, -40), (-16, 40)], [(8, -100), (26, -30), (22, 40)], [(-14, -100), (-46, -40), (-42, 30)],
-              [(20, -96), (50, -40), (46, 30)]], 4.5, linea)
+    P.nuca(c, p.rasgos)
 
 
 # ════════════════════════════════════════════════════════════ figura entera
@@ -552,6 +533,9 @@ def cuerpo(c, x: float, y: float, escala: float, p: Persona, pose: Any = 'parado
             _pierna(c, p, (-15, 0), q['p1'], q['r1'], q['t1'])
             c.tubo([(-14, 0), (14, 0)], [22, 22], p.ropa['pantalon'], 0)      # une las dos piernas del pantalón
             piel = P.PIELES[p.rasgos['piel']]
+            if not de_espaldas:
+                with c.en(*cabeza_en, eje * .5 + q['cabeza'], ESCALA_CABEZA):
+                    P.pelo_atras(c, p.rasgos)
             with c.en(0, 0, eje):
                 with c.en(0, -116 * (largo - 1), 0):
                     c.forma([(-13, -142), (-14, -118), (-18, -108), (0, -100), (18, -108), (14, -118), (13, -142)], piel, 4.5)
@@ -588,9 +572,9 @@ def busto(c, x: float, y: float, escala: float, p: Persona, espejo: bool = False
         if caja.w < 2 or caja.h < 2:
             return
         with c._capa(caja) as s:
-            if P.PEINADOS[p.rasgos['pelo']][1]:
-                P.PEINADOS[p.rasgos['pelo']][1](c)
+            P.pelo_atras(c, p.rasgos)
             P._torso(c, camiseta, P.PIELES[p.rasgos['piel']])
+            P.cuello_tatuado(c, p.rasgos)
             if ropa['traje']:
                 c.mancha([(-50, 122), (2, 178), (56, 122), (40, 330), (-20, 330)], PAPEL, 5)
                 c.mancha([(-12, 176), (16, 176), (22, 330), (-18, 330)], TINTA, 0)

@@ -14,7 +14,7 @@ Negro, blanco y rojo. La base está en `alpha_football/ui/manga.py` (se importa 
 
 **Teclado y control.** `M.boton`, `M.pestanas`, `M.campo` y `M.barra_nav` se registran solos en `navegacion`. Si dibujas algo pulsable a mano, llama a `navegacion.registrar(rect, texto)`. Deja los rects como constantes o funciones del módulo: la ayuda (`ayuda.py`) y las pruebas los usan.
 
-**Personajes.** `personajes.figura(equipo)` da el jugador; `personajes.busto(j, club, alto, personajes.salto(estado, j, equipos_de_la_liga))`, su dibujo. La cara depende del id y no se repite el peinado entre las figuras de una liga.
+**Personajes.** `personajes.figura(equipo)` da el jugador; `personajes.busto(j, club, alto, personajes.salto(estado, j, equipos_de_la_liga))`, su dibujo. Qué cara lleva cada uno lo decide `aspecto.py`: los que tienen ficha (`data/aspectos.py`, media mayor de 75) se parecen al futbolista real y no cambian; los demás salen de un set genérico y entre las figuras de una liga no repiten peinado. `aspecto.origen(j)` dice de dónde salió la cara (nunca en pantalla: lleva el nombre real).
 
 **60 cuadros por segundo.** Lo caro se dibuja una vez con `M.capa(clave, crear)`; la clave lleva todo lo que cambia el dibujo. `M.texto` ya guarda sus imágenes; evita `get_font().render()` en cada cuadro.
 
