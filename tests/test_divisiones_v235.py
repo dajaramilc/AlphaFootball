@@ -46,6 +46,11 @@ def ids(liga):
     return {e.id for e in liga.equipos}
 
 
+def _es_campeon_vigente(estado):
+    reg = estado['datos_carrera']['campeones_copas'][-1]
+    return reg.get('libertadores') == estado['mi_equipo'].nombre
+
+
 def check_consistencia(estado):
     liga = estado['liga']
     seg = estado['segunda_division']['betplay']
@@ -58,7 +63,15 @@ def check_consistencia(estado):
     todas = list(estado['primera_division'].values()) + list(estado['segunda_division'].values())
     from alpha_football.paises import TIPOS_LIGA as _T   # v3.7.0: 8 países × 2 divisiones
     assert len(todas) == 2 * len(_T)
-    for l in todas:
+    # v0.4.16.0: con los continentes desfasados tu cierre solo reinicia TU continente; el otro va por fecha
+    from alpha_football import temporadas as _TS
+    ajenos = set()
+    if _TS.activo(estado):
+        ajenos = set(_TS.paises_de('europa'))
+        for l in (l for l in todas if l.tipo in ajenos):
+            jugados = sum(1 for p in l.calendario if p.jugado)
+            assert l.calendario and sum(e.pj for e in l.equipos) == 2 * jugados, f"{l.nombre} con tabla incoherente"
+    for l in (l for l in todas if l.tipo not in ajenos):
         assert l.jornada_actual == 1 and not l.calendario, f"{l.nombre} no se reinició"
         # v4.6.0: un club que quebró arranca con su sanción de puntos
         assert all(e.pj == 0 and e.puntos == -int(getattr(e, 'sancion_puntos', 0) or 0) for e in l.equipos),             f"{l.nombre} con stats viejas"
@@ -81,7 +94,8 @@ def test_descenso_y_ascenso():
     avanzar_nueva_temporada(estado)
     assert estado['promo_releg_data']['user_descendio']
     assert estado['liga'].division == 2 and estado['liga_usuario_division'] == 2
-    assert estado['copa_user_en_copa'] is False
+    # el campeón vigente de la Libertadores defiende el título aunque descienda (la copa de fondo es al azar)
+    assert estado['copa_user_en_copa'] is _es_campeon_vigente(estado)
     assert len(estado['primera_division']['betplay'].equipos) == n1
     check_consistencia(estado)
 
@@ -103,7 +117,8 @@ def test_descenso_y_ascenso():
     assert estado['promo_releg_data']['user_ascendio']
     assert estado['liga'].division == 1 and estado['primera_division']['betplay'] is estado['liga']
     # v3.0.0: ascender NO da copa; la copa solo se gana en los puestos de la tabla de 1ª
-    assert estado['copa_user_en_copa'] is False and estado['copa_clasificado'] is False
+    campeon = _es_campeon_vigente(estado)
+    assert estado['copa_user_en_copa'] is campeon and estado['copa_clasificado'] is campeon
     check_consistencia(estado)
 
     # Guardar/cargar en 1ª: la 2ª guardada no duplica equipos

@@ -108,6 +108,7 @@ def liberar_jugador(estado: dict, jugador) -> tuple[bool, str]:
     from alpha_football.salidas import limpiar
     limpiar(jugador)
     liberar(estado, jugador)
+    finanzas.completar_plantilla(mi)        # como al vender: nunca sin porteros ni por debajo del mínimo
     mi.balance = int(mi.balance) - indemnizacion
     finanzas.registrar(estado, 'salarios', indemnizacion,       # v0.4.27.0: concepto del historial de transacciones
                        concepto=f"Indemnización por liberar a {jugador.nombre_completo}")

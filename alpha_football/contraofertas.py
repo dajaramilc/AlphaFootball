@@ -28,6 +28,9 @@ def acreditar_venta(estado: dict, jugador, comprador, monto: int, asunto: Option
     mi = estado.get('mi_equipo')
     if mi is not None:
         mi.balance += neto
+    # ya está vendido (venta aceptada, forzada o por cláusula): sus demás ofertas se caen
+    estado['ofertas_recibidas'] = [o for o in (estado.get('ofertas_recibidas') or [])
+                                   if o.get('jugador') is not jugador]
     try:
         from alpha_football.finanzas import registrar
         registrar(estado, 'ventas', neto,       # v0.4.27.0: concepto del historial de transacciones
@@ -154,7 +157,9 @@ def contraofertar(estado: dict, of: dict, pedido: int, rng: Optional[random.Rand
     tope = asignar_tope(of, rng)
     if pedido <= tope:
         of['monto'] = pedido
-        vender(estado, of)
+        if not vender(estado, of):      # ya no está o no se puede vender: nada de "acepta" sin venta
+            retirar(estado, of)
+            return 'rechazada', f"{comp} retira la oferta: esa venta ya no se puede cerrar."
         return 'aceptada', f"{comp} acepta {dinero_exacto(pedido)}."
     if pedido <= int(tope * MARGEN_ANALISIS):
         from alpha_football import dia_final as DF      # v0.4.14.0: el último día responde a las 3 horas
@@ -186,7 +191,8 @@ def _resolver_ventas(estado: dict, azar: random.Random) -> None:
         if azar.random() < PROB_ACEPTA_ANALISIS:
             of['monto'] = int(c['pedido'])
             # un solo correo: el de la venta, con el asunto de la contraoferta aceptada
-            vender(estado, of, f"{comp.nombre} acepta tu contraoferta por {nombre}", remitente='club')
+            if not vender(estado, of, f"{comp.nombre} acepta tu contraoferta por {nombre}", remitente='club'):
+                retirar(estado, of)      # no quedarse "analizando" para siempre
         else:
             retirar(estado, of)
             C.enviar(estado, 'club', f"{comp.nombre} se retira",
@@ -235,6 +241,9 @@ def _ubicar_contrato(estado: dict, a: dict) -> tuple:
     if liga is None or not ventana_mercado_abierta(liga.jornada_actual, liga.num_jornadas, estado=estado):
         return None, None, "La ventana de fichajes se cerró."
     if a.get('club_id') is None:
+        if estado.get('free_agents_clave') is None:     # partida recién cargada: la bolsa aún no tiene el relleno
+            from alpha_football.negociacion import asegurar_agentes_libres
+            asegurar_agentes_libres(estado)
         j = next((x for x in estado.get('free_agents_list') or []
                   if str(x.id) == str(a['jugador_id']) and x.nombre_completo == a['jugador']), None)
         return j, None, None if j is not None else "Firmó con otro club."

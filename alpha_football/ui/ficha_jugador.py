@@ -89,7 +89,7 @@ def dibujar_ficha(screen, rect: pygame.Rect, j, estado_txt: str = "", extra: Opt
                 from alpha_football.energia import texto_lesion
                 from alpha_football.market import descuento_por_lesion
                 baja = int(round(descuento_por_lesion(dias_lesion) * 100))      # el % real según los días que faltan
-                txt_les = f"LESIONADO — {texto_lesion(dias_lesion)}" + (f"  ·  vale {baja}% menos" if baja >= 1 else "")
+                txt_les = f"LESIONADO — {texto_lesion(dias_lesion)}" + (f" · vale {baja}% menos" if baja >= 1 else "")
             except Exception as e_les:
                 logger.error(f"No se pudo armar el texto de la lesión: {e_les}")
                 txt_les = f"LESIONADO — {dias_lesion} días"

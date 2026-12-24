@@ -63,7 +63,7 @@ def test_cobro_jornada():
     assert P.ingreso_anual(e) == sum(c['fijo'] for c in cs.values())
     bal = mi.balance
     mov = F.procesar_jornada(e, es_local=False, gf=0, gc=0)
-    assert mov['patrocinio'] == P.cobro_jornada(e) and mi.balance == bal + mov['patrocinio'] - mov['salarios']
+    assert mov['patrocinio'] == P.cobro_jornada(e) and mi.balance == bal + mov['patrocinio'] + mov['camisetas'] - mov['salarios']   # v0.4.26.0: + camisetas
     assert F.libro(e)['patrocinio'] == mov['patrocinio']
     cs['manga'] = cs['estadio'] = None
     assert P.cobro_jornada(e) == cs['camiseta']['fijo'] // n

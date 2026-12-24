@@ -40,6 +40,11 @@ def test_simular_instantaneo_juega_un_solo_partido_y_fiel():
         liga.jornada_actual = 1
         p1, p2 = partido_user(liga, mi, 1), partido_user(liga, mi, 2)
         e['partido_actual'], e['match_mode'] = p1, 'liga'
+        pygame.event.clear()
+        prepartido_screen.render(screen, e)         # v0.4.23.0: aquí puede abrirse la conferencia previa (modal)
+        if e.get('prensa_overlay'):
+            key(pygame.K_ESCAPE)                    # se salta; si no, se queda con las teclas
+            prepartido_screen.render(screen, e)
         key(pygame.K_2)
         prepartido_screen.render(screen, e)
         assert liga.jornada_actual == 2, f"avanzó a J{liga.jornada_actual}"

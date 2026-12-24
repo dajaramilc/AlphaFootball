@@ -168,8 +168,9 @@ def _simular_instantaneo(estado: dict, local: any, visitante: any) -> None:
             if _copa.necesita_penales(estado, gl, gv):
                 # Tanda simulada por atributos (final única empatada o global empatado)
                 from alpha_football.engine import tanda_penales_jugadores
-                cobradores_l = sorted(local.jugadores, key=lambda j: j.penales, reverse=True)[:5]
-                cobradores_v = sorted(visitante.jugadores, key=lambda j: j.penales, reverse=True)[:5]
+                from alpha_football.ui.match_screen import aptos_penales
+                cobradores_l = sorted(aptos_penales(local, ctx), key=lambda j: j.penales, reverse=True)[:5]
+                cobradores_v = sorted(aptos_penales(visitante, ctx), key=lambda j: j.penales, reverse=True)[:5]
                 _gana_local, penales_str, secuencia = tanda_penales_jugadores(cobradores_l, cobradores_v)
             # Desarrollo de AMBOS equipos sin tocar las estadísticas de liga + stats de copa
             rep_l = _copa.desarrollo_copa(local, gl, gv,
@@ -500,6 +501,8 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         key_events = []
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
+                if estado.get('prepartido_resultado'):
+                    _salir_resultado(estado)       # que no reaparezca en el siguiente partido
                 return "menu"
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 click_pos = event.pos

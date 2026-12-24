@@ -582,7 +582,7 @@ def _pool(estado: dict, tipo: str) -> dict:
         anios = max(0, temporada - 1)
         if anios and equipos:
             from alpha_football.desarrollo import progresar_pasivo
-            rng = random.Random(hash((tipo, anios)) & 0xFFFFFFFF)
+            rng = random.Random(f"pool-{tipo}-{anios}")   # hash() de un str cambia en cada arranque
             for eq in equipos.values():
                 progresar_pasivo(eq, anios, rng)
     except Exception as e_age:

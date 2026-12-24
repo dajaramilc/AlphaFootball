@@ -1069,7 +1069,10 @@ def crear_oferta_exterior(mi_equipo: Any, estado: Any,
 
         clubes = []
         vistos = set()
+        propio = getattr(mi_equipo, "nombre", None)
         for _j, club, _t in pool_internacional(estado):
+            if getattr(club, "nombre", None) == propio:
+                continue
             cid = getattr(club, "id", getattr(club, "nombre", ""))
             if cid not in vistos:
                 vistos.add(cid)
@@ -1077,6 +1080,10 @@ def crear_oferta_exterior(mi_equipo: Any, estado: Any,
         if not clubes:
             return None
         comprador = azar.choice(clubes)
+        # el pool trae clubes recién creados: si ese club juega en la partida, compra el de verdad
+        if isinstance(estado, dict):
+            from alpha_football.traspasos_pendientes import _club
+            comprador = _club(estado, comprador.nombre) or comprador
         valor = getattr(objetivo, "valor", 0) or calcular_valor(objetivo)
         # Coherencia: persistir el valor calculado en el propio jugador para que la
         # tarjeta de oferta muestre el mismo valor base que el monto (sin "Valor $0").

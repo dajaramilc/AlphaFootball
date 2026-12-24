@@ -89,7 +89,10 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 if ev.button == 1:
                     click_pos = ev.pos
                 elif ev.button in (4, 5) and R_LISTA.collidepoint(mouse_pos):
-                    f['scroll'] += -1 if ev.button == 4 else 1
+                    tope = max(0, len(res) - FILAS_VISIBLES)
+                    f['scroll'] = max(0, min(f['scroll'] + (-1 if ev.button == 4 else 1), tope))
+                    # la selección acompaña a la rueda; si no, el ajuste de abajo deshace el desplazamiento
+                    f['sel'] = max(f['scroll'], min(f['sel'], f['scroll'] + FILAS_VISIBLES - 1))
             elif ev.type == pygame.KEYDOWN:
                 if f['texto_activo']:
                     if ev.key == pygame.K_BACKSPACE:

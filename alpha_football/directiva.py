@@ -924,7 +924,8 @@ def opciones_espaldarazo(estado: dict) -> list:
     obj = definir_objetivo(estado) or {}
     ref = int(obj.get('presupuesto_ref', 0) or 0)
     pos_max = int(obj.get('pos_max', 1))
-    return [{'nivel': i, 'pct': pct, 'puestos': p, 'monto': int(ref * pct), 'disponible': pos_max - p >= 1}
+    return [{'nivel': i, 'pct': pct, 'puestos': p, 'monto': int(ref * pct),
+             'disponible': pos_max - p >= 1 and ref > 0}       # en rojo el "aporte" te quitaría dinero
             for i, (pct, p) in enumerate(ESPALDARAZO)]
 
 
@@ -941,6 +942,8 @@ def pedir_espaldarazo(estado: dict, nivel: int) -> tuple:
         return False, "Solo se puede pedir hasta la mitad de la temporada."
     if calif_dt(estado) < CALIF_ESPALDARAZO:
         return False, f"La directiva se niega: tu calificación ({calif_dt(estado)}) es muy baja."
+    if int(obj.get('presupuesto_ref', 0) or 0) <= 0:
+        return False, "Empezaste la temporada sin presupuesto: no hay sobre qué calcular el aporte."
     op = opciones_espaldarazo(estado)[int(nivel)]
     if not op['disponible']:
         return False, "La meta no puede subir tanto."

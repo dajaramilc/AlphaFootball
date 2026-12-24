@@ -430,6 +430,7 @@ def guardar_base_datos(estado: dict) -> bool:
         if not db:
             return False
         ruta_db = "alpha_football_edited_db.json"
+        sanear_edades(db)
         with open(ruta_db, "w", encoding="utf-8") as f:
             json.dump(db, f, ensure_ascii=False, indent=2)
         _paises._cache_overrides['mtime'] = None   # v3.7.0: nombres de liga nuevos
@@ -566,7 +567,8 @@ def ciclar_opcion(actual, opciones: list, paso: int = 1):
 def sanear_jugador(j: dict) -> None:
     """Lleva a su rango los campos de la 2ª página que están fuera de él (un atributo borrado a 0 vuelve a 1).
     No agrega claves que el jugador no tenga y no toca lo que ya está en rango (0 en penales, resistencia,
-    salario, cláusula y años = "automático")."""
+    salario, cláusula y años = "automático"). La edad borrada vuelve a la mínima."""
+    _sanear_edad(j)
     for clave, _etq, tipo, a, b in CAMPOS_JUGADOR_P2:
         if tipo != 'int' or clave not in j:
             continue
@@ -576,6 +578,25 @@ def sanear_jugador(j: dict) -> None:
             num = a
         if not (a <= num <= b):
             fijar_campo_int(j, clave, num, a, b)
+
+
+EDAD_MINIMA = 15
+
+
+def _sanear_edad(j: dict) -> None:
+    if 'edad' in j and int(j.get('edad') or 0) < EDAD_MINIMA:
+        j['edad'] = EDAD_MINIMA
+
+
+def sanear_edades(db: dict) -> None:
+    """Antes de escribir la base: ningún jugador (de club o libre) sale sin edad. Los DT no se tocan (0 = al azar)."""
+    for lst in db.values():
+        for item in lst if isinstance(lst, list) else []:
+            if not isinstance(item, dict):
+                continue
+            for j in item['jugadores'] if 'jugadores' in item else [item]:
+                if 'posicion' in j:
+                    _sanear_edad(j)
 
 
 def opciones_nacionalidad(db: dict) -> list:
@@ -1440,6 +1461,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
             if R_EXPORTAR.collidepoint(click_pos):
                 try:
                     fpath = estado['edit_filepath']
+                    sanear_edades(db)
                     with open(fpath, "w", encoding="utf-8") as f:
                         json.dump(db, f, ensure_ascii=False, indent=2)
                     _mensaje(estado, f"Datos exportados con éxito a {fpath}")
@@ -1452,6 +1474,9 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                         with open(fpath, "r", encoding="utf-8") as f:
                             imported_db = json.load(f)
                         if any(lid in imported_db for lid in _paises.TIPOS_LIGA):   # v3.7.0
+                            _backfill_ligas(imported_db)            # se completa igual que al cargar del disco
+                            _backfill_internacionales(imported_db)
+                            _backfill_potenciales(imported_db)
                             estado['edited_db'] = db = imported_db
                             estado['edit_equipo_idx'] = 0
                             estado['edit_jugador_idx'] = -1

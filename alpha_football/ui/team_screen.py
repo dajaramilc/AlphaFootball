@@ -980,6 +980,7 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
         alin.titulares = list(estado.get('_original_alignment', alin.titulares))
         alin.convocados = list(estado.get('_original_convocados', alin.convocados))
         alin.formacion = estado.get('_original_formacion', alin.formacion)
+        mi_equipo.estilo_dt = estado.get('_original_estilo', mi_equipo.estilo_dt)
         mi_equipo.mentalidad = estado.get('_original_mentalidad', ment)
         _salir_direccion(estado, es_amistoso, modo_prepartido)
         return ret_screen
@@ -1119,6 +1120,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             estado['_original_alignment'] = list(alin.titulares)
             estado['_original_convocados'] = list(getattr(alin, 'convocados', []) or [])
             estado['_original_mentalidad'] = getattr(mi_equipo, 'mentalidad', 'normal')
+            estado['_original_estilo'] = mi_equipo.estilo_dt
             F.normalizar_convocados(alin, mi_equipo.jugadores)
             if len(set(alin.titulares)) != 11 or not all(0 <= i < len(mi_equipo.jugadores) for i in alin.titulares):
                 alin.titulares = F.mejor_once(mi_equipo.jugadores, alin.formacion)

@@ -511,7 +511,10 @@ def avanzar_nueva_temporada(estado: dict) -> None:
                 **_save.campos_divisiones(estado),
             }
             estado_juego = EstadoJuego.from_dict(datos_estado)
-            slot = estado.get('slot_activo', 1)
+            slot = estado.get('slot_activo')
+            if not slot:   # carrera nunca guardada: primer slot libre (como main.py), no pisar otra partida
+                libres = [i + 1 for i, h in enumerate(_save.listar_slots()) if h is None]
+                slot = estado['slot_activo'] = libres[0] if libres else 1
             nombre_save = f"{mi_equipo.corto} (T{nueva_temp} J1)"
             _save.guardar_en_slot(estado_juego, slot, nombre_save)
             logger.info(f"Partida autoguardada en slot {slot} al avanzar a Temporada {nueva_temp}.")

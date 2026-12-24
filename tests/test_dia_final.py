@@ -71,20 +71,20 @@ def test_un_save_cargado_el_31_arranca_con_20_horas_y_el_dia_cerrado_se_conserva
     assert DF.cerrado(f) and not DF.activo(f) and not DF.abrir(f)          # cerrado, sigue cerrado al cargar
 
 
-def test_cada_hora_puede_entrar_una_oferta_con_el_10_o_el_25_por_ciento():
+def test_cada_hora_puede_entrar_una_oferta_con_el_10_o_el_50_por_ciento():
     e, _ = _en_el_ultimo_dia()
     for j in e['mi_equipo'].jugadores:
         j.transferible = j.pide_salir = False
     assert DF.prob_oferta_hora(e) == 0.10
     e['mi_equipo'].jugadores[3].transferible = True
-    assert DF.prob_oferta_hora(e) == 0.25
+    assert DF.prob_oferta_hora(e) == 0.50          # v0.4.26.0: antes 0.25
     llamadas = []
     original = D._entregar_oferta
     original_noticias = DF.noticias_de_la_hora
     D._entregar_oferta = lambda estado, exterior: llamadas.append(exterior) or 1
     DF.noticias_de_la_hora = lambda *a, **k: 0                          # 4.000 horas: las noticias no son de esta prueba
     try:
-        for transf, esperado in ((False, 0.10), (True, 0.25)):
+        for transf, esperado in ((False, 0.10), (True, 0.50)):
             e['mi_equipo'].jugadores[3].transferible = transf
             llamadas.clear(); rng = random.Random(5); N = 2000
             for _ in range(N):

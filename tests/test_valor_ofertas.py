@@ -118,8 +118,10 @@ def test_crear_oferta_exterior_valor_y_coherencia():
     mi_equipo = Equipo(nombre="Mio", ciudad="C", estrellas=4, estilo_dt="cruyffismo",
                        balance=100_000_000, jugadores=jugadores_mi)
     # Estado mínimo para pool_internacional
+    rival = Equipo(nombre="Ajeno", ciudad="C", estrellas=5, estilo_dt="cruyffismo",
+                   balance=100_000_000, jugadores=[])
     estado = {"_pool_internacional": [
-        (mi_equipo.jugadores[11], mi_equipo, "champions")
+        (mi_equipo.jugadores[11], rival, "champions")   # el propio club nunca oferta
     ]}
     mi_equipo.jugadores[11].valor = 0  # forzar 0
     of = crear_oferta_exterior(mi_equipo, estado, rng=random.Random(11), prob=1.0)

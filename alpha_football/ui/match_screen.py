@@ -929,6 +929,16 @@ def _restaurar_alineacion(equipo: Any, alin: Any, foto: Optional[dict]) -> None:
     equipo.mentalidad = foto.get('mentalidad', 'normal')
 
 
+def aptos_penales(equipo: Any, ctx: Any) -> list:
+    """Quiénes pueden patear: sin lesionados, sancionados ni los que salieron del partido por roja o lesión."""
+    from alpha_football.sanciones import sancionado
+    jugadores = list(getattr(equipo, 'jugadores', []) or [])
+    fuera = getattr(ctx, 'fuera', set())
+    aptos = [j for j in jugadores
+             if id(j) not in fuera and not getattr(j, 'lesion_dias', 0) and not sancionado(j)]
+    return aptos or jugadores
+
+
 def _menu_penales(screen: pygame.Surface, estado: dict, user_eq: Any,
                   mouse_pos: tuple, click_pos: Optional[tuple], teclas: Optional[list] = None) -> Optional[list]:
     """
@@ -953,7 +963,9 @@ def _menu_penales(screen: pygame.Surface, estado: dict, user_eq: Any,
               (panel.x + 30, panel.y + 56), size='sm', color='azul')
 
     jugadores = list(getattr(user_eq, 'jugadores', []) or [])
-    orden = sorted(range(len(jugadores)), key=lambda i: getattr(jugadores[i], 'penales', 0), reverse=True)
+    aptos = {id(j) for j in aptos_penales(user_eq, estado.get('sim_ctx'))}
+    orden = sorted((i for i in range(len(jugadores)) if id(jugadores[i]) in aptos),
+                   key=lambda i: getattr(jugadores[i], 'penales', 0), reverse=True)
 
     # Pre-selección por defecto: top-5
     if 'sim_penales_sel' not in estado:
@@ -1023,7 +1035,7 @@ _CLAVES_SIM = ('sim_resultado', 'sim_eventos', 'sim_desarrollo', 'sim_desarrollo
                'sim_cambio_forzado', 'sim_cambio_sel', 'postpartido', 'postpartido_tab', 'postpartido_scroll',
                'sim_penales_resuelto', 'sim_penales_marcador', 'sim_penales_gana_user', 'sim_penales_sel',
                'sim_penales_secuencia', 'sim_penales_cobradores_l', 'sim_penales_cobradores_v',
-               'sim_ment', 'sim_rival_abierto')   # la mentalidad de la IA no pasa al marcador del próximo partido
+               'sim_ment', 'sim_rival_abierto', 'sim_filas')   # la mentalidad de la IA no pasa al marcador del próximo partido
 
 
 def _cerrar_partido_vivo(estado: dict, match_mode: str, liga: Any, mi_equipo: Any, partido: Any,
@@ -1192,6 +1204,8 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         # 1. Simulación de la PRIMERA MITAD al entrar. La 2ª mitad se simula DESPUÉS de la
         #    charla de medio tiempo, para que la decisión táctica afecte de verdad al motor.
         if 'sim_resultado' not in estado:
+            for k in _CLAVES_SIM:   # restos de un partido que no salió por _salir_partido (cierre de ventana, error)
+                estado.pop(k, None)
             if match_mode != 'amistoso':
                 try:
                     _depurar_titulares(user_eq, user_alin)
@@ -1237,6 +1251,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             estado['sim_goles_l'] = 0
             estado['sim_goles_v'] = 0
             estado['sim_comentarios'] = []
+            estado['sim_filas'] = {}                # línea del comentario -> tipo de evento (color de la fila)
             estado['sim_eventos_procesados'] = []
             estado['sim_estado'] = 'jugando' # 'jugando', 'medio_tiempo', 'segundo_tiempo', 'finalizado'
             estado['sim_flash_goles'] = 0 # contador de frames para animación de gol
@@ -1392,6 +1407,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                             detalle = f"» {detalle}"
                             
                         estado['sim_comentarios'].append(f"Min {minuto}: {detalle}")
+                        estado.setdefault('sim_filas', {})[estado['sim_comentarios'][-1]] = tipo
                 
                 # v4.1.0: nota en vivo del user desde el ctx (la muestra la dirección en vivo)
                 try:
@@ -1512,10 +1528,11 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             cy = 245
             for c_text in comentarios_mostrar:
                 # Elegir color y fondo según el tipo de evento de partido
-                if "⚽" in c_text:
+                tipo_fila = estado.get('sim_filas', {}).get(c_text)
+                if tipo_fila == 'gol':
                     bar_color = (0, 255, 136)   # Verde neón para goles
                     bg_row_color = (15, 45, 30) # Fondo verde translúcido
-                elif "⚠️" in c_text:
+                elif tipo_fila == 'caotico':
                     bar_color = (255, 68, 68)   # Rojo brillante para caos
                     bg_row_color = (45, 15, 20) # Fondo rojo translúcido
                 else:
@@ -1746,7 +1763,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                     try:
                         from alpha_football.engine import tanda_penales_jugadores
                         rival_eq = visitante if user_eq.id == local.id else local
-                        rivales_pen = sorted(getattr(rival_eq, 'jugadores', []),
+                        rivales_pen = sorted(aptos_penales(rival_eq, estado.get('sim_ctx')),
                                              key=lambda j: getattr(j, 'penales', 0), reverse=True)[:5]
                         # v0.8.7: la firma ahora devuelve (gana_user, marcador, secuencia)
                         gana_user, marcador, secuencia = tanda_penales_jugadores(cobradores, rivales_pen)

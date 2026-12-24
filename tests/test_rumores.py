@@ -88,6 +88,9 @@ def test_rumor_real_ejecuta_el_traspaso():
     origen, destino = _club(e, r['origen']), _club(e, r['destino'])
     j = _jugador(origen, r)
     saldo_o, saldo_d = origen.balance, destino.balance
+    # v0.4.27.0: un pase que bate el récord sale como noticia de récord, no de fichaje: que este no lo sea
+    from alpha_football import noticias_gen
+    noticias_gen.record_traspaso(e)['valor'] = RICO
     _revisar(e)
     assert j in destino.jugadores and j not in origen.jugadores and R.vivos(e) == []
     assert (origen.balance, destino.balance) == (saldo_o + r['precio'], saldo_d - r['precio'])

@@ -150,12 +150,32 @@ def _buscar_jugador(club, p: dict):
                  if _nombre(j) == p['jugador'] and str(j.id) == str(p['jugador_id'])), None)
 
 
+def _anular_venta(estado: dict, p: dict, origen) -> None:
+    """El vendido ya no está (retiro, base editada...): se devuelve lo cobrado y el comprador recupera su plata."""
+    from alpha_football import correo as C
+    from alpha_football.contraofertas import RETENCION_CLUB
+    monto = int(p.get('monto', 0) or 0)
+    neto = monto - int(monto * RETENCION_CLUB)
+    comprador = (estado.get('_compradores_pendientes') or {}).pop(p['jugador'], None) or _club(estado, p['destino'])
+    if comprador is not None:
+        comprador.balance = int(getattr(comprador, 'balance', 0) or 0) + monto
+    if origen is not None:
+        origen.balance = int(getattr(origen, 'balance', 0) or 0) - neto
+        if origen is estado.get('mi_equipo'):
+            from alpha_football.finanzas import registrar
+            registrar(estado, 'ventas', -neto, concepto=f"Devolución de la venta de {p['jugador']}")
+    C.enviar(estado, 'club', f"Se cayó la venta de {p['jugador']}",
+             f"{p['jugador']} ya no pertenece a {p['origen']}, por lo que el traspaso a {p['destino']} queda sin "
+             f"efecto. Se han devuelto ${neto:,} de su presupuesto.")
+
+
 def _ejecutar_venta(estado: dict, p: dict) -> None:
     from alpha_football import correo as C
     origen = _club(estado, p['origen'])
     j = _buscar_jugador(origen, p) if origen is not None else None
     if j is None:
         logger.warning(f"Venta pendiente sin jugador: {p['jugador']} ya no está en {p['origen']}")
+        _anular_venta(estado, p, origen)
         return
     destino = (estado.get('_compradores_pendientes') or {}).pop(p['jugador'], None) or _club(estado, p['destino'])
     from alpha_football.finanzas import quitar_de_plantilla, completar_plantilla
@@ -193,12 +213,19 @@ def _ejecutar_compra(estado: dict, p: dict) -> None:
             # el jugador desapareció (retiro, base editada...): se devuelve el dinero
             if destino is not None:
                 destino.balance = int(getattr(destino, 'balance', 0) or 0) + int(p['monto'])
+                if destino is estado.get('mi_equipo'):      # la devolución también va al libro y al historial
+                    from alpha_football.finanzas import registrar
+                    registrar(estado, 'fichajes', -int(p['monto']),
+                              concepto=f"Devolución del fichaje de {p['jugador']}")
             C.enviar(estado, 'club', f"Se cayó el fichaje de {p['jugador']}",
                      f"{p['jugador']} ya no pertenece a {p['origen']}, por lo que el traspaso queda sin efecto. "
                      f"Se le han devuelto ${int(p['monto']):,}.")
             return
         origen.jugadores.remove(j)
         origen.alineacion_activa = None
+        from alpha_football.negociacion import es_club_internacional
+        if es_club_internacional(origen):   # el pool se rehace desde los datos: que no reaparezca (como en fichar)
+            _dc(estado).setdefault('fichados_intl', []).append([origen.nombre, _nombre(j)])
     if destino is None:
         return
     destino.jugadores.append(j)

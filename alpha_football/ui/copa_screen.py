@@ -209,8 +209,14 @@ def cobrar_premios_copa(estado: dict) -> int:
         reg = dc.get('premios_copa')
         if (not isinstance(reg, dict) or reg.get('temporada') != temporada or reg.get('tipo') != t
                 or reg.get('club') != mi.nombre):
-            reg = dc['premios_copa'] = {'temporada': temporada, 'tipo': t, 'club': mi.nombre,
-                                        'fases': [], 'total': 0}
+            # lo cobrado con cada club se guarda: volver a uno en la misma temporada no lo vuelve a pagar
+            otros = dc.setdefault('premios_copa_otros', {})
+            if isinstance(reg, dict) and reg.get('club'):
+                otros[reg['club']] = reg
+            reg = otros.pop(mi.nombre, None)
+            if not reg or reg.get('temporada') != temporada or reg.get('tipo') != t:
+                reg = {'temporada': temporada, 'tipo': t, 'club': mi.nombre, 'fases': [], 'total': 0}
+            dc['premios_copa'] = reg
         fases = CP.FASES[t]
         alcanzada = CP.fase_user(estado)
         idx = fases.index(alcanzada) if alcanzada in fases else 0
