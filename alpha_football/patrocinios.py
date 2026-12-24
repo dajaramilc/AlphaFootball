@@ -19,7 +19,9 @@ NOMBRE_ESPACIO = {'camiseta': "Camiseta", 'manga': "Manga", 'estadio': "Estadio"
 # perfil: (fijo × referencia, bono × referencia, dificultad del objetivo 0 fácil / 1 media / 2 difícil)
 PERFILES = {'conservadora': (1.00, 0.10, 0), 'equilibrada': (0.90, 0.25, 1), 'ambiciosa': (0.75, 0.50, 2)}
 # v4.9.1: el catálogo (150 marcas con región) y los patrocinios reales viven en data/patrocinadores.py
-from alpha_football.data.patrocinadores import MARCAS, PATROCINIOS_REALES   # noqa: E402
+from alpha_football.data.patrocinadores import ALCOHOL, MARCAS, PATROCINIOS_REALES   # noqa: E402
+REGIONES_PROPIAS = ('alemania', 'francia', 'arabia', 'mls')   # tipo de liga con marcas propias
+REGIONES_CON_EUROPA = ('alemania', 'francia')                 # ven además las europeas
 LIGAS_SUDAMERICA = ('brasil', 'argentina', 'betplay', 'uruguay', 'ecuador')
 SIN_PATROCINIO = 'ninguno'       # v4.9.2: el club arranca con ese espacio vacío (pueden llegar ofertas después)
 
@@ -175,14 +177,24 @@ def _crear_contrato(estado: dict, marca: tuple, espacio: str, rng: random.Random
             'objetivo': crear_objetivo(estado, dificultad, rng), 'anios': int(anios), 'cumplido_ultima': None}
 
 
+def region_de_liga(tipo: str) -> str:
+    """Región de marcas de un tipo de liga: la propia, 'sudamerica' o 'europa'."""
+    if tipo in REGIONES_PROPIAS:
+        return tipo
+    return 'sudamerica' if tipo in LIGAS_SUDAMERICA else 'europa'
+
+
 def region_de(estado: dict) -> str:
-    """v4.9.1: 'sudamerica' si el club juega en una liga sudamericana; si no, 'europa'."""
-    return 'sudamerica' if getattr(estado.get('liga'), 'tipo', '') in LIGAS_SUDAMERICA else 'europa'
+    """v4.9.1: región de marcas de la liga en la que juega el club."""
+    return region_de_liga(getattr(estado.get('liga'), 'tipo', ''))
 
 
 def marcas_de_region(region: str) -> list:
-    """v4.9.2: marcas que pueden patrocinar a un club de esa región (las globales + las suyas)."""
-    return [m for m in MARCAS if m[3] in ('global', region)]
+    """v4.9.2: marcas que pueden patrocinar a un club de esa región (las globales + las suyas).
+    En Arabia no hay apuestas ni alcohol."""
+    validas = ('global', region) + (('europa',) if region in REGIONES_CON_EUROPA else ())
+    return [m for m in MARCAS if m[3] in validas
+            and not (region == 'arabia' and (m[1] == 'apuestas' or m[0] in ALCOHOL))]
 
 
 def marcas_para(estado: dict) -> list:

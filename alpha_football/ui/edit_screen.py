@@ -124,9 +124,9 @@ def rect_patro_campo(espacio: str, nivel: str) -> pygame.Rect:
 
 
 def region_editor(estado: dict) -> str:
-    from alpha_football.patrocinios import LIGAS_SUDAMERICA
+    from alpha_football.patrocinios import region_de_liga
     tipo, _div = _tipo_div(estado.get('edit_liga_sel'))
-    return 'sudamerica' if tipo in LIGAS_SUDAMERICA or tipo == 'libertadores' else 'europa'
+    return 'sudamerica' if tipo == 'libertadores' else region_de_liga(tipo)
 
 
 def patrocinio_editor(club: dict, espacio: str):
@@ -852,6 +852,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                     elif campo_activo == 'file_path':
                         estado['edit_filepath'] = estado['edit_filepath'][:-1]
                     elif equipo_sel and campo_activo == 'team_name':
+                        equipo_sel.setdefault('nombre_original', equipo_sel['nombre'])   # colores del club
                         equipo_sel['nombre'] = equipo_sel['nombre'][:-1]
                     elif equipo_sel and campo_activo == 'team_budget':
                         val_str = str(equipo_sel.get('balance', 0))[:-1]
@@ -889,6 +890,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                             estado['edit_filepath'] += char
                     elif equipo_sel and campo_activo == 'team_name':
                         if char and char.isprintable() and len(equipo_sel['nombre']) < 30:
+                            equipo_sel.setdefault('nombre_original', equipo_sel['nombre'])
                             equipo_sel['nombre'] += char
                     elif equipo_sel and campo_activo == 'team_budget':
                         if char.isdigit() and len(str(equipo_sel['balance'])) < 12:

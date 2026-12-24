@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 """
 ALPHA FOOTBALL — Catálogo de patrocinadores (v4.9.1)
-MARCAS: 150 marcas parodia (nombre, rubro, perfil, región). La región limita dónde pueden aparecer:
-'global' en cualquier club, 'europa' solo en clubes europeos y 'sudamerica' solo en los sudamericanos.
+MARCAS: 281 marcas parodia (nombre, rubro, perfil, región). La región limita dónde pueden aparecer:
+'global' en cualquier club, 'europa' en clubes europeos (también los de Alemania y Francia), 'sudamerica'
+solo en los sudamericanos, y 'alemania', 'francia', 'arabia' y 'mls' solo en los suyos.
 PATROCINIOS_REALES: lo que lleva hoy cada club de 1ª en la vida real (en parodia) para la primera
 temporada: camiseta = patrocinador principal, manga = marca de ropa, estadio = naming del estadio.
 None en camiseta o manga = sin dato fiable: se rellena con una marca de su región al azar.
@@ -11,6 +12,7 @@ Fuentes: Wikipedia (temporadas 2026-27 en Europa, 2026 en Sudamérica) y prensa 
 """
 C, E, A = 'conservadora', 'equilibrada', 'ambiciosa'
 G, EU, SA = 'global', 'europa', 'sudamerica'
+AL, FR, AR, MLS = 'alemania', 'francia', 'arabia', 'mls'
 
 MARCAS = [   # (marca parodia, rubro, perfil, región)
     # ropa deportiva
@@ -84,7 +86,60 @@ MARCAS = [   # (marca parodia, rubro, perfil, región)
     ("Holzim Cemento", "construcción", C, G), ("Mapey Adhesivos", "construcción", C, G),
     ("Pamesa Cerámica", "construcción", E, EU), ("Neo Químico", "salud", E, SA),
     ("Hil Dikinson Abogados", "servicios", C, EU),
+    # aprobadas para Alemania, Francia, Arabia y la MLS
+    ("Telekomún", "telecomunicaciones", C, AL), ("Señal Iduda", "seguros", C, AL), ("Barmemia", "seguros", E, AL),
+    ("Re-uve", "alimentos", E, AL), ("Lidia", "alimentos", C, AL), ("Deuda Bank", "banca", C, AL),
+    ("Báyer Cuenta", "salud", E, AL), ("Jarabo", "alimentos", E, AL), ("Siempremens", "tecnología", C, AL),
+    ("Porché No", "autos", A, AL), ("Mercedes Penz", "autos", A, AL), ("Lufthansia", "aerolínea", E, AL),
+    ("Jaco", "ropa deportiva", C, AL), ("Beltins", "bebidas", E, AL), ("DHLento", "servicios", E, AL),
+    ("Nivelea", "salud", C, AL), ("Acorde Hoteles", "turismo", E, FR), ("Winamenos", "apuestas", A, FR),
+    ("Betclíc Clac", "apuestas", E, FR), ("Carrefur", "alimentos", C, FR), ("Crédito Agrio", "banca", C, FR),
+    ("Naranja Telecom", "telecomunicaciones", E, FR), ("Total Sin Energía", "energía", A, FR),
+    ("Peuyó", "autos", E, FR), ("Citrón", "autos", C, FR), ("Michelón", "autos", E, FR),
+    ("Danonada", "alimentos", C, FR), ("Envidian", "bebidas", E, FR), ("Air Huelga", "aerolínea", C, FR),
+    ("L'Irreal", "salud", A, FR), ("BNPobre", "banca", E, FR), ("Grupamá", "seguros", C, FR),
+    ("Aramucho", "energía", A, AR), ("Saudía Lejana", "aerolínea", E, AR), ("ESTC", "telecomunicaciones", E, AR),
+    ("Sabi Games", "tecnología", A, AR), ("Roshón", "construcción", E, AR), ("Fondo Sin Fondo", "banca", A, AR),
+    ("Al-Rato Bank", "banca", C, AR), ("Al-Mareo", "alimentos", C, AR), ("Ya Hez", "servicios", E, AR),
+    ("Inmobily", "telecomunicaciones", C, AR), ("Sábic o No", "energía", E, AR), ("Neónada", "construcción", A, AR),
+    ("Mar Rosado", "turismo", A, AR), ("Riad Sazón", "turismo", A, AR), ("Kuduro Burger", "alimentos", E, AR),
+    ("Carísimo Taxis", "servicios", E, AR), ("Appel TV", "tecnología", A, MLS),
+    ("Real Caribeño", "turismo", A, MLS), ("Hierbalife", "salud", E, MLS), ("BMOney", "banca", C, MLS),
+    ("McDonas", "alimentos", E, MLS), ("Jom Dipot", "construcción", C, MLS), ("Walmarte", "alimentos", C, MLS),
+    ("Tarjet", "alimentos", E, MLS), ("Estarbús", "bebidas", E, MLS), ("Boing Boing", "aerolínea", A, MLS),
+    ("Microsobra", "tecnología", A, MLS), ("Disnéi", "turismo", A, MLS), ("Úber-rimo", "servicios", A, MLS),
+    ("Tim Mortons", "alimentos", C, MLS), ("FedEsperex", "servicios", E, MLS), ("Nétflis", "tecnología", A, MLS),
+    # las que faltaban para el patrocinador real de algún club
+    ("Landesbanco Bajo", "banca", C, AL), ("Indiid", "servicios", E, AL), ("Reuter Ducha", "construcción", C, AL),
+    ("Hanse Mercurio", "seguros", C, AL), ("Matías Obras", "construcción", C, AL),
+    ("Rin Energía", "energía", E, AL), ("Pasa Bank", "banca", E, AL), ("Bumer Cintas", "servicios", C, AL),
+    ("Esparta Bank", "banca", C, AL), ("Cong Estar", "telecomunicaciones", E, AL),
+    ("Jaise Revistas", "tecnología", C, AL), ("Casas Heinz", "construcción", C, AL),
+    ("Novolínea", "apuestas", A, AL), ("Tulcraft", "servicios", C, AL), ("Vonobvia", "construcción", C, AL),
+    ("Kraft Queso Sport", "ropa deportiva", C, AL), ("Jaix Botas", "ropa deportiva", C, AL),
+    ("Merk Farma", "salud", E, AL), ("Voit Turbinas", "energía", C, AL), ("Familia Feliz", "alimentos", C, AL),
+    ("Todo Incluido Punto Com", "tecnología", E, AL), ("Esweg Buses", "servicios", C, AL),
+    ("BeBe Bank", "banca", C, AL), ("CMA Contenedores", "servicios", E, FR), ("APM Monada", "servicios", A, FR),
+    ("Bulanyé Electro", "tecnología", E, FR), ("Decatlón de Sofá", "ropa deportiva", E, FR),
+    ("Auchán Cito", "alimentos", C, FR), ("Samsik Limpiezas", "servicios", C, FR), ("Robin Julio", "banca", A, FR),
+    ("Casadora", "servicios", C, FR), ("Bahréin Victorioso", "turismo", A, FR),
+    ("Keguiné Ladrillos", "construcción", C, FR), ("Loira Turismo", "turismo", C, FR),
+    ("Sinergia ETT", "servicios", C, FR), ("Yasudo", "tecnología", E, FR), ("Car Avenida", "autos", C, FR),
+    ("Suail Vales", "servicios", E, FR), ("Trastéame IT", "tecnología", C, FR), ("Brez Cola", "bebidas", C, FR),
+    ("Jiundái", "autos", E, FR), ("Quipsta", "ropa deportiva", C, FR), ("Intersofá", "servicios", C, FR),
+    ("Casa Nacional", "construcción", E, AR), ("Humano IA", "tecnología", A, AR),
+    ("Alola Aviación", "aerolínea", E, AR), ("Yelo Alquiler", "servicios", C, AR), ("Yetur", "autos", E, AR),
+    ("Fuera de Juego", "ropa deportiva", C, AR), ("Láser Deportes", "ropa deportiva", C, AR),
+    ("Oxágono", "construcción", A, AR), ("Camel-na", "tecnología", E, AR), ("Aldiar Arabia", "construcción", C, AR),
+    ("Al-Primero Bank", "banca", E, AR), ("Carvaina", "autos", A, MLS), ("Familia Americana", "seguros", C, MLS),
+    ("Providencia Salud", "salud", C, MLS), ("Orlando Salud", "salud", C, MLS),
+    ("Telús", "telecomunicaciones", E, MLS), ("Nacionuaid", "seguros", E, MLS), ("Nubankito", "banca", A, MLS),
+    ("Dignidad Salud", "salud", C, MLS), ("Merchedes Dome", "autos", A, MLS),
+    ("Lumen Bombilla", "tecnología", E, MLS), ("Revista Ilustrada", "servicios", E, MLS),
+    ("Inter y Compañía", "banca", E, MLS), ("Abono Milagro", "servicios", C, MLS),
 ]
+# Marcas de bebidas con alcohol: no salen en Arabia (tampoco las apuestas).
+ALCOHOL = ('Heinekan', 'Budwaiser', 'Beltins')
 
 # club (nombre parodia) -> {'camiseta': marca, 'manga': marca de ropa, 'estadio': marca o None}
 PATROCINIOS_REALES = {
@@ -171,6 +226,84 @@ PATROCINIOS_REALES = {
     "Barcelona Falso de Guayaquil": {'camiseta': None, 'manga': "Maratón Sports", 'estadio': None},
     "Liga de Quito Rota": {'camiseta': None, 'manga': "Pumba", 'estadio': None},
     "Independiente del Valle de Lagrimas": {'camiseta': None, 'manga': "Maratón Sports", 'estadio': None},
+    # Bundesliga 2026-27
+    "Bayerna de Munich": {'camiseta': "Telekomún", 'manga': "Adibas", 'estadio': "Alianz Seguros"},
+    "Borussia Dormund": {'camiseta': "Vodafón", 'manga': "Pumba", 'estadio': "Señal Iduda"},
+    "Bayer Neverkusen": {'camiseta': "Barmemia", 'manga': "Niu Balans", 'estadio': "Báyer Cuenta"},
+    "Leipzig Te Da Alas": {'camiseta': "Red Bul", 'manga': "Pumba", 'estadio': "Red Bul"},
+    "Stuttgarra": {'camiseta': "Landesbanco Bajo", 'manga': "Jaco", 'estadio': "Porché No"},
+    "Salchicha de Frankfurt": {'camiseta': "Indiid", 'manga': "Adibas", 'estadio': "Deuda Bank"},
+    "Mönchen-Trabalenguas": {'camiseta': "Reuter Ducha", 'manga': "Pumba", 'estadio': None},
+    "Hamburguesa SV": {'camiseta': "Hanse Mercurio", 'manga': "Adibas", 'estadio': None},
+    "Músicos de Bremen": {'camiseta': "Matías Obras", 'manga': "Jummel", 'estadio': None},
+    "Colonia Perfume": {'camiseta': "Re-uve", 'manga': "Adibas", 'estadio': "Rin Energía"},
+    "Unión Sin Muro": {'camiseta': "Pasa Bank", 'manga': "Adibas", 'estadio': None},
+    "Schalke Cero Puntos": {'camiseta': "Bumer Cintas", 'manga': "Adibas", 'estadio': "Beltins"},
+    # 2. Bundesliga 2026-27
+    "Lobos de Wolfsburgo": {'camiseta': "Volkswagon", 'manga': "Naik", 'estadio': "Volkswagon"},
+    "Berlina Rellena": {'camiseta': "Esparta Bank", 'manga': "Castor", 'estadio': None},
+    "Sankt Pirata": {'camiseta': "Cong Estar", 'manga': "Pumba", 'estadio': None},
+    "Hannover 69": {'camiseta': "Jaise Revistas", 'manga': "Makron", 'estadio': "Casas Heinz"},
+    "Kaiser Chucrut": {'camiseta': "Novolínea", 'manga': "Castor", 'estadio': None},
+    "Nuremberguer": {'camiseta': "Tulcraft", 'manga': "Adibas", 'estadio': None},
+    "Bochumbia": {'camiseta': "Vonobvia", 'manga': "Misuno", 'estadio': "Vonobvia"},
+    "Darmstadtica": {'camiseta': "Jaix Botas", 'manga': "Kraft Queso Sport", 'estadio': "Merk Farma"},
+    "Heidi-nheim": {'camiseta': "Porché No", 'manga': "Pumba", 'estadio': "Voit Turbinas"},
+    "Holstein Quién": {'camiseta': "Familia Feliz", 'manga': "Pumba", 'estadio': None},
+    "Dinamo Dresdentista": {'camiseta': "Todo Incluido Punto Com", 'manga': "Jaco", 'estadio': None},
+    "Karlsruido": {'camiseta': "Esweg Buses", 'manga': "Makron", 'estadio': "BeBe Bank"},
+    # Ligue 1 2026-27
+    "Paris Saint-Gayman": {'camiseta': "Qatar Airguais", 'manga': "Naik", 'estadio': None},
+    "Olympique Marsellesa": {'camiseta': "CMA Contenedores", 'manga': "Pumba", 'estadio': None},
+    "Olympique Leonés": {'camiseta': "Fly Emirados", 'manga': "Adibas", 'estadio': "Grupamá"},
+    "Mónaco Casino": {'camiseta': "APM Monada", 'manga': "Misuno", 'estadio': None},
+    "Lila": {'camiseta': "Bulanyé Electro", 'manga': "Niu Balans", 'estadio': "Decatlón de Sofá"},
+    "Lens de Contacto": {'camiseta': "Auchán Cito", 'manga': "Adibas", 'estadio': None},
+    "Los Renos": {'camiseta': "Samsik Limpiezas", 'manga': "Pumba", 'estadio': None},
+    "Nice Try": {'camiseta': "Robin Julio", 'manga': "Cappa", 'estadio': "Alianz Seguros"},
+    "Estrasbús": {'camiseta': "Winamenos", 'manga': "Adibas", 'estadio': None},
+    "Too Loose": {'camiseta': "Casadora", 'manga': "Naik", 'estadio': None},
+    "El Otro París": {'camiseta': "Bahréin Victorioso", 'manga': "Adibas", 'estadio': None},
+    "Brestido": {'camiseta': "Keguiné Ladrillos", 'manga': "Adibas", 'estadio': None},
+    # Ligue 2 2026-27
+    "San Esteban": {'camiseta': "Loira Turismo", 'manga': "Jummel", 'estadio': None},
+    "Nantes y Después": {'camiseta': "Sinergia ETT", 'manga': "Makron", 'estadio': None},
+    "Champaña de Reims": {'camiseta': "Yasudo", 'manga': "Pumba", 'estadio': None},
+    "Metz de Vacaciones": {'camiseta': "Car Avenida", 'manga': "Cappa", 'estadio': None},
+    "Montepelado": {'camiseta': "Suail Vales", 'manga': "Naik", 'estadio': None},
+    "Estrella Reciclada": {'camiseta': "Trastéame IT", 'manga': "Cappa", 'estadio': None},
+    "Guingampa": {'camiseta': "Brez Cola", 'manga': "Cappa", 'estadio': None},
+    "Nancy Muñeca": {'camiseta': "Jiundái", 'manga': "Quipsta", 'estadio': None},
+    "So Show": {'camiseta': None, 'manga': None, 'estadio': None},
+    "Mostaza de Dijon": {'camiseta': None, 'manga': "Naik", 'estadio': None},
+    "Clermont a Pie": {'camiseta': None, 'manga': "Cappa", 'estadio': None},
+    "Dunkerque Sin Barcos": {'camiseta': "Intersofá", 'manga': "Jummel", 'estadio': None},
+    # Saudi Pro League 2026-27
+    "Al-Hilo": {'camiseta': "Casa Nacional", 'manga': "Pumba", 'estadio': None},
+    "Al-Siuuu": {'camiseta': "Humano IA", 'manga': "Adibas", 'estadio': "Al-Primero Bank"},
+    "Al-Adrenalina": {'camiseta': None, 'manga': "Naik", 'estadio': None},
+    "Al-Alhelí": {'camiseta': "Mar Rosado", 'manga': "Adibas", 'estadio': None},
+    "Al-Casino": {'camiseta': "Alola Aviación", 'manga': None, 'estadio': None},
+    "Al-Diario": {'camiseta': "Yelo Alquiler", 'manga': "Makron", 'estadio': None},
+    "Al-Champú": {'camiseta': "Yetur", 'manga': "Fuera de Juego", 'estadio': None},
+    "Neón": {'camiseta': "Oxágono", 'manga': "Adibas", 'estadio': None},
+    "Al-Etiqueta": {'camiseta': "Camel-na", 'manga': None, 'estadio': None},
+    "Al-Taburete": {'camiseta': "Aldiar Arabia", 'manga': "Makron", 'estadio': None},
+    "Al-Fatal": {'camiseta': None, 'manga': "Fuera de Juego", 'estadio': None},
+    "Al-Colegio": {'camiseta': "Yelo Alquiler", 'manga': "Láser Deportes", 'estadio': None},
+    # MLS 2026
+    "Inter Mi Ami": {'camiseta': "Real Caribeño", 'manga': "Adibas", 'estadio': "Nubankito"},
+    "Galaxia Lejana": {'camiseta': "Hierbalife", 'manga': "Adibas", 'estadio': "Dignidad Salud"},
+    "Ángeles Caídos": {'camiseta': "BMOney", 'manga': "Adibas", 'estadio': "BMOney"},
+    "Chicago en Llamas": {'camiseta': "Carvaina", 'manga': "Adibas", 'estadio': None},
+    "Atlanta Desunida": {'camiseta': "Familia Americana", 'manga': "Adibas", 'estadio': "Merchedes Dome"},
+    "Seattle Sin Dormir": {'camiseta': "Providencia Salud", 'manga': "Adibas", 'estadio': "Lumen Bombilla"},
+    "Nueva York Cheesecake": {'camiseta': "Etihat", 'manga': "Adibas", 'estadio': None},
+    "Red Bull Sin Alas": {'camiseta': "Red Bul", 'manga': "Adibas", 'estadio': "Revista Ilustrada"},
+    "Orlando Mickey": {'camiseta': "Orlando Salud", 'manga': "Adibas", 'estadio': "Inter y Compañía"},
+    "Toronto Raptado": {'camiseta': "BMOney", 'manga': "Adibas", 'estadio': "BMOney"},
+    "Vancouver Bajo Cero": {'camiseta': "Telús", 'manga': "Adibas", 'estadio': None},
+    "Colón Perdido": {'camiseta': "Nacionuaid", 'manga': "Adibas", 'estadio': "Abono Milagro"},
 }
 
 # La base editada (alpha_football_edited_db.json) renombra 3 clubes de LaLiga: mismos patrocinios.
