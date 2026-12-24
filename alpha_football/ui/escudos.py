@@ -683,9 +683,9 @@ def ficha(equipo: Any) -> tuple:
         silueta, division, motivo, *detalles = _POR_PLANO[nombre]
         return silueta, division, motivo, detalles[0] if detalles else ''
     h = hashlib.md5(nombre.encode()).digest()
-    motivos = ('iniciales', *MOTIVOS)
+    motivos = list(MOTIVOS)        # letras solo en los clubes cuyo escudo real las lleva (data/escudos_clubes.py)
     return (list(SILUETAS)[h[0] % len(SILUETAS)], DIVISIONES[h[1] % len(DIVISIONES)],
-            motivos[h[2] % len(motivos)] if h[3] % 2 else 'iniciales', ('', 'borde', 'corona', 'estrellas1')[h[4] % 4])
+            motivos[h[2] % len(motivos)], ('', 'borde', 'corona', 'estrellas1')[h[4] % 4])
 
 
 def ficha_sin_letras(equipo: Any) -> tuple:
