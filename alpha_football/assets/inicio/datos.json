@@ -1,0 +1,116 @@
+{
+ "fps": 30,
+ "x": 470,
+ "vaiven": 26,
+ "paso": 0.5,
+ "clips": [
+  {
+   "archivo": "clip_00.zip",
+   "jugada": "Dominadas",
+   "color": "#f4a6c0",
+   "dura": 6.9,
+   "cuadros": 69,
+   "completo": false,
+   "ciclo": true
+  },
+  {
+   "archivo": "clip_01.zip",
+   "jugada": "Carrera",
+   "color": "#a50044",
+   "dura": 4.6,
+   "cuadros": 153,
+   "completo": true,
+   "ciclo": false
+  },
+  {
+   "archivo": "clip_02.zip",
+   "jugada": "Remate",
+   "color": "#8ec5ea",
+   "dura": 3.3,
+   "cuadros": 114,
+   "completo": false,
+   "ciclo": false
+  },
+  {
+   "archivo": "clip_03.zip",
+   "jugada": "Volea",
+   "color": "#ffffff",
+   "dura": 3.2,
+   "cuadros": 111,
+   "completo": false,
+   "ciclo": false
+  },
+  {
+   "archivo": "clip_04.zip",
+   "jugada": "Chilena",
+   "color": "#dc052d",
+   "dura": 3.7,
+   "cuadros": 126,
+   "completo": false,
+   "ciclo": false
+  },
+  {
+   "archivo": "clip_05.zip",
+   "jugada": "Festejo",
+   "color": "#f8d21c",
+   "dura": 4.7,
+   "cuadros": 156,
+   "completo": false,
+   "ciclo": false
+  },
+  {
+   "archivo": "clip_06.zip",
+   "jugada": "Amague",
+   "color": "#103f79",
+   "dura": 3.1,
+   "cuadros": 108,
+   "completo": false,
+   "ciclo": false
+  },
+  {
+   "archivo": "clip_07.zip",
+   "jugada": "Tiro libre",
+   "color": "#ffffff",
+   "dura": 3.1,
+   "cuadros": 108,
+   "completo": false,
+   "ciclo": false
+  },
+  {
+   "archivo": "clip_08.zip",
+   "jugada": "Salto",
+   "color": "#d0121b",
+   "dura": 3.1,
+   "cuadros": 108,
+   "completo": false,
+   "ciclo": false
+  },
+  {
+   "archivo": "clip_09.zip",
+   "jugada": "Cabezazo",
+   "color": "#ffffff",
+   "dura": 3.7,
+   "cuadros": 126,
+   "completo": false,
+   "ciclo": false
+  },
+  {
+   "archivo": "clip_10.zip",
+   "jugada": "Barrida",
+   "color": "#fdd303",
+   "dura": 3.5,
+   "cuadros": 120,
+   "completo": false,
+   "ciclo": false
+  },
+  {
+   "archivo": "clip_11.zip",
+   "jugada": "Control de pecho",
+   "color": "#0f3fae",
+   "dura": 4.3,
+   "cuadros": 144,
+   "completo": false,
+   "ciclo": false
+  }
+ ]
+}

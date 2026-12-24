@@ -711,6 +711,7 @@ def buscar_canciones_async(query: str, n: int = 5) -> None:
 _PREFS_PATH = os.path.join(PROJECT_ROOT, "preferencias.json")
 _PREFS_DEFECTO = {"volumen": 0.5, "musica_activada": True, "liga_por_defecto": None,
                   "pantalla_completa": False,     # v4.7.0
+                  "animaciones": True,            # apagadas: el menú muestra un jugador quieto y no hay entrada
                   "ultima_intro": None}           # la variante de la intro que salió la última vez
 
 def cargar_preferencias() -> dict:
@@ -735,6 +736,14 @@ def guardar_preferencias(prefs: dict) -> None:
             json.dump(actual, f, ensure_ascii=False, indent=2)
     except Exception as e:
         logger.warning(f"No se pudieron guardar las preferencias: {e}")
+
+
+def aplicar_volumen_guardado() -> None:
+    """Al abrir el juego: el volumen que quedó en las preferencias."""
+    try:
+        set_volume(float(cargar_preferencias()["volumen"]))
+    except (TypeError, ValueError) as e:
+        logger.warning(f"El volumen guardado no es válido, queda en {CURRENT_VOLUME}: {e}")
 
 
 def start_music() -> None:

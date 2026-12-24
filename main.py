@@ -657,6 +657,7 @@ def main():
         try:
             from alpha_football import audio
             audio.init_audio()
+            audio.aplicar_volumen_guardado()
             if intro is not None and intro.pendiente():
                 estado['music_started'] = True       # el menú no la arranca: espera a que se apague la de la intro
             else:
@@ -775,7 +776,7 @@ def main():
                     logger.error(f"Error al dibujar la barra de atajos: {e_barra}")
 
             # v0.4.24.0: aviso de música no instalada, encima de todo (veló la pantalla y la barra)
-            if estado.get('aviso_musica'):
+            if estado.get('aviso_musica') and not (intro is not None and intro.pendiente()):
                 try:
                     from alpha_football.ui import musica_overlay as _musica
                     _musica.dibujar(screen, estado)

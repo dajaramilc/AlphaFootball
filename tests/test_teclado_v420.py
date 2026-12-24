@@ -52,7 +52,7 @@ def test_menu_main_teclado():
     assert e['menu_foco'] == len(M.botones_main()) - 1          # da la vuelta
     e['menu_foco'] = [b[2] for b in M.botones_main()].index('opciones')
     key(pygame.K_RETURN); assert M.render(screen, e) == 'options_screen'
-    e2 = {'menu_step': 'main', 'menu_foco': 0}
+    e2 = {'menu_step': 'main', 'menu_foco': [b[2] for b in M.botones_main()].index('nueva')}
     key(pygame.K_RETURN); M.render(screen, e2); assert e2['menu_step'] == 'select_country'
     print("  test_menu_main_teclado: OK")
 
