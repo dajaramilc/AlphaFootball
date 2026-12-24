@@ -285,7 +285,8 @@ def load_division_teams(country_id: str, division: int):
             try:
                 from alpha_football.plantilla import expandir_liga, aplicar_techo_region, acercar_segunda
                 aplicar_techo_region(liga_id, liga_obj.equipos)  # v2.3.6: Sudamérica máx. 81
-                liga_1a = load_league_teams(liga_id)             # v3.0.0: brecha 1ª-2ª de ~12
+                # v3.0.0: brecha 1ª-2ª de ~12; las ligas con medias reales se dejan como están
+                liga_1a = None if (_paises.pais_de(liga_id) or {}).get('datos_reales') else load_league_teams(liga_id)
                 if liga_1a and liga_1a.equipos:
                     acercar_segunda(liga_obj.equipos, liga_1a.equipos)
                 expandir_liga(liga_obj, 25, 40)
@@ -322,9 +323,13 @@ def botones_main() -> list:
             ("SALIR", R_MENU_BOTONES['salir'], 'salir')]
 
 
+# los que no caben en su casilla de la grilla de países
+ROTULOS_PAIS = {'Estados Unidos': 'EE. UU.', 'Arabia Saudita': 'Arabia'}
+
+
 def rects_paises() -> list:
-    """v3.7.0: grilla de 8 países del alta / amistoso (4 filas × 2 columnas, orden por filas)."""
-    x0, y0, w, h, gap_x, gap_y = 100, 270, 262, 58, 8, 8   # cabe a la izquierda del panel derecho (x≈640)
+    """v3.7.0: grilla de 12 países del alta / amistoso (6 filas × 2 columnas, orden por filas)."""
+    x0, y0, w, h, gap_x, gap_y = 100, 262, 262, 56, 8, 6   # cabe a la izquierda del panel derecho (x≈640)
     return [pygame.Rect(x0 + (i % 2) * (w + gap_x), y0 + (i // 2) * (h + gap_y), w, h)
             for i in range(len(PAISES_DISPONIBLES))]
 
@@ -378,6 +383,11 @@ def _paso_pais(idx: int, key) -> int:
     n = len(PAISES_DISPONIBLES) or 1
     paso = {pygame.K_LEFT: -1, pygame.K_RIGHT: 1, pygame.K_UP: -2, pygame.K_DOWN: 2}.get(key, 0)
     return (int(idx) + paso) % n
+
+
+def _liga_elegida(estado: dict, clave: str) -> str:
+    """liga_id del país elegido (estado[clave] es su código)."""
+    return (_paises.pais_de(estado.get(clave)) or {}).get('liga_id', '')
 
 
 def texto_division(tipo: str, division: int) -> str:
@@ -1028,6 +1038,7 @@ def _aplicar_estado_cargado(estado: dict, loaded) -> bool:
             estado['segunda_division'] = {}
 
         # v2.3.6: clasificación real a copas + historial del Balón de Oro
+        estado.pop('club_otros', None)          # el de la partida anterior: se rearma desde datos_carrera
         estado['datos_carrera'] = datos_cargados
         try:    # v0.4.21.0: la bolsa real de agentes libres se guarda con la partida
             from alpha_football.negociacion import cargar_libres
@@ -1219,7 +1230,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
         # Mostrar cabecera del logo y título alineados a la izquierda
         _dibujar_logo_principal(screen, 100, 80, estado)
         draw_text(screen, "SELECCIONA UN PAÍS", (100, 195), size='lg', color='verde')
-        draw_text(screen, "Cada país tiene 1ª y 2ª División. Elige dónde empezar.",
+        draw_text(screen, "Elige dónde empezar. Arabia y Estados Unidos no tienen 2ª.",
                   (100, 235), size='sm', color='azul')
         # Hint de teclado (nuevo en esta tanda)
         draw_text(screen, "[Flechas = mover · Enter = elegir país · Esc = volver]",
@@ -1301,7 +1312,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
             except Exception:
                 pass
             # Nombre del país en grande
-            draw_text(screen, pais['nombre'].upper(),
+            draw_text(screen, ROTULOS_PAIS.get(pais['nombre'], pais['nombre']).upper(),
                       (btn_rect.x + 52, btn_rect.y + 6), size='lg',
                       color='dorado' if (kb_selected and not hover) else ('verde' if hover else 'blanco'))
             # Subtítulo: nombre de la liga
@@ -1323,11 +1334,15 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                           size='xl', color='dorado')
                 _tid = hovered_pais['liga_id']   # v3.7.0: nombres del editor + equipos/jornadas calculados
                 draw_text(screen, f"1ª: {_paises.nombre_liga(_tid, 1)[:40]}", (760, 350), size='sm', color='verde')
-                draw_text(screen, f"    {texto_division(_tid, 1)} · Copa Internacional",
+                copa = " · Copa Internacional" if _paises.copa_de_liga(_tid) else " · Sin copa internacional"
+                draw_text(screen, f"    {texto_division(_tid, 1)}{copa}",
                           (760, 374), size='sm', color='blanco')
-                draw_text(screen, f"2ª: {_paises.nombre_liga(_tid, 2)[:40]}", (760, 408), size='sm', color='verde')
-                draw_text(screen, f"    {texto_division(_tid, 2)} · Ascenso/Descenso",
-                          (760, 432), size='sm', color='blanco')
+                if _paises.tiene_2a(_tid):
+                    draw_text(screen, f"2ª: {_paises.nombre_liga(_tid, 2)[:40]}", (760, 408), size='sm', color='verde')
+                    draw_text(screen, f"    {texto_division(_tid, 2)} · Ascenso/Descenso",
+                              (760, 432), size='sm', color='blanco')
+                else:
+                    draw_text(screen, "Sin 2ª división: nadie desciende.", (760, 408), size='sm', color='blanco')
                 draw_text(screen, "Elige tu división en la siguiente pantalla.",
                           (760, 470), size='md', color='dorado')
             except Exception:
@@ -1351,7 +1366,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                 estado.pop('menu_error', None)
                 estado.pop('menu_error_ticks', None)
             else:
-                draw_text(screen, estado['menu_error'], (100, 570), size='sm', color='rojo')
+                draw_text(screen, estado['menu_error'], (100, 632), size='sm', color='rojo')
 
     # --- SELECCIÓN DE DIVISIÓN (v2.3 / Fase 9) ---
     elif estado['menu_step'] == 'select_division':
@@ -1377,6 +1392,10 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
         if 'division_keyboard_idx' not in estado:
             estado['division_keyboard_idx'] = 0
 
+        hay_2a = _paises.tiene_2a(_tipo_div)
+        if not hay_2a:
+            estado['division_keyboard_idx'] = 0
+
         # 2 botones grandes centrados
         btn_w, btn_h = 540, 134   # v3.7.0: las 3 líneas de info no se salían del botón
         cx = SCREEN_W // 2
@@ -1386,7 +1405,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
         # Procesar teclado: ↑↓ mueve el índice, Enter selecciona, Esc vuelve.
         for ev in key_events:
             if ev.key == pygame.K_UP or ev.key == pygame.K_DOWN:
-                estado['division_keyboard_idx'] = 1 - int(estado.get('division_keyboard_idx', 0))
+                estado['division_keyboard_idx'] = 1 - int(estado.get('division_keyboard_idx', 0)) if hay_2a else 0
             elif ev.key == pygame.K_RETURN or ev.key == pygame.K_SPACE:
                 # Simula click en 1ª o 2ª según el índice
                 idx = int(estado.get('division_keyboard_idx', 0))
@@ -1429,9 +1448,12 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                 "La elite del país. Juega la Copa Internacional.",
                 f"{texto_division(_tipo_div, 1)} · Premios grandes",   # v3.7.0
                 "Los primeros clasifican a Copa. Riesgo de descenso.",   # v3.7.0: el cupo varía por país
+            ] if hay_2a else [
+                "Aquí no hay copa ni descenso: solo liga y billete.",
+                f"{texto_division(_tipo_div, 1)} · Premios grandes",
             ]
         )
-        _draw_div_btn(
+        if hay_2a: _draw_div_btn(
             btn_2a, "2ª DIVISIÓN",
             COLORS.get('azul', (0, 191, 255)),
             btn_2a.collidepoint(mouse_pos) or (kb_idx == 1 and not click_pos),
@@ -1456,7 +1478,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                 else:
                     estado['menu_error'] = "Error al cargar 1ª división."
                     estado['menu_error_ticks'] = pygame.time.get_ticks()
-            elif btn_2a.collidepoint(click_pos):
+            elif hay_2a and btn_2a.collidepoint(click_pos):
                 estado['selected_division'] = 2
                 liga_obj = load_division_teams(estado.get('selected_country_id'), 2)
                 if liga_obj:
@@ -1975,7 +1997,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                           color='azul', shadow=False)
             except Exception:
                 pass
-            draw_text(screen, pais['nombre'].upper(),
+            draw_text(screen, ROTULOS_PAIS.get(pais['nombre'], pais['nombre']).upper(),
                       (btn_rect.x + 52, btn_rect.y + 12), size='lg',
                       color='dorado' if (kb_selected and not hover) else ('verde' if hover else 'blanco'))
             if click_pos and btn_rect.collidepoint(click_pos):
@@ -2009,12 +2031,16 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
         btn_1a = pygame.Rect(cx - btn_w // 2, 290, btn_w, btn_h)
         btn_2a = pygame.Rect(cx - btn_w // 2, 410, btn_w, btn_h)
 
+        hay_2a = _paises.tiene_2a(_liga_elegida(estado, 'amistoso_country_id'))
+        if not hay_2a:
+            estado['amistoso_div_kb_idx'] = 0
+
         # Teclado: ↑↓ alterna 1ª/2ª, Enter selecciona, Esc vuelve.
         if 'amistoso_div_kb_idx' not in estado:
             estado['amistoso_div_kb_idx'] = 0
         for ev in key_events:
             if ev.key == pygame.K_UP or ev.key == pygame.K_DOWN:
-                estado['amistoso_div_kb_idx'] = 1 - int(estado.get('amistoso_div_kb_idx', 0))
+                estado['amistoso_div_kb_idx'] = 1 - int(estado.get('amistoso_div_kb_idx', 0)) if hay_2a else 0
             elif ev.key == pygame.K_RETURN or ev.key == pygame.K_SPACE:
                 idx = int(estado.get('amistoso_div_kb_idx', 0))
                 estado['amistoso_division'] = idx + 1
@@ -2049,7 +2075,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
             btn_1a.collidepoint(mouse_pos) or (kb_idx == 0 and not click_pos),
             ["La elite. Los mejores equipos del país.", texto_division('', 1)]   # v3.7.0
         )
-        _draw_amis_div(
+        if hay_2a: _draw_amis_div(
             btn_2a, "2ª DIVISIÓN",
             COLORS.get('azul', (0, 191, 255)),
             btn_2a.collidepoint(mouse_pos) or (kb_idx == 1 and not click_pos),
@@ -2066,7 +2092,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                 else:
                     estado['menu_error'] = "Error al cargar 1ª división."
                     estado['menu_error_ticks'] = pygame.time.get_ticks()
-            elif btn_2a.collidepoint(click_pos):
+            elif hay_2a and btn_2a.collidepoint(click_pos):
                 estado['amistoso_division'] = 2
                 liga_obj = load_division_teams(estado.get('amistoso_country_id'), 2)
                 if liga_obj:

@@ -1167,6 +1167,8 @@ def _render_inicio(screen, estado, liga, mi_equipo, info, jugados, mouse_pos, cl
             cupo_copa = cupos_copa(getattr(liga, 'tipo', ''))
         except Exception:
             cupo_copa = 3
+        from alpha_football.paises import tiene_2a
+        baja = tiene_2a(getattr(liga, 'tipo', ''))
         row_h = min(36, (R_TABLA.bottom - ty - 82) // max(1, n_total))
         for idx, eq in enumerate(equipos_ordenados, 1):
             y_pos = ty + 76 + (idx - 1) * row_h
@@ -1174,7 +1176,7 @@ def _render_inicio(screen, estado, liga, mi_equipo, info, jugados, mouse_pos, cl
                 row_color = 'verde' if idx <= 2 else 'blanco'           # suben 2
             else:
                 row_color = ('verde' if idx <= cupo_copa else          # copa (v3.8.0: cupos reales)
-                             'rojo' if idx >= n_total - 1 else 'blanco')  # bajan 2
+                             'rojo' if baja and idx >= n_total - 1 else 'blanco')  # bajan 2
             if eq.id == mi_equipo.id:
                 sub = pygame.Rect(24, y_pos - 4, 624, max(4, row_h - 4))
                 pygame.draw.rect(screen, (30, 45, 75), sub, border_radius=4)

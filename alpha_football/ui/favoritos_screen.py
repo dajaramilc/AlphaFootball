@@ -181,7 +181,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 pygame.draw.rect(screen, (30, 45, 75), fila, border_radius=4)
                 pygame.draw.rect(screen, COLORS['dorado'], fila, width=1, border_radius=4)
             dibujar_estrella(screen, (fila.x + 12, fila.centery), 7, COLORS['dorado'])
-            valores = [f"{j.nombre[:1]}. {j.apellido}"[:22], j.posicion, str(j.edad), str(j.overall),
+            valores = [(f"{j.nombre[:1]}. {j.apellido}" if j.nombre else j.apellido)[:22], j.posicion, str(j.edad), str(j.overall),
                        str(getattr(j, 'potencial', 0) or '?'), getattr(club, 'nombre', 'Libre')[:20],
                        etiqueta, B._dinero(N.precio_fichaje(j))]
             for (_t, x), v in zip(COLUMNAS, valores):

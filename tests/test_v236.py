@@ -155,11 +155,13 @@ def test_temporada_completa_descensos_y_balon():
         ultimos[t] = {e.nombre for e in ordenados[:2]}
     avanzar_nueva_temporada(estado)
     for t, nombres in ultimos.items():
+        if t not in estado['segunda_division']:      # Arabia y MLS: sin 2ª, nadie baja
+            continue
         en_2a = {e.nombre for e in estado['segunda_division'][t].equipos}
         assert nombres <= en_2a, f"{t}: los últimos no descendieron"
     movs = estado['promo_releg_data']['todos_paises']
-    from alpha_football.paises import TIPOS_LIGA as _T   # v3.7.0: 8 países
-    assert len(movs) == len(_T)
+    from alpha_football.paises import TIPOS_LIGA as _T, tiene_2a
+    assert len(movs) == sum(tiene_2a(t) for t in _T)
     # v0.4.17.0: el Balón se calcula al cierre pero se entrega en octubre: queda pendiente
     pend = {p['premio']: p for p in estado['datos_carrera']['premios_pendientes']}
     assert set(pend) == {'balon_oro', 'sudamericano'} and 'balon_oro' not in estado['datos_carrera']
@@ -171,7 +173,7 @@ def test_temporada_completa_descensos_y_balon():
     assert balon and balon['ganador']['nombre'], balon
     assert estado['datos_carrera']['sudamericano'][-1]['ganador']['nombre']
     ranking = estado['datos_carrera']['copa_ranking']
-    from alpha_football.paises import TIPOS_LIGA   # v3.7.0: los 8 países
+    from alpha_football.paises import TIPOS_LIGA   # todos los países
     assert set(ranking) == set(TIPOS_LIGA)
     # Persistencia de datos_carrera
     datos = {"ligas": [estado['liga'].to_dict()], "equipo_usuario_id": estado['mi_equipo'].id,

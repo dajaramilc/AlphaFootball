@@ -14,6 +14,8 @@ from typing import Optional
 logger = logging.getLogger(__name__)
 
 _USADOS: set = set()
+# sin país conocido no se sortean: así los rellenos de las ligas de siempre salen como antes
+FUERA_DEL_AZAR = ('Alemania', 'Arabia Saudita', 'Estados Unidos', 'Francia')
 
 
 def _clave(nombre: str, apellido: str) -> str:
@@ -23,7 +25,8 @@ def _clave(nombre: str, apellido: str) -> str:
 def _pools(pais: str, rng) -> tuple:
     """(nombres, apellidos) del país; sin país conocido, los de un país al azar (no mezcla)."""
     from alpha_football.retiros import NOMBRES_POR_PAIS
-    return NOMBRES_POR_PAIS.get(pais) or NOMBRES_POR_PAIS[rng.choice(sorted(NOMBRES_POR_PAIS))]
+    return NOMBRES_POR_PAIS.get(pais) or NOMBRES_POR_PAIS[rng.choice(
+        sorted(p for p in NOMBRES_POR_PAIS if p not in FUERA_DEL_AZAR))]
 
 
 def en_uso(nombre: str, apellido: str) -> bool:

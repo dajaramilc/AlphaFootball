@@ -46,6 +46,8 @@ def test_marca_persiste():
 
 def test_ia_no_revende_en_la_misma_ventana():
     e = estado_carrera()
+    from alpha_football.nombres import desduplicar
+    desduplicar(e)                       # como al empezar carrera: hay jugadores que están en dos ligas
     e['liga'].jornada_actual = 1
     from alpha_football.mercado_ia import ronda_fichajes_ia
     for eq in e['liga'].equipos:

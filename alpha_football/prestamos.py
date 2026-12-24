@@ -65,7 +65,8 @@ def _es_internacional(club) -> bool:
     """Los clubes de relleno de las copas no se guardan (se regeneran): no entran en préstamos."""
     try:
         from alpha_football.negociacion import es_club_internacional
-        return es_club_internacional(club)
+        from alpha_football.data.otros import NOMBRE_CLUB    # «Otros» tampoco presta
+        return es_club_internacional(club) or getattr(club, 'nombre', None) == NOMBRE_CLUB
     except Exception as e:
         logger.error(f"No se pudo saber si {getattr(club, 'nombre', '?')} es internacional: {e}")
         return False

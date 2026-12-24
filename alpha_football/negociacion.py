@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 from alpha_football.paises import PAISES as _PAISES   # noqa: E402
 PAIS_CORTO = {p['liga_id']: p['corto'] for p in _PAISES}   # v3.7.0: 8 países
 LIBRES = "LIBRES"
-MAX_HISTORIAL = 500
+MAX_HISTORIAL = 700          # una pretemporada de la IA en 22 ligas ya pasa de 500
 N_MEJORES = 40
 ORDENES = ['ovr', 'pot', 'edad', 'precio']
 _ORDEN_POS = {'POR': 0, 'DEF': 1, 'MED': 2, 'DEL': 3}
@@ -286,6 +286,10 @@ def pool_buscador(estado: dict) -> list:
     for eq, etiqueta in clubes_internacionales(estado):
         for j in getattr(eq, 'jugadores', []) or []:
             pool.append((j, eq, etiqueta))
+    from alpha_football.data import otros
+    club_otros = otros.club(estado)
+    for j in getattr(club_otros, 'jugadores', []) or []:
+        pool.append((j, club_otros, otros.ETIQUETA))
     for j in estado.get('free_agents_list') or []:
         pool.append((j, None, LIBRES))
     return pool
@@ -1015,7 +1019,11 @@ def buscar_en_club(estado: dict, club_id, jugador_id) -> tuple:
             for eq in getattr(liga, 'equipos', []) or []:
                 if str(eq.id) == str(club_id):
                     return eq, next((j for j in eq.jugadores if str(j.id) == str(jugador_id)), None)
-    for eq, _et in clubes_internacionales(estado):
+    from alpha_football.data import otros
+    extras = clubes_internacionales(estado)
+    if otros.club(estado) is not None:
+        extras = extras + [(otros.club(estado), otros.ETIQUETA)]
+    for eq, _et in extras:
         if str(eq.id) == str(club_id):
             return eq, next((j for j in eq.jugadores if str(j.id) == str(jugador_id)), None)
     return None, None
@@ -1025,6 +1033,9 @@ def plantilla_corta(estado: dict, club) -> bool:
     """v0.4.20.0: el club (de liga o del banco internacional) que ya no vende sin quedar bajo
     PLANTILLA_MIN_IA; cuenta las compras que ya le acordaste y esperan la ventana."""
     from alpha_football.mercado_ia import PLANTILLA_MIN_IA
+    from alpha_football.data.otros import NOMBRE_CLUB
+    if club.nombre == NOMBRE_CLUB:      # «Otros» no alinea a nadie: vende hasta el último
+        return False
     salen = sum(1 for p in (estado.get('datos_carrera') or {}).get('traspasos_pendientes') or []
                 if p.get('tipo') == 'compra' and p.get('origen') == club.nombre)
     return len(club.jugadores) - salen <= PLANTILLA_MIN_IA

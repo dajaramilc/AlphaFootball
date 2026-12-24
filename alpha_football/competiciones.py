@@ -19,6 +19,7 @@ import random
 from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
+from alpha_football.paises import ECONOMIA, TIPOS_LIGA, copa_de_liga  # noqa: E402
 
 # v3.8.0: fases (etiquetas de "mejor fase alcanzada") y cantidad de fechas por copa.
 FASES = {'champions': ['Fase de liga', 'Playoff', 'Octavos', 'Cuartos', 'Semifinal', 'Finalista', 'Campeón'],
@@ -466,8 +467,8 @@ def cruces_octavos_libertadores(grupos_tablas: list) -> list:
 # ════════════════════════════════════════════════════════════════════════════
 
 # v3.8.0: cupos por liga de 1ª (1 más que en v3.7) y tamaño de cada copa.
-CUPOS = {'champions': {'premier': 5, 'laliga': 5, 'seriea': 5},
-         'libertadores': {'brasil': 7, 'argentina': 6, 'betplay': 5, 'uruguay': 5, 'ecuador': 5}}
+CUPOS = {copa: {t: ECONOMIA[t]['cupos'] for t in TIPOS_LIGA if copa_de_liga(t) == copa}
+         for copa in ('champions', 'libertadores')}
 N_CLUBES = {'champions': 36, 'libertadores': 32}
 
 
@@ -734,7 +735,8 @@ def clasificados(estado: dict, tipo: str) -> list:
     en_ligas |= {e.nombre for eqs in ordenados.values() for e in eqs}
     relleno, datos = _datos_intl(tipo)
     pool = _pool(estado, tipo)
-    extra = sorted((n for n in pool if n not in relleno), key=lambda n: -_ovr(pool[n]))
+    from alpha_football.data.internacional import EN_LIGA_PROPIA
+    extra = sorted((n for n in pool if n not in relleno and n not in EN_LIGA_PROPIA), key=lambda n: -_ovr(pool[n]))
     for nombre in relleno + extra:
         if nombre in pool and nombre not in en_ligas:
             agregar(nombre, _ovr(pool[nombre]), (datos.get(nombre) or {}).get('pais', ''), 'internacional')

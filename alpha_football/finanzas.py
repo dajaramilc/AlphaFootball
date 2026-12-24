@@ -16,17 +16,13 @@ from typing import Optional
 
 logger = logging.getLogger(__name__)
 from alpha_football.sanciones import sancionado as _sancionado  # noqa: E402  sanción de la competición que se juega
+from alpha_football.paises import FACTOR_INGRESOS  # noqa: E402  por (liga, división); sin entrada = 1.0
 
 SALARIO_PCT_VALOR = 0.08        # v4.6.0: salario anual = 8% del valor (antes 5%: nadie quebraba)
 FACTOR_MIGRACION_SALARIOS = 0.08 / 0.05
 # v4.6.0: ingresos por (liga, división) para que la masa salarial media de cada liga sea ~70% de sus
 # ingresos (medido con las plantillas de la base: las bandas de presupuesto de BetPlay, Uruguay,
-# Ecuador y las 2ª no cuadraban con el valor de sus jugadores). Sin entrada = 1.0.
-FACTOR_INGRESOS = {
-    ('betplay', 1): 2.7, ('uruguay', 1): 1.6, ('ecuador', 1): 1.3,
-    ('premier', 2): 1.5, ('laliga', 2): 3.4, ('seriea', 2): 2.7, ('brasil', 2): 1.2,
-    ('argentina', 2): 2.4, ('betplay', 2): 4.4, ('uruguay', 2): 2.6, ('ecuador', 2): 2.5,
-}
+# Ecuador y las 2ª no cuadraban con el valor de sus jugadores). La tabla vive en paises.ECONOMIA.
 SALARIO_MIN = 20_000
 CLAUSULA_MULT_INICIAL = 2.0
 PATROCINIO_FRAC = 0.55          # v4.9.0 (antes 0.40): valor de referencia de los patrocinios de la temporada

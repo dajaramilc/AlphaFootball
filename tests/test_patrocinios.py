@@ -461,7 +461,7 @@ def test_reales_existen_y_son_compatibles():
         if division == 1:
             for q in liga.equipos:
                 primeras[q.nombre] = tipo
-    assert len(primeras) == 96
+    assert len(primeras) == 144
     assert len(PAT.PATROCINIOS_REALES) >= 60
     for club, d in PAT.PATROCINIOS_REALES.items():
         # v4.9.1: según la base (por defecto o editada) 3 clubes de LaLiga tienen otro nombre

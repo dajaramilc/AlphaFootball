@@ -58,12 +58,8 @@ def escalar_presupuestos(liga: Any) -> None:
 
 # v0.7: fuerza relativa de cada liga (por tope de OVR). Define qué ligas son "más fuertes"
 # para el mercado internacional y las ofertas del exterior.
-FUERZA_LIGA = {
-    "betplay": 76,
-    "argentina": 80, "brasil": 80, "libertadores": 82,
-    "laliga": 85, "premier": 85, "champions": 88,
-    "seriea": 85, "uruguay": 76, "ecuador": 76,   # v3.7.0: Italia como LaLiga; UY/EC como BetPlay
-}
+from alpha_football.paises import FUERZA_LIGA as _FUERZA_PAISES  # noqa: E402
+FUERZA_LIGA = {**_FUERZA_PAISES, "libertadores": 82, "champions": 88}
 
 
 def fuerza_liga(tipo: str) -> int:
@@ -1006,8 +1002,9 @@ def pool_internacional(estado: Any) -> list:
             if fuerza_liga("libertadores") > user_fuerza:
                 for j in getattr(eq, "jugadores", []):
                     candidatos.append((j, eq, "libertadores"))
+        from alpha_football.data.internacional import EN_LIGA_PROPIA
         for eq in POOL_CHAMPIONS:
-            if fuerza_liga("champions") > user_fuerza:
+            if eq.nombre not in EN_LIGA_PROPIA and fuerza_liga("champions") > user_fuerza:
                 for j in getattr(eq, "jugadores", []):
                     candidatos.append((j, eq, "champions"))
     except Exception as e_pool:

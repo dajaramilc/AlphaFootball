@@ -592,7 +592,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             pygame.draw.rect(screen, _COLOR_POS.get(j.posicion, (60, 70, 90)), ins, border_radius=6)
             draw_text(screen, j.posicion, (ins.x + (ins.width - get_font('sm').size(j.posicion)[0]) // 2, ins.y + 4),
                       size='sm', color='blanco', shadow=False)
-            draw_text(screen, f"{j.nombre[:1]}. {j.apellido}"[:18], (x_nombre, fila.y + 8), size='md',
+            draw_text(screen, (f"{j.nombre[:1]}. {j.apellido}" if j.nombre else j.apellido)[:18], (x_nombre, fila.y + 8), size='md',
                       color='verde' if idx in titulares else 'blanco', shadow=False)
             partidos = (f"{j.partidos_jugados} PJ · {_goles(j)}G {getattr(j, 'asistencias', 0)}A · nota {nota:.1f}"
                         if j.partidos_jugados else "sin partidos")

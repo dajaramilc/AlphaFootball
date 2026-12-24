@@ -44,8 +44,11 @@ EXIGENTE_SOLO_MITAD_ALTA = False   # v0.4.11.0: ver tests/calibrar_objetivos.py 
 # Con un solo puesto extra en 1ª la caída era de 4 puntos; con tres, 16.4 y 13.7.
 
 
+PODIO = 3
+
+
 def objetivo_por_ranking(r: int, n: int, division: int, cupo: int, ventaja: float = 0.0,
-                         exigente: bool = False) -> tuple:
+                         exigente: bool = False, hay_descenso: bool = True) -> tuple:
     """
     (tipo, puesto máximo que cumple, texto) según el ranking r de n por media de plantilla.
     Medido en 1000 temporadas: exigir exactamente el ranking era cumplir 23-61%; con +1
@@ -65,11 +68,13 @@ def objetivo_por_ranking(r: int, n: int, division: int, cupo: int, ventaja: floa
         return 'mitad', meta, f"Terminar entre los {meta} primeros"
     if r == 1 and ventaja >= ventaja_titulo:
         return 'campeon', 1, "Ser campeón de liga"
+    if not cupo:                       # sin copa internacional: la meta de arriba es el podio
+        meta = max(meta, min(n, PODIO))
     if meta <= cupo:
         return 'copa', cupo, f"Clasificar a la copa internacional (top {cupo})"
     if meta <= mitad:
         return 'mitad', meta, f"Terminar entre los {meta} primeros"
-    if meta <= n - 2:
+    if hay_descenso and meta <= n - 2:
         return 'salvarse', max(1, n - 2), "No descender"
     return 'salvarse', max(1, n - 1), "No terminar último"
 
@@ -167,7 +172,9 @@ def definir_objetivo(estado: dict) -> Optional[dict]:
         except Exception:
             cupo = 3
         ventaja = (ranking[0].ovr_promedio - ranking[1].ovr_promedio) if len(ranking) > 1 else 0
-        tipo, pos_max, texto = objetivo_por_ranking(r, len(ranking), division, cupo, ventaja, exigente=True)
+        from alpha_football.paises import tiene_2a
+        tipo, pos_max, texto = objetivo_por_ranking(r, len(ranking), division, cupo, ventaja, exigente=True,
+                                                    hay_descenso=tiene_2a(getattr(liga, 'tipo', '')))
         if division == 1 and (dc.get('ascendidos') or {}).get(mi.nombre) == temporada:     # recién ascendido
             tipo, pos_max, texto = 'salvarse', max(1, len(ranking) - 1), "No terminar último"
         obj = dc['objetivo'] = {'temporada': temporada, 'tipo': tipo, 'pos_max': pos_max, 'texto': texto,
@@ -216,8 +223,10 @@ def ajustar_calif(estado: dict, delta: int) -> int:
 
 
 def _desciende(estado: dict, posicion: int) -> bool:
+    from alpha_football.paises import sin_descenso
     liga = estado.get('liga')
-    return getattr(liga, 'division', 1) == 1 and posicion >= len(getattr(liga, 'equipos', []) or []) - 1
+    return (not sin_descenso(getattr(liga, 'tipo', '')) and getattr(liga, 'division', 1) == 1
+            and posicion >= len(getattr(liga, 'equipos', []) or []) - 1)
 
 
 def es_catastrofico(estado: dict, posicion: int, pos_max: int) -> bool:

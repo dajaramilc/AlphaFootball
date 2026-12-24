@@ -60,7 +60,7 @@ except Exception as error_import_theme:
         screen.blit(s, pos)
 
 from alpha_football import competiciones as CP  # noqa: E402
-from alpha_football.paises import EUROPA as _EUROPA, SUDAMERICA as _SUDAMERICA, es_europa  # noqa: E402
+from alpha_football.paises import EUROPA as _EUROPA, SUDAMERICA as _SUDAMERICA, es_europa, copa_de_liga, calendario_de  # noqa: E402
 
 # v3.8.0: cupos por liga de 1ª = los del motor (1 más que en v3.7: premier/laliga/seriea 5,
 # brasil 7, argentina 6, betplay/uruguay/ecuador 5).
@@ -129,7 +129,7 @@ def premio_fase(tipo: str, fase: str) -> int:
 
 def cupos_copa(tipo_liga: str) -> int:
     """Cuántos equipos de esa liga (1ª) clasifican a la copa internacional."""
-    return CUPOS_COPA.get(tipo_liga, 3)
+    return CUPOS_COPA.get(tipo_liga, 3 if copa_de_liga(tipo_liga) else 0)
 
 
 def identidad_club(nombre: str) -> str:
@@ -172,7 +172,7 @@ def copa_de_region(estado: dict) -> str:
     t = CP.tipo_copa_user(estado)
     if t:
         return t
-    return 'champions' if es_europa(getattr(estado.get('liga'), 'tipo', '')) else 'libertadores'
+    return 'champions' if calendario_de(getattr(estado.get('liga'), 'tipo', '')) == 'europa' else 'libertadores'
 
 
 def actualizar_claves(estado: dict) -> None:
@@ -188,7 +188,9 @@ def actualizar_claves(estado: dict) -> None:
         if t:
             estado['copa_clasificado_motivo'] = f"Clasificado a la {CP.NOMBRE_COPA[t]}"
         elif not estado.get('copa_clasificado_motivo') or str(estado.get('copa_clasificado_motivo')).startswith("Clasificado"):
-            estado['copa_clasificado_motivo'] = ("En 2ª división no se clasifica a copa."
+            estado['copa_clasificado_motivo'] = ("En este país no hay torneo internacional (todavía)."
+                                                 if not copa_de_liga(getattr(estado.get('liga'), 'tipo', '')) else
+                                                 "En 2ª división no se clasifica a copa."
                                                  if getattr(estado.get('liga'), 'division', 1) == 2
                                                  else "Tu club no está entre los clasificados de esta temporada.")
     except Exception as e:

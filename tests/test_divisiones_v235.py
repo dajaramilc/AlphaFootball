@@ -61,8 +61,8 @@ def check_consistencia(estado):
     assert not (ids(liga) & ids(otra)), "equipo duplicado entre 1ª y 2ª"
     assert estado['mi_equipo'] in liga.equipos
     todas = list(estado['primera_division'].values()) + list(estado['segunda_division'].values())
-    from alpha_football.paises import TIPOS_LIGA as _T   # v3.7.0: 8 países × 2 divisiones
-    assert len(todas) == 2 * len(_T)
+    from alpha_football.paises import TIPOS_LIGA as _T, tiene_2a   # Arabia y MLS no tienen 2ª
+    assert len(todas) == len(_T) + sum(tiene_2a(t) for t in _T)
     # v0.4.16.0: con los continentes desfasados tu cierre solo reinicia TU continente; el otro va por fecha
     from alpha_football import temporadas as _TS
     ajenos = set()

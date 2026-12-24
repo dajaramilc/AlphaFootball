@@ -511,8 +511,8 @@ def _anotar(estado: dict, clave: str) -> None:
 
 
 def _continente_de(liga) -> str:
-    from alpha_football.paises import es_sudamerica
-    return 'sudamerica' if es_sudamerica(getattr(liga, 'tipo', '') or '') else 'europa'
+    from alpha_football.paises import calendario_de
+    return calendario_de(getattr(liga, 'tipo', '') or '')
 
 
 def _anio_continente(estado: dict, cont: str) -> int:

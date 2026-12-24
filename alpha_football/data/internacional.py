@@ -759,10 +759,6 @@ DATOS_CHAMPIONS = {
 # v3.7.0: clubes que completan las copas (sub-proyecto 6). Todos existen en DATOS_CHAMPIONS /
 # DATOS_LIBERTADORES con plantel real parodiado (20-25) y campo 'pais'.
 RELLENO_CHAMPIONS: list[str] = [
-    # Alemania (5)
-    "Bayerna de Munich", "Borussia Dormund", "Bayer Neverkusen", "Lata Bull Leipzig", "Salchicha de Frankfurt",
-    # Francia (4)
-    "Paris Saint-Germain Sin Champions", "Olympique Bullabesa", "AS Paraiso Fiscal", "Lille Frio",
     # Portugal (3)
     "Benfica Maldito", "Puerto FC", "Sporting Sin Gyokeres",
     # Países Bajos (3)
@@ -771,6 +767,9 @@ RELLENO_CHAMPIONS: list[str] = [
     "Club Brujas", "Celtic de Glasgow Lluvioso", "Galatasaray Kebab", "Lata Bull Salzburgo",
     "Dinamo de Zagreb Ajedrez", "Shakhtar Donetsko",
 ]
+# Alemania y Francia tienen liga propia (data/alemania.py, data/francia.py): sus clubes del banco quedan en
+# DATOS_CHAMPIONS solo para las copas ya sorteadas de partidas viejas.
+EN_LIGA_PROPIA = frozenset(n for n, d in DATOS_CHAMPIONS.items() if d.get('pais') in ('Alemania', 'Francia'))
 RELLENO_LIBERTADORES: list[str] = [
     "Colo Colo Roto", "Olimpia Abuelo", "Universitario de la U", "Bolivar Sin Aire",
 ]

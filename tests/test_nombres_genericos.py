@@ -1,4 +1,4 @@
-"""0.4.22.0: nombres y apellidos genéricos para los 8 países (regens, canteranos, libres)."""
+"""0.4.22.0: nombres y apellidos genéricos para los 12 países (regens, canteranos, libres)."""
 import sys, os, re, random
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ['SDL_VIDEODRIVER'] = 'dummy'
@@ -8,7 +8,7 @@ from alpha_football.paises import PAISES
 from alpha_football.models import Jugador
 from alpha_football import retiros as R
 
-LETRAS = re.compile(r"^[A-Za-zÁÉÍÓÚÜÑáéíóúüñãõçâêôàèìòùï' -]+$")
+LETRAS = re.compile(r"^[A-Za-zÁÉÍÓÚÜÑáéíóúüñãõçâêôàèìòùïÄÖäöëîûß' -]+$")
 
 
 def _banco():
@@ -16,7 +16,7 @@ def _banco():
     return NOMBRES_POR_PAIS
 
 
-def test_ocho_paises_con_100_o_mas():
+def test_todos_los_paises_con_100_o_mas():
     N = _banco()
     assert set(N) == {p['nombre'] for p in PAISES}
     for pais, (nombres, apellidos) in N.items():
