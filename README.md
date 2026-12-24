@@ -78,7 +78,26 @@ parodias (*Manchester Billete*, *Pool de Higado*, *FC Farcelona*, *Narconal*…)
 
 ## Instalación
 
-Requisitos: **Python 3.10+** y **pygame** (en `requirements.txt`).
+### Juego ejecutable (sin instalar Python)
+
+Descarga el ZIP de tu sistema (se genera en GitHub: *Actions → Compilar ejecutables*), descomprímelo y
+abre `AlphaFootball` (`AlphaFootball.exe` en Windows) con doble clic.
+
+- **Linux:** ejecuta una vez `instalar_linux.sh` (viene en la carpeta) para verlo en el menú de
+  aplicaciones; `instalar_linux.sh --quitar` lo saca.
+- **Steam:** *Juegos → Añadir un juego que no es de Steam* y elige Alpha Football.
+- **Tus datos** (partidas, preferencias, música y base editada) quedan fuera de la carpeta del juego:
+  `~/.local/share/AlphaFootball` en Linux y `%LOCALAPPDATA%\AlphaFootball` en Windows. Si ya jugabas
+  desde el código, copia ahí tu carpeta `saves/`.
+- El ejecutable no se actualiza solo: avisa y descargas el ZIP nuevo.
+- Para descargar música necesita `yt-dlp` y `ffmpeg` instalados en el sistema.
+
+Para compilarlo tú en Linux: `pip install -r requirements.txt pyinstaller` y `empaquetado/construir.sh`.
+
+### Desde el código
+
+Requisitos: **Python 3.10+** y **pygame-ce** (en `requirements.txt`). Si tenías `pygame` instalado,
+quítalo antes (`pip uninstall pygame`): no pueden convivir.
 
 ```bash
 git clone https://github.com/dajaramilc/AlphaFootball.git

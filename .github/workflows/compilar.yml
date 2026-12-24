@@ -1,0 +1,45 @@
+name: Compilar ejecutables
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  compilar:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - sistema: Windows
+            maquina: windows-latest
+          - sistema: Linux
+            maquina: ubuntu-22.04      # glibc antigua: el binario sirve en más distribuciones
+    runs-on: ${{ matrix.maquina }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Instalar dependencias
+        run: python -m pip install -r requirements.txt "pyinstaller>=6.11,<7"
+      - name: Compilar
+        run: python -m PyInstaller --noconfirm empaquetado/AlphaFootball.spec
+      - name: ZIP de Windows
+        if: runner.os == 'Windows'
+        working-directory: dist
+        run: 7z a ../AlphaFootball-Windows.zip AlphaFootball
+      # zip propio: upload-artifact no conserva el permiso de ejecución
+      - name: ZIP de Linux
+        if: runner.os == 'Linux'
+        run: |
+          cp empaquetado/instalar_linux.sh empaquetado/AlphaFootball.desktop dist/AlphaFootball/
+          cd dist && zip -r -y ../AlphaFootball-Linux.zip AlphaFootball
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AlphaFootball-${{ matrix.sistema }}
+          path: AlphaFootball-${{ matrix.sistema }}.zip
+          if-no-files-found: error

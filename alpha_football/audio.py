@@ -12,18 +12,23 @@ from __future__ import annotations
 import os
 import sys
 import random
+import json
 import logging
+import shutil
 import threading
 import subprocess
 from typing import Optional
 import pygame
+
+from alpha_football import rutas
 
 # Configuración del logger
 logger = logging.getLogger(__name__)
 
 # Definición de la ruta raíz y la carpeta de música de forma absoluta
 # para evitar problemas al ejecutar el juego desde distintos directorios
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# Desde el código es la raíz del proyecto; en el ejecutable, la carpeta de datos del jugador.
+PROJECT_ROOT = str(rutas.carpeta_datos())
 MUSIC_DIR = os.path.normpath(os.path.join(PROJECT_ROOT, "music"))
 
 PLAYLIST: list[str] = []
@@ -79,6 +84,8 @@ def _intentar_instalar_imageio_ffmpeg() -> bool:
     Intenta instalar la librería de python imageio-ffmpeg usando pip de forma automática.
     Retorna True si tiene éxito, de lo contrario False.
     """
+    if rutas.congelado():
+        return False
     try:
         logger.info("Intentando instalar imageio-ffmpeg usando pip de forma automatica...")
         subprocess.run(
@@ -100,7 +107,10 @@ def _configurar_ffmpeg_path() -> Optional[str]:
     Copia el ejecutable a MUSIC_DIR/ffmpeg.exe para que yt-dlp y subprocess puedan encontrarlo
     bajo el nombre estándar. Agrega la carpeta de música a la variable de entorno PATH.
     Retorna la ruta al ejecutable ffmpeg.exe si se configuró con éxito, de lo contrario None.
+    En el ejecutable del juego solo se usa el ffmpeg que esté en el PATH.
     """
+    if rutas.congelado():
+        return shutil.which("ffmpeg")
     try:
         import imageio_ffmpeg
     except ImportError:
@@ -121,7 +131,6 @@ def _configurar_ffmpeg_path() -> Optional[str]:
             
             # Si no existe en el destino, o el tamaño difiere, lo copiamos para renombrarlo a ffmpeg.exe
             if not os.path.exists(dest_ffmpeg_exe) or os.path.getsize(dest_ffmpeg_exe) != os.path.getsize(orig_ffmpeg_exe):
-                import shutil
                 logger.info(f"Copiando FFmpeg a {dest_ffmpeg_exe}...")
                 os.makedirs(MUSIC_DIR, exist_ok=True)
                 shutil.copy2(orig_ffmpeg_exe, dest_ffmpeg_exe)
@@ -272,6 +281,8 @@ def _intentar_instalar_ytdlp(actualizar: bool = False) -> bool:
     Intenta instalar (o con `actualizar`, poner al día) yt-dlp usando pip de forma automática.
     Retorna True si tiene éxito, de lo contrario False.
     """
+    if rutas.congelado():
+        return False
     try:
         logger.info("Intentando instalar/actualizar yt-dlp usando pip de forma automatica...")
         subprocess.run(
@@ -286,6 +297,58 @@ def _intentar_instalar_ytdlp(actualizar: bool = False) -> bool:
         logger.error(f"No se pudo instalar yt-dlp mediante subprocess: {error_inst}")
         return False
 
+# --- Ejecutable del juego: yt-dlp como programa del sistema ----------------------
+
+class _YtDlpExterno:
+    """La parte de `yt_dlp.YoutubeDL` que usa el juego, hecha con el programa yt-dlp del PATH."""
+
+    def __init__(self, opts: dict, programa: str) -> None:
+        self.opts, self.programa = opts, programa
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_error) -> bool:
+        return False
+
+    def _correr(self, argumentos: list, destino: str) -> str:
+        comando = [self.programa, "--quiet", "--no-warnings", "--no-playlist",
+                   "--socket-timeout", str(SOCKET_TIMEOUT)] + argumentos + ["--", destino]
+        # CREATE_NO_WINDOW: en Windows no debe asomar una consola por cada descarga
+        r = subprocess.run(comando, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           timeout=600, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if r.returncode != 0:
+            raise RuntimeError((r.stderr or "").strip()[-300:] or f"yt-dlp terminó con código {r.returncode}")
+        return r.stdout
+
+    def download(self, urls: list) -> None:
+        argumentos = ["-f", self.opts.get("format", "bestaudio/best"), "-o", self.opts["outtmpl"]]
+        if self.opts.get("postprocessors"):
+            argumentos += ["-x", "--audio-format", "mp3", "--audio-quality", "192K"]
+        for url in urls:
+            self._correr(argumentos, url)
+
+    def extract_info(self, consulta: str, download: bool = False) -> dict:
+        return json.loads(self._correr(["--flat-playlist", "-J"], consulta))
+
+
+def _falta_programa() -> str:
+    """Solo para el ejecutable: mensaje si yt-dlp o ffmpeg no están en el PATH; '' si están los dos."""
+    faltan = [p for p in ("yt-dlp", "ffmpeg") if not shutil.which(p)]
+    return f"Instala {' y '.join(faltan)} para descargar música." if faltan else ""
+
+
+def _ytdlp_externo():
+    """Hace las veces del módulo yt_dlp en el ejecutable."""
+    programa = shutil.which("yt-dlp")
+
+    class Modulo:
+        @staticmethod
+        def YoutubeDL(opts: dict) -> _YtDlpExterno:
+            return _YtDlpExterno(opts, programa)
+    return Modulo
+
+
 # Manifiesto de URLs ya descargadas (por URL, NO por nombre de archivo) para que
 # renombrar las pistas no provoque que se vuelvan a descargar como pista_N.
 _MANIFEST_PATH = os.path.join(MUSIC_DIR, ".descargas.json")
@@ -294,7 +357,6 @@ _EXT_AUDIO = (".mp3", ".wav", ".ogg", ".m4a", ".webm", ".opus")
 
 def _cargar_manifest_descargas() -> set:
     """Lee el conjunto de URLs ya descargadas; vacío si no existe/ilegible."""
-    import json
     try:
         if os.path.exists(_MANIFEST_PATH):
             with open(_MANIFEST_PATH, "r", encoding="utf-8") as f:
@@ -308,7 +370,6 @@ def _cargar_manifest_descargas() -> set:
 
 def _guardar_manifest_descargas(urls: set) -> None:
     """Guarda el conjunto de URLs ya descargadas (fail-soft)."""
-    import json
     try:
         os.makedirs(MUSIC_DIR, exist_ok=True)
         with open(_MANIFEST_PATH, "w", encoding="utf-8") as f:
@@ -364,19 +425,25 @@ def _descargar_musica() -> None:
                 logger.info("Manifiesto de música sembrado: no se re-descargan pistas existentes.")
 
         # Importamos yt_dlp dinámicamente o intentamos su instalación si no está
-        try:
-            import yt_dlp
-        except ImportError:
-            exito_inst = _intentar_instalar_ytdlp()
-            if exito_inst:
-                try:
-                    import yt_dlp
-                except ImportError as e_reimport:
-                    logger.error(f"Aunque la instalacion reporto exito, fallo al importar yt-dlp: {e_reimport}")
-                    return
-            else:
-                logger.error("No se pudo obtener yt-dlp. Las descargas de musica estan deshabilitadas.")
+        if rutas.congelado():
+            if _falta_programa():
+                logger.warning(_falta_programa())
                 return
+            yt_dlp = _ytdlp_externo()
+        else:
+            try:
+                import yt_dlp
+            except ImportError:
+                exito_inst = _intentar_instalar_ytdlp()
+                if exito_inst:
+                    try:
+                        import yt_dlp
+                    except ImportError as e_reimport:
+                        logger.error(f"Aunque la instalacion reporto exito, fallo al importar yt-dlp: {e_reimport}")
+                        return
+                else:
+                    logger.error("No se pudo obtener yt-dlp. Las descargas de musica estan deshabilitadas.")
+                    return
 
         # Descargar SOLO las URLs que no estén en el manifiesto, con el nombre real del tema.
         out_pattern = os.path.join(MUSIC_DIR, "%(title)s.%(ext)s")
@@ -471,14 +538,20 @@ def descargar_url_async(url: str) -> None:
         global _DOWNLOAD_STATUS
         _DOWNLOAD_STATUS = {"activo": True, "mensaje": "Descargando…"}
         try:
-            try:
-                import yt_dlp
-            except ImportError:
-                if _intentar_instalar_ytdlp():
-                    import yt_dlp
-                else:
-                    _DOWNLOAD_STATUS = {"activo": False, "mensaje": "yt-dlp no disponible."}
+            if rutas.congelado():
+                if _falta_programa():
+                    _DOWNLOAD_STATUS = {"activo": False, "mensaje": _falta_programa()}
                     return
+                yt_dlp = _ytdlp_externo()
+            else:
+                try:
+                    import yt_dlp
+                except ImportError:
+                    if _intentar_instalar_ytdlp():
+                        import yt_dlp
+                    else:
+                        _DOWNLOAD_STATUS = {"activo": False, "mensaje": "yt-dlp no disponible."}
+                        return
             os.makedirs(MUSIC_DIR, exist_ok=True)
             out_pattern = os.path.join(MUSIC_DIR, "%(title)s.%(ext)s")
             opts = {
@@ -509,6 +582,10 @@ def descargar_url_async(url: str) -> None:
                 _bajar(yt_dlp)
             except Exception as err_viejo:
                 global _YTDLP_ACTUALIZADO
+                if rutas.congelado():       # el yt-dlp del sistema lo actualiza el jugador, no el juego
+                    logger.error(f"Error al descargar la URL '{target_url}': {err_viejo}")
+                    _DOWNLOAD_STATUS = {"activo": False, "mensaje": "Falló la descarga: actualiza yt-dlp."}
+                    return
                 if _YTDLP_ACTUALIZADO:
                     raise
                 _YTDLP_ACTUALIZADO = True
@@ -582,14 +659,20 @@ def buscar_canciones_async(query: str, n: int = 5) -> None:
     def _worker(q: str) -> None:
         global _SEARCH_STATUS, _SEARCH_RESULTS
         try:
-            try:
-                import yt_dlp
-            except ImportError:
-                if _intentar_instalar_ytdlp():
-                    import yt_dlp
-                else:
-                    _SEARCH_STATUS = {"activo": False, "mensaje": "yt-dlp no disponible."}
+            if rutas.congelado():
+                if not shutil.which("yt-dlp"):
+                    _SEARCH_STATUS = {"activo": False, "mensaje": _falta_programa()}
                     return
+                yt_dlp = _ytdlp_externo()
+            else:
+                try:
+                    import yt_dlp
+                except ImportError:
+                    if _intentar_instalar_ytdlp():
+                        import yt_dlp
+                    else:
+                        _SEARCH_STATUS = {"activo": False, "mensaje": "yt-dlp no disponible."}
+                        return
             opts = {
                 "quiet": True, "no_warnings": True, "skip_download": True,
                 "extract_flat": True, "noplaylist": True,
@@ -631,7 +714,6 @@ _PREFS_DEFECTO = {"volumen": 0.5, "musica_activada": True, "liga_por_defecto": N
 
 def cargar_preferencias() -> dict:
     """Lee las preferencias del usuario; devuelve los valores por defecto si no existen/ilegibles."""
-    import json
     prefs = dict(_PREFS_DEFECTO)
     try:
         if os.path.exists(_PREFS_PATH):
@@ -645,7 +727,6 @@ def cargar_preferencias() -> dict:
 
 def guardar_preferencias(prefs: dict) -> None:
     """Guarda las preferencias del usuario (fail-soft)."""
-    import json
     try:
         actual = cargar_preferencias()
         actual.update({k: v for k, v in (prefs or {}).items() if k in _PREFS_DEFECTO})

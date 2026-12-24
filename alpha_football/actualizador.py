@@ -5,7 +5,8 @@ Al abrir el juego se compara el archivo VERSION con el de GitHub (rama main). Si
 - copia bajada como ZIP (sin .git): baja el ZIP de main, lo valida, lo descomprime en una carpeta temporal
   y copia los archivos encima;
 - copia git limpia: git pull --ff-only;
-- copia git con cambios sin commitear o commits sin subir: no instala, solo avisa en el menú.
+- copia git con cambios sin commitear o commits sin subir: no instala, solo avisa en el menú;
+- ejecutable (sys.frozen): nunca instala ni llama a pip, solo avisa.
 Nunca se pisan los datos del jugador (PROTEGIDOS). Sin red o con cualquier error se sigue jugando: queda
 en el log. Las únicas puertas al exterior son _descargar (red) y _git: los tests las reemplazan.
 Sin UI: main.py llama a al_iniciar() una vez, con la ventana creada y antes del menú.
@@ -23,6 +24,8 @@ import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
 from typing import Callable, Optional
+
+from alpha_football import rutas
 
 logger = logging.getLogger(__name__)
 
@@ -261,6 +264,8 @@ def _leer(ruta: Path) -> bytes:
 
 def instalar_requisitos(carpeta: Path, ejecutar: Optional[Callable] = None) -> bool:
     """pip install -r requirements.txt con el mismo intérprete (como audio.py hace con yt-dlp)."""
+    if rutas.congelado():
+        return False
     try:
         (ejecutar or subprocess.run)([sys.executable, '-m', 'pip', 'install', '-r',
                                       str(Path(carpeta) / 'requirements.txt')],
@@ -291,6 +296,9 @@ def revisar(carpeta: Optional[Path] = None, descargar: Optional[Callable] = None
         if not es_mayor(remota, version_local(carpeta)):
             return dict(res, estado='al_dia')
         aviso = dict(res, estado='aviso', aviso=texto_aviso(remota))
+        if rutas.congelado():
+            logger.info(f"actualizador: hay una versión nueva ({remota}); el ejecutable no se actualiza solo")
+            return aviso
         tipo = tipo_copia(carpeta, git)
         if tipo == 'git_sucia':
             logger.info(f"actualizador: hay una versión nueva ({remota}); la copia git tiene cambios: no se instala")
@@ -343,5 +351,5 @@ def al_iniciar(revisar_fn: Optional[Callable] = None, mostrar: Optional[Callable
 
 def reiniciar(lanzar: Optional[Callable] = None, salir: Optional[Callable] = None) -> None:
     """Vuelve a abrir el juego con el código nuevo y cierra este proceso."""
-    (lanzar or (lambda cmd, cwd: subprocess.Popen(cmd, cwd=cwd)))([sys.executable] + sys.argv, str(raiz()))
+    (lanzar or (lambda cmd, cwd: subprocess.Popen(cmd, cwd=cwd)))([sys.executable] + sys.argv[1 if rutas.congelado() else 0:], str(raiz()))
     (salir or sys.exit)(0)

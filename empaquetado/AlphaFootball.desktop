@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Alpha Football
+Comment=Manager de fútbol
+Exec=AlphaFootball
+Icon=AlphaFootball
+Terminal=false
+Categories=Game;SportsGame;
+StartupWMClass=AlphaFootball

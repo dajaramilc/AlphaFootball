@@ -37,8 +37,21 @@ except Exception as error_global_args:
     print(15)
     sys.exit(0)
 
+from alpha_football import rutas
+
+# Ejecutable: los datos del jugador van a su carpeta de usuario (desde el código no hace nada)
+rutas.preparar()
+
+_manejadores = None
+if rutas.congelado():
+    # Sin consola no hay dónde ver los errores: quedan en juego.log, en la carpeta de datos
+    _manejadores = [logging.FileHandler('juego.log', mode='w', encoding='utf-8')]
+    if sys.stderr is not None:
+        _manejadores.append(logging.StreamHandler())
+
 # Configuración básica del logging inicial
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s',
+                    handlers=_manejadores)
 logger = logging.getLogger("alpha_football_bootstrap")
 
 def instalar_dependencia(nombre_paquete: str) -> bool:
@@ -46,6 +59,9 @@ def instalar_dependencia(nombre_paquete: str) -> bool:
     Intenta instalar un paquete utilizando pip de forma silenciosa y automática.
     Retorna True si la instalación reportó éxito, de lo contrario False.
     """
+    if rutas.congelado():      # sys.executable es el juego: con «-m pip» abriría copias sin fin
+        logger.error(f"El ejecutable no instala paquetes: falta '{nombre_paquete}'. Vuelve a descargar el juego.")
+        return False
     try:
         logger.info(f"Intentando instalar la dependencia faltante '{nombre_paquete}' de forma automatica...")
         # Se ejecuta utilizando el mismo intérprete activo
@@ -76,11 +92,11 @@ except ImportError as error_importacion:
         f"La libreria Pygame no esta instalada en el sistema: {error_importacion}. "
         "Iniciando instalacion automatica para evitar el cierre del juego..."
     )
-    exito = instalar_dependencia("pygame")
+    exito = instalar_dependencia("pygame-ce")
     if not exito:
         logger.critical(
             "No se pudo instalar Pygame de forma automatica. "
-            "Por favor, instala la libreria manualmente ejecutando: pip install pygame"
+            "Por favor, instala la libreria manualmente ejecutando: pip install pygame-ce"
         )
         sys.exit(1)
     
@@ -543,6 +559,11 @@ def main():
         except Exception as e_preinit:
             logger.warning(f"No se pudo prefijar el buffer de audio: {e_preinit}")
 
+        # Ejecutable: la ventana se identifica como «AlphaFootball» (así el .desktop le pone su icono)
+        if rutas.congelado():
+            os.environ.setdefault('SDL_VIDEO_X11_WMCLASS', rutas.NOMBRE)
+            os.environ.setdefault('SDL_VIDEO_WAYLAND_WMCLASS', rutas.NOMBRE)
+
         # Inicialización de Pygame
         pygame.init()
         pygame.font.init()
@@ -555,6 +576,10 @@ def main():
             pantalla_completa = bool(cargar_preferencias().get('pantalla_completa'))
         except Exception as e_pref:
             logger.warning(f"No se pudo leer la preferencia de pantalla completa: {e_pref}")
+        try:    # el icono va antes de crear la ventana
+            pygame.display.set_icon(pygame.image.load(str(rutas.raiz_juego() / 'empaquetado' / 'icono.png')))
+        except Exception as e_icono:
+            logger.warning(f"No se pudo poner el icono de la ventana: {e_icono}")
         try:
             screen = pygame.display.set_mode((SCREEN_W, SCREEN_H),
                                              pygame.SCALED | (pygame.FULLSCREEN if pantalla_completa else 0))
