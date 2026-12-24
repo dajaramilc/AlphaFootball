@@ -172,7 +172,7 @@ class Jugador:
         """Calcula la efectividad ofensiva modificada por moral y rasgos."""
         try:
             base = ((self.ataque + self.tecnica * 0.5 + self.fisico * 0.3)
-                    * _E.factor_moral(self.moral) * _E.factor_energia(_E.energia_actual(self)))
+                    * _E.factor_moral(self.moral) * _E.factor_energia(_E.energia_actual(self)) * _E.factor_piernas(self))
             if self.rasgo == "regateador":
                 base *= 1.15
             elif self.rasgo == "pulmon_de_hierro":
@@ -186,7 +186,7 @@ class Jugador:
         """Calcula la efectividad defensiva modificada por moral y rasgos."""
         try:
             base = ((self.defensa + self.fisico * 0.5 + self.mental * 0.3)
-                    * _E.factor_moral(self.moral) * _E.factor_energia(_E.energia_actual(self)))
+                    * _E.factor_moral(self.moral) * _E.factor_energia(_E.energia_actual(self)) * _E.factor_piernas(self))
             if self.rasgo == "rustico":
                 base *= 1.20
             elif self.rasgo == "lider":

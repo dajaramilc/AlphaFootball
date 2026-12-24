@@ -18,6 +18,11 @@ GASTO_BASE = 0.40
 UMBRAL = 60                 # lesiones
 UMBRAL_AMARILLO = 70        # v4.4.0: desde aquí rinde menos (barra amarilla)
 UMBRAL_ROJO = 55            # v4.4.0: desde aquí cae el doble de rápido (barra roja)
+# Entrenar fuerte justo antes de un partido (piernas = 1; la mitad si fue dos días antes) o descansar la víspera (-1)
+PESADAS_RINDE = 0.03
+PESADAS_GASTO = 0.10
+PESADAS_LESION = 0.50
+FRESCAS_GASTO = 0.05
 BONUS_RASGO_RES = {'pulmon_de_hierro': 15, 'rustico': 8, 'regateador': -5}
 PROB_LESION_90 = 0.012
 PROB_ROJA_90 = 0.004
@@ -73,8 +78,23 @@ def resistencia_inicial(fisico: int, edad: int, rasgo: Optional[str], semilla: s
     return max(1, min(99, r))
 
 
+def piernas(j) -> float:
+    """Cómo dejó el entrenamiento de la víspera (entrenamiento.pasar_dia): 1 pesadas, 0 normal, -1 frescas."""
+    datos = getattr(j, 'forma_datos', None)
+    try:
+        return max(-1.0, min(1.0, float(datos.get('piernas', 0) or 0))) if isinstance(datos, dict) else 0.0
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def factor_piernas(j) -> float:
+    """Lo que rinde de menos en el partido con las piernas pesadas."""
+    return 1.0 - PESADAS_RINDE * max(0.0, piernas(j))
+
+
 def gasto_por_minuto(j) -> float:
-    g = GASTO_BASE * (1.5 - _res(j) / 100)
+    p = piernas(j)
+    g = GASTO_BASE * (1.5 - _res(j) / 100) * (1.0 + (PESADAS_GASTO if p > 0 else FRESCAS_GASTO) * p)
     return g * 1.10 if _edad(j) > 30 else g
 
 
@@ -93,8 +113,9 @@ def factor_energia(e: float) -> float:
     return 1.0 - max(0.0, UMBRAL_AMARILLO - e) / 600.0 - max(0.0, UMBRAL_ROJO - e) / 600.0
 
 
-def factor_lesion(e: float) -> float:
-    return 1.0 + max(0.0, UMBRAL - float(e)) / 30.0
+def factor_lesion(e: float, j=None) -> float:
+    base = 1.0 + max(0.0, UMBRAL - float(e)) / 30.0
+    return base if j is None else base * (1.0 + PESADAS_LESION * max(0.0, piernas(j)))
 
 
 def factor_moral(m: float) -> float:
@@ -202,7 +223,7 @@ def cerrar_partido(equipo, minutos: dict, rng: Optional[random.Random] = None,
             media = (antes + j.energia) / 2
             if incidencias is not None:
                 continue
-            if azar.random() < PROB_LESION_90 * m / 90 * factor_lesion(media):
+            if azar.random() < PROB_LESION_90 * m / 90 * factor_lesion(media, j):
                 j.lesion_dias = duracion_lesion(azar)
                 lista.append({'tipo': 'lesion', 'jugador': j, 'dias': j.lesion_dias})
             elif azar.random() < PROB_ROJA_90 * m / 90:
@@ -211,6 +232,9 @@ def cerrar_partido(equipo, minutos: dict, rng: Optional[random.Random] = None,
                               'competicion': S.competicion_actual()})
         except Exception as e:
             logger.error(f"cerrar_partido: error con {getattr(j, 'apellido', '?')}: {e}")
+    for j in getattr(equipo, 'jugadores', []) or []:       # las piernas de la víspera valen para un solo partido
+        if isinstance(getattr(j, 'forma_datos', None), dict):
+            j.forma_datos.pop('piernas', None)
     for i in incidencias or []:     # energía ganada o perdida en incidentes del partido
         j = i.get('jugador')
         if i.get('tipo') == 'energia' and id(j) in propios:
