@@ -296,9 +296,9 @@ def _ayuda_menu(estado: dict) -> list:
             (M.R_VOLVER_ABAJO, "Volver", "Regresa al paso anterior (también ESC)."),
         ]
     if paso in ('select_division', 'amistoso_division'):
-        d1, d2 = M.rects_division(paso == 'amistoso_division')
         from alpha_football.paises import tiene_2a
         elegido = estado.get('amistoso_country_id' if paso == 'amistoso_division' else 'selected_country_id')
+        d1, d2 = (*M.rects_division(paso == 'amistoso_division', 2 if tiene_2a(elegido) else 1), None)[:2]
         return [
             camino,
             (d1, "1ª División", "Liga principal del país: más nivel y presupuesto, pelea por copas. ← → y Enter."),

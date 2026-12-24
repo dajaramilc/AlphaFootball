@@ -662,7 +662,7 @@ def _paso_elegir_division(screen, estado, key_events, mouse_pos, click_pos, amis
     atras = 'amistoso_country' if amistoso else 'select_country'
     n_div = 2 if _paises.tiene_2a(pais['liga_id'] if pais else '') else 1     # Arabia y EE. UU. solo tienen 1ª
     idx = int(estado.get(clave, 0) or 0) % n_div
-    rects = list(rects_division(amistoso))[:n_div]
+    rects = list(rects_division(amistoso, n_div))
     encima = _raton_movido(estado, rects, mouse_pos)
     if encima is not None:
         idx = encima

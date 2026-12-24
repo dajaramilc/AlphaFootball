@@ -47,8 +47,10 @@ def rects_paises() -> list:
     return [pygame.Rect(20 + (i % cols) * (ancho + 10), 92 + (i // cols) * (alto + 10), ancho, alto) for i in range(n)]
 
 
-def rects_division(amistoso: bool = False) -> tuple:
-    """Las dos viñetas: 1ª y 2ª división."""
+def rects_division(amistoso: bool = False, n: int = 2) -> tuple:
+    """Las dos viñetas: 1ª y 2ª división (una sola, centrada, si el país no tiene 2ª)."""
+    if n == 1:
+        return (pygame.Rect(335, 92, 610, 550),)
     return pygame.Rect(20, 92, 610, 550), pygame.Rect(650, 92, 610, 550)
 
 
@@ -248,7 +250,8 @@ def pintar_division(screen, tipo: str, foco: int) -> None:
     textos = dict(_TEXTO_DIVISION)
     if not _paises.tiene_2a(tipo):
         textos[1] = ("Aquí nadie baja: no hay a dónde.", "Sin 2ª división ni copa internacional. Pura vitrina.")
-    for division, r in zip((1, 2) if _paises.tiene_2a(tipo) else (1,), rects_division()):
+    n_div = 2 if _paises.tiene_2a(tipo) else 1
+    for division, r in zip((1, 2), rects_division(n=n_div)):
         elegida = division - 1 == foco
         M.vineta(screen, r, con_trama=False)
         _franja(screen, r, 66, f"{division}ª DIVISIÓN", _paises.nombre_liga(tipo, division) if tipo else '',
