@@ -178,7 +178,7 @@ def test_pantalla_objetivos_por_secciones():
         assert any(s in t for t in textos), s
     assert not any("HISTORIAL" in t for t in textos) and not any("OFERTA" in t for t in textos)
     assert not hasattr(O, 'R_HIST') and not hasattr(O, 'R_VER_OFERTA')
-    assert len(ayuda.AYUDA['objetivos_screen'](e)) == 8
+    assert len(ayuda.AYUDA['objetivos_screen'](e)) == 9
     print("  test_pantalla_objetivos_por_secciones: OK")
 
 

@@ -36,6 +36,21 @@ TEXTOS = {
                          "aprender otro."),
     'rasgo': ("Rasgo", "Una maña que le cambia el juego. Se puede enseñar uno con un curso especial en Plantilla, "
                        "Entrenamiento."),
+    'gastar': ("Puedes gastar hoy", "Lo que puedes soltar sin quedar bajo el saldo mínimo, ni hoy ni al cierre. Si no "
+                                    "cabe otro sueldo, es cero."),
+    'sueldo_libre': ("Libre para sueldos", "El tope que pone la directiva menos lo que ya pagas al año. Si sale en rojo, "
+                                           "vende o no renueves."),
+    'tope_salarial': ("Tope salarial", "Lo máximo que puedes pagar en sueldos al año. Pasarlo al cierre cuesta el "
+                                       "objetivo y una temporada sin fichar."),
+    'saldo_minimo': ("Saldo mínimo", "La plata que debe quedar en caja al cerrar. Menos que eso es objetivo fallado."),
+    'proyeccion': ("Al cierre", "La caja que tendrás si todo sigue igual: patrocinios, taquilla y camisetas menos "
+                                "sueldos y deudas."),
+    'valor_club': ("Valor del club", "Lo que valen tus jugadores, la caja y las camisetas. Es para presumir: no se gasta."),
+    'espaldarazo': ("Espaldarazo", "Un adelanto de la directiva a cambio de una meta más alta. Se devuelve al cierre."),
+    'popularidad': ("Popularidad", "Cuánto venden tus camisetas, de 0 a 100. Sube al ir mejor de lo esperado."),
+    'reputacion': ("Reputación comercial", "Lo que confían las marcas en ti. Sube al cumplir sus objetivos y trae "
+                                           "mejores ofertas."),
+    'clausula': ("Cláusula", "Lo que debe pagar otro club para llevárselo sin pedirte permiso."),
 }
 
 _zonas: list = []                                    # [(rect, clave)] del cuadro en curso

@@ -307,7 +307,9 @@ def test_objetivos_screen_espaldarazo_y_copa():
     pygame.event.clear(); assert O.render(screen, e) is None
     click(FS.R_ESPALDARAZO.center); FS.render(screen, e)      # v4.7.0: el espaldarazo está en FINANZAS
     assert e.get('espaldarazo_abierto')
-    key(pygame.K_1); FS.render(screen, e)
+    key(pygame.K_1); FS.render(screen, e)                     # elige; no firma todavía
+    assert e.get('espaldarazo_abierto') and 'espaldarazo' not in e['datos_carrera']['objetivo']
+    key(pygame.K_RETURN); FS.render(screen, e)                # confirma
     assert e['datos_carrera']['objetivo']['pos_max'] == 5 and not e.get('espaldarazo_abierto')
 
 

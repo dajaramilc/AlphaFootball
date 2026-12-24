@@ -440,7 +440,7 @@ def _ayuda_hub(estado: dict) -> list:
              "Ctrl+K (o pulsar la palanca derecha) y escribe: vas a cualquier pantalla, jugador o club."),
         ]
         return its
-    rects = L._rects_tarjetas(len(L.TARJETAS.get(tab, [])))
+    rects = L.rects_de_pestana(tab)
     its.append((_union(barra), "Barra de menú",
                 "Pestañas del hub: ← → para moverte, Enter para abrir. ESC vuelve a INICIO."))
     for i, clave in enumerate(k for k, *_ in L.BARRA_MENU):
@@ -725,6 +725,8 @@ def _ayuda_plantilla(estado: dict) -> list:
     tab = estado.get('plantilla_tab') or 'jugadores'
     pestanas = (_union(P.rects_pestanas().values()), "Pestañas",
                 "Jugadores, entrenamiento, contratos y préstamos (Tab, o LB / RB con el control).")
+    if P._de_finanzas(estado, estado.get('plantilla_tab') or 'jugadores'):
+        pestanas = _pestanas_finanzas()
     volver = (r['volver'], "Volver", "Regresa al hub (también ESC).")
     if tab == 'entrenamiento':
         return [
@@ -746,6 +748,7 @@ def _ayuda_plantilla(estado: dict) -> list:
             (R(P.R_FICHA.x, P.R_FICHA.y, P.R_FICHA.width, c['renovar'].y - P.R_FICHA.y - 6), "Nómina y detalle",
              "Lo que pagas al año (con préstamos) y el contrato del elegido frente a lo que vale."),
             (c['renovar'], "Renovar contrato", "Abre la negociación para extender su contrato (tecla R)."),
+            (c['transferible'], "Vender", "Lo pone en venta (o lo quita) sin salir de aquí (tecla T)."),
             (c['ficha'], "Ver ficha", "La ficha completa del jugador (Enter)."),
             (P.R_COMPARAR, "Comparar", "El elegido contra otro de tu plantilla o de favoritos, lado a lado (tecla X)."),
             (c['liberar'], "Liberar jugador", "Queda libre y pagas la mitad de sus sueldos pendientes (tecla L; antes confirmas)."),
@@ -895,11 +898,18 @@ def _ayuda_calendario(estado: dict) -> list:
     ]
 
 
+def _pestanas_finanzas() -> tuple:
+    from alpha_football.ui import finanzas_comun as FC
+    return (_union(FC.rects_pestanas().values()), "Pestañas",
+            "Resumen, objetivos, contratos, patrocinios y movimientos (Tab, o LB / RB con el control).")
+
+
 # ---------------------------------------------------------------- patrocinios (v4.9.0)
 def _ayuda_patrocinios(estado: dict) -> list:
     from alpha_football.ui import patrocinios_screen as PS
     r = PS._rects()
     return [
+        _pestanas_finanzas(),
         (r['reputacion'], "Reputación", "Sube al cumplir objetivos y baja al fallarlos, descender o rescindir. Mejora las ofertas."),
         (_union([PS._rect_espacio(i) for i in range(3)]), "Espacios",
          "Camiseta, manga y estadio: marca, fijo, bono, objetivo y años. ← → o clic para elegir."),
@@ -932,13 +942,14 @@ def _ayuda_objetivos(estado: dict) -> list:
     if estado.get('objetivos_reglas_abierto'):     # v4.6.0
         return [(O.R_REGLAS, "Reglas", "Premio o multa según cómo termines, y qué cuenta como fallo. Clic o ESC cierra.")]
     return [      # v4.7.0: por secciones
-        (O.R_TOP, "Directiva", "Confianza, calificación de DT y pedido activo de la directiva."),
-        (O.R_LOCAL, "Local", "Meta de liga y cómo vas."),
+        _pestanas_finanzas(),
+        (O.R_TOP, "Directiva", "Qué pasaría si la temporada cerrara hoy, tu confianza, calificación y pedido."),
+        (O.R_LOCAL, "Local", "Obligatorio: meta de liga, dónde vas y qué te juegas. El botón va al once."),
         (O.R_AYUDA_META, "Reglas", "Qué pasa si superas, cumples o fallas (tecla I)."),
-        (O.R_INTER, "Internacional", "Meta de copa y fase alcanzada (solo calificación)."),
-        (O.R_FIN, "Finanzas", "Tope de masa salarial y saldo mínimo al cierre."),
-        (O.R_MARCA, "Marca", "Meta de marca de la temporada: +4 / −3 de calificación."),
-        (O.R_JUV, "Juveniles", "Meta de juveniles de la temporada: +4 / −3 de calificación."),
+        (O.R_FIN, "Finanzas", "Obligatorio: tope de sueldos y saldo mínimo al cierre."),
+        (O.R_INTER, "Internacional", "Extra: meta de copa y fase alcanzada (solo calificación)."),
+        (O.R_MARCA, "Marca", "Extra: meta de marca de la temporada: +4 / −3 de calificación."),
+        (O.R_JUV, "Juveniles", "Extra: meta de juveniles de la temporada: +4 / −3 de calificación."),
         (O._volver(), "Volver", "Regresa al hub (también ESC)."),
     ]
 
@@ -1024,9 +1035,11 @@ def _ayuda_finanzas(estado: dict) -> list:
     if estado.get('espaldarazo_abierto'):      # v4.7.0: el espaldarazo vive en FINANZAS
         rs = F._rects_espaldarazo()
         return [
-            (rs[0], "Nivel 1", "Más presupuesto a cambio de subir la meta un paso: liga o, si ya es el título, copa (tecla 1)."),
-            (rs[1], "Nivel 2", "Más dinero, meta dos pasos más alta (tecla 2)."),
-            (rs[2], "Nivel 3", "El mayor aporte, meta tres pasos más alta (tecla 3). ESC cierra sin pedir."),
+            (rs[0], "Trato chico", "Lo que te dan, la meta nueva y lo que devuelves (tecla 1)."),
+            (rs[1], "Trato mediano", "Más dinero, meta dos pasos más alta (tecla 2)."),
+            (rs[2], "Trato grande", "El mayor aporte, meta tres pasos más alta (tecla 3). Sube el tope salarial."),
+            (F.R_FIRMAR, "Firmar", "Confirma el trato elegido (Enter). No se deshace."),
+            (F.R_CANCELAR, "Cerrar", "Sale sin firmar nada (ESC)."),
         ]
     if estado.get('historial_trans_abierto'):      # v0.4.27.0: HISTORIAL DE TRANSACCIONES
         return [
@@ -1038,15 +1051,15 @@ def _ayuda_finanzas(estado: dict) -> list:
             (F._volver(), "Volver", "Regresa a FINANZAS (también T o ESC)."),
         ]
     return [
-        (F.R_SALDO, "Saldo y valor", "Saldo, valor del club (plantilla + saldo), sus proyecciones y la masa salarial contra el tope."),
-        (F.R_LIBRO, "Ingresos y gastos", "Taquilla, patrocinio y premios contra salarios y fichajes de la temporada."),
-        (F.R_HISTORIAL, "Historial de transacciones",      # v0.4.27.0
-         "Abre la lista de cada movimiento de dinero del club con su fecha real (también la tecla T)."),
-        (F.R_ESPALDARAZO, "Espaldarazo financiero", "Dinero ya por una meta más alta; la mitad se descuenta al cierre."),
-        (F.R_ESPALDARAZO, "Tope salarial", "El espaldarazo sube el tope de masa salarial en el mismo porcentaje."),   # v0.4.26.0
+        _pestanas_finanzas(),
+        (F.R_VEREDICTO, "¿Voy bien?", "Qué pasaría con tu puesto si la temporada cerrara hoy."),
+        (F.R_SALDO, "Puedes gastar hoy", "Sin bajar del saldo mínimo ni pasar el tope salarial. Debajo, caja, sueldos y valor."),
+        (F.R_PROY, "Cómo cierras", "La caja de hoy, la prevista al cierre y el mínimo que piden."),
+        (F.R_ALERTAS, "Qué hacer ahora", "Los problemas más urgentes, cada uno con su botón."),
+        (F.R_LIBRO, "Entradas y salidas", "Lo que entró y salió esta temporada, con barras a la misma escala."),
+        (F.R_ESPALDARAZO, "Espaldarazo", "Las tres ofertas lado a lado: te dan, la meta sube y devuelves."),
         (F.R_CAMISETAS, "Venta de camisetas",      # v0.4.26.0
          "Popularidad 0-100: sube fuerte al superar la meta de la directiva y baja despacio."),
-        (F.R_CAMISETAS, "Ingreso por camisetas", "Da ingresos cada jornada y suma al valor del club."),
         (F._volver(), "Volver", "Regresa al hub (también ESC)."),
     ]
 

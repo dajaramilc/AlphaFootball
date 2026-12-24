@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ALPHA FOOTBALL — Patrocinios (Pygame)
+Con las pestañas de Finanzas (finanzas_comun.py).
 v4.9.0: los 3 espacios (camiseta, manga, estadio) con su contrato, objetivo y años; reputación
 comercial; y las ofertas del espacio elegido: firmar (con o sin prima), negociar o rechazar.
 """
@@ -27,6 +28,8 @@ except Exception:
     def draw_text(screen, text, pos, size='md', color='blanco', shadow=True): pass
 
 from alpha_football import patrocinios as P
+from alpha_football.ui import explicaciones as EXP
+from alpha_football.ui import finanzas_comun as FC
 
 logger = logging.getLogger(__name__)
 
@@ -37,11 +40,11 @@ PERFIL_TXT = {'conservadora': "Conservadora", 'equilibrada': "Equilibrada", 'amb
 
 
 def _rects() -> dict:
-    return {'volver': pygame.Rect(M.R_VOLVER), 'reputacion': pygame.Rect(24, 60, 760, 26)}
+    return {'volver': pygame.Rect(M.R_VOLVER), 'reputacion': pygame.Rect(820, 66, 436, 26)}
 
 
 def _rect_espacio(i: int) -> pygame.Rect:
-    return pygame.Rect(24 + i * 414, 114, 404, 270)
+    return pygame.Rect(24 + i * 414, 122, 404, 262)
 
 
 def _rect_rescindir(i: int) -> pygame.Rect:
@@ -77,6 +80,9 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         for ev in pygame.event.get():
             if ev.type == pygame.QUIT:
                 return 'menu'
+            pestana = FC.evento_pestana(ev, 'patrocinios')
+            if pestana:
+                return FC.abrir(estado, pestana)
             if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
                 if rects['volver'].collidepoint(ev.pos):
                     return _salir(estado)
@@ -128,7 +134,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 else:
                     confirma = espacio
                     estado['patro_msg'] = (f"¿Rescindir con {p['contratos'][espacio]['marca']}? Multa de "
-                                           f"{P._m(P.multa_rescision(estado, espacio))} y −8 de reputación. "
+                                           f"{FC.dinero(P.multa_rescision(estado, espacio))} y −8 de reputación. "
                                            "Pulsa RESCINDIR otra vez (o Enter) · ESC cancela.")
             elif ofertas and 0 <= idx < len(ofertas):
                 o = ofertas[idx]
@@ -149,13 +155,16 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         # --- dibujo ---
         draw_gradient_bg(screen)
         M.cabecera(screen, "Patrocinios", mouse_pos,
-                   f"Fijo anual {P._m(P.ingreso_anual(estado))}  ·  Por jornada {P._m(P.cobro_jornada(estado))}",
+                   f"Fijo anual {FC.dinero(P.ingreso_anual(estado))}  ·  Por jornada {FC.dinero(P.cobro_jornada(estado))}",
                    estado.get('mi_equipo'), rects['volver'])
+        FC.dibujar_pestanas(screen, 'patrocinios', mouse_pos)
         rep = int(p.get('reputacion', 50))
-        M.texto(screen, f"Reputación comercial {rep}/100", (24, 73), 19, 'negrita', ancla='midleft')
-        M.barra(screen, (268, 66, 220, 14), rep, 100, M.ROJO if rep < 15 else M.TINTA)
+        r_rep = rects['reputacion']
+        M.texto(screen, f"Reputación comercial {rep}/100", (r_rep.x, r_rep.centery), 19, 'negrita', ancla='midleft')
+        M.barra(screen, (r_rep.right - 190, r_rep.y + 6, 190, 14), rep, 100, M.ROJO if rep < 15 else M.TINTA)
+        EXP.registrar(r_rep, 'reputacion')
         if estado.get('patro_msg'):
-            M.texto(screen, estado['patro_msg'], (24, 99), 18, 'negrita', M.ROJO if confirma is not None else M.TINTA,
+            M.texto(screen, estado['patro_msg'], (24, 109), 18, 'negrita', M.ROJO if confirma is not None else M.TINTA,
                     'midleft', 1232, 14)
 
         n = max(1, int(getattr(estado.get('liga'), 'num_jornadas', 22) or 22))
@@ -171,14 +180,14 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             c = p['contratos'].get(esp)
             if not c:
                 M.vacio(screen, (r.x, y + 4, r.width, r.height - 44), 'balon', "Aquí no paga ni la tienda del barrio.",
-                        f"Pierdes {P._m(P.valor_referencia(estado, esp) // n)} por jornada. "
+                        f"Pierdes {FC.dinero(P.valor_referencia(estado, esp) // n)} por jornada. "
                         + ("Elige una oferta abajo." if n_of else "Las ofertas llegan en las ventanas de pases."))
                 continue
             s = LOGOS.logo(c['marca'], ancho, 80, 'color')
             screen.blit(s, s.get_rect(center=(r.centerx, y + 48)))
             M.texto(screen, f"{c['marca']}  ·  {c['rubro'].capitalize()}  ·  {PERFIL_TXT.get(c['perfil'], c['perfil'])}",
                     (x, y + 100), 17, 'texto', M.GRIS, 'midleft', ancho)
-            M.texto(screen, f"Fijo {P._m(c['fijo'])}/año  ·  Bono {P._m(c['bono'])}", (x, y + 126), 20, 'negrita',
+            M.texto(screen, f"Fijo {FC.dinero(c['fijo'])}/año  ·  Bono {FC.dinero(c['bono'])}", (x, y + 126), 20, 'negrita',
                     ancla='midleft', ancho=ancho)
             M.texto(screen, c['objetivo']['texto'], (x, y + 154), 17, ancla='midleft', ancho=ancho, minimo=14)
             frac = P.progreso(estado, c)
@@ -215,8 +224,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             titulo = f"{o['marca']}  ·  {o['rubro'].capitalize()}  ·  {PERFIL_TXT.get(o['perfil'], o['perfil'])}"
             M.texto(screen, titulo + ("  ·  RENOVACIÓN" if o.get('renovacion') else ""), (x, y + 18), 21, 'negrita',
                     ancla='midleft', ancho=ancho)
-            M.texto(screen, f"Fijo {P._m(o['fijo'])}/año  ·  Bono {P._m(o['bono'])}  ·  {o['anios']} año{'s' if o['anios'] != 1 else ''}"
-                            f"  ·  Prima {P._m(int(o['fijo'] * P.PRIMA_FRAC))}", (x, y + 44), 18, ancla='midleft', ancho=ancho)
+            M.texto(screen, f"Fijo {FC.dinero(o['fijo'])}/año  ·  Bono {FC.dinero(o['bono'])}  ·  {o['anios']} año{'s' if o['anios'] != 1 else ''}"
+                            f"  ·  Prima {FC.dinero(int(o['fijo'] * P.PRIMA_FRAC))}", (x, y + 44), 18, ancla='midleft', ancho=ancho)
             M.texto(screen, "Objetivo: " + o['objetivo']['texto'], (x, y + 68), 17, 'texto', M.GRIS, 'midleft', ancho, 14)
             M.boton(screen, ro['firmar'], "FIRMAR", ro['firmar'].collidepoint(mouse_pos),
                     principal=k == of_i and confirma is None)

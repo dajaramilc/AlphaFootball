@@ -325,11 +325,15 @@ def _rects_barra() -> list:
     return list(M.rects_nav().values())
 
 
-def _rects_tarjetas(n: int) -> list:
+Y_TARJETAS_FINANZAS = 302                        # encima va el resumen de la plata
+R_RESUMEN_FINANZAS = pygame.Rect(20, 164, 1240, 124)
+
+
+def _rects_tarjetas(n: int, y0: int = 164) -> list:
     """Tarjetas de una sección, llenando el alto: 3 en fila, 4 en 2 × 2 y de ahí en adelante 3 columnas."""
     cols = 2 if n == 4 else 3
     filas = max(1, -(-n // cols))
-    y0, fondo, gap = 164, 690, 14
+    fondo, gap = 690, 14
     ancho = (1240 - (cols - 1) * gap) // cols
     alto = min(440, (fondo - y0 - (filas - 1) * gap) // filas)
     return [pygame.Rect(20 + (i % cols) * (ancho + gap), y0 + (i // cols) * (alto + gap), ancho, alto) for i in range(n)]
@@ -442,6 +446,10 @@ def _abrir(estado, destino: str) -> str:
     elif destino == 'contrato_dt_screen':   # v3.2.0: sin modo → 'ver' o 'renovacion'
         estado.pop('contrato_modo', None)
     elif destino in ('plantilla_screen', 'contratos', 'entrenamiento'):      # pestañas de la plantilla
+        if destino == 'contratos':                                           # desde Finanzas: sus pestañas
+            estado['contratos_finanzas'] = True
+        else:
+            estado.pop('contratos_finanzas', None)
         estado['plantilla_tab'] = 'jugadores' if destino == 'plantilla_screen' else destino
         if destino == 'contratos' and 'contratos_scroll' not in estado:     # la primera vez
             estado['plantilla_sel'] = None                  # arranca en el que antes se queda sin contrato
@@ -1358,10 +1366,16 @@ def texto_cabecera(estado: dict) -> str:
             f"{getattr(liga, 'jornada_actual', 1)} de {getattr(liga, 'num_jornadas', 14)}")
 
 
+def rects_de_pestana(tab: str) -> list:
+    """Las tarjetas de una pestaña (Finanzas deja arriba el sitio de su resumen)."""
+    n = len(TARJETAS.get(tab, []))
+    return _rects_tarjetas(n, Y_TARJETAS_FINANZAS) if tab == 'finanzas' else _rects_tarjetas(n)
+
+
 def _render_tarjetas(screen, estado, tab, mouse_pos, click_pos) -> Optional[str]:
     """Pestañas DIRECCIÓN / OFICINA / NEGOCIACIONES / FINANZAS: tarjetas grandes que abren cada pantalla."""
     tarjetas = TARJETAS.get(tab, [])
-    rects = _rects_tarjetas(len(tarjetas))
+    rects = rects_de_pestana(tab)
     foco = -1 if navegacion.activa(estado) else int(estado.get('hub_foco', 0))
     try:
         titulo_tab = TITULOS.get(tab, tab.title())
@@ -1369,6 +1383,8 @@ def _render_tarjetas(screen, estado, tab, mouse_pos, click_pos) -> Optional[str]
         M.tira(screen, (20, 96, ancho, 54), M.TINTA, 16)
         M.texto(screen, titulo_tab, (20 + ancho // 2, 124), 46, 'titulo', M.PAPEL, 'center')
         datos = hub_tarjetas.datos(estado, [t[2] for t in tarjetas])
+        if tab == 'finanzas':
+            hub_tarjetas.resumen_finanzas(screen, R_RESUMEN_FINANZAS, estado)
         for i, ((titulo, sub, destino), rect) in enumerate(zip(tarjetas, rects)):
             navegacion.registrar(rect, titulo)
             fuerte = rect.collidepoint(mouse_pos) or i == foco
