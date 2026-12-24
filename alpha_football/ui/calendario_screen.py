@@ -298,6 +298,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                     fondo = {'verde': M.TINTA, 'rojo': M.ROJO}.get(col, M.GRIS)
                     pygame.draw.rect(screen, fondo, bloque)
                     tinta = M.PAPEL
+                    if M.LECTURA['daltonicos']:      # G, E o P además del color
+                        l2 = f"{ {'verde': 'G', 'rojo': 'P'}.get(col, 'E')} {l2}"
                     M.texto(screen, l2, (bloque.right - 5, bloque.centery), 24, 'titulo', tinta, 'midright')
                     M.texto(screen, l1, (bloque.x + 4, bloque.centery), 15, 'negrita', tinta, 'midleft', bloque.width - 48, 14)
                 else:

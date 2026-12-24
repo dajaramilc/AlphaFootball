@@ -19,12 +19,13 @@ import random
 from datetime import date, timedelta
 from typing import Optional
 
+from alpha_football.paises import nombre_copa
+
 logger = logging.getLogger(__name__)
 
 PREMIO_CAMPEON = 20_000_000
 PREMIO_FINALISTA = 6_000_000
 MORAL_CAMPEON = 25
-NOMBRE = "Copa Intercontinental"
 
 
 def _reg(estado: dict) -> dict:
@@ -106,8 +107,8 @@ def programar(estado: dict) -> Optional[dict]:
     texto_f = CAL.texto_fecha(fecha, False)
     try:
         from alpha_football import noticias
-        noticias.publicar(estado, 'otro', f"{NOMBRE}: {lib} vs {ucl}",
-                          f"El campeón de la Libertadores y el campeón de Europa se verán las caras el {texto_f} "
+        noticias.publicar(estado, 'otro', f"{nombre_copa('intercontinental')}: {lib} vs {ucl}",
+                          f"El campeón de la {nombre_copa('libertadores')} y el campeón de Europa se verán las caras el {texto_f} "
                           f"a partido único en cancha neutral. El ganador se lleva {_mm(PREMIO_CAMPEON)} y el "
                           f"finalista {_mm(PREMIO_FINALISTA)}.", importancia=4)
     except Exception as e:
@@ -117,8 +118,8 @@ def programar(estado: dict) -> Optional[dict]:
         try:
             from alpha_football import correo as C
             rival = ucl if user == lib else lib
-            C.enviar(estado, 'directiva', f"Jugarás la {NOMBRE}",
-                     f"Como campeones vigentes juegan la {NOMBRE} contra {rival} el {texto_f}. Es a partido único "
+            C.enviar(estado, 'directiva', f"Jugarás la {nombre_copa('intercontinental')}",
+                     f"Como campeones vigentes juegan la {nombre_copa('intercontinental')} contra {rival} el {texto_f}. Es a partido único "
                      f"en cancha neutral: si termina empatado se define por penales. El campeón cobra "
                      f"{_mm(PREMIO_CAMPEON)} y el finalista {_mm(PREMIO_FINALISTA)}.",
                      C.accion('calendario_screen', "VER CALENDARIO"))
@@ -252,10 +253,10 @@ def _cerrar(estado: dict, reg: dict) -> None:
                 from alpha_football.finanzas import registrar
                 from alpha_football import correo as C
                 registrar(estado, 'premios', monto,       # v0.4.27.0: concepto del historial de transacciones
-                          concepto=f"Premio de la {NOMBRE}: {'campeón' if club == campeon else 'finalista'}")
-                C.enviar(estado, 'directiva', f"Premio de la {NOMBRE}",
+                          concepto=f"Premio de la {nombre_copa('intercontinental')}: {'campeón' if club == campeon else 'finalista'}")
+                C.enviar(estado, 'directiva', f"Premio de la {nombre_copa('intercontinental')}",
                          f"{'¡Campeones del mundo!' if club == campeon else 'Fuimos finalistas.'} Ingresaron "
-                         f"{_mm(monto)} a las arcas del club por la {NOMBRE} ({marcador(reg)}).",
+                         f"{_mm(monto)} a las arcas del club por la {nombre_copa('intercontinental')} ({marcador(reg)}).",
                          C.accion('finanzas_screen', "VER FINANZAS"))
         except Exception as e:
             logger.error(f"intercontinental: no se pudo pagar el premio de {club}: {e}")
@@ -270,7 +271,7 @@ def _cerrar(estado: dict, reg: dict) -> None:
                              'marcador': marcador(reg)})
     try:
         from alpha_football import noticias
-        noticias.publicar(estado, 'campeon', f"¡{campeon} gana la {NOMBRE}!",
+        noticias.publicar(estado, 'campeon', f"¡{campeon} gana la {nombre_copa('intercontinental')}!",
                           f"{marcador(reg)}. {campeon} es el mejor club del mundo y se lleva {_mm(PREMIO_CAMPEON)}; "
                           f"{finalista} cobra {_mm(PREMIO_FINALISTA)} como finalista.", importancia=5)
     except Exception as e:

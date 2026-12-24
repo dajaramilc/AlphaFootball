@@ -31,6 +31,8 @@ except Exception:
 
 from alpha_football import directiva as D
 
+from alpha_football.ui import explicaciones as EXP
+
 logger = logging.getLogger(__name__)
 
 # v4.7.0: franja de directiva arriba; fila 1 Local/Internacional/Finanzas; fila 2 Marca/Juveniles.
@@ -131,6 +133,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         tx, ty, ancho = R_TOP.x + 20, R_TOP.y + 34, 370
         _dato(tx, ty, "Confianza", f"{c}/100 · {D.texto_confianza(c)}", c / 100, ancho, c < 45)
         _dato(tx + 410, ty, "Calificación de DT", f"{cal}/100", cal / 100, ancho, cal < 40)
+        EXP.registrar((tx, ty - 12, ancho, 46), 'confianza')
+        EXP.registrar((tx + 410, ty - 12, ancho, 46), 'calificacion_dt')
         ped = D.pedido_activo(estado)
         r_ped = pygame.Rect(R_TOP.x + 840, R_TOP.y + 12, R_TOP.width - 852, R_TOP.height - 24)
         urge = bool(ped and ped.get('tipo') == 'ultimatum')
@@ -184,6 +188,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         frac_s = saldo / minimo if minimo > 0 else (1.0 if saldo >= 0 else 0.0)
         _dato(x, R_FIN.y + 138, "Saldo y mínimo", f"{'−' if saldo < 0 else ''}{_m(saldo)} / {_m(minimo)}", frac_s, ancho,
               frac_s < 0.5)
+        EXP.registrar((x, R_FIN.y + 126, ancho, 46), 'presupuesto')
         deuda = D.deuda_espaldarazo(estado)
         if deuda:
             M.texto(screen, f"Deuda espaldarazo: {_m(deuda)} (al cierre)", (x, R_FIN.y + 214), 18, 'negrita', M.ROJO,

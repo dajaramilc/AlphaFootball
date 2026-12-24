@@ -713,6 +713,8 @@ _PREFS_DEFECTO = {"volumen": 0.5, "musica_activada": True, "liga_por_defecto": N
                   "pantalla_completa": False,     # v4.7.0
                   "explicaciones": True,          # el cartel al quedarse quieto sobre un dato
                   "animaciones": True,            # apagadas: sin corte de tinta, el menú muestra un jugador quieto y no hay entrada
+                  "texto_grande": False,          # lectura fácil: letra chica más grande
+                  "daltonicos": False,            # lectura fácil: símbolo o trama además del color
                   "ultima_intro": None}           # la variante de la intro que salió la última vez
 
 def cargar_preferencias() -> dict:

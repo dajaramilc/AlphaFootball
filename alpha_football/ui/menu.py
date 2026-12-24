@@ -389,6 +389,10 @@ def _ligas_por_division(liga_user, primeras: dict, segunda: dict):
     return primeras, segunda
 
 
+# lo que es del jugador y no de la partida: sobrevive al cargar o empezar otra
+AJUSTES_SESION = ('animaciones', 'pantalla_completa', 'explicaciones')
+
+
 def _aplicar_estado_cargado(estado: dict, loaded) -> bool:
     """Vuelca un EstadoJuego cargado en el estado runtime del juego. True si OK."""
     if not loaded:
@@ -426,7 +430,9 @@ def _aplicar_estado_cargado(estado: dict, loaded) -> bool:
             logger.warning(f"No se pudieron asignar valores/potenciales al cargar save: {e_asg_save}")
 
         slot = estado.get('slot_activo')  # preservar si ya venía marcado
+        ajustes = {k: estado[k] for k in AJUSTES_SESION if k in estado}
         estado.clear()
+        estado.update(ajustes)
         estado['liga'] = liga
         estado['mi_equipo'] = mi_equipo
         estado['equipos'] = liga.equipos if liga else []
@@ -813,15 +819,100 @@ def _cabeceras_slots(estado: dict) -> list:
     return cache[1]
 
 
+def _copias_de(estado: dict, casilla: int) -> list:
+    """save.copias() sin releer los archivos en cada cuadro."""
+    from alpha_football import save
+
+    def _fecha(ruta):
+        try:
+            return os.path.getmtime(ruta)
+        except OSError:
+            return None
+    ruta = save.ruta_slot(casilla)
+    clave = tuple(_fecha(save._ruta_copia(ruta, n)) for n in range(1, save.TOTAL_COPIAS + 1))
+    cache = estado.setdefault('_menu_copias', {})
+    if casilla not in cache or cache[casilla][0] != clave:
+        try:
+            cache[casilla] = (clave, save.copias(casilla))
+        except Exception as e:
+            logger.error(f"No se pudieron listar las copias del slot {casilla}: {e}")
+            return []
+    return cache[casilla][1]
+
+
+def _ventana_copias(screen, estado: dict, casilla: int, key_events, mouse_pos, click_pos) -> None:
+    """Las copias de la casilla con su fecha; elegir una pide confirmación antes de volver a ella."""
+    from alpha_football import save
+    copias = _copias_de(estado, casilla)
+    elegida = estado.get('copia_elegida')
+    foco = min(int(estado.get('copia_foco', 0) or 0), max(0, len(copias) - 1))
+    teclas = [ev.key for ev in key_events]
+    enter = pygame.K_RETURN in teclas or pygame.K_KP_ENTER in teclas
+    R = menu_pasos
+    libre = manga.ventana(screen, R.R_COPIAS_VENTANA, f"Copias del slot {casilla}")
+
+    def cerrar():
+        for k in ('copias_slot', 'copia_elegida', 'copia_foco'):
+            estado.pop(k, None)
+
+    if elegida is None:
+        manga.texto(screen, "Lo guardado antes de cada avance de día. La 1 es la más nueva.", libre.topleft, 19,
+                    ancho=libre.width)
+        for i, c in enumerate(copias):
+            r = R.rect_copia(i)
+            color, sec = manga.franja(screen, r, i, i == foco and not navegacion.activa(estado),
+                                      r.collidepoint(mouse_pos))
+            pygame.draw.rect(screen, manga.TINTA, r, 2)
+            if c['sana']:
+                navegacion.registrar(r, principal=i == foco)
+            t = f"{c['n']}. {c.get('nombre_partida', 'Partida')}"
+            manga.texto(screen, t, (r.x + 18, r.centery), 22, 'negrita', color, 'midleft', 370)
+            manga.texto(screen, R.texto_fecha_copia(c) if c['sana'] else "Dañada: no se puede usar",
+                        (r.right - 18, r.centery), 18, 'texto', sec, 'midright', 270)
+        manga.boton(screen, R.R_COPIAS_CERRAR, "CERRAR", R.R_COPIAS_CERRAR.collidepoint(mouse_pos))
+        if pygame.K_UP in teclas or pygame.K_DOWN in teclas:
+            foco = (foco + teclas.count(pygame.K_DOWN) - teclas.count(pygame.K_UP)) % max(1, len(copias))
+        estado['copia_foco'] = foco
+        if enter and foco < len(copias):
+            click_pos = R.rect_copia(foco).center
+        if pygame.K_ESCAPE in teclas or (click_pos and R.R_COPIAS_CERRAR.collidepoint(click_pos)):
+            cerrar()
+        elif click_pos:
+            c = next((c for i, c in enumerate(copias) if R.rect_copia(i).collidepoint(click_pos)), None)
+            if c and c['sana']:
+                estado['copia_elegida'] = c['n']
+        return
+
+    c = next((c for c in copias if c['n'] == elegida), {})
+    manga.parrafo(screen, f"¿Volver a la copia del {R.texto_fecha_copia(c)}? La partida de ahora queda guardada "
+                          f"como respaldo y las copias no se tocan.", (libre.x, libre.y + 20, libre.width, 120), 24)
+    manga.boton(screen, R.R_COPIA_SI, "SÍ, VOLVER", R.R_COPIA_SI.collidepoint(mouse_pos), principal=True)
+    manga.boton(screen, R.R_COPIA_NO, "CANCELAR", R.R_COPIA_NO.collidepoint(mouse_pos))
+    if enter:
+        click_pos = R.R_COPIA_SI.center
+    elif pygame.K_ESCAPE in teclas:
+        click_pos = R.R_COPIA_NO.center
+    if click_pos and R.R_COPIA_SI.collidepoint(click_pos):
+        if not save.restaurar(casilla, elegida):
+            estado['menu_error'] = "Esa copia no se pudo recuperar."
+            estado['menu_error_ticks'] = pygame.time.get_ticks()
+        estado.pop('_menu_slots', None)
+        cerrar()
+    elif click_pos and R.R_COPIA_NO.collidepoint(click_pos):
+        estado.pop('copia_elegida', None)
+
+
 def _paso_cargar(screen, estado, key_events, mouse_pos, click_pos):
     cabeceras = _cabeceras_slots(estado)
     slots = rects_slots_carga()
     hay = [bool(cabeceras[i]) if i < len(cabeceras) else False for i in range(5)]
     confirmando = estado.get('confirmar_borrar_slot')
+    con_copias = [bool(_copias_de(estado, n)) for n in range(1, 6)]
+    en_copias = estado.get('copias_slot')
     foco = int(estado.get('menu_foco_slot', 0) or 0) % 6
     elegido = None
     # v4.2.0: ↑ ↓ slot, Enter carga, Supr borra, Esc vuelve (con el modal abierto: Enter sí, Esc no)
-    if not confirmando:
+    if not confirmando and not en_copias:
         rects = [r for r, _b in slots]
         encima = _raton_movido(estado, rects, mouse_pos)
         if encima is not None:
@@ -831,6 +922,15 @@ def _paso_cargar(screen, estado, key_events, mouse_pos, click_pos):
         click_pos = clic_tec or click_pos
         if any(ev.key == pygame.K_DELETE for ev in key_events) and foco < 5 and hay[foco]:
             click_pos = slots[foco][1].center
+        if any(ev.key == pygame.K_c for ev in key_events) and foco < 5 and con_copias[foco]:
+            click_pos = menu_pasos.rects_copias()[foco].center
+        abrir = next((i for i, r in enumerate(menu_pasos.rects_copias())
+                      if click_pos and con_copias[i] and r.collidepoint(click_pos)), None)
+        if abrir is not None:
+            en_copias = estado['copias_slot'] = abrir + 1
+            estado['copia_foco'] = 0
+            click_pos = None
+            key_events = []
         if click_pos:
             for i, (r, r_borrar) in enumerate(slots):
                 if hay[i] and r_borrar.collidepoint(click_pos):
@@ -848,12 +948,17 @@ def _paso_cargar(screen, estado, key_events, mouse_pos, click_pos):
 
     menu_pasos.cabecera(screen, "CARGAR PARTIDA", [], mouse_pos)
     menu_pasos.pintar_slots(screen, cabeceras, foco, mouse_pos)
+    for i, r in enumerate(menu_pasos.rects_copias()):
+        if con_copias[i]:
+            manga.boton(screen, r, "COPIAS", r.collidepoint(mouse_pos))
     menu_pasos.pie(screen, mouse_pos, R_CARGA_VOLVER, "CARGAR PARTIDA", foco < 5 and hay[foco],
-                   "Flechas mueven · Enter carga · Supr borra · Esc vuelve" if any(hay)
+                   "Flechas mueven · Enter carga · C copias · Supr borra · Esc vuelve" if any(hay)
                    else "Ni una partida guardada. Tu leyenda todavía no existe.", foco_volver=foco == 5)
     _aviso_error(screen, estado)
 
-    if confirmando:
+    if en_copias:
+        _ventana_copias(screen, estado, en_copias, key_events, mouse_pos, click_pos)
+    elif confirmando:
         libre = manga.ventana(screen, R_BORRAR_VENTANA, "¿Borrar la partida?")
         manga.texto(screen, f"El slot {confirmando} se va para siempre. Sin repetición.", libre.topleft, 19,
                     ancho=libre.width)
@@ -1052,7 +1157,9 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                     # Sin esto, ofertas/mercado/copa/audio/etc. de la partida anterior
                     # se filtraban a la nueva (ej. ofertas de un BetPlay aparecian en
                     # un Real Madrid). Ahora se garantiza aislamiento por partida.
+                    ajustes = {k: estado[k] for k in AJUSTES_SESION if k in estado}
                     estado.clear()
+                    estado.update(ajustes)
                     # Re-inicializar claves esenciales (defaults vacíos para evitar KeyError)
                     estado['liga'] = liga_obj
                     estado['mi_equipo'] = equipo

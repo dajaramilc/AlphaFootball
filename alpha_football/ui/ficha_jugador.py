@@ -212,6 +212,16 @@ _TINTAS = {'natural': (M.TINTA, M.PAPEL), 'secundario': (M.PAPEL, M.TINTA), 'ama
            'naranja': (PS.RGB['naranja'], M.TINTA), 'rojo': (M.ROJO, M.PAPEL)}
 
 
+MARCAS = {'amarillo': 1, 'naranja': 2, 'rojo': 3}     # daltónicos: tantos puntos como peor le va
+
+
+def _marcar(s, chip: pygame.Rect, color: str) -> None:
+    for i in range(MARCAS.get(color, 0)):
+        centro = (chip.centerx + (i * 2 - MARCAS[color] + 1) * 5, chip.y)
+        pygame.draw.circle(s, M.PAPEL, centro, 5)
+        pygame.draw.circle(s, M.TINTA, centro, 4)
+
+
 def canchita(screen, rect, j) -> None:
     """Los quince puestos en una cancha, cada uno del color de lo que rinde el jugador ahí."""
     r = pygame.Rect(rect)
@@ -237,18 +247,26 @@ def canchita(screen, rect, j) -> None:
             pygame.draw.rect(s, fondo, chip)
             pygame.draw.rect(s, M.TINTA, chip, 3 if grande else 1)
             M.texto(s, p, chip.center, 18 if grande else 15, 'negrita', letra, 'center')
+            if M.LECTURA['daltonicos']:
+                _marcar(s, chip, c)
         pygame.draw.rect(s, M.TINTA, s.get_rect(), M.BORDE_FINO)
         return s
     screen.blit(M.capa(('canchita', r.size, colores), crear), r.topleft)
 
 
 def _leyenda(screen, x: int, y: int, ancho: int) -> None:
-    paso = ancho // len(LEYENDA)
-    for i, (c, t) in enumerate(LEYENDA):
-        r = pygame.Rect(x + i * paso, y - 7, 14, 14)
+    fuente = M.fuente(15)
+    anchos = [fuente.size(t)[0] + 19 for _c, t in LEYENDA]
+    hueco = max(4, (ancho - sum(anchos)) // (len(LEYENDA) - 1))     # cada una ocupa lo suyo: nada se recorta
+    cx = x
+    for (c, t), w in zip(LEYENDA, anchos):
+        r = pygame.Rect(cx, y - 7, 14, 14)
+        cx += w + hueco
         pygame.draw.rect(screen, _TINTAS[c][0], r)
         pygame.draw.rect(screen, M.TINTA, r, M.BORDE_FINO)
-        M.texto(screen, t, (r.right + 5, y), 15, ancla='midleft', ancho=paso - 22)
+        if M.LECTURA['daltonicos']:
+            _marcar(screen, r, c)
+        M.texto(screen, t, (r.right + 5, y), 15, ancla='midleft', ancho=x + ancho - r.right - 5)
 
 
 # ════════════════════════════════════════════════════════════ la ficha

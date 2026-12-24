@@ -172,7 +172,7 @@ def _numero(screen, n, centro: tuple, px: int, color=M.TINTA) -> pygame.Rect:
 def _dibujar_titular(screen, j, puesto: str, cx: int, cy: int, sel=False, encima=False, aviso=None, baja=None,
                      amarilla=False, energia=None, nota=None) -> None:
     """La media en grande y la placa negra «Apellido, PUESTO». Roja: seleccionado. Con ! rinde menos en ese puesto."""
-    titila = not baja and FORMA.nivel(j) == 'imparable' and (pygame.time.get_ticks() // MS_TITILAR) % 2 == 0      # v0.4.26.0
+    titila = not baja and FORMA.nivel(j) == 'imparable' and not M.LECTURA['quieto'] and (pygame.time.get_ticks() // MS_TITILAR) % 2 == 0      # v0.4.26.0
     num = _numero(screen, j.overall, (cx, cy - 13), 58, M.GRIS if baja else (M.ROJO if titila else M.TINTA))
     placa = pygame.Rect(0, 0, ANCHO_PLACA, 24)
     placa.center = (cx, cy + 25)

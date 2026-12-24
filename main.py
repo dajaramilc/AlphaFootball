@@ -297,6 +297,11 @@ def procesar_eventos_volumen(estado: dict, eventos_frame: list) -> list:
             # En caso de error en un evento, no hacemos nada y continuamos para asegurar continuidad
             continue
 
+    if any(e.key != pygame.K_s for e in eventos_a_eliminar):      # el volumen queda para la próxima vez
+        try:
+            audio.guardar_preferencias({'volumen': audio.CURRENT_VOLUME})
+        except Exception as e_guardar:
+            logger.error(f"No se pudo guardar el volumen: {e_guardar}")
     return eventos_a_eliminar
 
 
@@ -457,6 +462,9 @@ def main():
             from alpha_football.audio import cargar_preferencias
             prefs = cargar_preferencias()
             pantalla_completa, animaciones = bool(prefs.get('pantalla_completa')), bool(prefs.get('animaciones', True))
+            from alpha_football.ui import manga as _manga
+            _manga.fijar_lectura(texto_grande=prefs.get('texto_grande'), daltonicos=prefs.get('daltonicos'),
+                                 quieto=not animaciones)
         except Exception as e_pref:
             logger.warning(f"No se pudo leer la preferencia de pantalla completa: {e_pref}")
         try:    # el icono va antes de crear la ventana

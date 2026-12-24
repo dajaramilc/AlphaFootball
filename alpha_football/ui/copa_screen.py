@@ -10,7 +10,7 @@ Libertadores con 8 grupos de 4). Este módulo es:
      CHAMPIONS / LIBERTADORES. Las funciones de dibujo se reutilizan en el hub y en OTRAS LIGAS.
 """
 
-from alpha_football.paises import titulo_copa
+from alpha_football.paises import titulo_copa, nombre_copa
 from alpha_football.ui import manga as M, navegacion
 import sys
 import random
@@ -352,7 +352,7 @@ def etiqueta_partido(p: dict) -> str:
     """"Champions · Fase de liga F3" / "Libertadores · Octavos (vuelta)" / "Champions · Final"."""
     try:
         if p.get('tipo') == 'intercontinental':          # v0.4.26.0
-            return "Intercontinental · Final"
+            return f"{nombre_copa('intercontinental')} · Final"
         nombre = CP.NOMBRE_COPA.get(p.get('tipo'), 'Copa')
         fase = p.get('fase', '')
         if fase in ('Fase de liga', 'Fase de grupos'):
@@ -568,7 +568,7 @@ def _fuente(px: int):
 def _txt(screen, texto, pos, px: int = 16, color='blanco', ancho: int = 0, ancla: str = 'topleft') -> None:
     try:
         estilo = 'negrita' if color in ('dorado', 'verde', 'rojo') else 'texto'
-        M.texto(screen, texto, pos, px, estilo, _col(color), ancla, ancho or None, px)
+        M.texto(screen, texto, pos, px, estilo, _col(color), ancla, ancho or None, max(14, px - 2))
     except Exception as e:
         logger.debug(f"_txt: {e}")
 
@@ -672,7 +672,7 @@ def dibujar_grupos(screen, rect, c: dict, user: str, compacto: bool = False, sol
                 _txt(screen, f"GRUPO {chr(65 + gi)}", (caja.x + 8, caja.y + 4), px + 1, 'bg')
             cab_y = caja.y + 6 + _alto_fila(px + 1)
             for hd, dx in (('Club', 22), ('PJ', w - 92), ('DG', w - 62), ('PTS', w - 32)):
-                _txt(screen, hd, (caja.x + dx, cab_y), px - 1, 'dorado')
+                _txt(screen, hd, (caja.x + dx, cab_y), max(14, px - 1), 'dorado')
             y_ini = cab_y + _alto_fila(px - 1) + 4
             fila_h = max(12, min(40, (caja.bottom - y_ini - 4) // 4))
             for i, f in enumerate(tablas[gi]):
@@ -720,7 +720,7 @@ def dibujar_llaves(screen, rect, c: dict, user: str, compacto: bool = False) -> 
     """LLAVES: columnas playoff/octavos/cuartos/semis/final con el global y "(pen. a-b)"."""
     try:
         etapas = [e for e, _f in CP.ETAPAS[c['tipo']][1:]]
-        px = 13 if compacto else 15
+        px = 14 if compacto else 17
         n = len(etapas)
         col_w = (rect.width - (n - 1) * 8) // n
         titulo_h = _alto_fila(px + 1) + 4
@@ -754,10 +754,10 @@ def dibujar_llaves(screen, rect, c: dict, user: str, compacto: bool = False) -> 
                     _txt(screen, nom, (caja.x + 6, y1 + j * lh), px, color, ancho_nom)
                     _txt(screen, str(g) if jugado else "-", (caja.right - 8, y1 + j * lh), px, color, ancla='topright')
                 if pen and cabe_pen:
-                    _txt(screen, f"(pen. {pen[0]}-{pen[1]})", (caja.right - 8, y1 + 2 * lh), px - 2,
+                    _txt(screen, f"(pen. {pen[0]}-{pen[1]})", (caja.right - 8, y1 + 2 * lh), max(14, px - 2),
                          'dorado', ancla='topright')
                 elif pen:
-                    _txt(screen, f"pen. {pen[0]}-{pen[1]}", (caja.right - 24, caja.centery), px - 3, 'dorado',
+                    _txt(screen, f"pen. {pen[0]}-{pen[1]}", (caja.right - 30, caja.centery), max(14, px - 2), 'dorado',
                          ancla='midright')
         if c.get('campeon'):
             y_c = rect.y + titulo_h + (rect.height - titulo_h) // 2 + 40
@@ -800,11 +800,15 @@ def dibujar_partidos(screen, rect, c: dict, user: str, fecha: int) -> None:
         ps.sort(key=lambda p: (user not in (p['local'], p['visitante']), p.get('grupo', 0) or 0, p['id']))
         por_col = (len(ps) + 1) // 2
         col_w = (rect.width - 16) // 2
-        fila_h = min(52, rect.height // max(1, por_col))
-        px = 16
+        fila_h = min(56, rect.height // max(1, por_col))
+        px = 18
+        y0 = rect.y
+        if len(ps) <= 4:                    # pocos cruces: una columna, grandes y al centro
+            por_col, col_w, fila_h, px = len(ps), rect.width - 16, 84, 28
+            y0 = rect.y + max(0, (rect.height - len(ps) * fila_h) // 2)
         for i, p in enumerate(ps):
             x0 = rect.x + (i // por_col) * (col_w + 16)
-            y = rect.y + (i % por_col) * fila_h
+            y = y0 + (i % por_col) * fila_h
             fila = pygame.Rect(x0, y, col_w, fila_h - 4)
             es_user = user in (p['local'], p['visitante'])
             pygame.draw.rect(screen, FONDO_FILA_USER if es_user else COLORS['caja'], fila)
@@ -812,7 +816,7 @@ def dibujar_partidos(screen, rect, c: dict, user: str, fecha: int) -> None:
                 pygame.draw.rect(screen, _col('dorado'), fila, width=1)
             cy = fila.centery
             if p.get('grupo') is not None:
-                _txt(screen, chr(65 + int(p['grupo'])), (fila.x + 8, cy), px - 2, 'azul', ancla='midleft')
+                _txt(screen, chr(65 + int(p['grupo'])), (fila.x + 8, cy), px - 1, 'azul', ancla='midleft')
             if p.get('jugado'):
                 gl, gv = int(p.get('gl', 0) or 0), int(p.get('gv', 0) or 0)
                 marcador = f"{gl} - {gv}"
@@ -829,7 +833,7 @@ def dibujar_partidos(screen, rect, c: dict, user: str, fecha: int) -> None:
             pen = p.get('penales')
             if isinstance(pen, dict) and p.get('jugado'):
                 _txt(screen, f"pen. {pen.get('a', 0)}-{pen.get('b', 0)}", (fila.x + mitad, fila.bottom),
-                     12, 'dorado', ancla='midbottom')
+                     14, 'dorado', ancla='midbottom')
     except Exception as e:
         logger.error(f"Error al dibujar los partidos de la copa: {e}")
 
@@ -859,7 +863,7 @@ def dibujar_estadisticas(screen, rect, c: dict, user: str) -> None:
                     pygame.draw.rect(screen, FONDO_FILA_USER, pygame.Rect(x0 - 4, y - 2, col_w, lh - 3))
                 color = 'dorado' if es_user else 'blanco'
                 _txt(screen, f"{i + 1}. {s.get('nombre', '?')}", (x0, y), px, color, col_w - 50)
-                _txt(screen, s.get('club', ''), (x0 + 20, y + _alto_fila(px) - 2), 13, GRIS, col_w - 60)
+                _txt(screen, s.get('club', ''), (x0 + 20, y + _alto_fila(px) - 2), 14, GRIS, col_w - 60)
                 _txt(screen, str(int(s.get(clave, 0) or 0)), (x0 + col_w - 10, y + 4), px + 2, 'verde',
                      ancla='topright')
     except Exception as e:

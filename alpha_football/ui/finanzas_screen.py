@@ -29,6 +29,7 @@ except Exception:
     def draw_text(screen, text, pos, size='md', color='blanco', shadow=True): pass
 
 from alpha_football import finanzas as F
+from alpha_football.ui import explicaciones as EXP
 
 logger = logging.getLogger(__name__)
 
@@ -199,6 +200,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         x, y = R_SALDO.x + 20, R_SALDO.y + 36
         ancho = R_SALDO.width - 40
         M.texto(screen, _m(mi.balance), (x, y + 40), 68, 'titulo', rojo_si(mi.balance), 'midleft', ancho)
+        EXP.registrar((x, y + 8, ancho, 64), 'presupuesto')
         M.texto(screen, f"Proyección al cierre ({restantes} jornadas): {_m(proyeccion)}", (x, y + 88), 18, 'negrita',
                 rojo_si(proyeccion), 'midleft', ancho)
         # v4.7.0: valor del club = valor de mercado de la plantilla + saldo
@@ -266,6 +268,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         ex, ancho = R_ESP.x + 20, 560
         M.parrafo(screen, "Dinero de la directiva ahora a cambio de una meta de liga más alta. La mitad se descuenta "
                           "de las ganancias al cierre.", (ex, R_ESP.y + 48, ancho, 50), 19)
+        EXP.registrar((ex, R_ESP.y + 100, ancho, 46), 'calificacion_dt')
         M.parrafo(screen, f"Una vez por temporada, hasta la mitad de la liga, con calificación de DT de "
                           f"{D.CALIF_ESPALDARAZO} o más.", (ex, R_ESP.y + 100, ancho, 46), 17, color=M.GRIS)
         M.texto(screen, f"Meta de liga actual: {obj.get('texto', '—')}", (ex, R_ESP.y + 166), 19, 'negrita',
