@@ -8,6 +8,7 @@ sombra con borde rojo y un círculo numerado; la leyenda va en el lado con más 
 """
 from __future__ import annotations
 
+from alpha_football.ui import rueda
 import logging
 from typing import Callable
 
@@ -192,6 +193,8 @@ def dibujar(screen, nombre_pantalla: str, estado: dict) -> None:
         total = _paginas(len(lista))
         pag = max(0, min(total - 1, int(estado.get('ayuda_pagina', 0) or 0)))
         estado['ayuda_pagina'] = pag
+        rueda.bloquear()
+        rueda.zona(PANTALLA, pag, 1, total, lambda n: estado.__setitem__('ayuda_pagina', n), paso=1)
         inicio = pag * POR_PAGINA
         pagina = lista[inicio:inicio + POR_PAGINA]
 

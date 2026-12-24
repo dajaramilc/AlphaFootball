@@ -11,6 +11,7 @@ from __future__ import annotations
 import sys
 import os
 import random
+from alpha_football.ui import rueda
 import logging
 from typing import Any, Optional
 import pygame
@@ -875,7 +876,7 @@ def _render_historial(screen, estado, historial: list, mouse_pos) -> None:
         M.boton(screen, r_up, "▲", r_up.collidepoint(mouse_pos), offset > 0)
         M.boton(screen, r_down, "▼", r_down.collidepoint(mouse_pos), offset < maximo)
         M.deslizador(screen, (r_up.centerx - 4, r_up.bottom + 6, 8, r_down.y - r_up.bottom - 12), offset,
-                     PARTIDOS_VISIBLES, len(historial))
+                     PARTIDOS_VISIBLES, len(historial), R_TABLA, lambda n: estado.__setitem__('hist_scroll_offset', n), 1)
     alto = R_HIST.height // PARTIDOS_VISIBLES
     for i, p in enumerate(historial[offset:offset + PARTIDOS_VISIBLES]):
         r = pygame.Rect(R_HIST.x, R_HIST.y + i * alto, ancho, alto)
@@ -1170,6 +1171,9 @@ def _render_pendientes(screen, estado, mouse_pos) -> None:
         if encima:
             pygame.draw.rect(screen, M.PAPEL, R_PEND_MAS)
         M.texto(screen, f"y {mas} más", R_PEND_MAS.center, 15, 'negrita', M.TINTA if encima else M.PAPEL, 'center')
+    if mas > 0:          # la rueda sobre la franja pasa de tanda, como «y N más»
+        rueda.zona(R_AVISOS, int(estado.get('hub_pend_pagina', 0)), 1, -(-len(lista) // VISIBLES_PENDIENTES),
+                   lambda n: estado.__setitem__('hub_pend_pagina', n), paso=1)
     visibles = pendientes_visibles(estado, lista)
     if not lista:
         M.texto(screen, SIN_PENDIENTES, ((R_PEND_CAB.right + R_COPA_LINEA.x) // 2, R_AVISOS.centery), 18,

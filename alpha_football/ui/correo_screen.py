@@ -6,7 +6,7 @@ la pantalla donde se resuelve. Teclado: ↑/↓ elegir, Enter = acción, Esc = v
 """
 from __future__ import annotations
 
-from alpha_football.ui import manga as M, navegacion
+from alpha_football.ui import manga as M, navegacion, rueda
 import logging
 from typing import Optional
 import pygame
@@ -157,7 +157,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                         return destino
             if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
                 click = ev.pos
-        inicio = max(0, sel - FILAS + 1)
+        inicio = rueda.seguir(estado, 'correo_inicio', sel, FILAS, len(mensajes))
         if click:
             if _volver().collidepoint(click):
                 return 'notificaciones_screen'
@@ -215,7 +215,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                     (r.x + 16, r.y + 15), 15, 'texto', sec, 'midleft', r.width - 24, 14)
             M.texto(screen, m['asunto'], (x, r.y + 38), 19, 'negrita' if not m.get('leido') else 'texto', color,
                     'midleft', r.right - x - 8, 16)
-        M.deslizador(screen, (R_LISTA.right - 9, R_LISTA.y + 40, 6, FILAS * ALTO_FILA), inicio, FILAS, len(mensajes))
+        M.deslizador(screen, (R_LISTA.right - 9, R_LISTA.y + 40, 6, FILAS * ALTO_FILA), inicio, FILAS, len(mensajes),
+                     R_LISTA, lambda n: estado.__setitem__('correo_inicio', n))
         m = mensajes[sel]
         x, y = R_MSG.x + 20, R_MSG.y + 16
         M.texto(screen, f"{C.REMITENTES.get(m['remitente'], m['remitente'])}  ·  {C.texto_fecha(m)}", (x, y), 17,
@@ -236,6 +237,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             cupo -= 1
         scroll = max(0, min(int(estado.get('correo_scroll', 0) or 0), max(0, len(cuerpo) - cupo)))
         estado['correo_scroll'] = scroll
+        M.deslizador(screen, (R_MSG.right - 12, y + 100, 6, cupo * 23), scroll, cupo, len(cuerpo),
+                     R_MSG, lambda n: estado.__setitem__('correo_scroll', n))
         for k, linea in enumerate(cuerpo[scroll:scroll + cupo]):
             V.dibujar_linea(screen, linea, (x, y + 100 + k * 23), size='sm', color='blanco', shadow=True)
         if len(cuerpo) > cupo:

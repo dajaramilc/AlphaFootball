@@ -468,7 +468,8 @@ def pagina_gol(screen, estado: dict, local, visitante, v: dict, pasados: int, an
     esc = V.insignia(eq, 78)
     screen.blit(esc, (34, banda.y + 36))
     M.texto(screen, getattr(j, 'nombre_completo', '') or _nombre_equipo(eq), (126, banda.y + 62), 58, 'titulo', M.PAPEL, 'midleft', 820, 30)
-    M.texto(screen, f"{_nombre_equipo(eq)} · minuto {v['minuto']}", (128, banda.y + 106), 19, 'negrita', M.GRIS_CLARO, 'midleft', 800, 15)
+    num = p['reparto'].dorsal(j, lado) if j is not None else ''
+    M.texto(screen, (f"N.º {num} · " if num else "") + f"{_nombre_equipo(eq)} · minuto {v['minuto']}", (128, banda.y + 106), 19, 'negrita', M.GRIS_CLARO, 'midleft', 800, 15)
     M.texto(screen, f"{estado.get('sim_goles_l', 0)} - {estado.get('sim_goles_v', 0)}", (1246, banda.y + 70), 84, 'titulo', M.PAPEL, 'midright')
 
 

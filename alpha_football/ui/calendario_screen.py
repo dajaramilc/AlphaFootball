@@ -8,6 +8,7 @@ de a uno en esta misma pantalla, con el segundo entrenador dirigiendo tus partid
 """
 from __future__ import annotations
 
+from alpha_football.ui import rueda
 from alpha_football.ui import manga as M, navegacion
 import logging
 from datetime import date, timedelta
@@ -77,6 +78,16 @@ def limites(estado: dict) -> tuple:
     h = T.hitos(estado)
     fechas += [h['inicio'], h['fin']]
     return (min(fechas).year, min(fechas).month), (max(fechas).year, max(fechas).month)
+
+
+def _zona_meses(estado: dict) -> None:
+    """La rueda pasa de mes, dentro de la temporada."""
+    (a0, m0), (a1, m1) = limites(estado)
+    a, m = estado['cal_mes']
+
+    def poner(n):
+        estado['cal_mes'] = [a0 + (m0 - 1 + n) // 12, (m0 - 1 + n) % 12 + 1]
+    rueda.zona(pygame.Rect(0, 60, 1280, 636), (a - a0) * 12 + m - m0, 1, (a1 - a0) * 12 + m1 - m0 + 1, poner, paso=1)
 
 
 def _mover(estado: dict, paso: int) -> None:
@@ -271,6 +282,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         ancho = R_GRILLA.width // COLS
         M.encabezados(screen, (R_GRILLA.x, R_GRILLA.y, ancho * COLS - 4, CABECERA_H - 2),
                       [(nombre, R_GRILLA.x + c * ancho + 8, 'midleft') for c, nombre in enumerate(DIAS_CABECERA)])
+        if not sim:
+            _zona_meses(estado)
         for i, d in enumerate(celdas_mes(a, m)):
             rc = rect_celda(i)
             navegacion.registrar(rc, principal=d == hoy)

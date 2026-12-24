@@ -10,6 +10,7 @@ Libertadores con 8 grupos de 4). Este módulo es:
      CHAMPIONS / LIBERTADORES. Las funciones de dibujo se reutilizan en el hub y en OTRAS LIGAS.
 """
 
+from alpha_football.ui import rueda
 from alpha_football.paises import titulo_copa, nombre_copa
 from alpha_football.ui import manga as M, navegacion
 import sys
@@ -996,6 +997,10 @@ def render(screen, estado: dict) -> Optional[str]:
             elif user:
                 sub += "   ·   Tu club no juega esta copa"
             M.texto(screen, sub, (24, 74), 20, 'negrita', ancla='midleft', ancho=1232)
+
+        if c and pestana == 'partidos':      # la rueda pasa de fecha
+            rueda.zona(pygame.Rect(0, R_FECHA_ANT.y, 1280, 696 - R_FECHA_ANT.y), fecha, 1, n_fechas,
+                       lambda n, t=tipo: fechas_sel.__setitem__(t, n), paso=1)
 
         # selector CHAMPIONS / LIBERTADORES
         mitad = R_SELECTOR_COPA.width // 2

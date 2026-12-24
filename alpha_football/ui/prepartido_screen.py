@@ -298,7 +298,7 @@ def _marca_penal(screen, cx: int, cy: int, mete: bool) -> None:
         pygame.draw.line(screen, M.ROJO, (cx - 6, cy + 6), (cx + 6, cy - 6), 4)
 
 
-def _dibujar_linea(screen: pygame.Surface, rect: pygame.Rect, linea: list, scroll: int) -> None:
+def _dibujar_linea(screen: pygame.Surface, rect: pygame.Rect, linea: list, scroll: int, poner=None) -> None:
     """v4.1.0: línea de tiempo del partido: minuto al centro, local a la izquierda, visitante a la derecha."""
     from alpha_football.ui import postpartido as PP
     M.vineta(screen, rect)
@@ -322,7 +322,7 @@ def _dibujar_linea(screen: pygame.Surface, rect: pygame.Rect, linea: list, scrol
         PP.dibujar_icono(screen, x['tipo'], (cx + s * 46, cy))
         M.texto(screen, x['texto'], (cx + s * 62, cy), 18, 'negrita' if gol else 'texto', M.TINTA, 'midright' if s < 0 else 'midleft', ancho, 14)
         y += alto
-    M.deslizador(screen, (rect.right - 14, rect.y + 52, 6, visibles * alto), scroll, visibles, len(linea))
+    M.deslizador(screen, (rect.right - 14, rect.y + 52, 6, visibles * alto), scroll, visibles, len(linea), rect, poner)
 
 
 def _dibujar_penales(screen, rect: pygame.Rect, penales: dict) -> None:
@@ -428,7 +428,8 @@ def _render_resultado(screen: pygame.Surface, estado: dict, mouse_pos, click_pos
     else:
         M.vineta(screen, rr['marcador'])
         M.texto(screen, r.get('titulo', '0 - 0'), rr['marcador'].center, 64, 'titulo', ancla='center', ancho=rr['marcador'].width - 60)
-    _dibujar_linea(screen, rr['goles'], linea or [], estado.get('prepartido_scroll', 0))
+    _dibujar_linea(screen, rr['goles'], linea or [], estado.get('prepartido_scroll', 0),
+                   lambda n: estado.__setitem__('prepartido_scroll', n))
     if con_penales:
         _dibujar_penales(screen, rr['penales'], penales)
     else:
@@ -510,6 +511,12 @@ def _datos_previa(estado: dict, local, visitante, controlado, match_mode: str) -
         bono = bono_estilo(getattr(yo, 'estilo_dt', ''), getattr(rival, 'estilo_dt', ''))
         if bono != 1.0:
             notas.append(("Tu estilo le complica la vida." if bono > 1 else "Su estilo te complica la vida.", bono < 1))
+        from alpha_football.energia import piernas
+        p = [piernas(js[i]) for i in titulares if 0 <= i < len(js)] if match_mode != 'amistoso' else []
+        if p and max(p) > 0:
+            notas.append(("Piernas pesadas: entrenaron fuerte antes del partido.", True))
+        elif p and min(p) < 0:
+            notas.append(("Piernas frescas: descansaron la víspera.", False))
         cansados = [js[i] for i in titulares if 0 <= i < len(js) and float(getattr(js[i], 'energia', 100)) < 60]
         if cansados and match_mode != 'amistoso':
             n = len(cansados)

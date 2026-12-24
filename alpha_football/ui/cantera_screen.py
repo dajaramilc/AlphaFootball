@@ -6,6 +6,7 @@ SUBIR lo pasa al primer equipo con contrato y LIBERAR (con confirmación) lo sac
 """
 from __future__ import annotations
 
+from alpha_football.ui import rueda
 from alpha_football.ui import manga as M, navegacion
 import logging
 from typing import Optional
@@ -32,6 +33,7 @@ logger = logging.getLogger(__name__)
 R_LISTA = pygame.Rect(24, 108, 748, 588)       # termina en y=696 (barra de atajos)
 R_FICHA = pygame.Rect(784, 64, 472, 520)
 FILA_Y0, FILA_H = 142, 30
+FILAS_VISIBLES = (R_LISTA.bottom - 4 - FILA_Y0) // FILA_H
 COLUMNAS = [("POS", 40), ("JUGADOR", 110), ("EDAD", 520), ("MED", 590), ("POT", 660), ("", 690)]
 
 
@@ -64,6 +66,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         rects = _rects()
         mouse_pos = pygame.mouse.get_pos()
         accion = None
+        ini = rueda.seguir(estado, 'cantera_ini', sel, FILAS_VISIBLES, len(jugadores))
         for ev in pygame.event.get():
             if ev.type == pygame.QUIT:
                 return 'menu'
@@ -75,9 +78,9 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 elif rects['liberar'].collidepoint(ev.pos):
                     accion = 'liberar'
                 else:
-                    for i in range(len(jugadores)):
+                    for i in range(min(FILAS_VISIBLES, len(jugadores) - ini)):
                         if _rect_fila(i).collidepoint(ev.pos):
-                            sel, confirma = i, None
+                            sel, confirma = ini + i, None
             elif ev.type == pygame.KEYDOWN:
                 if ev.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE):
                     if confirma is None:
@@ -127,8 +130,9 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         if not jugadores:
             M.vacio(screen, R_LISTA, 'balon', "La cantera está seca. Ni un pibe con pelota.",
                     "Llegarán con el próximo informe.")
-        for i, j in enumerate(jugadores):
-            fila = _rect_fila(i)
+        ini = rueda.seguir(estado, 'cantera_ini', sel, FILAS_VISIBLES, len(jugadores))
+        for i, j in enumerate(jugadores[ini:ini + FILAS_VISIBLES], ini):
+            fila = _rect_fila(i - ini)
             navegacion.fila(fila, 'cantera', i, sel, len(jugadores))
             color, _sec = M.franja(screen, fila, i, i == sel, fila.collidepoint(mouse_pos))
             joya = getattr(j, 'joya', False)
@@ -139,7 +143,9 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             M.texto(screen, j.overall, (610, yc), 20, 'negrita', color, 'midright')
             M.texto(screen, getattr(j, 'potencial', 0) or '?', (680, yc), 20, 'negrita', color, 'midright')
             if joya:
-                M.etiqueta(screen, "JOYA", (R_LISTA.right - 14, yc), 14, M.ROJO, 'midright')
+                M.etiqueta(screen, "JOYA", (R_LISTA.right - 18, yc), 14, M.ROJO, 'midright')
+        M.deslizador(screen, (R_LISTA.right - 9, FILA_Y0, 6, FILAS_VISIBLES * FILA_H), ini, FILAS_VISIBLES,
+                     len(jugadores), R_LISTA, lambda n: estado.__setitem__('cantera_ini', n))
 
         if jugadores:
             from alpha_football.ui.ficha_jugador import dibujar_ficha

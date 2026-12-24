@@ -341,7 +341,8 @@ def _dibujar_calificaciones(screen, estado: dict, datos: dict, scroll: int) -> N
             pygame.draw.line(screen, M.PISTA, (x0, y + FILA_H - 1), (x0 + ancho, y + FILA_H - 1))
             y += FILA_H
     total = max(len(datos.get('filas_l', [])), len(datos.get('filas_v', [])))
-    M.deslizador(screen, (R_PANEL.right - 5, R_PANEL.y + 34, 5, FILAS_VISIBLES * FILA_H), scroll, FILAS_VISIBLES, total)
+    M.deslizador(screen, (R_PANEL.right - 5, R_PANEL.y + 34, 5, FILAS_VISIBLES * FILA_H), scroll, FILAS_VISIBLES, total,
+                 R_PANEL, lambda n: estado.__setitem__('postpartido_scroll', n))
 
 
 def _vacio(screen, t: str) -> None:

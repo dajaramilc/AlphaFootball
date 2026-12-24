@@ -100,7 +100,7 @@ def _vista(estado: dict) -> dict:
     """Lo que cuesta calcular (calendario y balances), guardado mientras no cambie la semana ni el plantel."""
     plan = tuple(E.datos(estado)['semana'])
     js = E._jugadores(estado)
-    clave = (id(estado), E._hoy(estado), plan, len(js), sum(int(j.energia) for j in js),
+    clave = (id(estado), E._hoy(estado), plan, tuple(E.datos(estado)['cuida']), len(js), sum(int(j.energia) for j in js),
              getattr(estado.get('liga'), 'jornada_actual', 0), pygame.time.get_ticks() // 2000)
     if _cache.get('clave') != clave:
         dias = E.semana(estado)
@@ -109,7 +109,7 @@ def _vista(estado: dict) -> dict:
         for k, (_n, s) in E.SEMANAS.items():
             efectivo = [s[d] for d in libres]
             listas[k] = medidores(efectivo, balance(estado, efectivo))
-        _cache.update(clave=clave, dias=dias, listas=listas, balance=balance(estado, [plan[d] for d in libres]))
+        _cache.update(clave=clave, dias=dias, listas=listas, balance=balance(estado, [d['intensidad'] for d in dias if not d['partido']]))
     return _cache
 
 
@@ -361,7 +361,7 @@ def _dibujar_balance(screen, estado) -> None:
     r = R_BALANCE
     pygame.draw.rect(screen, M.TONO, r)
     pygame.draw.line(screen, M.TINTA, (r.x, r.y), (r.right - 1, r.y), M.BORDE)
-    aviso = E.aviso_sobrecarga(estado)
+    aviso = E.aviso_vispera(estado) or E.aviso_sobrecarga(estado)
     jovenes = b['jovenes'] if b['jovenes'] is not None else b['resto'] or 0.0
     resto = f"; los demás, {_signo(b['resto'])}" if b['jovenes'] is not None and b['resto'] is not None else ""
     quien = f"de media al mes hasta los {E.EDAD_JUVENIL} años" if b['jovenes'] is not None else "de media al mes"
@@ -462,7 +462,8 @@ def _dibujar_ventana(screen, estado, mouse_pos) -> None:
         M.texto(screen, f"{jug.edad} años", (r.x + 344, r.centery), 16, color=segundo, ancla='midright')
         M.texto(screen, f"{jug.overall} / {getattr(jug, 'potencial', 0) or '?'}", (r.right - 8, r.centery), 18, 'negrita', color, 'midright')
     f0 = rect_fila_curso(0)
-    M.deslizador(screen, (f0.right + 6, f0.y, 8, 44 * FILAS_CURSO), v['scroll'], FILAS_CURSO, len(js))
+    M.deslizador(screen, (f0.right + 6, f0.y, 8, 44 * FILAS_CURSO), v['scroll'], FILAS_CURSO, len(js),
+                 pygame.Rect(f0.x, f0.y, f0.width, 44 * FILAS_CURSO), lambda n: v.__setitem__('scroll', n))
     pygame.draw.line(screen, M.TINTA, (_X_OBJ - 16, R_VENTANA.y + 62), (_X_OBJ - 16, R_VENTANA.bottom - 18), 2)
 
     M.texto(screen, "2. ¿Qué aprende?", (_X_OBJ, R_VENTANA.y + 76), 28, 'titulo', ancla='midleft')

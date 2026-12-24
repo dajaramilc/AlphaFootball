@@ -249,6 +249,55 @@ def tabla(n=16):
                   flush=True)
 
 
+def _al_partido(plan_vispera, plan_dos=None):
+    """Una carrera parada en el día del primer partido, con ese entrenamiento la víspera (y dos días antes)."""
+    e = _nuevo()
+    partidos = EN._dias_de_partido(e)
+    EN.datos(e).update(semana=['suave'] * 7, cuida=[])
+    while D.hoy(e) not in partidos:
+        f = D.hoy(e) + timedelta(days=1)
+        cerca = EN._cerca(f, partidos)
+        EN.datos(e)['semana'][f.weekday()] = {1: plan_vispera, 2: plan_dos or 'suave'}.get(cerca, 'suave')
+        D.avanzar_dia(e)
+    return e
+
+
+def test_la_vispera_deja_las_piernas_pesadas_o_frescas():
+    from alpha_football import energia as EG
+    casos = {('fuerte', None): 1.0, ('suave', None): 0.0, ('descanso', None): -1.0, ('suave', 'fuerte'): 0.5,
+             ('fuerte', 'fuerte'): 1.0, ('descanso', 'fuerte'): -0.5}
+    for (uno, dos), valor in casos.items():
+        e = _al_partido(uno, dos)
+        assert {EG.piernas(j) for j in e['mi_equipo'].jugadores} == {valor}, (uno, dos)
+    e = _al_partido('fuerte')
+    j = e['mi_equipo'].jugadores[5]
+    con = (j.poder_ataque_efectivo(), EG.gasto_por_minuto(j), EG.factor_lesion(90, j))
+    EG.cerrar_partido(e['mi_equipo'], {}, incidencias=[])               # solo dura un partido
+    sin = (j.poder_ataque_efectivo(), EG.gasto_por_minuto(j), EG.factor_lesion(90, j))
+    assert EG.piernas(j) == 0
+    assert abs(con[0] / sin[0] - .97) < 1e-6 and abs(con[1] / sin[1] - 1.10) < 1e-6 and abs(con[2] / sin[2] - 1.5) < 1e-6
+
+
+def test_la_semana_equilibrada_cuida_la_vispera_y_la_mano_manda():
+    e = _nuevo()
+    vistos = 0
+    for _ in range(40):
+        for x in EN.semana(e):
+            if not x['partido'] and EN._cerca(x['fecha'], EN._dias_de_partido(e)):
+                assert x['intensidad'] != 'fuerte'
+                vistos += 1
+        assert EN.aviso_vispera(e) == ''
+        if not D.avanzar_dia(e)['dias']:
+            break
+    assert vistos
+    e = _nuevo()
+    while not any(EN._cerca(x['fecha'], EN._dias_de_partido(e)) == 1 and k for k, x in enumerate(EN.semana(e))):
+        D.avanzar_dia(e)
+    x = next(x for k, x in enumerate(EN.semana(e)) if k and EN._cerca(x['fecha'], EN._dias_de_partido(e)) == 1)
+    assert EN.cambiar_dia(e, x['dia'], 'fuerte')
+    assert next(y for y in EN.semana(e) if y['dia'] == x['dia'])['intensidad'] == 'fuerte' and 'pesadas' in EN.aviso_vispera(e)
+
+
 if __name__ == '__main__':
     logging.disable(logging.CRITICAL)
     if 'tabla' in sys.argv:

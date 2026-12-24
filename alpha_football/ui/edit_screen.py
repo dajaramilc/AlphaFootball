@@ -11,7 +11,7 @@ import os
 
 import pygame
 
-from alpha_football import identidad
+from alpha_football import aspecto, identidad
 from alpha_football import paises as _paises
 from alpha_football.data.identidad_clubes import DISENOS
 from alpha_football.data.patrocinadores import MARCAS
@@ -393,6 +393,9 @@ def _escribir(estado: dict, s: dict, ev) -> None:
         dt[k_cal] = _numero_nuevo(dt.get(k_cal, 0), ev, 99)
     elif campo in ('player_name', 'player_apellido') and jug:
         k = 'nombre' if campo == 'player_name' else 'apellido'
+        antes = aspecto.normal(_nombre_jugador(jug))
+        if not jug.get('cara') and antes in aspecto.FICHAS:
+            jug['cara'] = antes                      # le cambian el nombre, no la cara
         jug[k] = _texto_nuevo(str(jug.get(k, '')), ev, 25)
     elif campo == 'player_ovr' and jug:
         ovr = _numero_nuevo(jug.get('overall', 70), ev, 99)
@@ -684,7 +687,9 @@ def _lista(ui: _Ui, s: dict) -> None:
             estado['edit_lista_off'] = max(0, off - FILAS + 1)
         if ui.boton(R_LISTA_DOWN, "▼"):
             estado['edit_lista_off'] = min(len(filas) - FILAS, off + FILAS - 1)
-        M.deslizador(screen, pygame.Rect(611, 182, 10, 408), off, FILAS, len(filas))
+        M.deslizador(screen, pygame.Rect(611, 182, 10, 408), off, FILAS, len(filas),
+                     pygame.Rect(R_COL_LISTAS.x, 182, R_COL_LISTAS.width, 408),
+                     lambda n: estado.__setitem__('edit_lista_off', n))
 
 
 def _titulo(ui: _Ui, t: str, ancho: int = 590) -> None:

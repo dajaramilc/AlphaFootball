@@ -86,6 +86,7 @@ class Jugador:
     dorsal: int = 0                    # 0 = sin asignar (identidad.dorsales)
     dorsal_club: str = ""              # club que le dio el dorsal: al cambiar de club es "nuevo"
     personalidad: str = ""
+    cara: str = ""                     # llave de su ficha de aspecto si le cambiaron el nombre (aspecto.ficha)
     pide_salir: bool = False
     jornadas_moral_baja: int = 0
     notas_recientes: list = field(default_factory=list)
@@ -171,7 +172,7 @@ class Jugador:
         """Calcula la efectividad ofensiva modificada por moral y rasgos."""
         try:
             base = ((self.ataque + self.tecnica * 0.5 + self.fisico * 0.3)
-                    * _E.factor_moral(self.moral) * _E.factor_energia(_E.energia_actual(self)))
+                    * _E.factor_moral(self.moral) * _E.factor_energia(_E.energia_actual(self)) * _E.factor_piernas(self))
             if self.rasgo == "regateador":
                 base *= 1.15
             elif self.rasgo == "pulmon_de_hierro":
@@ -185,7 +186,7 @@ class Jugador:
         """Calcula la efectividad defensiva modificada por moral y rasgos."""
         try:
             base = ((self.defensa + self.fisico * 0.5 + self.mental * 0.3)
-                    * _E.factor_moral(self.moral) * _E.factor_energia(_E.energia_actual(self)))
+                    * _E.factor_moral(self.moral) * _E.factor_energia(_E.energia_actual(self)) * _E.factor_piernas(self))
             if self.rasgo == "rustico":
                 base *= 1.20
             elif self.rasgo == "lider":
@@ -303,6 +304,7 @@ class Jugador:
                 resistencia=int(datos.get("resistencia", 0) or 0),
                 energia=float(datos["energia"]) if datos.get("energia") is not None else 100.0,
                 personalidad=str(datos.get("personalidad", "") or ""),
+                cara=str(datos.get("cara", "") or ""),
                 pide_salir=bool(datos.get("pide_salir", False)),
                 jornadas_moral_baja=int(datos.get("jornadas_moral_baja", 0) or 0),
                 notas_recientes=[float(x) for x in (datos.get("notas_recientes") or [])][-5:],

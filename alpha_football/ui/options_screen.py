@@ -6,6 +6,7 @@ música y el importador de música de YouTube (yt-dlp asíncrono). Persiste pref
 """
 from __future__ import annotations
 
+from alpha_football.ui import rueda
 from alpha_football.ui import explicaciones, manga as M, navegacion, volumen as V
 import logging
 import pygame
@@ -160,6 +161,7 @@ def render(screen, estado: dict):
         actuales = canciones[start_idx : start_idx + items_por_pagina]
 
         rect_prev, rect_next = _r['prev'], _r['next']
+        rueda.zona(panel, pagina, 1, total_paginas, lambda n: estado.__setitem__('playlist_page', n), paso=1)
         rect_volver_opts = rect_volver
 
         del_rects = []

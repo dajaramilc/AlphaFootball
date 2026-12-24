@@ -229,6 +229,8 @@ def _dibujar_lista(screen, estado: dict, lista: list, sel: int, mouse_pos) -> No
             M.texto(screen, ln, (x, r.y + 33 + i * 24), px, 'titulo')
         if not n.get('leida'):
             pygame.draw.circle(screen, M.ROJO, (r.right - 14, r.y + 17), 6)
+    M.deslizador(screen, (R_LISTA.right - 7, rect_fila(0).y, 5, FILAS_VISIBLES * ALTO_FILA), desde, FILAS_VISIBLES,
+                 len(lista), R_LISTA, lambda n: estado.__setitem__('noticias_scroll', n))
     pie = R_LISTA.bottom - 26
     M.texto(screen, f"{desde + 1}-{min(len(lista), desde + FILAS_VISIBLES)} de {len(lista)}", (R_LISTA.x + 14, pie), 16,
             'negrita', ancla='midleft')

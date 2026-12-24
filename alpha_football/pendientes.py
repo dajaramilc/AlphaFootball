@@ -68,7 +68,9 @@ def _finanzas(estado: dict) -> list:
 
 
 def _entrenamiento(estado: dict) -> list:
-    from alpha_football.entrenamiento import aviso_sobrecarga
+    from alpha_football.entrenamiento import aviso_sobrecarga, aviso_vispera
+    if aviso_vispera(estado):
+        return [_item("Fuerte antes del partido: piernas pesadas", 'entrenamiento', True)]
     return [_item("Entrenamiento con sobrecarga: afloja", 'entrenamiento', True)] if aviso_sobrecarga(estado) else []
 
 

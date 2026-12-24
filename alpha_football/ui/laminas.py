@@ -196,7 +196,7 @@ def _atajada(c, a, b, n, d):
                         a.nombre, a.club, a.clave)
     _rapidas(c, PAPEL, n, 16, 230, 440, -60)
     F.balon(c, 800, 150, 46, 40)
-    F.cuerpo(c, 440, 330, 1.25, arquero, 'vuelo', giro=62)
+    F.cuerpo(c, 420, 330, 1.25, arquero, 'vuelo')
     return 640, 210
 
 
@@ -258,7 +258,7 @@ def _marcador(c, a, b, n, d):
     for k, x in enumerate((265, 695)):
         cl = clubes[k] if k < len(clubes) else {'nombre': 'Rival'}
         f = cl if 'principal' in cl else identidad.de(cl['nombre'])
-        F.escudo(c, x, 215, 130, tuple(f['principal']), tuple(f['secundario']), _iniciales(cl['nombre']))
+        F.escudo(c, x, 215, 130, tuple(f['principal']), tuple(f['secundario']), _iniciales(cl['nombre']), cl['nombre'])
         c.texto(cl['nombre'], x, 320, 34, PAPEL, 200)
     c.texto(f"{goles[0]}-{goles[1]}" if goles else "vs", 480, 230, 190, PAPEL, 230)
     for x in (250, 710):
@@ -295,7 +295,7 @@ def _chilena(c, a, b, n, d):
     _estadio(c, n, 500)
     _estallido(c, 560, 150, 170, PAPEL, 15, n)
     F.balon(c, 556, 96, 48, 10)
-    F.cuerpo(c, 470, 300, 1.2, a, 'chilena', giro=-118, p1=(56, 96), p2=(26, 164), t2=-20, r1=-1)
+    F.cuerpo(c, 470, 300, 1.2, a, 'chilena')
     _sombra(c, 440, 540, 160)
     return 510, 190
 
@@ -309,7 +309,7 @@ def _duelo(c, a, b, n, d):
     _sombra(c, 330, 520)
     _sombra(c, 640, 520)
     F.cuerpo(c, 640, 335, 1.15, b, 'corre', espejo=True)
-    F.cuerpo(c, 330, 335, 1.15, a, 'remate', p2=(108, 126), t2=-10)
+    F.cuerpo(c, 330, 335, 1.15, a, 'remate')
     F.balon(c, 490, 494, 34, 25)
     return 480, 170
 
@@ -348,8 +348,13 @@ def _derrota(c, a, b, n, d):
 
 
 # ════════════════════════════════════════════════════════════ logro
+def _en_alto(q) -> tuple:
+    """El punto entre las dos manos levantadas."""
+    return (q['m1'][0] + q['m2'][0]) / 2, (q['m1'][1] + q['m2'][1]) / 2
+
+
 def _copa_en_mano(c, q):
-    F.copa(c, 3, -206, .82)
+    F.copa(c, *_en_alto(q), .82)
 
 
 @_escena
@@ -385,7 +390,7 @@ def _podio(c, a, b, n, d):
         c.texto(t, x + 105, y + 70, 120, TINTA)
     F.cuerpo(c, 270, 335, .8, F.comparsa(b, n), 'parado')
     F.cuerpo(c, 705, 365, .8, F.comparsa(b, n + 1), 'parado', espejo=True)
-    F.cuerpo(c, 480, 225, .95, a, 'festejo')
+    F.cuerpo(c, 480, 246, .83, a, 'festejo')
     _confeti(c, n, 40)
     return 480, 160
 
@@ -401,7 +406,7 @@ def _vitrina(c, a, b, n, d):
     F.copa(c, 480, 298, 1.45)
     F.balon_oro(c, 760, 298, 1.15)
     F.medalla(c, 200, 480, 1.1)
-    F.escudo(c, 480, 440, 170, a.ropa['uno'], a.ropa['dos'], _iniciales(a.club))
+    F.escudo(c, 480, 440, 170, a.ropa['uno'], a.ropa['dos'], _iniciales(a.club), a.club)
     F.copa(c, 760, 538, 1.1)
     return 480, 220
 
@@ -412,7 +417,7 @@ def _sello(c, a, b, n, d):
     _rayos(c, 480, 280, (74, 74, 74), 44, 60, n, 1.5)
     _estallido(c, 480, 280, 235, PAPEL, 20, n, 8)
     F.estrella(c, 480, 268, 150, NOCHE, 0)
-    F.escudo(c, 480, 282, 120, a.ropa['uno'], a.ropa['dos'], _iniciales(a.club))
+    F.escudo(c, 480, 282, 120, a.ropa['uno'], a.ropa['dos'], _iniciales(a.club), a.club)
     for x, r in ((150, 60), (810, 60), (240, 34), (720, 34)):
         F.estrella(c, x, 130 if r > 40 else 470, r, PAPEL, 0, x)
     return 480, 280
@@ -424,7 +429,7 @@ def _dt_en_hombros(c, a, b, n, d):
     _publico(c, 20, 330, n, True)
     _rayos(c, 500, 180, PAPEL, 26, 170, n, 2.4)
     dt = F.persona({'id': n + 77, 'nombre': 'dt'}, a.club, traje=True)
-    F.cuerpo(c, 500, 265, 1.15, dt, 'festejo', p1=(-60, 60), p2=(66, 60), t1=70, t2=70)
+    F.cuerpo(c, 500, 265, 1.15, dt, 'a_hombros')
     for i, x in enumerate((180, 800, 380, 610)):
         F.cuerpo(c, x, 480, 1.1, a if i == 2 else F.comparsa(a, n + i), 'festejo' if i < 2 else 'alza', espejo=i in (1, 3))
     _confeti(c, n, 40, (255, 0, 120))
@@ -480,7 +485,7 @@ def _sube_escalera(c, a, b, n, d):
     for i in range(6):
         c.mancha([(i * 160, 590 - i * 56), (960, 590 - i * 56), (960, 600), (i * 160, 600)], NOCHE if i % 2 else PAPEL, 6)
     c.mancha([(730, 270), (730, 150), (670, 150), (780, 20), (890, 150), (830, 150), (830, 270)], NOCHE, 0)
-    F.cuerpo(c, 500, 268, 1.05, a, 'corre', p2=(70, 86), p1=(-66, 134))
+    F.cuerpo(c, 500, 268, 1.05, a, 'escalon')
     return 540, 180
 
 
@@ -587,7 +592,7 @@ def _dt_presentado(c, a, b, n, d):
     _cielo(c, PAPEL)
     for i in range(6):
         for k in range(4):
-            F.escudo(c, 80 + i * 165, 70 + k * 130, 64, a.ropa['uno'], a.ropa['dos'])
+            F.escudo(c, 80 + i * 165, 70 + k * 130, 64, a.ropa['uno'], a.ropa['dos'], club=a.club)
     c.mancha([(0, 0), (960, 0), (960, 600), (0, 600)], TRAMA, 0)
     F.busto(c, 480, 200, 1.35, _dt(d, a, n), boca=2)
     with c.en(480, 470, 0, 1.75):
@@ -668,8 +673,8 @@ def _tunel(c, a, b, n, d):
     _rayos(c, 480, 290, PAPEL, 26, 190, n, 1.2)
     c.mancha([(240, 470), (720, 470), (900, 600), (60, 600)], (120, 120, 120), 0)
     for i, x in enumerate((230, 760)):
-        F.cuerpo(c, x, 420, 1.15, F.comparsa(a, n + i), 'camina', de_espaldas=True, espejo=i == 1)
-    F.cuerpo(c, 490, 400, 1.35, a, 'camina', de_espaldas=True)
+        F.cuerpo(c, x, 420, 1.15, F.comparsa(a, n + i), 'aleja', de_espaldas=True, espejo=i == 1)
+    F.cuerpo(c, 490, 400, 1.35, a, 'aleja', de_espaldas=True)
     return 490, 230
 
 
@@ -710,7 +715,7 @@ def _alfombra(c, a, b, n, d):
         if abs(x - 500) > 140:
             _estallido(c, x, y, az.uniform(16, 40), PAPEL, 8, int(x), 0)
     gala = F.Persona(a.rasgos, dict(F.ROPA_DT), '', a.nombre, a.club, a.clave)
-    F.cuerpo(c, 500, 350, 1.35, gala, 'puno', boca=2)
+    F.cuerpo(c, 500, 372, 1.22, gala, 'puno', boca=2)
     return 510, 180
 
 
@@ -744,7 +749,7 @@ def _trono(c, a, b, n, d):
 def _aplausos(c, a, b, n, d):
     _cielo(c)
     c.mancha([(380, -10), (580, -10), (720, 600), (240, 600)], (90, 90, 90), 0)
-    F.cuerpo(c, 480, 385, 1.1, a, 'alza', sostiene=lambda c, q: F.balon_oro(c, 3, -204, .6))
+    F.cuerpo(c, 480, 385, 1.1, a, 'alza', sostiene=lambda c, q: F.balon_oro(c, *_en_alto(q), .6))
     for i in range(11):
         F.hincha(c, i * 98, 545 + (i % 2) * 18, 1.25, (24, 24, 24) if i % 2 else (90, 90, 90), PAPEL, n * 9 + i, True, True)
     return 490, 200
@@ -909,7 +914,7 @@ def dt_de(estado: dict) -> F.Persona:
 def presidente(estado: dict) -> F.Persona:
     nombre = getattr(estado.get('mi_equipo'), 'nombre', '')
     p = F.persona({'id': f"presidente-{nombre}", 'nombre': 'Presidente'}, nombre, traje=True)
-    p.rasgos = dict(p.rasgos, pelo=11, barba=7)            # entradas y bigote: se nota quién firma los cheques
+    p.rasgos = dict(p.rasgos, pelo='entradas', barba='bigote', extras=())   # entradas y bigote: se nota quién firma los cheques
     return p
 
 
@@ -917,27 +922,35 @@ def apreton(c, dt, presi, n) -> tuple:
     _cielo(c, PAPEL)
     c.caja(0, 0, 960, 600, TRAMA)
     _rayos(c, 480, 260, PAPEL, 30, 150, n, 2.2)
-    F.cuerpo(c, 590, 345, 1.1, presi, 'senala', espejo=True, m2=(92, -46), mano2='a', boca=2)
-    F.cuerpo(c, 370, 345, 1.1, dt, 'senala', m2=(104, -46), mano2='a', boca=2)
+    F.cuerpo(c, 657, 345, 1.1, presi, 'da_la_mano', espejo=True, boca=2)
+    F.cuerpo(c, 304, 345, 1.1, dt, 'da_la_mano', boca=2)
     return 480, 230
 
 
 def regano(c, dt, presi, n) -> tuple:
     _cielo(c)
     _rayos(c, 640, 180, (80, 80, 80), 40, 120, n, 1.6)
-    F.cuerpo(c, 640, 380, 1.75, presi, 'senala', espejo=True)
-    F.cuerpo(c, 270, 440, 1.25, dt, 'parado', cuello=(14, -112), cabeza=22)
+    F.cuerpo(c, 715, 380, 1.75, presi, 'senala', espejo=True, b2=78, c2=2)
+    F.cuerpo(c, 270, 440, 1.25, dt, 'abatido')
     c.mancha([(300, 40), (470, 30), (460, 130), (420, 134), (440, 170), (384, 138), (296, 140)], PAPEL, 7)
     c.texto("¡USTED!", 382, 86, 62, TINTA, 140)
     return 480, 250
+
+
+def _caja_de_cosas(c, q) -> None:
+    """La caja del despedido, agarrada por los lados."""
+    with c.en((q['m1'][0] + q['m2'][0]) / 2, q['m1'][1]):
+        F.copa(c, -14, -12, .3)
+        F.balon(c, 20, -24, 15, 10)
+        c.caja(-44, -16, 88, 50, PAPEL, 5)
+        c.linea((-44, 0), (44, 0), 3)
 
 
 def se_va_con_caja(c, dt, presi, n) -> tuple:
     _cielo(c)
     c.mancha([(560, 60), (760, 60), (760, 470), (560, 470)], PAPEL, 8)
     c.mancha([(560, 470), (760, 470), (900, 600), (300, 600)], (190, 190, 190), 0)
-    F.cuerpo(c, 480, 365, 1.45, dt, 'muestra', cabeza=16, sostiene=lambda c, q: (
-        c.caja(-44, -62, 90, 54, PAPEL, 5), F.copa(c, -14, -58, .3), F.balon(c, 22, -72, 15, 10), c.linea((-44, -44), (46, -44), 3)))
+    F.cuerpo(c, 480, 365, 1.45, dt, 'muestra', ca=14, sostiene=_caja_de_cosas)
     _lluvia(c, n, (150, 150, 150), 50)
     return 490, 220
 

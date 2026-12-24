@@ -9,6 +9,7 @@ v3.5.0: lista a la izquierda, ficha del jugador a la derecha y CONTRAOFERTAR (co
 """
 from __future__ import annotations
 
+from alpha_football.ui import rueda
 from alpha_football.ui import manga as M, navegacion
 import logging
 from typing import Optional
@@ -258,7 +259,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             of = ofertas[sel] if ofertas else None
 
         # --- Mouse ---
-        inicio = max(0, sel - MAX_VISIBLES + 1)
+        inicio = rueda.seguir(estado, 'ofertas_ini', sel, MAX_VISIBLES, len(ofertas))
         if click_pos:
             if R_VOLVER.collidepoint(click_pos):
                 return "league_screen"
@@ -287,7 +288,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             ofertas = estado.get('ofertas_recibidas') or []
             sel = max(0, min(sel, len(ofertas) - 1))
             of = ofertas[sel] if ofertas else None
-            inicio = max(0, sel - MAX_VISIBLES + 1)
+            inicio = rueda.seguir(estado, 'ofertas_ini', sel, MAX_VISIBLES, len(ofertas))
         estado['oferta_sel'] = sel
 
         # --- Dibujo ---
@@ -317,6 +318,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         for i, o in enumerate(ofertas[inicio:inicio + MAX_VISIBLES]):
             _dibujar_tarjeta(screen, rect_oferta(i), o, inicio + i == sel, mouse_pos, i)
             navegacion.fila(rect_oferta(i), 'ofertas', inicio + i, sel, len(ofertas))
+        M.deslizador(screen, (R_LISTA.right - 9, rect_oferta(0).y, 6, rect_oferta(MAX_VISIBLES - 1).bottom - rect_oferta(0).y),
+                     inicio, MAX_VISIBLES, len(ofertas), R_LISTA, lambda n: estado.__setitem__('ofertas_ini', n))
 
         try:
             from alpha_football.ui.ficha_jugador import dibujar_ficha

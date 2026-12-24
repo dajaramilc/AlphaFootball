@@ -15,13 +15,13 @@ import logging
 import math
 import queue
 import threading
-import unicodedata
 from collections import OrderedDict
 from typing import Any, Optional
 
 import pygame
 
 from alpha_football import identidad
+from alpha_football.ui import escudos
 from alpha_football.ui import manga as M
 from alpha_football.ui import muneco as Y
 from alpha_football.ui import personajes as PJ
@@ -75,7 +75,7 @@ def persona(j: Any, ficha: dict, dorsal: Any = None, estado: Optional[dict] = No
 
 
 def arbitro(nombre: str = '') -> Y.Persona:
-    r = {**PJ.rasgos(type('Arbitro', (), {'id': 0, 'nombre_completo': nombre or 'juez'})()), 'pelo': 3, 'boca': 0}
+    r = {**PJ.rasgos(type('Arbitro', (), {'id': 0, 'nombre_completo': nombre or 'juez'})()), 'pelo': 'corto', 'boca': 'seria', 'extras': ()}
     return Y.Persona(r, dict(Y.ARBITRO), None, ('arbitro', nombre))
 
 
@@ -277,22 +277,30 @@ class _Tabla:
                 return Y.dibujar(self.g, p, POSES[pose] if isinstance(pose, str) else pose, espejo=espejo, **op)
 
 
-REMATES = {   # pose: (frente, dx, dy, balón (x, y), por dónde viene)
-    'zapatazo': (True, -90, 0, (1010, 372), [(600, 660), (760, 640), (900, 520), (1000, 386)]),
-    'volea': (True, 90, 0, (930, 250), [(560, 640), (740, 560), (860, 400), (926, 264)]),
-    'chilena': (True, -20, 130, (340, 150), [(960, 60), (720, -10), (500, 30), (356, 136)]),
-    'cabezazo': (False, -100, 40, (820, 60), [(320, -60), (520, -40), (700, 0), (806, 52)]),
+def _donde(p, pose, punto, dx=0, dy=0) -> tuple:
+    """Dónde queda una parte del cuerpo de `p` al dibujarlo en (dx, dy): así el balón y la tarjeta caen en su sitio."""
+    h = Y.huesos(POSES[pose], Y._talla(p))
+    x, y = h[punto] if not punto.startswith('suela') else h[punto][1]
+    return x + dx, y + dy
+
+
+REMATES = {   # pose: (dx, dy, con qué le pega, dónde va el balón desde ahí, por dónde viene (desde el balón))
+    'zapatazo': (-20, 0, 'suela1', (40, -62), [(-420, 330), (-250, 300), (-100, 170), (-12, 16)]),
+    'volea': (60, 0, 'suela1', (30, -66), [(-380, 400), (-190, 320), (-70, 160), (-6, 16)]),
+    'chilena': (90, 90, 'suela1', (-52, -30), [(620, -60), (380, -130), (160, -110), (16, -14)]),
+    'cabezazo': (-60, 30, 'coronilla', (78, 6), [(-500, -120), (-300, -100), (-120, -60), (-14, -8)]),
 }
 _ORDEN_REMATES = ('zapatazo', 'volea', 'chilena', 'cabezazo')
 
 
 def _remate(t, cual, a, red=True, color=ROJO):
-    frente, dx, dy, (bx, by), camino = REMATES[cual]
+    dx, dy, con, (ox, oy), camino = REMATES[cual]
+    bx, by = _donde(a, cual, con, dx + ox, dy + oy)
     _estallido(t.f, bx, by, 330, color)
     _rayos(t.f, bx, by, TINTA, 34, 420)
     if cual != 'chilena':
-        _estela(t.g, camino, 46)
-    t.figura(a, cual, dx, dy, frente=frente)
+        _estela(t.g, [(bx + x, by + y) for x, y in camino], 46)
+    t.figura(a, cual, dx, dy)
     if cual in ('zapatazo', 'volea'):
         _polvo(t.g, 560, 690)
     Y.balon(t.g, bx, by, 62, 20)
@@ -315,11 +323,12 @@ def _es_tiro(t, a, b, n):
     _tribuna(t.f)
     _rapido(t.f, semilla=n + 3, cuantas=16, y0=-40, y1=420)
     if b is not None:
-        t.figura(b, 'barrida', 260, 0, espejo=True)
-    _estela(t.g, [(640, 640), (820, 610), (980, 500), (1090, 400)], 34)
-    _sombra(t.g, 580)
-    t.figura(a, 'zapatazo', -130, 0, frente=True)
-    Y.balon(t.g, 1100, 386, 46, 30)
+        t.figura(b, 'barrida', 350, 0, espejo=True)
+    bx, by = _donde(a, 'zapatazo', 'suela1', -110 + 70, -70)
+    _estela(t.g, [(bx - 440, by + 300), (bx - 260, by + 250), (bx - 110, by + 130), (bx - 10, by + 14)], 34)
+    _sombra(t.g, 540)
+    t.figura(a, 'zapatazo', -110, 0)
+    Y.balon(t.g, bx, by, 46, 30)
 
 
 def _es_ataque(t, a, b, n):
@@ -345,11 +354,12 @@ def _es_ocasion(t, a, b, n):
 
 def _es_atajada(t, a, b, n):
     _red(t.f, 60, 1330, -40, 690, 196)
-    _estallido(t.f, 1030, 120, 200, PAPEL, 12, 7)
-    _rayos(t.f, 1030, 120, TINTA, 26, 420, .8)
-    t.figura(a, 'vuelo', -40, 90, mano='abierta')
-    _estela(t.g, [(1400, 470), (1290, 380), (1160, 260), (1060, 170)], 40)
-    Y.balon(t.g, 1040, 150, 58, 40)
+    x, y = _donde(a, 'vuelo', 'mano2', -90 + 92, 70 - 30)
+    _estallido(t.f, x, y, 200, PAPEL, 12, 7)
+    _rayos(t.f, x, y, TINTA, 26, 420, .8)
+    _estela(t.g, [(x + 360, y + 320), (x + 250, y + 230), (x + 120, y + 110), (x + 20, y + 20)], 40)
+    Y.balon(t.g, x, y, 58, 40)
+    t.figura(a, 'vuelo', -90, 70)
 
 
 def _es_defensa(t, a, b, n):
@@ -365,8 +375,8 @@ def _es_defensa(t, a, b, n):
 def _es_falta(t, a, b, n):
     _tribuna(t.f)
     if b is not None:
-        t.figura(b, 'caido', 290, 6)
-        _mareo(t.g, 790, 230)
+        t.figura(b, 'caido', 350, 0)
+        _mareo(t.g, 850, 250)
     _polvo(t.g, 560, 690, 20)
     t.figura(a, 'barrida', -110, 10)
 
@@ -381,10 +391,10 @@ def _es_tarjeta(t, a, b, n, roja=False):
     if a is not None:
         t.figura(a, 'protesta', 330, 0, espejo=True)
         _garabato(t.g, 1130, 60, .95)
-    h = t.figura(b, 'tarjeta', -180, 0, mano='puño')
-    if h:
-        x, y = h['brazo2']['n'][-1][:2]
-        _tarjeta(t.g, x - 180 + 14, y - 52, ROJO if roja else CARTA)
+    if b is not None:
+        x, y = _donde(b, 'tarjeta', 'mano2', -180 + 18, -64)
+        _tarjeta(t.g, x, y, ROJO if roja else CARTA)
+        t.figura(b, 'tarjeta', -180, 0)
 
 
 def _es_roja(t, a, b, n):
@@ -456,7 +466,7 @@ def _es_furia(t, a, b, n):
     """Envión, poseídos: un equipo en llamas."""
     _estallido(t.f, 640, 380, 620, ROJO, 18, 7)
     _rayos(t.f, 640, 380, TINTA, 40, 700)
-    t.figura(a, 'puño', -40, 0, mano='puño')
+    t.figura(a, 'puño', -40, 0)
 
 
 # ---- situaciones absurdas: un personaje perplejo y la cosa que entró a la cancha
@@ -687,75 +697,19 @@ def dibujar(screen, capas: tuple, rect, desde: int = 0, animada: bool = True) ->
     screen.set_clip(antes)
 
 
-def figura(p: Y.Persona, pose: str, alto: int, espejo: bool = False, frente: bool = False, mano: str = 'abierta') -> pygame.Surface:
+def figura(p: Y.Persona, pose: str, alto: int, espejo: bool = False, mano: Optional[str] = None) -> pygame.Surface:
     """Un solo muñeco recortado, con su filo de papel, a `alto` px (carteles y figura del partido)."""
     def crear():
         k = 2 * alto / 760
         c = Y.Tinta((round(1500 * k), round(1100 * k)), (-k if espejo else k, 0, 0, k, (1390 if espejo else 110) * k, 260 * k))
-        Y.dibujar(c, p, POSES[pose], espejo=espejo, frente=frente, mano=mano)
+        Y.dibujar(c, p, POSES[pose], espejo=espejo, mano=mano)
         s = Y.filo(c.s, max(2, round(8 * k)))
         s = s.subsurface(s.get_bounding_rect())
         return pygame.transform.smoothscale(s, (max(1, round(s.get_width() * alto / s.get_height())), alto))
-    return M.capa(('muneco', p.clave, pose, alto, espejo, frente, mano), crear)
+    return M.capa(('muneco', p.clave, pose, alto, espejo, mano), crear)
 
 
 # ════════════════════════════════════════════════════════════ insignia
-def iniciales(nombre: str) -> str:
-    """La inicial de las dos palabras con peso del nombre («Real Vadrid» → RV)."""
-    limpio = unicodedata.normalize('NFKD', str(nombre or '?')).encode('ascii', 'ignore').decode()
-    p = [w for w in limpio.replace('-', ' ').split() if w.lower() not in ('de', 'del', 'la', 'el', 'los', 'fc', 'cf', 'cd', 'ac', 'club')]
-    return ''.join(w[0] for w in p[:2]).upper() or '?'
-
-
 def insignia(equipo: Any, alto: int) -> pygame.Surface:
-    """El escudo del club: su color, su diseño y sus iniciales, con borde de tinta y filo de papel."""
-    ficha, letras = identidad.de(equipo), iniciales(getattr(equipo, 'nombre', None) or str(equipo))
-    uno, dos, diseno = tuple(ficha['principal']), tuple(ficha['secundario']), ficha['diseno']
-
-    def crear():
-        k = 3 * alto / 120
-        w, h = round(104 * k), round(120 * k)
-
-        def forma(m):
-            return [(x * k, y * k) for x, y in [
-                (m, 10 + m * .5), (30, 10 + m), (52, m), (74, 10 + m), (104 - m, 10 + m * .5), (104 - m, 62), (92 - m * .7, 90 - m * .4),
-                (52, 120 - m * 1.15), (12 + m * .7, 90 - m * .4), (m, 62)]]
-        s = pygame.Surface((w, h), pygame.SRCALPHA)
-        pygame.draw.polygon(s, PAPEL, forma(0))
-        pygame.draw.polygon(s, TINTA, forma(3))
-        tela = pygame.Surface((w, h), pygame.SRCALPHA)
-        tela.fill(uno)
-
-        def caja(x, y, a, b):
-            pygame.draw.rect(tela, dos, (round(x * k), round(y * k), round(a * k), round(b * k)))
-        if diseno == 'rayas':
-            for x in (22, 48, 74):
-                caja(x, 0, 13, 120)
-        elif diseno == 'franjas':
-            for y in (20, 52, 84):
-                caja(0, y, 104, 16)
-        elif diseno == 'mitades':
-            caja(52, 0, 52, 120)
-        elif diseno == 'banda':
-            pygame.draw.polygon(tela, dos, [(0, 8 * k), (30 * k, 0), (104 * k, 84 * k), (80 * k, 116 * k)])
-        elif diseno == 'ajedrez':
-            for i in range(5):
-                for j in range(6):
-                    if (i + j) % 2:
-                        caja(i * 21, j * 21, 21, 21)
-        elif diseno == 'franja':
-            caja(0, 44, 104, 34)
-        else:
-            caja(0, 0, 104, 30)
-        m = pygame.Surface((w, h), pygame.SRCALPHA)
-        pygame.draw.polygon(m, (255, 255, 255, 255), forma(8))
-        tela.blit(m, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
-        s.blit(tela, (0, 0))
-        f = M.fuente(max(10, round((58 if len(letras) > 1 else 70) * k)), 'titulo')
-        dentro, fuera = f.render(letras, True, PAPEL), f.render(letras, True, TINTA)
-        r = dentro.get_rect(center=(w // 2, round(61 * k)))
-        for i in range(16):
-            s.blit(fuera, r.move(round(math.cos(i * math.pi / 8) * 4.4 * k), round(math.sin(i * math.pi / 8) * 4.4 * k)))
-        s.blit(dentro, r)
-        return pygame.transform.smoothscale(s, (round(104 * alto / 120), alto))
-    return M.capa(('insignia', letras, uno, dos, diseno, alto), crear)
+    """El escudo del club, con borde de tinta y filo de papel."""
+    return escudos.insignia(equipo, alto)

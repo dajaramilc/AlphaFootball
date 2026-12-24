@@ -17,7 +17,7 @@ from typing import Optional
 import pygame
 import pygame.gfxdraw
 
-from alpha_football.ui import navegacion
+from alpha_football.ui import navegacion, rueda
 
 logger = logging.getLogger(__name__)
 
@@ -514,15 +514,18 @@ def rayas(screen, rect, color=PAPEL) -> None:
     screen.set_clip(antes)
 
 
-def deslizador(screen, rect, desde: int, visibles: int, total: int) -> None:
-    """Carril y manija de una lista más larga que su viñeta (nada si todo cabe)."""
+def deslizador(screen, rect, desde: int, visibles: int, total: int, lista=None, poner=None, paso: int = None) -> None:
+    """Carril y manija de una lista más larga que su viñeta (nada si todo cabe). Con `poner(n)` se arrastra,
+    y la rueda sobre `lista` la mueve (ver rueda.py)."""
     if total <= visibles:
         return
     r = pygame.Rect(rect)
-    pygame.draw.rect(screen, TONO, r)
-    alto = max(18, r.height * visibles // total)
-    y = r.y + (r.height - alto) * desde // max(1, total - visibles)
-    pygame.draw.rect(screen, TINTA, (r.x, y, r.width, alto))
+    if poner is not None:
+        rueda.zona(lista, desde, visibles, total, poner, r, paso)
+    dib = r.inflate(rueda.ENSANCHE, 0) if poner is not None and rueda.encima(r) else r
+    pygame.draw.rect(screen, TONO, dib)
+    m = rueda.manija(r, desde, visibles, total)
+    pygame.draw.rect(screen, TINTA, (dib.x, m.y, dib.width, m.height))
 
 
 def fila(screen, rect, elegida: bool = False, encima: bool = False) -> tuple:
@@ -648,43 +651,16 @@ def cabecera(screen, titulo: str, mouse_pos, detalle: str = '', equipo=None, r_v
 
 
 def insignia(screen, equipo, centro: tuple, alto: int = 32) -> None:
-    """El escudo del club con sus colores y el diseño de su camiseta (nada si no hay equipo)."""
+    """El escudo del club con su forma y sus colores (nada si no hay equipo)."""
     if equipo is None:
         return
     try:
-        from alpha_football.identidad import de
-        f = de(equipo)
-        uno, dos, diseno = tuple(f['principal']), tuple(f['secundario']), str(f.get('diseno', ''))
+        from alpha_football.ui import escudos
+        s = escudos.insignia(equipo, alto)
     except Exception as e:
-        logger.debug(f"insignia: sin identidad: {e}")
+        logger.debug(f"insignia: sin escudo: {e}")
         return
-
-    def crear():
-        k = 4
-        w, h = int(alto * .86) * k, alto * k
-        s = pygame.Surface((w, h), pygame.SRCALPHA)
-        pts = [(0, 0), (w - 1, 0), (w - 1, h * .55), (w / 2, h - 1), (0, h * .55)]
-        pygame.draw.polygon(s, uno, pts)
-        deco = pygame.Surface((w, h), pygame.SRCALPHA)
-        if 'aro' in diseno or 'hor' in diseno or 'franja' in diseno:
-            pygame.draw.rect(deco, dos, (0, h * .24, w, h * .22))
-        elif 'band' in diseno or 'diag' in diseno:
-            pygame.draw.polygon(deco, dos, [(0, h * .6), (w * .7, 0), (w, 0), (w, h * .14), (w * .15, h * .85)])
-        elif 'mitad' in diseno:
-            pygame.draw.rect(deco, dos, (w / 2, 0, w / 2, h))
-        else:
-            for i in (1, 3):
-                pygame.draw.rect(deco, dos, (w * i / 5, 0, w / 5, h))
-        mascara = pygame.Surface((w, h), pygame.SRCALPHA)
-        pygame.draw.polygon(mascara, (255, 255, 255, 255), pts)
-        deco.blit(mascara, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
-        s.blit(deco, (0, 0))
-        pygame.draw.polygon(s, TINTA, pts, k * 2)
-        return pygame.transform.smoothscale(s, (w // k, h // k))
-    s = capa(('insignia', uno, dos, diseno, alto), crear)
-    r = s.get_rect(center=(int(centro[0]), int(centro[1])))
-    pygame.draw.rect(screen, PAPEL, (r.x - 2, r.y - 2, r.width + 4, int(r.height * .62)))   # se ve sobre tinta
-    screen.blit(s, r)
+    screen.blit(s, s.get_rect(center=(int(centro[0]), int(centro[1]))))
 
 
 def titulo_bloque(screen, rect, t: str, derecha: str = '', alto: int = 36) -> int:

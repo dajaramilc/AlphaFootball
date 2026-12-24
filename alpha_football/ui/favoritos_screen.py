@@ -191,7 +191,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             for n, ((t, x, ancla), w, v) in enumerate(zip(COLUMNAS, B.ANCHOS, valores)):
                 M.texto(screen, v, (x + (14 if n == 0 else 0), fila.centery), 17,
                         'negrita' if t in ('JUGADOR', 'MED', 'PRECIO') else 'texto', color, ancla, w - (14 if n == 0 else 0))
-        M.deslizador(screen, (B.R_LISTA.right - 8, FILA_Y0, 5, FILAS_VISIBLES * FILA_H), f['scroll'], FILAS_VISIBLES, len(res))
+        M.deslizador(screen, (B.R_LISTA.right - 8, FILA_Y0, 5, FILAS_VISIBLES * FILA_H), f['scroll'], FILAS_VISIBLES, len(res),
+                     B.R_LISTA, lambda n: f.update(scroll=n, sel=max(n, min(f['sel'], n + FILAS_VISIBLES - 1))))
         if not res:
             if f['nombre'].strip():
                 M.vacio(screen, B.R_LISTA, 'lupa', "Ese nombre no está en tu lista negra ni en la rosa.",
