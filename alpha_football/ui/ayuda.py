@@ -288,7 +288,6 @@ def _union(rects) -> pygame.Rect:
 def _ayuda_menu(estado: dict) -> list:
     from alpha_football.ui import menu as M
     paso = estado.get('menu_step', 'main')
-    b = M.R_MENU_BOTONES
     if paso in ('select_country', 'amistoso_country'):
         amis = paso == 'amistoso_country'
         return [
@@ -337,15 +336,16 @@ def _ayuda_menu(estado: dict) -> list:
             (M.R_AMIS_OTRO_PAIS, "Otro país", "Cambia de país sin perder el equipo ya elegido."),
             (M.R_AMIS_VOLVER, "Volver", "Regresa a la elección de división."),
         ]
-    return [
-        (b['nueva'], "Nueva partida", "Empieza una carrera: país, división, club y tu DT."),
-        (b['cargar'], "Cargar partida", "Continúa una partida guardada en uno de los 5 slots."),
-        (b['amistoso'], "Partido amistoso", "Juega un partido suelto entre dos equipos cualesquiera."),
-        (b['editor'], "Modo edición", "Edita equipos, jugadores y nombres de ligas de la base de datos."),
-        (b['opciones'], "Opciones", "Volumen, música y descargas de canciones."),
-        (b['salir'], "Salir", "Cierra el juego."),
-        (M.R_PANEL_DERECHO, "Panel informativo", "Ambientación y novedades del juego; no tiene acciones."),
-    ]
+    textos = {
+        'continuar': "Sigue la partida que guardaste hace menos, sin pasar por la lista.",
+        'nueva': "Empieza una carrera: país, división, club y tu DT.",
+        'cargar': "Continúa una partida guardada en uno de los 5 slots.",
+        'amistoso': "Juega un partido suelto entre dos equipos cualesquiera.",
+        'editor': "Edita equipos, jugadores y nombres de ligas de la base de datos.",
+        'opciones': "Volumen, música y descargas de canciones.",
+        'salir': "Cierra el juego.",
+    }
+    return [(rect, nombre, textos[accion]) for nombre, rect, accion in M.botones_main()]
 
 
 AYUDA['menu'] = _ayuda_menu

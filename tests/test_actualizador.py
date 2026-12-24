@@ -336,16 +336,18 @@ def test_reiniciar_relanza_el_juego_y_cierra_este_proceso():
 def test_el_menu_muestra_el_aviso_de_version_nueva():
     import pygame; pygame.init()
     screen = pygame.display.set_mode((1280, 720))
-    from alpha_football.ui import menu
-    dib, original = [], menu.draw_text
-    menu.draw_text = lambda scr, txt, *a, **k: (dib.append(txt), original(scr, txt, *a, **k))[1]
+    from alpha_football.ui import inicio
+    dib, original = [], inicio._texto
+    inicio._texto = lambda scr, txt, *a, **k: (dib.append(txt), original(scr, txt, *a, **k))[1]
+    vista = {'t': inicio.FIN_ENTRADA, 'foco': 0.0, 'opciones': inicio.opciones([])}
+    aviso = "Hay una versión nueva (0.4.11.0)"
     try:
-        menu._dibujar_aviso_version(screen, {})
-        assert dib == []
-        menu._dibujar_aviso_version(screen, {'aviso_version': "Hay una versión nueva (0.4.11.0)"})
-        assert dib == ["Hay una versión nueva (0.4.11.0)"]
+        inicio._pintar_panel(screen, {'menu_foco': 0}, vista)
+        assert dib and aviso not in dib
+        inicio._pintar_panel(screen, {'menu_foco': 0, 'aviso_version': aviso}, vista)
+        assert aviso in dib
     finally:
-        menu.draw_text = original
+        inicio._texto = original
     fuente = (RAIZ / 'main.py').read_text(encoding='utf-8')
     assert "actualizador.al_iniciar()" in fuente and "estado['aviso_version']" in fuente
 

@@ -297,6 +297,40 @@ def listar_slots(carpeta: str = CARPETA_SLOTS, total: int = TOTAL_SLOTS) -> list
     return [leer_cabecera_slot(n, carpeta) for n in range(1, total + 1)]
 
 
+def _cabecera_rapida(ruta: str) -> Optional[dict]:
+    """La cabecera va al final del archivo: se lee sola, sin recorrer los megas de la partida."""
+    try:
+        with open(ruta, "rb") as archivo:
+            archivo.seek(0, os.SEEK_END)
+            archivo.seek(max(0, archivo.tell() - 8192))
+            cola = archivo.read()
+        inicio = cola.rfind(f'\n  "{_CLAVE_META}": {{'.encode())
+        return json.loads(b"{" + cola[inicio:])[_CLAVE_META] if inicio >= 0 else None
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def partidas_recientes(carpeta: Optional[str] = None, total: int = TOTAL_SLOTS) -> list:
+    """Cabeceras de los slots ocupados, cada una con su 'slot', de la guardada más hace poco a la más vieja."""
+    carpeta = CARPETA_SLOTS if carpeta is None else carpeta
+    partidas = []
+    for n in range(1, total + 1):
+        ruta = ruta_slot(n, carpeta)
+        try:
+            fecha = os.path.getmtime(ruta)
+        except OSError:
+            continue
+        cabecera = _cabecera_rapida(ruta) or leer_cabecera_slot(n, carpeta)     # las viejas no la llevan al final
+        if cabecera is None:
+            continue
+        try:
+            fecha = datetime.fromisoformat(cabecera["fecha_guardado"]).timestamp()
+        except (KeyError, TypeError, ValueError):
+            pass                       # sin fecha guardada vale la del archivo
+        partidas.append((fecha, {**cabecera, "slot": n}))
+    return [c for _f, c in sorted(partidas, key=lambda p: p[0], reverse=True)]
+
+
 def eliminar_slot(n: int, carpeta: str = CARPETA_SLOTS) -> None:
     """
     Elimina físicamente los archivos correspondientes al slot n y su backup (.bak).

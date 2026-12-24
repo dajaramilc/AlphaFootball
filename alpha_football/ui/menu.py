@@ -6,7 +6,7 @@ Implementa una interfaz alineada a la izquierda, efectos de fútbol alegre en el
 sistema de partículas animadas y soporte para el nuevo logotipo.
 """
 
-from alpha_football.ui import navegacion
+from alpha_football.ui import inicio, navegacion
 import pygame
 import sys
 import logging
@@ -313,13 +313,8 @@ from alpha_football.ui.foco import teclado_a_clic   # noqa: E402  v4.2.0: foco d
 
 
 def botones_main() -> list:
-    """v4.2.0: botones del menú inicial como (texto, rect, acción), en orden de foco de teclado."""
-    return [("NUEVA PARTIDA", R_MENU_BOTONES['nueva'], 'nueva'),
-            ("CARGAR PARTIDA", R_MENU_BOTONES['cargar'], 'cargar'),
-            ("PARTIDO AMISTOSO", R_MENU_BOTONES['amistoso'], 'amistoso'),
-            ("MODO EDICIÓN", R_MENU_BOTONES['editor'], 'editor'),
-            ("OPCIONES", R_MENU_BOTONES['opciones'], 'opciones'),
-            ("SALIR", R_MENU_BOTONES['salir'], 'salir')]
+    """Botones del menú inicial como (texto, rect, acción), en orden de foco de teclado."""
+    return inicio.botones()
 
 
 def rects_paises() -> list:
@@ -329,12 +324,7 @@ def rects_paises() -> list:
             for i in range(len(PAISES_DISPONIBLES))]
 
 
-# v3.9.0: rects del menú expuestos (los usa la ayuda de la tecla H); render los usa tal cual.
-R_MENU_BOTONES = {
-    'nueva': pygame.Rect(100, 256, 320, 50), 'cargar': pygame.Rect(100, 312, 320, 50),
-    'amistoso': pygame.Rect(100, 368, 320, 50), 'editor': pygame.Rect(100, 424, 320, 50),
-    'opciones': pygame.Rect(100, 480, 320, 50), 'salir': pygame.Rect(100, 536, 320, 50),
-}
+# v3.9.0: rects expuestos (los usa la ayuda de la tecla H); render los usa tal cual.
 R_PANEL_DERECHO = pygame.Rect(640, 100, 520, 520)
 R_VOLVER_ABAJO = pygame.Rect(540, 640, 200, 50)       # país / división (alta y amistoso)
 R_INFO_PAIS = pygame.Rect(740, 280, 460, 290)
@@ -1091,11 +1081,23 @@ def _aplicar_estado_cargado(estado: dict, loaded) -> bool:
         return False
 
 
-def _dibujar_aviso_version(screen: pygame.Surface, estado: dict) -> None:
-    """v0.4.15.0: el actualizador encontró una versión nueva y no la instaló (copia git con cambios o falla)."""
-    aviso = estado.get('aviso_version')
-    if aviso:
-        draw_text(screen, str(aviso)[:60], (100, 598), size='sm', color='dorado')
+def _cargar_slot(estado: dict, slot: int, nombre: str) -> bool:
+    """Carga la partida de un slot con su pantalla de carga. False si no se pudo (deja el aviso en menu_error)."""
+    from alpha_football import save
+    from alpha_football.ui import pantalla_carga
+    try:
+        pantalla_carga.mostrar("CARGANDO PARTIDA", f"Slot {slot}: {nombre}")
+        loaded = save.cargar_slot(slot)
+        estado['slot_activo'] = slot
+        if _aplicar_estado_cargado(estado, loaded):
+            return True
+    except Exception as e_ld:
+        logger.error(f"Error al cargar slot {slot}: {e_ld}")
+    finally:
+        pantalla_carga.cerrar()
+    estado['menu_error'] = "No se pudo cargar esa partida."
+    estado['menu_error_ticks'] = pygame.time.get_ticks()
+    return False
 
 
 def render(screen: pygame.Surface, estado: dict) -> str | None:
@@ -1147,44 +1149,19 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
     except Exception as e_events:
         logger.error(f"Error al procesar eventos en render de menú: {e_events}")
 
-    # 3. Dibujar fondo de fútbol y partículas alegres
-    _dibujar_fondo_futbol(screen)
-    _inicializar_y_dibujar_particulas(screen, estado)
+    # 3. Dibujar fondo de fútbol y partículas alegres (la pantalla principal trae el suyo)
+    if estado['menu_step'] != 'main':
+        _dibujar_fondo_futbol(screen)
+        _inicializar_y_dibujar_particulas(screen, estado)
 
-    # --- PANTALLA PRINCIPAL DEL MENÚ (ALINEADO A LA IZQUIERDA) ---
+    # --- PANTALLA PRINCIPAL DEL MENÚ ---
     if estado['menu_step'] == 'main':
-        # Dibujar logo y eslogan alineados a la izquierda
-        _dibujar_logo_principal(screen, 100, 100, estado)
-        draw_text(screen, "La revolución táctica pixelada", (100, 215), size='sm', color='azul')
-
-        # v4.2.0: botones con foco de teclado (↑ ↓ / Tab mueven, Enter elige; el mouse mueve el foco)
-        botones = botones_main()
-        foco = int(estado.get('menu_foco', 0) or 0) % len(botones)
-        for i, (_t, r, _a) in enumerate(botones):
-            if r.collidepoint(mouse_pos) and estado.get('_menu_mouse_prev') != mouse_pos:
-                foco = i
-        estado['_menu_mouse_prev'] = mouse_pos
-        accion = None
-        for ev in key_events:
-            if ev.key in (pygame.K_DOWN, pygame.K_TAB):
-                foco = (foco + 1) % len(botones)
-            elif ev.key == pygame.K_UP:
-                foco = (foco - 1) % len(botones)
-            elif ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
-                accion = botones[foco][2]
-            elif ev.key == pygame.K_o:            # Start del control
-                accion = 'opciones'
-        estado['menu_foco'] = foco
-        for i, (texto, r, _a) in enumerate(botones):
-            _dibujar_boton_premium(screen, r, texto, i == foco)
-
-        # Dibujar panel de ambientación a la derecha
-        _dibujar_panel_derecho(screen, estado)
-        _dibujar_aviso_version(screen, estado)      # v0.4.15.0
-
-        # Lógica de clics
-        if click_pos:
-            accion = next((a for _t, r, a in botones if r.collidepoint(click_pos)), accion)
+        accion = inicio.mostrar(screen, estado, key_events, mouse_pos, click_pos)
+        if accion == 'continuar':
+            from alpha_football import save
+            partidas = save.partidas_recientes()
+            if partidas and _cargar_slot(estado, partidas[0]['slot'], partidas[0].get('nombre_partida', '')):
+                return 'league_screen'
         if accion == 'nueva':
             estado['menu_step'] = 'select_country'
         elif accion == 'cargar':
@@ -1206,13 +1183,10 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
         elif accion == 'salir':
             pygame.event.post(pygame.event.Event(pygame.QUIT))
 
-        # Render de errores temporales
-        if 'menu_error' in estado:
-            if pygame.time.get_ticks() - estado.get('menu_error_ticks', 0) > 3000:
-                estado.pop('menu_error', None)
-                estado.pop('menu_error_ticks', None)
-            else:
-                draw_text(screen, estado['menu_error'], (100, 505), size='md', color='rojo')
+        # El aviso de error lo dibuja la propia pantalla
+        if 'menu_error' in estado and pygame.time.get_ticks() - estado.get('menu_error_ticks', 0) > 3000:
+            estado.pop('menu_error', None)
+            estado.pop('menu_error_ticks', None)
 
     # --- SELECCIÓN DE PAÍS (v2.3 / Fase 9) ---
     elif estado['menu_step'] == 'select_country':
@@ -1844,20 +1818,8 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                     # `not modal_rect.collidepoint` lo cerraba al instante → el modal parpadeaba).
                     click_pos = None
                 elif click_pos and r.collidepoint(click_pos) and hdr:
-                    from alpha_football.ui import pantalla_carga
-                    try:
-                        from alpha_football import save
-                        pantalla_carga.mostrar("CARGANDO PARTIDA", f"Slot {i + 1}: {hdr.get('nombre_partida', '')}")
-                        loaded = save.cargar_slot(i + 1)
-                        estado['slot_activo'] = i + 1
-                        if _aplicar_estado_cargado(estado, loaded):
-                            return 'league_screen'
-                    except Exception as e_ld:
-                        logger.error(f"Error al cargar slot {i+1}: {e_ld}")
-                        estado['menu_error'] = "No se pudo cargar ese slot."
-                        estado['menu_error_ticks'] = pygame.time.get_ticks()
-                    finally:
-                        pantalla_carga.cerrar()
+                    if _cargar_slot(estado, i + 1, hdr.get('nombre_partida', '')):
+                        return 'league_screen'
 
         volver_rect = R_CARGA_VOLVER
         _dibujar_boton_premium(screen, volver_rect, "VOLVER", volver_rect.collidepoint(mouse_pos) or foco_slot == 5)

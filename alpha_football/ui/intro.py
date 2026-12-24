@@ -29,8 +29,8 @@ logger = logging.getLogger(__name__)
 CARPETA = rutas.raiz_juego() / 'alpha_football' / 'assets' / 'intro'
 VARIANTES = ('A', 'B', 'C')
 FUNDIDO_NEGRO = 1.0            # del negro a la primera toma
-FUNDIDO_FINAL = 1.1            # del logo al menú, pasando por negro
-FUNDIDO_SALTO = 0.25
+FUNDIDO_FINAL = 1.1            # lo que tarda en apagarse el sonido al terminar
+FUNDIDO_SALTO = 0.25           # y al saltarla; también, lo que tarda el último cuadro en dejar ver el menú
 RETRASO_AUDIO = 4096 / 44100   # lo que tarda en oírse el sonido (el buffer que pide main.py)
 
 _cierre: Optional[dict] = None     # último cuadro visto, que falta apagar para que salga el menú
@@ -130,22 +130,25 @@ def pendiente() -> bool:
     return _cierre is not None
 
 
+def tapando(reloj: Callable = time.monotonic) -> bool:
+    """True mientras el último cuadro de la intro siga a la vista: el menú espera quieto debajo."""
+    return _cierre is not None and (_cierre['inicio'] is None or reloj() - _cierre['inicio'] < FUNDIDO_SALTO)
+
+
 def fundir(screen: pygame.Surface, reloj: Callable = time.monotonic) -> bool:
-    """Apaga a negro el último cuadro de la intro y aclara el menú recién dibujado. True una sola vez: al terminar.
-    Pasa por negro porque el logo encima de los textos del menú no se entiende.
+    """Desvanece el último cuadro de la intro sobre el menú recién dibujado, que arranca con el logo en el mismo sitio.
+    True una sola vez, cuando ya se apagó también el sonido.
     El reloj arranca en la primera llamada, así lo que tarde en cargar el menú no se come el fundido."""
     global _cierre
     if _cierre is None:
         return False
     if _cierre['inicio'] is None:
         _cierre['inicio'] = reloj()
-    avance = (reloj() - _cierre['inicio']) / _cierre['duracion']
-    if avance >= 1:
+    pasado = reloj() - _cierre['inicio']
+    if pasado >= _cierre['duracion']:
         _cierre = None
         return True
-    if avance < 0.5:
+    if pasado < FUNDIDO_SALTO:
+        _cierre['cuadro'].set_alpha(round(255 * (1 - suave(pasado / FUNDIDO_SALTO))))
         screen.blit(_cierre['cuadro'], (0, 0))
-    velo = pygame.Surface(screen.get_size())
-    velo.set_alpha(round(255 * (1 - suave(abs(2 * avance - 1)))))
-    screen.blit(velo, (0, 0))
     return False

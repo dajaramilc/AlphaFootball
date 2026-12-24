@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Intro al abrir el juego: no repite variante, se salta, aguanta la falta de archivos, empieza en negro y se funde
-con el menú. Con un reloj simulado y cuadros de mentira; al final se revisan los archivos de verdad."""
+"""Intro al abrir el juego: no repite variante, se salta, aguanta la falta de archivos, empieza en negro y deja
+ver el menú. Con un reloj simulado y cuadros de mentira; al final se revisan los archivos de verdad."""
 import sys, os, io, json, tempfile, zipfile
 from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
@@ -142,15 +142,18 @@ def test_fundido_con_el_menu():
     I.CARPETA = carpeta_falsa()
     Pase(paso=0.1).correr()
     assert I.pendiente()
-    colores, fin = [], []
-    for t in [5 + k * I.FUNDIDO_FINAL / 10 for k in range(12)]:
+    colores, fin, tapa = [], [], []
+    for t in [5 + k * I.FUNDIDO_SALTO / 5 for k in range(30)]:
         screen.fill((0, 200, 0))                                     # el «menú»
         fin.append(I.fundir(screen, reloj=lambda: t))
+        tapa.append(I.tapando(reloj=lambda: t))
         colores.append(tuple(screen.get_at((640, 360)))[:3])
-    assert colores[0] == (100 + N - 1, 0, 0) and colores[5] == (0, 0, 0) and colores[-1] == (0, 200, 0), colores
-    rojos, verdes = [c[0] for c in colores[:6]], [c[1] for c in colores[5:]]
-    assert rojos == sorted(rojos, reverse=True) and verdes == sorted(verdes), colores
+    assert colores[0] == (100 + N - 1, 0, 0) and colores[6] == (0, 200, 0), colores
+    rojos, verdes = [c[0] for c in colores], [c[1] for c in colores]
+    assert rojos == sorted(rojos, reverse=True) and verdes == sorted(verdes), colores      # sin pasar por negro
+    assert tapa[0] and not tapa[6]                                   # el menú espera a que se destape
     assert fin.count(True) == 1 and not I.pendiente(), fin
+    assert abs(fin.index(True) * I.FUNDIDO_SALTO / 5 - I.FUNDIDO_FINAL) < 0.06     # y la música, a que calle la intro
     print("  test_fundido_con_el_menu: OK")
 
 
