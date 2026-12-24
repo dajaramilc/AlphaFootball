@@ -116,6 +116,9 @@ def test_dibuja_titulo_y_ruta_de_la_carpeta():
     dibujado = []
     original = MO.draw_text
     MO.draw_text = lambda scr, texto, *a, **k: dibujado.append(str(texto))
+    texto_manga = MO.M.texto
+    MO.M.texto = lambda s, t, pos, *a, **k: (dibujado.append(str(t).upper()),     # el título va en manga
+                                             texto_manga(s, t, pos, *a, **k))[1]
     try:
         with _Carpeta() as d:
             e = {'aviso_musica': True}
@@ -126,6 +129,7 @@ def test_dibuja_titulo_y_ruta_de_la_carpeta():
             assert MO.activo(e)
     finally:
         MO.draw_text = original
+        MO.M.texto = texto_manga
     e = {}
     MO.dibujar(screen, e)                                          # sin aviso no dibuja ni revienta
 

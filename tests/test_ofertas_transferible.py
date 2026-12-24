@@ -21,12 +21,12 @@ def _oferta(e, transferible):
 
 
 def _textos_tarjeta(of):
-    textos, original = [], O.draw_text
-    O.draw_text = lambda s, t, *a, **k: textos.append(t)
+    textos, original = [], O.M.texto
+    O.M.texto = lambda s, t, pos, *a, **k: (textos.append(str(t)), original(s, t, pos, *a, **k))[1]
     try:
         O._dibujar_tarjeta(screen, O.rect_oferta(0), of, False, (0, 0))
     finally:
-        O.draw_text = original
+        O.M.texto = original
     return textos
 
 

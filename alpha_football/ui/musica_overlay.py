@@ -8,7 +8,7 @@ Teclado: Enter / Espacio / Esc cierran. Se cierra solo si aparece música (p. ej
 """
 from __future__ import annotations
 
-from alpha_football.ui import navegacion
+from alpha_football.ui import manga as M, navegacion
 import logging
 import os
 import subprocess
@@ -135,15 +135,16 @@ def dibujar(screen, estado: dict, mouse_pos: Optional[tuple] = None) -> None:
                 return
         mouse_pos = mouse_pos or pygame.mouse.get_pos()
         screen.blit(_velo_superficie(), (0, 0))
-        draw_panel(screen, R_PANEL)
-        x, ancho = R_PANEL.x + 28, R_PANEL.w - 56
-        draw_text(screen, "NO HAY MÚSICA INSTALADA", (x, R_PANEL.y + 20), size='xl', color='dorado')
+        M.vineta(screen, R_PANEL)
+        M.titulo_bloque(screen, R_PANEL, "No hay música instalada", "Enter cierra", 58)
+        M.dibujo(screen, 'disco', (R_PANEL.right - 74, R_PANEL.y + 120), 90)
+        x, ancho = R_PANEL.x + 28, R_PANEL.w - 156
         y = _lineas(screen, "El juego no encontró canciones en su carpeta de música y va a sonar en silencio. "
-                            "Para tener música:", x, R_PANEL.y + 78, ancho, 'md', 'blanco', 2, 30)
+                            "Para tener música:", x, R_PANEL.y + 80, ancho, 'md', 'blanco', 2, 30)
         y = _lineas(screen, "1. Entra a OPCIONES → IMPORTAR MÚSICA, pega la URL de un video de YouTube (o escribe "
                             "el nombre de la canción) y pulsa BAJAR o BUSCAR.", x, y + 16, ancho, 'sm', 'blanco', 3, 24)
         y = _lineas(screen, "2. O copia tus propios archivos .mp3, .wav, .ogg o .m4a a esta carpeta:",
-                    x, y + 12, ancho, 'sm', 'blanco', 2, 24)
+                    x, y + 12, R_PANEL.w - 56, 'sm', 'blanco', 2, 24)
         y = _lineas(screen, audio.MUSIC_DIR, x + 16, y + 4, ancho - 16, 'sm', 'azul', 2, 24)
         _lineas(screen, "El juego también intenta bajar una lista inicial por su cuenta cuando hay internet. "
                         "Este aviso se cierra solo en cuanto aparezca música.",

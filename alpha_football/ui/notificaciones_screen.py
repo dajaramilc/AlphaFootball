@@ -7,7 +7,7 @@ derecha, con los últimos 5 de cada lado. Clic/Enter abre la lista completa de e
 """
 from __future__ import annotations
 
-from alpha_football.ui import navegacion
+from alpha_football.ui import manga as M, navegacion
 import logging
 from typing import Optional
 import pygame
@@ -26,20 +26,20 @@ from alpha_football import correo as C
 
 logger = logging.getLogger(__name__)
 
-R_MENSAJES = pygame.Rect(16, 76, 618, 620)
-R_CORREO = pygame.Rect(646, 76, 618, 620)
-PANELES = (('mensaje', "MENSAJES", R_MENSAJES), ('correo', "CORREO", R_CORREO))
+R_MENSAJES = pygame.Rect(24, 64, 610, 632)
+R_CORREO = pygame.Rect(646, 64, 610, 632)
+PANELES = (('mensaje', "Mensajes", R_MENSAJES), ('correo', "Correo del club", R_CORREO))
 N_PREVIA = 5
-ALTO_ITEM = 100
+ALTO_ITEM = 104
 
 
 def _volver() -> pygame.Rect:
-    return pygame.Rect(SCREEN_W - 196, 16, 180, 44)
+    return pygame.Rect(M.R_VOLVER)
 
 
 def rect_item(panel: int, i: int) -> pygame.Rect:
     r = PANELES[panel][2]
-    return pygame.Rect(r.x + 10, r.y + 52 + i * ALTO_ITEM, r.width - 20, ALTO_ITEM - 8)
+    return pygame.Rect(r.x + 10, r.y + 48 + i * ALTO_ITEM, r.width - 20, ALTO_ITEM - 4)
 
 
 def rect_todos(panel: int) -> pygame.Rect:
@@ -102,31 +102,34 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                         return abrir(estado, canal, m)
 
         draw_gradient_bg(screen)
-        draw_text(screen, "NOTIFICACIONES", (16, 12), size='lg', color='dorado')
-        draw_text(screen, f"{C.no_leidos(estado)} sin leer  ·  ← → panel · ↑ ↓ elegir · Enter abrir · Esc volver",
-                  (16, 48), size='sm', color='azul')
-        draw_button(screen, _volver(), "VOLVER", _volver().collidepoint(mouse_pos))
+        M.cabecera(screen, "Notificaciones", mouse_pos, f"{C.no_leidos(estado)} sin leer",
+                   estado.get('mi_equipo'), _volver())
         for p, (canal, titulo, r) in enumerate(PANELES):
-            draw_panel(screen, r)
+            M.vineta(screen, r)
             k = C.no_leidos(estado, canal)
-            draw_text(screen, titulo + (f"  ·  {k} sin leer" if k else ""), (r.x + 16, r.y + 14), size='md',
-                      color='dorado' if k else 'blanco')
+            M.titulo_bloque(screen, r, titulo, f"{k} sin leer" if k else "Al día", 40)
             if not listas[p]:
-                draw_text(screen, "Nada por aquí.", (r.x + 16, r.y + 64), size='sm', color='blanco')
+                M.vacio(screen, (r.x, r.y + 40, r.width, r.height - 110), 'sobre',
+                        "Nadie te escribe. Ni el presidente." if canal == 'mensaje' else "El buzón está pelado.",
+                        "Juega o avanza el día y ya llegarán.")
             for i, m in enumerate(listas[p]):
                 ri = rect_item(p, i)
                 navegacion.registrar(ri)
-                if foco == [p, i] or ri.collidepoint(mouse_pos):
-                    pygame.draw.rect(screen, (229, 229, 229), ri)
+                elegida = foco == [p, i]
+                color, sec = M.franja(screen, ri, i, elegida, ri.collidepoint(mouse_pos))
+                x, ancho = ri.x + 18, ri.width - 30
+                if not m.get('leido'):
+                    pygame.draw.circle(screen, M.ROJO, (ri.x + 8 + 4, ri.y + 45), 5)
+                    x, ancho = x + 8, ancho - 8
                 cab = f"{C.REMITENTES.get(m['remitente'], m['remitente'])}  ·  {C.texto_fecha(m)}"   # v0.4.14.1
                 if _pendiente(m):
-                    cab += "  ·  DECISIÓN PENDIENTE"
-                draw_text(screen, cab, (ri.x + 8, ri.y + 4), size='sm', color='rojo' if _pendiente(m) else 'azul',
-                          shadow=False)
-                draw_text(screen, m['asunto'][:56], (ri.x + 8, ri.y + 28), size='sm',
-                          color='blanco' if m.get('leido') else 'dorado', shadow=False)
-                previa = " ".join(C.sin_marcas(m.get('cuerpo', '')).split())[:64]    # v0.4.27.0: sin las marcas de negrita
-                draw_text(screen, previa, (ri.x + 8, ri.y + 54), size='sm', color='azul', shadow=False)
+                    d = M.etiqueta(screen, "DECIDE", (ri.right - 8, ri.y + 8), 14, M.ROJO, 'topright')
+                    M.texto(screen, cab, (x, ri.y + 18), 16, 'texto', sec, 'midleft', d.x - x - 8)
+                else:
+                    M.texto(screen, cab, (x, ri.y + 18), 16, 'texto', sec, 'midleft', ancho)
+                M.texto(screen, m['asunto'], (x, ri.y + 46), 22, 'negrita', color, 'midleft', ancho)
+                previa = " ".join(C.sin_marcas(m.get('cuerpo', '')).split())    # v0.4.27.0: sin las marcas de negrita
+                M.texto(screen, previa, (x, ri.y + 74), 17, 'texto', sec, 'midleft', ancho, 17)
             draw_button(screen, rect_todos(p), "VER TODOS", rect_todos(p).collidepoint(mouse_pos))
         return None
     except Exception as e:

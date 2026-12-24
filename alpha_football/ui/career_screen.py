@@ -106,7 +106,7 @@ def draw_pitch_lines(screen: pygame.Surface) -> None:
     """Se conserva por las llamadas viejas: en papel no hay marcas de cancha de fondo."""
 
 
-from alpha_football.ui import navegacion   # noqa: E402
+from alpha_football.ui import manga as M, navegacion   # noqa: E402
 
 
 def draw_styled_button(screen: pygame.Surface, rect: pygame.Rect, text: str, hover: bool, accent_color: tuple[int, int, int] | str, enabled: bool = True) -> pygame.Rect:
@@ -206,12 +206,12 @@ def _resumen_historial(historial: list) -> dict:
 
 
 # v3.9.0: rects expuestos (ayuda H). Las cajas terminan en y=696 (antes 700: pisaban la barra de atajos).
-R_VOLVER = pygame.Rect(SCREEN_W - 230, 22, 200, 48)
-R_TOTALES = pygame.Rect(30, 105, 360, 290)
-R_BALON_ORO = pygame.Rect(30, 410, 360, 286)
-R_TEMPORADAS = pygame.Rect(410, 105, SCREEN_W - 440, 591)
+R_VOLVER = pygame.Rect(M.R_VOLVER)
+R_TOTALES = pygame.Rect(24, 64, 372, 310)
+R_BALON_ORO = pygame.Rect(24, 386, 372, 310)
+R_TEMPORADAS = pygame.Rect(408, 64, SCREEN_W - 432, 632)
 # v0.4.23.0: logros del DT (overlay; botón a la izquierda de VOLVER, tecla L)
-R_LOGROS = pygame.Rect(SCREEN_W - 440, 22, 200, 48)
+R_LOGROS = pygame.Rect(896, 14, 200, 36)
 R_PANEL_LOGROS = pygame.Rect(240, 100, 800, 540)
 FILAS_LOGROS = 8
 ALTO_FILA_LOGRO = 52
@@ -260,12 +260,9 @@ def _dibujar_logros(screen: pygame.Surface, estado: dict) -> None:
         _velo_logros = pygame.Surface((SCREEN_W, SCREEN_H), pygame.SRCALPHA)
         _velo_logros.fill((0, 0, 0, 170))
     screen.blit(_velo_logros, (0, 0))
-    draw_panel(screen, R_PANEL_LOGROS)
+    M.vineta(screen, R_PANEL_LOGROS)
     obtenidos = sum(1 for f in filas if f['obtenido'])
-    draw_text(screen, "LOGROS DEL DT", (R_PANEL_LOGROS.x + 18, R_PANEL_LOGROS.y + 14), size='lg', color='dorado')
-    cuenta = f"{obtenidos} de {len(filas)}"
-    draw_text(screen, cuenta, (R_PANEL_LOGROS.right - 18 - get_font('md').size(cuenta)[0], R_PANEL_LOGROS.y + 20),
-              size='md', color='azul')
+    M.titulo_bloque(screen, R_PANEL_LOGROS, "Logros del DT", f"{obtenidos} de {len(filas)}", 52)
     dorado = COLORS.get('dorado', (255, 215, 0))
     for k, f in enumerate(filas[scroll:scroll + FILAS_LOGROS]):
         r = rect_fila_logro(k)
@@ -335,88 +332,88 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                     estado['career_logros'], estado['career_logros_scroll'] = True, 0
 
         draw_gradient_bg(screen)
-        draw_text(screen, "HISTORIAL DE CARRERA", (30, 12), size='xl', color='dorado')
-        draw_text(screen, f"{estado.get('dt_nombre', 'Mister')[:20]} con {mi_equipo.nombre[:28]}  ·  "
-                          f"Temporada actual {estado.get('temporada', 1)}", (32, 70), size='sm', color='azul')
         btn_volver = R_VOLVER
-        draw_styled_button(screen, btn_volver, "VOLVER", btn_volver.collidepoint(mouse_pos), COLORS['verde'])
-        draw_styled_button(screen, R_LOGROS, "LOGROS (L)", R_LOGROS.collidepoint(mouse_pos), COLORS['dorado'])
+        M.cabecera(screen, "Carrera", mouse_pos,
+                   f"{estado.get('dt_nombre', 'Mister')} con {mi_equipo.nombre}  ·  "
+                   f"Temporada {estado.get('temporada', 1)}", mi_equipo, btn_volver, R_LOGROS.x - 12)
+        M.boton(screen, R_LOGROS, "LOGROS (L)", R_LOGROS.collidepoint(mouse_pos))
 
         # --- Totales ---
         tot = _resumen_historial(historial)
         dg = tot['gf'] - tot['gc']
         caja_tot = R_TOTALES
-        draw_panel(screen, caja_tot)
-        draw_text(screen, "TOTALES", (caja_tot.x + 18, caja_tot.y + 12), size='md', color='azul')
+        M.vineta(screen, caja_tot)
+        M.titulo_bloque(screen, caja_tot, "Totales", "", 40)
         filas_tot = [
-            ("Temporadas", str(tot['temporadas']), 'blanco'),
-            ("Ligas ganadas", str(tot['ligas']), 'dorado' if tot['ligas'] else 'blanco'),
-            ("Copas internacionales", str(tot['copas']), 'dorado' if tot['copas'] else 'blanco'),
-            ("Puntos totales", str(tot['pts']), 'blanco'),
-            ("Goles (GF-GC)", f"{tot['gf']}-{tot['gc']} ({'+' if dg > 0 else ''}{dg})", 'verde' if dg >= 0 else 'rojo'),
-            ("Récord de puntos", f"{tot['mejor_pts']} ({tot['mejor_temp']})", 'blanco'),
+            ("Temporadas", str(tot['temporadas']), False),
+            ("Ligas ganadas", str(tot['ligas']), False),
+            ("Copas internacionales", str(tot['copas']), False),
+            ("Puntos totales", str(tot['pts']), False),
+            ("Goles (GF-GC)", f"{tot['gf']}-{tot['gc']} ({'+' if dg > 0 else ''}{dg})", dg < 0),
+            ("Récord de puntos", f"{tot['mejor_pts']} ({tot['mejor_temp']})", False),
         ]
-        for i, (k, v, col) in enumerate(filas_tot):
-            yy = caja_tot.y + 50 + i * 38
-            draw_text(screen, k, (caja_tot.x + 18, yy), size='sm', color='blanco')
-            draw_text(screen, v, (caja_tot.x + 220, yy), size='sm', color=col)
+        for i, (k, v, malo) in enumerate(filas_tot):
+            r_f = pygame.Rect(caja_tot.x + 3, caja_tot.y + 40 + i * 44, caja_tot.width - 6, 44)
+            M.franja(screen, r_f, i)
+            M.texto(screen, k, (r_f.x + 16, r_f.centery), 19, ancla='midleft', ancho=200)
+            M.texto(screen, v, (r_f.right - 16, r_f.centery), 26, 'negrita', M.ROJO if malo else M.TINTA, 'midright', 150)
 
         # --- Premios (v0.4.17.0: Balón de Oro en octubre y Sudamericano del Año en enero) ---
         caja_bo = R_BALON_ORO
-        draw_panel(screen, caja_bo)
+        M.vineta(screen, caja_bo)
         for k, (titulo, ganadores) in enumerate(palmares(estado)):
-            y0 = caja_bo.y + 8 + k * 140
-            draw_text(screen, titulo, (caja_bo.x + 18, y0), size='md', color='dorado')
+            y0 = caja_bo.y + k * 155
+            M.titulo_bloque(screen, (caja_bo.x, y0, caja_bo.width, 34), titulo.capitalize(), "", 34)
             if not ganadores:
-                draw_text(screen, "Se entrega en octubre." if k == 0 else "Se entrega en enero.",
-                          (caja_bo.x + 18, y0 + 36), size='sm', color='blanco')
+                M.texto(screen, "Se entrega en octubre." if k == 0 else "Se entrega en enero.",
+                        (caja_bo.centerx, y0 + 90), 20, 'negrita', M.GRIS, 'center')
             for i, b in enumerate(ganadores):
                 g = b.get('ganador') or {}
-                yy = y0 + 30 + i * 36
+                yy = y0 + 36 + i * 39
                 es_mio = g.get('equipo') == mi_equipo.nombre
-                draw_text(screen, f"T{b.get('temporada', '?')}  {str(g.get('nombre', '?'))[:22]}", (caja_bo.x + 18, yy),
-                          size='sm', color='verde' if es_mio else 'blanco')
-                draw_text(screen, f"{str(g.get('equipo', '?'))[:18]} · {g.get('goles', 0)} G · {g.get('nota', 0):.1f}",
-                          (caja_bo.x + 40, yy + 17), size='sm', color='azul', shadow=False)
+                if es_mio:
+                    pygame.draw.rect(screen, M.TINTA, (caja_bo.x + 3, yy, 8, 37))
+                M.texto(screen, f"T{b.get('temporada', '?')}  {g.get('nombre', '?')}", (caja_bo.x + 18, yy + 11), 18,
+                        'negrita' if es_mio else 'texto', ancla='midleft', ancho=caja_bo.width - 30)
+                M.texto(screen, f"{g.get('equipo', '?')} · {g.get('goles', 0)} G · {g.get('nota', 0):.1f}",
+                        (caja_bo.x + 40, yy + 29), 15, 'texto', M.GRIS, 'midleft', caja_bo.width - 52, 14)
 
         # --- Temporada por temporada ---
         caja_h = R_TEMPORADAS
-        draw_panel(screen, caja_h)
-        draw_text(screen, "TEMPORADA POR TEMPORADA", (caja_h.x + 18, caja_h.y + 12), size='md', color='azul')
-        cols = [("Temp", 18), ("Equipo", 80), ("Pos.", 300), ("PTS", 370), ("GF-GC", 430),
-                ("Campeón de liga", 520), ("Copa internac.", 700)]
-        for titulo, dx in cols:
-            draw_text(screen, titulo, (caja_h.x + dx, caja_h.y + 48), size='sm', color='dorado')
-        pygame.draw.line(screen, COLORS.get('azul', (0, 191, 255)),
-                         (caja_h.x + 16, caja_h.y + 72), (caja_h.right - 16, caja_h.y + 72), 1)
+        M.vineta(screen, caja_h)
+        M.titulo_bloque(screen, caja_h, "Temporada por temporada", "", 40)
+        cols = [("Temp", 18, 'midleft'), ("Equipo", 72, 'midleft'), ("Pos.", 330, 'midright'), ("PTS", 390, 'midright'),
+                ("GF-GC", 468, 'midright'), ("Campeón de liga", 488, 'midleft'), ("Copa internac.", 680, 'midleft')]
+        M.encabezados(screen, (caja_h.x, caja_h.y + 40, caja_h.width, 30),
+                      [(t, caja_h.x + dx, a) for t, dx, a in cols])
 
         visibles = 13
         max_scroll = max(0, len(historial) - visibles)
         scroll = max(0, min(max_scroll, int(estado.get('career_scroll_offset', 0) or 0) + scroll_delta))
         estado['career_scroll_offset'] = scroll
         if not historial:
-            draw_text(screen, "Aún no has completado ninguna temporada.", (caja_h.x + 18, caja_h.y + 96),
-                      size='md', color='blanco')
+            M.vacio(screen, (caja_h.x, caja_h.y + 70, caja_h.width, caja_h.height - 70), 'copa',
+                    "La vitrina está criando polvo.", "Termina tu primera temporada y aparecerá aquí.")
         for i, h in enumerate(historial[scroll:scroll + visibles]):
             try:
-                yy = caja_h.y + 84 + i * 38
+                fila = pygame.Rect(caja_h.x + 3, caja_h.y + 70 + i * 41, caja_h.width - 6, 41)
+                M.franja(screen, fila, i)
+                yc = fila.centery
                 pos = h.get('pos', h.get('posicion', '?'))
                 lib = str(h.get('libertadores', '-') or '-')
-                lib_n = _norm_str(lib)
-                lib_col = 'dorado' if ('campeon' in lib_n or 'final' in lib_n) else 'blanco'
-                pos_col = 'dorado' if pos == 1 else ('verde' if isinstance(pos, int) and pos <= 3 else 'blanco')
-                draw_text(screen, f"T{h.get('temporada', '?')}", (caja_h.x + 18, yy), size='sm', color='azul')
-                draw_text(screen, str(h.get('equipo', mi_equipo.nombre))[:20], (caja_h.x + 80, yy), size='sm', color='blanco')
-                draw_text(screen, f"{pos}º", (caja_h.x + 300, yy), size='sm', color=pos_col)
-                draw_text(screen, str(h.get('pts', h.get('puntos', 0))), (caja_h.x + 370, yy), size='sm', color='blanco')
-                draw_text(screen, f"{h.get('gf', 0)}-{h.get('gc', 0)}", (caja_h.x + 430, yy), size='sm', color='blanco')
-                draw_text(screen, str(h.get('campeon_liga', '-'))[:18], (caja_h.x + 520, yy), size='sm', color='blanco')
-                draw_text(screen, lib[:18], (caja_h.x + 700, yy), size='sm', color=lib_col)
+                if pos == 1:
+                    pygame.draw.rect(screen, M.TINTA, (fila.x, fila.y, 8, fila.height))
+                valores = [f"T{h.get('temporada', '?')}", h.get('equipo', mi_equipo.nombre), f"{pos}º",
+                           h.get('pts', h.get('puntos', 0)), f"{h.get('gf', 0)}-{h.get('gc', 0)}",
+                           h.get('campeon_liga', '-'), lib]
+                for (t, dx, a), v, w in zip(cols, valores, (48, 200, 44, 50, 70, 180, 150)):
+                    M.texto(screen, v, (caja_h.x + dx, yc), 19, 'negrita' if t in ('Pos.', 'PTS') or pos == 1 else 'texto',
+                            M.TINTA, a, w, 14)
             except Exception as e_row:
                 logger.error(f"Error al dibujar fila de historial: {e_row}")
         if max_scroll:
-            draw_text(screen, f"Flechas / rueda: {scroll + 1}-{min(len(historial), scroll + visibles)} de {len(historial)}",
-                      (caja_h.right - 280, caja_h.bottom - 30), size='sm', color='azul', shadow=False)
+            M.texto(screen, f"Flechas / rueda: {scroll + 1}-{min(len(historial), scroll + visibles)} de {len(historial)}",
+                    (caja_h.right - 16, caja_h.bottom - 16), 16, 'texto', M.GRIS, 'midright')
 
         if click_pos and btn_volver.collidepoint(click_pos):
             estado.pop('career_scroll_offset', None)

@@ -9,7 +9,7 @@ los partidos de la última jornada jugada de la liga elegida.
 from __future__ import annotations
 
 from alpha_football.paises import COPAS_DEFECTO, nombre_copa, titulo_copa
-from alpha_football.ui import navegacion
+from alpha_football.ui import manga as M, navegacion
 import logging
 from typing import Optional
 
@@ -40,29 +40,29 @@ def ligas_disponibles(estado: dict) -> list:
     return res
 
 
-FILA = 24   # v3.7.0: alto de fila de la tabla (12 equipos + 6 resultados caben en el panel)
+FILA = 26   # v3.7.0: alto de fila de la tabla (12 equipos + 6 resultados caben en el panel)
 
 
 def rect_division(k: int) -> pygame.Rect:
     """v3.7.0: pestaña 1ª (k=0) / 2ª (k=1) arriba de la lista de países."""
-    return pygame.Rect(34 + k * 158, 122, 152, 40)
+    return pygame.Rect(34 + k * 158, 74, 152, 40)
 
 
 def rect_pais(i: int) -> pygame.Rect:
-    """v3.7.0: fila del país i (12 países)."""
-    return pygame.Rect(34, 176 + i * 38, 310, 33)
+    """Fila del país i (12 países)."""
+    return pygame.Rect(34, 124 + i * 42, 310, 37)
 
 
 def rect_tab_copas() -> pygame.Rect:
     """v3.8.0: pestaña COPAS (Champions y Libertadores) arriba a la derecha."""
-    return pygame.Rect(SCREEN_W - 244, 56, 220, 44)
+    return pygame.Rect(876, 14, 220, 36)
 
 
 COPAS_OTRAS = ('champions', 'libertadores', 'intercontinental')     # v0.4.26.0: + Intercontinental
 # v3.9.0: rects expuestos (ayuda H). VOLVER con alto 44 en ambas vistas (antes 50: tocaba la barra).
-R_LISTA = pygame.Rect(24, 110, 330, 520)
-R_PANEL = pygame.Rect(370, 110, SCREEN_W - 394, 520)
-R_VOLVER = pygame.Rect(24, 646, 220, 44)
+R_LISTA = pygame.Rect(24, 64, 330, 632)
+R_PANEL = pygame.Rect(370, 64, SCREEN_W - 394, 632)
+R_VOLVER = pygame.Rect(M.R_VOLVER)
 
 
 def _nombre_copa(tipo: str) -> str:
@@ -88,7 +88,7 @@ def _render_intercontinental(screen, estado: dict, panel: pygame.Rect) -> None:
     from alpha_football.ui import copa_screen as S
     reg = (estado.get('datos_carrera') or {}).get('intercontinental') or {}
     x, ancho = panel.x + 16, panel.width - 32
-    draw_text(screen, "COPA INTERCONTINENTAL", (x, panel.y + 10), size='md', color='dorado')
+    M.titulo_bloque(screen, panel, "Copa Intercontinental", "", 38)
     S._txt(screen, f"Campeón de la Libertadores vs campeón de Europa · partido único en diciembre · "
                    f"{INT._mm(INT.PREMIO_CAMPEON)} al campeón y {INT._mm(INT.PREMIO_FINALISTA)} al finalista",
            (x, panel.y + 46), 16, 'azul', ancho)
@@ -119,6 +119,13 @@ def _render_intercontinental(screen, estado: dict, panel: pygame.Rect) -> None:
                'blanco', ancho)
 
 
+def _opcion(screen, r: pygame.Rect, t: str, activo: bool, encima: bool) -> None:
+    """Una fila del selector de país, división o copa."""
+    color, _s = M.franja(screen, r, 0, activo, encima)
+    pygame.draw.rect(screen, M.TINTA, r, 2)
+    M.texto(screen, t, (r.x + 18, r.centery), 20, 'negrita', color, 'midleft', r.width - 26)
+
+
 def _render_copas(screen, estado: dict, mouse_pos, click_pos, teclas: list) -> None:
     """v3.8.0: estado de las dos copas: fase actual y tabla/grupos o llaves.
     v0.4.26.0: + la Copa Intercontinental (su final y el historial)."""
@@ -129,11 +136,9 @@ def _render_copas(screen, estado: dict, mouse_pos, click_pos, teclas: list) -> N
         if k in (pygame.K_UP, pygame.K_DOWN):
             paso = -1 if k == pygame.K_UP else 1
             sel = COPAS_OTRAS[(COPAS_OTRAS.index(sel) + paso) % len(COPAS_OTRAS)]
-    draw_text(screen, "Las copas internacionales se juegan en paralelo a tu carrera  ·  ↑↓ copa  ·  C ligas",
-              (32, 74), size='sm', color='azul')
     lista = R_LISTA
     draw_panel(screen, lista)
-    draw_text(screen, "COPAS INTERNACIONALES", (34, 124), size='sm', color='dorado')
+    M.texto(screen, "Copas internacionales  ·  ↑↓ elegir", (34, 94), 22, 'negrita', ancla='midleft', ancho=310)
     user = getattr(estado.get('mi_equipo'), 'nombre', '')
     reg_int = (estado.get('datos_carrera') or {}).get('intercontinental') or {}
     for i, tipo in enumerate(COPAS_OTRAS):
@@ -142,15 +147,11 @@ def _render_copas(screen, estado: dict, mouse_pos, click_pos, teclas: list) -> N
             sel = tipo
         activo = tipo == sel
         hover = r.collidepoint(mouse_pos)
-        pygame.draw.rect(screen, COLORS['sel'] if (activo or hover) else COLORS['caja'], r)
-        pygame.draw.rect(screen, COLORS['dorado'] if activo else COLORS['azul'], r,
-                         width=3 if activo else 1)
         if tipo == 'intercontinental':
             tuya = bool(user) and user in (reg_int.get('local'), reg_int.get('visitante')) and not reg_int.get('jugado')
         else:
             tuya = CP.tipo_copa_user(estado) == tipo
-        draw_text(screen, f"{_nombre_copa(tipo).upper()}{'  (tu copa)' if tuya else ''}", (r.x + 12, r.y + 7),
-                  size='sm', color='dorado' if activo else ('verde' if hover else 'blanco'))
+        _opcion(screen, r, f"{_nombre_copa(tipo)}{'  (tu copa)' if tuya else ''}", activo, hover)
     for i, tipo in enumerate(COPAS_OTRAS):          # resumen de cada copa debajo del selector
         y = rect_pais(len(COPAS_OTRAS)).y + i * 70
         draw_text(screen, _nombre_copa(tipo), (40, y), size='sm', color='azul')
@@ -169,9 +170,9 @@ def _render_copas(screen, estado: dict, mouse_pos, click_pos, teclas: list) -> N
         return
     c = CP.copa(estado, sel)
     titulo = titulo_copa(sel, "CHAMPIONS LEAGUE" if sel == 'champions' else "COPA LIBERTADORES")
-    draw_text(screen, f"{titulo} · T{estado.get('temporada', 1)}", (panel.x + 16, panel.y + 10), size='md', color='dorado')
+    M.titulo_bloque(screen, panel, f"{titulo} · T{estado.get('temporada', 1)}", "", 38)
     if not c:
-        draw_text(screen, "La copa todavía no se sorteó.", (panel.x + 16, panel.y + 60), size='sm', color='blanco')
+        M.vacio(screen, panel, 'copa', "Las bolillas siguen en la urna.", "La copa todavía no se sorteó.")
         return
     fase = c.get('fase_actual', '')
     sub = f"Campeón: {c['campeon']}" if c.get('campeon') else f"Fase actual: {fase}"
@@ -276,25 +277,18 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         estado['otras_ligas_copas'] = modo_copas
 
         draw_gradient_bg(screen)
-        draw_text(screen, "OTRAS LIGAS", (32, 20), size='xl', color='dorado')
         r_copas = rect_tab_copas()
-        pygame.draw.rect(screen, COLORS['dorado'] if modo_copas else (COLORS['sel'] if r_copas.collidepoint(mouse_pos)
-                                                                     else COLORS['caja']), r_copas)
-        pygame.draw.rect(screen, COLORS['dorado'] if modo_copas else COLORS['azul'], r_copas, width=2)
-        _s = get_font('sm').render("VER LIGAS" if modo_copas else "COPAS", True,
-                                   COLORS['bg'] if modo_copas else COLORS['blanco'])
-        screen.blit(_s, _s.get_rect(center=r_copas.center))
+        M.cabecera(screen, "Otras ligas", mouse_pos, f"{len(ligas)} ligas en paralelo  ·  C copas", mi_equipo, R_VOLVER,
+                   r_copas.x - 12)
+        M.boton(screen, r_copas, "VER LIGAS" if modo_copas else "COPAS", r_copas.collidepoint(mouse_pos),
+                px=19, registrar=False)
         if modo_copas:
             _render_copas(screen, estado, mouse_pos, click_pos, [k for k in teclas if k != pygame.K_c])
             btn_volver = R_VOLVER
-            draw_button(screen, btn_volver, "VOLVER", btn_volver.collidepoint(mouse_pos))
             if click_pos and btn_volver.collidepoint(click_pos):
                 estado.pop('otras_ligas_sel', None)
                 return "league_screen"
             return None
-        draw_text(screen, f"Las {len(ligas)} ligas se juegan en paralelo a tu carrera  ·  ↑↓ país  ·  "
-                          f"←→ división  ·  C copas", (32, 74), size='sm', color='azul')
-
         # --- v3.7.0: selector división (1ª / 2ª) + país (8 filas) ---
         lista = R_LISTA
         draw_panel(screen, lista)
@@ -304,11 +298,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             r = rect_division(k)
             activo = div == div_sel
             hover = r.collidepoint(mouse_pos)
-            pygame.draw.rect(screen, COLORS['sel'] if (activo or hover) else COLORS['caja'], r)
-            pygame.draw.rect(screen, COLORS['dorado'] if activo else COLORS['azul'], r,
-                             width=3 if activo else 1)
-            draw_text(screen, f"{div}ª DIVISIÓN", (r.x + 22, r.y + 9), size='sm',
-                      color='dorado' if activo else ('verde' if hover else 'blanco'))
+            _opcion(screen, r, f"{div}ª División", activo, hover)
             if click_pos and r.collidepoint(click_pos) and not activo:
                 sel = _cambiar_division(ligas, sel)
         tipo_sel = getattr(ligas[sel][1], 'tipo', None)
@@ -319,12 +309,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             r = rect_pais(i)
             activo = tipo == tipo_sel
             hover = r.collidepoint(mouse_pos)
-            pygame.draw.rect(screen, COLORS['sel'] if (activo or hover) else COLORS['caja'], r)
-            pygame.draw.rect(screen, COLORS['dorado'] if activo else COLORS['azul'], r,
-                             width=3 if activo else 1)
             marca = "  (tu país)" if tipo == tipo_user else ""
-            draw_text(screen, f"{nombres_pais.get(tipo, tipo)}{marca}", (r.x + 12, r.y + 7), size='sm',
-                      color='dorado' if activo else ('verde' if hover else 'blanco'))
+            _opcion(screen, r, f"{nombres_pais.get(tipo, tipo)}{marca}", activo, hover)
             if click_pos and r.collidepoint(click_pos):
                 sel = _indice(ligas, tipo, div_sel)
         estado['otras_ligas_sel'] = sel
@@ -337,59 +323,57 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         jugados = [p for p in getattr(liga, 'calendario', []) if p.jugado]
         ult_jornada = max((p.jornada for p in jugados), default=0)
         nombre_l = _paises.nombre_liga(getattr(liga, 'tipo', ''), getattr(liga, 'division', 1) or 1)   # v3.7.0
-        draw_text(screen, (nombre_l or getattr(liga, 'nombre', etiqueta)).upper()[:48],
-                  (panel.x + 16, panel.y + 10), size='md', color='dorado')
+        M.titulo_bloque(screen, panel, nombre_l or getattr(liga, 'nombre', etiqueta),
+                        f"Jornadas jugadas: {ult_jornada}/{getattr(liga, 'num_jornadas', '?')}", 38)
         baja = _paises.tiene_2a(getattr(liga, 'tipo', ''))
-        reglas = ('Top 2 ascienden' if es_segunda else
-                  f'Top {_cupo_copa(liga)} a copa · últimos 2 descienden' if baja else 'Sin copa ni descenso')
-        draw_text(screen, f"Jornadas jugadas: {ult_jornada}/{getattr(liga, 'num_jornadas', '?')}  ·  {reglas}",
-                  (panel.x + 16, panel.y + 42), size='sm', color='azul')
+        M.texto(screen, 'Top 2 ascienden' if es_segunda else
+                f'Top {_cupo_copa(liga)} a copa; los 2 últimos descienden' if baja else 'Sin copa ni descenso',
+                (panel.x + 16, panel.y + 54), 17, 'texto', M.GRIS, 'midleft')
 
-        headers = ["#", "Equipo", "PJ", "PG", "PE", "PP", "GF", "GC", "DG", "PTS", "DT"]   # v3.4.0: + DT
-        xs = [0, 34, 300, 345, 390, 435, 480, 525, 570, 615, 672]
-        tx, ty = panel.x + 16, panel.y + 76
-        for h, dx in zip(headers, xs):
-            draw_text(screen, h, (tx + dx, ty), size='sm', color='dorado')
-        pygame.draw.line(screen, COLORS['azul'], (tx, ty + 22), (tx + 650, ty + 22), 1)
+        tx, ty, aw = panel.x + 3, panel.y + 70, panel.width - 6
+        # (título, x relativa, ancla, ancho)
+        cols = [("#", 34, 'midright', 24), ("Equipo", 46, 'midleft', 250)]
+        cols += [(h, 330 + i * 44, 'midright', 40) for i, h in enumerate(("PJ", "PG", "PE", "PP", "GF", "GC", "DG", "PTS"))]
+        cols += [("DT", 680, 'midleft', 190)]
+        M.encabezados(screen, (tx, ty, aw, 28), [(h, tx + x, a) for h, x, a, _w in cols])
         equipos = sorted(liga.equipos, key=_clave_tabla, reverse=True)
         n = len(equipos)
         for idx, eq in enumerate(equipos, 1):
-            y = ty + 28 + (idx - 1) * FILA   # v3.7.0: 12 equipos → filas más bajas
-            if es_segunda:
-                col = 'verde' if idx <= 2 else 'blanco'
-            else:
-                col = 'verde' if idx <= _cupo_copa(liga) else ('rojo' if baja and idx >= n - 1 else 'blanco')
-            if mi_equipo is not None and eq.id == mi_equipo.id:
-                pygame.draw.rect(screen, COLORS['sel'], pygame.Rect(tx - 6, y - 3, 850, FILA - 2))
+            fila = pygame.Rect(tx, ty + 28 + (idx - 1) * FILA, aw, FILA)   # v3.7.0: 12 equipos → filas más bajas
+            mio = mi_equipo is not None and eq.id == mi_equipo.id
+            color, _s = M.franja(screen, fila, idx - 1, mio)
+            sube = idx <= (2 if es_segunda else _cupo_copa(liga))
+            baja = not es_segunda and idx >= n - 1
+            if sube or baja:                          # barra negra: asciende o va a copa; roja: desciende
+                pygame.draw.rect(screen, M.ROJO if baja else (M.PAPEL if mio else M.TINTA), (tx, fila.y, 6, FILA - 1))
             dg = eq.gf - eq.gc
             try:  # v3.4.0: DT de cada club (el tuyo eres tú)
                 from alpha_football.entrenadores import dt_de
-                if mi_equipo is not None and eq.id == mi_equipo.id:
-                    nom_dt = "Tú"
-                else:
-                    nom_dt = ((dt_de(estado, eq) or {}).get('nombre') or "—")[:18]
+                nom_dt = "Tú" if mio else ((dt_de(estado, eq) or {}).get('nombre') or "—")
             except Exception as e_dt:
                 logger.error(f"Error al leer el DT de {eq.nombre}: {e_dt}")
                 nom_dt = "—"
-            vals = [str(idx), eq.nombre[:24], str(eq.pj), str(eq.pg), str(eq.pe), str(eq.pp),
-                    str(eq.gf), str(eq.gc), f"+{dg}" if dg > 0 else str(dg), str(eq.puntos), nom_dt]
-            for v, dx in zip(vals, xs):
-                draw_text(screen, v, (tx + dx, y), size='sm', color=col)
+            vals = [idx, eq.nombre, eq.pj, eq.pg, eq.pe, eq.pp, eq.gf, eq.gc, f"+{dg}" if dg > 0 else dg,
+                    eq.puntos, nom_dt]
+            for v, (h, x, a, w) in zip(vals, cols):
+                M.texto(screen, v, (tx + x, fila.centery), 18, 'negrita' if h in ('Equipo', 'PTS') or mio else 'texto',
+                        color, a, w)
 
         # --- Resultados de la última jornada jugada (debajo de la tabla) ---
-        ry = ty + 28 + n * FILA + 12
-        pygame.draw.line(screen, COLORS['azul'], (tx, ry - 6), (tx + 650, ry - 6), 1)
-        draw_text(screen, f"RESULTADOS JORNADA {ult_jornada}" if ult_jornada else "SIN PARTIDOS AÚN",
-                  (tx, ry), size='sm', color='dorado')
+        ry = ty + 28 + n * FILA + 14
+        M.texto(screen, f"Resultados de la jornada {ult_jornada}" if ult_jornada else "Todavía no se jugó nada",
+                (panel.x + 16, ry + 8), 26, 'titulo', ancla='midleft')
+        pygame.draw.line(screen, M.TINTA, (panel.x + 16, ry + 24), (panel.right - 16, ry + 24), 2)
         por_id = {e.id: e for e in liga.equipos}
         for k, p in enumerate([p for p in jugados if p.jornada == ult_jornada]):
             loc, vis = por_id.get(p.local_id), por_id.get(p.visitante_id)
-            draw_text(screen, f"{getattr(loc, 'nombre', '?')[:22]}  {p.goles_local} - {p.goles_visitante}  "
-                              f"{getattr(vis, 'nombre', '?')[:22]}",
-                      (tx + (k % 2) * 430, ry + 24 + (k // 2) * 22), size='sm', color='blanco')
+            cx = panel.x + 224 + (k % 2) * 440
+            cy = ry + 40 + (k // 2) * 24
+            M.texto(screen, getattr(loc, 'nombre', '?'), (cx - 30, cy), 17, ancla='midright', ancho=180)
+            M.texto(screen, f"{p.goles_local} - {p.goles_visitante}", (cx, cy), 18, 'negrita', ancla='center')
+            M.texto(screen, getattr(vis, 'nombre', '?'), (cx + 30, cy), 17, ancla='midleft', ancho=180)
 
         btn_volver = R_VOLVER
-        draw_button(screen, btn_volver, "VOLVER", btn_volver.collidepoint(mouse_pos))
         if click_pos and btn_volver.collidepoint(click_pos):
             estado.pop('otras_ligas_sel', None)
             return "league_screen"

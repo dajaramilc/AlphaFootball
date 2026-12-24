@@ -7,7 +7,7 @@ v4.4.0: clic en el título de una columna ordena por ella (otro clic invierte el
 """
 from __future__ import annotations
 
-from alpha_football.ui import navegacion
+from alpha_football.ui import manga as M, navegacion
 import logging
 from typing import Optional
 import pygame
@@ -30,12 +30,12 @@ from alpha_football import negociacion as N
 
 logger = logging.getLogger(__name__)
 
-R_LISTA = pygame.Rect(16, 110, 1248, 586)      # v3.6.0: termina en y=696 (barra de atajos)
-FILA_Y0 = 148
+R_LISTA = pygame.Rect(24, 112, 1232, 584)      # v3.6.0: termina en y=696 (barra de atajos)
+FILA_Y0 = 150
 FILAS_VISIBLES = 8                                          # v0.4.18.0: 8 por página (antes según la altura del panel)
 FILA_H = (R_LISTA.bottom - 6 - FILA_Y0) // FILAS_VISIBLES
-COLUMNAS = [("CUÁNDO", 32), ("JUGADOR", 218), ("POS", 462), ("MED", 524), ("DE", 584),
-            ("A", 850), ("MONTO", 1150)]                    # v0.4.18.0: más aire, la fecha ocupa dos líneas
+COLUMNAS = [("CUÁNDO", 40), ("JUGADOR", 226), ("POS", 464), ("MED", 524), ("DE", 604),
+            ("A", 866), ("MONTO", 1150)]                    # v0.4.18.0: más aire, la fecha ocupa dos líneas
 CLAVES = ['cuando', 'jugador', 'posicion', 'media', 'de', 'a', 'monto']   # v4.4.0: campo de cada columna
 NUMERICAS = ('cuando', 'media', 'monto')
 
@@ -71,8 +71,8 @@ def texto_cuando(h: dict) -> tuple:
 
 
 def _rects() -> dict:
-    return {'general': pygame.Rect(16, 60, 200, 40), 'propio': pygame.Rect(226, 60, 200, 40),
-            'volver': pygame.Rect(1116, 12, 148, 40)}
+    return {'general': pygame.Rect(24, 64, 200, 40), 'propio': pygame.Rect(234, 64, 200, 40),
+            'volver': pygame.Rect(M.R_VOLVER)}
 
 
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
@@ -119,49 +119,53 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         estado['hist_pases_orden'] = (orden_col, orden_desc)
 
         draw_gradient_bg(screen)
-        draw_text(screen, "HISTORIAL DE PASES", (16, 12), size='lg', color='dorado')
-        for t, nombre in (('general', "GENERAL"), ('propio', "PROPIO")):
-            draw_button(screen, rects[t], nombre, rects[t].collidepoint(mouse_pos) or t == tab)
-            navegacion.registrar(rects[t], nombre, pestana='tipo', activa=t == tab)
-            if t == tab:
-                pygame.draw.rect(screen, COLORS['dorado'], rects[t], width=2)
+        mi = estado.get('mi_equipo')
         paginas = max(1, -(-len(pases) // FILAS_VISIBLES))
-        draw_text(screen, f"{len(pases)} pases  ·  pág. {scroll // FILAS_VISIBLES + 1}/{paginas}  ·  "
-                          f"rueda ↑↓ RePág AvPág  ·  ←→ pestaña  ·  clic en columna ordena",
-                  (446, 70), size='sm', color='azul')
-        draw_button(screen, rects['volver'], "VOLVER", rects['volver'].collidepoint(mouse_pos))
+        M.cabecera(screen, "Historial de pases", mouse_pos,
+                   f"{len(pases)} pases  ·  página {scroll // FILAS_VISIBLES + 1} de {paginas}", mi, rects['volver'])
+        for t, nombre in (('general', "GENERAL"), ('propio', "PROPIO")):
+            navegacion.registrar(rects[t], nombre, pestana='tipo', activa=t == tab)
+            M.boton(screen, rects[t], nombre, rects[t].collidepoint(mouse_pos), marcado=t == tab, registrar=False)
+        M.texto(screen, "Clic en el título de una columna para ordenar.", (1256, 84), 17, 'texto', M.GRIS, 'midright')
 
-        draw_panel(screen, R_LISTA)
+        M.vineta(screen, R_LISTA)
+        anclas = []
         for i, (titulo, x) in enumerate(COLUMNAS):
-            activa = CLAVES[i] == orden_col
             navegacion.registrar(_rect_columna(i), titulo)
-            if _rect_columna(i).collidepoint(mouse_pos) or activa:
-                pygame.draw.rect(screen, COLORS['sel'], _rect_columna(i))
-            draw_text(screen, titulo + ((" ↓" if orden_desc else " ↑") if activa else ""),
-                      (x, R_LISTA.y + 10), size='sm', color='verde' if activa else 'dorado')
-        mi_nombre = getattr(estado.get('mi_equipo'), 'nombre', '')
+            if CLAVES[i] in ('media', 'monto'):
+                anclas.append((titulo, _rect_columna(i).right - (16 if i == len(COLUMNAS) - 1 else 20), 'midright'))
+            else:
+                anclas.append((titulo, x, 'midleft'))
+        M.encabezados(screen, (R_LISTA.x, R_LISTA.y, R_LISTA.width, FILA_Y0 - R_LISTA.y), anclas,
+                      CLAVES.index(orden_col), orden_desc)
+        mi_nombre = getattr(mi, 'nombre', '')
         if not pases:
-            draw_text(screen, "Todavía no hay pases registrados.", (32, FILA_Y0), size='md', color='blanco')
+            M.vacio(screen, R_LISTA, 'dormido', "Ni un solo pase. El mercado está en la siesta.",
+                    "Abre una ventana de pases y ficha a alguien.")
         for i, h in enumerate(pases[scroll:scroll + FILAS_VISIBLES]):
             y = FILA_Y0 + i * FILA_H
-            # v0.4.18.0: cada pase en su franja (tuyos más claros) con una línea fina de separación
-            franja = pygame.Rect(24, y, R_LISTA.width - 16, FILA_H - 4)
-            pygame.draw.rect(screen, COLORS['sel'] if h.get('propio') else COLORS['sel'] if i % 2 == 0 else COLORS['caja'],
-                             franja)
-            color = 'verde' if h.get('a') == mi_nombre else ('rojo' if h.get('de') == mi_nombre else 'blanco')
+            franja = pygame.Rect(R_LISTA.x + 3, y, R_LISTA.width - 16, FILA_H)
+            M.franja(screen, franja, i)
+            entra, sale = h.get('a') == mi_nombre, h.get('de') == mi_nombre
+            if entra or sale:       # los tuyos: marca negra si llega, roja si se va
+                pygame.draw.rect(screen, M.TINTA if entra else M.ROJO, (franja.x, y, 8, FILA_H))
             m = int(h.get('monto', 0) or 0)
-            y1 = y + (FILA_H - 4 - 24) // 2                       # una sola línea: centrada en la franja
+            yc = franja.centery
             fecha, detalle = texto_cuando(h)
             if detalle:                                           # fecha arriba, temporada y jornada debajo
-                draw_text(screen, fecha, (COLUMNAS[0][1], y + 7), size='md', color=color, shadow=False)
-                draw_text(screen, detalle, (COLUMNAS[0][1], y + 7 + 26), size='sm', color='azul', shadow=False)
+                M.texto(screen, fecha, (COLUMNAS[0][1], yc - 11), 18, 'negrita', ancla='midleft', ancho=176)
+                M.texto(screen, detalle, (COLUMNAS[0][1], yc + 12), 15, 'texto', M.GRIS, 'midleft', 176)
             else:
-                draw_text(screen, fecha, (COLUMNAS[0][1], y1), size='md', color=color, shadow=False)
-            valores = [str(h.get('jugador', ''))[:20], h.get('posicion', ''), str(h.get('media', '')),
-                       str(h.get('de', ''))[:22], str(h.get('a', ''))[:22],
-                       f"${m / 1_000_000:.1f}M" if m >= 1_000_000 else f"${m / 1000:.0f}K"]
-            for (_t, x), v in zip(COLUMNAS[1:], valores):
-                draw_text(screen, v, (x, y1), size='md', color=color, shadow=False)
+                M.texto(screen, fecha, (COLUMNAS[0][1], yc), 18, 'negrita', ancla='midleft')
+            M.texto(screen, h.get('jugador', ''), (COLUMNAS[1][1], yc), 20, 'negrita', ancla='midleft', ancho=228)
+            M.texto(screen, h.get('posicion', ''), (COLUMNAS[2][1], yc), 18, ancla='midleft')
+            M.texto(screen, h.get('media', ''), (anclas[3][1], yc), 20, 'negrita', ancla='midright')
+            for k, col, w in ((4, 'de', 250), (5, 'a', 210)):
+                M.texto(screen, h.get(col, ''), (COLUMNAS[k][1], yc), 18,
+                        'negrita' if h.get(col) == mi_nombre else 'texto', ancla='midleft', ancho=w)
+            M.texto(screen, f"${m / 1_000_000:.1f}M" if m >= 1_000_000 else f"${m / 1000:.0f}K", (anclas[6][1], yc), 20,
+                    'negrita', ancla='midright')
+        M.deslizador(screen, (R_LISTA.right - 9, FILA_Y0, 6, FILAS_VISIBLES * FILA_H), scroll, FILAS_VISIBLES, len(pases))
         return None
     except Exception as e:
         logger.error(f"Error en historial_pases_screen: {e}", exc_info=True)

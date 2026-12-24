@@ -805,7 +805,7 @@ def _ayuda_buscador(estado: dict) -> list:
         (B.R_FILTROS, "Filtros", "Abre los rangos de edad, media, potencial y precio."),
         (B.R_SOLO_LIBRES, "Solo agentes libres", "Muestra solo jugadores sin club (se fichan sin pagar traspaso)."),
         (_union(v for k, v in r.items() if k.startswith('orden_')) if (estado.get('busq') or {}).get('buscado')
-         else R(16, 150, 800, 34), "Ordenar",
+         else R(24, 150, 808, 32), "Ordenar",
          "Tras BUSCAR aparecen los botones para ordenar; otro clic invierte el sentido."),
         (B.R_LISTA, "Resultados", "Jugadores que cumplen los filtros. Clic o ↑ ↓ para ver su ficha."),
         (R(B.R_FICHA.x, B.R_FICHA.y, B.R_FICHA.width, r['favorito'].y - B.R_FICHA.y - 6), "Ficha", "Datos, club y precio del jugador elegido. Clic (o tecla V): la ficha completa."),
@@ -895,8 +895,8 @@ def _ayuda_ojeador(estado: dict) -> list:
     n = len(((estado.get('datos_carrera') or {}).get('ojeador') or {}).get('recs') or []) or 3
     tarjetas, fichar = O._rects_tarjetas(n), O._rects_fichar(n)
     return [
-        (R(12, 80, 760, 28), "Criterio", "Refuerzos para los puestos más flojos de tu once, dentro del presupuesto."),
-        (R(12, 80, 760, 28), "Quién entra", "Solo jugadores comprables: ni recién llegados a su club ni a préstamo."),   # v0.4.26.0
+        (R(24, 64, 760, 44), "Criterio", "Refuerzos para los puestos más flojos de tu once, dentro del presupuesto."),
+        (R(24, 64, 760, 44), "Quién entra", "Solo jugadores comprables: ni recién llegados a su club ni a préstamo."),   # v0.4.26.0
         (_union(R(t.x, t.y, t.width, f.y - t.y - 6) for t, f in zip(tarjetas, fichar)), "Recomendados",
          "Hasta 3 jugadores con su club, precio y el motivo de la recomendación."),
         (_union(fichar), "Negociar", "Abre la negociación de fichaje del jugador de esa tarjeta."),
@@ -1060,7 +1060,7 @@ def _ayuda_negociacion(estado: dict) -> list:
     else:
         its += [(N.R_CLUB, "Club", "Resultado de la negociación con el club."),
                 (N.R_JUG, "Contrato", "Resultado de la negociación con el jugador.")]
-    its.append((r['volver'], "Cancelar / volver", "Sale de la negociación (también ESC). Abajo a la izquierda, la respuesta."))
+    its.append((r['volver'], "Cancelar / volver", "Sale de la negociación (también ESC). La respuesta sale en la franja de abajo."))
     return its
 
 
@@ -1070,12 +1070,12 @@ def _ayuda_contrato_dt(estado: dict) -> list:
     m = C.modo(estado)
     if m == 'ver':
         return [
-            (R(16, 150, 1248, 190), "Tu contrato", "Sueldo anual, temporadas del contrato, patrimonio y estado de la renovación."),
-            (R(16, 352, 1248, 230), "Clubes dirigidos", "Tus cambios de club a lo largo de la carrera."),
+            (R(24, 76, 600, 620), "Tu contrato", "Sueldo anual, temporadas del contrato, patrimonio y estado de la renovación."),
+            (R(636, 76, 620, 620), "Clubes dirigidos", "Tus cambios de club a lo largo de la carrera."),
             (C.R_VOLVER, "Volver", "Regresa al hub (también ESC)."),
         ]
     rs = C._rects(3)
-    its = [(R(16, 80, 1248, 34), "Club y calificación", "Club que te contrata y tu calificación de DT (sube el sueldo que ofrecen).")]
+    its = [(R(24, 10, 1070, 156), "Club y calificación", "Club que te contrata y tu calificación de DT (sube el sueldo que ofrecen).")]
     its += [(rs[0], "1 año", "Más sueldo por temporada, menos estabilidad."),
             (rs[1], "2 años", "Opción equilibrada."),
             (rs[2], "3 años", "Más estabilidad, algo menos de sueldo. ← → y Enter, o clic en FIRMAR.")]
@@ -1271,12 +1271,12 @@ def _ayuda_copa(estado: dict) -> list:
     tipo = estado.get('copa_vista') if estado.get('copa_vista') in ('champions', 'libertadores') else 'champions'
     pestana = estado.get('copa_pestana') if estado.get('copa_pestana') in S.PESTANAS else 'liga_grupos'
     its = [
-        (R(36, 14, 850, 80), "Estado de la copa", "Fase en juego o campeón, y cómo va tu club."),
-        (R(36, 14, 850, 80), "Copa Intercontinental",     # v0.4.26.0
+        (R(24, 10, 740, 82), "Estado de la copa", "Fase en juego o campeón, y cómo va tu club."),
+        (R(24, 10, 740, 82), "Copa Intercontinental",     # v0.4.26.0
          "Diciembre, una semana tras la final de Libertadores: su campeón contra el de Europa."),
-        (R(36, 14, 850, 80), "Final y premios",
+        (R(24, 10, 740, 82), "Final y premios",
          "Partido único (empate = penales). El campeón cobra $20M y el finalista $6M."),
-        (R(36, 14, 850, 80), "Si la juegas", "Aparece en tu calendario y se juega desde JUGAR."),
+        (R(24, 10, 740, 82), "Si la juegas", "Aparece en tu calendario y se juega desde JUGAR."),
         (S.R_SELECTOR_COPA, "Champions / Libertadores", "Alterna la copa que ves (tecla C)."),
         (_union(S.rect_pestana(p) for p in S.PESTANAS), "Pestañas", "Fase de liga o grupos, llaves, partidos y estadísticas (1-4 o ← →)."),
     ]

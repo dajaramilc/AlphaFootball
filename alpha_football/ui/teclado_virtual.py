@@ -11,8 +11,7 @@ import logging
 
 import pygame
 
-from alpha_football.ui import navegacion
-from alpha_football.ui.theme import COLORS, draw_button, draw_panel, draw_text, get_font
+from alpha_football.ui import manga as M, navegacion
 
 logger = logging.getLogger(__name__)
 
@@ -141,17 +140,16 @@ def dibujar(screen, estado: dict) -> None:
         filas = rejilla(osk['tipo'])
         caja = filas[0][0][1].unionall([r for f in filas for _t, r in f]).inflate(20, 44)
         caja.y -= 12
-        draw_panel(screen, caja)
-        draw_text(screen, "A Escribir · X Borrar · B Cerrar · Start OK" if osk['tipo'] == 'texto'
-                  else "A · X Borrar · B Cerrar", (caja.x + 10, caja.y + 6), size='xs', color='azul')
+        M.vineta(screen, caja)
+        pygame.draw.rect(screen, M.TINTA, (caja.x, caja.y, caja.width, 24))
+        M.texto(screen, "A Escribir · X Borrar · B Cerrar · Start OK" if osk['tipo'] == 'texto'
+                else "A · X Borrar · B Cerrar", (caja.x + 10, caja.y + 12), 15, 'negrita', M.PAPEL, 'midleft',
+                caja.width - 20, 14)
         for n, f in enumerate(filas):
             for i, (t, r) in enumerate(f):
                 foco = (n, i) == (osk['f'], osk['c'])
-                draw_button(screen, r, "", foco)
-                s = get_font('sm').render(t if osk['mayus'] or len(t) > 1 else t.lower(), True,
-                                          COLORS['verde' if foco else 'blanco'])
-                screen.blit(s, s.get_rect(center=r.center))
+                M.boton(screen, r, t if osk['mayus'] or len(t) > 1 else t.lower(), foco, px=20)
                 if foco:
-                    pygame.draw.rect(screen, COLORS['dorado'], r, width=3)
+                    pygame.draw.rect(screen, M.ROJO, r.inflate(4, 4), 3)
     except Exception as e:
         logger.error(f"No se pudo dibujar el teclado en pantalla: {e}")

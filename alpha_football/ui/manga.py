@@ -581,6 +581,187 @@ def aviso(screen, t: str, centro: tuple, malo: bool = False, px: int = 20) -> py
     return r
 
 
+# ════════════════════════════════════════════════════════════ encabezado, tablas, insignia y estados vacíos
+M24 = 24
+R_CABECERA = pygame.Rect(M24, 10, ANCHO - 2 * M24, 44)
+R_VOLVER = pygame.Rect(R_CABECERA.right - 152, R_CABECERA.y + 4, 144, 36)
+
+
+def cabecera(screen, titulo: str, mouse_pos, detalle: str = '', equipo=None, r_volver=R_VOLVER,
+             fin_detalle: Optional[int] = None, t_volver: str = "VOLVER") -> None:
+    """El encabezado de todas las pantallas: barra de tinta, pestaña diagonal con el título, el detalle (con la
+    insignia de `equipo`) y Volver a la derecha. `fin_detalle`: la x donde empiezan otros botones de la barra."""
+    pygame.draw.rect(screen, TINTA, R_CABECERA)
+    w = fuente(34, 'titulo').size(titulo)[0] + 52
+    tira(screen, (R_CABECERA.x + 8, R_CABECERA.y + 4, w, 36), PAPEL, 14)
+    texto(screen, titulo, (R_CABECERA.x + 8 + w // 2, R_CABECERA.centery + 1), 34, 'titulo', ancla='center')
+    x = R_CABECERA.x + w + 24
+    if equipo is not None:
+        insignia(screen, equipo, (x + 14, R_CABECERA.centery), 32)
+        x += 38
+    fin = fin_detalle or (r_volver.x if r_volver else R_CABECERA.right) - 12
+    if detalle and fin - x > 60:
+        texto(screen, detalle, (x, R_CABECERA.centery), 19, 'negrita', PAPEL, 'midleft', fin - x)
+    if r_volver:
+        boton(screen, r_volver, t_volver, pygame.Rect(r_volver).collidepoint(mouse_pos))
+
+
+def insignia(screen, equipo, centro: tuple, alto: int = 32) -> None:
+    """El escudo del club con sus colores y el diseño de su camiseta (nada si no hay equipo)."""
+    if equipo is None:
+        return
+    try:
+        from alpha_football.identidad import de
+        f = de(equipo)
+        uno, dos, diseno = tuple(f['principal']), tuple(f['secundario']), str(f.get('diseno', ''))
+    except Exception as e:
+        logger.debug(f"insignia: sin identidad: {e}")
+        return
+
+    def crear():
+        k = 4
+        w, h = int(alto * .86) * k, alto * k
+        s = pygame.Surface((w, h), pygame.SRCALPHA)
+        pts = [(0, 0), (w - 1, 0), (w - 1, h * .55), (w / 2, h - 1), (0, h * .55)]
+        pygame.draw.polygon(s, uno, pts)
+        deco = pygame.Surface((w, h), pygame.SRCALPHA)
+        if 'aro' in diseno or 'hor' in diseno or 'franja' in diseno:
+            pygame.draw.rect(deco, dos, (0, h * .24, w, h * .22))
+        elif 'band' in diseno or 'diag' in diseno:
+            pygame.draw.polygon(deco, dos, [(0, h * .6), (w * .7, 0), (w, 0), (w, h * .14), (w * .15, h * .85)])
+        elif 'mitad' in diseno:
+            pygame.draw.rect(deco, dos, (w / 2, 0, w / 2, h))
+        else:
+            for i in (1, 3):
+                pygame.draw.rect(deco, dos, (w * i / 5, 0, w / 5, h))
+        mascara = pygame.Surface((w, h), pygame.SRCALPHA)
+        pygame.draw.polygon(mascara, (255, 255, 255, 255), pts)
+        deco.blit(mascara, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
+        s.blit(deco, (0, 0))
+        pygame.draw.polygon(s, TINTA, pts, k * 2)
+        return pygame.transform.smoothscale(s, (w // k, h // k))
+    s = capa(('insignia', uno, dos, diseno, alto), crear)
+    r = s.get_rect(center=(int(centro[0]), int(centro[1])))
+    pygame.draw.rect(screen, PAPEL, (r.x - 2, r.y - 2, r.width + 4, int(r.height * .62)))   # se ve sobre tinta
+    screen.blit(s, r)
+
+
+def titulo_bloque(screen, rect, t: str, derecha: str = '', alto: int = 36) -> int:
+    """La franja negra con el título de una viñeta (o tabla). Devuelve la y donde empieza el contenido."""
+    r = pygame.Rect(rect)
+    pygame.draw.rect(screen, TINTA, (r.x, r.y, r.width, alto))
+    d = 0
+    if derecha:
+        d = texto(screen, derecha, (r.right - 14, r.y + alto // 2), 17, 'negrita', PAPEL, 'midright', r.width // 2).width
+    texto(screen, t, (r.x + 14, r.y + alto // 2 + 1), 26, 'titulo', PAPEL, 'midleft', r.width - 40 - d)
+    return r.y + alto
+
+
+def encabezados(screen, rect, columnas: list, activa: Optional[int] = None, desc: bool = True, px: int = 16) -> None:
+    """Cabecera negra de una tabla: [(título, x, ancla)] con ancla 'midleft', 'center' o 'midright'.
+    La columna `activa` (la del orden) va en blanco con su flecha."""
+    r = pygame.Rect(rect)
+    pygame.draw.rect(screen, TINTA, r)
+    for i, (t, x, ancla) in enumerate(columnas):
+        if i == activa:
+            d = fuente(px, 'negrita').size(t + ' ↓')[0]
+            x0 = x if ancla == 'midleft' else x - d if ancla == 'midright' else x - d // 2
+            pygame.draw.rect(screen, PAPEL, (x0 - 6, r.y + 3, d + 12, r.height - 6))
+            texto(screen, t + (' ↓' if desc else ' ↑'), (x, r.centery), px, 'negrita', TINTA, ancla)
+        else:
+            texto(screen, t, (x, r.centery), px, 'negrita', PAPEL, ancla)
+
+
+def franja(screen, rect, i: int, elegida: bool = False, encima: bool = False) -> tuple:
+    """Fondo de una fila de tabla (alterna papel y tono; la elegida en tinta). Devuelve (color, secundario)."""
+    r = pygame.Rect(rect)
+    if elegida:
+        pygame.draw.rect(screen, TINTA, r)
+        pygame.draw.rect(screen, ROJO, (r.x, r.y, 6, r.height))
+        return PAPEL, GRIS_CLARO
+    pygame.draw.rect(screen, (206, 206, 206) if encima else TONO if i % 2 else PAPEL, r)
+    return TINTA, GRIS
+
+
+def dibujo(screen, cual: str, centro: tuple, lado: int = 90) -> None:
+    """Dibujitos de tinta para los estados vacíos: balon, lupa, sobre, calendario, copa, disco o dormido."""
+    def crear():
+        k = 4
+        n = 100 * k
+        s = pygame.Surface((n, n), pygame.SRCALPHA)
+        g = 5 * k
+
+        def pl(pts, relleno=PAPEL):
+            q = [(a * k, b * k) for a, b in pts]
+            pygame.draw.polygon(s, relleno, q)
+            pygame.draw.polygon(s, TINTA, q, g)
+
+        def circ(x, y, rad, relleno=PAPEL):
+            pygame.draw.circle(s, relleno, (x * k, y * k), rad * k)
+            pygame.draw.circle(s, TINTA, (x * k, y * k), rad * k, g)
+
+        def linea(a, b, grueso=5):
+            pygame.draw.line(s, TINTA, (a[0] * k, a[1] * k), (b[0] * k, b[1] * k), grueso * k)
+
+        if cual == 'lupa':
+            linea((60, 60), (88, 88), 13)
+            circ(40, 40, 32)
+            linea((28, 36), (38, 26))
+        elif cual == 'sobre':
+            pl([(8, 26), (92, 26), (92, 78), (8, 78)])
+            linea((9, 28), (50, 56))
+            linea((91, 28), (50, 56))
+        elif cual == 'calendario':
+            pl([(12, 18), (88, 18), (88, 90), (12, 90)])
+            pl([(12, 18), (88, 18), (88, 36), (12, 36)], TINTA)
+            linea((28, 10), (28, 24), 7)
+            linea((72, 10), (72, 24), 7)
+            linea((36, 52), (64, 76), 7)
+            linea((64, 52), (36, 76), 7)
+        elif cual == 'copa':
+            for x in (20, 80):
+                circ(x, 30, 14)
+            pl([(22, 12), (78, 12), (70, 52), (56, 64), (44, 64), (30, 52)])
+            pl([(44, 64), (56, 64), (58, 78), (42, 78)], TINTA)
+            pl([(28, 78), (72, 78), (72, 92), (28, 92)])
+        elif cual == 'disco':
+            circ(50, 50, 40, TINTA)
+            circ(50, 50, 15)
+            circ(50, 50, 4, TINTA)
+        else:                                   # balón (o balón dormido)
+            circ(48, 56, 34)
+            import math
+            pl([(48 + 12 * math.sin(i * 2 * math.pi / 5), 56 - 12 * math.cos(i * 2 * math.pi / 5)) for i in range(5)], TINTA)
+            for i in range(5):
+                a = i * 2 * math.pi / 5
+                linea((48 + 12 * math.sin(a), 56 - 12 * math.cos(a)), (48 + 33 * math.sin(a), 56 - 33 * math.cos(a)), 3)
+            if cual == 'dormido':
+                for x, y, t in ((72, 20, 8), (86, 6, 6)):
+                    linea((x, y), (x + t * 1.6, y), 3)
+                    linea((x + t * 1.6, y), (x, y + t * 1.6), 3)
+                    linea((x, y + t * 1.6), (x + t * 1.6, y + t * 1.6), 3)
+        return pygame.transform.smoothscale(s, (lado, lado))
+    s = capa(('dibujo', cual, lado), crear)
+    screen.blit(s, s.get_rect(center=(int(centro[0]), int(centro[1]))))
+
+
+def vacio(screen, rect, cual: str, frase: str, ayuda: str = '') -> None:
+    """Estado vacío: dibujito, frase graciosa y qué hacer, centrados en `rect`."""
+    r = pygame.Rect(rect)
+    ancho = min(520, r.width - 32)
+    l1, l2 = lineas(frase, ancho, 24, 'negrita', 2), lineas(ayuda, ancho, 18, 'texto', 3) if ayuda else []
+    lado = max(48, min(96, r.height - len(l1) * 30 - len(l2) * 22 - 24))
+    y = r.centery - (lado + 10 + len(l1) * 30 + len(l2) * 22) // 2
+    dibujo(screen, cual, (r.centerx, y + lado // 2), lado)
+    y += lado + 10
+    for t in l1:
+        texto(screen, t, (r.centerx, y), 24, 'negrita', TINTA, 'midtop')
+        y += 30
+    for t in l2:
+        texto(screen, t, (r.centerx, y), 18, 'texto', GRIS, 'midtop')
+        y += 22
+
+
 # ════════════════════════════════════════════════════════════ barra de secciones
 SECCIONES = [('inicio', "Inicio"), ('direccion', "Dirección"), ('oficina', "Oficina"),
              ('negociaciones', "Negociaciones"), ('finanzas', "Finanzas"), ('opciones', "Opciones")]

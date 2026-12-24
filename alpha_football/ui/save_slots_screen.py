@@ -5,7 +5,7 @@ Permite elegir un slot del 1 al 5 para guardar la partida actual antes de salir.
 """
 from __future__ import annotations
 
-from alpha_football.ui import navegacion
+from alpha_football.ui import manga as M, navegacion
 import logging
 import pygame
 from typing import Any
@@ -83,15 +83,15 @@ def guardar_slot(estado: dict, slot_n: int) -> None:
 
 
 # v3.9.0: rects expuestos (ayuda H)
-R_PANEL = pygame.Rect(100, 80, 1080, 560)
-R_VOLVER = pygame.Rect(140, 560, 200, 48)
-R_SALIR = pygame.Rect(360, 560, 240, 48)
-R_DETALLES = pygame.Rect(680, 186, 480, 340)
+R_PANEL = pygame.Rect(24, 64, 1232, 632)
+R_VOLVER = pygame.Rect(M.R_VOLVER)
+R_SALIR = pygame.Rect(40, 640, 260, 46)
+R_DETALLES = pygame.Rect(660, 116, 580, 500)
 
 
 def rect_slot(i: int) -> pygame.Rect:
     """v3.9.0: botón del slot i (0-4)."""
-    return pygame.Rect(140, 190 + i * 70, 520, 52)
+    return pygame.Rect(40, 116 + i * 102, 1200, 94)
 
 
 def render(screen: pygame.Surface, estado: dict) -> str | None:
@@ -167,56 +167,45 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
         except Exception as e_events:
             logger.error(f"Error en el ciclo de eventos del frame en save_slots_screen: {e_events}")
 
-        # 1. Dibujar el fondo con gradiente
+        # 1. Fondo y encabezado
         draw_gradient_bg(screen)
-        
-        # 2. Dibujar el panel principal centrado
-        panel_rect = R_PANEL
-        draw_panel(screen, panel_rect)
-
-        # 3. Dibujar títulos
-        draw_text(screen, "GUARDAR PARTIDA — SELECCIONAR SLOT", (140, 110), size='lg', color='verde')
-        draw_text(screen, "Guarda tu progreso en uno de los 5 slots. Sigues jugando después de guardar.", (140, 145), size='sm', color='blanco')
+        volver_rect = R_VOLVER
+        M.cabecera(screen, "Guardar partida", mouse_pos, f"{mi_equipo.nombre}  ·  Jornada {liga.jornada_actual}",
+                   mi_equipo, volver_rect)
+        M.texto(screen, "Guarda tu progreso en uno de los 5 slots. Sigues jugando después de guardar.", (24, 86), 20,
+                'negrita', ancla='midleft')
 
         # 4. Dibujar la lista de slots
         for i in range(5):
             slot_n = i + 1
             slot_rect = rect_slot(i)
-            
+
             hdr = cabeceras[i] if i < len(cabeceras) else None
             es_activo = (estado.get('slot_activo') == slot_n)
 
-            # Etiqueta descriptiva del slot
-            if hdr:
-                nombre_partida = hdr.get('nombre_partida', 'Partida')
-                etiqueta = f"Slot {slot_n}: {nombre_partida}"
-                if es_activo:
-                    etiqueta += " (Activo)"
-            else:
-                etiqueta = f"Slot {slot_n}: [Slot Libre]"
-
-            # Dibujar el botón para el slot
-            hover_slot = slot_rect.collidepoint(mouse_pos)
-            draw_button(screen, slot_rect, etiqueta, hover_slot)
+            con_foco = i == foco and not navegacion.activa(estado)     # v3.6.0: foco de teclado
+            color, sec = M.franja(screen, slot_rect, i, con_foco, slot_rect.collidepoint(mouse_pos))
+            pygame.draw.rect(screen, M.TINTA, slot_rect, 2)
             navegacion.registrar(slot_rect, principal=i == foco,
                                  al_enfocar=lambda n=i: estado.__setitem__('slot_foco', n))
-            if i == foco and not navegacion.activa(estado):  # v3.6.0: foco de teclado
-                pygame.draw.rect(screen, COLORS.get('dorado', (255, 215, 0)), slot_rect.inflate(8, 8),
-                                 width=2)
-
-            # Mostrar los detalles de la partida del slot en la columna derecha
+            x, yc = slot_rect.x + 24, slot_rect.centery
+            M.texto(screen, slot_n, (x + 16, yc), 62, 'titulo', color, 'center')
             if hdr:
-                # v0.8.7.2: dos líneas con DT + equipo y temp/jor/presupuesto
-                nombre_dt = hdr.get('dt_nombre', '—')
-                nombre_club = hdr.get('equipo_nombre', '—')
-                draw_text(screen, f"DT: {nombre_dt}  ·  {nombre_club}",
-                          (690, 190 + i * 70 + 6), size='md', color='dorado')
+                club = hdr.get('equipo_nombre', '—')
+                M.insignia(screen, club, (x + 80, yc), 56)
+                M.texto(screen, hdr.get('nombre_partida', 'Partida'), (x + 120, yc - 16), 28, 'negrita', color,
+                        'midleft', 440)
+                M.texto(screen, "Partida activa" if es_activo else "Guardada", (x + 120, yc + 18), 18, 'texto', sec,
+                        'midleft')
+                M.texto(screen, f"DT: {hdr.get('dt_nombre', '—')}  ·  {club}", (R_DETALLES.x, yc - 16), 22, 'negrita',
+                        color, 'midleft', R_DETALLES.width - 20)
                 pres = int(hdr.get('presupuesto', 0) or 0)
-                pres_m = pres / 1_000_000
-                info_linea = f"Temp {hdr.get('temporada', 1)}  ·  Jor {hdr.get('jornada', 1)}  ·  ${pres_m:.1f}M"
-                draw_text(screen, info_linea, (690, 190 + i * 70 + 30), size='sm', color='azul')
+                M.texto(screen, f"Temporada {hdr.get('temporada', 1)}  ·  Jornada {hdr.get('jornada', 1)}  ·  "
+                                f"${pres / 1_000_000:.1f}M", (R_DETALLES.x, yc + 18), 19, 'texto', sec, 'midleft')
             else:
-                draw_text(screen, "Espacio vacío y disponible", (690, 190 + i * 70 + 15), size='md', color='blanco')
+                M.texto(screen, "Slot libre", (x + 120, yc), 28, 'negrita', color, 'midleft')
+                M.texto(screen, "Espacio vacío: aquí cabe otra gloria (u otro despido).", (R_DETALLES.x, yc), 19,
+                        'texto', sec, 'midleft', R_DETALLES.width - 20)
 
             # Procesar el click en un slot para realizar el guardado
             if (click_pos and slot_rect.collidepoint(click_pos)) or elegido == i:
@@ -254,11 +243,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                     estado.pop('salir_tras_guardar', None)
                     return estado.get('save_slots_return', 'league_screen')
 
-        # 5. Botón VOLVER para cancelar la acción
-        volver_rect = R_VOLVER
-        hover_volver = volver_rect.collidepoint(mouse_pos)
-        draw_button(screen, volver_rect, "VOLVER", hover_volver)
-
+        # 5. VOLVER (en el encabezado) cancela la acción
         if click_pos and volver_rect.collidepoint(click_pos):
             estado.pop('salir_tras_guardar', None)
             pantalla_retorno = estado.get('save_slots_return', 'league_screen')
@@ -273,11 +258,11 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
 
         # v3.6.0: ayuda de teclado / confirmación de borrado
         if estado.get('slot_borrar'):
-            draw_text(screen, f"¿Borrar el slot {estado['slot_borrar']}? Enter/Supr confirma · Esc cancela",
-                      (630, 574), size='sm', color='rojo')
+            M.aviso(screen, f"¿Borrar el slot {estado['slot_borrar']}? Enter/Supr confirma · Esc cancela",
+                    (760, salir_rect.centery), True)
         else:
-            draw_text(screen, "↑↓ elegir · Enter guardar · Supr borrar · Esc volver", (630, 574),
-                      size='sm', color='azul', shadow=False)
+            M.texto(screen, "↑↓ elegir · Enter guardar · Supr borrar · Esc volver", (1240, salir_rect.centery), 18,
+                    'texto', M.GRIS, 'midright')
 
         return None
     except Exception as e_fatal_render:

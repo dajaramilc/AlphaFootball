@@ -6,7 +6,7 @@ puestos más flojos de tu once y que puedes pagar.
 """
 from __future__ import annotations
 
-from alpha_football.ui import navegacion
+from alpha_football.ui import manga as M, navegacion
 import logging
 from typing import Optional
 import pygame
@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 
 
 def _rects_tarjetas(n: int) -> list:
-    return [pygame.Rect(16 + i * 422, 120, 404, 520) for i in range(n)]
+    return [pygame.Rect(24 + i * 418, 120, 396, 576) for i in range(n)]
 
 
 def _rects_fichar(n: int) -> list:
@@ -52,7 +52,7 @@ def _favorito(estado: dict, jugador) -> None:
 
 
 def _volver() -> pygame.Rect:
-    return pygame.Rect(1116, 12, 148, 40)
+    return pygame.Rect(M.R_VOLVER)
 
 
 def _envolver(texto: str, ancho: int) -> list:
@@ -114,7 +114,6 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                         return N.iniciar_negociacion(estado, j, club, 'fichaje', 'ojeador_screen')
 
         draw_gradient_bg(screen)
-        draw_text(screen, "OJEADOR", (16, 12), size='lg', color='dorado')
         liga = estado.get('liga')
         try:
             from alpha_football.market import ventana_mercado_abierta
@@ -122,36 +121,38 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         except Exception:
             abierta = True
         temporada, ventana = N._clave_ventana(estado)
-        draw_text(screen, f"Informe para la ventana de {ventana} de la T{temporada}"
-                          f"  ·  Mercado {'ABIERTO' if abierta else 'cerrado (puedes fichar igual)'}"
-                          f"  ·  Presupuesto ${mi.balance / 1_000_000:.1f}M",
-                  (16, 56), size='sm', color='verde' if abierta else 'azul')
-        draw_text(screen, "Refuerza los puestos más flojos de tu mejor once, dentro de tu presupuesto.  "
-                          "F: agregar a favoritos al jugador con foco.", (16, 82), size='sm', color='azul')
-        draw_button(screen, _volver(), "VOLVER", _volver().collidepoint(mouse_pos))
+        M.cabecera(screen, "Ojeador", mouse_pos,
+                   f"Ventana de {ventana} de la T{temporada}  ·  Mercado "
+                   f"{'abierto' if abierta else 'cerrado (puedes fichar igual)'}  ·  Presupuesto ${mi.balance / 1_000_000:.1f}M",
+                   mi, _volver())
+        M.texto(screen, "Refuerza los puestos más flojos de tu mejor once, sin reventar la caja. "
+                        "F manda a favoritos al jugador con foco.", (24, 88), 19, 'texto', M.GRIS, 'midleft', 1232)
 
         if not recs:
-            draw_text(screen, "El ojeador no encontró fichajes que mejoren tu once con tu presupuesto.",
-                      (16, 160), size='md', color='blanco')
+            M.vacio(screen, (24, 120, 1232, 560), 'lupa', "El ojeador volvió con las manos vacías.",
+                    "Nadie mejora tu once con esta plata: vende algo o espera la próxima ventana.")
         for (j, club, etiqueta, precio, motivo), caja, bf in zip(recs, _rects_tarjetas(len(recs)), _rects_fichar(len(recs))):
-            draw_panel(screen, caja)
-            x, y = caja.x + 20, caja.y + 16
-            draw_text(screen, f"{j.nombre} {j.apellido}"[:24], (x, y), size='lg', color='dorado')
-            y += 42
-            draw_text(screen, f"{getattr(club, 'nombre', 'Agente libre')[:26]}  ·  {etiqueta}", (x, y), size='sm', color='azul')
-            y += 28
-            draw_text(screen, f"{j.posicion}  ·  {j.edad} años", (x, y), size='md', color='blanco')
-            y += 34
-            draw_text(screen, f"MEDIA {j.overall}   POT {getattr(j, 'potencial', 0) or '?'}", (x, y), size='lg', color='verde')
-            y += 46
-            draw_text(screen, f"Precio ${precio / 1_000_000:.1f}M", (x, y), size='md', color='blanco')
-            y += 40
-            draw_text(screen, "Por qué:", (x, y), size='sm', color='dorado')
-            y += 24
-            for linea in _envolver(motivo, caja.width - 40):
-                draw_text(screen, linea, (x, y), size='sm', color='blanco')
-                y += 22
-            draw_button(screen, bf, "FICHAR", bf.collidepoint(mouse_pos))
+            M.vineta(screen, caja)
+            M.titulo_bloque(screen, caja, f"{j.nombre} {j.apellido}", j.posicion, 44)
+            x, ancho = caja.x + 18, caja.width - 36
+            M.insignia(screen, club, (x + 16, caja.y + 76), 40)
+            M.texto(screen, getattr(club, 'nombre', 'Agente libre'), (x + 40 if club else x, caja.y + 66), 21, 'negrita',
+                    ancla='midleft', ancho=ancho - 40)
+            M.texto(screen, f"{etiqueta}  ·  {j.edad} años", (x + 40 if club else x, caja.y + 90), 17, 'texto', M.GRIS,
+                    'midleft', ancho - 40)
+            y = caja.y + 114
+            for k, (rotulo, valor) in enumerate((("MEDIA", j.overall), ("TECHO", getattr(j, 'potencial', 0) or '?'),
+                                                 ("PRECIO", f"${precio / 1_000_000:.1f}M"))):
+                c = pygame.Rect(x + k * 122, y, 116, 84)
+                pygame.draw.rect(screen, M.TINTA if k == 0 else M.TONO, c)
+                tinta = M.PAPEL if k == 0 else M.TINTA
+                M.texto(screen, rotulo, (c.centerx, c.y + 16), 15, 'negrita', tinta, 'center')
+                M.texto(screen, valor, (c.centerx, c.y + 52), 46 if k < 2 else 38, 'titulo', tinta, 'center', c.width - 8)
+            y += 104
+            M.texto(screen, "Por qué lo quiere el ojeador", (x, y), 19, 'negrita')
+            pygame.draw.line(screen, M.TINTA, (x, y + 26), (x + ancho, y + 26), 2)
+            M.parrafo(screen, motivo, (x, y + 36, ancho, _rects_favorito(1)[0].y - y - 44), 19)
+            M.boton(screen, bf, "FICHAR", bf.collidepoint(mouse_pos), principal=caja.x == 24)
         from alpha_football.ui.ficha_jugador import dibujar_boton_favorito      # v0.4.27.0
         for (j, _c, _e, _p, _m), rf in zip(recs, _rects_favorito(len(recs))):
             dibujar_boton_favorito(screen, rf, estado, j, mouse_pos)
@@ -159,10 +160,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         marcar(screen, rects_foco[foco])
         msg = estado.get('ojeador_msg')
         if msg and pygame.time.get_ticks() < msg[1]:
-            s = get_font('md').render(msg[0], True, COLORS['bg'])
-            caja = s.get_rect(center=(SCREEN_W // 2, 680)).inflate(40, 16)
-            pygame.draw.rect(screen, COLORS.get(msg[2], COLORS['verde']), caja)
-            screen.blit(s, s.get_rect(center=caja.center))
+            M.aviso(screen, msg[0], (SCREEN_W // 2, 668), msg[2] == 'rojo')
         return None
     except Exception as e:
         logger.error(f"Error en ojeador_screen: {e}", exc_info=True)

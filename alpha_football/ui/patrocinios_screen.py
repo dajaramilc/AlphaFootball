@@ -6,7 +6,8 @@ comercial; y las ofertas del espacio elegido: firmar (con o sin prima), negociar
 """
 from __future__ import annotations
 
-from alpha_football.ui import navegacion
+from alpha_football.ui import manga as M, navegacion
+from alpha_football.ui import logos_marcas as LOGOS
 import logging
 from typing import Optional
 import pygame
@@ -26,47 +27,34 @@ except Exception:
     def draw_text(screen, text, pos, size='md', color='blanco', shadow=True): pass
 
 from alpha_football import patrocinios as P
-from alpha_football.ui.objetivos_screen import barra
 
 logger = logging.getLogger(__name__)
 
 ESPACIOS = [esp for esp, _w in P.ESPACIOS]
-R_OFERTAS = pygame.Rect(16, 392, 1248, 304)        # termina en y=696 (barra de atajos)
-OFERTA_Y0, OFERTA_H = 430, 86
+R_OFERTAS = pygame.Rect(24, 392, 1232, 304)        # termina en y=696 (barra de atajos)
+OFERTA_Y0, OFERTA_H = 432, 87
 PERFIL_TXT = {'conservadora': "Conservadora", 'equilibrada': "Equilibrada", 'ambiciosa': "Ambiciosa"}
 
 
 def _rects() -> dict:
-    return {'volver': pygame.Rect(1116, 12, 148, 40), 'reputacion': pygame.Rect(16, 54, 760, 24)}
+    return {'volver': pygame.Rect(M.R_VOLVER), 'reputacion': pygame.Rect(24, 60, 760, 26)}
 
 
 def _rect_espacio(i: int) -> pygame.Rect:
-    return pygame.Rect(16 + i * 421, 110, 405, 270)
+    return pygame.Rect(24 + i * 414, 114, 404, 270)
 
 
 def _rect_rescindir(i: int) -> pygame.Rect:
     r = _rect_espacio(i)
-    return pygame.Rect(r.x + 16, r.bottom - 48, 170, 36)
+    return pygame.Rect(r.right - 162, r.bottom - 42, 150, 32)
 
 
 def _rects_oferta(k: int) -> dict:
     y = OFERTA_Y0 + k * OFERTA_H
-    return {'fila': pygame.Rect(24, y, R_OFERTAS.width - 16, OFERTA_H - 6),
-            'firmar': pygame.Rect(770, y + 20, 104, 40), 'prima': pygame.Rect(882, y + 20, 104, 40),
-            'n1': pygame.Rect(994, y + 20, 80, 40), 'n2': pygame.Rect(1082, y + 20, 80, 40),
-            'rechazar': pygame.Rect(1170, y + 20, 86, 40)}
-
-
-def _corto(texto: str, ancho: int, size: str = 'sm') -> str:
-    try:
-        f = get_font(size)
-        if f.size(texto)[0] <= ancho:
-            return texto
-        while texto and f.size(texto + "…")[0] > ancho:
-            texto = texto[:-1]
-        return texto + "…"
-    except Exception:
-        return texto[:48]
+    return {'fila': pygame.Rect(28, y, R_OFERTAS.width - 8, OFERTA_H - 2),
+            'firmar': pygame.Rect(760, y + 22, 104, 40), 'prima': pygame.Rect(872, y + 22, 104, 40),
+            'n1': pygame.Rect(984, y + 22, 80, 40), 'n2': pygame.Rect(1072, y + 22, 80, 40),
+            'rechazar': pygame.Rect(1160, y + 22, 86, 40)}
 
 
 def _salir(estado: dict) -> str:
@@ -160,74 +148,83 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
 
         # --- dibujo ---
         draw_gradient_bg(screen)
-        draw_text(screen, "PATROCINIOS", (16, 12), size='lg', color='dorado')
-        draw_button(screen, rects['volver'], "VOLVER", rects['volver'].collidepoint(mouse_pos))
+        M.cabecera(screen, "Patrocinios", mouse_pos,
+                   f"Fijo anual {P._m(P.ingreso_anual(estado))}  ·  Por jornada {P._m(P.cobro_jornada(estado))}",
+                   estado.get('mi_equipo'), rects['volver'])
         rep = int(p.get('reputacion', 50))
-        draw_text(screen, f"Reputación comercial {rep}/100", (16, 56), size='sm', color='azul')
-        barra(screen, pygame.Rect(270, 62, 200, 12), rep / 100, 'verde' if rep >= 50 else 'dorado' if rep >= 15 else 'rojo')
-        draw_text(screen, f"Fijo anual: {P._m(P.ingreso_anual(estado))}  ·  Por jornada: {P._m(P.cobro_jornada(estado))}",
-                  (490, 56), size='sm', color='blanco')
+        M.texto(screen, f"Reputación comercial {rep}/100", (24, 73), 19, 'negrita', ancla='midleft')
+        M.barra(screen, (268, 66, 220, 14), rep, 100, M.ROJO if rep < 15 else M.TINTA)
         if estado.get('patro_msg'):
-            draw_text(screen, _corto(str(estado['patro_msg']), 1240), (16, 84), size='sm',
-                      color='rojo' if confirma is not None else 'verde')
+            M.texto(screen, estado['patro_msg'], (24, 99), 18, 'negrita', M.ROJO if confirma is not None else M.TINTA,
+                    'midleft', 1232, 14)
 
         n = max(1, int(getattr(estado.get('liga'), 'num_jornadas', 22) or 22))
         for i, esp in enumerate(ESPACIOS):
             r = _rect_espacio(i)
             navegacion.registrar(r, principal=i == esp_i)
-            draw_panel(screen, r)
-            if i == esp_i:
-                pygame.draw.rect(screen, COLORS['dorado'], r, width=2)
-            x, y = r.x + 16, r.y + 12
+            M.vineta(screen, r)
             n_of = len(P.ofertas_de(estado, esp))
-            draw_text(screen, P.NOMBRE_ESPACIO[esp].upper() + (f"  ·  {n_of} oferta{'s' if n_of != 1 else ''}" if n_of else ""),
-                      (x, y), size='sm', color='dorado')
+            M.titulo_bloque(screen, r, P.NOMBRE_ESPACIO[esp], f"{n_of} oferta{'s' if n_of != 1 else ''}" if n_of else "", 36)
+            if i == esp_i:
+                pygame.draw.rect(screen, M.ROJO, r, 5)
+            x, y, ancho = r.x + 16, r.y + 36, r.width - 32
             c = p['contratos'].get(esp)
             if not c:
-                draw_text(screen, "SIN PATROCINADOR", (x, y + 34), size='md', color='rojo')
-                draw_text(screen, f"Dejas de cobrar {P._m(P.valor_referencia(estado, esp) // n)} por jornada",
-                          (x, y + 74), size='sm', color='blanco')
-                draw_text(screen, "Las ofertas llegan en las ventanas de pases." if not n_of else "Elige una oferta abajo.",
-                          (x, y + 100), size='sm', color='azul')
+                M.vacio(screen, (r.x, y + 4, r.width, r.height - 44), 'balon', "Aquí no paga ni la tienda del barrio.",
+                        f"Pierdes {P._m(P.valor_referencia(estado, esp) // n)} por jornada. "
+                        + ("Elige una oferta abajo." if n_of else "Las ofertas llegan en las ventanas de pases."))
                 continue
-            draw_text(screen, _corto(c['marca'], r.width - 32, 'lg'), (x, y + 28), size='lg', color='blanco')
-            draw_text(screen, f"{c['rubro'].capitalize()}  ·  {PERFIL_TXT.get(c['perfil'], c['perfil'])}", (x, y + 68), size='sm', color='azul')
-            draw_text(screen, f"Fijo {P._m(c['fijo'])}/año  ·  Bono {P._m(c['bono'])}", (x, y + 94), size='sm', color='verde')
-            draw_text(screen, _corto(c['objetivo']['texto'], r.width - 32), (x, y + 122), size='sm', color='blanco')
+            s = LOGOS.logo(c['marca'], ancho, 80, 'color')
+            screen.blit(s, s.get_rect(center=(r.centerx, y + 48)))
+            M.texto(screen, f"{c['marca']}  ·  {c['rubro'].capitalize()}  ·  {PERFIL_TXT.get(c['perfil'], c['perfil'])}",
+                    (x, y + 100), 17, 'texto', M.GRIS, 'midleft', ancho)
+            M.texto(screen, f"Fijo {P._m(c['fijo'])}/año  ·  Bono {P._m(c['bono'])}", (x, y + 126), 20, 'negrita',
+                    ancla='midleft', ancho=ancho)
+            M.texto(screen, c['objetivo']['texto'], (x, y + 154), 17, ancla='midleft', ancho=ancho, minimo=14)
             frac = P.progreso(estado, c)
-            barra(screen, pygame.Rect(x, y + 150, r.width - 32, 12), frac, 'verde' if frac >= 1.0 else 'dorado')
+            M.barra(screen, (x, y + 170, ancho, 12), frac, 1.0, M.TINTA)
             anios = int(c.get('anios', 1))
-            draw_text(screen, f"Le queda{'n' if anios != 1 else ''} {anios} año{'s' if anios != 1 else ''}",
-                      (x, y + 172), size='sm', color='rojo' if anios <= 1 else 'blanco')
+            M.texto(screen, f"Le queda{'n' if anios != 1 else ''} {anios} año{'s' if anios != 1 else ''}",
+                    (x, _rect_rescindir(i).centery), 18, 'negrita', M.ROJO if anios <= 1 else M.TINTA, 'midleft')
             rr = _rect_rescindir(i)
-            draw_button(screen, rr, "CONFIRMAR" if confirma == esp else "RESCINDIR",
-                        rr.collidepoint(mouse_pos) or confirma == esp)
+            M.boton(screen, rr, "CONFIRMAR" if confirma == esp else "RESCINDIR",
+                    rr.collidepoint(mouse_pos), principal=confirma == esp)
 
-        draw_panel(screen, R_OFERTAS)
-        draw_text(screen, f"OFERTAS PARA {P.NOMBRE_ESPACIO[espacio].upper()}", (R_OFERTAS.x + 16, R_OFERTAS.y + 10),
-                  size='sm', color='dorado')
+        M.vineta(screen, R_OFERTAS)
+        M.titulo_bloque(screen, R_OFERTAS, f"Ofertas para {P.NOMBRE_ESPACIO[espacio].lower()}", "", 36)
         if not ofertas:
-            texto = ("Este espacio ya tiene patrocinador." if p['contratos'].get(espacio)
-                     else "No hay ofertas. Llegan al abrir la ventana de pases de inicio o de invierno.")
-            draw_text(screen, texto, (R_OFERTAS.x + 16, OFERTA_Y0 + 8), size='md', color='blanco')
+            vacio_r = (R_OFERTAS.x, R_OFERTAS.y + 36, R_OFERTAS.width, R_OFERTAS.height - 36)
+            if p['contratos'].get(espacio):
+                M.vacio(screen, vacio_r, 'balon', "Este espacio ya tiene dueño.", "Rescinde si quieres escuchar a otros.")
+            else:
+                M.vacio(screen, vacio_r, 'dormido', "Nadie ofrece nada. Ni una panadería.",
+                        "Llegan al abrir la ventana de pases de inicio o de invierno.")
         for k, o in enumerate(ofertas[:3]):
             ro = _rects_oferta(k)
             navegacion.registrar(ro['fila'])
+            M.franja(screen, ro['fila'], k, encima=k == of_i)
             if k == of_i:
-                pygame.draw.rect(screen, COLORS['sel'], ro['fila'])
-            x, y = ro['fila'].x + 10, ro['fila'].y + 4
+                pygame.draw.rect(screen, M.TINTA, ro['fila'], 3)
+                pygame.draw.rect(screen, M.ROJO, (ro['fila'].x, ro['fila'].y, 8, ro['fila'].height))
+            caja_logo = pygame.Rect(ro['fila'].x + 16, ro['fila'].y + 6, 170, ro['fila'].height - 12)
+            pygame.draw.rect(screen, M.PAPEL, caja_logo)
+            pygame.draw.rect(screen, M.TINTA, caja_logo, 1)
+            s = LOGOS.logo(o['marca'], caja_logo.width - 14, caja_logo.height - 10, 'color')
+            screen.blit(s, s.get_rect(center=caja_logo.center))
+            x, y, ancho = caja_logo.right + 16, ro['fila'].y, ro['firmar'].x - caja_logo.right - 28
             titulo = f"{o['marca']}  ·  {o['rubro'].capitalize()}  ·  {PERFIL_TXT.get(o['perfil'], o['perfil'])}"
-            draw_text(screen, _corto(titulo + ("  ·  RENOVACIÓN" if o.get('renovacion') else ""), 720, 'md'), (x, y),
-                      size='md', color='dorado' if o.get('renovacion') else 'blanco')
-            draw_text(screen, f"Fijo {P._m(o['fijo'])}/año  ·  Bono {P._m(o['bono'])}  ·  {o['anios']} año{'s' if o['anios'] != 1 else ''}"
-                              f"  ·  Prima {P._m(int(o['fijo'] * P.PRIMA_FRAC))}", (x, y + 31), size='sm', color='verde')
-            draw_text(screen, _corto("Objetivo: " + o['objetivo']['texto'], 720), (x, y + 54), size='sm', color='blanco')
-            draw_button(screen, ro['firmar'], "FIRMAR", ro['firmar'].collidepoint(mouse_pos))
-            draw_button(screen, ro['prima'], "PRIMA", ro['prima'].collidepoint(mouse_pos))
+            M.texto(screen, titulo + ("  ·  RENOVACIÓN" if o.get('renovacion') else ""), (x, y + 18), 21, 'negrita',
+                    ancla='midleft', ancho=ancho)
+            M.texto(screen, f"Fijo {P._m(o['fijo'])}/año  ·  Bono {P._m(o['bono'])}  ·  {o['anios']} año{'s' if o['anios'] != 1 else ''}"
+                            f"  ·  Prima {P._m(int(o['fijo'] * P.PRIMA_FRAC))}", (x, y + 44), 18, ancla='midleft', ancho=ancho)
+            M.texto(screen, "Objetivo: " + o['objetivo']['texto'], (x, y + 68), 17, 'texto', M.GRIS, 'midleft', ancho, 14)
+            M.boton(screen, ro['firmar'], "FIRMAR", ro['firmar'].collidepoint(mouse_pos),
+                    principal=k == of_i and confirma is None)
+            M.boton(screen, ro['prima'], "PRIMA", ro['prima'].collidepoint(mouse_pos))
             if not o.get('negociada'):
-                draw_button(screen, ro['n1'], "+10%", ro['n1'].collidepoint(mouse_pos))
-                draw_button(screen, ro['n2'], "+20%", ro['n2'].collidepoint(mouse_pos))
-            draw_button(screen, ro['rechazar'], "NO", ro['rechazar'].collidepoint(mouse_pos))
+                M.boton(screen, ro['n1'], "+10%", ro['n1'].collidepoint(mouse_pos))
+                M.boton(screen, ro['n2'], "+20%", ro['n2'].collidepoint(mouse_pos))
+            M.boton(screen, ro['rechazar'], "NO", ro['rechazar'].collidepoint(mouse_pos))
         return None
     except Exception as e:
         logger.error(f"Error en patrocinios_screen: {e}", exc_info=True)
