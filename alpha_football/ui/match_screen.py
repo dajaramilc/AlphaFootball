@@ -18,7 +18,7 @@ from alpha_football.ui import partido_visual as PV
 from alpha_football.ui import vinetas as V
 from alpha_football.ui.partido_visual import (R_DESCANSO, R_DESCANSO_DATOS, R_DESCANSO_EQUIPO, R_DESCANSO_RIVAL,
                                               R_DESCANSO_SEGUIR, R_MARCADOR, R_NUMEROS, R_PENALES, R_PENALES_DEFINIR,
-                                              R_PENALES_LISTA, R_RIVAL, R_RIVAL_PANEL, R_RIVAL_VOLVER, R_SELECTOR, R_TACTICA,
+                                              R_PENALES_LISTA, R_RIVAL, R_RIVAL_PANEL, R_RIVAL_VOLVER, R_SEGUNDO, R_SELECTOR, R_TACTICA,
                                               R_TRANSMISION, R_VELOCIDAD, R_VINETA)
 
 logger = logging.getLogger(__name__)
@@ -444,6 +444,45 @@ def _cambiar_mentalidad_en_vivo(estado: dict, user_eq: Any, local: Any, visitant
         f"Min {minuto}: » DT: mentalidad {NOMBRE_MENTALIDAD.get(nueva, nueva)}")
 
 
+MINUTOS_BANCA = 5        # cada cuánto vuelve a mirar el segundo entrenador aunque no pase nada
+MINUTOS_AVISO_PLAN = 5   # lo que dura el «¡Cambiaron!»
+
+
+def _banca(estado: dict, user_eq: Any, local: Any, visitante: Any, minuto: int) -> Optional[dict]:
+    """Lo que dice el segundo entrenador. Solo se vuelve a pensar si algo cambió o pasaron unos minutos."""
+    lado, ctx = _lado_user(local, user_eq), estado.get('sim_ctx')
+    if lado is None or ctx is None:
+        return None
+    gl, gv = estado.get('sim_goles_l', 0), estado.get('sim_goles_v', 0)
+    marca = (id(ctx), gl, gv, minuto // MINUTOS_BANCA, repr(ctx.planes), repr(ctx.estilos), repr(getattr(user_eq, 'ordenes', None)),
+             user_eq.estilo_dt, getattr(getattr(user_eq, 'alineacion_activa', None), 'formacion', ''),
+             tuple(id(j) for l in 'lv' for j in ctx.en_cancha.get(l, [])))
+    guardada = estado.get('sim_banca')
+    if not guardada or guardada['marca'] != marca:
+        from alpha_football import ordenes
+        try:
+            datos = ordenes.banca(ctx, local, visitante, lado, gl - gv if lado == 'l' else gv - gl, minuto)
+        except Exception as e:
+            logger.error(f"El segundo entrenador se quedó callado: {e}", exc_info=True)
+            datos = {'lectura': ["No les encuentro nada raro."], 'consejos': []}
+        guardada = estado['sim_banca'] = {'marca': marca, 'datos': datos}
+    return guardada['datos']
+
+
+def _hacer_caso(estado: dict, user_eq: Any, local: Any, visitante: Any, i: int, minuto: int) -> None:
+    """Pone el consejo `i` y vuelve a jugar lo que falta de la mitad. Vale solo para este partido (_restaurar_alineacion)."""
+    from alpha_football import ordenes
+    lista = (_banca(estado, user_eq, local, visitante, minuto) or {}).get('consejos', [])
+    if i >= len(lista):
+        return
+    ordenes.aplicar(user_eq, lista[i]['cambio'])
+    _resimular(estado, local, visitante, user_eq, minuto)
+    linea = f"Min {minuto}: » DT: {lista[i]['titulo']}"
+    estado.setdefault('sim_comentarios', []).append(linea)
+    estado.setdefault('sim_filas', {})[linea] = 'orden'
+    estado['sim_cambiaron'] = None
+
+
 # v4.1.0: pausas del reloj en vivo. La del gol dura lo que su página (gol_animado.py) y un respiro para volver al partido.
 MS_VUELVE_DEL_GOL = 450
 MS_ESPERA_GOL = 900      # lo más que espera la página a que estén sus dibujos (un gol al minuto 1)
@@ -533,7 +572,7 @@ def _mostrar_aviso(estado: dict, aviso: dict) -> None:
 
 MINUTOS_VINETA = 5       # lo que dura en pantalla una jugada antes de volver al juego corrido
 # lo que no merece tapar la viñeta de una jugada del mismo minuto
-_VINETA_MENOR = ('mentalidad', 'estilo', 'cambio', 'envion', 'ambiente', 'falta')
+_VINETA_MENOR = ('mentalidad', 'plan', 'estilo', 'cambio', 'envion', 'ambiente', 'falta')
 
 
 def _nueva_vineta(estado: dict, ev: dict) -> None:
@@ -704,7 +743,7 @@ _CLAVES_SIM = ('sim_resultado', 'sim_eventos', 'sim_desarrollo', 'sim_desarrollo
                'sim_cambio_forzado', 'sim_cambio_sel', 'postpartido', 'postpartido_tab', 'postpartido_scroll',
                'sim_penales_resuelto', 'sim_penales_marcador', 'sim_penales_gana_user', 'sim_penales_sel',
                'sim_penales_secuencia', 'sim_penales_cobradores_l', 'sim_penales_cobradores_v',
-               'sim_ment', 'sim_rival_abierto', 'sim_filas', 'sim_vineta', 'sim_gol_desde', 'sim_gol_vineta', 'sim_gol_espera', 'sim_descanso_equipo',
+               'sim_ment', 'sim_rival_abierto', 'sim_filas', 'sim_vineta', 'sim_gol_desde', 'sim_gol_vineta', 'sim_gol_espera', 'sim_banca', 'sim_cambiaron', 'sim_descanso_equipo',
                'sim_penales_cursor')   # la mentalidad de la IA no pasa al marcador del próximo partido
 
 
@@ -1052,6 +1091,8 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                             continue
                         elif tipo in ('caotico', 'poseidos'):
                             detalle = f"(!) {detalle}"   # v4.1.0: sin emoji (la fuente no lo tiene)
+                        elif tipo == 'plan' and lado_ev != _lado_user(local, user_eq):
+                            estado['sim_cambiaron'] = minuto      # el recuadro del segundo entrenador avisa
                         elif tipo == 'mentalidad':
                             # v2.5.0: la IA cambió de mentalidad (se ve en el marcador).
                             estado.setdefault('sim_ment', {})[e.get('equipo_id')] = e.get('mentalidad')
@@ -1138,7 +1179,9 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             PV.vineta(screen, estado, local, visitante, v, animado)
             PV.relato(screen, estado['sim_comentarios'], estado.get('sim_filas', {}), en_pausa)
             PV.panel(screen, estado, local, visitante, mouse_pos, user_eq is not None,
-                     getattr(user_eq, 'mentalidad', 'normal'), int(estado.get('sim_subs_realizadas', 0) or 0))
+                     getattr(user_eq, 'mentalidad', 'normal'), int(estado.get('sim_subs_realizadas', 0) or 0),
+                     _banca(estado, user_eq, local, visitante, minuto),
+                     estado.get('sim_cambiaron') is not None and minuto - estado['sim_cambiaron'] <= MINUTOS_AVISO_PLAN)
 
         # 4. Render de Modales (Goles y Medio Tiempo)
         click_pos = None
@@ -1188,6 +1231,8 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 elif k == pygame.K_r and mostrar_tactica:
                     estado['sim_rival_abierto'] = True
                     teclas = []
+                elif k in (pygame.K_6, pygame.K_7) and mostrar_tactica:
+                    _hacer_caso(estado, user_eq, local, visitante, k - pygame.K_6, minuto)
                 elif pygame.K_1 <= k <= pygame.K_5 and mostrar_tactica:
                     try:
                         from alpha_football.engine import MENTALIDADES
@@ -1204,6 +1249,13 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                     click_pos = None
                     if m != getattr(user_eq, 'mentalidad', 'normal'):
                         _cambiar_mentalidad_en_vivo(estado, user_eq, local, visitante, m, minuto)
+                    break
+
+        if mostrar_tactica and click_pos:
+            for i, r in enumerate(PV.rects_consejo()):
+                if r.collidepoint(click_pos):
+                    click_pos = None
+                    _hacer_caso(estado, user_eq, local, visitante, i, minuto)
                     break
 
         # Clic en TÁCTICA: abre el overlay de ajuste táctico en vivo (pausa el reloj).

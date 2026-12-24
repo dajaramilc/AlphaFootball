@@ -29,9 +29,10 @@ R_TRANSMISION = pygame.Rect(20, 486, 882, 220)
 R_VIVO = pygame.Rect(R_TRANSMISION.x, R_TRANSMISION.y, R_TRANSMISION.width, 62)
 R_PANEL = pygame.Rect(914, 176, 346, 530)
 R_VELOCIDAD = pygame.Rect(1036, 186, 214, 36)
-R_TACTICA = pygame.Rect(924, 232, 160, 44)
-R_RIVAL = pygame.Rect(1090, 232, 160, 44)
-R_NUMEROS = pygame.Rect(914, 516, 346, 190)
+R_TACTICA = pygame.Rect(924, 228, 160, 38)
+R_RIVAL = pygame.Rect(1090, 228, 160, 38)
+R_SEGUNDO = pygame.Rect(914, 368, 346, 196)            # el segundo entrenador
+R_NUMEROS = pygame.Rect(914, 572, 346, 134)
 R_RIVAL_PANEL = pygame.Rect(14, 12, 1252, 696)
 R_RIVAL_VOLVER = pygame.Rect(R_RIVAL_PANEL.x + 760, R_RIVAL_PANEL.bottom - 64, 478, 50)
 R_SELECTOR = pygame.Rect(250, 90, 780, 530)
@@ -52,7 +53,13 @@ def rects_velocidad() -> list:
 
 
 def rects_mentalidad() -> list:
-    return [pygame.Rect(924, 328 + i * 35, 326, 32) for i in range(5)]
+    """Tres arriba y dos abajo, de la más miedosa a la más loca."""
+    return [pygame.Rect(924 + i * 110, 292, 106, 30) for i in range(3)] + [pygame.Rect(924 + i * 165, 326, 161, 30) for i in range(2)]
+
+
+def rects_consejo() -> list:
+    """Los botones «Hacerle caso»."""
+    return [pygame.Rect(R_SEGUNDO.right - 88, R_SEGUNDO.y + 83 + i * 56, 78, 46) for i in range(2)]
 
 
 def fila_selector(i: int) -> pygame.Rect:
@@ -82,9 +89,9 @@ TITULOS = {
     'falta': ("¡FALTA!", "¡LEÑA!"), 'penal_fallado': ("¡LO FALLÓ!",), 'amarilla': ("¡AMARILLA!",), 'roja': ("¡EXPULSADO!",),
     'lesion': ("¡AUCH!",), 'cambio': ("CAMBIO",), 'mentalidad': ("ÓRDENES",), 'estilo': ("NUEVO PLAN",), 'envion': ("¡EN LLAMAS!",),
     'poseidos': ("¡POSEÍDOS!",), 'ambiente': ("¡ARRANCA!",), 'inicio': ("¡ARRANCA!",), 'ataque': ("¡AHÍ VA!", "¡CORRE!", "¡DALE!"),
-    'incidente': ("¿¡QUÉ!?", "¡NO PUEDE SER!", "¡ESTO PASA!"), 'caotico': ("¿¡QUÉ!?",), 'descanso': ("DESCANSO",),
+    'plan': ("¡CAMBIARON!",), 'incidente': ("¿¡QUÉ!?", "¡NO PUEDE SER!", "¡ESTO PASA!"), 'caotico': ("¿¡QUÉ!?",), 'descanso': ("DESCANSO",),
 }
-_ESCENA_DE = {'mentalidad': 'dt', 'estilo': 'dt', 'envion': 'furia', 'poseidos': 'furia', 'ambiente': 'inicio', 'caotico': 'susto'}
+_ESCENA_DE = {'mentalidad': 'dt', 'plan': 'dt', 'estilo': 'dt', 'envion': 'furia', 'poseidos': 'furia', 'ambiente': 'inicio', 'caotico': 'susto'}
 
 
 def _lado_de(ctx, j, defecto: str) -> str:
@@ -311,7 +318,7 @@ def vineta(screen, estado: dict, local, visitante, v: dict, animada: bool) -> No
         M.texto(screen, ln, (r.x + 24, y), px, 'titulo', M.PAPEL, 'midleft')
         y += round(px * .86)
     quien = w['a'] if w['a'] else None
-    if quien and w['tipo'] not in ('mentalidad', 'estilo', 'envion', 'poseidos', 'ambiente', 'inicio', 'descanso'):
+    if quien and w['tipo'] not in ('mentalidad', 'plan', 'estilo', 'envion', 'poseidos', 'ambiente', 'inicio', 'descanso'):
         j, lado = quien
         eq = local if lado == 'l' else visitante
         nls, npx = M.lineas_que_caben(getattr(j, 'nombre_completo', '?'), 250, 28, 'negrita', 2, 18)
@@ -351,7 +358,7 @@ def color_sello(tipo: Optional[str], vivo: bool = False) -> tuple:
     """El fondo del minuto: rojo para lo que se salió de control; si no, papel sobre la tira viva y tinta o gris abajo."""
     if tipo in ('caotico', 'poseidos', 'roja', 'lesion'):
         return M.ROJO
-    return M.PAPEL if vivo else M.TINTA if tipo in ('gol', 'amarilla', 'incidente') else M.TONO
+    return M.PAPEL if vivo else M.TINTA if tipo in ('gol', 'amarilla', 'incidente', 'plan') else M.TONO
 
 
 def r_sello_vivo() -> pygame.Rect:
@@ -394,7 +401,7 @@ def relato(screen, comentarios: list, tipos: dict, pausa: bool) -> None:
         q = pygame.Rect(R_VIVO.x, y + 5, 74, alto - 10)
         pygame.draw.rect(screen, fondo, q)
         M.texto(screen, minuto, q.center, 17, 'negrita', M.TINTA if fondo == M.TONO else M.PAPEL, 'center', q.width - 6)
-        M.texto(screen, t, (q.right + 14, y + alto // 2), 19, 'negrita' if tipo in ('gol', 'roja') else 'texto',
+        M.texto(screen, t, (q.right + 14, y + alto // 2), 19, 'negrita' if tipo in ('gol', 'roja', 'plan') else 'texto',
                 M.GRIS if tipo == 'consecuencia' else M.TINTA, 'midleft', R_VIVO.width - 100, 15)
         pygame.draw.line(screen, M.PISTA, (R_VIVO.x, y + alto - 1), (R_VIVO.right - 1, y + alto - 1))
         y += alto
@@ -452,10 +459,49 @@ def numeros(screen, rect, filas: list, px: int = 18) -> None:
             pygame.draw.rect(screen, M.GRIS, (r.x + w + 4, yb, r.width - w - 4, 3))
 
 
-def panel(screen, estado: dict, local, visitante, mouse_pos, con_equipo: bool, mentalidad: str, subs: int) -> None:
+def segundo_entrenador(screen, banca: Optional[dict], cambiaron: bool, mouse_pos) -> None:
+    """Lo que ve el de al lado en el banco: cómo juegan ellos y hasta dos consejos con su botón (teclas 6 y 7)."""
+    z = R_SEGUNDO
+    M.vineta(screen, z, borde=2)
+    cab = pygame.Rect(z.x, z.y, z.width, 28)
+    pygame.draw.rect(screen, M.ROJO if cambiaron else M.TINTA, cab)
+    M.texto(screen, "¡Cambiaron! Ojo con esto" if cambiaron else "Tu segundo entrenador", (cab.x + 12, cab.centery), 18, 'negrita', M.PAPEL, 'midleft')
+    x, ancho = z.x + 12, z.width - 24
+    if banca is None:
+        M.parrafo(screen, "Hoy miras desde la tribuna: nadie te pide consejo.", (x, cab.bottom + 12, ancho, 60), 17, 'texto', M.GRIS)
+        return
+    ls, px = M.lineas_que_caben(" ".join(banca['lectura'][:2]), ancho, 16, 'texto', 2, 14)
+    for i, ln in enumerate(ls):
+        M.texto(screen, ln, (x, cab.bottom + 14 + i * 18), px, 'texto', M.TINTA, 'midleft', ancho, 13)
+    pygame.draw.line(screen, M.TINTA, (x, z.y + 76), (z.right - 13, z.y + 76), 2)
+    if not banca['consejos']:
+        M.texto(screen, "Vamos bien así.", (z.centerx, z.y + 124), 32, 'titulo', M.TINTA, 'center')
+        M.texto(screen, "No toques nada, jefe.", (z.centerx, z.y + 156), 17, 'texto', M.GRIS, 'center')
+        return
+    for i, (c, r) in enumerate(zip(banca['consejos'], rects_consejo())):
+        for n in range(3):                                      # cuánto ayuda: una, dos o tres rayas
+            pygame.draw.rect(screen, M.TINTA if n < c['mejora'] else M.PISTA, (x, r.bottom - 12 - n * 14, 8, 11))
+        w = r.x - x - 22
+        dice = c['porque'][:1].upper() + c['porque'][1:] + "."
+        tls, tpx = M.lineas_que_caben(c['titulo'], w, 17, 'negrita', 1, 14)
+        if M.fuente(14, 'negrita').size(c['titulo'])[0] > w:            # un nombre largo: el título se lleva dos renglones
+            tls, tpx = M.lineas_que_caben(c['titulo'], w, 15, 'negrita', 2, 14)
+        ls, px = M.lineas_que_caben(dice, w, 15, 'texto', 3 - len(tls), 14)
+        filas = [(ln, tpx, 'negrita', M.TINTA) for ln in tls] + [(ln, px, 'texto', M.GRIS) for ln in ls]
+        for k, (ln, alto, letra, color) in enumerate(filas):
+            M.texto(screen, ln, (x + 16, r.y + 6 + k * 17), alto, letra, color, 'midleft', w, 14)
+        encima = r.collidepoint(mouse_pos)
+        navegacion.registrar(r, "Hacerle caso")
+        M.boton(screen, r, "", encima, registrar=False)
+        for ln, dy in ((f"{i + 6} Hacerle", -9), ("caso", 9)):
+            M.texto(screen, ln, (r.centerx, r.centery + dy), 16, 'negrita', M.PAPEL if encima or M._pulsado(r) else M.TINTA, 'center', r.width - 8)
+
+
+def panel(screen, estado: dict, local, visitante, mouse_pos, con_equipo: bool, mentalidad: str, subs: int,
+          banca: Optional[dict] = None, cambiaron: bool = False) -> None:
     """La columna de mando: velocidad, táctica, rival, mentalidad y los números del partido."""
     from alpha_football.engine import MENTALIDADES, NOMBRE_MENTALIDAD
-    pygame.draw.rect(screen, M.TONO, (R_PANEL.x, R_PANEL.y, R_PANEL.width, R_NUMEROS.y - R_PANEL.y - 8))
+    pygame.draw.rect(screen, M.TONO, (R_PANEL.x, R_PANEL.y, R_PANEL.width, R_SEGUNDO.y - R_PANEL.y - 6))
     M.texto(screen, "Velocidad (V)", (924, R_VELOCIDAD.centery), 17, 'negrita', ancla='midleft')
     factor = estado.get('sim_velocidad_factor', 1) or 1
     for f, r in zip(VELOCIDADES, rects_velocidad()):
@@ -463,21 +509,22 @@ def panel(screen, estado: dict, local, visitante, mouse_pos, con_equipo: bool, m
     if con_equipo:
         M.boton(screen, R_TACTICA, "Táctica (T)", R_TACTICA.collidepoint(mouse_pos), px=19)
         M.boton(screen, R_RIVAL, "Rival (R)", R_RIVAL.collidepoint(mouse_pos), px=19)
-        M.texto(screen, "Mentalidad", (924, 304), 17, 'negrita', ancla='midleft')
-        M.texto(screen, f"Cambios {subs}/5", (1250, 304), 17, 'texto', M.TINTA, 'midright')
+        M.texto(screen, "Mentalidad", (924, 280), 17, 'negrita', ancla='midleft')
+        M.texto(screen, f"Cambios {subs}/5", (1250, 280), 17, 'texto', M.TINTA, 'midright')
         for i, (m, r) in enumerate(zip(MENTALIDADES, rects_mentalidad())):
             t = NOMBRE_MENTALIDAD[m].capitalize()
-            M.boton(screen, r, f"{i + 1}  {t}" + ("  ✓" if m == mentalidad else ""), r.collidepoint(mouse_pos), marcado=m == mentalidad, px=18)
+            M.boton(screen, r, f"{i + 1} {t}", r.collidepoint(mouse_pos), marcado=m == mentalidad, px=17)
     else:
         for r, t in ((R_TACTICA, "Táctica (T)"), (R_RIVAL, "Rival (R)")):
             M.boton(screen, r, t, activo=False, px=19, registrar=False)
+    segundo_entrenador(screen, banca if con_equipo else None, cambiaron, mouse_pos)
     z = R_NUMEROS
     pygame.draw.rect(screen, M.PAPEL, z)
     for eq, x in ((local, z.x), (visitante, z.right - 24)):
         img = V.insignia(eq, 27)
         screen.blit(img, (x, z.y))
     M.texto(screen, "Así va el partido", (z.centerx, z.y + 14), 17, 'negrita', ancla='center')
-    numeros(screen, (z.x, z.y + 30, z.width, z.height - 30), estadisticas(estado.get('sim_eventos_procesados', []), estado.get('sim_ctx'))[:5])
+    numeros(screen, (z.x, z.y + 28, z.width, z.height - 28), estadisticas(estado.get('sim_eventos_procesados', []), estado.get('sim_ctx'))[:5], 16)
 
 
 # ════════════════════════════════════════════════════════════ la página del gol

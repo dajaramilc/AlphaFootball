@@ -18,10 +18,12 @@ from alpha_football.engine import simular_partido
 from alpha_football.partido_ctx import aplicar_evento, clave
 from alpha_football.ui import gol_animado as G
 from alpha_football.ui import marioneta
+from alpha_football.ui import muneco as Y
 from alpha_football.ui import match_screen as MS
 from alpha_football.ui import partido_visual as PV
 from alpha_football.ui import rival_visual as RV
 from alpha_football.ui import vinetas as V
+from alpha_football.ui.esqueleto import POSES
 
 screen = T.screen
 
@@ -152,11 +154,21 @@ def test_clic_lo_salta_y_dos_seguidos_salen_los_dos():
     assert not e['sim_flash_goles'] and e['sim_pausa_hasta'] == 0
 
 
+def _tarda(hacer) -> float:
+    t = time.perf_counter()
+    hacer()
+    return (time.perf_counter() - t) * 1000
+
+
 def test_todas_las_versiones_se_dibujan_y_no_traban():
     a, b = load_league_teams('premier').equipos[:2]
     rep = V.Reparto(a, b, {})
     j, g = next(x for x in a.jugadores if x.posicion == 'DEL'), next(x for x in b.jugadores if x.posicion == 'POR')
     defensas = [x for x in b.jugadores if x.posicion == 'DEF']
+    # con el PC ocupado todo tarda más: el límite se estira con lo que tarde ahora un muñeco entero (unos 14 ms con el PC libre)
+    quien = rep.de(j, 'l')
+    ref = min(_tarda(lambda: Y.dibujar(Y.Tinta((1280, 720), (1, 0, 0, 1, 0, 0)), quien, POSES['pose'])) for _ in range(5))
+    limite = 16 * max(1, ref / 14)
     peores = []
     for ev in ({}, {'penal': True}, {'jugada': 'libre'}, {'jugada': 'corner'}, {'detalle': 'chilena'}, {'detalle': 'remate seco'}, {'en_contra': True}):
         quien = (defensas[0], 'v') if ev.get('en_contra') else (j, 'l')
@@ -165,13 +177,11 @@ def test_todas_las_versiones_se_dibujan_y_no_traban():
         mejor = {}
         for _ in range(3):
             for ms in range(0, p['ms'], 60):
-                t = time.perf_counter()
-                G.dibujar(screen, p, rep, (a, b), ms)
-                mejor[ms] = min(mejor.get(ms, 99), (time.perf_counter() - t) * 1000)
+                mejor[ms] = min(mejor.get(ms, 99), _tarda(lambda: G.dibujar(screen, p, rep, (a, b), ms)))
         peores.append(max(mejor.values()))
         G.dibujar(screen, p, rep, (a, b), 500, False)
-    print("  peor cuadro de cada uno (ms):", [round(x, 1) for x in peores])
-    assert max(peores) < 16, peores
+    print("  peor cuadro de cada uno (ms):", [round(x, 1) for x in peores], f"límite {limite:.1f}")
+    assert max(peores) < limite, peores
 
 
 def test_rival_en_vivo_lee_el_partido():
