@@ -224,6 +224,34 @@ def test_hacerle_caso_gana_puntos():
     assert despues[0] - despues[1] > antes[0] - antes[1]
 
 
+def test_meter_la_pierna_trae_tarjetas():
+    a, b = gemelos()
+
+    def cuenta(n=2500):
+        random.seed(9)
+        t = g = 0
+        for _ in range(n):
+            sano(a, b)
+            r = E.simular_partido(a, b, aplicar_fisico=False)
+            t += sum(1 for e in r.eventos if e['tipo'] in ('amarilla', 'roja') and e['equipo_id'] == a.id and e['lado'] == 'l')
+            g += r.goles_visitante
+        return t / n, g / n
+    a.ordenes = {'entradas': -1}
+    suave = cuenta()
+    a.ordenes = {'entradas': 1}
+    duro = cuenta()
+    print("   (tarjetas, goles recibidos) suaves", suave, "con todo", duro)
+    assert duro[0] > suave[0] * 1.5 and duro[1] < suave[1] * 0.97
+
+
+def test_la_contra_castiga_al_que_se_adelanta():
+    a, b = gemelos()
+    volar = {'contra': 1}
+    assert O.valor(lado(a, volar), lado(b, {'linea': 1, 'presion': 1})) > O.valor(lado(a), lado(b, {'linea': 1, 'presion': 1}))
+    assert O.valor(lado(a, volar), lado(b, {'linea': -1})) < O.valor(lado(a), lado(b, {'linea': -1}))
+    assert O.valor(lado(a, {'entradas': 1}), lado(b, volar)) > O.valor(lado(a, {'entradas': 1}), lado(b))
+
+
 def test_se_guardan():
     a, _ = gemelos()
     a.ordenes = {'linea': 1, 'esquina': 'corto', 'roles': {'5|X': 'ancla'}, 'marca': [7, 'Fulano'], 'sin_balon': '5-3-2'}
