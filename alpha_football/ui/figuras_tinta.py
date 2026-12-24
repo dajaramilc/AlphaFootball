@@ -6,10 +6,11 @@ personajes.py (la misma persona, la misma cara) y la ropa de identidad.py.
 
 - Lienzo: la pluma de personajes.py con giro, escala y espejo (`with c.en(...)`).
 - Persona: quién sale (rasgos, ropa, dorsal); `persona(datos)` la arma con los datos guardados en la noticia.
-- cuerpo(c, x, y, escala, persona, pose): una figura entera con filo de papel; (x, y) es la cadera.
-- busto(...), espalda con `de_espaldas=True`, y balon, copa, medalla, escudo...
+- cuerpo(c, x, y, escala, persona, pose): una figura entera con filo de papel; (x, y) es la cadera y el piso queda
+  PISO unidades más abajo. La espalda, con `de_espaldas=True`.
+- busto(...), y balon, copa, medalla, escudo...
 
-Las poses dan manos y pies; codos y rodillas se calculan, así las proporciones no se rompen.
+Los huesos y las poses están en esqueleto.py y el cuerpo lo pinta muneco.py, el mismo de las viñetas del partido.
 """
 from __future__ import annotations
 
@@ -23,13 +24,15 @@ from typing import Any, Optional
 import pygame
 
 from alpha_football import identidad
+from alpha_football.ui import esqueleto as E
 from alpha_football.ui import manga as M
+from alpha_football.ui import muneco as Y
 from alpha_football.ui import personajes as P
 from alpha_football.ui.personajes import PAPEL, TINTA, TRAMA, _gris, _suave
 
-BRAZO, ANTEBRAZO = 56, 56
-MUSLO, CANILLA = 80, 82
-ESCALA_CABEZA = .37
+ESCALA = .52                    # del esqueleto a las unidades de las láminas
+PISO = 173
+ANCHO_BUSTO = 300               # el torso del busto, sin las mangas
 TRAJE = (44, 44, 44)
 DISENO_BUSTO = {'liso': 'lisa', 'franjas': 'aros', 'ajedrez': 'mitades'}      # los demás se llaman igual en personajes
 
@@ -261,139 +264,21 @@ def comparsa(modelo: Persona, n: int) -> Persona:
     return Persona(r, ropa, numero, '', modelo.club, ('c', n) + modelo.clave)
 
 
-# ════════════════════════════════════════════════════════════ poses (cadera en 0, 0; mira a la derecha)
-# mano y pie: (x, y); codo / rodilla: hacia qué lado dobla (1 o -1); punta: ángulo del botín; mano abierta 'a' o puño 'p'
-def _pose(**k) -> dict:
-    base = dict(cuello=(0, -116), cabeza=0, m1=(-54, -8), c1=1, m2=(54, -10), c2=-1, p1=(-24, 158), r1=-1, p2=(28, 156),
-                r2=-1, t1=0, t2=0, mano1='p', mano2='p', delante2=False, detras1=False, boca=0, giro=0)
-    base.update(k)
-    return base
+# ════════════════════════════════════════════════════════════ poses
+def _en(pose: str, suelo=PISO, **cambios) -> dict:
+    """Una pose de esqueleto.py con el piso a `suelo` de la cadera (None: la cadera queda donde se pide)."""
+    return {**E.POSES[pose], 'suelo': suelo, **cambios}
 
 
-POSES = {
-    'parado': _pose(),
-    'jarra': _pose(m1=(-32, -8), m2=(34, -10), delante2=False),
-    'cruzado': _pose(m1=(26, -62), c1=1, m2=(-24, -52), c2=-1, delante2=True),
-    'corre': _pose(cuello=(26, -112), cabeza=6, m1=(-40, -34), c1=1, m2=(92, -86), c2=1, p1=(-96, 98), r1=-1, p2=(62, 132), r2=-1,
-                   t1=62, t2=-14),
-    'remate': _pose(cuello=(-24, -112), cabeza=4, m1=(-126, -128), c1=-1, m2=(74, -40), c2=-1, p1=(-34, 158), r1=-1,
-                    p2=(136, 72), r2=-1, t2=-34, mano1='a', mano2='a', boca=1),
-    'festejo': _pose(cuello=(4, -116), m1=(-84, -196), c1=-1, m2=(90, -198), c2=1, p1=(-34, 154), p2=(38, 152), boca=1, mano1='a',
-                     mano2='a', delante2=False),
-    'puno': _pose(cuello=(6, -115), m1=(-46, -20), c1=1, m2=(66, -206), c2=1, p1=(-38, 154), p2=(40, 150), boca=1),
-    'salto': _pose(cuello=(10, -114), m1=(-86, -52), c1=1, m2=(56, -212), c2=1, p1=(-62, 120), r1=-1, p2=(50, 96), r2=-1, t1=54,
-                   t2=20, boca=1, mano1='a'),
-    'rodillas': _pose(cuello=(-8, -114), cabeza=-10, m1=(-120, -150), c1=-1, m2=(112, -152), c2=1, p1=(-92, 78), r1=-1, p2=(-44, 86),
-                      r2=-1, t1=150, t2=150, mano1='a', mano2='a', boca=1),
-    'lamento': _pose(cuello=(8, -112), cabeza=14, m1=(-22, -166), c1=-1, m2=(46, -166), c2=1, mano1='a', mano2='a', delante2=True,
-                     p1=(-24, 158), p2=(30, 154)),
-    'alza': _pose(cuello=(0, -116), cabeza=-6, m1=(-30, -212), c1=-1, m2=(34, -212), c2=1, boca=1, p1=(-36, 156), p2=(38, 154),
-                  mano1='a', mano2='a', detras1=True),
-    'senala': _pose(cuello=(6, -115), m1=(-34, -8), c1=1, m2=(146, -118), c2=-1, boca=1, delante2=True, p1=(-32, 157), p2=(34, 156)),
-    'grita': _pose(cuello=(14, -113), cabeza=4, m1=(-84, -148), c1=-1, m2=(112, -150), c2=1, boca=1, mano1='a', mano2='a',
-                   p1=(-34, 156), p2=(34, 156)),
-    'camina': _pose(cuello=(3, -116), m1=(-52, -10), c1=1, m2=(56, -14), c2=-1, p1=(-36, 156), p2=(34, 146)),
-    'vuelo': _pose(cuello=(0, -118), cabeza=-12, m1=(-26, -218), c1=1, m2=(30, -222), c2=-1, p1=(-30, 150), p2=(44, 128), t1=60, t2=60,
-                   mano1='a', mano2='a', boca=1, detras1=True),
-    'chilena': _pose(cuello=(-6, -114), cabeza=12, m1=(-110, -92), c1=-1, m2=(104, -96), c2=1, p1=(26, 132), r1=-1, p2=(86, 128),
-                     r2=-1, t1=10, t2=-40, mano1='a', mano2='a', boca=1),
-    'barrida': _pose(cuello=(-64, -92), cabeza=10, m1=(-128, 26), c1=-1, m2=(22, -96), c2=1, p1=(108, 34), r1=-1, p2=(158, 8), r2=-1,
-                     t1=8, t2=-14, mano1='a', mano2='a'),
-    'domina': _pose(cuello=(-8, -114), cabeza=18, m1=(-96, -62), c1=1, m2=(88, -66), c2=-1, p1=(-28, 158), p2=(72, 92), r2=-1, t2=-26,
-                    mano1='a', mano2='a'),
-    'sentado': _pose(cuello=(6, -114), cabeza=10, m1=(26, -10), c1=1, m2=(70, -14), c2=-1, p1=(62, 84), r1=-1, p2=(104, 80), r2=-1),
-    'abrazo': _pose(cuello=(8, -114), m1=(-26, -10), c1=1, m2=(112, -92), c2=-1, boca=1, p1=(-34, 156), p2=(30, 156), delante2=False),
-    'bajo_brazo': _pose(m1=(-46, -30), c1=1, m2=(48, -8), p1=(-24, 158), p2=(28, 156)),
-    'muestra': _pose(cuello=(0, -116), m1=(-34, -46), c1=1, m2=(38, -46), c2=-1, delante2=True),
-}
-
-
-def _doblar(a, b, l1, l2, lado) -> tuple:
-    """(articulación, punta): la del medio de un miembro que va de `a` a `b`; si no alcanza, se estira hasta donde da."""
-    dx, dy = b[0] - a[0], b[1] - a[1]
-    d = math.hypot(dx, dy) or 1
-    tope = (l1 + l2) * .995
-    if d > tope:
-        b, d = (a[0] + dx / d * tope, a[1] + dy / d * tope), tope
-        dx, dy = b[0] - a[0], b[1] - a[1]
-    d = max(d, abs(l1 - l2) + 1, 12)
-    u = (l1 * l1 - l2 * l2 + d * d) / (2 * d)
-    h = math.sqrt(max(0, l1 * l1 - u * u)) * lado
-    return (a[0] + dx / d * u - dy / d * h, a[1] + dy / d * u + dx / d * h), b
-
-
-def _hacia(a, b, t):
-    return a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+POSES = {**{n: _en(n) for n in ('parado', 'abatido', 'cruzado', 'remate', 'puno', 'lamento', 'alza', 'senala', 'da_la_mano',
+                                'camina', 'aleja', 'domina', 'muestra', 'escalon')},
+         'jarra': _en('pose'), 'corre': _en('carrera'), 'festejo': _en('euforia'), 'grita': _en('brazos'),
+         'salto': _en('salto', altura=50), 'rodillas': _en('rodillas', 106), 'sentado': _en('sentado', 112),
+         'barrida': _en('barrida', 34), 'vuelo': _en('vuelo', None), 'chilena': _en('chilena', None),
+         'a_hombros': _en('a_hombros', None)}
 
 
 # ════════════════════════════════════════════════════════════ partes
-def _mano(c, codo, mano, tipo: str, piel: int, guante: bool) -> None:
-    giro = math.degrees(math.atan2(mano[1] - codo[1], mano[0] - codo[0])) - 90
-    color, z = (PAPEL, 1.45) if guante else (piel, 1.0)
-    with c.en(*mano, giro, z):
-        if tipo == 'a':
-            for a, largo in ((-34, 19), (-12, 23), (10, 23), (32, 20)):
-                s, k = math.sin(math.radians(a)), math.cos(math.radians(a))
-                c.tubo([(s * 7, 6 + k * 3), (s * largo, 6 + k * largo)], [3.9, 3.3], color, 4)
-            c.tubo([(-6, 2), (-17, 9)], [4, 3.4], color, 4)
-            c.tubo([(0, -2), (0, 9)], [8, 9], color, 4)
-            c.tubo([(0, 0), (0, 8)], [7, 8], color, 0)
-        else:
-            c.forma([(-9, -5), (-11, 5), (-7, 14), (3, 16), (11, 11), (11, 0), (7, -6)], color, 4.5)
-            c.plumas([[(-5, 6), (-4, 11), (-5, 15)], [(1, 6), (2, 11), (1, 16)], [(6, 5), (8, 10), (7, 14)]], 2)
-
-
-def _brazo(c, p: Persona, hombro, mano, lado, tipo) -> None:
-    codo, mano = _doblar(hombro, mano, BRAZO, ANTEBRAZO, lado)
-    piel, ropa = P.PIELES[p.rasgos['piel']], p.ropa
-    manga = ropa['dos'] if ropa['diseno'] == 'mangas' else ropa['uno']
-    if ropa['traje'] or ropa['guantes']:
-        _mano(c, codo, mano, tipo, piel, ropa['guantes'])
-        c.tubo([codo, _hacia(codo, mano, .93)], [11, 9], PAPEL, 5)
-        c.tubo([hombro, codo, _hacia(codo, mano, .84)], [17, 13.5, 10.5], manga, 5)
-        borde = 150 if sum(_gris(manga)) < 300 else TINTA
-        c.plumas([[_hacia(hombro, codo, .7), _hacia(codo, mano, .05)]], 2.5, borde)
-    else:
-        c.tubo([hombro, codo, mano], [13, 10.5, 7.5], piel, 5)
-        _mano(c, codo, mano, tipo, piel, False)
-        c.tubo([codo, _hacia(codo, mano, .9)], [9.5, 7], piel, 0)
-        c.tubo([hombro, _hacia(hombro, codo, .66)], [17.5, 16.5], manga, 5)
-        a, b = _hacia(hombro, codo, .12), _hacia(hombro, codo, .6)
-        c.pincel([a, _hacia(a, b, .5), b], 3, 190 if sum(_gris(manga)) < 300 else TINTA)
-
-
-def _botin(c, tobillo, punta: float, traje: bool) -> None:
-    with c.en(*tobillo, punta):
-        color = 30 if traje else PAPEL
-        if not traje:
-            for x in (-9, 2, 15, 27):
-                c.caja(x - 2.5, 14, 5, 6, TINTA)
-        c.forma([(-13, -8), (-15, 6), (-14, 15, 1), (37, 15, 1), (38, 6), (24, -1), (11, -9)], color, 5)
-        if not traje:
-            c.forma([(23, 0), (36, 5), (37, 14, 1), (22, 14, 1)], TINTA, 0)
-            c.plumas([[(6, -4), (11, 1), (17, 1)], [(1, -2), (6, 5), (13, 5)]], 2.6)
-
-
-def _pierna(c, p: Persona, cadera, pie, lado, punta) -> None:
-    rod, pie = _doblar(cadera, pie, MUSLO, CANILLA, lado)
-    piel, ropa = P.PIELES[p.rasgos['piel']], p.ropa
-    _botin(c, pie, punta, ropa['traje'])
-    if ropa['traje']:
-        c.tubo([cadera, rod, _hacia(rod, pie, .95)], [21, 16, 12.5], ropa['pantalon'], 5)
-        c.plumas([[_hacia(cadera, rod, .55), rod, _hacia(rod, pie, .6)]], 2.6, 150)
-        return
-    c.tubo([cadera, rod, pie], [20, 14, 9], piel, 5)
-    c.pincel([_hacia(rod, pie, -.05), (rod[0] + 6, rod[1] + 5), _hacia(rod, pie, .16)], 3)
-    c.tubo([_hacia(rod, pie, .3), _hacia(rod, pie, .55), pie], [13.5, 13, 9.5], ropa['medias'], 5)
-    (ax, ay), (bx, by) = _hacia(rod, pie, .3), _hacia(rod, pie, .42)
-    dx, dy = (bx - ax) / CANILLA / .12, (by - ay) / CANILLA / .12
-    c.mancha([(ax - dy * 14, ay + dx * 14), (bx - dy * 14, by + dx * 14), (bx + dy * 14, by - dx * 14), (ax + dy * 14, ay - dx * 14)],
-             ropa['dos'], 3.5)
-    c.tubo([cadera, _hacia(cadera, rod, .6)], [23, 25], ropa['pantalon'], 5)
-    c.plumas([[_hacia(cadera, rod, .15), _hacia(cadera, rod, .4), _hacia(cadera, rod, .62)]], 3,
-             190 if sum(_gris(ropa['pantalon'])) < 300 else TINTA)
-
-
 def _diseno(c, ropa: dict) -> None:
     """El dibujo de la camiseta, recortado al torso (marco del torso: cuello en y = -116)."""
     dos, d = ropa['dos'], ropa['diseno']
@@ -430,54 +315,20 @@ def _color_numero(ropa: dict) -> tuple:
     return col, (PAPEL if sum(col) < 380 else (17, 17, 17))
 
 
-def _dorsal(c, p: Persona, x, y, alto) -> None:
+def _numero(p: Persona) -> Optional[pygame.Surface]:
+    """El dorsal en imagen (con orla si la camiseta tiene dibujo), o None."""
     if p.numero in ('', None, 0):
-        return
+        return None
     col, borde = _color_numero(p.ropa)
-    lleno = p.ropa['diseno'] not in ('liso', 'mangas')
-    f = M.fuente(72, 'titulo')
-    t = str(p.numero)
+    f, t = M.fuente(72, 'titulo'), str(p.numero)
     w, h = f.size(t)
     s = pygame.Surface((w + 12, h), pygame.SRCALPHA)
-    if lleno:
+    if p.ropa['diseno'] not in ('liso', 'mangas'):
         orla = f.render(t, True, borde)
         for dx, dy in ((-5, 0), (5, 0), (0, -5), (0, 5), (-4, -4), (4, 4), (-4, 4), (4, -4)):
             s.blit(orla, (6 + dx, dy))
     s.blit(f.render(t, True, col), (6, 0))
-    c.estampar(s, x, y, alto)
-
-
-def _torso(c, p: Persona, detras: bool, anchura: float = 1.0) -> None:
-    ropa, oscura = p.ropa, sum(p.ropa['uno']) < 300
-    a = anchura
-    pts = [(-15, -118, 1), (-40 * a, -110), (-46 * a, -92), (-39 * a, -58), (-32 * a, -20), (-34 * a, 10, 1), (34 * a, 10, 1),
-           (31 * a, -22), (38 * a, -60), (45 * a, -92), (39 * a, -110), (15, -118, 1)]
-
-    def dentro():
-        _diseno(c, ropa)
-        c.forma([(-60, -110), (-32, -96), (-22, -40), (-26, 20), (-60, 20)], TRAMA, 0)
-        c.forma([(-60, -70), (-38, -56), (-30, 0), (-34, 20), (-60, 20)], tuple(int(v * .5) for v in ropa['uno']), 0)
-        c.plumas([[(28, -8), (12, -2), (-6, -4)], [(30, -24), (18, -18), (8, -18)], [(-26, -84), (-18, -74), (-14, -60)],
-                  [(30, -86), (24, -74), (22, -62)]], 3, 190 if oscura else TINTA)
-    c.forma(pts, ropa['uno'], 6, dentro)
-    if ropa['traje']:
-        if not detras:
-            c.mancha([(-12, -119), (14, -119), (8, -58)], PAPEL, 3)
-            c.mancha([(0, -112), (7, -112), (9, -72), (5, -62), (1, -72)], TINTA, 0)
-            c.mancha([(-15, -120), (-24, -98), (-14, -92), (6, -54), (-6, -112)], (24, 24, 24), 3)
-            c.mancha([(17, -120), (27, -98), (18, -92), (9, -54), (12, -112)], (24, 24, 24), 3)
-            c.plumas([[(8, -52), (7, -24), (9, 6)], [(-24, -98), (-14, -92), (6, -54)], [(27, -98), (18, -92), (9, -54)]], 2.6, 150)
-        else:
-            c.plumas([[(0, -20), (1, -6), (0, 8)], [(-20, -104), (0, -98), (20, -104)]], 3, 150)
-        return
-    if detras:
-        c.forma([(-17, -119, 1), (0, -112), (17, -119, 1), (18, -110), (0, -104), (-18, -110)], ropa['dos'], 3.5)
-        _dorsal(c, p, 0, -52, 74)
-        if p.nombre:
-            c.texto(p.nombre.split()[-1].upper()[:11], 6, -90, 19, _color_numero(ropa)[0], 40, 'negrita')
-    else:
-        c.forma([(-17, -120, 1), (2, -100), (18, -120, 1), (22, -112, 1), (3, -90), (-22, -112, 1)], ropa['dos'], 3.5)
-        _dorsal(c, p, 4, -56, 50)
+    return s.subsurface(s.get_bounding_rect()).copy()
 
 
 def _boca_abierta(c) -> None:
@@ -524,58 +375,43 @@ def _filo(c, s: pygame.Surface, caja, ancho: float, color=PAPEL) -> None:
 
 
 def cuerpo(c, x: float, y: float, escala: float, p: Persona, pose: Any = 'parado', espejo: bool = False, giro: float = 0,
-           de_espaldas: bool = False, filo: float = 5, sostiene=None, anchura: float = 1.0, **cambios) -> dict:
-    """La figura entera con la cadera en (x, y). `sostiene(c, manos)` dibuja entre los brazos y la cabeza. Devuelve
-    las manos, los pies y la cabeza en coordenadas de la escena."""
-    q = dict(POSES[pose] if isinstance(pose, str) else pose, **cambios)
-    giro = giro + q['giro']
+           de_espaldas: bool = False, filo: float = 5, sostiene=None, boca: Optional[int] = None, **cambios) -> dict:
+    """La figura entera con la cadera en (x, y). `sostiene(c, manos)` dibuja lo que lleva: manos['m1'] y ['m2'] son las
+    muñecas. `boca`: 0 la suya, 1 grita, 2 sonríe. Devuelve manos, pies y cabeza en coordenadas de la escena."""
+    q = {**(POSES[pose] if isinstance(pose, str) else pose), **cambios}
+    boca = (1 if q['bo'] > .25 else 0) if boca is None else boca
+    talla = E.TALLAS.get(p.rasgos.get('talla'), 1.0)
+    z, h = ESCALA * talla, E.esqueleto(q)
+    alto = 0 if q.get('suelo') is None else q['suelo'] - h['piso'] * z          # los pies, siempre en el piso
+    puntos = {'m1': 'mano1', 'm2': 'mano2', 'p1': 'pie1', 'p2': 'pie2', 'cabeza': 'cara'}
+    sitio = {k: (h[n][0] * z, h[n][1] * z) for k, n in puntos.items()}
     with c.en(x, y, giro, escala, espejo):
-        alcance = [(sx, sy) for sx in (-250, 250) for sy in (-300, 250)]
-        caja = c._caja(c._px(alcance))
+        caja = c._caja(c._px([(sx, sy) for sx in (-300, 300) for sy in (-340, 250)]))
+        fuera = dict(zip(sitio, _afuera([(u, w + alto) for u, w in sitio.values()], x, y, giro, escala, espejo)))
         if caja.w < 2 or caja.h < 2:
             return {}
-        nx, ny = q['cuello']
-        eje = math.degrees(math.atan2(nx, -ny))
-        s_, k_ = math.sin(math.radians(eje)), math.cos(math.radians(eje))
-        largo = math.hypot(nx, ny) / 116
+        nombre = p.nombre.split()[-1].upper()[:11] if de_espaldas and p.nombre else ''
+        yo = Y.Persona(p.rasgos, p.ropa, _numero(p),
+                       espalda=M.fuente(40, 'negrita').render(nombre, True, _color_numero(p.ropa)[0]) if nombre else None)
+        with c._capa(caja) as s, c.en(0, alto):
+            t = Y.Tinta((1, 1), c.m)
+            t.s, t.o, t.trama, t.trazo = s, c.o, _loseta(c.paso), 1.3
 
-        def t(u, v):                              # del marco del torso al de la figura
-            return u * k_ - v * s_ * largo, u * s_ + v * k_ * largo
-        h1, h2 = t(-35 * anchura, -99), t(34 * anchura, -99)
-        cabeza_en = t(1, -166)
-        with c._capa(caja) as s:
-            _pierna(c, p, (15, 0), q['p2'], q['r2'], q['t2'])
-            if not q['delante2']:
-                _brazo(c, p, h2, q['m2'], q['c2'], q['mano2'])
-            if q['detras1']:
-                _brazo(c, p, h1, q['m1'], q['c1'], q['mano1'])
-            _pierna(c, p, (-15, 0), q['p1'], q['r1'], q['t1'])
-            c.tubo([(-14, 0), (14, 0)], [22, 22], p.ropa['pantalon'], 0)      # une las dos piernas del pantalón
-            piel = P.PIELES[p.rasgos['piel']]
-            with c.en(0, 0, eje):
-                with c.en(0, -116 * (largo - 1), 0):
-                    c.forma([(-13, -142), (-14, -118), (-18, -108), (0, -100), (18, -108), (14, -118), (13, -142)], piel, 4.5)
-                    _torso(c, p, de_espaldas, anchura)
-                    if not de_espaldas:
-                        c.forma([(-12, -136), (-13, -119), (2, -103), (14, -119), (13, -136)], piel, 0)
-                        c.forma([(-12, -130), (14, -128), (12, -116), (-10, -112)], TINTA, 0)
-            if de_espaldas and sostiene:
-                sostiene(c, q)
-            with c.en(*cabeza_en, eje * .5 + q['cabeza'], ESCALA_CABEZA):
-                _nuca(c, p) if de_espaldas else cabeza(c, p, q['boca'])
-            if not de_espaldas and sostiene:
-                sostiene(c, q)
-            if q['delante2']:
-                _brazo(c, p, h2, q['m2'], q['c2'], q['mano2'])
-            if not q['detras1']:
-                _brazo(c, p, h1, q['m1'], q['c1'], q['mano1'])
+            def testa(marco):
+                antes = c.m
+                c._poner(marco.m)
+                _nuca(c, p) if de_espaldas else cabeza(c, p, boca)
+                c._poner(antes)
+            with t.con(0, 0, 0, z):
+                Y.figura(t, yo, q, espejo=espejo, espalda=de_espaldas, testa=testa,
+                         sostiene=(lambda _h: sostiene(c, sitio)) if sostiene else None)
         _filo(c, s, caja, filo) if filo else c.s.blit(s, caja.topleft)
-    ang, ex = math.radians(giro), -1 if espejo else 1
+    return fuera
 
-    def afuera(v):
-        u, w = v[0] * ex * escala, v[1] * escala
-        return x + u * math.cos(ang) - w * math.sin(ang), y + u * math.sin(ang) + w * math.cos(ang)
-    return {'m1': afuera(q['m1']), 'm2': afuera(q['m2']), 'p1': afuera(q['p1']), 'p2': afuera(q['p2']), 'cabeza': afuera(cabeza_en)}
+
+def _afuera(puntos, x, y, giro, escala, espejo) -> list:
+    k, s, ex = math.cos(math.radians(giro)), math.sin(math.radians(giro)), -1 if espejo else 1
+    return [(x + (u * ex * k - w * s) * escala, y + (u * ex * s + w * k) * escala) for u, w in puntos]
 
 
 def busto(c, x: float, y: float, escala: float, p: Persona, espejo: bool = False, giro: float = 0, boca: int = 0,
@@ -597,7 +433,9 @@ def busto(c, x: float, y: float, escala: float, p: Persona, espejo: bool = False
                 c.mancha([(-56, 120), (-110, 172), (-70, 200), (-14, 330), (-40, 180)], (24, 24, 24), 5)
                 c.mancha([(60, 120), (112, 172), (76, 200), (26, 330), (46, 180)], (24, 24, 24), 5)
             else:
-                _dorsal(c, p, 74, 232, 92)
+                n = _numero(p)
+                if n is not None:                            # pequeño, del lado del corazón
+                    c.estampar(n, 80, 226, Y.alto_dorsal(n, ANCHO_BUSTO))
             cabeza(c, p, boca)
         _filo(c, s, caja, filo / max(.2, escala)) if filo else c.s.blit(s, caja.topleft)
 

@@ -221,7 +221,7 @@ def _plana(c, a: F.Persona, n: int) -> tuple:
     L._rayos(c, 480, 300, M.TINTA, 40, 300, n, 1.3)
     if a.numero:
         c.texto(a.numero, 300, 320, 560, (214, 214, 214), 430)
-    F.cuerpo(c, 520, 345, 1.45, a, 'cruzado' if n % 2 else 'puno')
+    F.cuerpo(c, 520, 372, 1.3, a, 'cruzado' if n % 2 else 'puno')
     return 480, 280
 
 
@@ -240,7 +240,7 @@ def _se_va(c, a: F.Persona, n: int) -> tuple:
     c.caja(0, 0, 960, 600, F.TRAMA)
     c.mancha([(220, 60), (330, 60), (330, 180), (390, 180), (275, 310), (160, 180), (220, 180)], L.NOCHE, 0)
     L._lluvia(c, n, L.NOCHE, 60)
-    F.cuerpo(c, 680, 440, 1.15, F.comparsa(a, n + 5), 'camina', de_espaldas=True)
+    F.cuerpo(c, 680, 440, 1.15, F.comparsa(a, n + 5), 'aleja', de_espaldas=True)
     F.cuerpo(c, 450, 425, 1.4, a, 'lamento')
     return 470, 280
 
@@ -278,8 +278,8 @@ def _salida(c, a: F.Persona, n: int) -> tuple:
     L._rayos(c, 600, 250, M.PAPEL, 26, 270, n, 1.2)
     c.mancha([(270, 420), (930, 420), (1150, 600), (90, 600)], (120, 120, 120), 0)
     for i, x in enumerate((420, 790)):
-        F.cuerpo(c, x, 330, .95, F.comparsa(a, n + i), 'camina', de_espaldas=True, espejo=i == 1)
-    F.cuerpo(c, 610, 325, 1.15, a, 'camina', de_espaldas=True)
+        F.cuerpo(c, x, 330, .95, F.comparsa(a, n + i), 'aleja', de_espaldas=True, espejo=i == 1)
+    F.cuerpo(c, 610, 325, 1.15, a, 'aleja', de_espaldas=True)
     return 480, 280
 
 
