@@ -172,6 +172,7 @@ from alpha_football.partido_ctx import MAX_ADICION as _MAX_ADICION  # noqa: E402
 from alpha_football.partido_ctx import (  # noqa: E402  v4.0.0
     aplicar_evento as _aplicar_evento, mult_bajas as _mult_bajas, MAX_CAMBIOS as _MAX_CAMBIOS,
     clave as _clave)
+from alpha_football import ordenes as _O  # noqa: E402
 from alpha_football.energia import (  # noqa: E402  v4.0.0
     PROB_LESION_90, factor_lesion, duracion_lesion)
 
@@ -184,6 +185,9 @@ PROB_PALO: float = 0.08             # de los tiros fuera, los que dan en el palo
 PROB_FALTA_MIN: float = 0.03        # falta peligrosa (solo comentario)
 PROB_CAMBIO_IA_MIN: float = 0.3
 MINUTO_CAMBIOS_IA: tuple = (55, 85)   # la IA hace 4-5 cambios (antes 3-5, y a veces menos)
+
+
+_SIN_PLAN: dict = {"libre": "directo", "esquina": "segundo", "suben": 1}
 
 
 # ── Dataclasses ───────────────────────────────────────────────────────────────
@@ -676,6 +680,10 @@ _CORNER: list[str] = [
     "{c} la cuelga desde la esquina y aparece {j}...",
     "Córner cerrado de {c}: {j} se anticipa de cabeza...",
 ]
+_CENTRO: list[str] = [
+    "Tiro libre de {c} al área y {j} la busca de cabeza...",
+    "{c} la cuelga de tiro libre, salta {j}...",
+]
 _ENVION: list[str] = [
     "{e} se agranda: ahora quiere otro.",
     "A {e} se le subió la moral hasta las cejas.",
@@ -840,8 +848,8 @@ def _evento_jugada(minuto: int, resultado: str, eq_a, eq_d, atacante, defensor, 
     """
     if jugada == "libre":
         nb = random.choice(_LIBRE).format(c=atacante.nombre_completo)
-    elif jugada == "corner":
-        nb = random.choice(_CORNER).format(c=quien_cobra.nombre_completo, j=atacante.nombre_completo)
+    elif jugada in ("corner", "centro"):
+        nb = random.choice(_CORNER if jugada == "corner" else _CENTRO).format(c=quien_cobra.nombre_completo, j=atacante.nombre_completo)
     else:
         nb = random.choice(_ATAQUE).format(j=atacante.nombre_completo)
     ev = {"minuto": minuto, "tipo": resultado, "equipo_id": eq_a.id, "lado": lado_a,
@@ -857,7 +865,7 @@ def _evento_jugada(minuto: int, resultado: str, eq_a, eq_d, atacante, defensor, 
         if jugada:
             ev["detalle"] = f"{nb} {ev['detalle']}"
         asistente = None
-        if jugada == "corner":
+        if jugada in ("corner", "centro"):
             asistente = quien_cobra if quien_cobra is not atacante else None
         elif not jugada and not ev["penal"] and random.random() < 0.7:
             cands = [j for j in ja if j is not atacante and getattr(j, "posicion", "") in ("MED", "DEL")]
@@ -917,6 +925,32 @@ def _bono_cancha(ctx, lado: str, equipo) -> float:
     return valor
 
 
+def _tactica(ctx, lado: str, eq_a, eq_d) -> Optional[dict]:
+    """
+    Lo que las órdenes le cambian al ataque de `lado` (ver ordenes.py): ocasiones, calidad, a quién marcan y quién
+    lo marca. None si nadie se salió del plan de su estilo (todos los partidos entre clubes de la IA). Se guarda
+    en ctx.bonos, que se vacía al cambiar la cancha, el estilo o el plan.
+    """
+    if ctx is None or not (ctx.planes or getattr(eq_a, "ordenes", None) or getattr(eq_d, "ordenes", None)):
+        return None
+    llave = ("ordenes", lado)
+    if llave not in ctx.bonos:
+        otro = "v" if lado == "l" else "l"
+        ea, ed = _estilo(ctx, lado, eq_a), _estilo(ctx, otro, eq_d)
+        pa, pd = _O.plan(eq_a, ea, ctx.planes.get(lado)), _O.plan(eq_d, ed, ctx.planes.get(otro))
+        ja, jd = ctx.en_cancha[lado], ctx.en_cancha[otro]
+        oc, ca = _O.ventajas(eq_a, pa, ea, ja, eq_d, pd, ed, jd)
+        victima = _O.marcado(pd, ja)
+        mio = _O.perro(ja) if _O.marcado(pa, jd) is not None else None
+
+        def peso(j):
+            return (_O.peso_ataque(j, pa) * (_O.MARCA_PIDE if j is victima else 1.0)
+                    * (_O.MARCADOR_PIDE if j is mio else 1.0))
+        ctx.bonos[llave] = {"ocasiones": 1.0 + oc, "calidad": 1.0 + ca, "plan": pa, "victima": victima, "peso": peso,
+                            "perro": _O.perro(jd) if victima is not None else None}
+    return ctx.bonos[llave]
+
+
 def procesar_minuto(
     minuto:    int,
     local:     Equipo,
@@ -974,6 +1008,8 @@ def procesar_minuto(
             if not ja or not jd:
                 continue
             ma *= _bono_cancha(ctx, lado_a, eq_a)
+            if amb is not None:
+                ma *= amb.rinde[lado_a]
             for lado_e, tipo_e, factor, ultimo in ctx.efectos:   # incidentes que siguen vigentes
                 if minuto <= ultimo:
                     if tipo_e == 'ataque' and lado_e == lado_a:
@@ -997,6 +1033,11 @@ def procesar_minuto(
         ventaja = (goles_l - goles_v) if es_local else (goles_v - goles_l)
         if ventaja >= 3:
             prob *= FRENO_GOLEADA ** (ventaja - 2)
+        tac = _tactica(ctx, lado_a, eq_a, eq_d)
+        if tac is not None:
+            prob *= tac["ocasiones"]
+            ma *= tac["calidad"]
+        plan_a = tac["plan"] if tac is not None else _SIN_PLAN
         if random.random() > prob:
             continue
         silencio  = False
@@ -1007,16 +1048,28 @@ def procesar_minuto(
         azar = random.random()
         jugada = "libre" if azar < _D.PROB_LIBRE else "corner" if azar < _D.PROB_LIBRE + _D.PROB_CORNER else ""
         quien_cobra = None
-        if jugada == "libre":
+        if jugada == "libre" and plan_a["libre"] == "centrado":
+            jugada = "centro"
+            quien_cobra = _D.cobrador(eq_a, ja, "cobra_libres")
+            atacante = _D.cabeceador(ctx, ja, quien_cobra, bool(plan_a["suben"]))
+            defensor = _D.marca_de_zona(ctx, jd, "centro", por)
+        elif jugada == "libre":
             quien_cobra = atacante = _D.cobrador(eq_a, ja, "cobra_libres")
             defensor = _D.marca_de_zona(ctx, jd, "centro", por)
         elif jugada == "corner":
             quien_cobra = _D.cobrador(eq_a, ja, "cobra_corners")
-            atacante = _D.cabeceador(ctx, ja, quien_cobra)
+            corto = plan_a["esquina"] == "corto"
+            atacante = (_D.elegir_atacante(ctx, lado_a, [j for j in ja if j is not quien_cobra] or ja, 0.0, gusto,
+                                           tac["peso"] if tac else None) if corto
+                        else _D.cabeceador(ctx, ja, quien_cobra, bool(plan_a["suben"])))
             defensor = _D.marca_de_zona(ctx, jd, "centro", por)
         else:
-            atacante = _D.elegir_atacante(ctx, lado_a, ja, ef_a["def_goleador"], gusto)
+            atacante = _D.elegir_atacante(ctx, lado_a, ja, ef_a["def_goleador"], gusto,
+                                           tac["peso"] if tac else None)
             defensor, _zona = _D.elegir_marca(ctx, jd, _D.puesto(ctx, atacante), gusto, por)
+            if tac is not None and atacante is tac["victima"] and tac["perro"] is not None:
+                ma *= _O.MARCA_RINDE         # el perro de presa no lo suelta
+                defensor = tac["perro"]
         # Fuera de puesto se aporta menos (1.0 si está en el suyo)
         r_a = r_d = 1.0
         if ctx is not None:
@@ -1027,8 +1080,10 @@ def procesar_minuto(
             resultado = "puerta" if random.random() < precision * ma else "tiro"
             remate = atacante.tecnica
         else:
-            if jugada == "corner":
-                poder = _D.poder_cabeza(atacante, ma * r_a) + _D.PESO_CENTRO * (quien_cobra.tecnica - 80)
+            if jugada and not (jugada == "corner" and plan_a["esquina"] == "corto"):
+                primero = jugada == "corner" and plan_a["esquina"] == "primero"      # manda el pie, no la altura
+                poder = (_D.poder_cabeza(atacante, ma * r_a) - (2.0 if primero else 0.0)
+                         + _D.PESO_CENTRO * (2.0 if primero else 1.0) * (quien_cobra.tecnica - 80))
             else:
                 poder = atacante.poder_ataque_efectivo(ma * r_a)
             resultado = resolver_choque(
@@ -1351,7 +1406,10 @@ def _incidencias_minuto(m: int, local, visitante, ctx, eventos: list) -> None:
             base = {"minuto": m, "equipo_id": ctx.ids_equipo.get(lado), "lado": lado}
             campo = [j for j in cancha if getattr(j, "posicion", "") != "POR"] or cancha
             if r < _C_AMARILLA:
-                j = random.choices(campo, weights=[2 if getattr(x, "posicion", "") in ("DEF", "MED") else 1
+                tac = _tactica(ctx, "v" if lado == "l" else "l", visitante if lado == "l" else local, eq)
+                perro = tac["perro"] if tac is not None else None        # el que marca al crack pega más
+                j = random.choices(campo, weights=[(2 if getattr(x, "posicion", "") in ("DEF", "MED") else 1)
+                                                   * (_O.MARCADOR_TARJETA if x is perro else 1)
                                                    for x in campo])[0]
                 emitir({**base, "tipo": "amarilla", "jugador": j, "jugador_id": j.id,
                         "detalle": random.choice(_AMARILLA).format(j=j.nombre_completo)})
@@ -1444,6 +1502,25 @@ def _reaccion_ia(m: int, lado: str, equipo, rival, ventaja: int, ctx, eventos: l
     _emitir(ctx, eventos, ev)
 
 
+def _pizarra_ia(m: int, lado: str, equipo, rival, ventaja: int, ctx, eventos: list) -> None:
+    """El DT rival mira cómo juegas TÚ y cambia una cosa para hacerte daño (o para dejar de sufrirlo). Solo en tus
+    partidos: entre clubes de la IA mandan los estilos, como siempre."""
+    otro = "v" if lado == "l" else "l"
+    if m not in _O.MINUTOS_DT or ctx.auto_cambios.get(otro, True) or not ctx.en_cancha[lado] or not ctx.en_cancha[otro]:
+        return
+    dt, capaz = _nombre_dt(ctx, lado, equipo)
+    cambio = _O.decidir(_lado_plan(ctx, lado, equipo), _lado_plan(ctx, otro, rival), ventaja, m, capaz)
+    if cambio:
+        _emitir(ctx, eventos, {"minuto": m, "tipo": "plan", "lado": lado, "equipo_id": getattr(equipo, "id", None),
+                               "cambio": cambio, "detalle": f"{dt} {_O.frase(cambio)}."})
+
+
+def _lado_plan(ctx, lado: str, equipo) -> tuple:
+    """(equipo, plan de hoy, estilo de hoy, los que están en cancha): lo que comparan las funciones de ordenes.py."""
+    estilo = _estilo(ctx, lado, equipo)
+    return equipo, _O.plan(equipo, estilo, ctx.planes.get(lado)), estilo, ctx.en_cancha[lado]
+
+
 def _simular_minutos(local, visitante, jl, jv, minutos, gl, gv, narrativa, al, dl, av, dv,
                      eventos, suerte_l, suerte_v, ment_l, ment_v, d, previas,
                      minutos_previos: Optional[dict] = None, ctx: Any = None) -> tuple[int, int]:
@@ -1466,11 +1543,17 @@ def _simular_minutos(local, visitante, jl, jv, minutos, gl, gv, narrativa, al, d
         mult = factor_gasto_estilo(_estilo(ctx, lado_g, eq_j))
         if ctx is not None and ctx.ambiente is not None:
             mult *= ctx.ambiente.gasto[lado_g]
+        plan_g = marcador = None
+        if ctx is not None and (ctx.planes.get(lado_g) or getattr(eq_j, "ordenes", None)):
+            _e, plan_g, estilo_g, _c = _lado_plan(ctx, lado_g, eq_j)
+            mult *= _O.gasto(plan_g, estilo_g)
+            if _O.marcado(plan_g, ctx.en_cancha["v" if lado_g == "l" else "l"]) is not None:
+                marcador = _O.perro(lista_j)
         for j in list(lista_j):
             # un suplente que entró en el partido gasta desde su minuto de entrada, no desde el 1'
             entro = int(ctx.entrada.get(id(j), 0) or 0) if ctx is not None else 0
             prev = (minutos_previos or {}).get(id(j), max(0, primer - 1 - entro))
-            j.energia_vivo = energia_en_minuto(j, prev, mult)
+            j.energia_vivo = energia_en_minuto(j, prev, mult * _O.gasto_de(j, plan_g, marcador) if plan_g else mult)
             extra = ctx.energia.get(id(j)) if ctx is not None else None
             if extra:
                 j.energia_vivo = max(0.0, min(100.0, j.energia_vivo + extra))
@@ -1495,6 +1578,11 @@ def _simular_minutos(local, visitante, jl, jv, minutos, gl, gv, narrativa, al, d
                     "detalle": f"{getattr(eq, 'nombre', 'Equipo')} pasa a {NOMBRE_MENTALIDAD[mm]}",
                 })
             previas[lado] = mm
+        if ctx is not None and eventos is not None:
+            for lado, eq, rival, ment, ventaja in (("l", local, visitante, ment_l, gl - gv),
+                                                   ("v", visitante, local, ment_v, gv - gl)):
+                if ment == "ia" and ctx.auto_cambios.get(lado):
+                    _pizarra_ia(m, lado, eq, rival, ventaja, ctx, eventos)
         if ctx is not None and eventos is not None and m > 45:
             for lado, eq, rival, ment, ventaja in (("l", local, visitante, ment_l, gl - gv),
                                                    ("v", visitante, local, ment_v, gv - gl)):

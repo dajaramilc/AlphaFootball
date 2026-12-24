@@ -63,7 +63,7 @@ def guardar(estado: dict, n: int) -> None:
     once = [mi.jugadores[i] for i in alin.titulares if 0 <= i < len(mi.jugadores)]
     _escribir(estado, n, {
         'nombre': listar(estado)[n]['nombre'], 'formacion': alin.formacion, 'estilo': mi.estilo_dt,
-        'mentalidad': getattr(mi, 'mentalidad', 'normal'),
+        'mentalidad': getattr(mi, 'mentalidad', 'normal'), 'ordenes': dict(getattr(mi, 'ordenes', None) or {}),
         'once': [[j.id, j.nombre_completo] for j in once],
         'cobra_libres': getattr(mi, 'cobra_libres', 0), 'cobra_corners': getattr(mi, 'cobra_corners', 0)})
 
@@ -117,6 +117,9 @@ def aplicar(estado: dict, n: int) -> Optional[list]:
     F.normalizar_convocados(alin, jugadores)
     mi.estilo_dt = t.get('estilo') or mi.estilo_dt
     mi.mentalidad = t.get('mentalidad') or 'normal'
+    if 'ordenes' in t:
+        from alpha_football.ordenes import limpias
+        mi.ordenes = limpias(t['ordenes'])
     ids = {j.id for j in jugadores}
     for atributo in ('cobra_libres', 'cobra_corners'):
         setattr(mi, atributo, t.get(atributo) if t.get(atributo) in ids else 0)

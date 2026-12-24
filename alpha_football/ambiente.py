@@ -59,6 +59,13 @@ TARJETAS_LLUVIA = 1.15
 TARJETAS_ENEMIGO = 1.25
 
 
+# La víspera del rival (la tuya sale de tu semana de entrenamiento: energia.piernas)
+PROB_PESADAS, PROB_FRESCAS = 0.25, 0.25
+GASTO_PESADAS, GASTO_FRESCAS, RINDE_PESADAS = 1.10, 0.95, 0.98
+FRASE_VISPERA = {1: "Ayer se mataron entrenando: llegan con las piernas pesadas.",
+                 -1: "Ayer descansaron: llegan frescos."}
+
+
 class Ambiente:
     """Lo que rodea un partido. Sin argumentos es neutro (no cambia nada)."""
 
@@ -73,9 +80,22 @@ class Ambiente:
         calor = GASTO_CALOR if clima == "calor" else 1.0
         self.gasto = {"l": calor, "v": GASTO_ALTURA if clima == "altura" else calor}
         self.ahogo = {"l": 1.0, "v": AHOGO_ALTURA if clima == "altura" else 1.0}
+        self.rinde = {"l": 1.0, "v": 1.0}
+        self.piernas = {}                        # lado del rival -> 1 pesadas, -1 frescas (cómo entrenó la víspera)
+        self.clave = ""                          # la semilla de este partido: el plan del rival sale de aquí
         self.k_tecnica = K_TECNICA.get(clima, 1.0)
         self.ataque = ATAQUE_LLUVIA if clima == "lluvia" else 1.0
         self.gol_extra = GOL_EXTRA_LLUVIA if clima == "lluvia" else 0.0
+
+    def vispera(self, lado: str, piernas: int) -> None:
+        """El rival también entrena: si se pasó la víspera llega fundido; si descansó, fresco."""
+        self.piernas[lado] = piernas
+        self.gasto[lado] *= {1: GASTO_PESADAS, -1: GASTO_FRESCAS}.get(piernas, 1.0)
+        self.rinde[lado] = RINDE_PESADAS if piernas == 1 else 1.0
+
+    def linea_vispera(self) -> str:
+        p = next(iter(self.piernas.values()), 0)
+        return FRASE_VISPERA.get(p, "")
 
     def adicion(self, rng=None) -> int:
         azar = rng or random
@@ -152,7 +172,14 @@ def para_partido(estado: dict, local, visitante, match_mode: str = "liga") -> Am
                     dt[lado] = (d.get("nombre", ""), d.get("calif"))
         except Exception as e:
             logger.error(f"ambiente: sin datos del rival: {e}")
-        return Ambiente(arbitro, tipo, clima, enemigo, dt)
+        amb = Ambiente(arbitro, tipo, clima, enemigo, dt)
+        amb.clave = f"{estado.get('temporada', 1)}|{match_mode}|{fecha}|{local.nombre}|{visitante.nombre}"
+        for lado, (_n, calif) in dt.items():
+            capaz = 0.5 if calif is None else max(0.0, min(1.0, calif / 100))
+            sorteo = random.Random(f"vispera|{amb.clave}|{lado}").random()
+            pesadas = PROB_PESADAS * (1.4 - capaz)          # el buen DT calcula mejor la carga
+            amb.vispera(lado, 1 if sorteo < pesadas else -1 if sorteo > 1 - PROB_FRESCAS * (0.4 + capaz) else 0)
+        return amb
     except Exception as e:
         logger.error(f"ambiente: partido sin árbitro ni clima: {e}")
         return Ambiente()

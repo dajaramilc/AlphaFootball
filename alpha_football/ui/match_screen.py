@@ -606,6 +606,7 @@ def _snapshot_alineacion(equipo: Any, alin: Any) -> dict:
         'formacion': alin.formacion,
         'estilo': equipo.estilo_dt,
         'mentalidad': getattr(equipo, 'mentalidad', 'normal'),
+        'ordenes': dict(getattr(equipo, 'ordenes', None) or {}),
     }
 
 
@@ -618,6 +619,8 @@ def _restaurar_alineacion(equipo: Any, alin: Any, foto: Optional[dict]) -> None:
     alin.formacion = foto['formacion']
     equipo.estilo_dt = foto['estilo']
     equipo.mentalidad = foto.get('mentalidad', 'normal')
+    if 'ordenes' in foto:
+        equipo.ordenes = foto['ordenes']
 
 
 def aptos_penales(equipo: Any, ctx: Any) -> list:
@@ -883,6 +886,8 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             from alpha_football import ambiente as _amb      # árbitro y clima (nunca lanza)
             _ambiente = _amb.para_partido(estado, local, visitante, match_mode)
             estado['sim_ctx'].ambiente = _ambiente
+            from alpha_football import ordenes as _ordenes   # con qué plan sale el rival
+            _ordenes.preparar(estado['sim_ctx'], local, visitante, _lu)
             estado['sim_fin'] = 90 + _ambiente.adicion()     # v4.4.0: minutos de adición
             estado['sim_ctx'].fin = estado['sim_fin']
             _gl1, _gv1, ev1 = simular_rango(local, visitante, 1, 45, mult=estado["sim_suerte"],

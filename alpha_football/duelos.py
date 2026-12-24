@@ -97,7 +97,7 @@ def zona_rival(puesto_atacante: str):
     return None if banda is None else ("izq" if banda == "der" else "der")
 
 
-def _candidatos(ctx, lado: str, once: list, gusto: dict) -> tuple:
+def _candidatos(ctx, lado: str, once: list, gusto: dict, peso=None) -> tuple:
     """(jugadores de campo, peso de cada uno, si es DEF). Se recalcula al cambiar la cancha."""
     llave = ("piden", lado)
     res = ctx.bonos.get(llave) if ctx is not None else None
@@ -107,6 +107,8 @@ def _candidatos(ctx, lado: str, once: list, gusto: dict) -> tuple:
         for j in campo:
             p = puesto(ctx, j)
             w = PESO_ATAQUE.get(p, 1.0) * ((j.ataque + j.tecnica * 0.5) / CALIDAD_REF) ** CALIDAD_ATAQUE
+            if peso is not None:         # el papel de cada uno y la marca especial (ordenes.py)
+                w *= peso(j)
             z = zona_rival(p)
             pesos.append(w * gusto[z] if z else w)
         res = (campo, pesos, [j.posicion == "DEF" for j in campo])
@@ -115,12 +117,12 @@ def _candidatos(ctx, lado: str, once: list, gusto: dict) -> tuple:
     return res
 
 
-def elegir_atacante(ctx, lado: str, once: list, pct_def, gusto: dict):
+def elegir_atacante(ctx, lado: str, once: list, pct_def, gusto: dict, peso=None):
     """
     Quién pide el balón: peso por puesto, calidad ofensiva y flojera del lado que le toca.
     `pct_def` = % de ataques de defensas según la mentalidad (None = cualquiera de los de campo).
     """
-    campo, pesos, es_def = _candidatos(ctx, lado, once, gusto)
+    campo, pesos, es_def = _candidatos(ctx, lado, once, gusto, peso)
     if pct_def is None:     # todos por parejo: los defensas piden según cuántos sean
         pct_def = sum(es_def) / len(es_def)
     defensas = random.random() < pct_def
@@ -156,9 +158,10 @@ def cobrador(equipo, once: list, atributo: str):
     return max(campo, key=lambda j: j.tecnica)
 
 
-def cabeceador(ctx, once: list, quien_cobra):
+def cabeceador(ctx, once: list, quien_cobra, centrales: bool = True):
     """Quién va a buscar el córner: físico y puesto; ahí aparecen los centrales."""
-    campo = [j for j in once if j.posicion != "POR" and j is not quien_cobra] or once
+    campo = [j for j in once if j.posicion != "POR" and j is not quien_cobra
+             and (centrales or puesto(ctx, j) != "DFC")] or once
     pesos = [PESO_CABEZA.get(puesto(ctx, j), 0.6) * (j.fisico / 80.0) ** 4 for j in campo]
     return random.choices(campo, weights=pesos)[0]
 

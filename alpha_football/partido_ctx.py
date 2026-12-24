@@ -77,6 +77,7 @@ class EstadoPartido:
     ambiente: object = None                         # ambiente.Ambiente (árbitro y clima) o None
     estilos: dict = field(default_factory=dict)     # lado -> estilo cambiado SOLO para este partido
     reacciones: set = field(default_factory=set)    # (lado, qué) que la IA ya hizo
+    planes: dict = field(default_factory=dict)      # lado -> órdenes cambiadas SOLO para este partido (ordenes.py)
 
     def copia(self) -> 'EstadoPartido':
         """Copia independiente (listas/dicts nuevos; los Jugador son los mismos objetos)."""
@@ -92,7 +93,8 @@ class EstadoPartido:
             incidentes_usados=set(self.incidentes_usados), efectos=list(self.efectos),
             energia=dict(self.energia), moral=dict(self.moral),
             envion=dict(self.envion), atajadas=dict(self.atajadas), ambiente=self.ambiente,
-            estilos=dict(self.estilos), reacciones=set(self.reacciones))
+            estilos=dict(self.estilos), reacciones=set(self.reacciones),
+            planes={k: dict(v) for k, v in self.planes.items()})
 
     def lado_de_equipo(self, equipo_id) -> Optional[str]:
         for lado, eid in self.ids_equipo.items():
@@ -202,6 +204,9 @@ def aplicar_evento(ctx: EstadoPartido, ev: dict) -> None:
                     ctx.fin = max(ctx.fin, min(90 + MAX_ADICION, ctx.fin + ef['minutos']))
         elif t == 'estilo':
             ctx.estilos[lado] = ev['estilo']
+            ctx.bonos.clear()
+        elif t == 'plan':
+            ctx.planes[lado] = {**ctx.planes.get(lado, {}), **ev['cambio']}
             ctx.bonos.clear()
         elif t == 'cambio':
             if ev.get('reaccion'):
