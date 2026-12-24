@@ -24,6 +24,7 @@ a = Analysis(
         (en_raiz('VERSION'), '.'),
         (en_raiz('alpha_football_edited_db.json'), '.'),
         (en_raiz('musica.txt'), '.'),
+        (en_raiz('alpha_football', 'data', 'base_de_fabrica.json.gz'), 'alpha_football/data'),
         (en_raiz('empaquetado', 'icono.png'), 'empaquetado'),
     ],
     hiddenimports=MODULOS,
