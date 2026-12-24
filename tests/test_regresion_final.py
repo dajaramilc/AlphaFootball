@@ -75,7 +75,7 @@ def test_el_propio_club_nunca_oferta():
 
 
 def _correr_evento_en_vivo(tipo, detalle):
-    """Un amistoso en vivo donde en el minuto 1 pasa `tipo`; devuelve el color de la barra de su fila."""
+    """Un amistoso en vivo donde en el minuto 1 pasa `tipo`; devuelve el color del sello de su minuto."""
     e = estado_carrera()
     local, visitante = e['liga'].equipos[0], e['liga'].equipos[1]
     e.update(match_mode='amistoso', amis_local=local, amis_visitante=visitante, partido_actual=None)
@@ -85,14 +85,16 @@ def _correr_evento_en_vivo(tipo, detalle):
                          'jugador': local.jugadores[9], '_aplicado': True}]
     e.update(sim_minuto=0, sim_last_tick=-100_000, sim_speed=1, sim_pausa_hasta=0)
     match_screen.render(screen, e)
-    e.update(sim_speed=10 ** 9, sim_flash_goles=0, sim_confeti=[])
+    e.update(sim_speed=10 ** 9, sim_flash_goles=0)
     match_screen.render(screen, e)
     assert e['sim_comentarios'], "no se escribió el comentario"
-    return tuple(screen.get_at((60, 255)))[:3]
+    from alpha_football.ui import partido_visual
+    r = partido_visual.r_sello_vivo()
+    return tuple(screen.get_at((r.x + 4, r.y + 4)))[:3]
 
 
 def test_fila_de_gol_en_verde():
-    assert _correr_evento_en_vivo('gol', "¡Golazo de prueba!") == (0, 0, 0)            # tinta
+    assert _correr_evento_en_vivo('gol', "¡Golazo de prueba!") == (255, 255, 255)      # papel sobre la tira
     assert _correr_evento_en_vivo('caotico', "Un perro en la cancha") == (179, 0, 36)   # rojo
     print("  test_fila_de_gol_en_verde: OK")
 

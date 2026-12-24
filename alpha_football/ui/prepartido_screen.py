@@ -9,77 +9,18 @@ Al pulsar "JUGAR JORNADA", jugar Copa o amistoso, se abre este menú con 3 opcio
 """
 from __future__ import annotations
 
-from alpha_football.ui import navegacion
 import logging
 from typing import Optional
-import pygame
-import random
 
-try:
-    from alpha_football.ui.theme import (
-        SCREEN_W, SCREEN_H, COLORS, get_font, draw_gradient_bg, draw_panel, draw_button, draw_text
-    )
-except Exception:
-    SCREEN_W, SCREEN_H = 1280, 720
-    COLORS = {'bg': (10, 14, 26), 'verde': (0, 255, 136), 'dorado': (255, 215, 0),
-              'rojo': (255, 68, 68), 'azul': (0, 191, 255), 'blanco': (255, 255, 255), 'panel': (20, 26, 46)}
-    def get_font(size): return pygame.font.Font(None, 24)
-    def draw_gradient_bg(screen): screen.fill((10, 14, 26))
-    def draw_panel(screen, rect): pygame.draw.rect(screen, (20, 26, 46), rect, border_radius=8)
-    def draw_button(screen, rect, text, hover): pygame.draw.rect(screen, (20, 26, 46), rect, border_radius=6); return rect
-    def draw_text(screen, text, pos, size='md', color='blanco', shadow=True): pass
+import pygame
+
+from alpha_football.ui import manga as M
+from alpha_football.ui import navegacion
+from alpha_football.ui.foco import marcar
 
 logger = logging.getLogger(__name__)
 
-
-def _ovr_dots_render(screen, ovr, x, y, side='left'):
-    """
-    v0.8.3: dibuja 5+5 esferitas para visualizar el OVR antes del partido.
-    - 5 esferas base en gris (representan OVR ~70).
-    - Cada esfera blanca añadida = +2 OVR sobre la base.
-    - Cada esfera roja faltante = -2 OVR bajo la base.
-    Lado 'left' = las esferas se alinean hacia la derecha desde x; lado 'right' = hacia la izquierda.
-    """
-    try:
-        DOT_R = 7
-        DOT_GAP = 4
-        # Base OVR ~70. Cada +2 OVR = una esfera blanca extra (hasta 10 esferas max).
-        base = 70
-        # Calcular número de esferas blancas y rojas
-        delta = ovr - base
-        blancas = max(0, min(5, int(delta // 2) + 5 // 2))  # centro en 5
-        rojas = max(0, min(5, 5 - (int(delta // 2) + 5 // 2)))
-        # Si OVR es muy bajo (< 65), puede haber menos de 5 grises
-        grises = 10 - blancas - rojas
-        # Construir la lista de colores: empezamos con [rojas] luego [5 grises] luego [blancas]
-        colores = ([(179, 0, 36)] * rojas
-                   + [(196, 196, 196)] * grises
-                   + [(0, 0, 0)] * blancas)
-        # Limitar a 10 esferas totales
-        colores = colores[:10]
-        if not colores:
-            return
-        total_w = len(colores) * (DOT_R * 2 + DOT_GAP) - DOT_GAP
-        if side == 'right':
-            start_x = x - total_w + DOT_R
-            for i, color in enumerate(colores):
-                cx = start_x + i * (DOT_R * 2 + DOT_GAP)
-                try:
-                    pygame.draw.circle(screen, color, (cx, y), DOT_R)
-                    pygame.draw.circle(screen, COLORS['caja'], (cx, y), DOT_R, width=1)
-                except Exception:
-                    pass
-        else:
-            start_x = x
-            for i, color in enumerate(colores):
-                cx = start_x + i * (DOT_R * 2 + DOT_GAP)
-                try:
-                    pygame.draw.circle(screen, color, (cx, y), DOT_R)
-                    pygame.draw.circle(screen, COLORS['caja'], (cx, y), DOT_R, width=1)
-                except Exception:
-                    pass
-    except Exception as e:
-        logger.error(f"Error en _ovr_dots_render: {e}")
+SCREEN_W = M.ANCHO
 
 
 def _simular_instantaneo(estado: dict, local: any, visitante: any) -> None:
@@ -136,7 +77,7 @@ def _simular_instantaneo(estado: dict, local: any, visitante: any) -> None:
             estado['prepartido_resultado'] = {
                 'titulo': f"{getattr(local, 'corto', local.nombre)} {gl} - {gv} {getattr(visitante, 'corto', visitante.nombre)}",
                 'goles': [f"{PP.fmt_minuto(e.get('minuto', 0))}  {e.get('detalle', 'Gol')}" for e in sorted(goles_ev, key=lambda x: x.get('minuto', 0))],
-                'linea': linea,
+                'linea': linea, 'marcador': (gl, gv), 'equipos': (local, visitante),
             }
             
             # Desarrollo de la plantilla del usuario
@@ -222,7 +163,7 @@ def _simular_instantaneo(estado: dict, local: any, visitante: any) -> None:
                 'titulo': f"{local.corto} {gl} - {gv} {visitante.corto}" + (f" ({penales_str} PEN)" if penales_str else ""),
                 'goles': [f"{PP.fmt_minuto(e.get('minuto', 0))}  {e.get('detalle', 'Gol')}" for e in sorted(goles_ev, key=lambda x: x.get('minuto', 0))],
                 'penales': penales_payload,
-                'linea': linea,
+                'linea': linea, 'marcador': (gl, gv), 'equipos': (local, visitante),
             }
             PP.armar_datos(estado, 'copa', local, visitante, gl, gv, ctx, res.notas, res.eventos, penales=penales_str)
             
@@ -235,7 +176,7 @@ def _simular_instantaneo(estado: dict, local: any, visitante: any) -> None:
             estado['prepartido_resultado'] = {
                 'titulo': f"{local.corto} {gl} - {gv} {visitante.corto}",
                 'goles': [f"{PP.fmt_minuto(e.get('minuto', 0))}  {e.get('detalle', 'Gol')}" for e in sorted(goles_ev, key=lambda x: x.get('minuto', 0))],
-                'linea': linea,
+                'linea': linea, 'marcador': (gl, gv), 'equipos': (local, visitante),
             }
             PP.armar_datos(estado, 'amistoso', local, visitante, gl, gv, ctx, res.notas, res.eventos)
             
@@ -245,14 +186,13 @@ def _simular_instantaneo(estado: dict, local: any, visitante: any) -> None:
 
 def botones_menu(dir_hab: bool = True, rival_disponible: bool = True) -> list:
     """v3.6.0: botones numerados del prepartido como (texto, rect), en orden de foco de teclado."""
-    # v3.6.0: la columna arranca bajo el panel de equipos (que termina en y=300)
-    x = SCREEN_W // 2 - 260
+    x, w = 846, 414
     return [
-        ("1. JUGAR PARTIDO (en vivo)", pygame.Rect(x, 316, 520, 60)),
-        ("2. SIMULAR INSTANTÁNEAMENTE", pygame.Rect(x, 392, 520, 60)),
-        ("3. DIRECCIÓN DE EQUIPO" if dir_hab else "3. DIRECCIÓN DE EQUIPO [Bloqueado]", pygame.Rect(x, 468, 520, 60)),
-        ("4. VER ONCE RIVAL" if rival_disponible else "4. SIN RIVAL", pygame.Rect(x, 544, 255, 48)),
-        ("VOLVER", pygame.Rect(x + 265, 544, 255, 48)),
+        ("1. Jugar partido", pygame.Rect(x, 416, w, 76)),
+        ("2. Simular al instante", pygame.Rect(x, 502, w, 54)),
+        ("3. Dirección de equipo" if dir_hab else "3. Dirección (bloqueada)", pygame.Rect(x, 566, w, 54)),
+        ("4. Once rival" if rival_disponible else "4. Sin rival", pygame.Rect(x, 630, 250, 54)),
+        ("Volver", pygame.Rect(x + 260, 630, w - 260, 54)),
     ]
 
 
@@ -288,63 +228,78 @@ def lineas_previa(estado: dict, local, visitante, rival, match_mode: str) -> lis
 
 
 # v3.9.0: rects expuestos (ayuda H)
-R_PREVIA = pygame.Rect(SCREEN_W // 2 - 320, 598, 640, 84)
-R_CARTEL = pygame.Rect(SCREEN_W // 2 - 320, 140, 640, 160)
+R_CARTEL = pygame.Rect(20, 14, 1240, 390)
+R_PREVIA = pygame.Rect(20, 416, 814, 268)
 
 
 def rects_resultado(con_penales: bool) -> dict:
-    """v3.9.0: marcador, goles, penales y CONTINUAR de la pantalla de resultado instantáneo.
-    CONTINUAR sube a y=648 (antes 670: quedaba debajo de la barra de atajos)."""
-    d = {'marcador': pygame.Rect(SCREEN_W // 2 - 360, 130, 720, 90),
-         'continuar': pygame.Rect(SCREEN_W // 2 - 120, 648, 240, 44)}
-    if con_penales:
-        d['goles'], d['penales'] = pygame.Rect(40, 240, 590, 400), pygame.Rect(650, 240, 590, 400)
-    else:
-        d['goles'] = pygame.Rect(SCREEN_W // 2 - 500, 236, 1000, 396)   # v4.1.0: línea de tiempo más ancha
+    """Marcador, línea de tiempo, viñeta o penales y CONTINUAR del resultado instantáneo."""
+    d = {'marcador': pygame.Rect(20, 14, 1240, 150), 'goles': pygame.Rect(20, 176, 760, 460),
+         'continuar': pygame.Rect(980, 646, 280, 46)}
+    d['penales' if con_penales else 'vineta'] = pygame.Rect(792, 176, 468, 460)
     return d
 
 
+LINEAS_VISIBLES = 12          # filas de la línea de tiempo
+
+
 def _marca_penal(screen, cx: int, cy: int, mete: bool) -> None:
-    """v3.6.0: círculo verde = gol, cruz roja = falla (reemplaza los emojis ⚽/❌)."""
-    try:
-        if mete:
-            pygame.draw.circle(screen, COLORS.get('verde', (0, 255, 136)), (cx, cy), 7)
-        else:
-            rojo = COLORS.get('rojo', (255, 68, 68))
-            pygame.draw.line(screen, rojo, (cx - 6, cy - 6), (cx + 6, cy + 6), 3)
-            pygame.draw.line(screen, rojo, (cx - 6, cy + 6), (cx + 6, cy - 6), 3)
-    except Exception as e:
-        logger.error(f"No se pudo dibujar la marca del penal: {e}")
+    """Punto negro = gol, cruz roja = falla."""
+    if mete:
+        pygame.draw.circle(screen, M.TINTA, (cx, cy), 8)
+    else:
+        pygame.draw.line(screen, M.ROJO, (cx - 6, cy - 6), (cx + 6, cy + 6), 4)
+        pygame.draw.line(screen, M.ROJO, (cx - 6, cy + 6), (cx + 6, cy - 6), 4)
 
 
 def _dibujar_linea(screen: pygame.Surface, rect: pygame.Rect, linea: list, scroll: int) -> None:
     """v4.1.0: línea de tiempo del partido: minuto al centro, local a la izquierda, visitante a la derecha."""
-    from alpha_football.ui.postpartido import dibujar_icono
     from alpha_football.ui import postpartido as PP
-    draw_panel(screen, rect)
-    draw_text(screen, "EL PARTIDO", (rect.x + 20, rect.y + 12), size='md', color='azul')
+    M.vineta(screen, rect)
+    M.texto(screen, "Cómo fue", (rect.x + 18, rect.y + 28), 32, 'titulo', ancla='midleft')
     if not linea:
-        draw_text(screen, "Sin goles ni incidencias.", (rect.x + 20, rect.y + 50), size='sm', color='blanco')
+        M.texto(screen, "Ni goles ni líos. Los porteros durmieron bien.", (rect.x + 18, rect.y + 70), 20, 'texto', M.GRIS, 'midleft')
         return
-    visibles = max(1, (rect.height - 56) // 28)
-    y = rect.y + 50
-    cx = rect.centerx
-    ancho = rect.width // 2 - 60
+    alto, visibles = 33, LINEAS_VISIBLES
+    scroll = min(scroll, max(0, len(linea) - visibles))
+    y, cx = rect.y + 52, rect.centerx
+    ancho = rect.width // 2 - 90
+    pygame.draw.line(screen, M.PISTA, (cx, y), (cx, y + min(visibles, len(linea)) * alto), 3)
     for x in linea[scroll:scroll + visibles]:
-        m = PP.fmt_minuto(x['minuto'])
-        draw_text(screen, m, (cx - get_font('sm').size(m)[0] // 2, y), size='sm', color='dorado', shadow=False)
-        txt = x['texto']
-        while txt and get_font('sm').size(txt)[0] > ancho:
-            txt = txt[:-1]
-        if x['lado'] == 'l':
-            dibujar_icono(screen, x['tipo'], (cx - 36, y + 11))
-            draw_text(screen, txt, (cx - 50 - get_font('sm').size(txt)[0], y), size='sm', color='blanco', shadow=False)
-        else:
-            dibujar_icono(screen, x['tipo'], (cx + 36, y + 11))
-            draw_text(screen, txt, (cx + 50, y), size='sm', color='blanco', shadow=False)
-        y += 28
-    if len(linea) > visibles:
-        draw_text(screen, "↑ ↓ para ver más", (rect.right - 170, rect.bottom - 26), size='sm', color='azul')
+        cy = y + alto // 2
+        gol = x['tipo'] == 'gol'
+        q = pygame.Rect(0, 0, 60, 25)
+        q.center = (cx, cy)
+        pygame.draw.rect(screen, M.TINTA if gol else M.TONO, q)
+        M.texto(screen, PP.fmt_minuto(x['minuto']), q.center, 16, 'negrita', M.PAPEL if gol else M.TINTA, 'center', 56)
+        s = -1 if x['lado'] == 'l' else 1
+        PP.dibujar_icono(screen, x['tipo'], (cx + s * 46, cy))
+        M.texto(screen, x['texto'], (cx + s * 62, cy), 18, 'negrita' if gol else 'texto', M.TINTA, 'midright' if s < 0 else 'midleft', ancho, 14)
+        y += alto
+    M.deslizador(screen, (rect.right - 14, rect.y + 52, 6, visibles * alto), scroll, visibles, len(linea))
+
+
+def _dibujar_penales(screen, rect: pygame.Rect, penales: dict) -> None:
+    """La tanda, ronda a ronda, con quien cobró."""
+    M.vineta(screen, rect)
+    M.texto(screen, f"Penales: {penales.get('marcador', '?')}", (rect.x + 18, rect.y + 28), 32, 'titulo', ancla='midleft')
+    seq = penales.get('secuencia') or []
+    M.texto(screen, "punto = gol, cruz = falla", (rect.right - 16, rect.y + 28), 15, 'texto', M.GRIS, 'midright')
+    muerte = len(seq) > 5
+    alto = min(38, (rect.height - 62 - (24 if muerte else 0)) // max(5, min(10, len(seq))))
+    y, cx, gl, gv = rect.y + 54, rect.centerx, 0, 0
+    for d in seq[:10]:
+        gl, gv = gl + bool(d.get('local_mete')), gv + bool(d.get('visitante_mete'))
+        cy = y + alto // 2
+        M.texto(screen, f"{gl}-{gv}", (cx, cy), 19, 'negrita', ancla='center')
+        for s, quien, mete in ((-1, 'cobrador_local', 'local_mete'), (1, 'cobrador_visitante', 'visitante_mete')):
+            _marca_penal(screen, cx + s * 42, cy, bool(d.get(mete)))
+            M.texto(screen, d.get(quien) or '?', (cx + s * 60, cy), 18, 'texto', ancla='midright' if s < 0 else 'midleft', ancho=rect.width // 2 - 78, minimo=14)
+        pygame.draw.line(screen, M.PISTA, (rect.x + 14, y + alto - 1), (rect.right - 14, y + alto - 1))
+        y += alto
+    if muerte:
+        extra = f" y {len(seq) - 10} rondas más" if len(seq) > 10 else ""
+        M.texto(screen, f"Muerte súbita desde la sexta{extra}", (rect.x + 18, y + 14), 16, 'negrita', M.ROJO, 'midleft')
 
 
 def _salir_resultado(estado: dict) -> str:
@@ -366,6 +321,34 @@ def _salir_resultado(estado: dict) -> str:
     return "league_screen"
 
 
+def _dibujar_vineta_final(screen, estado: dict, rect: pygame.Rect, equipos, marcador, datos: dict) -> None:
+    """La figura festeja (o, si tu equipo perdió, el tuyo se agarra la cabeza)."""
+    M.vineta(screen, rect, M.TONO)
+    f = datos.get('figura_fila')
+    if not equipos or not marcador or not f or f.get('jugador') is None:
+        return
+    from alpha_football.ui import personajes as PJ
+    from alpha_football.ui import vinetas as V
+    if datos.get('_reparto') is None:
+        datos['_reparto'] = V.Reparto(*equipos, estado)
+    gl, gv = marcador
+    mio = 'v' if getattr(estado.get('mi_equipo'), 'id', None) == equipos[1].id and datos.get('modo') != 'amistoso' else 'l'
+    gane = (gl > gv) if mio == 'l' else (gv > gl)
+    if gl != gv and not gane:
+        eq = equipos[0 if mio == 'l' else 1]
+        j, lado, escena, t = PJ.figura(eq), mio, 'ocasion', "Tocó perder"
+    else:
+        j, lado, escena, t = f['jugador'], f['lado'], 'gol', "¡Ganamos!" if gane else "Empate y a casa"
+        if gane and lado != mio:                 # la figura fue del rival: festeja la tuya
+            j, lado = PJ.figura(equipos[0 if mio == 'l' else 1]), mio
+    capas = V.escena(escena, (rect.width - 6, rect.height - 6), datos['_reparto'].de(j, lado), None, 1,
+                     (660, 330, .6) if escena == 'ocasion' else (620, 330, .62))
+    if capas:
+        V.dibujar(screen, capas, rect.inflate(-6, -6), 0, bool(estado.get('animaciones', True)))
+    M.tira(screen, (rect.x - 8, rect.bottom - 70, 330, 56), M.TINTA, 16)
+    M.texto(screen, t, (rect.x + 20, rect.bottom - 40), 40, 'titulo', M.PAPEL, 'midleft', 280)
+
+
 def _render_resultado(screen: pygame.Surface, estado: dict, mouse_pos, click_pos,
                       teclas: Optional[list] = None) -> Optional[str]:
     """Muestra el marcador y los goleadores tras una simulación instantánea.
@@ -385,109 +368,27 @@ def _render_resultado(screen: pygame.Surface, estado: dict, mouse_pos, click_pos
     linea = r.get('linea')
     for k in teclas:
         if k == pygame.K_DOWN and linea:
-            estado['prepartido_scroll'] = min(max(0, len(linea) - 1), estado.get('prepartido_scroll', 0) + 1)
+            estado['prepartido_scroll'] = min(max(0, len(linea) - LINEAS_VISIBLES), estado.get('prepartido_scroll', 0) + 1)
         elif k == pygame.K_UP:
             estado['prepartido_scroll'] = max(0, estado.get('prepartido_scroll', 0) - 1)
-    draw_gradient_bg(screen)
-    draw_text(screen, "RESULTADO", (SCREEN_W // 2 - 110, 55), size='xl', color='dorado')
-
+    M.papel(screen)
     penales = r.get('penales')
-    _rr = rects_resultado(bool(penales and penales.get('secuencia')))      # v3.9.0
-    panel = _rr['marcador']
-    draw_panel(screen, panel)
-    titulo = r.get('titulo', '0 - 0')
-    tw = get_font('xl').size(titulo)[0]
-    draw_text(screen, titulo, (SCREEN_W // 2 - tw // 2, 150), size='xl', color='verde')
-
-    # v0.8.7: layout con DOS paneles (goles + penales) si hubo penales, o
-    # UN panel ancho (goles) si no los hubo.
-    penales = r.get('penales')
-    if penales and penales.get('secuencia'):
-        gp = _rr['goles']
-        if linea is not None:   # v4.1.0
-            _dibujar_linea(screen, gp, linea, estado.get('prepartido_scroll', 0))
-        else:
-            draw_panel(screen, gp)
-            draw_text(screen, "GOLES", (gp.x + 20, gp.y + 12), size='md', color='azul')
-            y = gp.y + 50
-            for linea_g in r.get('goles', [])[:9]:
-                draw_text(screen, linea_g[:78], (gp.x + 20, y), size='sm', color='blanco')
-                y += 30
-
-        # Panel de penales a la derecha
-        pp = _rr['penales']
-        draw_panel(screen, pp)
-        pp_title = f"DEFINICIÓN POR PENALES — {penales.get('marcador', '?')}"
-        draw_text(screen, pp_title, (pp.x + 20, pp.y + 12), size='md', color='dorado')
-        # Encabezado: cobradores
-        cob_l = penales.get('cobrador_l', []) or []
-        cob_v = penales.get('cobrador_v', []) or []
-        header_y = pp.y + 42
-        draw_text(screen, "COBRADORES (local)", (pp.x + 20, header_y), size='sm', color='verde')
-        draw_text(screen, "COBRADORES (visit.)", (pp.x + 320, header_y), size='sm', color='rojo')
-        cob_l_txt = "  ·  ".join(cob_l[:5]) if cob_l else "—"
-        cob_v_txt = "  ·  ".join(cob_v[:5]) if cob_v else "—"
-        draw_text(screen, cob_l_txt[:46], (pp.x + 20, header_y + 20), size='sm', color='blanco')
-        draw_text(screen, cob_v_txt[:46], (pp.x + 320, header_y + 20), size='sm', color='blanco')
-
-        # Línea separadora
-        try:
-            pygame.draw.line(screen, COLORS.get('azul', (0, 191, 255)),
-                             (pp.x + 20, header_y + 50), (pp.right - 20, header_y + 50), 1)
-        except Exception:
-            pass
-
-        # Secuencia ronda a ronda
-        draw_text(screen, "SECUENCIA (local / visitante: verde = gol, rojo = falla)", (pp.x + 20, header_y + 60),   # v3.6.0: sin emojis
-                  size='sm', color='azul')
-        seq = penales['secuencia'][:10]
-        col_x_l = pp.x + 24
-        col_x_v = pp.x + 70
-        col_x_n = pp.x + 130
-        ronda_y = header_y + 84
-        gl = gv = 0
-        for disp in seq:
-            try:
-                if disp.get('local_mete'):
-                    gl += 1
-                if disp.get('visitante_mete'):
-                    gv += 1
-                ronda = disp.get('ronda', 0)
-                # Ronda + par de emojis
-                draw_text(screen, f"R{ronda:>2}", (col_x_l, ronda_y), size='sm', color='dorado')
-                # v3.6.0: marcas dibujadas (la fuente no tiene ⚽/❌ y salían como cuadros)
-                _marca_penal(screen, col_x_l + 52, ronda_y + 11, bool(disp.get('local_mete')))
-                _marca_penal(screen, col_x_v + 26, ronda_y + 11, bool(disp.get('visitante_mete')))
-                # Nombres de los cobradores (truncados)
-                nom_l = (disp.get('cobrador_local') or '?')[:16]
-                nom_v = (disp.get('cobrador_visitante') or '?')[:16]
-                draw_text(screen, nom_l, (col_x_n, ronda_y), size='sm', color='blanco')
-                draw_text(screen, nom_v, (col_x_n + 200, ronda_y), size='sm', color='blanco')
-                # Acumulado al final de la línea
-                draw_text(screen, f"({gl}-{gv})", (pp.right - 60, ronda_y), size='sm', color='dorado')
-                ronda_y += 24
-            except Exception as e_seq:
-                logger.error(f"Error dibujando disparo {disp}: {e_seq}")
-        if len(penales['secuencia']) > 10:
-            draw_text(screen, f"... +{len(penales['secuencia']) - 10} rondas más", (col_x_l, ronda_y), size='sm', color='azul')
-            ronda_y += 24
-        if len(penales['secuencia']) > 5:
-            draw_text(screen, "Muerte súbita a partir de la ronda 6", (col_x_l, ronda_y), size='sm', color='rojo')
+    con_penales = bool(penales and penales.get('secuencia'))
+    rr = rects_resultado(con_penales)      # v3.9.0
+    equipos, datos = r.get('equipos'), estado.get('postpartido') or {}
+    if equipos and r.get('marcador'):
+        from alpha_football.ui import partido_visual as PV
+        PV.marcador(screen, *equipos, *r['marcador'], "FINAL", ('', ''), datos.get('goles') or ('', ''), rect=rr['marcador'])
     else:
-        # Sin penales: panel de goles ancho clásico
-        gp = _rr['goles']
-        if linea is not None:   # v4.1.0
-            _dibujar_linea(screen, gp, linea, estado.get('prepartido_scroll', 0))
-        else:
-            draw_panel(screen, gp)
-            draw_text(screen, "GOLES", (gp.x + 20, gp.y + 12), size='md', color='azul')
-            y = gp.y + 50
-            for linea_g in r.get('goles', [])[:9]:
-                draw_text(screen, linea_g[:84], (gp.x + 20, y), size='sm', color='blanco')
-                y += 30
-
-    btn = _rr['continuar']
-    draw_button(screen, btn, "CONTINUAR", btn.collidepoint(mouse_pos))
+        M.vineta(screen, rr['marcador'])
+        M.texto(screen, r.get('titulo', '0 - 0'), rr['marcador'].center, 64, 'titulo', ancla='center', ancho=rr['marcador'].width - 60)
+    _dibujar_linea(screen, rr['goles'], linea or [], estado.get('prepartido_scroll', 0))
+    if con_penales:
+        _dibujar_penales(screen, rr['penales'], penales)
+    else:
+        _dibujar_vineta_final(screen, estado, rr['vineta'], equipos, r.get('marcador'), datos)
+    btn = rr['continuar']
+    M.boton(screen, btn, "Continuar", btn.collidepoint(mouse_pos), principal=True, px=24)
     avanzar = (click_pos and btn.collidepoint(click_pos)) or any(
         k in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE) for k in teclas)
     if avanzar:
@@ -496,6 +397,201 @@ def _render_resultado(screen: pygame.Surface, estado: dict, mouse_pos, click_pos
             return None
         return _salir_resultado(estado)
     return None
+
+
+def _forma(estado: dict, equipo) -> str:
+    """Los últimos cinco de liga: «G E P G G» (el último, a la derecha)."""
+    liga = estado.get('liga')
+    r = []
+    for p in sorted((p for p in getattr(liga, 'calendario', None) or [] if p.jugado and equipo.id in (p.local_id, p.visitante_id)),
+                    key=lambda p: p.jornada)[-5:]:
+        a, b = (p.goles_local, p.goles_visitante) if p.local_id == equipo.id else (p.goles_visitante, p.goles_local)
+        r.append("G" if a > b else "E" if a == b else "P")
+    return "".join(r)
+
+
+def _dt(estado: dict, eq, mio) -> tuple:
+    """(nombre del DT, nacionalidad, estilo) del club."""
+    from alpha_football import entrenadores as EN
+    from alpha_football.data.entrenadores import DT_REALES
+    from alpha_football.data.nacionalidades import nacionalidad_dt
+    from alpha_football.estilos import NOMBRE_ESTILO
+    estilo = NOMBRE_ESTILO.get(getattr(eq, 'estilo_dt', ''), str(getattr(eq, 'estilo_dt', '') or 'Equilibrado').capitalize())
+    if eq is mio:
+        return "Tú", "", estilo
+    dt = EN.dt_de(estado, eq)
+    if dt is None and eq.nombre in DT_REALES:        # clubes de copa: DT real de la tabla
+        dt = {'nombre': DT_REALES[eq.nombre][0], 'estilo': DT_REALES[eq.nombre][1]}
+    if not dt:
+        return "Sin DT a la vista", "", estilo
+    return dt['nombre'], dt.get('nacionalidad') or nacionalidad_dt(dt['nombre']) or "", NOMBRE_ESTILO.get(dt['estilo'], estilo)
+
+
+_PREVIA: dict = {'clave': None, 'datos': None}
+
+
+def _datos_previa(estado: dict, local, visitante, controlado, match_mode: str) -> dict:
+    """Todo lo que se cuenta antes de jugar. Se calcula al entrar y cuando cambia el once, el estilo o la forma física."""
+    alin = getattr(controlado, 'alineacion_activa', None)
+    js = list(getattr(controlado, 'jugadores', []) or [])
+    titulares = tuple(getattr(alin, 'titulares', None) or ())
+    k = (id(local), id(visitante), match_mode, titulares, getattr(alin, 'formacion', ''), getattr(local, 'estilo_dt', ''),
+         getattr(visitante, 'estilo_dt', ''), getattr(estado.get('liga'), 'jornada_actual', 0), len(js),
+         sum(int(getattr(js[i], 'energia', 100)) for i in titulares if 0 <= i < len(js)))
+    if _PREVIA['clave'] == k:
+        return _PREVIA['datos']
+    from alpha_football.ui import personajes as PJ
+    from alpha_football.ui import vinetas as V
+    es_local = getattr(controlado, 'id', None) != getattr(visitante, 'id', None)
+    yo, rival = (local, visitante) if es_local else (visitante, local)
+    d = {'medias': (0, 0), 'forma': ("", ""), 'dt': (("", "", ""), ("", "", "")), 'fecha': "", 'clasico': False, 'notas': [], 'personas': (None, None)}
+    try:
+        from alpha_football.market import nivel_club
+        d['medias'] = (nivel_club(local), nivel_club(visitante))
+        d['dt'] = tuple(_dt(estado, e, estado.get('mi_equipo') if match_mode != 'amistoso' else controlado) for e in (local, visitante))
+        if match_mode != 'amistoso':
+            from alpha_football import calendario
+            d['fecha'] = calendario.texto_proximo(estado)
+            d['forma'] = (_forma(estado, local), _forma(estado, visitante))
+        from alpha_football.data.clasicos import es_clasico
+        d['clasico'] = es_clasico(local, visitante)
+    except Exception as e:
+        logger.error(f"Error al reunir los datos del prepartido: {e}")
+    notas = []
+    try:
+        notas += [(t, c == 'rojo') for t, c in lineas_previa(estado, local, visitante, rival, match_mode)]
+        from alpha_football.engine import bono_estilo
+        bono = bono_estilo(getattr(yo, 'estilo_dt', ''), getattr(rival, 'estilo_dt', ''))
+        if bono != 1.0:
+            notas.append(("Tu estilo le complica la vida." if bono > 1 else "Su estilo te complica la vida.", bono < 1))
+        cansados = [js[i] for i in titulares if 0 <= i < len(js) and float(getattr(js[i], 'energia', 100)) < 60]
+        if cansados and match_mode != 'amistoso':
+            n = len(cansados)
+            notas.append((f"{n} titular{'es' if n != 1 else ''} con menos de 60 de energía: " + ", ".join(j.apellido for j in cansados[:3])
+                          + ("…" if n > 3 else "."), True))
+    except Exception as e:
+        logger.error(f"No se pudo armar la previa del partido: {e}")
+    d['notas'] = notas
+    d['yo'] = 0 if es_local else 1
+    try:
+        reparto = V.Reparto(local, visitante, estado)
+        d['personas'] = (reparto.de(PJ.figura(local), 'l'), reparto.de(PJ.figura(visitante), 'v'))
+        d['figuras'] = (PJ.figura(local), PJ.figura(visitante))
+    except Exception as e:
+        logger.error(f"No se pudieron vestir las figuras del cartel: {e}")
+    _PREVIA.update(clave=k, datos=d)
+    return d
+
+
+def _dibujar_cartel(screen, estado: dict, local, visitante, d: dict) -> None:
+    """El cartel de combate: tu figura contra la del rival, con el corte en medio."""
+    from alpha_football.ui import vinetas as V
+    r = R_CARTEL
+
+    def fondo():
+        s = pygame.Surface(r.size)
+        M.vineta(s, (0, 0, *r.size), M.PAPEL)
+        w, h = r.size
+        M.trama(s, (w // 2 - 80, 3, w // 2 + 77, h - 6), [(160, 0), (w // 2 + 77, 0), (w // 2 + 77, h - 6), (0, h - 6)], 9, 1.6, (190, 190, 190))
+        M.poligono(s, [(0, 0), (w // 2 + 80, 0), (w // 2 - 80, h - 1), (0, h - 1)], M.TINTA)
+        zona = pygame.Surface((w, h), pygame.SRCALPHA)
+        M.velocidad(zona, (0, 0, w, h), (300, 170), 4, 40, (62, 62, 62), .3)
+        m = pygame.Surface((w, h), pygame.SRCALPHA)
+        pygame.draw.polygon(m, (255, 255, 255, 255), [(3, 3), (w // 2 + 78, 3), (w // 2 - 82, h - 4), (3, h - 4)])
+        zona.blit(m, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
+        s.blit(zona, (0, 0))
+        M.poligono(s, [(w // 2 + 80, 0), (w // 2 + 92, 0), (w // 2 - 68, h - 1), (w // 2 - 80, h - 1)], M.PAPEL)
+        M.poligono(s, [(w // 2 + 92, 0), (w // 2 + 97, 0), (w // 2 - 63, h - 1), (w // 2 - 68, h - 1)], M.TINTA)
+        pygame.draw.rect(s, M.TINTA, (0, 0, w, h), M.BORDE)
+        return s
+    screen.blit(M.capa(('cartel', r.size), fondo), r)
+    antes = screen.get_clip()
+    screen.set_clip(r.inflate(-6, -6))
+    for i, p in enumerate(d['personas']):
+        if p is None:
+            continue
+        img = V.figura(p, 'puño' if i == d['yo'] else 'pose', 500 if i == d['yo'] else 470, espejo=i == 1)
+        screen.blit(img, img.get_rect(midtop=(r.x + (400 if i == 0 else r.width - 390), r.y + 12)))
+    screen.set_clip(antes)
+    for i, eq in enumerate((local, visitante)):
+        izq = i == 0
+        fig = (d.get('figuras') or (None, None))[i]
+        nombre = (getattr(eq, 'corto', None) or eq.nombre).upper()
+        x, ancla = (r.x + 26, 'midleft') if izq else (r.right - 27, 'midright')
+        color, suave = (M.PAPEL, M.GRIS_CLARO) if izq else (M.TINTA, M.GRIS)
+        esc = V.insignia(eq, 92)
+        screen.blit(esc, esc.get_rect(**{ancla: (x, r.y + 112)}))
+        M.texto(screen, d['medias'][i], (x, r.y + 216), 96, 'titulo', color, ancla)
+        M.texto(screen, "media", (x, r.y + 262), 18, 'negrita', suave, ancla)
+        ls, px = M.lineas_que_caben(nombre, 520, 70, 'titulo', 1, 34)
+        f = M.fuente(px, 'titulo')
+        w = f.size(ls[0])[0] + 60
+        b = pygame.Rect(0, 0, w, 66)
+        b.bottomleft, b.right = (r.x - 6, r.bottom - 34), b.right
+        if not izq:
+            b.bottomright = (r.right + 5, r.bottom - 34)
+        M.tira(screen, b.inflate(8, 8), M.TINTA if izq else M.PAPEL, 16)
+        M.tira(screen, b, M.PAPEL if izq else M.TINTA, 16)
+        M.texto(screen, ls[0], (b.centerx, b.centery + 5), px, 'titulo', M.TINTA if izq else M.PAPEL, 'center')
+        if fig is not None:
+            t = M.fuente(16, 'negrita').size(f"Figura: {fig.nombre_completo}")[0] + 20
+            q = pygame.Rect(r.x + 14, r.bottom - 32, t, 24) if izq else pygame.Rect(r.right - 14 - t, r.bottom - 32, t, 24)
+            M.texto(screen, f"Figura: {fig.nombre_completo}", q.center, 16, 'negrita', color, 'center')
+
+    def contra():
+        import math
+        s = pygame.Surface((190, 190), pygame.SRCALPHA)
+        pts = lambda k: [(95 + math.cos(a * math.pi / 11 + .1) * k * (1 if a % 2 == 0 else .66),
+                          95 + math.sin(a * math.pi / 11 + .1) * k * (1 if a % 2 == 0 else .66)) for a in range(22)]
+        for k, c in ((94, M.PAPEL), (89, M.TINTA), (81, M.PAPEL)):
+            M.poligono(s, pts(k), c)
+        M.texto(s, "VS", (95, 101), 74, 'titulo', M.TINTA, 'center')
+        return s
+    img = M.capa(('contra',), contra)
+    screen.blit(img, img.get_rect(center=(r.centerx, r.y + 178)))
+    titulo = d['fecha'] or "Amistoso"
+    M.etiqueta(screen, titulo, (r.x + 14, r.y + 14), 18, M.GRIS)
+    if d['clasico']:
+        M.etiqueta(screen, "Clásico: hoy no se saluda a nadie", (r.right - 14, r.y + 14), 18, M.TINTA, 'topright')
+
+
+def _dibujar_previa(screen, d: dict) -> None:
+    """La comparación (forma, DT y estilo) y lo que hay que saber: árbitro, clima, enemigo y lado flojo."""
+    r = R_PREVIA
+    M.vineta(screen, r)
+    cx, y = r.centerx, r.y + 12
+    filas = [("Estilo", d['dt'][0][2], d['dt'][1][2])]
+    filas.insert(0, ("DT", *(f"{n} ({p})" if p else n for n, p, _e in d['dt'])))
+    if any(d['forma']):
+        filas.insert(0, ("Forma", d['forma'][0], d['forma'][1]))
+    alto = 32
+    for nombre, a, b in filas:
+        cy = y + alto // 2
+        M.texto(screen, nombre, (cx, cy), 16, 'negrita', M.GRIS, 'center')
+        for s, v in ((-1, a), (1, b)):
+            if nombre == "Forma":
+                for i, c in enumerate(v if s > 0 else v[::-1]):
+                    q = pygame.Rect(0, 0, 25, 25)
+                    q.center = (cx + s * (62 + i * 29), cy)
+                    pygame.draw.rect(screen, {'G': M.TINTA, 'E': M.PISTA, 'P': M.PAPEL}[c], q)
+                    pygame.draw.rect(screen, M.TINTA, q, 2)
+                    M.texto(screen, c, (q.centerx, q.centery + 1), 16, 'negrita', M.PAPEL if c == 'G' else M.TINTA, 'center')
+                if not v:
+                    M.texto(screen, "sin partidos aún", (cx + s * 48, cy), 17, 'texto', M.GRIS, 'midright' if s < 0 else 'midleft')
+            else:
+                M.texto(screen, v, (cx + s * 48, cy), 20, 'negrita', M.TINTA, 'midright' if s < 0 else 'midleft', r.width // 2 - 66, 14)
+        y += alto
+        pygame.draw.line(screen, M.PISTA, (r.x + 16, y), (r.right - 17, y))
+    y += 8
+    notas = d['notas']
+    if not notas:
+        M.texto(screen, "Sin novedades: árbitro normal, cielo normal, gente normal.", (r.x + 18, y + 14), 18, 'texto', M.GRIS, 'midleft')
+        return
+    paso = min(30, (r.bottom - 8 - y) // len(notas))
+    for t, malo in notas:
+        pygame.draw.rect(screen, M.ROJO if malo else M.TINTA, (r.x + 18, y + paso // 2 - 4, 8, 8))
+        M.texto(screen, t, (r.x + 36, y + paso // 2), min(19, paso - 3), 'negrita' if malo else 'texto', M.TINTA, 'midleft', r.width - 54, 14)
+        y += paso
 
 
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
@@ -566,123 +662,11 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         if estado.get('prepartido_resultado'):
             return _render_resultado(screen, estado, mouse_pos, click_pos, [e.key for e in key_events])
 
-        draw_gradient_bg(screen)
-        draw_text(screen, "PREPARAR PARTIDO", (SCREEN_W // 2 - get_font('xl').size("PREPARAR PARTIDO")[0] // 2, 70),
-                  size='xl', color='dorado')        # v3.9.0: centrado (antes quedaba corrido a la derecha)
-        if match_mode != 'amistoso':      # v0.4.11.0: fecha real del partido que se va a jugar
-            try:
-                from alpha_football import calendario as _cal_p
-                _txt_fecha = _cal_p.texto_proximo(estado)
-                if _txt_fecha:
-                    draw_text(screen, _txt_fecha, (SCREEN_W // 2 - get_font('sm').size(_txt_fecha)[0] // 2, 50),
-                              size='sm', color='azul')
-            except Exception as e_fecha:
-                logger.error(f"Error al dibujar la fecha en el pre-partido: {e_fecha}")
-
-        # Cartel del enfrentamiento
-        panel = R_CARTEL
-        draw_panel(screen, panel)
-        l_name = (getattr(local, 'corto', None) or (local.nombre if local else "Local"))
-        v_name = (getattr(visitante, 'corto', None) or (visitante.nombre if visitante else "Visitante"))
-        draw_text(screen, l_name, (panel.x + 30, panel.y + 25), size='lg', color='verde')
-        draw_text(screen, "VS", (SCREEN_W // 2 - 18, panel.y + 28), size='lg', color='blanco')
-        v_w = get_font('lg').size(v_name)[0]
-        draw_text(screen, v_name, (panel.right - 30 - v_w, panel.y + 25), size='lg', color='rojo')
-        try:  # v3.1.0: clásico y titulares cansados
-            from alpha_football.data.clasicos import es_clasico
-            if es_clasico(local, visitante):
-                draw_text(screen, "CLÁSICO", (SCREEN_W // 2 - get_font('sm').size("CLÁSICO")[0] // 2, panel.y + 4),
-                          size='sm', color='rojo')
-            controlado = estado.get('amis_local') if match_mode == 'amistoso' else mi_equipo
-            alin_c = getattr(controlado, 'alineacion_activa', None)
-            js_c = list(getattr(controlado, 'jugadores', []) or [])
-            cansados = [js_c[i] for i in (getattr(alin_c, 'titulares', []) or [])
-                        if 0 <= i < len(js_c) and float(getattr(js_c[i], 'energia', 100)) < 60]
-            if cansados and match_mode != 'amistoso':
-                txt = (f"{len(cansados)} titular{'es' if len(cansados) != 1 else ''} cansado{'s' if len(cansados) != 1 else ''}"
-                       f" (energía < 60): " + ", ".join(j.apellido for j in cansados[:3]))
-                draw_text(screen, txt, (SCREEN_W // 2 - get_font('sm').size(txt)[0] // 2, 30),
-                          size='sm', color='dorado')
-        except Exception as e_v31:
-            logger.error(f"Error al dibujar avisos de prepartido: {e_v31}")
-
-        # v0.8.3: OVR del mejor 11 de cada equipo (usando nivel_club de market.py).
-        # Indicador visual con esferitas (5 negras = base ~70, cada blanca añadida = +2 OVR)
-        # para que el DT vea de un vistazo si el partido es favorable.
-        try:
-            from alpha_football.market import nivel_club
-            ovr_l = nivel_club(local) if local else 0
-            ovr_v = nivel_club(visitante) if visitante else 0
-        except Exception:
-            ovr_l = ovr_v = 0
-        # Esferitas a la izquierda (local) y derecha (visitante)
-        _ovr_dots_render(screen, ovr_l, panel.x + 30, panel.y + 60, side='left')
-        _ovr_dots_render(screen, ovr_v, panel.right - 30, panel.y + 60, side='right')
-        # OVR numérico centrado entre los dos equipos
-        if ovr_l or ovr_v:
-            color_ovr_l = 'verde' if ovr_l > ovr_v else ('blanco' if ovr_l == ovr_v else 'rojo')
-            color_ovr_v = 'verde' if ovr_v > ovr_l else ('blanco' if ovr_v == ovr_l else 'rojo')
-            draw_text(screen, f"OVR {ovr_l}", (panel.x + 30, panel.y + 90), size='md', color=color_ovr_l)
-            draw_text(screen, f"OVR {ovr_v}", (panel.right - 30 - get_font('md').size(f"OVR {ovr_v}")[0], panel.y + 90), size='md', color=color_ovr_v)
-            # v0.8.7.4: diff desde la perspectiva del USUARIO (no siempre local - visitante).
-            # Cuando el user es visitante, ovr_v = user, ovr_l = rival → hay que invertir.
-            user_is_local = bool(
-                mi_equipo and local and getattr(mi_equipo, 'id', None) == getattr(local, 'id', None)
-            )
-            ovr_user = ovr_l if user_is_local else ovr_v
-            ovr_rival = ovr_v if user_is_local else ovr_l
-            diff = ovr_user - ovr_rival
-            if diff > 0:
-                msg = f"+{diff} a tu favor"
-                c = 'verde'
-            elif diff < 0:
-                msg = f"{diff} en contra"
-                c = 'rojo'
-            else:
-                msg = "Igualados"
-                c = 'dorado'
-            msg_w = get_font('sm').size(msg)[0]
-            draw_text(screen, msg, (SCREEN_W // 2 - msg_w // 2, panel.y + 65), size='sm', color=c)
-
-            # Aviso del choque de estilos (mismo bono que usa el motor)
-            from alpha_football.engine import bono_estilo
-            _yo, _riv = (local, visitante) if user_is_local or match_mode == 'amistoso' else (visitante, local)
-            _bono = bono_estilo(getattr(_yo, 'estilo_dt', ''), getattr(_riv, 'estilo_dt', ''))
-            if _bono != 1.0:
-                aviso = "Tu estilo le complica" if _bono > 1 else "Su estilo te complica"
-                draw_text(screen, aviso, (SCREEN_W // 2 - get_font('sm').size(aviso)[0] // 2, panel.y + 92),
-                          size='sm', color='verde' if _bono > 1 else 'rojo')
-
-        # Mostrar estilos tácticos del DT de cada equipo
-        estilo_l = f"Estilo: {getattr(local, 'estilo_dt', 'Equilibrado').capitalize()}"
-        estilo_v = f"Estilo: {getattr(visitante, 'estilo_dt', 'Equilibrado').capitalize()}"
-        try:  # v3.4.0: el club IA muestra a su DT ("DT: Pep Guardiolo · Cruyffismo")
-            from alpha_football import entrenadores as _EN
-            from alpha_football.estilos import NOMBRE_ESTILO as _NE
-            from alpha_football.data.entrenadores import DT_REALES as _DTR
-            _mi = estado.get('mi_equipo')
-
-            def _linea_dt(eq):
-                if eq is None or eq is _mi:
-                    return None
-                dt = _EN.dt_de(estado, eq)
-                if dt is None and eq.nombre in _DTR:        # clubes de copa: DT real de la tabla
-                    dt = {'nombre': _DTR[eq.nombre][0], 'estilo': _DTR[eq.nombre][1]}
-                if not dt:
-                    return None
-                nac = dt.get('nacionalidad') or ''     # v0.4.10.0: nacionalidad del DT junto al nombre
-                if not nac:
-                    from alpha_football.data.nacionalidades import nacionalidad_dt as _nac_dt
-                    nac = _nac_dt(dt['nombre'])
-                pais = f" ({nac[:12]})" if nac else ""
-                return f"DT: {dt['nombre'][:18]}{pais} · {_NE.get(dt['estilo'], '')}"
-            estilo_l = _linea_dt(local) or estilo_l
-            estilo_v = _linea_dt(visitante) or estilo_v
-        except Exception as e_dt:
-            logger.error(f"Error al mostrar el DT del rival: {e_dt}")
-        v_estilo_w = get_font('sm').size(estilo_v)[0]
-        draw_text(screen, estilo_l, (panel.x + 30, panel.y + 120), size='sm', color='blanco')
-        draw_text(screen, estilo_v, (panel.right - 30 - v_estilo_w, panel.y + 120), size='sm', color='blanco')
+        controlado = estado.get('amis_local') if match_mode == 'amistoso' else mi_equipo
+        M.papel(screen)
+        d = _datos_previa(estado, local, visitante, controlado, match_mode)
+        _dibujar_cartel(screen, estado, local, visitante, d)
+        _dibujar_previa(screen, d)
 
         # Botones de opción
         # v3.6.0: textos y rects salen de botones_menu() (textos que caben en su botón)
@@ -711,42 +695,11 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             (btn_volver, 'volver', True),
         ]
 
-        draw_button(screen, btn_jugar, t_jugar,
-                    btn_jugar.collidepoint(mouse_pos) or _pp_kbd == 0)
-        draw_button(screen, btn_sim, t_sim,
-                    btn_sim.collidepoint(mouse_pos) or _pp_kbd == 1)
-
-        # (dir_hab y rival_disponible ya están definidos arriba para el flag de teclado)
-        draw_button(screen, btn_dir, t_dir,
-                    (btn_dir.collidepoint(mouse_pos) and dir_hab) or (_pp_kbd == 2 and dir_hab))
-
-        draw_button(screen, btn_ver_rival, t_rival,
-                    (btn_ver_rival.collidepoint(mouse_pos) and rival_disponible) or (_pp_kbd == 3 and rival_disponible))
-
-        draw_button(screen, btn_volver, t_volver,
-                    btn_volver.collidepoint(mouse_pos) or _pp_kbd == 4)
-
-        # árbitro, clima, enemigo y el dato del ojeador, en un solo bloque
-        try:
-            controlado = estado.get('amis_local') if match_mode == 'amistoso' else mi_equipo
-            rival = visitante if getattr(controlado, 'id', None) == getattr(local, 'id', None) else local
-            for i, (txt, color) in enumerate(lineas_previa(estado, local, visitante, rival, match_mode)):
-                draw_text(screen, txt, (SCREEN_W // 2 - get_font('sm').size(txt)[0] // 2, R_PREVIA.y + 2 + i * 20),
-                          size='sm', color=color)
-        except Exception as e_prev:
-            logger.error(f"No se pudo dibujar la previa del partido: {e_prev}")
-
-        # v2.3.3: indicador visual de foco por teclado
-        try:
-            if 0 <= _pp_kbd < len(prepartido_buttons):
-                rect, _n, _habilitado = prepartido_buttons[_pp_kbd]
-                if _habilitado and not rect.collidepoint(mouse_pos):
-                    pygame.draw.rect(screen, COLORS.get('dorado', (255, 215, 0)), rect, width=3, border_radius=8)
-                    cy_f = rect.centery                                    # v3.6.0: flecha dibujada (▶ salía en cuadro)
-                    pygame.draw.polygon(screen, COLORS.get('dorado', (255, 215, 0)),
-                                        [(rect.x - 22, cy_f - 9), (rect.x - 8, cy_f), (rect.x - 22, cy_f + 9)])
-        except Exception:
-            pass
+        for i, ((rect, _n, habilitado), t) in enumerate(zip(prepartido_buttons, (t_jugar, t_sim, t_dir, t_rival, t_volver))):
+            M.boton(screen, rect, t, habilitado and rect.collidepoint(mouse_pos), habilitado, principal=i == 0, px=32 if i == 0 else 21,
+                    estilo='titulo' if i == 0 else 'negrita')
+            if habilitado and i == _pp_kbd and not estado.get('prensa_overlay'):
+                marcar(screen, rect)
 
         navegacion.propio()
         # v2.3.3: navegacion por teclado. ↑↓ mueve el foco entre los 5 botones,
