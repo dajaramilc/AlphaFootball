@@ -55,7 +55,7 @@ Lo nuevo de cada versión está en [CHANGELOG.md](CHANGELOG.md).
 - Seis órdenes de equipo (línea, presión, ritmo, ancho, al robarla y entradas), papeles por jugador, marca al crack rival y balón parado. Una canchita animada muestra lo que ordenas y se guardan hasta tres planes.
 - El DT rival cambia su plan durante el partido; tu segundo entrenador te lo cuenta y te aconseja.
 - 40 situaciones de partido con efecto real y animación propia, doce árbitros con carácter, clima y clubes enemigos.
-- Charla de vestuario al descanso y antes de los partidos grandes, y tandas de penales jugables: quién patea, a qué lado y a dónde se lanza tu portero.
+- Charla de vestuario en los partidos importantes, antes de salir y al descanso, y tandas de penales jugables: quién patea, a qué lado y a dónde se lanza tu portero.
 - Quince posiciones, con un puesto natural y hasta cuatro secundarios por jugador.
 - Forma en 5 niveles, moral, energía, lesiones, tarjetas y sanciones por competición.
 

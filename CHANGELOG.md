@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.6.0.3
+
+- La charla de vestuario sale solo en los partidos importantes (clásicos, enemigos, semifinales y finales, vueltas de copa, título, descenso y duelos con el que tienes al lado en la tabla). En los demás, el descanso sigue directo al segundo tiempo.
+
 ## 0.6.0.2 (24 de diciembre de 2026)
 
 - Charla de vestuario: al descanso y antes de los partidos grandes eliges calmar, exigir o motivar. Cada jugador reacciona según su carácter y eso cambia el ánimo y el rendimiento; repetir siempre el mismo tono cansa.

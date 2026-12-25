@@ -810,9 +810,11 @@ def _entrada_clasico(screen: pygame.Surface, estado: dict) -> bool:
 
 
 def _abrir_charla(estado: dict, local: Any, visitante: Any, user_eq: Any) -> bool:
-    """El descanso termina en el vestuario. False si no se pudo (se sigue al segundo tiempo)."""
+    """En los partidos importantes el descanso termina en el vestuario. False si no toca (se sigue al segundo tiempo)."""
     try:
         from alpha_football import charla as CH
+        if not CH.es_grande(estado, local, visitante, estado.get('match_mode') or 'liga'):
+            return False
         from alpha_football.ui import charla_screen as CS
         lado = _lado_user(local, user_eq)
         rival, ctx = visitante if lado == 'l' else local, estado['sim_ctx']

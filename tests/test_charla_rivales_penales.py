@@ -175,6 +175,23 @@ def test_clasico_en_vivo_entrada_y_charla_del_descanso():
     T._avanzar(e, 90)
 
 
+def test_partido_normal_no_tiene_charla():
+    e = T.estado_carrera()
+    T._vivo(e)
+    ctx_l, ctx_v = e['sim_ctx'].ids_equipo['l'], e['sim_ctx'].ids_equipo['v']
+    eq = {x.id: x for x in e['liga'].equipos}
+    assert not CH.es_grande(e, eq[ctx_l], eq[ctx_v], 'liga'), "este partido debía ser uno cualquiera"
+    T._avanzar(e, 45)
+    for _ in range(60):
+        if e['sim_estado'] == 'segundo_tiempo':
+            break
+        assert not e.get('sim_charla')
+        e['sim_last_tick'] = -10 ** 9; e['sim_pausa_hasta'] = 0
+        T.key(pygame.K_RETURN); MS.render(screen, e)
+    assert e['sim_estado'] == 'segundo_tiempo' and 'sim_charla' not in e
+    assert not any('Charla del descanso' in c for c in e['sim_comentarios'])
+
+
 # ---------------------------------------------------------------- técnicos
 def test_cada_club_tiene_su_dt_dibujado():
     from alpha_football import aspecto, noticias as N

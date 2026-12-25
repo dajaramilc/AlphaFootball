@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 """
 ALPHA FOOTBALL — LA CHARLA DE VESTUARIO
-Antes de un partido grande y en el descanso el técnico elige un tono. Cada jugador lo toma según cómo va el partido, su
+En los partidos importantes, antes de salir y en el descanso, el técnico elige un tono. Cada jugador lo toma según cómo va el partido, su
 ánimo y su carácter: sube o baja su moral, y el equipo ataca o defiende un poco mejor (o peor) durante un rato.
 
 - TONOS: calmar, exigir, motivar.
-- es_grande(estado, local, visitante, modo): ¿este partido merece charla antes de salir?
+- es_grande(estado, local, visitante, modo): ¿este partido merece charla? (clásicos, enemigos y MOTIVOS_GRANDES)
 - dar(estado, ctx, lado, tono, momento, dif, favorito, minuto): la aplica al partido y cuenta qué pasó.
 Repetir siempre el mismo tono cansa (datos_carrera['charlas']). Sin pygame.
 """
@@ -29,7 +29,7 @@ POR_PUNTO = .02                 # cada punto de reacción media del equipo
 MORAL_MAX = 5
 CANSA = 3                       # desde cuántas seguidas con el mismo tono pierde fuerza
 MOTIVOS_GRANDES = {'copa_final', 'copa_semi', 'clasico', 'titulo', 'titulo_cerca', 'descenso', 'vuelta_remontada', 'vuelta_ventaja',
-                   'vuelta_igualada', 'grupos_milagro'}
+                   'vuelta_igualada', 'grupos_milagro', 'rival_directo'}
 
 # qué tan bien cae cada tono en cada situación (en puntos de moral)
 _CAE = {'previa_favorito': {'calmar': 0, 'exigir': 2, 'motivar': 1}, 'previa': {'calmar': 1, 'exigir': 0, 'motivar': 2},
