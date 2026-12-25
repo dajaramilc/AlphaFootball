@@ -37,13 +37,14 @@ def _codigo(e: Any) -> str:
 
 
 def remate(e: Any, c: Toma, desde: float, broma: str) -> None:
-    """La franja de abajo. En la última escena del título dice qué se ganó y con qué números."""
-    m = e.m
-    if getattr(e, 'ultimo', True):
-        datos = f"{m['puntos']} puntos en {m['pj']} partidos, {m['gf']} goles a favor y {m['gc']} en contra" if m.get('pj') else broma
-        c.cinta(desde, f"{nombre_copa(e)} es de {m['club']}", f"Temporada {m.get('temporada_de', m.get('temporada', 1))}. {datos}")
+    """La franja de abajo. La primera escena dice quién ganó; la última, con qué números; la del medio, lo que pasa."""
+    m, va = e.m, getattr(e, 'va', 0)
+    if getattr(e, 'ultimo', True) and m.get('pj'):
+        broma = f"Temporada {m.get('temporada_de', m.get('temporada', 1))}: {m['puntos']} puntos en {m['pj']} partidos, {m['gf']} goles a favor y {m['gc']} en contra"
+    if va == 0 or getattr(e, 'ultimo', True):
+        c.cinta(desde, f"{nombre_copa(e)} es de {m['club']}", broma)
     else:
-        c.cinta(desde, f"{nombre_copa(e)} es de {m['club']}" if e.escenas[0] == e.escenas[getattr(e, 'va', 0)] else broma, broma if e.escenas[0] == e.escenas[getattr(e, 'va', 0)] else '')
+        c.cinta(desde, broma)
 
 
 def _alza(c: Toma, e: Any, p: Any, pose: dict, x: float, sube: float = 0, s: float = 1.0, brillo: float = 1.0, giro: float = 0, por_delante: bool = False) -> None:
@@ -57,7 +58,7 @@ def podio(e, c, t):
     """El capitán se demora, todos esperan… y arriba."""
     A = 1750
     tt = lento(t, A - 60, 760, .28)
-    c.cam((0, 640, 1010, 1.42), (1250, 640, 985, 1.5), (A, 640, 860, 1.16, _acelera), (A + 900, 640, 650, .6, _frena), (6500, 640, 640, .56), golpes=((A + 60, 26),))
+    c.cam((0, 640, 1190, 1.36), (1250, 640, 1230, 1.44), (A, 640, 900, 1.0, _acelera), (A + 800, 640, 655, .58, _frena), (6500, 640, 645, .56), golpes=((A + 60, 26),), sitio=A + 2300)
     c.fondo('bengalas', 'fiesta', z0=.6, sube=40)
     c.haces(CALIDO, 4, .22 if t < A else .34)
     if t > A:
@@ -81,8 +82,8 @@ def podio(e, c, t):
     c.publico(780, 1.3, 1.25, 26, desde=A)
     c.destello(A + 60, 460, (255, 246, 214))
     c.tono()
-    c.estampa("¡CAMPEONES!", (W // 2, 512), A + 1250, 126, 2)
-    remate(e, c, A + 2000, "El capitán no piensa bajar los brazos hasta el martes")
+    c.estampa("¡CAMPEONES!", (W // 2, 560), A + 950, 126, 2, hasta=A + 2200)
+    remate(e, c, A + 2300, "El capitán no piensa bajar los brazos hasta el martes")
 
 
 def manteo(e, c, t):
@@ -90,11 +91,11 @@ def manteo(e, c, t):
     T0, D = 900, 1250
     n = int(max(0, t - T0) // D)
     u = (max(0, t - T0) % D) / D
-    alto = (190, 300, 390, 300)[min(3, n)] if t > T0 else 0
+    alto = (170, 280, 390, 330)[min(3, n)] if t > T0 else 0
     v = _01((u - .2) / .72)
     vuelo = alto * 4 * v * (1 - v) if t > T0 else 0
-    c.cam((0, 640, 720, .95), (900, 640, 650, .72), (3400, 640, 640, .6), (6500, 640, 632, .56), golpes=tuple((T0 + D * (i + 1), 9) for i in range(4)))
-    c.cy -= vuelo * .34
+    c.cam((0, 640, 680, .68), (900, 640, 660, .56), (2600, 640, 655, .5), (6500, 640, 650, .48), golpes=tuple((T0 + D * (i + 1), 9) for i in range(4)), sitio=5000)
+    c.cy -= vuelo * .3
     c.fondo('tribuna_noche', 'noche', z0=.6)
     c.haces(CALIDO, 5, .3)
     c.flashes(12, 60, 360, x1=1200)
@@ -123,8 +124,8 @@ def manteo(e, c, t):
     c.confeti(500, 130)
     c.publico(770, 1.3, 1.25, 24)
     c.tono()
-    c.estampa("¡CAMPEONES!", (W // 2, 520), 3300, 118, -2)
-    remate(e, c, 4100, "Lo soltaron tres veces. Lo agarraron dos y media")
+    c.estampa("¡CAMPEONES!", (W // 2, 570), 3500, 118, -2, hasta=4850)
+    remate(e, c, 5000, "Lo soltaron tres veces. Lo agarraron dos y media")
 
 
 def _zapato() -> pygame.Surface:
@@ -164,7 +165,7 @@ def vuelta(e, c, t):
     X = lambda i: (lambda tt: -200 + tt * v - i * 215 + 26 * math.sin(tt / 700 + i * 2))  # noqa: E731
     frena = 5600
     xc = X(1)(min(t, frena)) + 120
-    c.cam((0, xc - 260, 660, .66), (1400, xc, 660, .66), (3600, xc + 60, 700, .8), (6200, xc + 30, 640, .62), vaiven=9)
+    c.cam((0, xc - 260, 650, .58), (1400, xc - 190, 655, .6), (3600, xc - 200, 668, .67), (6200, xc + 30, 640, .6), vaiven=9, sitio=3900)
     c.fondo('tribuna_noche', 'noche', prof=.1, z0=.66, x0=1400)
     c.haces(CALIDO, 5, .3, ritmo=2)
     c.flashes(16, 60, 330)
@@ -204,7 +205,7 @@ def travesano(e, c, t):
     ALTO_ARCO, ROMPE = 800, 3700
     tt = lento(t, ROMPE, 700, .3)
     cae = _acelera(_01((tt - ROMPE) / 420))
-    c.cam((0, 640, 700, .74), (1500, 700, 655, .62), (ROMPE - 100, 700, 640, .6), (ROMPE + 900, 660, 700, .74), (6800, 640, 650, .62), golpes=((ROMPE + 640, 30),))
+    c.cam((0, 640, 665, .66), (1500, 700, 655, .62), (ROMPE - 100, 700, 648, .6), (ROMPE + 900, 660, 690, .74), (6800, 640, 650, .62), golpes=((ROMPE + 640, 30),), sitio=5900)
     c.fondo('bengalas', 'noche', z0=.62, sube=20)
     c.haces(CALIDO, 4, .28)
     c.flashes(10, 60, 320)
@@ -240,9 +241,9 @@ def travesano(e, c, t):
     c.confeti(200, 110)
     c.publico(778, 1.3, 1.25, 24)
     c.tono()
-    c.estampa("¡CRAC!", (300, 230), ROMPE + 140, 120, 8, hasta=ROMPE + 1900)
-    c.estampa("¡CAMPEONES!", (W // 2, 520), ROMPE + 2050, 112, 2)
-    remate(e, c, 4700, "El arco va por cuenta del club. El arquero, también")
+    c.estampa("¡CRAC!", (300, 580), ROMPE + 140, 120, 6, hasta=ROMPE + 1200)
+    c.estampa("¡CAMPEONES!", (W // 2, 570), ROMPE + 1500, 112, 2, hasta=5850)
+    remate(e, c, 6100, "El arco va por cuenta del club. El arquero, también")
 
 
 def _arco() -> pygame.Surface:
@@ -256,8 +257,8 @@ def casi_cae(e, c, t):
     S = 1500                                                             # se le escapa
     tt = lento(t, S, 2300, .42)
     toca1, toca2, atrapa = S + 420, S + 840, S + 1290
-    lista = ((0, 640, 660, .74), (S, 640, 690, .84), (S + 1300, 760, 660, .78), (S + 2200, 980, 720, .9), (S + 2700, 940, 700, .82), (S + 3500, 800, 636, .58), (7600, 800, 632, .56))
-    c.cam(*lista, golpes=((S + 2560, 14), (S + 3300, 22)))
+    lista = ((0, 660, 660, .7), (S - 200, 660, 655, .66), (S + 500, 700, 665, .7), (S + 1300, 780, 665, .74), (S + 2200, 980, 720, .9), (S + 2700, 940, 700, .82), (S + 3500, 800, 636, .58), (7600, 800, 632, .56))
+    c.cam(*lista, golpes=((S + 2560, 14), (S + 3300, 22)), sitio=S + 4500)
     c.fondo('tribuna_noche', 'noche', z0=.7, x0=700)
     tenso = tramo(t, S, 300) * (1 - tramo(t, S + 2900, 300))
     c.haces(CALIDO, 4, .3 * (1 - tenso * .7))
@@ -281,7 +282,7 @@ def casi_cae(e, c, t):
     xd = _mix(300, 1000, _suave(_01((tt - S - 300) / 990)))
     fin = salva + 700
     if tt < atrapa - 360:
-        c.actor(e.dt, lambda s: corriendo((xd + s * .0) / 896 % 1, bo=1, to=18), xd if tt > S + 300 else -400, t=tt)
+        c.actor(e.dt, lambda s: corriendo((xd + s * .0) / 896 % 1, bo=1, to=18), xd if tt > S + 300 else -900, t=tt)
         manos = None
     else:
         pose = serie((atrapa - 360, corriendo(.9, to=20)), (atrapa - 180, G.PALOMITA0, _frena), (atrapa, {**TIRADO, 'altura': 26}, _suave), (salva, TIRADO), (fin, POSES['rodillas']),
@@ -300,16 +301,16 @@ def casi_cae(e, c, t):
             if t0 <= tt < t1:
                 u = (tt - t0) / (t1 - t0)
                 U.copa(c, _codigo(e), _mix(x0, x1, u), _mix(y0, y1, u) + 60 - 560 * u * (1 - u), .9, _mix(g0, g1, u))
-        c.golpe(860, 120, tt - toca1, 170)
-        c.golpe(1090, 140, tt - toca2, 170)
+        c.golpe(850, 60, tt - toca1, 90)
+        c.golpe(1130, 80, tt - toca2, 90)
     c.confeti(S + 3300, 150)
     c.canon(S + 3300, 30, 640, 1, 70)
     c.canon(S + 3350, 1250, 640, -1, 70)
     c.publico(778, 1.3, 1.25, 26, desde=S + 3100)
     c.tono((236, 238, 255) if tenso > .5 else (255, 250, 246), .8 + .5 * (tenso > .5))
     c.titular(S + 250, "Nadie respira. Ni los que venden gaseosa.", hasta=S + 2700)
-    c.estampa("¡LA SALVÓ!", (430, 250), S + 3300, 112, -4)
-    remate(e, c, S + 3900, f"{e.dt_nombre}, el mejor reflejo del campeonato")
+    c.estampa("¡LA SALVÓ!", (W // 2, 580), S + 3300, 112, -3, hasta=S + 4400)
+    remate(e, c, S + 4500, f"{e.dt_nombre}, el mejor reflejo del campeonato")
 
 
 def relevo(e, c, t):
@@ -317,7 +318,7 @@ def relevo(e, c, t):
     joven = int(e.m.get('id', 0)) % 2 == 1
     otro, q = (e.p_joven, e.joven) if joven else (e.p_viejo, e.viejo)
     LLEGA, DA, ALZA = 1700, 2300, 3700
-    c.cam((0, 560, 690, .74), (LLEGA, 760, 690, .8), (ALZA - 300, 800, 860, 1.08), (ALZA, 800, 830, 1.0, _acelera), (ALZA + 900, 760, 645, .62, _frena), (7600, 760, 640, .59), golpes=((ALZA + 60, 18),))
+    c.cam((0, 560, 690, .74), (LLEGA, 760, 690, .8), (ALZA - 300, 800, 760, .96), (ALZA, 800, 740, .9, _acelera), (ALZA + 900, 760, 645, .62, _frena), (7600, 760, 640, .59), golpes=((ALZA + 60, 18),), sitio=ALZA + 2300)
     c.fondo('estadio_vacio', 'noche', z0=.7, x0=700, sube=30)
     fuerte = tramo(t, ALZA, 260)
     c.oscuro(.5 * (1 - fuerte))
@@ -354,8 +355,8 @@ def relevo(e, c, t):
     ap = getattr(q, 'apellido', '') or getattr(q, 'nombre', '')
     edad = getattr(q, 'edad', 20)
     c.titular(LLEGA - 300, f"{e.apellido} la podía levantar primero. Se la llevó a {ap}.", hasta=ALZA - 100)
-    c.estampa(f"¡{ap.upper()}!", (W // 2, 520), ALZA + 900, 112, 2)
-    remate(e, c, ALZA + 1700, f"{ap}, de {edad} años: {'le quedan muchas, pero ninguna como esta' if joven else 'la esperó toda la vida y no la quería soltar'}")
+    c.estampa(f"¡{ap.upper()}!", (W // 2, 570), ALZA + 900, 112, 2, hasta=ALZA + 2200)
+    remate(e, c, ALZA + 2300, f"{ap}, de {edad} años: {'le quedan muchas, pero ninguna como esta' if joven else 'la esperó toda la vida y no la quería soltar'}")
 
 
 HINCHAS = (((236, 88, 60), (56, 74, 120)), ((255, 206, 90), (70, 60, 90)), ((90, 170, 140), (60, 66, 84)), ((240, 240, 246), (52, 80, 150)), ((180, 110, 200), (56, 56, 70)))
@@ -371,7 +372,7 @@ def _hincha(e: Any, i: int):
 
 def invasion(e, c, t):
     """Se abren las puertas y el césped desaparece bajo la gente."""
-    c.cam((0, 640, 600, .44), (1500, 640, 640, .56), (3400, 640, 660, .64), (7000, 640, 640, .57), golpes=((1500, 14), (2500, 10)), vaiven=10)
+    c.cam((0, 640, 600, .44), (1500, 640, 640, .54), (2500, 640, 640, .54), (3000, 640, 640, .47), (7000, 640, 645, .485), golpes=((1500, 14), (2500, 10)), vaiven=10, sitio=5000)
     c.fondo('tribuna_dia' if e.m['id'] % 2 else 'bengalas', 'tarde' if e.m['id'] % 2 else 'fiesta', z0=.52, sube=30)
     c.haces(CALIDO, 3, .2)
     for i, x in enumerate((-260, 380, 1000, 1560)):
@@ -396,7 +397,7 @@ def invasion(e, c, t):
         _alza(c, e, e.p, q, 640, arriba, .9 * tramo(t, 2700, 300, _rebote), giro=6 * math.sin(t / 300))
     c.actor(e.p, encima, 640, arriba, sombra=t < 2500)
     for i, x, lado in ((4, 548, False), (5, 732, True)):
-        pose, xf = anda(900, 2400, 2000 if lado else -700, x, cambia(2500, respira('festejo' if False else 'brazos'), lambda q, i=i: {**carga, 'to': 3 * math.sin(q / 210 + i)}), True, bo=1)
+        pose, xf = anda(900, 2400, 2000 if lado else -700, x, cambia(2500, respira('brazos'), lambda q, i=i: {**carga, 'to': 3 * math.sin(q / 210 + i)}), True, bo=1)
         c.actor(_hincha(e, i), pose, xf, paso_ if t > 2900 else 0, lado)
     c.confeti(600, 130)
     c.canon(2900, 30, 660, 1, 60)
@@ -404,15 +405,15 @@ def invasion(e, c, t):
     c.publico(800, 1.4, 1.3, 30, desde=1500)
     c.tono()
     c.titular(300, "La seguridad contó hasta diez. Eran once mil.", hasta=2900)
-    c.estampa("¡CAMPEONES!", (W // 2, 520), 3700, 116, -2)
-    remate(e, c, 4500, "El césped se cambia la otra semana. Lo que quede")
+    c.estampa("¡CAMPEONES!", (W // 2, 570), 3700, 116, -2, hasta=4900)
+    remate(e, c, 5000, "El césped se cambia la otra semana. Lo que quede")
 
 
 # ════════════════════════════════════════════════════════════ puertas adentro
 def vestuario(e, c, t):
     """Champaña, charco y un técnico que venía de traje."""
     SALTA, MOJA = 1100, 2500
-    c.cam((0, 470, 820, 1.02), (SALTA, 470, 800, 1.0), (SALTA + 700, 640, 650, .7, _frena), (MOJA + 400, 760, 680, .78), (4600, 640, 645, .68), (7000, 640, 640, .64), golpes=((SALTA, 22), (4300, 12)))
+    c.cam((0, 400, 880, 1.16), (SALTA, 410, 900, 1.2), (SALTA + 700, 640, 655, .7, _frena), (MOJA + 400, 740, 680, .78), (4600, 640, 645, .68), (7000, 640, 640, .64), golpes=((SALTA, 22), (4300, 12)), sitio=4500)
     c.fondo('vestuario', 'dia', z0=.7, sube=-10)
     for i in range(3):
         c.luz(260 + i * 400, 30, 380, (86, 78, 52), .7)
@@ -502,7 +503,7 @@ def foto(e, c, t):
                 k = _mix(1.5, .8, _frena(u * 2.4))
                 r = pygame.transform.rotozoom(img, 0, k)
                 r.set_alpha(round(255 * (1 - _acelera(u))))
-                c.s.blit(r, r.get_rect(center=(W // 2, 190)))
+                c.s.blit(r, r.get_rect(center=(190, 200)))
             elif c.s is None:
                 c.cifra(n, 300)
         c.tono()
@@ -534,7 +535,7 @@ def foto(e, c, t):
     hoja = U.periodico(c, None, "¡CAMPEONES!", f"{e.m['club']}, {nombre_copa(e)}. El perro no está en la nómina.", e.club)
     if c.s is not None:
         def portada():
-            s = hoja.copy()
+            s = hoja.convert_alpha()
             f = pygame.transform.smoothscale(capa(clave, tomar), (676, 389))
             g = pygame.transform.grayscale(f)
             g.set_alpha(120)
@@ -543,15 +544,15 @@ def foto(e, c, t):
             return s
         img = capa(('portada', *clave), portada)
         u = _01((ms - 200) / 900)
-        giro, k = _mix(360, -5, _frena(u)), _mix(.12, .74, _frena(u))
-        k *= 1 + .03 * tramo(ms, 1100, 3000)
+        giro, k = _mix(360, -5, _frena(u)), _mix(.12, .7, _frena(u))
+        k *= 1 - .11 * tramo(ms, 1740, 700)
         foto_ = capa(clave, tomar)
         if ms < 200:
             c.s.blit(pygame.transform.smoothscale(foto_, (W, H)), (0, 0))
         else:
             r = pygame.transform.rotozoom(img, giro, k)
             sombra = pygame.mask.from_surface(r).to_surface(setcolor=(0, 0, 0, 110), unsetcolor=(0, 0, 0, 0)) if u >= 1 else None
-            q = r.get_rect(center=(W // 2, 340))
+            q = r.get_rect(center=(W // 2, round(346 - 46 * tramo(ms, 1740, 700))))
             if sombra is not None:
                 c.s.blit(sombra, q.move(16, 18))
             c.s.blit(r, q)
@@ -562,16 +563,16 @@ def foto(e, c, t):
 
 def fuegos(e, c, t):
     """Se fue la gente. Quedan ellos, la copa en el círculo central y el cielo."""
-    c.cam((0, 640, 560, .5), (3200, 640, 660, .66), (8000, 640, 668, .7), vaiven=3)
+    c.cam((0, 640, 560, .5), (3200, 640, 660, .66), (8000, 640, 668, .7), vaiven=3, sitio=4500)
     c.fondo('estadio_vacio', 'noche', z0=.55, sube=-60, prof=.45)
-    c.oscuro(.42)
+    c.oscuro(.5)
     a, b = c.uno if sum(c.uno) > 150 else (120, 150, 255), c.dos if sum(c.dos) > 200 else (255, 214, 90)
     c.fuegos(((900, 330, 170, a, 210), (1500, 930, 130, b, 240), (2300, 640, 190, (255, 206, 96), 280), (3000, 210, 150, b, 200), (3300, 1060, 200, a, 230), (4100, 520, 130, (255, 130, 150), 250),
               (4700, 820, 170, a, 270), (5400, 300, 160, (255, 214, 90), 240), (5700, 1000, 140, b, 240), (6500, 640, 160, a, 290), (7300, 380, 150, b, 230), (7600, 900, 170, (255, 214, 90), 250)))
     c.luz(640, 560, 520, (100, 82, 46), .8)
     mira = {**POSES['parado'], 'ca': -30, 'b1': -14}
-    abraza = {**POSES['parado'], 'ca': -28, 'b2': 104, 'c2': 14, 'a2': 1, 'b1': -100, 'c1': -10, 'a1': 1}
-    for i, (x, q, p) in enumerate(((180, e.otros[0], abraza), (372, e.otros[1], abraza), (930, e.otros[2], mira), (1110, e.dt, {**POSES['cruzado'], 'ca': -24}))):
+    brazo, otro = {**POSES['parado'], 'ca': -28, 'b2': 104, 'c2': -6, 'a2': 1}, {**POSES['parado'], 'ca': -28, 'b1': -100, 'c1': 6, 'a1': 1}
+    for i, (x, q, p) in enumerate(((190, e.otros[0], brazo), (372, e.otros[1], otro), (930, e.otros[2], mira), (1110, e.dt, {**POSES['cruzado'], 'ca': -24}))):
         def pose(tt, p=p, i=i):
             r = respira(p, i)(tt)
             susto = max(0, 1 - abs(tt - 2400 - i * 70) / 260)
@@ -590,7 +591,7 @@ def bus(e, c, t):
     """El descapotable por el centro. Hay que agacharse con los cables."""
     x = _mix(-1500, 640, _frena(_01(t / 1900))) + 14 * math.sin(t / 900)
     CABLE = 3500
-    c.cam((0, 500, 676, .56), (1900, 640, 668, .56), (CABLE - 400, 640, 668, .57), (CABLE + 500, 660, 700, .64), (7400, 640, 668, .56), golpes=((1900, 6),), vaiven=6)
+    c.cam((0, 500, 668, .52), (1900, 520, 664, .52), (CABLE - 400, 530, 660, .52), (CABLE + 500, 660, 668, .535), (7400, 640, 664, .52), golpes=((1900, 6),), vaiven=6, sitio=4900)
     corre = t * .3
     c.fondo('calle', 'tarde', prof=.12, z0=.56, x0=640 - 200 + corre * .18, sube=30)
     c.luz(640, 250, 760, (96, 56, 20), .8)
@@ -613,7 +614,7 @@ def bus(e, c, t):
         p = pose(t)
         if i == 2:
             k = baja(xi)
-            mx, my = c.manos(q, p, xi, False, piso)
+            mx, my = c.manos(q, p, xi, False, piso, .86)
             U.copa(c, _codigo(e), mx, my + _mix(26, 100, k), .74, 5 * math.sin(t / 260))
         c.actor(q, pose, xi, piso, i > 2, .86, sombra=False)
     U.bus(c, x, "¡CAMPEONES!", brinco, 1.0, x * .9 + corre)
@@ -629,7 +630,7 @@ def bus(e, c, t):
     c.publico(796, 1.5, 1.35, 28)
     c.tono((255, 246, 238))
     c.titular(700, "Esa noche la ciudad no durmió. El chofer, tampoco.", hasta=CABLE - 500)
-    c.globo(CABLE - 400, "¡Cabezas!", (890, 70, 230, 80), (770, 210), CABLE + 500)
+    c.globo(CABLE - 400, "¡Cabezas!", (960, 70, 230, 80), (850, 230), CABLE + 500)
     remate(e, c, 4900, "Doce cuadras en cuatro horas. Récord de lentitud del bus")
 
 
@@ -637,14 +638,14 @@ def _balcon(c: Toma) -> Any:
     """La fachada con su balcón: 1400 × 1000, la puerta en el centro."""
     def crear():
         from alpha_football.ui import muneco as Y
-        t = Y.Tinta((1500, 1080), (1, 0, 0, 1, 750, 1060))
+        t = Y.Tinta((2000, 1080), (1, 0, 0, 1, 1000, 1060))
         piedra, sombra = (238, 210, 178), (204, 166, 146)
-        t.poli([(-740, -1050), (740, -1050), (740, 0), (-740, 0)], piedra, 0)
+        t.poli([(-990, -1050), (990, -1050), (990, 0), (-990, 0)], piedra, 0)
         for y in range(-1000, 0, 70):
-            t.linea((-740, y), (740, y), sombra, 4)
-        for q in (-620, 620):
+            t.linea((-990, y), (990, y), sombra, 4)
+        for q in (-600, 600, -930, 930):
             t.poli([(q - 60, -1050), (q + 60, -1050), (q + 60, 0), (q - 60, 0)], (250, 228, 200), 6)
-        for q in (-370, 370):
+        for q in (-370, 370, -765, 765):
             t.poli([(q - 110, -760), (q + 110, -760), (q + 110, -330), (q - 110, -330)], (70, 74, 120), 10)
             t.poli([(q - 96, -746), (q - 6, -746), (q - 6, -344), (q - 96, -344)], (255, 220, 140))
             t.poli([(q + 6, -746), (q + 96, -746), (q + 96, -344), (q + 6, -344)], (255, 206, 116))
@@ -674,17 +675,12 @@ def _baranda(c: Toma) -> Any:
 def balcon(e, c, t):
     """La plaza llena, la puerta que se abre y la copa que sale primero."""
     SALE = 1500
-    c.cam((0, 640, 1180, .62), (900, 640, 1130, .62), (SALE + 700, 640, 1000, .74, _suave), (3600, 640, 985, .8), (7600, 640, 960, .68), golpes=((SALE + 900, 14),))
+    c.cam((0, 640, 860, .7), (900, 640, 840, .72), (SALE + 700, 640, 722, .7, _suave), (3600, 640, 716, .7), (7600, 640, 704, .66), golpes=((SALE + 900, 14),))
     c.fondo('calle', 'noche', prof=.2, z0=.7, suave=True)
     c.oscuro(.3)
     a, b = c.uno if sum(c.uno) > 150 else (120, 150, 255), (255, 206, 96)
     c.fuegos(((2700, 150, 130, a, 170), (3500, 1130, 120, b, 180), (4700, 170, 150, b, 180), (5600, 1120, 130, a, 190), (6600, 160, 120, a, 180)))
-    c.imagen(_balcon(c), 640, SUELO + 40, 1)
-    if c.s is not None:
-        q = _balcon(c)
-        px, py = c.m(640, SUELO)
-        r = pygame.transform.smoothscale(q, (round(1500 * c.z), round(1080 * c.z)))
-        c.s.blit(r, r.get_rect(midbottom=(round(px), round(py))))
+    c.imagen(_balcon(c), 640, SUELO + 20, 1, 0, 'midbottom')
     abre = tramo(t, SALE - 500, 700)
     c.luz(640, 130, 420, (150, 116, 56), .6 + .4 * abre)
     for lado in (-1, 1):                                                 # las hojas de la puerta
@@ -708,13 +704,13 @@ def balcon(e, c, t):
         if not arriba:
             U.copa(c, _codigo(e), mx, my + 74, .66, 0, .5)
     img = _baranda(c)
-    c.imagen(img, 640, SUELO - 410 + 100, 1.0, 0)
+    c.imagen(img, 640, SUELO - 250, 1.0, 0)
     c.confeti(SALE + 900, 150)
-    c.publico(690, 1.15, .8, 18, 2)
-    c.publico(778, 1.5, 1.35, 30)
+    c.publico(704, 1.15, .7, 14, 1)
+    c.publico(796, 1.5, 1.3, 28)
     c.haces(CALIDO, 4, .22, y0=-.1)
     c.tono((250, 244, 255))
-    c.titular(300, "Primero salió la copa. Después, los que la ganaron.", hasta=SALE + 1600)
+    c.titular(300, "Primero salió la copa. Después, los que la ganaron.", hasta=SALE + 800)
     remate(e, c, 4300, "El discurso duró diez segundos: «¡Gracias!» y se fue la voz")
 
 
@@ -722,7 +718,7 @@ def aeropuerto(e, c, t):
     """El avión llega de madrugada y medio pueblo está en la pista."""
     PARA, SALE, ALZA = 1700, 2300, 3500
     xa = _mix(-1900, 60, _frena(_01(t / PARA)))
-    c.cam((0, 300, 620, .46), (PARA, 520, 640, .5), (SALE + 500, 560, 760, .72), (ALZA, 560, 770, .74), (ALZA + 900, 660, 655, .55, _frena), (7800, 660, 650, .53), golpes=((PARA, 10), (ALZA + 60, 16)))
+    c.cam((0, 300, 620, .46), (PARA, 520, 640, .5), (SALE + 500, 560, 760, .72), (ALZA, 560, 770, .74), (ALZA + 900, 660, 655, .55, _frena), (7800, 660, 650, .53), golpes=((PARA, 10), (ALZA + 60, 16)), sitio=ALZA + 1300)
     pista = c.capa(('pista',), _pista)
     if c.s is not None:
         c.s.blit(pista, (round(-60 - (c.cx - 600) * .06), round(-40 + (c.m(0, SUELO)[1] - 650) * .4)))
@@ -746,14 +742,14 @@ def aeropuerto(e, c, t):
             U.copa(c, _codigo(e), mx, my + 74, .68, 0, .5)
     if t > SALE + 500:
         c.actor(e.dt, serie((SALE + 500, 'parado'), (SALE + 900, 'brazos', _rebote), (ALZA + 1000, 'euforia'), (ALZA + 2000, 'brazos')), puerta - 130, piso, False, .72, sombra=False, principal=False)
-    U.pancarta(c, 1090, 330 + 300 * (1 - tramo(t, PARA, 500, _rebote)), "¡BIENVENIDOS, CAMPEONES!", 620)
+    U.pancarta(c, 1090, -30 + 330 * (1 - tramo(t, PARA - 500, 600, _rebote)), "¡BIENVENIDOS, CAMPEONES!", 620)
     for i, x in enumerate((900, 1080, 1270)):
         q = _hincha(e, i)
         p = c.actor(q, cambia(ALZA, respira('alza' if i != 1 else 'brazos', i), fiesta(i, 80)), x, 0, True, .9)
         if i == 0 and t > ALZA + 400:
             mx, my = c.parte(q, p, 'mano1', x, True, 0, .9)
             c.bandera(mx, my, 250, -14 + 10 * math.sin(t / 280), i, .8)
-    c.flashes(14, 380, 640, 640, x0=560)
+    c.flashes(10, 600, 680, 640, x0=560)
     c.confeti(ALZA, 130)
     c.canon(ALZA + 40, 1240, 650, -1, 70)
     c.publico(798, 1.4, 1.3, 26)
@@ -790,7 +786,7 @@ def _pista() -> pygame.Surface:
 def asado(e, c, t):
     """La copa terminó de ensaladera."""
     ROBA = 3300
-    c.cam((0, 640, 800, 1.0), (1500, 640, 660, .66), (ROBA, 700, 655, .66), (ROBA + 1500, 700, 650, .64), (7200, 640, 645, .62))
+    c.cam((0, 660, 720, .82), (1500, 640, 660, .66), (ROBA, 700, 655, .66), (ROBA + 1500, 700, 650, .64), (7200, 640, 645, .62), sitio=4900)
     c.fondo('entrenamiento', 'tarde', z0=.66, sube=10)
     c.luz(300, 160, 620, (110, 62, 24), .8)
     if c.s is not None:                                                  # bombillos colgados
@@ -854,7 +850,7 @@ def _chorizo() -> pygame.Surface:
 
 
 ESCENAS = {
-    'podio': (podio, 6400, 1800, 'tinta'), 'manteo': (manteo, 6400, 900, 'tinta'), 'vuelta': (vuelta, 6400, 300, 'barrido'), 'travesano': (travesano, 7200, 5700, 'tinta'),
+    'podio': (podio, 6400, 1800, 'tinta'), 'manteo': (manteo, 6400, 900, 'tinta'), 'vuelta': (vuelta, 6400, 300, 'barrido'), 'travesano': (travesano, 8000, 5250, 'tinta'),
     'casi_cae': (casi_cae, 7600, 4800, 'tinta'), 'relevo': (relevo, 7400, 3740, 'tinta'), 'invasion': (invasion, 7000, 1500, 'barrido'), 'vestuario': (vestuario, 6800, 1100, 'tinta'),
     'foto': (foto, 6600, None, 'tinta'), 'fuegos': (fuegos, 7400, None, 'tinta'), 'bus': (bus, 7000, 1900, 'barrido'), 'balcon': (balcon, 7000, 2550, 'tinta'),
     'aeropuerto': (aeropuerto, 7000, 3560, 'tinta'), 'asado': (asado, 6800, None, 'tinta'),

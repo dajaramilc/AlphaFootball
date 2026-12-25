@@ -227,6 +227,8 @@ def _trozo(color: tuple, fase: int, r: int) -> pygame.Surface:
 
 
 # ════════════════════════════════════════════════════════════ la cámara
+PISO_CINTA = 598                         # dónde quedan los pies cuando entra la franja de abajo
+
 class Toma(VV.Cuadro):
     """Un cuadro de la escena. Sin pantalla solo anota qué hay que preparar."""
 
@@ -238,8 +240,9 @@ class Toma(VV.Cuadro):
         self.uno, self.dos = tuple(e.ficha['principal']), tuple(e.ficha['secundario'])
 
     # ---- cámara
-    def cam(self, *claves, golpes: tuple = (), vaiven: float = 5) -> None:
-        """Claves (ms, x del mundo, altura en pantalla del piso, zoom[, curva]). `golpes`: (ms, fuerza) sacude la cámara."""
+    def cam(self, *claves, golpes: tuple = (), vaiven: float = 5, sitio: float = 9e9) -> None:
+        """Claves (ms, x del mundo, altura en pantalla del piso, zoom[, curva]). `golpes`: (ms, fuerza) sacude la cámara.
+        `sitio`: cuándo entra la cinta de abajo; la cámara se abre un poco para que no tape los pies."""
         t = self.t
         a = b = claves[0]
         u = 0.0
@@ -249,6 +252,10 @@ class Toma(VV.Cuadro):
                 u = (q[4] if len(q) > 4 else _suave)(_01((t - p[0]) / (q[0] - p[0])))
         piso = _mix(a[2], b[2], u)
         self.cx, self.z = _mix(a[1], b[1], u), a[3] * (b[3] / a[3]) ** u
+        if t > sitio - 250 and piso > PISO_CINTA:
+            v = _suave(_01((t - sitio + 250) / 800))
+            self.z *= 1 + (PISO_CINTA / piso - 1) * v
+            piso = _mix(piso, PISO_CINTA, v)
         self.cy = SUELO - (piso - H / 2) / self.z
         self.dx, self.dy = math.sin(t / 1300) * vaiven, math.sin(t / 970 + 1) * vaiven * .6       # nunca del todo quieta: cámara en mano
         for ms, f in golpes:
@@ -516,19 +523,19 @@ class Toma(VV.Cuadro):
                 self.luz(x, yy, 48, CALIDO, .8, mundo=False)
             elif 0 <= t < 1900:
                 u = t / 1900
-                self.luz(x, y, r * 2.2, color, .85 * (1 - _01(t / 520)), mundo=False)
+                self.luz(x, y, r * 2.4, color, .95 * (1 - _01(t / 300)) + .5 * (1 - _01(t / 1500)), mundo=False)
                 d = r * (1 - math.exp(-4.2 * u)) * 1.02
-                for i in range(44):
-                    a = i * math.tau / 44 + k
+                for i in range(54):
+                    a = i * math.tau / 54 + k
                     v = d * (.62 + .38 * ruido(i + k * 9)) if i % 3 else d * .5
                     px, py = x + math.cos(a) * v, y + math.sin(a) * v + 120 * u * u
-                    largo = 26 * (1 - u) ** 2 + 4
+                    largo = 46 * (1 - u) ** 2 + 6
                     if u > .55 and (int(t / 60) + i) % 3 == 0:      # se apagan titilando
                         continue
                     tono = [min(255, round(q + (255 - q) * max(0, .6 - u))) for q in color]
-                    tono = [round(q * (1 - _acelera(u))) for q in tono]
+                    tono = [round(q * (1 - u ** 3)) for q in tono]
                     if sum(tono) > 60:
-                        pygame.draw.line(self.s, tono, (px, py), (px - math.cos(a) * largo, py - math.sin(a) * largo - 6 * u), 4 if u < .5 else 3)
+                        pygame.draw.line(self.s, tono, (px, py), (px - math.cos(a) * largo, py - math.sin(a) * largo - 6 * u), 6 if u < .3 else 5 if u < .6 else 4)
 
     def humo(self, x: float, y: float, color: tuple, desde: float = 0, n: int = 9, alto: float = 420, r: float = 90) -> None:
         """Bengala: bocanadas de color que suben y se abren."""
@@ -649,18 +656,18 @@ class Toma(VV.Cuadro):
         if ms > 600 and self.t < hasta:
             self._anota('texto', q)
 
-    def cinta(self, desde: float, grande: str, chico: str = '', y: int = 594) -> None:
+    def cinta(self, desde: float, grande: str, chico: str = '', y: int = 626) -> None:
         """La franja de abajo que dice qué pasó, con los colores del club."""
         if self.s is None or self.t < desde:
             return
         dy = round((1 - _rebote(_01((self.t - desde) / 460))) * 190)
-        for k, color in ((22, PAPEL), (16, self.uno), (6, TINTA)):
+        for k, color in ((20, PAPEL), (14, self.uno), (5, TINTA)):
             pygame.draw.polygon(self.s, color, [(0, y - k + 8 + dy), (W, y - k - 8 + dy), (W, H + 60), (0, H + 60)])
         n = _01((self.t - desde - 120) / 380)
-        r = M.texto(self.s, grande, (W // 2, y + (34 if chico else 50) + dy), 38, 'titulo', PAPEL, 'center', 1180, 20)
+        r = M.texto(self.s, grande, (W // 2, y + (23 if chico else 36) + dy), 36, 'titulo', PAPEL, 'center', 1200, 20)
         self._anota('texto', r.move(0, -dy))
         if chico and n > 0:
-            r = M.texto(self.s, chico, (W // 2, y + 77 + dy), 20, 'texto', (226, 226, 232), 'center', 1180, 14)
+            r = M.texto(self.s, chico, (W // 2, y + 57 + dy), 19, 'texto', (232, 232, 238), 'center', 1200, 15)
             self._anota('texto', r.move(0, -dy))
 
     def titular(self, desde: float, texto: str, x: int = 40, y: int = 40, hasta: float = 9e9) -> None:

@@ -52,6 +52,9 @@ def paleta(rasgos: dict) -> dict:
 _gente: OrderedDict = OrderedDict()
 
 
+TRAJE = {'uno': (74, 88, 150), 'pantalon': (74, 88, 150)}        # el del técnico: azul, que de negro no se le ve ni un pliegue
+
+
 def persona(p: Optional[Y.Persona]) -> Optional[Y.Persona]:
     if p is None or p.paleta:
         return p
@@ -59,7 +62,7 @@ def persona(p: Optional[Y.Persona]) -> Optional[Y.Persona]:
     r = _gente.get(clave)
     if r is None:
         # la piel más clara es el blanco de los dientes: se corre un tono para poder distinguirlos
-        r = _gente[clave] = Y.Persona({**p.rasgos, 'piel': max(1, p.rasgos['piel'])}, p.ropa, p.dorsal, clave, p.espalda, paleta(p.rasgos))
+        r = _gente[clave] = Y.Persona({**p.rasgos, 'piel': max(1, p.rasgos['piel'])}, {**p.ropa, **TRAJE} if p.ropa.get('traje') else p.ropa, p.dorsal, clave, p.espalda, paleta(p.rasgos))
         while len(_gente) > 80:
             _gente.popitem(last=False)
     return r

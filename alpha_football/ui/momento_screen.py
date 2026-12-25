@@ -81,7 +81,7 @@ class Escena:
 
 def pintar(screen, e: Escena, acto: int, t: float, rastro: Optional[list] = None) -> None:
     """Un cuadro del acto en el milisegundo `t`."""
-    e.ultimo = acto == len(e.actos) - 1
+    e.va, e.ultimo = acto, acto == len(e.actos) - 1
     e.actos[acto][1](e, MM.Toma(screen, e, t, rastro), t)
 
 
