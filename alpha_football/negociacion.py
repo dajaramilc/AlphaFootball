@@ -11,6 +11,9 @@ import logging
 import random
 import unicodedata
 from typing import Any, Optional
+from alpha_football.posiciones import puesto_de
+
+NOMBRE_LINEA = {'POR': 'portero', 'DEF': 'defensa', 'MED': 'medio', 'DEL': 'delantero'}
 
 logger = logging.getLogger(__name__)
 
@@ -379,7 +382,7 @@ def filtrar(pool: list, filtros: dict) -> list:
             continue
         if nombre and nombre not in _sin_tildes(f"{j.nombre} {j.apellido}"):
             continue
-        if pos != 'TODAS' and j.posicion != pos:
+        if pos != 'TODAS' and pos not in (j.posicion, puesto_de(j)):      # la línea o el puesto exacto
             continue
         if liga != 'TODAS' and etiqueta != liga:
             continue
@@ -592,7 +595,7 @@ def _noticia_fichaje(estado: dict, jugador, de: str, a: str, monto: int, propio:
     formas = [f"{pre}{nombre} ficha por {a}", f"{pre}{a} ficha a {nombre}", f"{pre}{nombre} cambia de club"]
     if not libre:
         formas.insert(0, f"{pre}{nombre} deja {de} y ficha por {a}")
-    cuerpo = (f"{a} cerró el fichaje de {nombre} ({getattr(jugador, 'posicion', '')}, media {media}), "
+    cuerpo = (f"{a} cerró el fichaje de {nombre} ({puesto_de(jugador)}, media {media}), "
               + ("que llega libre." if libre else f"que llega desde {de} por {dinero_exacto(monto)}."))
     if variante:                              # el mismo fichaje, con otro titular y una frase más
         formas, cuerpo = _textos_variante(variante, pct, pre, nombre, de, a, monto, jugador, media, formas, cuerpo)
@@ -633,9 +636,8 @@ def _noticia_liberacion(estado: dict, jugador, de: str, propio: bool) -> None:
                 return
             noticias.retirar(estado, flojo['id'])
     nombre = f"{jugador.nombre} {jugador.apellido}"
-    posicion = getattr(jugador, 'posicion', '')
     formas = [f"{de} libera a {nombre}", f"{de} deja libre a {nombre}", f"{nombre} sale de {de}"]
-    cuerpo = (f"{de} rescindió el contrato de {nombre} ({posicion}, media {media}). El jugador queda como agente "
+    cuerpo = (f"{de} rescindió el contrato de {nombre} ({puesto_de(jugador)}, media {media}). El jugador queda como agente "
               "libre y cualquier club puede ficharlo sin pagar traspaso.")
     clubes = {c.nombre: c for liga, _t, _d in ligas_de_la_partida(estado) for c in liga.equipos}
     noticias.publicar(estado, 'otro', noticias.titular(*formas), cuerpo, importancia=importancia, categoria='fichaje',
@@ -703,7 +705,7 @@ def registrar_pase(estado: dict, jugador, de: str, a: str, monto: int, propio: b
             'jornada': int(getattr(liga, 'jornada_actual', 1) or 1),
             'fecha': _hoy_iso(estado),       # v0.4.18.0: fecha real ('AAAA-MM-DD'); los registros viejos no la tienen
             'jugador': f"{jugador.nombre} {jugador.apellido}",
-            'posicion': getattr(jugador, 'posicion', ''),
+            'posicion': getattr(jugador, 'posicion', ''), 'puesto': puesto_de(jugador),
             'media': int(getattr(jugador, 'overall', 0) or 0),
             'de': str(de), 'a': str(a), 'monto': int(monto or 0), 'propio': bool(propio),
         })
@@ -952,7 +954,7 @@ def recomendar_fichajes(estado: dict, n: int = 3) -> list:
         mejora = j.overall - base
         extra_pot = max(0, (getattr(j, 'potencial', 0) or j.overall) - j.overall) * 0.3 if j.edad <= 23 else 0
         puntaje = (mejora + extra_pot) / (1 + precio / max(1, mi.balance)) / op['exigencia']
-        motivo = f"+{mejora} sobre tu {j.posicion} más flojo ({base})"
+        motivo = f"+{mejora} sobre tu {NOMBRE_LINEA.get(j.posicion, j.posicion)} más flojo ({base})"
         if extra_pot:
             motivo += f" · joven con potencial {j.potencial}"
         candidatos.append((puntaje, j, club, etiqueta, precio, motivo))

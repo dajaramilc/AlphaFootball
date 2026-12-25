@@ -300,7 +300,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             else:
                 M.texto(screen, fecha, (COLUMNAS[0][1], yc), 18, 'negrita', ancla='midleft')
             M.texto(screen, h.get('jugador', ''), (COLUMNAS[1][1], yc), 20, 'negrita', ancla='midleft', ancho=228)
-            M.texto(screen, h.get('posicion', ''), (COLUMNAS[2][1], yc), 18, ancla='midleft')
+            M.texto(screen, h.get('puesto') or h.get('posicion', ''), (COLUMNAS[2][1], yc), 18, ancla='midleft')
             M.texto(screen, h.get('media', ''), (anclas[3][1], yc), 20, 'negrita', ancla='midright')
             for k, col, w in ((4, 'de', 250), (5, 'a', 210)):
                 eq = v['equipos'].get(h.get(col))

@@ -27,9 +27,11 @@ except Exception:
 
 from alpha_football import negociacion as N
 
+from alpha_football.posiciones import PUESTOS, puesto_de, secundarios_de  # noqa: E402
+
 logger = logging.getLogger(__name__)
 
-POSICIONES = ['TODAS', 'POR', 'DEF', 'MED', 'DEL']
+LINEAS = (('POR', "ARQUEROS"), ('DEF', "DEFENSAS"), ('MED', "MEDIOS"), ('DEL', "DELANTEROS"))   # la línea entera o un puesto exacto
 NOMBRE_ORDEN = {'ovr': "MEDIA", 'pot': "POTENCIAL", 'edad': "EDAD", 'precio': "PRECIO"}
 # v3.6.0: filtros min/max (un máximo en 0/None = sin tope) + solo agentes libres
 FILTROS_BASE = {'nombre': '', 'pos': 'TODAS', 'liga': 'TODAS', 'edad_min': 16, 'edad_max': 40,
@@ -81,6 +83,41 @@ def _rect_orden(orden: str) -> pygame.Rect:
     izq = x - ancho // 2 - 7 if COLUMNAS[i][2] == 'center' else x - ancho
     return pygame.Rect(izq, R_LISTA.y + 2, ancho + 14 if COLUMNAS[i][2] == 'center' else ancho + 6,
                        FILA_Y0 - R_LISTA.y - 4)
+
+
+R_PUESTOS = pygame.Rect(282, 144, 560, 254)      # la lista de puestos que abre el botón POS
+
+
+def rects_puestos() -> dict:
+    """Los botones de la lista: TODAS, las cuatro líneas y los puestos exactos."""
+    r = {'TODAS': pygame.Rect(R_PUESTOS.right - 130, R_PUESTOS.y + 8, 116, 34)}
+    for n, (linea, _t) in enumerate(LINEAS):
+        y = R_PUESTOS.y + 60 + n * 47
+        r[linea] = pygame.Rect(R_PUESTOS.x + 14, y, 136, 38)
+        if linea != 'POR':
+            for k, p in enumerate(p for p, (_n, li) in PUESTOS.items() if li == linea):
+                r[p] = pygame.Rect(R_PUESTOS.x + 162 + k * 77, y, 70, 38)
+    return r
+
+
+def _manejar_puestos(b: dict, filtros: dict, teclas: list, click_pos) -> bool:
+    """La lista abierta se queda con todo. True si se eligió algo."""
+    elegido = next((c for c, r in rects_puestos().items() if click_pos and r.collidepoint(click_pos)), None)
+    if elegido:
+        filtros['pos'] = elegido
+    if elegido or (click_pos and not R_PUESTOS.collidepoint(click_pos)) or \
+            any(ev.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE) for ev in teclas):
+        b['puestos_abierto'] = False
+    return bool(elegido)
+
+
+def _dibujar_puestos(screen, actual: str, mouse_pos) -> None:
+    navegacion.modal()
+    M.vineta(screen, R_PUESTOS)
+    M.texto(screen, "¿Qué puesto buscas?", (R_PUESTOS.x + 14, R_PUESTOS.y + 28), 30, 'titulo', ancla='midleft')
+    nombres = dict(LINEAS)
+    for clave, r in rects_puestos().items():
+        M.boton(screen, r, nombres.get(clave, clave), r.collidepoint(mouse_pos), marcado=clave == actual, px=18)
 
 
 def _rects() -> dict:
@@ -166,7 +203,7 @@ def _manejar_overlay(estado, b, eventos_teclado: list, click_pos) -> bool:
     campo = b.get('campo')
 
     def cerrar():
-        estado['filtros_abierto'] = False
+        estado['filtros_abierto'] = b['puestos_abierto'] = False
         estado.pop('texto_activo', None)
         b.pop('borrador', None); b.pop('campo', None); b.pop('campo_nuevo', None)
 
@@ -175,6 +212,9 @@ def _manejar_overlay(estado, b, eventos_teclado: list, click_pos) -> bool:
         b['buscado'], b['sel'], b['scroll'] = True, 0, 0
         cerrar()
 
+    if b.get('puestos_abierto'):
+        _manejar_puestos(b, d, eventos_teclado, click_pos)
+        return False
     for ev in eventos_teclado:
         if ev.key == pygame.K_ESCAPE:
             cerrar()
@@ -207,7 +247,7 @@ def _manejar_overlay(estado, b, eventos_teclado: list, click_pos) -> bool:
             d.clear(); d.update(FILTROS_BASE); d['nombre'], d['solo_libres'] = nombre, libres
             b['campo'] = None
         elif R_POS_F.collidepoint(click_pos):
-            d['pos'] = _ciclar(POSICIONES, d.get('pos', 'TODAS'), 1)
+            b['puestos_abierto'] = True
         elif R_LIGA_F.collidepoint(click_pos):
             d['liga'] = _ciclar(_ligas(estado), d.get('liga', 'TODAS'), 1)
         elif not R_OVERLAY.collidepoint(click_pos):
@@ -256,7 +296,7 @@ def _dibujar_overlay(screen, estado, b, mouse_pos) -> None:
             s = get_font('sm').render(_texto_campo(clave, d.get(clave)) + cursor, True, COLORS['blanco'])
             screen.blit(s, s.get_rect(center=caja.center))
     draw_text(screen, "POSICIÓN / LIGA", (R_OVERLAY.x + 24, R_POS_F.y + 8), size='sm', color='blanco')
-    draw_button(screen, R_POS_F, f"POS: {d.get('pos', 'TODAS')}", R_POS_F.collidepoint(mouse_pos))
+    draw_button(screen, R_POS_F, f"POS: {d.get('pos', 'TODAS')} ▼", R_POS_F.collidepoint(mouse_pos))
     draw_button(screen, R_LIGA_F, f"LIGA: {d.get('liga', 'TODAS')}", R_LIGA_F.collidepoint(mouse_pos))
     draw_text(screen, "Clic en un campo y escribe (Tab siguiente) · Enter aplica · Esc cierra",
               (R_OVERLAY.x + 24, 468), size='sm', color='azul', shadow=False)
@@ -359,9 +399,10 @@ def _dibujar_ficha(screen, estado, item, mouse_pos, nota: tuple = None) -> None:
     x1, w1 = foto.right + 14, R_FICHA.right - 16 - foto.right - 14
     M.texto(screen, j.nombre, (x1, y + 8), 18, 'negrita', M.GRIS, 'midleft', w1)
     M.texto(screen, j.apellido or j.nombre, (x1, y + 34), 34, 'titulo', ancla='midleft', ancho=w1, minimo=20)
-    from alpha_football.posiciones import puesto_de
     FJ.chip_puesto(screen, (x1, y + 58, 48, 24), puesto_de(j))
-    M.texto(screen, f"{j.edad} años", (x1 + 58, y + 70), 18, 'negrita', ancla='midleft', ancho=w1 - 58)
+    otros = secundarios_de(j)
+    M.texto(screen, f"{'/'.join(otros) + ', ' if otros else ''}{j.edad} años", (x1 + 58, y + 70), 18, 'negrita',
+            ancla='midleft', ancho=w1 - 58)
     M.texto(screen, getattr(j, 'nacionalidad', '') or "País desconocido", (x1, y + 100), 17, ancla='midleft', ancho=w1)
     M.insignia(screen, club, (x1 + 14, y + 130), 30)
     M.texto(screen, getattr(club, 'nombre', 'Agente libre'), (x1 + (36 if club else 0), y + 124), 18, 'negrita',
@@ -435,7 +476,7 @@ def dibujar_tabla(screen, estado: dict, res: list, sel: int, scroll: int, mouse_
             dibujar_estrella(screen, (d.right + 10, yc - 8), 7, color)
         M.texto(screen, getattr(club, 'nombre', 'Agente libre'), (COLUMNAS[0][1], yc + 10), 14, 'texto', sec,
                 'midleft', 240)
-        M.texto(screen, j.posicion, (COLUMNAS[1][1], yc), 17, 'texto', color, 'center', ANCHOS[1])
+        FJ.chip_puesto(screen, (COLUMNAS[1][1] - 20, yc - 12, 40, 24), puesto_de(j))
         M.texto(screen, getattr(j, 'nacionalidad', '') or "—", (COLUMNAS[2][1], yc), 16, 'texto', color, 'midleft',
                 ANCHOS[2] if extra is None else ANCHOS[2])
         M.texto(screen, j.edad, (COLUMNAS[3][1], yc), 17, 'texto', color, 'center')
@@ -488,19 +529,20 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         click_pos = None
         recalcular = False
         overlay = bool(estado.get('filtros_abierto'))
+        puestos = bool(b.get('puestos_abierto')) and not overlay
         teclas_overlay = []
-        ficha_grande = bool(estado.get('ficha_mercado')) and not overlay
+        ficha_grande = bool(estado.get('ficha_mercado')) and not overlay and not puestos
         teclas_ficha = []
 
         eventos = list(pygame.event.get())
-        if not overlay and not ficha_grande:
+        if not overlay and not ficha_grande and not puestos:
             destino, eventos = MC.atender(estado, 'buscador_screen', eventos)
             if destino:
                 return destino
         for ev in eventos:
             if ev.type == pygame.QUIT:
                 return 'menu'
-            if overlay:                                  # v3.6.0: el overlay consume todo
+            if overlay or puestos:                       # v3.6.0: el overlay consume todo
                 if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
                     click_pos = ev.pos
                 elif ev.type == pygame.KEYDOWN:
@@ -545,6 +587,10 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
 
         if ficha_grande:
             click_pos = atender_ficha(estado, res[b['sel']] if res else None, teclas_ficha, click_pos)
+        if puestos:
+            if _manejar_puestos(b, f, teclas_overlay, click_pos):
+                b['buscado'], b['sel'], b['scroll'], recalcular = True, 0, 0, True
+            click_pos = None
         if overlay:
             try:
                 recalcular = _manejar_overlay(estado, b, teclas_overlay, click_pos)
@@ -565,7 +611,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 b['filtros'] = f = dict(FILTROS_BASE)
                 b['buscado'], b['sel'], b['scroll'], recalcular = False, 0, 0, True
             elif rects['pos'].collidepoint(click_pos):
-                f['pos'] = _ciclar(POSICIONES, f['pos'], 1)
+                b['puestos_abierto'] = True
             elif rects['liga'].collidepoint(click_pos):
                 f['liga'] = _ciclar(_ligas(estado), f['liga'], 1)
             elif R_FILTROS.collidepoint(click_pos):          # v3.6.0
@@ -629,7 +675,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         caja = rects['nombre']
         navegacion.registrar(caja, campo='texto', ok_enter=True)
         M.campo(screen, caja, f['nombre'], b['texto_activo'], "Nombre del jugador...", registrar=False)
-        draw_button(screen, rects['pos'], f"POS: {f['pos']}", rects['pos'].collidepoint(mouse_pos))
+        draw_button(screen, rects['pos'], f"POS: {f['pos']} ▼", rects['pos'].collidepoint(mouse_pos))
         draw_button(screen, rects['liga'], f"LIGA: {f['liga']}", rects['liga'].collidepoint(mouse_pos))
         # v3.6.0: FILTROS (overlay) + toggle SOLO AGENTES LIBRES
         draw_button(screen, R_FILTROS, "FILTROS...", R_FILTROS.collidepoint(mouse_pos))
@@ -668,6 +714,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             dibujar_ficha_grande(screen, estado, res[b['sel']] if res else None, mouse_pos)
         if estado.get('filtros_abierto'):
             _dibujar_overlay(screen, estado, b, mouse_pos)
+        if b.get('puestos_abierto'):
+            _dibujar_puestos(screen, (b.get('borrador') or f).get('pos', 'TODAS'), mouse_pos)
 
         msg = estado.get('busq_msg')
         if msg and pygame.time.get_ticks() < msg[1]:

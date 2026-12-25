@@ -19,6 +19,7 @@ from alpha_football.ui.buscador_screen import (
     SCREEN_W, draw_gradient_bg, draw_button,
     R_LISTA, R_FICHA, FILA_H, dibujar_boton_favorito,
 )
+from alpha_football.posiciones import texto_puestos  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -136,7 +137,7 @@ def _dibujar_propuestas(screen, estado: dict, mouse_pos) -> None:
         x, w = foto.right + 14, r.right - foto.right - 28
         M.texto(screen, j.nombre, (x, r.y + 30), 18, 'negrita', M.GRIS, 'midleft', w)
         M.texto(screen, j.apellido or j.nombre, (x, r.y + 58), 32, 'titulo', ancla='midleft', ancho=w, minimo=20)
-        M.texto(screen, f"{j.posicion}, {j.edad} años", (x, r.y + 90), 18, ancla='midleft', ancho=w)
+        M.texto(screen, f"{texto_puestos(j)}, {j.edad} años", (x, r.y + 90), 18, ancla='midleft', ancho=w)
         M.insignia(screen, club, (x + 14, r.y + 128), 30)
         M.texto(screen, getattr(club, 'nombre', 'Agente libre'), (x + (36 if club else 0), r.y + 128), 17,
                 'negrita', ancla='midleft', ancho=w - 36)

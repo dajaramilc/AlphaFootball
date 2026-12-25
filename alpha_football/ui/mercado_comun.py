@@ -39,6 +39,7 @@ def _limpiar(estado: dict) -> None:
             estado[clave]['texto_activo'] = False
     if isinstance(estado.get('busq'), dict):
         estado['busq'].pop('borrador', None)
+        estado['busq'].pop('puestos_abierto', None)
 
 
 def atender(estado: dict, actual: str, eventos: list) -> tuple:

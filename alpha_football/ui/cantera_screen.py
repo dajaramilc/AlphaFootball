@@ -27,6 +27,7 @@ except Exception:
     def draw_text(screen, text, pos, size='md', color='blanco', shadow=True): pass
 
 from alpha_football import cantera as K
+from alpha_football.posiciones import texto_puestos  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -137,7 +138,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             color, _sec = M.franja(screen, fila, i, i == sel, fila.collidepoint(mouse_pos))
             joya = getattr(j, 'joya', False)
             yc, peso = fila.centery, 'negrita' if joya else 'texto'
-            M.texto(screen, j.posicion, (40, yc), 18, peso, color, 'midleft')
+            M.texto(screen, texto_puestos(j), (40, yc), 18, peso, color, 'midleft', 64)
             M.texto(screen, j.nombre_completo, (110, yc), 19, peso, color, 'midleft', 360)
             M.texto(screen, j.edad, (540, yc), 19, peso, color, 'midright')
             M.texto(screen, j.overall, (610, yc), 20, 'negrita', color, 'midright')

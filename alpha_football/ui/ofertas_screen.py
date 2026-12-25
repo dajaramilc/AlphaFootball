@@ -28,6 +28,7 @@ except Exception:
     def draw_panel(screen, rect): pygame.draw.rect(screen, (20, 26, 46), rect, border_radius=8)
     def draw_button(screen, rect, text, hover): pygame.draw.rect(screen, (20, 26, 46), rect, border_radius=6); return rect
     def draw_text(screen, text, pos, size='md', color='blanco', shadow=True): pass
+from alpha_football.posiciones import texto_puestos  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -212,7 +213,7 @@ def _dibujar_tarjeta(screen, r: pygame.Rect, of: dict, seleccionada: bool, mouse
     M.insignia(screen, comp, (x + 12, r.y + 43), 24)
     M.texto(screen, f"{'Lo pide' if pr else 'Ofrece'} {comp.nombre}, {donde.lower()}", (x + 30, r.y + 43), 17, 'texto',
             sec, 'midleft', 340)
-    M.texto(screen, f"{jug.posicion}, media {jug.overall}, {jug.edad} años", (r.right - 14, r.y + 50), 16, 'texto',
+    M.texto(screen, f"{texto_puestos(jug)}, media {jug.overall}, {jug.edad} años", (r.right - 14, r.y + 50), 16, 'texto',
             sec, 'midright', 240)
     # frente a su valor: la marca es el 100 %
     pct = round(int(monto or 0) / max(1, valor) * 100)
@@ -301,7 +302,7 @@ def _dibujar_vacio(screen, estado: dict) -> None:
         M.franja(screen, r, i)
         MC.figura(screen, (r.x + 10, r.y + 6, 58, 64), estado, j, estado.get('mi_equipo'))
         M.texto(screen, j.nombre_completo, (r.x + 82, r.y + 26), 20, 'negrita', ancla='midleft', ancho=240)
-        M.texto(screen, f"{j.posicion}, media {j.overall}, {j.edad} años", (r.x + 82, r.y + 52), 16, 'texto', M.GRIS,
+        M.texto(screen, f"{texto_puestos(j)}, media {j.overall}, {j.edad} años", (r.x + 82, r.y + 52), 16, 'texto', M.GRIS,
                 'midleft', 240)
         M.texto(screen, MC.M_dinero(valor), (r.right - 14, r.centery), 30, 'titulo', ancla='midright')
 

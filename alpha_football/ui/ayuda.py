@@ -827,7 +827,7 @@ def _ayuda_buscador(estado: dict) -> list:
         pasos = [B._rect_paso(c, s) for c in B.CAMPOS for s in (-1, 1)]
         return [
             (_union(campos + pasos), "Rangos", "Mínimo y máximo de edad, media, potencial y precio. Escribe (Tab = siguiente) o usa - / +."),
-            (_union([B.R_POS_F, B.R_LIGA_F]), "Posición y liga", "Clic para ciclar la posición y la liga del filtro."),
+            (_union([B.R_POS_F, B.R_LIGA_F]), "Posición y liga", "POS abre los puestos exactos y las líneas; la liga cambia con cada clic."),
             (B.R_LIMPIAR, "Limpiar", "Vuelve todos los rangos a sus valores por defecto."),
             (B.R_APLICAR, "Aplicar", "Aplica los filtros y busca (Enter). ESC o clic fuera cierra sin aplicar."),
         ]
@@ -837,7 +837,7 @@ def _ayuda_buscador(estado: dict) -> list:
     r = B._rects()
     return _ayuda_mercado() + [
         (r['nombre'], "Nombre", "Clic y escribe parte del nombre; Enter busca. Mientras escribes, H es una letra."),
-        (_union([r['pos'], r['liga']]), "Posición y liga", "Clic para ciclar la posición y la liga donde buscar."),
+        (_union([r['pos'], r['liga']]), "Posición y liga", "POS abre los puestos exactos y las líneas; la liga cambia con cada clic."),
         (_union([r['buscar'], r['limpiar']]), "Buscar / limpiar", "BUSCAR aplica los filtros; LIMPIAR los borra todos."),
         (B.R_FILTROS, "Filtros", "Abre los rangos de edad, media, potencial y precio."),
         (B.R_SOLO_LIBRES, "Solo agentes libres", "Muestra solo jugadores sin club (se fichan sin pagar traspaso)."),
@@ -1237,6 +1237,8 @@ def _items_direccion(estado: dict, en_partido: bool) -> list:
             (rc['ok'], "Reanudar", "Vuelve al partido con los cambios hechos (Enter)."),
             (rc['cancel'], "Deshacer", "Revierte lo hecho desde que abriste la dirección (ESC)."),
             (T._CAMPO, "Campo", "Media, cara, apellido, puesto y energía. ! = rinde menos ahí. Clic en dos titulares: cambian de puesto."),
+        (_union([T.R_VER_FICHA, T.R_COMPARAR]), "Ficha y comparar",
+         "Elige un jugador: FICHA abre todos sus datos (tecla V) y COMPARAR lo pone al lado de otro (tecla X)."),
         (_union([T.R_COBRA_LIBRES, T.R_COBRA_CORNERS]), "Balón parado",
          "Elige un jugador y márcalo para que cobre tiros libres o córners; sin marca, cobra el de mejor técnica."),
             (T._FICHA, "Ficha", "Datos y nota en vivo del jugador."),
@@ -1251,6 +1253,8 @@ def _items_direccion(estado: dict, en_partido: bool) -> list:
         (rc['ok'], "Confirmar", "Guarda la alineación y vuelve (Enter)."),
         (rc['cancel'], "Cancelar", "Descarta los cambios y vuelve (ESC)."),
         (T._CAMPO, "Campo", "Media, cara, apellido, puesto y energía. ! = rinde menos ahí. Clic en uno y luego en otro: se cambian."),
+        (_union([T.R_VER_FICHA, T.R_COMPARAR]), "Ficha y comparar",
+         "Elige un jugador: FICHA abre todos sus datos (tecla V) y COMPARAR lo pone al lado de otro (tecla X)."),
         (_union([T.R_COBRA_LIBRES, T.R_COBRA_CORNERS]), "Balón parado",
          "Elige un jugador y márcalo para que cobre tiros libres o córners; sin marca, cobra el de mejor técnica."),
         (T._FICHA, "Ficha", "Atributos y estado del jugador."),
@@ -1275,6 +1279,9 @@ def _ayuda_team(estado: dict) -> list:
             (T.R_VISOR_CAMPO, "Once probable", "Los 11 mejores del rival por posición en su formación."),
             (T.R_VISOR_VOLVER, "Volver a mi once", "Sale del visor y vuelve al prepartido."),
         ]
+    if estado.get('team_ficha') is not None:
+        from alpha_football.ui import ficha_jugador as FJ
+        return _ayuda_ficha_grande(FJ, 1)
     if estado.get('team_tacticas') is not None:
         from alpha_football.ui import tacticas_ventana as V
         return [(V.rect_nombre(0), "Nombre", "Clic y escribe; Enter lo deja."),

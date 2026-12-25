@@ -134,6 +134,11 @@ def secundarios_de(j) -> list:
             if p in PUESTOS and p != natural and (p != "POR" or natural == "POR")]
 
 
+def texto_puestos(j) -> str:
+    """"LD/CAD": el puesto exacto y los otros que también juega."""
+    return "/".join([puesto_de(j)] + secundarios_de(j))
+
+
 def rendimiento(j, puesto: str) -> float:
     """0..1 de lo que rinde el jugador en ese puesto."""
     natural = puesto_de(j)

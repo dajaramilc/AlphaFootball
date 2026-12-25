@@ -16,6 +16,7 @@ from __future__ import annotations
 import logging
 import random
 from typing import Any, Optional
+from alpha_football.posiciones import puesto_de
 
 logger = logging.getLogger(__name__)
 
@@ -182,7 +183,7 @@ def quiebra_ia(estado: dict, eq: Any, rng: Optional[random.Random] = None) -> li
         from alpha_football.calendario import texto_fecha
         from alpha_football import noticias
         # v0.4.27.0: un jugador por párrafo, con el nombre en negrita
-        lineas = [f"{noticias.negrita(j.nombre_completo)} ({j.posicion} {j.overall}) por ${p / 1_000_000:.1f}M"
+        lineas = [f"{noticias.negrita(j.nombre_completo)} ({puesto_de(j)} {j.overall}) por ${p / 1_000_000:.1f}M"
                   for j, _c, p in rematados]
         plazo = f"hasta el {texto_fecha(vence)}" if vence else "durante unos días"
         noticias.publicar(estado, 'economia', f"Quiebra en {eq.nombre}",
@@ -241,7 +242,7 @@ def resolver_remates(estado: dict, rng: Optional[random.Random] = None) -> list:
                     logger.error(f"No se pudo registrar el remate: {e_h}")
             resueltos.append((j, comprador, precio))
             por_club.setdefault(eq.nombre, []).append(      # v0.4.27.0: nombre en negrita, un jugador por párrafo
-                f"{negrita(j.nombre_completo)} ({j.posicion} {j.overall}) → "
+                f"{negrita(j.nombre_completo)} ({puesto_de(j)} {j.overall}) → "
                 + (f"{comprador.nombre} por ${precio / 1_000_000:.1f}M" if comprador is not None
                    else f"sin comprador: sigue disponible por ${precio / 1_000_000:.1f}M"))
             jugadores_club.setdefault(eq.nombre, []).append(j)
@@ -336,7 +337,7 @@ def sanear_ia(estado: dict, rng: Optional[random.Random] = None, paises=None) ->
                     registrar_pase(estado, j, vendedor.nombre, comprador.nombre, precio, False)
                 except Exception as e_hist:
                     logger.error(f"No se pudo registrar la venta por saneamiento: {e_hist}")
-                log.append(f"{comprador.nombre} ficha a {j.nombre_completo} ({j.posicion} {j.overall}) "
+                log.append(f"{comprador.nombre} ficha a {j.nombre_completo} ({puesto_de(j)} {j.overall}) "
                            f"de {vendedor.nombre} (saneamiento) por ${precio:,}")
         except Exception as e_san:
             logger.error(f"Saneamiento de {getattr(vendedor, 'nombre', '?')} fallido: {e_san}")
@@ -638,7 +639,7 @@ def _fichar_libre(estado: dict, club: Any, tipo_c: str, div_c: int, rng: random.
     club.jugadores.append(j)
     club.alineacion_activa = None
     registrar_pase(estado, j, LIBRES_PASE, club.nombre, 0, False)
-    return f"{club.nombre} ficha a {j.nombre_completo} ({j.posicion} {j.overall}), que estaba libre"
+    return f"{club.nombre} ficha a {j.nombre_completo} ({puesto_de(j)} {j.overall}), que estaba libre"
 
 
 def ronda_fichajes_ia(estado: dict, modo: str = 'ventana',
@@ -712,7 +713,7 @@ def ronda_fichajes_ia(estado: dict, modo: str = 'ventana',
                     registrar_pase(estado, jugador, vendedor.nombre, comprador.nombre, precio, False)
                 except Exception as e_hist:
                     logger.error(f"No se pudo registrar el pase de la IA: {e_hist}")
-                log.append(f"{comprador.nombre} ficha a {jugador.nombre_completo} ({jugador.posicion} "
+                log.append(f"{comprador.nombre} ficha a {jugador.nombre_completo} ({puesto_de(jugador)} "
                            f"{jugador.overall}) de {vendedor.nombre} por ${precio:,}")
             except Exception as e_fichaje:
                 logger.error(f"Fichaje de la IA fallido para {getattr(comprador, 'nombre', '?')}: {e_fichaje}")

@@ -34,7 +34,7 @@ except ImportError as error_pygame:
 
 from alpha_football.ui import manga as M, navegacion, personajes  # noqa: E402
 from alpha_football.ui.theme import draw_gradient_bg              # noqa: E402
-from alpha_football.ui import explicaciones as EXP, ordenes_panel as OP, tacticas_ventana as TV   # noqa: E402
+from alpha_football.ui import comparar, explicaciones as EXP, ficha_jugador as FJ, ordenes_panel as OP, tacticas_ventana as TV   # noqa: E402
 
 # Posiciones en campo para formacion 4-3-3 (Fracciones relativas)
 POSICIONES_CAMPO_433 = [
@@ -74,8 +74,9 @@ R_BANCO_TOGGLE = pygame.Rect(_BANCO.right - 144, _BANCO.y + 6, 134, 26)
 R_BANCO_PREV = pygame.Rect(R_BANCO_TOGGLE.x - 80, _BANCO.y + 6, 34, 26)
 R_BANCO_NEXT = pygame.Rect(R_BANCO_TOGGLE.x - 42, _BANCO.y + 6, 34, 26)
 # balón parado: botones al pie de la ficha (atributo del equipo, texto)
-R_COBRA_LIBRES = pygame.Rect(_FICHA.x + 14, _FICHA.bottom - 34, 198, 26)
-R_COBRA_CORNERS = pygame.Rect(_FICHA.x + 222, _FICHA.bottom - 34, 198, 26)
+R_VER_FICHA, R_COMPARAR, R_COBRA_LIBRES, R_COBRA_CORNERS = (
+    pygame.Rect(_FICHA.x + 14 + n * 103, _FICHA.bottom - 34, 97, 26) for n in range(4))
+ACCIONES_FICHA = [('cerrar', "CERRAR (Esc)", pygame.K_v)]
 _COBRADORES = (("cobra_libres", R_COBRA_LIBRES, "TIRO LIBRE", "Tiros libres"),
                ("cobra_corners", R_COBRA_CORNERS, "CÓRNERS", "Córners"))
 ANCHO_FICHA, ALTO_FICHA = 132, 116    # la ficha de cada titular; más baja si la formación tiene muchas filas
@@ -92,7 +93,7 @@ def _salir_direccion(estado, es_amistoso, modo_prepartido):
     for k in ('_original_cobradores', '_original_alignment', '_original_convocados', '_original_formacion',
               '_original_estilo', '_original_mentalidad', '_original_subs', '_original_salieron',
               '_original_ordenes', 'team_sel', 'team_res_page', 'team_view', 'team_tacticas', 'team_ordenes',
-              'team_foco_ordenes'):
+              'team_foco_ordenes', 'team_ficha'):
         estado.pop(k, None)
     if es_amistoso:
         estado.pop('team_contexto', None)
@@ -385,13 +386,15 @@ def _dibujar_ficha(screen, estado, mi_equipo, alin, jsel, sel, en_partido: bool,
                     f"Personalidad: {PERSONALIDAD_TXT.get(getattr(jsel, 'personalidad', ''), 'normal')}.", (x, r.y + 162), 15,
             ancla='midleft', ancho=r.width - 28)
     EXP.registrar((x, r.y + 152, r.width - 28, 20), 'rasgo')
+    for b, texto in ((R_VER_FICHA, "FICHA (V)"), (R_COMPARAR, "COMPARAR (X)")):
+        M.boton(screen, b, texto, b.collidepoint(mouse_pos), px=15)
     if jsel.posicion != 'POR':      # quién cobra: otro clic en el marcado vuelve a automático
         for attr, b, texto, _n in _COBRADORES:
             suyo = getattr(mi_equipo, attr, 0) == jsel.id
             M.boton(screen, b, "", b.collidepoint(mouse_pos), marcado=suyo, registrar=False)
             navegacion.registrar(b, texto)
-            M.texto(screen, f"{'✓ ' if suyo else ''}COBRA {'TIROS LIBRES' if attr == 'cobra_libres' else 'CÓRNERS'}", b.center, 16,
-                    'negrita', M.PAPEL if suyo or b.collidepoint(mouse_pos) else M.TINTA, 'center')
+            M.texto(screen, f"{'✓ ' if suyo else ''}{'T. LIBRES' if attr == 'cobra_libres' else 'CÓRNERS'}", b.center, 15,
+                    'negrita', M.PAPEL if suyo or b.collidepoint(mouse_pos) else M.TINTA, 'center', b.width - 6)
 
 
 def _flash(estado, msg, seg=2.0):
@@ -612,7 +615,10 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
     popup_keys, popup_click = [], None
     con_tacticas = not en_partido and not es_amistoso
     ventana_tac = con_tacticas and estado.get('team_tacticas') is not None
-    if form_abierto or afines_abierto or ventana_tac:
+    ficha = estado.get('team_ficha')          # la ficha completa, encima de todo
+    if ficha is not None and not any(x is ficha for x in jugadores):
+        ficha = estado.pop('team_ficha') and None
+    if form_abierto or afines_abierto or ventana_tac or ficha is not None:
         popup_keys, key_events = key_events, []
         popup_click, click_pos = click_pos, None
     r_t_prev, r_t_next = rc['tact_prev'], rc['tact_next']
@@ -781,6 +787,8 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
             accion = 'tacticas'
         elif ev.key == pygame.K_p:
             accion = 'ordenes'
+        elif ev.key in (pygame.K_v, pygame.K_x):
+            accion = 'ficha' if ev.key == pygame.K_v else 'comparar'
         elif ev.key in (pygame.K_LEFTBRACKET, pygame.K_RIGHTBRACKET):
             accion = ('form', -1 if ev.key == pygame.K_LEFTBRACKET else 1)
         elif ev.key in (pygame.K_MINUS, pygame.K_EQUALS):
@@ -804,6 +812,10 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
             mi_equipo.mentalidad = next(m for m in MENTALIDADES if rc['ment_' + m].collidepoint(click_pos))
         elif b_auto.collidepoint(click_pos) and not en_partido:
             accion = 'auto'
+        elif jsel is not None and R_VER_FICHA.collidepoint(click_pos):
+            accion = 'ficha'
+        elif jsel is not None and R_COMPARAR.collidepoint(click_pos):
+            accion = 'comparar'
         elif jsel is not None and jsel.posicion != 'POR' and any(c[1].collidepoint(click_pos) for c in _COBRADORES):
             attr, _r, _t, nombre_c = next(c for c in _COBRADORES if c[1].collidepoint(click_pos))
             nuevo = 0 if getattr(mi_equipo, attr, 0) == jsel.id else jsel.id
@@ -845,6 +857,19 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
                     _flash(estado, f"{a_nombre} ⇄ {b_nombre}", 1.5)
                 estado['team_sel'] = None
 
+    if ficha is not None:
+        if FJ.accion_ventana(ACCIONES_FICHA, [ev.key for ev in popup_keys], popup_click):
+            estado.pop('team_ficha', None)
+        else:
+            letrero = {'campo': "Titular", 'banco': "Banco"}.get(
+                next((s_[0] for _r, s_ in hits if _jugador_de(alin, jugadores, s_) is ficha), ''), "En tu plantilla")
+            FJ.dibujar_ventana(screen, ficha, ACCIONES_FICHA, mouse_pos, letrero, None, mi_equipo)
+    if accion in ('ficha', 'comparar'):       # el elegido o, si no hay, el del cursor
+        quien = jsel or (_jugador_de(alin, jugadores, hits[estado.get('team_cursor', 0)][1]) if hits else None)
+        if quien is not None and accion == 'ficha':
+            estado['team_ficha'] = quien
+        elif quien is not None:
+            comparar.abrir(estado, quien)
     if ventana_tac:
         TV.manejar(estado, popup_keys, popup_click, _flash)
         TV.dibujar(screen, estado, mouse_pos)

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ALPHA FOOTBALL — Comparar dos jugadores
-Ventana encima de cualquier pantalla. Se abre con `abrir(estado, jugador)` (Plantilla) o desde la ficha grande
+Ventana encima de cualquier pantalla. Se abre con `abrir(estado, jugador)` (Plantilla y Dirección de equipo) o desde la ficha grande
 (tecla X y botón COMPARAR: la ficha avisa con `hay_ficha`). Primero se elige el segundo (tu plantilla o tus
 favoritos) y luego salen lado a lado. main.py le pasa los eventos y la dibuja (ui/capas.py).
 """
@@ -52,10 +52,15 @@ def cerrar(estado: dict) -> None:
     estado.pop('comparar', None)
 
 
+def _mi_club(estado: dict, a):
+    amis = estado.get('amis_local') if estado.get('team_contexto') == 'amistoso' else None
+    return amis if any(x is a for x in getattr(amis, 'jugadores', None) or []) else estado.get('mi_equipo')
+
+
 def candidatos(estado: dict) -> list:
     """(jugador, nombre del club) que se pueden poner al lado, según la pestaña elegida."""
     v = estado['comparar']
-    mi = estado.get('mi_equipo')
+    mi = _mi_club(estado, v['a'])
     if v['origen'] == 'plantilla':
         lista = [(j, mi.nombre) for j in sorted(getattr(mi, 'jugadores', []), key=lambda j: -j.overall)]
     else:
@@ -212,8 +217,8 @@ def _elegir(screen, estado: dict, v: dict, mouse) -> None:
 
 def _club_de(estado: dict, j) -> str:
     from alpha_football.ui.ficha_jugador import equipo_de
-    mi = estado.get('mi_equipo')
-    eq = mi if any(x is j for x in mi.jugadores) else equipo_de(j)
+    mi = _mi_club(estado, j)
+    eq = mi if any(x is j for x in getattr(mi, 'jugadores', None) or []) else equipo_de(j)
     return getattr(eq, 'nombre', 'Agente libre')
 
 

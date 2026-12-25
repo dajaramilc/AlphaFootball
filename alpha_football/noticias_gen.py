@@ -19,6 +19,7 @@ from typing import Optional
 
 from alpha_football import noticias as N
 from alpha_football.paises import PAISES
+from alpha_football.posiciones import puesto_de
 
 logger = logging.getLogger(__name__)
 
@@ -429,7 +430,7 @@ def _transferibles(estado: dict, rng) -> int:
     m['transferible_ultima'] = ja
     from alpha_football import correo as C
     nombre = _nombre(j)
-    quien = f"{nombre} ({j.posicion}, media {j.overall}, {j.edad} años)"
+    quien = f"{nombre} ({puesto_de(j)}, media {j.overall}, {j.edad} años)"
     cuerpo = (f"Tras el descenso, {eq.nombre} deja en la lista de transferibles a {quien}. El club escuchará ofertas."
               if getattr(j, 'salida_forzada', False) else
               f"{eq.nombre} sorprende al poner en la lista de transferibles a {quien}, uno de sus pilares. "
@@ -479,7 +480,7 @@ def _no_ven(estado: dict, rng) -> int:
         N.publicar(estado, 'vestuario',
                    N.titular(f"No ven a {nombre} en el equipo de {eq.nombre}", f"No ven a {nombre} en {eq.nombre}",
                              f"No ven a {nombre} en el equipo"),
-                   f"{nombre} ({j.posicion}, media {j.overall}) lleva {racha} partidos sin sumar minutos con "
+                   f"{nombre} ({puesto_de(j)}, media {j.overall}) lleva {racha} partidos sin sumar minutos con "
                    f"{eq.nombre} pese a estar sano. En su entorno ya se pregunta si el técnico cuenta con él.",
                    importancia=4 if j.overall >= 85 else 3, equipos=[eq], jugadores=[j])
         n += 1

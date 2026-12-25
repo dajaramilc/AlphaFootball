@@ -24,6 +24,7 @@ except Exception:
 
 from alpha_football import correo as C
 from alpha_football.ui import noticias_visual as V      # v0.4.27.0: ajuste y dibujo con negrita
+from alpha_football.posiciones import texto_puestos  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -224,7 +225,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         ancho_ficha = 0                 # v0.4.14.1: el que escribe, con su posición y su media de hoy
         j_msg = C.jugador_de(estado, m) if m.get('remitente') == 'jugador' else None
         if j_msg is not None:
-            d = M.etiqueta(screen, f"{j_msg.posicion} · {j_msg.overall}", (R_MSG.right - 16, y - 2), 18, M.TINTA, 'topright')
+            d = M.etiqueta(screen, f"{texto_puestos(j_msg)} · {j_msg.overall}", (R_MSG.right - 16, y - 2), 18, M.TINTA, 'topright')
             ancho_ficha = d.width + 16
         for k, linea in enumerate(_envolver(m['asunto'], R_MSG.width - 40 - ancho_ficha, 'md')[:2]):
             draw_text(screen, linea, (x, y + 26 + k * 30), size='md', color='dorado')

@@ -74,6 +74,35 @@ def test_favoritos_cambios_y_seguir():
     print("  test_favoritos_cambios_y_seguir: OK")
 
 
+def test_filtro_por_puesto_exacto():
+    from alpha_football.posiciones import PUESTOS, puesto_de
+    e = _estado()
+    pygame.event.clear()
+    cuadro(B, e)
+    r = B.rects_puestos()
+    assert set(r) == set(PUESTOS) | {'TODAS', 'DEF', 'MED', 'DEL'}
+    cajas = list(r.values())
+    assert all(B.R_PUESTOS.contains(c) for c in cajas)
+    assert not any(a.colliderect(b) for i, a in enumerate(cajas) for b in cajas[i + 1:])
+    for elegido, bien in (('LD', lambda j: puesto_de(j) == 'LD'), ('DEF', lambda j: j.posicion == 'DEF')):
+        click(B._rects()['pos'].center); cuadro(B, e)
+        assert e['busq']['puestos_abierto']
+        cuadro(B, e)
+        click(r[elegido].center); cuadro(B, e)
+        js = [x[0] for x in e['busq_resultados']]
+        assert js and all(bien(j) for j in js) and not e['busq']['puestos_abierto'], elegido
+    click(B._rects()['pos'].center); cuadro(B, e)
+    key(pygame.K_ESCAPE)
+    assert cuadro(B, e) is None and e['busq']['filtros']['pos'] == 'DEF'      # Esc cierra la lista, no la pantalla
+    click(B.R_FILTROS.center); cuadro(B, e)                                    # y dentro de FILTROS
+    click(B.R_POS_F.center); cuadro(B, e)
+    click(r['MCO'].center); cuadro(B, e)
+    assert e['filtros_abierto'] and e['busq']['borrador']['pos'] == 'MCO'
+    click(B.R_APLICAR.center); cuadro(B, e)
+    assert all(puesto_de(x[0]) == 'MCO' for x in e['busq_resultados']) and e['busq_resultados']
+    print("  test_filtro_por_puesto_exacto: OK")
+
+
 def test_la_mesa_anota_la_conversacion():
     e = _estado()
     j, club, _et = next(x for x in N.pool_buscador(e) if x[1] is not None)
@@ -89,7 +118,7 @@ def test_la_mesa_anota_la_conversacion():
 
 
 if __name__ == "__main__":
-    for t in (test_tab_clic_y_hombros, test_ficha_de_filtro_se_quita, test_favoritos_cambios_y_seguir,
+    for t in (test_tab_clic_y_hombros, test_ficha_de_filtro_se_quita, test_filtro_por_puesto_exacto, test_favoritos_cambios_y_seguir,
               test_la_mesa_anota_la_conversacion):
         t()
     print("test_mercado_pestanas: OK")

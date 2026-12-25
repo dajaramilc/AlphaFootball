@@ -29,6 +29,7 @@ except Exception:
 from alpha_football import negociacion as N
 from alpha_football import finanzas as F
 from alpha_football.ui.entrada_monto import editar_valor   # v3.5.0
+from alpha_football.posiciones import texto_puestos  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -287,7 +288,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         MC.franja_estado(screen, estado)
 
         M.vineta(screen, R_INFO)
-        M.titulo_bloque(screen, R_INFO, j.nombre_completo, j.posicion, 44)
+        M.titulo_bloque(screen, R_INFO, j.nombre_completo, texto_puestos(j), 44)
         x, ancho = R_INFO.x + 18, R_INFO.width - 36
         dueno = club or (mi if modo == 'renovar' else None)
         foto = pygame.Rect(x, R_INFO.y + 54, 140, 164)

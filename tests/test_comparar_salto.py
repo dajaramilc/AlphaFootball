@@ -53,6 +53,33 @@ def test_comparar_desde_plantilla():
     assert pulsa(e, K.K_ESCAPE) is None and e.get('comparar') is None and e['current_screen'] == 'plantilla_screen'
 
 
+def test_direccion_ficha_completa_y_comparar():
+    e = nueva('team_screen'); cuadro(e)
+    pulsa(e, K.K_v)                                     # sin elegir a nadie: el del cursor
+    assert e.get('team_ficha') in e['mi_equipo'].jugadores
+    cuadro(e)
+    pulsa(e, K.K_x)                                     # comparar encima de la ficha
+    assert e['comparar']['a'] is e['team_ficha']
+    pulsa(e, K.K_ESCAPE)
+    assert e.get('comparar') is None and e.get('team_ficha') is not None
+    assert pulsa(e, K.K_ESCAPE) is None and e.get('team_ficha') is None
+    alin = e['alineacion_activa']
+    antes = list(alin.titulares)
+    clic(e, T.rect_titular(alin.formacion, 0).center)   # el arquero tampoco se queda sin botones
+    cuadro(e)
+    clic(e, T.R_VER_FICHA.center)
+    assert e['team_ficha'] is e['mi_equipo'].jugadores[alin.titulares[0]]
+    cuadro(e)
+    clic(e, T.rect_titular(alin.formacion, 5).center)   # la ficha tapa la cancha: no hay cambios por debajo
+    assert alin.titulares == antes
+    e.pop('team_ficha', None); cuadro(e)
+    clic(e, T.R_COMPARAR.center)
+    assert e['comparar']['a'] is e['mi_equipo'].jugadores[alin.titulares[0]]
+    clic(e, comparar.rect_candidato(1).center)
+    assert e['comparar']['b'] in e['mi_equipo'].jugadores
+    cuadro(e); comparar.cerrar(e)
+
+
 def test_comparar_desde_la_ficha_con_x_y_boton():
     e = nueva(plantilla_ficha=True); cuadro(e)
     pulsa(e, K.K_x)

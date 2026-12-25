@@ -26,6 +26,7 @@ except Exception:
     def draw_text(screen, text, pos, size='md', color='blanco', shadow=True): pass
 
 from alpha_football import negociacion as N
+from alpha_football.posiciones import texto_puestos  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -163,7 +164,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             M.texto(screen, getattr(club, 'nombre', 'Agente libre'), (x1, foto.y + 60), 20, 'negrita',
                     ancla='midleft', ancho=w1)
             M.texto(screen, etiqueta, (x1, foto.y + 82), 16, 'texto', M.GRIS, 'midleft', w1)
-            M.texto(screen, f"{j.posicion}, {j.edad} años", (x1, foto.y + 104), 18, ancla='midleft', ancho=w1)
+            M.texto(screen, f"{texto_puestos(j)}, {j.edad} años", (x1, foto.y + 104), 18, ancla='midleft', ancho=w1)
             M.texto(screen, getattr(j, 'nacionalidad', '') or "", (x1, foto.y + 126), 16, 'texto', M.GRIS,
                     'midleft', w1)
             y = foto.bottom + 8
