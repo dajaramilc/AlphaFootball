@@ -9,6 +9,7 @@
 - Szoboszlai sube a 88.
 - Plantillas de hoy en las segundas de Inglaterra, España, Italia, Brasil, Argentina, Colombia, Uruguay y Ecuador, en diez clubes de primera de Suramérica y en los 16 clubes que completan las copas (Benfica, Porto, Ajax, Galatasaray, Colo-Colo…). Son más de 1.700 jugadores nuevos. En Europa las medias son las de FC 27; en Suramérica casi todas son estimadas.
 - La Universidad Católica de Ecuador llevaba la plantilla de la chilena: corregido.
+- La figura de cada club ya es un jugador de su plantilla de hoy: James en Narconal, Juanfer en el Poderoso, Osimhen en Galatasaray, Xhaka en Sunderland…
 - Colores de camiseta propios para diez clubes de copa que no los tenían.
 - En muchos clubes casi todos tenían la misma resistencia física: ahora cada jugador tiene la suya.
 - Más de cien caras nuevas para los que pasan de 75 de media.

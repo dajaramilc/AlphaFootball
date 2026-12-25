@@ -64776,7 +64776,7 @@
     },
     {
      "nombre": "Yang",
-     "apellido": "Yang Sin Yin",
+     "apellido": "Sin Yin",
      "posicion": "DEL",
      "ataque": 88,
      "defensa": 48,
@@ -103925,7 +103925,7 @@
     },
     {
      "nombre": "Sheriff",
-     "apellido": "Sheriff de Bari",
+     "apellido": "de Bari",
      "posicion": "DEF",
      "ataque": 38,
      "defensa": 78,
@@ -112705,7 +112705,7 @@
    "jugadores": [
     {
      "nombre": "Didi",
-     "apellido": "Didi Mocó",
+     "apellido": "Mocó",
      "posicion": "POR",
      "ataque": 24,
      "defensa": 79,
@@ -117318,7 +117318,7 @@
     },
     {
      "nombre": "Isaac",
-     "apellido": "Isaac Newton",
+     "apellido": "Newton",
      "posicion": "DEL",
      "ataque": 75,
      "defensa": 35,
@@ -117833,7 +117833,7 @@
     },
     {
      "nombre": "Josué",
-     "apellido": "Josué Sin Muros",
+     "apellido": "Sin Muros",
      "posicion": "MED",
      "ataque": 55,
      "defensa": 55,

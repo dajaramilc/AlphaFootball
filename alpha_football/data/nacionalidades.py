@@ -157,7 +157,7 @@ _POR_PAIS: dict[str, list[str]] = {
         "Yannick Bolasie Bolsa",
     ],
     "Corea del Sur": [
-        "Heung-min Hijo", "Kim Minjae-roto", "Lee Kang-in", "Hwang Bien Bueno", "Lee Han Solo", "Yang Yang Sin Yin",
+        "Heung-min Hijo", "Kim Minjae-roto", "Lee Kang-in", "Hwang Bien Bueno", "Lee Han Solo", "Yang Sin Yin",
     ],
     "Costa Rica": [
         "Keylor Navas-banca",

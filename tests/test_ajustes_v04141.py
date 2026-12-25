@@ -39,9 +39,9 @@ def test_el_mensaje_agendado_de_un_jugador_que_ya_se_fue_no_llega():
     S.cierre_jornada(e, random.Random(1))
     assert any('descontento' in it['datos'].get('asunto', '') for it in D.agenda(e))   # espera su día en la agenda
     _traspasar(e, j)                                                       # se vende antes de que llegue
-    r = D.hasta_el_partido(e)
+    D.hasta_el_partido(e)              # puede llegar otro correo al azar (un lesionado en el entrenamiento)
     assert not [m for m in C.bandeja(e) if 'descontento' in m['asunto']], [m['asunto'] for m in C.bandeja(e)]
-    assert r['correos'] == 0 and D.agenda(e) == []
+    assert not [it for it in D.agenda(e) if 'descontento' in it['datos'].get('asunto', '')]
 
 
 def test_el_mensaje_agendado_de_un_jugador_que_sigue_en_el_club_si_llega():

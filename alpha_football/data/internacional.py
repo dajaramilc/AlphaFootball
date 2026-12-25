@@ -658,7 +658,7 @@ DATOS_CHAMPIONS = {
             ("Kasper", "Jogo Bonito", "DEL", 74, None, 26),
             ("Auston", "Trusty-confiable", "DEF", 74, None, 28),
             ("Alex", "Ox Buey", "MED", 73, None, 33),
-            ("Yang", "Yang Sin Yin", "DEL", 73, None, 24),
+            ("Yang", "Sin Yin", "DEL", 73, None, 24),
             ("Haissem", "Hazaña", "DEL", 73, None, 24),
             ("Luke", "McCowan-vaca", "MED", 72, None, 29),
             ("Mika", "Barroco", "MED", 72, None, 22),

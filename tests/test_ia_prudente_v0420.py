@@ -221,9 +221,15 @@ def test_los_juveniles_del_banco_no_cambian_al_rearmarlo():
     print("  test_los_juveniles_del_banco_no_cambian_al_rearmarlo: OK")
 
 
+def _internacional_en_el_minimo(e):
+    club = _internacionales(e)[0]
+    del club.jugadores[MI.PLANTILLA_MIN_IA:]
+    return club
+
+
 def test_club_internacional_en_el_minimo_solo_vende_por_la_clausula():
     e = estado_chico()
-    club = next(c for c in _internacionales(e) if len(c.jugadores) == MI.PLANTILLA_MIN_IA)
+    club = _internacional_en_el_minimo(e)
     j = min(club.jugadores, key=lambda x: x.overall)
     F.asegurar_contrato(j)
     assert N.evaluar_compra(e, j, club, N.minimo_club(j, club))[0] == 'rechaza'
@@ -233,7 +239,7 @@ def test_club_internacional_en_el_minimo_solo_vende_por_la_clausula():
 
 def test_tras_la_clausula_el_internacional_vuelve_a_16_y_el_fichado_no_regresa():
     e = estado_chico(); mi = e['mi_equipo']; mi.balance = RICO
-    club = next(c for c in _internacionales(e) if len(c.jugadores) == MI.PLANTILLA_MIN_IA)
+    club = _internacional_en_el_minimo(e)
     j = min(club.jugadores, key=lambda x: x.overall)
     F.asegurar_contrato(j)
     ok, msg = N.fichar(e, j, club, int(j.clausula))

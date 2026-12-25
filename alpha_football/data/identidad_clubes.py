@@ -38,25 +38,25 @@ FICHAS = {
     'Celta de Viejo': ('#8AC3EE', '#FFFFFF', 'liso', '#FFFFFF', '#FFFFFF', 10),  # Celta: Iago Aspas
     'Rayo Vallecansado': ('#FFFFFF', '#D0142C', 'banda', '#FFFFFF', '#FFFFFF', 7),  # Rayo Vallecano: Isi Palazón
     # Liga BetPlay
-    'Narconal': ('#0A7D3B', '#FFFFFF', 'rayas', '#FFFFFF', '#0A7D3B', 10),  # Atlético Nacional: Edwin Cardona
+    'Narconal': ('#0A7D3B', '#FFFFFF', 'rayas', '#FFFFFF', '#0A7D3B', 10),  # Atlético Nacional: James
     'Pobres Vagos': ('#0A3FA8', '#FFFFFF', 'liso', '#FFFFFF', '#0A3FA8', 9),  # Millonarios: Falcao
     'ABerica de Cali': ('#D50000', '#FFFFFF', 'liso', '#D50000', '#D50000', 10),  # América de Cali: Yeison Guzmán
     'Junior daddy': ('#D50000', '#FFFFFF', 'rayas', '#0B1F4D', '#FFFFFF', 10),  # Junior: Muriel
-    'Deportivo Casi': ('#00875A', '#FFFFFF', 'liso', '#FFFFFF', '#FFFFFF', 8),  # Deportivo Cali: Giraldo
+    'Deportivo Casi': ('#00875A', '#FFFFFF', 'liso', '#FFFFFF', '#FFFFFF', 8),  # Deportivo Cali: Cuéllar
     'Independiente Chanda fe': ('#D50000', '#FFFFFF', 'mangas', '#FFFFFF', '#D50000', 9),  # Santa Fe: Hugo Rodallega
     'Deportes Llorima': ('#7A1530', '#F2C200', 'liso', '#7A1530', '#7A1530', 10),  # Tolima: Luis Sánchez
     'Once Faldas': ('#FFFFFF', '#0B7A3B', 'liso', '#FFFFFF', '#FFFFFF', 17),  # Once Caldas: Dayro Moreno
-    'Poderoso de la Montaña Rusa': ('#D50000', '#0B1F4D', 'liso', '#0B1F4D', '#D50000', 10),  # Medellín: Daniel Cataño
+    'Poderoso de la Montaña Rusa': ('#D50000', '#0B1F4D', 'liso', '#0B1F4D', '#D50000', 10),  # Medellín: Juanfer Quintero
     'Leopardos Desmanchados': ('#FFDD00', '#0B6B3A', 'liso', '#FFDD00', '#FFDD00', 10),  # Bucaramanga: Sambueza
     'Matecaña Averiada': ('#FFE000', '#D50000', 'liso', '#D50000', '#D50000', 10),  # Deportivo Pereira: Sebastián Acosta
     'Volcánico Apagado de Pasto': ('#D50000', '#1B2A6B', 'rayas', '#1B2A6B', '#D50000', 36),  # Deportivo Pasto: Julián Quiñones
     # Brasileirão
     'Flamenguito': ('#C8102E', '#111111', 'franjas', '#FFFFFF', '#C8102E', 10),  # Flamengo: Arrascaeta
     'Palmerinha': ('#006437', '#FFFFFF', 'liso', '#FFFFFF', '#006437', 9),  # Palmeiras: Vitor Roque
-    'Botaagua': ('#111111', '#FFFFFF', 'rayas', '#111111', '#111111', 10),  # Botafogo: Montoro
+    'Botaagua': ('#111111', '#FFFFFF', 'rayas', '#111111', '#111111', 10),  # Botafogo: Danilo
     'Don Pablo': ('#FFFFFF', '#D50000', 'franjas', '#FFFFFF', '#FFFFFF', 9),  # São Paulo: Calleri
     'Flumando': ('#7A1E3A', '#00613C', 'rayas', '#FFFFFF', '#FFFFFF', 7),  # Fluminense: Hulk
-    'Gremiont': ('#0D80BF', '#111111', 'rayas', '#111111', '#FFFFFF', 10),  # Grêmio: Krovinović
+    'Gremiont': ('#0D80BF', '#111111', 'rayas', '#111111', '#FFFFFF', 10),  # Grêmio: Braithwaite
     'Corinchados': ('#FFFFFF', '#111111', 'liso', '#111111', '#FFFFFF', 10),  # Corinthians: Memphis Depay
     'Colorado Desteñido': ('#D50000', '#FFFFFF', 'liso', '#FFFFFF', '#FFFFFF', 10),  # Internacional: Alan Patrick
     'Galo Cansado': ('#111111', '#FFFFFF', 'rayas', '#111111', '#FFFFFF', 10),  # Atlético Mineiro: Scarpa
@@ -67,8 +67,8 @@ FICHAS = {
     'Boca Grande': ('#0A2A6B', '#F6C500', 'franja', '#0A2A6B', '#0A2A6B', 5),  # Boca Juniors: Paredes
     'River Au': ('#FFFFFF', '#D50000', 'banda', '#111111', '#FFFFFF', 10),  # River Plate: Ángel Correa
     'Corriendo': ('#75BDEB', '#FFFFFF', 'rayas', '#111111', '#FFFFFF', 9),  # Racing Club: Adrián Martínez
-    'Desindependiente': ('#D50000', '#FFFFFF', 'liso', '#111111', '#D50000', 10),  # Independiente: Luciano Cabral
-    'San Lorenzont': ('#1B2F7A', '#C8102E', 'rayas', '#1B2F7A', '#1B2F7A', 10),  # San Lorenzo: Gulli
+    'Desindependiente': ('#D50000', '#FFFFFF', 'liso', '#111111', '#D50000', 10),  # Independiente: Montiel
+    'San Lorenzont': ('#1B2F7A', '#C8102E', 'rayas', '#1B2F7A', '#1B2F7A', 10),  # San Lorenzo: Alexis Cuello
     'Talleres de tallarines': ('#0B2A6B', '#FFFFFF', 'rayas', '#0B2A6B', '#FFFFFF', 8),  # Talleres: Fattori
     'Pincharratas de La Plata': ('#D50000', '#FFFFFF', 'rayas', '#111111', '#FFFFFF', 10),  # Estudiantes: Tiago Palacios
     'Vélez Sarsfall': ('#FFFFFF', '#0B3D91', 'banda', '#FFFFFF', '#FFFFFF', 22),  # Vélez: Lanzini
@@ -81,50 +81,50 @@ FICHAS = {
     'Colo Colo Roto': ('#FFFFFF', '#111111', 'liso', '#111111', '#FFFFFF', 23),  # Colo-Colo: Arturo Vidal
     'Olimpia Abuelo': ('#FFFFFF', '#111111', 'franjas', '#FFFFFF', '#FFFFFF', 10),  # Olimpia: Derlis González
     'Bolivar Sin Aire': ('#5BB8E8', '#0B1F4D', 'liso', '#0B1F4D', '#5BB8E8', 10),  # Bolívar: Ramiro Vaca
-    'Universitario de la U': ('#F1E3C0', '#7A1530', 'liso', '#F1E3C0', '#111111', 20),  # Universitario: Alex Valera
+    'Universitario de la U': ('#F1E3C0', '#7A1530', 'liso', '#F1E3C0', '#111111', 20),  # Universitario: Valera
     'Boca Amargo': ('#0A2A6B', '#F6C500', 'franja', '#0A2A6B', '#0A2A6B', 10),  # Boca Juniors: Cavani
     'Palmeirras': ('#006437', '#FFFFFF', 'liso', '#FFFFFF', '#006437', 15),  # Palmeiras: Gustavo Gómez
     'Bayerna de Munich': ('#DC052D', '#FFFFFF', 'liso', '#DC052D', '#DC052D', 9),  # Bayern München: Kane
     'Borussia Dormund': ('#FDE100', '#111111', 'liso', '#111111', '#111111', 9),  # Borussia Dortmund: Guirassy
     'Paris Saint-Gayman': ('#0A1F5C', '#D50032', 'banda', '#0A1F5C', '#0A1F5C', 10),  # PSG: Dembélé
-    'Benfica Maldito': ('#E30613', '#FFFFFF', 'liso', '#FFFFFF', '#E30613', 10),  # Benfica: Di María
-    'Puerto FC': ('#00428C', '#FFFFFF', 'rayas', '#00428C', '#FFFFFF', 10),  # Porto: la figura del medio
-    'Sporting Sin Gyokeres': ('#00804A', '#FFFFFF', 'franjas', '#111111', '#00804A', 8),  # Sporting CP: Pedro Gonçalves
+    'Benfica Maldito': ('#E30613', '#FFFFFF', 'liso', '#FFFFFF', '#E30613', 14),  # Benfica: Pavlidis
+    'Puerto FC': ('#00428C', '#FFFFFF', 'rayas', '#00428C', '#FFFFFF', 9),  # Porto: Samu
+    'Sporting Sin Gyokeres': ('#00804A', '#FFFFFF', 'franjas', '#111111', '#00804A', 97),  # Sporting CP: Luis Suárez
     'Ajax de Amsterdamnada': ('#D2122E', '#FFFFFF', 'franja', '#FFFFFF', '#FFFFFF', 10),  # Ajax: Brandt
     'PSV Eindhofen': ('#E2001A', '#FFFFFF', 'rayas', '#111111', '#FFFFFF', 5),  # PSV: Perišić
-    'Feyenoord de Rottendam': ('#D0021B', '#FFFFFF', 'mitades', '#111111', '#111111', 9),  # Feyenoord: el 9
+    'Feyenoord de Rottendam': ('#D0021B', '#FFFFFF', 'mitades', '#111111', '#111111', 10),  # Feyenoord: Valente
     'Club Brujas': ('#0057B8', '#111111', 'rayas', '#111111', '#111111', 20),  # Club Brujas: Vanaken
-    'Celtic de Glasgow Lluvioso': ('#018749', '#FFFFFF', 'franjas', '#FFFFFF', '#FFFFFF', 49),  # Celtic: Forrest
+    'Celtic de Glasgow Lluvioso': ('#018749', '#FFFFFF', 'franjas', '#FFFFFF', '#FFFFFF', 42),  # Celtic: McGregor
     'Galatasaray Kebab': ('#A90432', '#FDB912', 'mitades', '#A90432', '#A90432', 45),  # Galatasaray: Osimhen
     'Lata Bull Salzburgo': ('#D2003C', '#FFFFFF', 'mangas', '#FFFFFF', '#D2003C', 9),  # Salzburgo: el 9
     'Dinamo de Zagreb Ajedrez': ('#1C3F94', '#FFFFFF', 'liso', '#1C3F94', '#1C3F94', 9),  # Dinamo Zagreb: el 9
     'Shakhtar Donetsko': ('#F47B20', '#111111', 'rayas', '#111111', '#F47B20', 10),  # Shakhtar: el 10
     # Championship
     'Burnley Express': ('#6C1D45', '#8FC9F0', 'mangas', '#FFFFFF', '#8FC9F0', 24),  # Burnley: Cullen
-    'Sheffield United-Aires': ('#EE2737', '#FFFFFF', 'rayas', '#111111', '#111111', 10),  # Sheffield United: Jordan Ayew
+    'Sheffield United-Aires': ('#EE2737', '#FFFFFF', 'rayas', '#111111', '#111111', 10),  # Sheffield United: O'Hare
     'Luton Towner': ('#F78F1E', '#0B1F4D', 'liso', '#0B1F4D', '#FFFFFF', 10),  # Luton Town: Donley
     'Leeds Champion': ('#FFFFFF', '#1D428A', 'liso', '#FFFFFF', '#FFFFFF', 10),  # Leeds United: Harry Wilson
-    'Sunderland Til-I-Get-Back': ('#E30613', '#FFFFFF', 'rayas', '#111111', '#E30613', 9),  # Sunderland: Brobbey
+    'Sunderland Til-I-Get-Back': ('#E30613', '#FFFFFF', 'rayas', '#111111', '#E30613', 34),  # Sunderland: Xhaka
     'Middlesbrough-ugh': ('#E30613', '#FFFFFF', 'franjas', '#FFFFFF', '#E30613', 10),  # Middlesbrough: Morris
-    'Leicester Milagrito': ('#0053A0', '#FFFFFF', 'liso', '#FFFFFF', '#0053A0', 10),  # Leicester City: Mavididi
+    'Leicester Milagrito': ('#0053A0', '#FFFFFF', 'liso', '#FFFFFF', '#0053A0', 3),  # Leicester City: Faes
     'Ipswich Tractorista': ('#0033A0', '#FFFFFF', 'mangas', '#FFFFFF', '#0033A0', 10),  # Ipswich Town: Enciso
     'Southampton Santitos': ('#D71920', '#FFFFFF', 'rayas', '#111111', '#FFFFFF', 10),  # Southampton: Azaz
     'Norwich Canarito': ('#FFF200', '#00A650', 'liso', '#00A650', '#FFF200', 23),  # Norwich City: McLean
-    'West Bromista': ('#122F67', '#FFFFFF', 'rayas', '#FFFFFF', '#FFFFFF', 10),  # West Bromwich: Johnston
+    'West Bromista': ('#122F67', '#FFFFFF', 'rayas', '#FFFFFF', '#FFFFFF', 10),  # West Bromwich: Mikey Johnston
     'Wrexham Hollywood': ('#D50000', '#FFFFFF', 'liso', '#FFFFFF', '#D50000', 10),  # Wrexham: Windass
     # LaLiga2
-    'Real Racing Acelerado': ('#FFFFFF', '#0B7A3B', 'liso', '#111111', '#111111', 10),  # Racing de Santander: Iñigo Vicente
+    'Real Racing Acelerado': ('#FFFFFF', '#0B7A3B', 'liso', '#111111', '#111111', 10),  # Racing de Santander: Canales
     'Depor Tivo': ('#1E5AA8', '#FFFFFF', 'rayas', '#1E5AA8', '#1E5AA8', 10),  # Deportivo de La Coruña: Yeremay
-    'UD Almeríaso': ('#E30613', '#FFFFFF', 'rayas', '#FFFFFF', '#E30613', 10),  # Almería: Melamed
-    'Las Palma-Hand': ('#FFE000', '#0B3D91', 'liso', '#0B3D91', '#0B3D91', 10),  # Las Palmas: Jesé
+    'UD Almeríaso': ('#E30613', '#FFFFFF', 'rayas', '#FFFFFF', '#E30613', 10),  # Almería: Arribas
+    'Las Palma-Hand': ('#FFE000', '#0B3D91', 'liso', '#0B3D91', '#0B3D91', 20),  # Las Palmas: Kirian
     'Graná CF': ('#D50000', '#FFFFFF', 'franjas', '#1B2F8A', '#FFFFFF', 10),  # Granada: Pascual
-    'Eibar Plus': ('#7A1B3C', '#13357B', 'rayas', '#13357B', '#13357B', 9),  # Eibar: Bautista
+    'Eibar Plus': ('#7A1B3C', '#13357B', 'rayas', '#13357B', '#13357B', 9),  # Eibar: Jon Bautista
     'Malaga Boqueron': ('#75B2E0', '#FFFFFF', 'rayas', '#1E4A9A', '#FFFFFF', 10),  # Málaga: Larrubia
     'Sporting Fabada': ('#E30613', '#FFFFFF', 'rayas', '#1B2F7A', '#E30613', 10),  # Sporting de Gijón: Gelabert
     'Real Zaragozo Maño': ('#FFFFFF', '#0B3D91', 'liso', '#0B3D91', '#FFFFFF', 9),  # Real Zaragoza: Sans
-    'Valladolid Sin Fenomeno': ('#5B2A86', '#FFFFFF', 'rayas', '#FFFFFF', '#FFFFFF', 9),  # Real Valladolid: Latasa
-    'Leganes Pepinero': ('#FFFFFF', '#0B57C9', 'rayas', '#0B57C9', '#FFFFFF', 7),  # Leganés: Peña
-    'Cadiz Chirigota': ('#FFE600', '#0B3D91', 'liso', '#0B3D91', '#FFE600', 10),  # Cádiz: Ontiveros
+    'Valladolid Sin Fenomeno': ('#5B2A86', '#FFFFFF', 'rayas', '#FFFFFF', '#FFFFFF', 9),  # Real Valladolid: Ponceau
+    'Leganes Pepinero': ('#FFFFFF', '#0B57C9', 'rayas', '#0B57C9', '#FFFFFF', 7),  # Leganés: Dani Rodríguez
+    'Cadiz Chirigota': ('#FFE600', '#0B3D91', 'liso', '#0B3D91', '#FFE600', 10),  # Cádiz: Suso
     # Serie A
     'Piamonte Calcio': ('#FFFFFF', '#111111', 'rayas', '#FFFFFF', '#FFFFFF', 10),  # Juventus: Yıldız
     'Inter de Milan Roto': ('#0B3D91', '#111111', 'rayas', '#111111', '#111111', 10),  # Inter: Lautaro Martínez
@@ -140,35 +140,35 @@ FICHAS = {
     'Genoa Pesto': ('#C8102E', '#0B1F4D', 'mitades', '#0B1F4D', '#0B1F4D', 32),  # Genoa: Frendrup
     # Serie B
     'Sampdoria Sin Mancini': ('#1B5FAE', '#FFFFFF', 'franjas', '#FFFFFF', '#1B5FAE', 10),  # Sampdoria: Insigne
-    'Palermo Cannolo': ('#F4A6C0', '#111111', 'liso', '#111111', '#111111', 10),  # Palermo: Ranocchia
+    'Palermo Cannolo': ('#F4A6C0', '#111111', 'liso', '#111111', '#111111', 10),  # Palermo: Pohjanpalo
     'Bari Focaccia': ('#FFFFFF', '#D50000', 'liso', '#D50000', '#FFFFFF', 10),  # Bari: Manzari
     'Spezia Picante': ('#FFFFFF', '#111111', 'liso', '#111111', '#111111', 10),  # Spezia: Catania
-    'Venezia Inundada': ('#111111', '#F26A1B', 'liso', '#111111', '#111111', 10),  # Venezia: Yeboah
+    'Venezia Inundada': ('#111111', '#F26A1B', 'liso', '#111111', '#111111', 10),  # Venezia: Rrahmani
     'Empoli Empolvado': ('#0055B8', '#FFFFFF', 'liso', '#FFFFFF', '#0055B8', 21),  # Empoli: Yepes
     'Monza Pit Stop': ('#D50000', '#FFFFFF', 'liso', '#FFFFFF', '#D50000', 32),  # Monza: Pessina
     'Modena Balsamico': ('#FFD800', '#0B2A6B', 'liso', '#0B2A6B', '#0B2A6B', 10),  # Modena: Caso
     'Frosinone Congelado': ('#F5D000', '#0B3D91', 'liso', '#F5D000', '#F5D000', 10),  # Frosinone: Schmid
     'Catanzaro Lejano': ('#FFD800', '#D50000', 'rayas', '#D50000', '#D50000', 9),  # Catanzaro: Iemmello
     'Cesena Cenita': ('#FFFFFF', '#111111', 'liso', '#111111', '#FFFFFF', 9),  # Cesena: Shpendi
-    'Padova Doctorado': ('#FFFFFF', '#C8102E', 'liso', '#C8102E', '#FFFFFF', 10),  # Padova: Caprari
+    'Padova Doctorado': ('#FFFFFF', '#C8102E', 'liso', '#C8102E', '#FFFFFF', 10),  # Padova: Papu Gómez
     # Segunda brasileña (las claves de las filiales viejas siguen para las partidas guardadas)
     'Sport Sin Arrecife': ('#C8102E', '#111111', 'franjas', '#111111', '#C8102E', 10),  # Sport Recife: Lucas Lima
     'Palmeiras de Sao Paulo B': ('#006437', '#FFFFFF', 'liso', '#FFFFFF', '#006437', 9),  # Palmeiras: Vitor Roque
     'Santos Dumont B': ('#FFFFFF', '#111111', 'liso', '#FFFFFF', '#FFFFFF', 10),  # Santos: Neymar
-    'Ceará Sin Cera': ('#111111', '#FFFFFF', 'rayas', '#111111', '#111111', 10),  # Ceará: Lucas Mugni
+    'Ceará Sin Cera': ('#111111', '#FFFFFF', 'rayas', '#111111', '#111111', 10),  # Ceará: Vina
     'Cruzeiro do Sul B': ('#0033A0', '#FFFFFF', 'liso', '#FFFFFF', '#FFFFFF', 10),  # Cruzeiro: Matheus Pereira
-    'Fortaleza de Naipes': ('#1B3A8C', '#D50000', 'franjas', '#1B3A8C', '#FFFFFF', 10),  # Fortaleza: Pochettino
+    'Fortaleza de Naipes': ('#1B3A8C', '#D50000', 'franjas', '#1B3A8C', '#FFFFFF', 10),  # Fortaleza: Crispim
     'Corithians-SP B': ('#FFFFFF', '#111111', 'liso', '#111111', '#FFFFFF', 10),  # Corinthians: Memphis Depay
-    'Juventude Jubilada': ('#00703C', '#FFFFFF', 'rayas', '#FFFFFF', '#00703C', 10),  # Juventude: Jádson
+    'Juventude Jubilada': ('#00703C', '#FFFFFF', 'rayas', '#FFFFFF', '#00703C', 10),  # Juventude: Alan Kardec
     'Atletico Minera B': ('#111111', '#FFFFFF', 'rayas', '#111111', '#FFFFFF', 10),  # Atlético Mineiro: Scarpa
     'Avaí que Voy': ('#0055B8', '#FFFFFF', 'rayas', '#FFFFFF', '#0055B8', 9),  # Avaí: Vágner Love
     'Vasco da Gama B': ('#111111', '#FFFFFF', 'banda', '#111111', '#111111', 10),  # Vasco da Gama: Johan Rojas
-    'Furacão Paranaense Apagado': ('#C8102E', '#111111', 'rayas', '#111111', '#111111', 10),  # Athletico Paranaense: Zapelli
+    'Furacão Paranaense Apagado': ('#C8102E', '#111111', 'rayas', '#111111', '#111111', 9),  # Athletico Paranaense: Viveros
     'Coxa Branca Flaca': ('#FFFFFF', '#00573F', 'franjas', '#111111', '#FFFFFF', 10),  # Coritiba: Josué
-    'Goiás Esmeralda Falsa': ('#00703C', '#FFFFFF', 'liso', '#FFFFFF', '#00703C', 10),  # Goiás: Jean Lucas
-    'Tigre Carbonizado de Criciúma': ('#FBC500', '#111111', 'rayas', '#111111', '#111111', 10),  # Criciúma: Jhonata Robert
-    'Coelho Mineiro Cansado': ('#00843D', '#111111', 'rayas', '#111111', '#00843D', 10),  # América Mineiro: la figura de turno
-    'Chapecoense Verdinha': ('#007744', '#FFFFFF', 'liso', '#FFFFFF', '#007744', 10),  # Chapecoense: Giovanni Augusto
+    'Goiás Esmeralda Falsa': ('#00703C', '#FFFFFF', 'liso', '#FFFFFF', '#00703C', 10),  # Goiás: Wellington Rato
+    'Tigre Carbonizado de Criciúma': ('#FBC500', '#111111', 'rayas', '#111111', '#111111', 10),  # Criciúma: Otero
+    'Coelho Mineiro Cansado': ('#00843D', '#111111', 'rayas', '#111111', '#00843D', 9),  # América Mineiro: Mastriani
+    'Chapecoense Verdinha': ('#007744', '#FFFFFF', 'liso', '#FFFFFF', '#007744', 10),  # Chapecoense: Bolasie
     # Segunda argentina (filiales y ascenso)
     'Godoy Cruz y Raya': ('#1B3A8C', '#FFFFFF', 'rayas', '#1B3A8C', '#1B3A8C', 9),  # Godoy Cruz: Martín Pino
     'San Lorenzo de Boedo B': ('#1B2F7A', '#C8102E', 'rayas', '#1B2F7A', '#1B2F7A', 10),  # San Lorenzo: Gulli
@@ -200,7 +200,7 @@ FICHAS = {
     'Bogotá FC Trancón': ('#FFE600', '#111111', 'liso', '#111111', '#FFE600', 7),  # Bogotá FC: Aladesanmi
     # Liga uruguaya
     'Penarol Roto': ('#FFD100', '#111111', 'rayas', '#111111', '#111111', 10),  # Peñarol: Leonardo Fernández
-    'Nacionall de Montevideo': ('#FFFFFF', '#0B2A6B', 'liso', '#0B2A6B', '#FFFFFF', 10),  # Nacional: la figura del tricolor
+    'Nacionall de Montevideo': ('#FFFFFF', '#0B2A6B', 'liso', '#0B2A6B', '#FFFFFF', 10),  # Nacional: Botta
     'Defensor Esporting': ('#5B2A86', '#FFFFFF', 'liso', '#FFFFFF', '#5B2A86', 9),  # Defensor Sporting: Machado
     'Danubio Seco': ('#FFFFFF', '#111111', 'banda', '#FFFFFF', '#FFFFFF', 10),  # Danubio: Peralta
     'Liverpul Uruguayo': ('#1B3A8C', '#111111', 'rayas', '#111111', '#111111', 16),  # Liverpool (Montevideo): Acosta
@@ -333,6 +333,58 @@ ALIAS = {'Real Madriz': 'Real Vadrid', 'Girona Sorpresa': 'Gordona', 'Athletic d
 
 # Club -> cómo se llama en el juego su figura real: es quien lleva el dorsal principal (identidad.dorsales)
 FIGURAS = {
+    'Nacionall de Montevideo': ('Ruben Botta Mago',),
+    'Belgrano de Cordillera': ('Lucas Celofán',),
+    'Juventude Jubilada': ('Alan Cardigan',),
+    'Fortaleza de Naipes': ('Lucas Crispín',),
+    'Ceará Sin Cera': ('Vina Vinacho',),
+    'Chapecoense Verdinha': ('Yannick Bolazo',),
+    'Coelho Mineiro Cansado': ('Gonzalo Mastín',),
+    'Tigre Carbonizado de Criciúma': ('Rómulo Otoño',),
+    'Goiás Esmeralda Falsa': ('Wellington Ratón de Biblioteca',),
+    'Coxa Branca Flaca': ('Josué Sin Muros',),
+    'Furacão Paranaense Apagado': ('Kevin Viverón',),
+    'Padova Doctorado': ('Alejandro Papito',),
+    'Frosinone Congelado': ('Romano Schmidtón',),
+    'Monza Pit Stop': ('Matteo Pessinazo',),
+    'Venezia Inundada': ('Albion Ramillón',),
+    'Palermo Cannolo': ('Joel Pohjanpalito',),
+    'Sampdoria Sin Mancini': ('Lorenzo Insignificante',),
+    'Cadiz Chirigota': ('Suso Susito',),
+    'Leganes Pepinero': ('Dani Rodrigazo Pepino',),
+    'Valladolid Sin Fenomeno': ('Julien Ponceaudo',),
+    'Malaga Boqueron': ('Larrubia La Morena',),
+    'Eibar Plus': ('Jon San Juanero',),
+    'Las Palma-Hand': ('Kirian Kiriko',),
+    'UD Almeríaso': ('Arribas Abajo',),
+    'Depor Tivo': ('Yeremay Yaeramayo',),
+    'Real Racing Acelerado': ('Sergio Zapping',),
+    'West Bromista': ('Mikey Johnstonazo',),
+    'Norwich Canarito': ('Kenny McLeanito',),
+    'Ipswich Tractorista': ('Julio Encizaña',),
+    'Leicester Milagrito': ('Wout Faena',),
+    'Sunderland Til-I-Get-Back': ('Granit Chacarera',),
+    'Leeds Champion': ('Harry Náufrago',),
+    'Sheffield United-Aires': ('Callum Aeropuerto',),
+    'Burnley Express': ('Josh Culebrón',),
+    'Galatasaray Kebab': ('Victor Osimhen-mascara',),
+    'Celtic de Glasgow Lluvioso': ('Callum McGregor-capitan',),
+    'Club Brujas': ('Hans Vanaken-capitan',),
+    'Feyenoord de Rottendam': ('Luciano Valente-valiente',),
+    'PSV Eindhofen': ('Ivan Perisic-veterano',),
+    'Ajax de Amsterdamnada': ('Julian Brandy',),
+    'Sporting Sin Gyokeres': ('Luis Suarez-el-otro',),
+    'Puerto FC': ('Samu Rayo Samu',),
+    'Benfica Maldito': ('Vangelis Pavo Lidia',),
+    'Universitario de la U': ('Alex Valera-gol',),
+    'Desindependiente': ('Santiago Montículo',),
+    'San Lorenzont': ('Alexis Cuello',),
+    'Gremiont': ('Martin Braithwaite Vikingo',),
+    'Botaagua': ('Danilo Santurrón',),
+    'Deportivo Casi': ('Gustavo Cuellón',),
+    'Junior daddy': ('Luis Murciélago',),
+    'Poderoso de la Montaña Rusa': ('Juanfer Quintero Panza',),
+    'Narconal': ('James Rodriguez-vidrio',),
     'Manchester Billete': ('Erling Gasoland',),
     'Arsenal Pechofrio': ('Bukayo Sacachispas',),
     'Pool de Higado': ('Virgil El Muro',),
@@ -356,16 +408,12 @@ FIGURAS = {
     'Sevilla Sin Monchi': ('Obed Vagón', 'Ruben Vargasolina'),
     'Valencia Sin Estadio': ('Jose Gaya-yai',),
     'Celta de Viejo': ('Iago Aspasiempre',),
-    'Narconal': ('Edwin Cartona',),
     'Pobres Vagos': ('Leonardo Castrado',),
-    'Poderoso de la Montaña Rusa': ('Dani Catarro',),
     'Volcánico Apagado de Pasto': ('Julián Quiñielas',),
     'Cruzeiro Endeudado': ('Matheus Peral',),
     'Boca Grande': ('Leandro Paredón Armador', 'Franco Parlantes', 'Aitor Paredon'),
     'River Au': ('Angelito Correa',),
     'Corriendo': ('Adrian Maravilla Martinez',),
-    'Desindependiente': ('Luciano Cabriola',),
-    'San Lorenzont': ('Facundo Gulupa',),
     'Talleres de tallarines': ('Federico Fattori Fatiga',),
     'Pincharratas de La Plata': ('Tiago Palacios Principe',),
     'Vélez Sarsfall': ('Manuel Lanzini Lanza', 'Manu Lesionini'),
@@ -388,7 +436,6 @@ FIGURAS = {
     'Como Lago Rico': ('Nico Paz-y-Amor',),
     'Torino Granate Triste': ('Nikola Vlasicazo',),
     'Genoa Pesto': ('Morten Frendrupazo',),
-    'Ceará Sin Cera': ('Lucas Mugre',),
     'Godoy Cruz y Raya': ('Martín Pinocho',),
     'Torito de Mataderos': ('Alejo Gonzalón',),
     'Deportivo Morrón': ('Elías Contrataque',),

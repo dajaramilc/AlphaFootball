@@ -78,7 +78,11 @@ def test_los_filtros_de_paises_solo_tocan_esas_ligas():
     campeon = max(e['primera_division']['betplay'].equipos, key=lambda x: (x.puntos, x.gf - x.gc, x.gf))
     assert rk['betplay'][0] == campeon.nombre and len(rk['betplay']) == 12
     europeos = _saldos(e, EUROPA); sudamericanos = _saldos(e, SUDAMERICA)
-    MIA.ingresos_fin_temporada(e, random.Random(1), paises=SUDAMERICA)
+    sanear, MIA.sanear_ia = MIA.sanear_ia, lambda *a, **k: []      # sus ventas sí pueden ir a otro continente
+    try:
+        MIA.ingresos_fin_temporada(e, random.Random(1), paises=SUDAMERICA)
+    finally:
+        MIA.sanear_ia = sanear
     assert _saldos(e, EUROPA) == europeos and _saldos(e, SUDAMERICA) != sudamericanos
     e['datos_carrera']['objetivos_ia'] = {'temporada': 1, 'pos_max': {'Club europeo': 3, 'Club viejo': 9}}
     NT.foto_objetivos_ia(e, paises=SUDAMERICA)
