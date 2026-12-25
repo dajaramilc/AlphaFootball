@@ -151,8 +151,8 @@ def test_temporada_completa_descensos_y_balon():
     completar_ligas_de_fondo(estado)
     ultimos = {}
     for t, l in estado['primera_division'].items():
-        ordenados = sorted(l.equipos, key=lambda e: (e.puntos, e.gf - e.gc, e.gf))
-        ultimos[t] = {e.nombre for e in ordenados[:2]}
+        ordenados = sorted(l.equipos, key=lambda e: (e.puntos, e.gf - e.gc, e.gf), reverse=True)
+        ultimos[t] = {e.nombre for e in ordenados[-2:]}      # en empate total, el mismo orden que la tabla del juego
     avanzar_nueva_temporada(estado)
     for t, nombres in ultimos.items():
         if t not in estado['segunda_division']:      # Arabia y MLS: sin 2ª, nadie baja
