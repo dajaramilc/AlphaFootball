@@ -1060,8 +1060,8 @@ def _render_jugar(screen, estado, textos, foco: int, mouse_pos) -> None:
     M.boton(screen, r, "", encima, habilitado, principal=True, registrar=False)
     color = M.PAPEL if habilitado else M.APAGADO
     ancho = (sueltos[0][0].x if sueltos else r.right - 100) - r.x - 34
-    M.texto(screen, l1, (r.x + 20, r.y + 42), 72, 'titulo', color, 'midleft', ancho, 30)
-    M.texto(screen, l2, (r.x + 21, r.bottom - 20), 18, 'negrita', color, 'midleft', ancho, 14)
+    M.texto(screen, l1, (r.x + 20, r.y + 40), 64, 'titulo', color, 'midleft', ancho, 30)
+    M.texto(screen, l2, (r.x + 21, r.bottom - 17), 18, 'negrita', color, 'midleft', ancho, 14)
     if not sueltos and habilitado:                           # la flecha
         x, y = r.right - 88, r.centery
         pygame.draw.rect(screen, color, (x, y - 2, 46, 5))
