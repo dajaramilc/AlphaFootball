@@ -3,6 +3,8 @@
 ## 0.6.0.3
 
 - La charla de vestuario sale solo en los partidos importantes (clásicos, enemigos, semifinales y finales, vueltas de copa, título, descenso y duelos con el que tienes al lado en la tabla). En los demás, el descanso sigue directo al segundo tiempo.
+- Los partidos van a la mitad de velocidad en x1, x2 y x5.
+- Muchos más clásicos en todas las ligas: un club ya puede tener varios.
 
 ## 0.6.0.2 (24 de diciembre de 2026)
 

@@ -189,6 +189,7 @@ def test_clasicos_reales():
     assert es_clasico(por_nombre['Patetico de Madriz'], por_nombre['Real Vadrid'])
     assert es_clasico(por_nombre['Boca Grande'], por_nombre['River Au'])
     assert not es_clasico(por_nombre['Real Vadrid'], por_nombre['Real Suciedad'])
+    assert es_clasico(por_nombre['River Au'], por_nombre['Corriendo'])     # v0.6.0.3: varios clásicos por club
     por_nombre['Real Vadrid'].rival = 'Gordona'                  # editado a mano: no se pisa
     asignar_rivales(list(por_nombre.values()))
     assert por_nombre['Real Vadrid'].rival == 'Gordona'

@@ -24,8 +24,8 @@ from alpha_football.ui.partido_visual import (R_DESCANSO, R_DESCANSO_DATOS, R_DE
 
 logger = logging.getLogger(__name__)
 
-# Fase 5: reloj calibrado — 1 segundo real = 1 minuto de juego (partido de 90 seg).
-MS_POR_MINUTO = 1000
+# El reloj en x1: 2 segundos reales = 1 minuto de juego (unos 3 minutos por partido, más las pausas).
+MS_POR_MINUTO = 2000
 
 # --- Simulación de otros partidos y Recuento de Tabla ═════════════════════════
 

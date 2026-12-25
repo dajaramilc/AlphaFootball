@@ -1,10 +1,13 @@
 # -*- coding: utf-8 -*-
 """
 v3.1.0: clásicos reales por liga. Cada par = (fragmento del nombre del club, fragmento del rival),
-en minúsculas, para reconocer las parodias. El primer par que menciona a un club define su rival;
-un partido es clásico si CUALQUIERA de los dos tiene al otro de rival. Editable en el editor.
+en minúsculas, para reconocer las parodias. El primer par que menciona a un club define su rival principal
+(editable en el editor). Un partido es clásico si CUALQUIERA de los dos tiene al otro de rival o si la lista los
+empareja: un club puede tener varios clásicos, y valen también en partidas ya empezadas.
 """
 from __future__ import annotations
+
+from functools import lru_cache
 
 CLASICOS = [
     ('real vadrid', 'farcelona'), ('patetico', 'real vadrid'), ('flaco de bilbao', 'suciedad'),
@@ -42,6 +45,79 @@ CLASICOS = [
     ('nuremberguer', 'kaiser chucrut'), ('saint-gayman', 'marsellesa'), ('olympique leon', 'san esteban'),
     ('al-hilo', 'al-siuuu'), ('al-adrenalina', 'al-alhelí'), ('galaxia lejana', 'ángeles caídos'),
     ('nueva york cheesecake', 'red bull sin alas'), ('inter mi ami', 'orlando mickey'),
+    # v0.6.0.3: más derbis y rivalidades de región. Van al final: no cambian el rival principal de quien ya tenía.
+    # Inglaterra
+    ('pechofrio', 'desunido'), ('chelsea', 'spurs'), ('billete', 'higado'), ('villano', 'deforestado'),
+    ('villano', 'bromista'), ('deforestado', 'milagrito'), ('milagrito', 'bromista'), ('leeds', 'desunido'),
+    ('leeds', 'sheffield united'), ('leeds', 'burnley'), ('sunderland', 'middlesbrough'), ('petrodolar', 'middlesbrough'),
+    ('bromista', 'hollywood'), ('towner', 'tractorista'), ('santitos', 'algoritmo'),
+    # España
+    ('patetico', 'farcelona'), ('flaco de bilbao', 'real vadrid'), ('vallecansado', 'patetico'),
+    ('pepinero', 'vallecansado'), ('acelerado', 'fabada'), ('depor tivo', 'fabada'), ('graná cf', 'almeríaso'),
+    ('boqueron', 'graná cf'), ('boqueron', 'almeríaso'), ('chirigota', 'boqueron'), ('eibar', 'suciedad'),
+    ('eibar', 'acelerado'), ('zaragozo', 'fenomeno'), ('pepinero', 'fenomeno'), ('palma-hand', 'chirigota'),
+    # Italia
+    ('piamonte', 'milan abuelo'), ('pizzeria', 'piamonte'), ('violeta marchita', 'piamonte'), ('aguila calva', 'pizzeria'),
+    ('pesto', 'milan abuelo'), ('diosa cansada', 'inter de milan'), ('diosa cansada', 'lago rico'),
+    ('sin mancini', 'picante'), ('inundada', 'doctorado'), ('palermo', 'focaccia'), ('catanzaro', 'focaccia'),
+    ('frosinone', 'palermo'), ('cenita', 'balsamico'), ('empolvado', 'picante'), ('empolvado', 'violeta marchita'),
+    ('pit stop', 'balsamico'), ('pit stop', 'lago rico'),
+    # Colombia
+    ('pobres vagos', 'narconal'), ('aberica', 'narconal'), ('deportivo casi', 'narconal'), ('pobres vagos', 'aberica'),
+    ('chanda fe', 'llorima'), ('leopardos', 'chanda fe'), ('volcánico', 'deportivo casi'),
+    ('equidad', 'fortaleza sin título'), ('bogotá fc', 'equidad'), ('bogotá fc', 'fortaleza sin título'),
+    ('cartagenero', 'valledupar'), ('cartagenero', 'junior daddy'), ('cúcuta motilón', 'santander sin real'),
+    ('quindío', 'leones del valle'), ('quindío', 'matecaña'),
+    # Brasil
+    ('corinchados', 'don pablo'), ('palmerinha', 'flamenguito'), ('flamenguito', 'galo cansado'),
+    ('flumando', 'vasco da goma'), ('flumando', 'botaagua'), ('botaagua', 'vasco da goma'), ('santos dumont', 'corinchados'),
+    ('santos dumont', 'palmerinha'), ('santos dumont', 'don pablo'), ('bahía citizen', 'sin arrecife'),
+    ('sin arrecife', 'santos dumont'), ('sin arrecife', 'ceará sin cera'), ('sin arrecife', 'fortaleza de naipes'),
+    ('avaí', 'chapecoense'), ('avaí', 'tigre carbonizado'), ('chapecoense', 'tigre carbonizado'), ('jubilada', 'gremiont'),
+    ('jubilada', 'chapecoense'), ('coelho', 'cruzeiro'), ('coelho', 'galo cansado'), ('goiás', 'coelho'),
+    # Argentina
+    ('boca grande', 'corriendo'), ('boca grande', 'desindependiente'), ('river au', 'corriendo'),
+    ('river au', 'desindependiente'), ('river au', 'san lorenzont'), ('corriendo', 'san lorenzont'),
+    ('juniorsitos', 'vélez sarsfall'), ('lanús', 'desindependiente'), ('pincharratas', 'lanús'),
+    ('tallarines', 'rosario canalla'), ('tigre de victoria', 'chacarita'), ('torito de mataderos', 'ferro carril'),
+    ('sabalero', 'newells'), ('belgrano', 'tucumano'), ('godoy', 'tucumano'), ('quilmes', 'deportivo morrón'),
+    # Uruguay
+    ('peñaroloso', 'nacionall'), ('penarol roto', 'defensor esporting'), ('nacionall', 'defensor esporting'),
+    ('nacionall', 'wanderers perdidos'), ('cerro largo', 'boston rivera'), ('racing sin frenos', 'river platita'),
+    ('racing sin frenos', 'piedritas'), ('mal donado', 'atenas sin olimpo'), ('tacuarembomba', 'cerro largo'),
+    ('tacuarembomba', 'mal donado'), ('fenix', 'uruguay montevideo'), ('fenix', 'rampla juniors'),
+    ('colon irritable', 'albion'), ('rentistas', 'sud america'),
+    # Ecuador
+    ('barcelona falso', 'liga de quito rota'), ('emelec sin luz', 'liga de quito rota'),
+    ('liga de quito rota', 'aucas ausentes'), ('aucas ausentes', 'el nacional importado'),
+    ('el nacional importado', 'catolica atea'), ('cuenca seca', 'orense'), ('delfin varado', 'emelec sin luz'),
+    ('delfin varado', 'orense'), ('gualaceo', 'cuenca seca'), ('gualaceo', 'olmedo'), ('olmedo', 'macara macarena'),
+    ('chacaritas', 'macara macarena'), ('buhos', '9 de octubre'), ('buhos', 'guayaquil city'),
+    ('vargas torres', '9 de octubre'), ('imbabura', 'san antonio'),
+    # Copas de Europa
+    ('amsterdamnada', 'feyenoord'), ('amsterdamnada', 'eindhofen'), ('eindhofen', 'feyenoord'), ('benfica', 'puerto fc'),
+    ('benfica', 'sin gyokeres'), ('puerto fc', 'sin gyokeres'),
+    # Alemania
+    ('colonia perfume', 'mönchen-trabalenguas'), ('colonia perfume', 'neverkusen'), ('mönchen-trabalenguas', 'bayerna'),
+    ('stuttgarra', 'bayerna'), ('te da alas', 'dormund'), ('unión sin muro', 'berlina rellena'),
+    ('unión sin muro', 'te da alas'), ('salchicha de frankfurt', 'darmstadtica'), ('salchicha de frankfurt', 'stuttgarra'),
+    ('hamburguesa', 'sankt pirata'), ('bremen', 'hannover 69'), ('bochumbia', 'schalke cero'), ('bochumbia', 'dormund'),
+    ('lobos de wolfsburgo', 'hannover 69'), ('holstein', 'sankt pirata'), ('kaiser chucrut', 'karlsruido'),
+    ('stuttgarra', 'karlsruido'), ('darmstadtica', 'kaiser chucrut'), ('heidi-nheim', 'nuremberguer'),
+    ('berlina rellena', 'dresdentista'),
+    # Francia
+    ('saint-gayman', 'el otro parís'), ('lila', 'lens de contacto'), ('olympique leon', 'marsellesa'),
+    ('mónaco casino', 'nice try'), ('marsellesa', 'nice try'), ('los renos', 'brestido'), ('too loose', 'marsellesa'),
+    ('estrasbús', 'metz de vacaciones'), ('estrasbús', 'lens de contacto'), ('nantes', 'los renos'), ('nantes', 'guingampa'),
+    ('guingampa', 'brestido'), ('metz de vacaciones', 'nancy muñeca'), ('champaña', 'mostaza'), ('so show', 'mostaza'),
+    ('clermont', 'san esteban'), ('montepelado', 'clermont'), ('dunkerque', 'lila'), ('dunkerque', 'champaña'),
+    ('estrella reciclada', 'el otro parís'), ('estrella reciclada', 'champaña'),
+    # Arabia y MLS
+    ('al-hilo', 'al-adrenalina'), ('al-siuuu', 'al-adrenalina'), ('al-hilo', 'al-alhelí'), ('al-champú', 'al-hilo'),
+    ('al-champú', 'al-siuuu'), ('al-casino', 'al-etiqueta'), ('al-fatal', 'al-casino'), ('al-colegio', 'al-etiqueta'),
+    ('al-diario', 'al-champú'), ('al-taburete', 'neón'), ('atlanta desunida', 'orlando mickey'),
+    ('atlanta desunida', 'inter mi ami'), ('seattle sin dormir', 'vancouver'), ('seattle sin dormir', 'ángeles caídos'),
+    ('toronto raptado', 'colón perdido'), ('chicago en llamas', 'colón perdido'),
 ]
 
 
@@ -62,6 +138,13 @@ def asignar_rivales(equipos: list) -> None:
                 break
 
 
+@lru_cache(maxsize=8192)
+def _emparejados(na: str, nb: str) -> bool:
+    na, nb = na.lower(), nb.lower()
+    return na != nb and any((a in na and b in nb) or (a in nb and b in na) for a, b in CLASICOS)
+
+
 def es_clasico(a, b) -> bool:
     ra, rb = getattr(a, 'rival', ''), getattr(b, 'rival', '')
-    return bool((ra and ra == getattr(b, 'nombre', None)) or (rb and rb == getattr(a, 'nombre', None)))
+    na, nb = getattr(a, 'nombre', None), getattr(b, 'nombre', None)
+    return bool((ra and ra == nb) or (rb and rb == na) or (na and nb and _emparejados(str(na), str(nb))))
