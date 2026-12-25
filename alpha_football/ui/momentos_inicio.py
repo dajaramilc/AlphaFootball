@@ -165,14 +165,14 @@ def llegada_grande_b(e, c, t):
     c.fondo('calle', 'noche', z0=.58, sube=20)
     c.oscuro(.12)
     for i, x in enumerate((60, 420, 900, 1240)):
-        c.humo(x, 660, c.uno if i % 2 == 0 else ORO, -1500 + i * 200, 8, 640, 150)
-    U.pancarta(c, 640, -150 + 10 * math.sin(t / 500), f"¡DALE, {e.dt_nombre.split()[-1].upper()}!", 760)
+        c.humo(x, 660, c.uno if i % 2 == 0 else ORO, -1500 + i * 200, 5, 640, 130)
     for i, (x, lado) in enumerate(((-40, False), (200, False), (1080, True), (1290, True))):
         q = _hincha(e, i)
         p = c.actor(q, fiesta(i, 90), x, 30, lado)
         if i in (0, 3):
             mx, my = c.parte(q, p, 'mano2', x, lado, 30)
             c.bandera(mx, my, 260, (20 if lado else -20) + 14 * math.sin(t / 280 + i), i, .9)
+    U.pancarta(c, 640, -150 + 10 * math.sin(t / 500), f"¡DALE, {e.dt_nombre.split()[-1].upper()}!", 760)
     pose, x = anda(300, 2500, -300, 640, serie((2500, 'pose'), (2700, AGACHA), (2950, G.ALZA_PUNO, _rebote), (3700, G.BAJA_PUNO), (4000, G.ALZA_PUNO, _rebote), (4800, 'brazos')))
     c.actor(e.dt, pose, x)
     c.confeti(2900, 120)
@@ -720,7 +720,7 @@ def plantel_modesto_a(e, c, t):
     c.confeti(4300, 80)
     c.publico(790, 1.4, 1.2, 20)
     c.tono((255, 250, 240))
-    c.titular(300, "Primer entrenamiento. El freno se trabaja mañana.", hasta=3900)
+    c.titular(300, "Primer entrenamiento. El freno se trabaja mañana.", hasta=P - 200)
     c.estampa("¡PRRRI!", (1010, 130), P - 100, 100, 6, hasta=P + 900)
     nombre_grande(e, c, 4000, 4950)
     ficha_del_dia(e, c, 5050)
@@ -740,7 +740,7 @@ def plantel_modesto_b(e, c, t):
     c.confeti(F, 100)
     c.destello(F, 620)
     c.tono((255, 250, 240))
-    c.titular(300, "El fotógrafo es primo del presidente. Y del panadero.", hasta=F - 200)
+    c.titular(300, "El fotógrafo es primo del presidente. Y del panadero.", y=626, hasta=F - 200)
     nombre_grande(e, c, F + 400, 4800)
     ficha_del_dia(e, c, 4900)
 
@@ -944,8 +944,8 @@ def idea_tacano(e, c, t):
                     pygame.draw.circle(c.s, TINTA, (px + d + (3 if x < 640 else -3), py), 5)
     c.tono((255, 244, 230))
     c.titular(300, FUNDACIONES['tacano'][0], hasta=S + 200)
-    c.globo(S + 500, "¿Pagaron el recibo?", (740, 90, 330, 84), (850, 236))
-    c.globo(S + 1500, "Está pagado. Hasta las seis.", (110, 90, 400, 84), (430, 236))
+    c.globo(S + 500, "¿Pagaron el recibo?", (740, 80, 330, 84), (850, 200))
+    c.globo(S + 1500, "Está pagado. Hasta las seis.", (110, 80, 400, 84), (430, 200))
 
 
 def _reloj() -> pygame.Surface:
