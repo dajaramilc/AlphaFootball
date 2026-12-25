@@ -732,7 +732,7 @@ def plantel_modesto_b(e, c, t):
     c.cam((0, 640, 640, .54), (F, 640, 655, .62), (7000, 640, 644, .58), sitio=4900)
     c.fondo('calle', 'dia', z0=.6, sube=20)
     c.publico(c.m(0, 600)[1], .8, .8, 14, 2, detras=False)
-    U.pancarta(c, 640, -170 + 6 * math.sin(t / 420), "¡BIENVENIDO, PROFE!", 680)
+    U.pancarta(c, 640, -170 - 55 * tramo(t, F + 300, 500) + 6 * math.sin(t / 420), "¡BIENVENIDO, PROFE!", 680)
     for i, x in enumerate((230, 435, 845, 1050)):
         c.actor(e.otros[i], cambia(F - 500 + i * 70, respira(('pose', 'brazos', 'cruzado', 'pose')[i], i), cambia(F + 700, serie((F, G.ALZA_PUNO if i % 2 else POSES['brazos'], _rebote)), fiesta(i, 80))), x, 30, i > 1)
     pose, x = anda(300, 2300, -400, 640, serie((2300, 'pose'), (F - 300, 'puno', _rebote), (F + 900, 'puno'), (F + 1300, 'brazos', _rebote)), True)

@@ -807,7 +807,7 @@ def par_silla(e, c, t):
     c.actor(e.dt, cambia(TAPA + 300, respira('pose'), _aplaude(3)), 1150, 20, True)
     U.silla(c, 640, '', 1.6)
     if t > TAPA + 400:
-        c.imagen(U.rotulo(c, e.apellido.upper(), 46, ORO, TINTA), 640, 352, .82 * tramo(t, TAPA + 400, 300, _rebote))
+        c.imagen(U.rotulo(c, e.apellido.upper(), 46, ORO, TINTA), 640, _mix(352, 62, tramo(t, SIENTA + 300, 700)), .82 * tramo(t, TAPA + 400, 300, _rebote))
     llega, x = anda(TAPA + 200, SIENTA - 300, 1500, 700, 'parado')
     sienta = serie((SIENTA - 300, 'parado'), (SIENTA, AGACHA), (SIENTA + 260, 'sentado', _acelera), (SIENTA + 1300, 'sentado'), (SIENTA + 1700, {**POSES['sentado'], 'b2': 150, 'c2': 14, 'a2': 1, 'bo': 1}, _rebote), (SIENTA + 2700, 'sentado'))
     if t > SIENTA - 300:
@@ -824,7 +824,7 @@ def par_silla(e, c, t):
     c.confeti(TAPA, 90)
     c.polvo(650, 690, t - SIENTA - 260, 12, 600)
     c.tono((255, 250, 242))
-    c.titular(300, "Debajo de la sábana no había un balón.", hasta=TAPA + 200)
+    c.titular(300, "Debajo de la sábana no había un balón.", hasta=TAPA - 200)
     _final_cifra(e, c, 4300)
 
 
