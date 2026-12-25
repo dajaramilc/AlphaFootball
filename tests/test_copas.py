@@ -37,7 +37,8 @@ def test_la_que_se_levanta():
     import test_plantilla_pestanas as TP
     e = TP.nueva()
     tipo = e['liga'].tipo
-    m = MO.titulo(e, 'liga')
+    assert MO.titulo(e, 'liga')
+    m = MO.lista(e)[-1]
     assert m['pais'] == tipo
     esc = MS.Escena(e, m)
     assert MC._codigo(esc) == f'liga:{tipo}'

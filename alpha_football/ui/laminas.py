@@ -1174,7 +1174,7 @@ def dibujar(nombre: str, d: Optional[dict], w: int, h: int, n: int = 0) -> pygam
     a, b = _protagonistas(d)
     _VARIA = n * 7919 % 36
     try:
-        with fondos.estadio(d.get('estadio')), F.trofeo_de(d.get('copa')):
+        with fondos.estadio(d.get('estadio')), F.trofeo_de(d.get('copa')), F.juveniles(d.get('juvenil')):
             return encuadrar(lambda c: ESCENAS[nombre](c, a, b, n, d), w, h)
     finally:
         _VARIA = 0

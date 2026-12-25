@@ -75,7 +75,7 @@ LAMINAS = {
     'promesa': ('sombra_grande', 'domina_balon', 'estrella_nace', 'conos', 'afiche', 'con_su_idolo', 'solo_con_la_luz'),
     'fichaje': ('presentacion', 'firma', 'bienvenida', 'llegada', 'camiseta_puesta'),
     'rumor': ('entre_dos', 'por_telefono', 'paparazzi', 'secreto', 'al_oido'),
-    'titulo': ('campeones', 'copa_sola', 'vuelta_olimpica', 'copa_arriba', 'beso_copa', 'dt_en_hombros'),
+    'titulo': ('campeones', 'copa_sola', 'vuelta_olimpica', 'copa_arriba', 'beso_copa', 'dt_en_hombros', 'vitrina'),
     'descenso': ('hundido', 'consuelo', 'se_va_solo', 'cae', 'puerta_cerrada', 'bandera_en_el_piso'),
     'lesion': ('en_el_piso', 'muletas', 'radiografia', 'camilla', 'parte_medico'),
     'vestuario': ('ronda', 'discusion', 'solo_en_la_banca', 'camisetas_colgadas', 'portazo', 'pizarra_rota'),
@@ -471,6 +471,8 @@ def _reparto(estado: dict, n: dict, equipos, jugadores) -> dict:
     from alpha_football.paises import nombre_copa
     texto = f"{n['titular']} {n['cuerpo']}"
     cual = next((t for t in ('intercontinental', 'champions', 'libertadores') if nombre_copa(t) in texto), None)
+    if n['categoria'] == 'promesa':
+        d['juvenil'] = True
     d['copa'] = cual or _copa_de_casa(estado, texto, clubes[0] if clubes else None)
     talla = '' if cual and n['categoria'] == 'logro' else talla_estadio(estado, clubes[0]) if clubes else ''      # el título internacional se gana en campo neutral
     if talla:
@@ -511,7 +513,8 @@ def _elegir_lamina(estado: dict, n: dict, equipos, jugadores) -> None:
             dibujadas = tuple(x for x in dibujadas if x != 'sobre')          # el sobre nombra a un solo ganador
         if 'igualado' in n['titular'] or 'empataron' in n['cuerpo']:
             dibujadas = tuple(x for x in dibujadas if x != 'derrota')
-        candidatas = list(dibujadas) + _archivos(n['categoria'])
+        # las fotos fijas de títulos traen una copa cualquiera: ahí solo van las escenas, que muestran la de verdad
+        candidatas = list(dibujadas) + ([] if n['categoria'] in ('titulo', 'lider') else _archivos(n['categoria']))
         if not candidatas:
             return
         dc = _dc(estado)

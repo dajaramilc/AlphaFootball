@@ -343,7 +343,7 @@ def _vista_lista(screen, c: dict, estado: dict) -> Optional[str]:
     clic = c['clic']
     if ui.get('borrar'):
         c['clic'] = None                 # con la pregunta abierta, lo de atrás no se pulsa
-    M.cabecera(screen, "COPA ALPHA", c['mouse'], "Cualquier club, tus reglas y ni un peso de tu carrera en juego")
+    M.cabecera(screen, "COPA ALPHA", c['mouse'], "Cualquier club, tus reglas. Va aparte: no suma títulos ni trofeos a tu carrera")
     _heroe(screen, c)
 
     _titulo_seccion(screen, "Listos para jugar", 428, 76)

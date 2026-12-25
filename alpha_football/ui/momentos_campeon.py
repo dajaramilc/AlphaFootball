@@ -727,49 +727,236 @@ def balcon(e, c, t):
     remate(e, c, 4300, "El discurso duró diez segundos: «¡Gracias!» y se fue la voz")
 
 
+PUERTA, BAJADA = 520, 13                                     # el alto de la puerta del avión y los escalones hasta la pista
+
+
+def _escalon(u: float) -> tuple:
+    """(alto, medio ancho, escala) de la escalera, vista de frente: u va de la puerta (0) a la pista (1)."""
+    return PUERTA * (1 - u), _mix(200, 440, u), _mix(.6, .98, u)
+
+
+def _baja(p: Any, u: float, activa: bool) -> dict:
+    """La pose de quien baja: un pie por escalón."""
+    k = u * BAJADA
+    alza = math.sin(math.pi * (k % 1)) if activa else 0
+    n = 1 + int(k) % 2
+    return {**p, f'm{n}': p[f'm{n}'] + 26 * alza, f'r{n}': p[f'r{n}'] + 46 * alza, 'altura': 5 * alza}
+
+
 def aeropuerto(e, c, t):
-    """El avión llega de madrugada y medio pueblo está en la pista."""
-    PARA, SALE, ALZA = 1700, 2300, 3500
-    xa = _mix(-1900, 60, _frena(_01(t / PARA)))
-    c.cam((0, 300, 620, .46), (PARA, 520, 640, .5), (SALE + 500, 560, 760, .72), (ALZA, 560, 770, .74), (ALZA + 900, 660, 655, .55, _frena), (7800, 660, 650, .53), golpes=((PARA, 10), (ALZA + 60, 16)), sitio=ALZA + 1300, cabe=_cabe(c, e, e.p, 640, 338, .84, ALZA - 300, s=.8))
+    """Aterriza de madrugada, se abre la puerta y lo primero que se asoma es la copa."""
+    TOCA, CORTE, ABRE, SALE, ALZA = 800, 1500, 1750, 2100, 3560
+    fin = .64                                                # hasta dónde baja el capitán
+    grande = e.m.get('talla') in ('gigante', 'grande')
+    alto, _w, talla_p = _escalon(fin)
+    if t < CORTE:
+        c.cam((0, 380, 520, .5), (TOCA, 640, 560, .5), (CORTE, 900, 560, .54), golpes=((TOCA, 12),))
+        _llega_el_avion(e, c, t, TOCA)
+        c.tono((250, 240, 250))
+        c.titular(150, "4:12 de la mañana. En la pista ya no cabía nadie.")
+        return
+    c.cam((CORTE, 640, 1010, .92), (SALE + 250, 640, 1020, .95), (ALZA - 150, 640, 800, .8), (ALZA + 100, 640, 740, .68, _acelera), (ALZA + 1000, 640, 640, .5, _frena), (7000, 640, 634, .48),
+          golpes=((ABRE, 8), (ALZA + 60, 20)), sitio=ALZA + 1300, cabe=_cabe(c, e, e.p, 640, alto, .84, ALZA - 300, s=talla_p))
+    _cielo_pista(c, .35)
+    _camiones(c, t, ALZA - 500, grande)
+    c.imagen(c.capa(('fuselaje', c.uno, c.dos, e.club.nombre), lambda: _fuselaje(c, e.club)), 600, SUELO - 300, 1.25, 0, 'midbottom')
+    c.imagen(U.insignia(c, e.club, 240), 1085, SUELO - 745, .78)
+    abre = tramo(t, ABRE, 420)
+    if c.s is not None:                                      # la puerta corre a un lado y sale la luz de adentro
+        c.poli([(540, SUELO - 875), (740, SUELO - 875), (740, SUELO - PUERTA), (540, SUELO - PUERTA)], (255, 226, 150), 9)
+        c.poli([(575, SUELO - 850), (705, SUELO - 850), (705, SUELO - PUERTA), (575, SUELO - PUERTA)], (255, 246, 214))
+        x0 = 540 + 215 * abre
+        c.poli([(x0, SUELO - 875), (x0 + 200, SUELO - 875), (x0 + 200, SUELO - PUERTA), (x0, SUELO - PUERTA)], (238, 242, 252), 9)
+        c.poli([(x0 + 72, SUELO - 800), (x0 + 128, SUELO - 800), (x0 + 128, SUELO - 720), (x0 + 72, SUELO - 720)], (110, 160, 220), 6)
+    c.luz(640, SUELO - 690, 460, (150, 116, 60), abre * (1 - .5 * tramo(t, ALZA, 500)))
+    c.imagen(c.capa(('escalera de frente', c.uno), lambda: _escalera_de_frente(c)), 640, SUELO + 12, 1, 0, 'midbottom')
+
+    def en(u, lado):
+        h, medio, s = _escalon(u)
+        return 640 + lado * medio * .86, h, s
+    alegre = lambda i: cambia(ALZA, respira(('brazos', 'alza', 'puno')[i % 3], i), fiesta(i, 26))
+    fila = [(e.arquero, .2, -1), (e.otros[0], .2, 1), (e.otros[1], .5, -1), (e.otros[2], .5, 1), (e.otros[3], .86, -1), (e.dt, .86, 1)]
+    gente_ = []
+    for i, (p, meta, lado) in enumerate(fila):
+        t0 = SALE + 520 + (5 - i) // 2 * 330
+        k = _01((t - t0) / (420 + 900 * meta))
+        gente_.append((meta * k, p, i, lado, k, t0))
+    k = _01((t - SALE) / (ALZA - 260 - SALE))
+    gente_.append((fin * k, e.p, -1, 0, k, SALE))
+    for u, p, i, lado, k, t0 in sorted(gente_, key=lambda g: g[0]):
+        if t < t0:
+            continue
+        x, h, s = en(u, lado * _suave(_01(k * 2.2)))
+        if i >= 0:
+            festeja = serie((0, 'brazos'), (ALZA, 'brazos'), (ALZA + 500, 'euforia', _rebote), (ALZA + 1500, 'brazos'), (ALZA + 2400, 'euforia')) if p is e.dt else alegre(i)
+            c.actor(p, _baja(festeja(t), u, k < 1), x, h, lado > 0, s, sombra=False, principal=p is e.dt)
+            continue
+        pose = _baja(serie((SALE, ABRAZA), (ALZA - 220, ABRAZA), (ALZA - 50, {**AGACHA, 'manos': ('puño', 'puño')}), (ALZA + 130, POSES['alza'], _rebote), (ALZA + 1400, {**POSES['alza'], 'ca': -18}),
+                           (ALZA + 2600, POSES['alza']))(t), u, k < 1)
+        mx, my = c.manos(p, pose, x, False, h, s)
+        if t > ALZA - 40:
+            c.luz(mx, my - 130, 420, (150, 120, 50), tramo(t, ALZA, 260))
+            U.copa(c, _codigo(e), mx, my + 22, .84, 5 * math.sin(t / 330))
+        c.actor(p, pose, x, h, False, s, sombra=False)
+        if t <= ALZA - 40:
+            U.copa(c, _codigo(e), mx, my + 90 * s, .84 * s, 0, .7)
+    c.flashes(12 if grande else 7, 420, 700, 520)
+    c.confeti(ALZA, 150)
+    for lado in (-1, 1):
+        c.canon(ALZA + 40, 640 - lado * 520, 690, lado, 60)
+        largo = tramo(t, ABRE + 200 + 150 * lado, 500, _rebote)
+        c.bandera(640 + lado * (900 if grande else 800), SUELO + 160 - 250 * largo, 330, -lado * 10 + 9 * math.sin(t / 290 + lado), lado, 1.75)
+    U.pancarta(c, -20, SUELO + 60 - 170 * tramo(t, ALZA + 300, 600, _rebote), "¡BIENVENIDOS, CAMPEONES!", 640)
+    c.publico(742, 1.2, 1.05, 18, 1)
+    c.publico(812, 1.45, 1.35, 26, 2 if grande else 1)
+    c.destello(CORTE, 320, (255, 246, 214), .9)
+    c.destello(ALZA + 60, 380, (255, 246, 214), .8)
+    c.tono((252, 242, 250))
+    remate(e, c, ALZA + 1300, "En la aduana preguntaron si traían algo que declarar. Y sí")
+
+
+def _cielo_pista(c: Toma, prof: float) -> None:
     pista = c.capa(('pista',), _pista)
     if c.s is not None:
-        c.s.blit(pista, (round(-60 - (c.cx - 600) * .06), round(-40 + (c.m(0, SUELO)[1] - 650) * .4)))
-    c.luz(240, 180, 520, (110, 60, 40), .7, mundo=False)
-    U.avion(c, xa, 330, 1.25, 0)
-    c.luz(xa + 700, 330, 220, (200, 200, 170), 1 - tramo(t, PARA, 800))
-    if t > PARA - 300:
-        k = tramo(t, PARA - 300, 600)
-        U.escalera(c, _mix(1500, 640, k), 330)
-    puerta, piso = 590, 338
-    if t > SALE:
-        pose = serie((SALE, ABRAZA), (ALZA - 250, ABRAZA), (ALZA - 60, {**AGACHA, 'manos': ('puño', 'puño')}), (ALZA + 140, POSES['alza'], _rebote), (ALZA + 1400, {**POSES['alza'], 'ca': -18}), (ALZA + 2600, POSES['alza']))
-        k = tramo(t, SALE, 500)
-        q, s = pose(t), .8 * _mix(.8, 1, k)
-        xp = _mix(570, 640, k)
-        mx, my = c.manos(e.p, q, xp, False, piso, s)
-        if t > ALZA - 40:
-            U.copa(c, _codigo(e), mx, my + 22, .84, 5 * math.sin(t / 330))
-        c.actor(e.p, pose, xp, piso, False, s, sombra=False)
-        if t <= ALZA - 40:
-            U.copa(c, _codigo(e), mx, my + 74, .68, 0, .5)
-    if t > SALE + 500:
-        c.actor(e.dt, serie((SALE + 500, 'parado'), (SALE + 900, 'brazos', _rebote), (ALZA + 1000, 'euforia'), (ALZA + 2000, 'brazos')), puerta - 130, piso, False, .72, sombra=False, principal=False)
-    U.pancarta(c, 1090, -30 + 330 * (1 - tramo(t, PARA - 500, 600, _rebote)), "¡BIENVENIDOS, CAMPEONES!", 620)
-    for i, x in enumerate((900, 1080, 1270)):
-        q = _hincha(e, i)
-        p = c.actor(q, cambia(ALZA, respira('alza' if i != 1 else 'brazos', i), fiesta(i, 80)), x, 0, True, .9)
-        if i == 0 and t > ALZA + 400:
-            mx, my = c.parte(q, p, 'mano1', x, True, 0, .9)
-            c.bandera(mx, my, 250, -14 + 10 * math.sin(t / 280), i, .8)
-    c.flashes(10, 600, 680, 640, x0=560)
-    c.confeti(ALZA, 130)
-    c.canon(ALZA + 40, 1240, 650, -1, 70)
-    c.publico(798, 1.4, 1.3, 26)
-    c.destello(ALZA + 60, 380, (255, 246, 214), .8)
-    c.tono((250, 240, 250))
-    c.titular(300, "4:12 de la mañana. En la pista ya no cabía nadie.", hasta=ALZA - 200)
-    remate(e, c, ALZA + 1300, "En la aduana preguntaron si traían algo que declarar. Y sí")
+        horizonte = min(660, c.m(0, SUELO)[1] - 60)
+        c.s.fill((52, 44, 110))
+        c.s.blit(pista, (round(-160 - (c.cx - 640) * prof * c.z), round(horizonte - 560)))
+
+
+def _llega_el_avion(e: Any, c: Toma, t: float, toca: float) -> None:
+    """La pista de noche: baja con las luces puestas y toca con humo en las ruedas."""
+    _cielo_pista(c, .3)
+    k = _01(t / toca)
+    x = _mix(-900, 420, k) if t < toca else 420 + 900 * _frena(_01((t - toca) / 1500))
+    alto = 90 + 620 * (1 - k) ** 1.6
+    c.sombra(x, 520, alto)
+    for i in range(4):                                       # las ruedas
+        cx = x + (-150, -90, -40, 350)[i]
+        if c.s is not None:
+            for r, color in ((26, TINTA), (11, (190, 196, 210))):
+                px, py = c.m(cx, SUELO - alto + 84)
+                pygame.draw.circle(c.s, color, (round(px), round(py)), round(r * c.z))
+    U.avion(c, x, SUELO - alto - 20, 1.0, 7 * (1 - k))
+    for dx, r in ((560, 520), (90, 260)):
+        c.luz(x + dx, SUELO - alto - 20, r, (220, 214, 176), .75 + .15 * math.sin(t / 60))
+    c.luz(x - 560, SUELO - alto - 260, 90, (255, 60, 60), float(int(t / 160) % 2))
+    if t > toca:
+        c.humo(300, SUELO - 10, (236, 232, 244), toca, 9, 190, 90)
+        c.humo(420, SUELO - 10, (214, 210, 230), toca + 80, 7, 150, 80)
+    for i in range(16):                                      # las luces de la pista
+        c.luz(-900 + i * 240, SUELO + 90, 70, (90, 170, 255) if i % 2 else (255, 210, 120), .9)
+    c.publico(800, 1.3, 1.2, 20)
+    c.flashes(7, 560, 700, 460)
+
+
+def _fuselaje(c: Toma, club: Any) -> pygame.Surface:
+    """El costado del avión, del tamaño de verdad frente a la gente: 3000 × 860 del mundo, a 1 : 1,25."""
+    w, h, k = 2400, 690, .8
+    s = pygame.Surface((w, h), pygame.SRCALPHA)
+    arriba, abajo, morro = 24, 640, 2300                     # el borde de arriba, el de abajo y la punta
+    medio = (arriba + abajo) / 2
+    casco = [(0, arriba), (morro - 520, arriba)] + [(morro - 520 + 520 * math.sin(a), medio - (medio - arriba) * math.cos(a) ** .8) for a in (i * math.pi / 40 for i in range(1, 20))]
+    casco += [(morro, medio + 30)] + [(morro - 520 + 520 * math.cos(a), medio + 30 + (abajo - medio - 30) * math.sin(a) ** .8) for a in (i * math.pi / 40 for i in range(1, 20))]
+    casco += [(morro - 520, abajo), (0, abajo)]
+    piel = pygame.Surface((w, h), pygame.SRCALPHA)
+    for y in range(h):                                       # la luz de los focos en un cilindro
+        u = (y - arriba) / (abajo - arriba)
+        tono = _mix(190, 255, _01(u / .3)) if u < .3 else _mix(255, 170, _01((u - .3) / .7))
+        color = (tono * .9, tono * _mix(.86, .78, u), tono * _mix(.98, .92, u))
+        if u > .74:
+            color = [v * _mix(1, .58, (u - .74) / .26) for v in c.uno]
+        elif u > .7:
+            color = c.dos
+        pygame.draw.line(piel, [round(max(0, min(255, v))) for v in color], (0, y), (w, y))
+    mascara = pygame.Surface((w, h), pygame.SRCALPHA)
+    pygame.draw.polygon(mascara, (255, 255, 255, 255), casco)
+    piel.blit(mascara, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
+    s.blit(piel, (0, 0))
+    for x in (330, 760, 1330, 1760):                         # las uniones de la chapa
+        pygame.draw.line(s, (188, 194, 212), (x, arriba + 4), (x, abajo - 6), 3)
+    for x in range(36, 1960, 92):
+        if 1090 < x < 1290 or 1500 < x < 1660:                                   # el sitio del escudo y de la puerta
+            continue
+        pygame.draw.rect(s, TINTA, (x - 21, 268, 42, 58), border_radius=18)
+        pygame.draw.rect(s, (255, 226, 150) if ruido(x) > .35 else (92, 128, 190), (x - 15, 274, 30, 46), border_radius=13)
+    pygame.draw.polygon(s, TINTA, [(2030, 176), (2170, 214), (2232, 296), (2040, 296)])
+    pygame.draw.polygon(s, (92, 134, 196), [(2042, 188), (2162, 222), (2210, 286), (2050, 286)])
+    pygame.draw.polygon(s, (170, 204, 244), [(2050, 192), (2096, 206), (2074, 286), (2052, 286)])
+    from alpha_football.ui import manga as M
+    M.texto(s, club.nombre.upper(), (1010, 190), 116, 'titulo', c.uno if sum(c.uno) < 420 else TINTA, 'midright', 800, 40)
+    pygame.draw.lines(s, TINTA, False, casco, 9)
+    return s
+
+
+def _escalera_de_frente(c: Toma) -> pygame.Surface:
+    """La de bajar del avión, mirando hacia nosotros, con alfombra del club."""
+    w, h, piso = 960, 700, 688
+    s = pygame.Surface((w, h), pygame.SRCALPHA)
+    a_y = lambda alto: round(piso - alto)
+    for i in range(BAJADA):
+        (h0, m0, _s), (h1, m1, _s1) = _escalon(i / BAJADA), _escalon((i + 1) / BAJADA)
+        huella = (h0 - h1) * .42
+        pygame.draw.polygon(s, (232, 236, 248), [(w / 2 - m0, a_y(h0)), (w / 2 + m0, a_y(h0)), (w / 2 + m1, a_y(h0 - huella)), (w / 2 - m1, a_y(h0 - huella))])
+        pygame.draw.rect(s, (148, 156, 184), (w / 2 - m1, a_y(h0 - huella), m1 * 2, a_y(h1) - a_y(h0 - huella) + 1))
+        q0, q1 = m0 * .5, m1 * .5
+        pygame.draw.polygon(s, c.uno, [(w / 2 - q0, a_y(h0)), (w / 2 + q0, a_y(h0)), (w / 2 + q1, a_y(h0 - huella)), (w / 2 - q1, a_y(h0 - huella))])
+        pygame.draw.rect(s, [round(v * .66) for v in c.uno], (w / 2 - q1, a_y(h0 - huella), q1 * 2, a_y(h1) - a_y(h0 - huella) + 1))
+        pygame.draw.line(s, TINTA, (w / 2 - m1, a_y(h1)), (w / 2 + m1, a_y(h1)), 4)
+    for lado in (-1, 1):
+        tubo = [(w / 2 + lado * (_escalon(i / 12)[1] + 8), a_y(_escalon(i / 12)[0] + 150 * _escalon(i / 12)[2])) for i in range(13)]
+        for i, (x, y) in enumerate(tubo):
+            if i % 3 == 0:
+                pygame.draw.line(s, TINTA, (x, y), (x, a_y(_escalon(i / 12)[0])), 12)
+                pygame.draw.line(s, (240, 244, 252), (x, y), (x, a_y(_escalon(i / 12)[0])), 5)
+        pygame.draw.lines(s, TINTA, False, tubo, 20)
+        pygame.draw.lines(s, (255, 208, 60), False, tubo, 10)
+    return s
+
+
+def _camiones(c: Toma, t: float, desde: float, dos: bool) -> None:
+    """El saludo de los bomberos: arcos de agua por encima del avión."""
+    def crear():
+        s = pygame.Surface((640, 330), pygame.SRCALPHA)
+        rojo, hondo = (222, 40, 44), (150, 20, 34)
+        pygame.draw.rect(s, TINTA, (6, 60, 628, 220), border_radius=26)
+        pygame.draw.rect(s, rojo, (14, 68, 612, 204), border_radius=20)
+        pygame.draw.rect(s, hondo, (14, 206, 612, 66), border_radius=16)
+        pygame.draw.rect(s, PAPEL, (14, 188, 612, 20))
+        for x, an in ((456, 74), (544, 66)):
+            pygame.draw.rect(s, TINTA, (x, 88, an, 84), border_radius=10)
+            pygame.draw.rect(s, (130, 184, 236), (x + 7, 95, an - 14, 70), border_radius=6)
+        for x in range(40, 430, 96):
+            pygame.draw.rect(s, TINTA, (x, 92, 82, 80), border_radius=8)
+            pygame.draw.rect(s, (206, 212, 226), (x + 6, 98, 70, 68), border_radius=5)
+        pygame.draw.rect(s, TINTA, (180, 20, 130, 46), border_radius=10)
+        pygame.draw.rect(s, (200, 206, 222), (188, 27, 114, 34), border_radius=7)
+        pygame.draw.rect(s, TINTA, (468, 40, 110, 26), border_radius=8)
+        for x in (118, 250, 508):
+            for r, color in ((54, TINTA), (28, (196, 202, 216)), (12, TINTA)):
+                pygame.draw.circle(s, color, (x, 274), r)
+        return s
+    for lado in (-1, 1) if dos else (1,):
+        x = 640 + lado * 1010
+        img = c.capa(('bomberos', lado), lambda lado=lado: pygame.transform.flip(crear(), lado > 0, False))
+        c.sombra(x, 330)
+        c.imagen(img, x, SUELO + 10, 1.15, 0, 'midbottom')
+        c.luz(x - lado * 230, SUELO - 340, 260, (255, 50, 50) if int(t / 190 + lado) % 2 else (70, 110, 255), .9)
+        k = tramo(t, desde, 700, lambda u: u)
+        if c.s is None or k <= 0:
+            continue
+        x0, x1 = x + lado * 70, 640 + lado * 130              # del cañón al centro, por encima de todo
+        for chorro in range(3):
+            cima = 1230 + chorro * 70
+            punto = lambda u: (_mix(x0, x1 - lado * chorro * 60, u), SUELO - 330 - (cima - 330) * 4 * u * (1 - u) * (1 if u < .5 else 1) - 420 * u * u)
+            pts = [c.m(*punto(i / 20 * k)) for i in range(21)]
+            pygame.draw.lines(c.s, (150, 200, 244), False, pts, max(2, round((26 - chorro * 7) * c.z)))
+            pygame.draw.lines(c.s, (236, 248, 255), False, pts, max(1, round((10 - chorro * 2) * c.z)))
+            for i in range(26):                              # las gotas que se sueltan
+                u = (i / 26 + t / 1500) % 1 * k
+                gx, gy = punto(u)
+                cae = 30 + 190 * u * ruido(i + chorro * 30)
+                px, py = c.m(gx + 40 * (ruido(i * 3 + chorro) - .5), gy + cae)
+                pygame.draw.circle(c.s, (214, 236, 255), (round(px), round(py)), max(1, round((5 + 7 * ruido(i)) * c.z)))
 
 
 def _pista() -> pygame.Surface:

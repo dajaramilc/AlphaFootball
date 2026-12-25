@@ -155,7 +155,7 @@ def registrar_partido(estado: dict, local, visitante, gl: int, gv: int, modo: st
     `pos_antes` = puesto de liga antes del partido (para 'salvado')."""
     nuevos: list = []
     try:
-        if modo not in ('liga', 'copa') or estado.get('mi_equipo') is None:
+        if modo not in ('liga', 'copa') or estado.get('mi_equipo') is None or estado.get('torneo_libre'):      # la Copa Alpha va aparte
             return nuevos
         es_local = _es_mi(estado, local)
         gf, gc = (int(gl), int(gv)) if es_local else (int(gv), int(gl))

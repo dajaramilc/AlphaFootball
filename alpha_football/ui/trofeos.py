@@ -4,7 +4,7 @@ ALPHA FOOTBALL — TROFEOS Y BANDERAS DE TINTA
 Un trofeo propio por competición, dibujado con código: la orejona de Europa, la copa con pedestal de placas de
 Sudamérica, el globo de la Intercontinental y la copa coronada de las ligas. Y la bandera de cada país en grises.
 
-    trofeos.trofeo(screen, 'champions', centro, alto)
+    trofeos.trofeo(screen, 'champions', centro, alto)      # a color (copas.py); `imagen` la da en grises
     trofeos.bandera(screen, 'premier', rect)
 Se dibujan una vez por tamaño (M.capa).
 """
@@ -211,7 +211,8 @@ def imagen(cual: str, alto: int, halo: int = 0) -> pygame.Surface:
 
 
 def trofeo(screen, cual: str, centro: tuple, alto: int = 100, halo: int = 0) -> pygame.Rect:
-    s = imagen(cual, alto, halo)
+    from alpha_football.ui import copas
+    s = copas.imagen(cual, alto, True, halo) if copas.de_quien(cual) else imagen(cual, alto, halo)
     r = s.get_rect(center=(int(centro[0]), int(centro[1])))
     screen.blit(s, r)
     return r

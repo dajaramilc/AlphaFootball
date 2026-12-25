@@ -353,6 +353,19 @@ def test_ficha_sin_contrato():
     print("  test_ficha_sin_contrato: OK")
 
 
+def test_sin_barba():
+    from types import SimpleNamespace as N
+    from alpha_football import aspecto as A
+    from alpha_football.ui import figuras_tinta as F, laminas as L
+    for i in range(300):
+        assert A.de(N(id=i, nombre_completo=f'Pelado {i}', edad=15 + i % 5, nacionalidad=''))['barba'] == 'no'
+    assert any(A.de(N(id=i, nombre_completo=f'Adulto {i}', edad=27, nacionalidad=''))['barba'] != 'no' for i in range(60))
+    modelo = L._protagonistas({'clubes': [{'nombre': 'Real Vardrid'}], 'jugadores': []})[0]
+    with F.juveniles():
+        assert all(F.comparsa(modelo, n).rasgos['barba'] == 'no' for n in range(40))
+    assert any(F.comparsa(modelo, n).rasgos['barba'] != 'no' for n in range(40))
+
+
 TESTS = [test_generar_canterano_rangos, test_cantera_inicial_y_guardado, test_cantera_corrupta_y_cambio_de_club,
          test_renovar_crecen_llegan_y_topes, test_renovar_inicio_cumplen_anios_y_se_van_por_edad,
          test_joya_forzada_y_no_se_va_por_azar, test_revisar_jornada_hitos, test_correo_de_joya,
@@ -360,7 +373,7 @@ TESTS = [test_generar_canterano_rangos, test_cantera_inicial_y_guardado, test_ca
          test_subir_cumple_objetivo_fichar_joven,
          test_ia_sube_canteranos, test_ia_joya_en_prensa, test_revisar_jornada_incluye_ia,
          test_pantalla_cantera, test_pantalla_registrada_con_ayuda_y_atajos,
-         test_ia_reemplazado_queda_libre, test_nombres_de_cantera_reservados, test_ficha_sin_contrato]
+         test_ia_reemplazado_queda_libre, test_nombres_de_cantera_reservados, test_ficha_sin_contrato, test_sin_barba]
 
 if __name__ == '__main__':
     fail = 0

@@ -254,15 +254,32 @@ def persona(jugador: Any = None, club: Any = None, salto: int = 0, traje: bool =
     return Persona(rasgos, ropa, numero, nombre, nom_club, (tuple(rasgos.values()), tuple(map(str, ropa.values())), numero))
 
 
+_edades = threading.local()
+
+
+@contextmanager
+def juveniles(si: bool = True):
+    """Los compañeros sin nombre que se dibujen dentro son de la cantera: a ninguno le ha salido barba."""
+    antes = getattr(_edades, 'juvenil', False)
+    _edades.juvenil = bool(si)
+    try:
+        yield
+    finally:
+        _edades.juvenil = antes
+
+
 def comparsa(modelo: Persona, n: int) -> Persona:
     """Un compañero sin nombre: la misma camiseta, otra cara y otro número."""
     yo = SimpleNamespace(id=f"{modelo.club}-{n}")
     r = next((x for x in (P.rasgos(yo, k) for k in range(9)) if x['pelo'] != modelo.rasgos['pelo']), P.rasgos(yo))
+    joven = getattr(_edades, 'juvenil', False)
+    if joven:
+        r = {**r, 'barba': 'no', 'anos': 0}
     ropa = modelo.ropa
     if ropa.get('guantes') or ropa.get('traje'):
         ropa = dict(ropa_de(identidad.de(modelo.club)))
     numero = next(x for x in (2 + (n * 7 + i) % 22 for i in range(30)) if str(x) != str(modelo.numero))
-    return Persona(r, ropa, numero, '', modelo.club, ('c', n) + modelo.clave)
+    return Persona(r, ropa, numero, '', modelo.club, ('c', n, joven) + modelo.clave)
 
 
 # ════════════════════════════════════════════════════════════ poses

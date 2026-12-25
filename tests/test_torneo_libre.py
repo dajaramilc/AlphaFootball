@@ -373,6 +373,19 @@ def jugar_en_vivo(e, captura=None):
     raise AssertionError(f"el partido no termina: {e.get('sim_estado')} min {e.get('sim_minuto')}")
 
 
+def test_no_suma_trofeos_a_la_carrera():
+    from alpha_football import album, logros, momentos
+    e = carrera()
+    todo = lambda: json.dumps([e['datos_carrera'], logros.logros(e), momentos.lista(e)], sort_keys=True, default=str)
+    antes = todo()
+    rival = next(q for q in e['liga'].equipos if q is not e['mi_equipo'])
+    e['torneo_libre'] = {'t': {}, 'ref': (0, 0)}
+    assert logros.registrar_partido(e, e['mi_equipo'], rival, 5, 0, 'copa') == [] and todo() == antes
+    del e['torneo_libre']
+    assert logros.registrar_partido(e, e['mi_equipo'], rival, 5, 0, 'copa') is not None and todo() != antes
+    assert not {'torneo_libre', 'copa_alpha'} & set(getattr(album, 'NOMBRE_TITULO', {}))
+
+
 def test_torneo_completo_por_pantallas():
     TL.CARPETA = tempfile.mkdtemp()
     random.seed(5)
