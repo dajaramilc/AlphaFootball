@@ -38,11 +38,11 @@ from alpha_football.ui import finanzas_comun as FC
 
 logger = logging.getLogger(__name__)
 
-# veredicto arriba; OBLIGATORIOS en dos tarjetas grandes; EXTRA en tres; termina en y=696 (barra de atajos)
+# veredicto arriba; OBLIGATORIOS en dos tarjetas grandes; EXTRA en cinco; termina en y=696 (barra de atajos)
 R_TOP = pygame.Rect(24, 104, 1232, 120)
 R_LOCAL = pygame.Rect(24, 258, 610, 232)
 R_FIN = pygame.Rect(646, 258, 610, 232)
-R_INTER, R_NAC, R_MARCA, R_JUV = (pygame.Rect(24 + i * 311, 518, 299, 178) for i in range(4))
+R_INTER, R_NAC, R_MARCA, R_JUV, R_CIUDAD = (pygame.Rect(24 + i * 248, 518, 240, 178) for i in range(5))
 R_AYUDA_META = pygame.Rect(R_LOCAL.right - 48, R_LOCAL.y + 4, 36, 32)
 R_REGLAS = pygame.Rect(SCREEN_W // 2 - 380, 150, 760, 368)   # v0.4.11.0: una fila más (antes 330)
 # v0.4.17.0: pasarse del tope además trae la sanción de la liga (sancion_liga.py)
@@ -51,8 +51,9 @@ TEXTO_REGLA_TOPE = "Pasar el tope o el saldo mínimo = objetivo fallado; el tope
 
 def rect_boton(tarjeta: pygame.Rect) -> pygame.Rect:
     """El botón «arréglalo» de una tarjeta: abajo a la derecha."""
-    ancho = 190 if tarjeta.width > 500 else 132
-    return pygame.Rect(tarjeta.right - ancho - 12, tarjeta.bottom - 44, ancho, 34)
+    if tarjeta.width > 500:
+        return pygame.Rect(tarjeta.right - 202, tarjeta.bottom - 44, 190, 34)
+    return pygame.Rect(tarjeta.right - 142, tarjeta.bottom - 42, 130, 32)
 
 
 def _volver() -> pygame.Rect:
@@ -75,10 +76,12 @@ def acciones(estado: dict, c: dict) -> dict:
     if oj:
         out['juv'] = {'fichar_joven': ("FICHAR", 'buscador'), 'edad': ("VER CONTRATOS", 'contratos')}.get(
             oj.get('tipo'), ("VER CANTERA", 'cantera'))
+    if D.definir_objetivo_ciudad(estado):
+        out['ciudad'] = ("IR A LA CIUDAD", 'ciudad')
     return out
 
 
-_RECTS = {'local': R_LOCAL, 'fin': R_FIN, 'inter': R_INTER, 'nac': R_NAC, 'marca': R_MARCA, 'juv': R_JUV}
+_RECTS = {'local': R_LOCAL, 'fin': R_FIN, 'inter': R_INTER, 'nac': R_NAC, 'marca': R_MARCA, 'juv': R_JUV, 'ciudad': R_CIUDAD}
 
 
 def texto_pedido(ped: dict, jugados: int, puntos: int = 0) -> str:
@@ -207,15 +210,19 @@ def _finanzas(screen, estado, c) -> None:
 
 def _extra(screen, r, titulo: str, oc, derecha: str, frac: float, como: str, premio: str, vacio: str) -> None:
     M.vineta(screen, r)
-    M.titulo_bloque(screen, r, titulo, derecha, 36)
-    x, ancho = r.x + 14, r.width - 28
+    pygame.draw.rect(screen, M.TINTA, (r.x, r.y, r.width, 34))
+    hueco = M.fuente(15, 'negrita').size(derecha)[0] + 10 if derecha else 0
+    M.texto(screen, titulo, (r.x + 12, r.y + 18), 22, 'titulo', M.PAPEL, 'midleft', r.width - 24 - hueco, 15)
+    if derecha:
+        M.texto(screen, derecha, (r.right - 10, r.y + 18), 15, 'negrita', M.PAPEL, 'midright')
+    x, ancho = r.x + 12, r.width - 24
     if not oc:
-        M.parrafo(screen, vacio, (x, r.y + 50, ancho, r.height - 60), 18, 'negrita', M.GRIS)
+        M.parrafo(screen, vacio, (x, r.y + 46, ancho, r.height - 54), 17, 'negrita', M.GRIS)
         return
-    _lineas(screen, oc['texto'], x, r.y + 54, ancho, 19, 'negrita', 2)
-    M.barra(screen, (x, r.y + 94, ancho, 12), frac, 1.0, M.TINTA)
-    M.texto(screen, como, (x, r.y + 122), 17, ancla='midleft', ancho=ancho)
-    M.texto(screen, premio, (x, r.bottom - 26), 16, 'texto', M.GRIS, 'midleft', rect_boton(r).x - x - 8)
+    _lineas(screen, oc['texto'], x, r.y + 50, ancho, 17, 'negrita', 2, paso=20)
+    M.barra(screen, (x, r.y + 86, ancho, 10), frac, 1.0, M.TINTA)
+    _lineas(screen, como, x, r.y + 108, ancho, 15, 'texto', 2, paso=17)
+    M.texto(screen, premio, (x, r.bottom - 26), 15, 'texto', M.GRIS, 'midleft', rect_boton(r).x - x - 8)
 
 
 def _avance_nacional(estado, oc) -> tuple:
@@ -230,7 +237,7 @@ def _avance_nacional(estado, oc) -> tuple:
 
 
 def _extras(screen, estado) -> None:
-    premio = f"+{D.CALIF_SECUNDARIO['cumplido']} / {D.CALIF_SECUNDARIO['fallado']} de calif."
+    premio = f"+{D.CALIF_SECUNDARIO['cumplido']} / −{abs(D.CALIF_SECUNDARIO['fallado'])} calif."
     oc = D.definir_objetivo_copa(estado)
     frac, como, derecha = 0.0, "", ""
     if oc:
@@ -240,15 +247,16 @@ def _extras(screen, estado) -> None:
         como = f"Vas en: {fase}. " + (f"Faltan {im - ia} ronda{'s' if im - ia != 1 else ''}." if ia < im else "¡Hecho!")
         derecha = "CUMPLIDO" if ia >= im else "En curso"
     _extra(screen, R_INTER, "Internacional", oc, derecha, frac, como,
-           f"+{D.CALIF_COPA['cumplido']} / {D.CALIF_COPA['fallado']} de calif.",
+           f"+{D.CALIF_COPA['cumplido']} / −{abs(D.CALIF_COPA['fallado'])} calif.",
            "Este año, copa por televisión. Clasifica en tu liga para jugar la próxima.")
     oc, (frac, como, derecha) = D.definir_objetivo_nacional(estado), (0.0, "", "")
     if oc:
         frac, como, derecha = _avance_nacional(estado, oc)
     _extra(screen, R_NAC, "Copa nacional", oc, derecha, frac, como,
-           f"+{D.CALIF_COPA_NAC['cumplido']} / {D.CALIF_COPA_NAC['fallado']} de calif.", "Tu país no tiene copa este año.")
+           f"+{D.CALIF_COPA_NAC['cumplido']} / −{abs(D.CALIF_COPA_NAC['fallado'])} calif.", "Tu país no tiene copa este año.")
     for r, titulo, oc2 in ((R_MARCA, "Marca", D.definir_objetivo_marca(estado)),
-                           (R_JUV, "Juveniles", D.definir_objetivo_juveniles(estado))):
+                           (R_JUV, "Juveniles", D.definir_objetivo_juveniles(estado)),
+                           (R_CIUDAD, "Ciudad deportiva", D.definir_objetivo_ciudad(estado))):
         frac, como, derecha = 0.0, "", ""
         if oc2:
             hecho = D.cumplido_secundario(estado, oc2)
@@ -256,7 +264,10 @@ def _extras(screen, estado) -> None:
             como = "¡Hecho!" if hecho else f"Llevas el {round(frac * 100)} %."
             tipo = oc2.get('tipo')
             try:
-                if tipo == 'camisetas':     # v0.4.27.0: la venta de camisetas, a la vista en Marca
+                if r is R_CIUDAD:
+                    from alpha_football import ciudad
+                    como = "¡Hecho!" if hecho else ciudad.avance_objetivo(estado, oc2)[1]
+                elif tipo == 'camisetas':     # v0.4.27.0: la venta de camisetas, a la vista en Marca
                     from alpha_football.finanzas import cobrado_camisetas
                     como = (f"Llevas {FC.dinero(cobrado_camisetas(estado, oc2.get('temporada')))} de "
                             f"{FC.dinero(oc2.get('meta', 0))} en camisetas")
@@ -307,7 +318,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             elif clic:
                 for clave, (_t, adonde) in botones.items():
                     if rect_boton(_RECTS[clave]).collidepoint(clic):
-                        return FC.abrir(estado, adonde)
+                        return 'ciudad_screen' if adonde == 'ciudad' else FC.abrir(estado, adonde)
 
         draw_gradient_bg(screen)
         M.cabecera(screen, "Objetivos", mouse_pos,

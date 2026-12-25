@@ -1182,8 +1182,9 @@ def sprite(k: str, nivel: int, equipo, uno: tuple, dos: tuple, escala: float = 1
     base = max(4, int(piso * escala) - usado.y)
     sombra, alto_s = _sombra(img, base, 60 if hora == 'noche' else 88)
     vivos = [(v[0], (v[1] - w / 2) * escala, (v[2] - piso) * escala, *v[3:]) for v in p.vivos]
-    if len(_SPRITES) > 90:
-        _SPRITES.clear()
+    if len(_SPRITES) > 120:
+        for vieja in list(_SPRITES)[:40]:
+            _SPRITES.pop(vieja, None)
     _SPRITES[clave] = hecho = {
         'img': img.convert_alpha() if pygame.display.get_surface() else img,
         'sombra': sombra.convert_alpha() if pygame.display.get_surface() else sombra,
@@ -1200,4 +1201,12 @@ def miniatura(k: str, nivel: int, equipo, uno: tuple, dos: tuple, tam: tuple, ra
         img = sprite(k, nivel, equipo, uno, dos, 1.25 if tam[1] > 200 else 1.0, 'dia', ramas, letras=False)['img']
         f = min(tam[0] / img.get_width(), tam[1] / img.get_height(), 1.0)
         return pygame.transform.smoothscale(img, (max(1, int(img.get_width() * f)), max(1, int(img.get_height() * f))))
-    return M.capa(('ciudad_mini', k, nivel, getattr(equipo, 'nombre', ''), uno, dos, tam, ramas), crear)
+    clave = (k, nivel, getattr(equipo, 'nombre', ''), uno, dos, tam, ramas)
+    if clave not in _MINIS:
+        if len(_MINIS) > 120:
+            _MINIS.clear()
+        _MINIS[clave] = crear()
+    return _MINIS[clave]
+
+
+_MINIS: dict = {}

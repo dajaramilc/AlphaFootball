@@ -42,6 +42,22 @@ CIELOS = {'amanecer': ((120, 150, 214), (255, 206, 178)), 'dia': ((92, 172, 230)
 CONFETI = ((232, 74, 82), (252, 206, 84), (96, 176, 108), (82, 142, 212), (255, 255, 255))
 
 
+_PIEZAS: dict = {}
+MAX_PIEZAS = 1400                       # la gente ocupa muchas (camisa, paso, tamaño), pero son diminutas
+
+
+def capa(clave: tuple, crear) -> pygame.Surface:
+    """Como M.capa, en un cajón aparte: aquí caben muchas y al llenarse solo salen las más viejas (sin tirón)."""
+    s = _PIEZAS.get(clave)
+    if s is None:
+        s = crear()
+        if len(_PIEZAS) >= MAX_PIEZAS:
+            for vieja in list(_PIEZAS)[:MAX_PIEZAS // 4]:
+                _PIEZAS.pop(vieja, None)
+        _PIEZAS[clave] = s
+    return s
+
+
 # ════════════════════════════════════════════════════════════ hora, estación y clima
 
 def hora_de(h: int) -> str:
@@ -103,7 +119,7 @@ def _cielo(hora: str, clima: str) -> pygame.Surface:
             pygame.draw.circle(s, T, (x, y), 28)
             pygame.draw.circle(s, color, (x, y), 25)
         return s.convert() if pygame.display.get_surface() else s
-    return M.capa(('ciu_cielo', hora, clima), crear)
+    return capa(('ciu_cielo', hora, clima), crear)
 
 
 def _nube(hora: str, clima: str, k: int) -> pygame.Surface:
@@ -122,7 +138,7 @@ def _nube(hora: str, clima: str, k: int) -> pygame.Surface:
         pygame.draw.rect(s, mezcla(claro, (110, 130, 180), .28), (37, 65, 220, 24), border_radius=12)
         w = (190, 140, 112)[k % 3]
         return pygame.transform.smoothscale(s, (w, int(w * .37)))
-    return M.capa(('ciu_nube', hora, clima, k), crear)
+    return capa(('ciu_nube', hora, clima, k), crear)
 
 
 def _lienzo(alto: int) -> tuple:
@@ -171,7 +187,7 @@ def _fondo(hora: str, estacion: str, clima: str) -> pygame.Surface:
             s.blit(p.brillo, (0, 0))
         s = pygame.transform.smoothscale(s, (W, alto))
         return s.convert_alpha() if pygame.display.get_surface() else s
-    return M.capa(('ciu_fondo', hora, estacion, clima), crear)
+    return capa(('ciu_fondo', hora, estacion, clima), crear)
 
 
 def _pasto(p: Pluma, y0, y1, color, estacion, clima, azar, matas=70):
@@ -266,7 +282,7 @@ def _suelo(plano: int, hora: str, estacion: str, clima: str) -> pygame.Surface:
                     p.elipse(x, y(PISO + 7), 16, 11, mezcla(HOJAS[estacion], (20, 60, 60), .35), 0)
                     p.elipse(x - 4, y(PISO + 3), 6, 3, mezcla(HOJAS[estacion], (255, 255, 200), .2), 0)
         return _cerrar(s, alto, hora, clima)
-    return M.capa(('ciu_suelo', plano, hora, estacion, clima), crear)
+    return capa(('ciu_suelo', plano, hora, estacion, clima), crear)
 
 
 def _adorno(cual: str, uno: tuple, dos: tuple, hora: str) -> pygame.Surface:
@@ -298,7 +314,7 @@ def _adorno(cual: str, uno: tuple, dos: tuple, hora: str) -> pygame.Surface:
             p.elipse(49, 10, 1.6, 1.6, T, 0)
         _tenir(s, hora, 'sol')
         return pygame.transform.smoothscale(s, (90, 80))
-    return M.capa(('ciu_adorno', cual, uno, dos, hora), crear)
+    return capa(('ciu_adorno', cual, uno, dos, hora), crear)
 
 
 ADORNOS = {'mural': (66, 566), 'huerta': (110, PISO - 2), 'estatua': (858, PISO - 2)}
@@ -336,7 +352,7 @@ def persona(camisa: tuple, n: int, fase: int, alto: int, hora: str = 'dia', casc
             lin((5.5, 5.6), (16.5, 5.6), 1.6, pelo)
         _tenir(s, hora, 'sol')
         return pygame.transform.smoothscale(s, (int(22 * alto / 30), int(32 * alto / 30)))
-    return M.capa(('ciu_persona', camisa, n % 12, fase, alto, hora, casco), crear)
+    return capa(('ciu_persona', camisa, n % 12, fase, alto, hora, casco), crear)
 
 
 def _poner(screen, img, x, y) -> None:
@@ -374,7 +390,7 @@ def _bus(uno: tuple, dos: tuple, hora: str, cual: int) -> pygame.Surface:
         if noche:
             p.elipse(w - 3, h - 13, 2.4, 2.4, (255, 244, 190), 0)
         return pygame.transform.smoothscale(s, (w, h))
-    return M.capa(('ciu_bus', uno, dos, hora, cual), crear)
+    return capa(('ciu_bus', uno, dos, hora, cual), crear)
 
 
 def _bola(radio: int, color: tuple, alfa: int) -> pygame.Surface:
@@ -382,7 +398,7 @@ def _bola(radio: int, color: tuple, alfa: int) -> pygame.Surface:
         s = pygame.Surface((radio * 2 + 2, radio * 2 + 2), pygame.SRCALPHA)
         pygame.draw.circle(s, (*color, alfa), (radio + 1, radio + 1), radio)
         return s
-    return M.capa(('ciu_bola', radio, color, alfa), crear)
+    return capa(('ciu_bola', radio, color, alfa), crear)
 
 
 def _humo(screen, x, y, t, i, color=(250, 250, 250), sube=34, crece=7) -> None:
@@ -485,7 +501,7 @@ def _vivos(screen, x0, y0, sp: dict, t: float, uno, dos, hora: str) -> None:
             pygame.draw.circle(screen, P, (round(bx), round(y - sube)), 3)
         elif que == 'foco' and hora == 'noche':
             w = v[3] * e
-            haz = M.capa(('ciu_haz', round(w)), lambda: _haz(w))
+            haz = capa(('ciu_haz', round(w)), lambda: _haz(w))
             screen.blit(haz, (x - haz.get_width() / 2, y - 4))
             for k in range(int(v[3] // 8)):
                 pygame.draw.circle(screen, (255, 250, 220), (round(x + (-v[3] / 2 + 4 + k * 8) * e), round(y - 2)), 3)
@@ -769,7 +785,7 @@ def estreno(screen, r: pygame.Rect, k: str, a: int, titulo: str, equipo, uno: tu
     t = ms / 1000
     antes = screen.get_clip()
     screen.set_clip(r)
-    screen.blit(M.capa(('ciu_estreno', r.size, uno), lambda: _fondo_estreno(r.size, uno)), r.topleft)
+    screen.blit(capa(('ciu_estreno', r.size, uno), lambda: _fondo_estreno(r.size, uno)), r.topleft)
     piso, cx = r.bottom - 118, r.centerx
     mw, alto = TAMANOS[k]
     e = round(min(2.1, 700 / (2 * mw), 350 / alto), 2)

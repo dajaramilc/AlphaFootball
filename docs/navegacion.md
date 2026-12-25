@@ -59,7 +59,7 @@ ya entra; uno dibujado a mano necesita `navegacion.registrar(rect)`. Una pantall
 | otras_ligas_screen | Propio | País, división, copas (C / X), volver | — |
 | plantilla_screen | Dirección | Lista, columnas, orden, ficha, préstamos, liberar, dorsal (N) | — |
 | cantera_screen | Dirección | Lista, subir, liberar, volver | — |
-| ciudad_screen | Propio | Las 7 instalaciones (flechas, Tab / LB RB), construir (Enter / C) y confirmar (← →, Enter), volver | — |
+| ciudad_screen | Propio | Las 10 instalaciones (flechas, Tab / LB RB); a la derecha del todo, los botones de la ficha (↑ ↓, Enter): especialidad (X), encargado (E), informe del rival (I), construir (Enter / C) y suceso (S). Ventanas: ← → o ↑ ↓, Enter, Esc. La inauguración se salta con cualquier tecla; volver | — |
 | calendario_screen | Dirección | Días (simular hasta ahí), meses, volver | — |
 | buscador_screen | Dirección | Nombre, filtros, orden, resultados, fichar, préstamo, favorito | — |
 | favoritos_screen | Dirección | Buscar, lista, fichar, préstamo, quitar | — |

@@ -992,8 +992,10 @@ def _ayuda_ciudad(estado: dict) -> list:
     from alpha_football.ui import ciudad_screen as CS
     r = CS._rects()
     return [
-        (r['pano'], "La ciudad", "Flechas, Tab o clic para elegir un edificio. Los cuadritos son su nivel, de 1 a 5."),
+        (r['pano'], "La ciudad", "Flechas, Tab o clic para elegir edificio. Cuadritos: su nivel, de 1 a 5. Estrella: hay especialidad por elegir."),
         (r['ficha'], "Ficha", "Lo que da hoy, lo que dará, cuánto cuesta y cuántos días tarda. Máximo dos obras a la vez."),
+        (r['rama'], "Especialidad", "En los niveles 3 y 5 se elige una de dos ramas (X). Cambiarla cuesta."),
+        (r['encargado'], "Encargado", "Tres candidatos con virtudes y mañas (E). Cobra sueldo; sin él todo sigue igual."),
         (r['construir'], "Construir", "Enter o C; pide confirmación. Luego cada nivel nuevo cobra mantenimiento."),
         (r['volver'], "Volver", "Regresa al hub (también ESC)."),
     ]
@@ -1061,6 +1063,7 @@ def _ayuda_objetivos(estado: dict) -> list:
         (O.R_INTER, "Internacional", "Extra: meta de copa y fase alcanzada (solo calificación)."),
         (O.R_MARCA, "Marca", "Extra: meta de marca de la temporada: +4 / −3 de calificación."),
         (O.R_JUV, "Juveniles", "Extra: meta de juveniles de la temporada: +4 / −3 de calificación."),
+        (O.R_CIUDAD, "Ciudad deportiva", "Extra: la obra que pide la directiva: +4 / −3 de calificación. El botón te lleva."),
         (O._volver(), "Volver", "Regresa al hub (también ESC)."),
     ]
 

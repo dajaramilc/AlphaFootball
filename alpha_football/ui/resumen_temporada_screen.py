@@ -675,8 +675,14 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             de_liga, de_copa = _bono(estado, liga, puesto)
             r = M.vineta(screen, R_BONO)
             M.texto(screen, f"+${de_liga + de_copa:,}", (r.x + 18, r.centery + 3), 50, 'titulo', ancla='midleft', ancho=330)
-            M.texto(screen, "Bono de fin de temporada", (r.x + 370, r.y + 14), 20, 'negrita', ancho=410)
-            M.texto(screen, f"Liga ${de_liga:,}  ·  Copa ${de_copa:,}", (r.x + 370, r.y + 41), 18, 'texto', M.GRIS, ancho=410)
+            M.texto(screen, "Bono de fin de temporada", (r.x + 370, r.y + 7), 20, 'negrita', ancho=410)
+            M.texto(screen, f"Liga ${de_liga:,}  ·  Copa ${de_copa:,}", (r.x + 370, r.y + 30), 17, 'texto', M.GRIS, ancho=410)
+            from alpha_football import ciudad, directiva
+            oc = directiva.definir_objetivo_ciudad(estado)
+            if oc:                                        # lo que pidieron en la ciudad deportiva
+                hecho = ciudad.avance_objetivo(estado, oc, al_cierre=True)[0] >= 1
+                M.texto(screen, f"Ciudad: {oc['texto']} ({'cumplido' if hecho else 'fallado'})", (r.x + 370, r.y + 51), 17, 'negrita',
+                        M.TINTA if hecho else M.ROJO, ancho=410)
         except Exception as e_bono:
             logger.error(f"Error al mostrar el bono de la temporada: {e_bono}")
 
