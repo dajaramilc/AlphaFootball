@@ -215,6 +215,7 @@ TARJETAS = {
         ("CANTERA", "Juveniles del club: súbelos o libéralos", 'cantera_screen'),   # v4.8.0
         ("CALENDARIO", "Tus partidos de liga y copa, día por día", 'calendario_screen'),   # v0.4.11.0
         ("ENTRENAMIENTO", "La semana, los enfoques y los cursos", 'entrenamiento'),
+        ("CIUDAD DEPORTIVA", "Estadio, clínica, academia y más: a construir", 'ciudad_screen'),
     ],
     'negociaciones': [
         ("NEGOCIAR", "Buscador de jugadores de todas las ligas", 'buscador_screen'),
@@ -1440,6 +1441,9 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             inicializar_calendario_liga(liga)
         except Exception as error_fixtures:
             logger.error(f"Error al inicializar fixtures de liga: {error_fixtures}")
+
+        from alpha_football import ciudad      # recién cargada la partida, la plantilla vuelve a tener su ciudad
+        ciudad.marcar(estado)
 
         try:  # v2.9.1 / v0.5.0: despido, veredicto o ascensos/descensos pendientes (también de un save)
             from alpha_football.ui.resumen_temporada_screen import (

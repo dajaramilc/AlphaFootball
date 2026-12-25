@@ -104,7 +104,15 @@ def cuentas(estado: dict) -> dict:
     # las mismas cuentas que finanzas.procesar_jornada, suponiendo empates en casa
     taquilla = int(base * F.TAQUILLA_FRAC / max(1, n / 2)) * locales
     camisetas = F.ingreso_anual_camisetas(estado) // n
-    proyeccion = saldo + (patro + camisetas - masa // n) * restantes + taquilla - deuda
+    mantenimiento = 0
+    try:
+        from alpha_football import ciudad
+        taquilla = int(taquilla * ciudad.factor(estado, 'taquilla'))
+        patro = int(patro * ciudad.factor(estado, 'patrocinio'))
+        mantenimiento = ciudad.mantenimiento_anual(estado)
+    except Exception as e:
+        logger.error(f"No se pudo contar la ciudad deportiva: {e}")
+    proyeccion = saldo + (patro + camisetas - masa // n - mantenimiento // n) * restantes + taquilla - deuda
     sancion = None
     try:
         from alpha_football import sancion_liga as SL
@@ -131,7 +139,7 @@ def cuentas(estado: dict) -> dict:
             'proyeccion': proyeccion, 'gastable': gastable, 'motivo': motivo, 'sancion': sancion,
             'vencen': sum(1 for j in jugadores if int(getattr(j, 'contrato_anios', 2) or 0) <= 1
                           and not getattr(j, 'prestamo', None)),
-            'patro_libres': libres, 'en_rojo': int((estado.get('datos_carrera') or {}).get('jornadas_en_rojo', 0) or 0)}
+            'patro_libres': libres, 'mantenimiento': mantenimiento, 'en_rojo': int((estado.get('datos_carrera') or {}).get('jornadas_en_rojo', 0) or 0)}
 
 
 def veredicto(estado: dict, c: dict) -> tuple:

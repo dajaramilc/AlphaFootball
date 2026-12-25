@@ -934,6 +934,8 @@ def recomendar_fichajes(estado: dict, n: int = 3) -> list:
         return []
     from alpha_football.voluntad import opinion
     peor = necesidades(mi)
+    from alpha_football import ciudad      # la red de ojeadores afina el ojo con los jóvenes
+    ojo = 1.0 + ciudad.PASO_POTENCIAL_OJEADOR * ciudad.extra(estado, 'ojeadores')
     try:
         from alpha_football.market import puede_fichar
     except Exception:
@@ -955,7 +957,7 @@ def recomendar_fichajes(estado: dict, n: int = 3) -> list:
             continue
         mejora = j.overall - base
         extra_pot = max(0, (getattr(j, 'potencial', 0) or j.overall) - j.overall) * 0.3 if j.edad <= 23 else 0
-        puntaje = (mejora + extra_pot) / (1 + precio / max(1, mi.balance)) / op['exigencia']
+        puntaje = (mejora + extra_pot * ojo) / (1 + precio / max(1, mi.balance)) / op['exigencia']
         motivo = f"+{mejora} sobre tu {NOMBRE_LINEA.get(j.posicion, j.posicion)} más flojo ({base})"
         if extra_pot:
             motivo += f" · joven con potencial {j.potencial}"
@@ -978,6 +980,14 @@ def recomendar_fichajes(estado: dict, n: int = 3) -> list:
 def recomendaciones_ojeador(estado: dict) -> list:
     """Las del ojeador para la ventana actual/próxima: se calculan una vez por ventana."""
     clave = list(_clave_ventana(estado))
+    try:    # con red de ojeadores la lista además se rehace cada cierto número de días
+        from alpha_football import ciudad
+        x = ciudad.extra(estado, 'ojeadores')
+        if x:
+            cada = ciudad.DIAS_INFORME_OJEADOR[min(x, len(ciudad.DIAS_INFORME_OJEADOR) - 1)]
+            clave.append(ciudad.hoy(estado).toordinal() // cada)
+    except Exception as e:
+        logger.error(f"ojeador: sin datos de la red de ojeadores: {e}")
     dc = estado.setdefault('datos_carrera', {})
     guardado = dc.get('ojeador') or {}
     pool = {id(j): (j, club, et) for j, club, et in pool_buscador(estado)}

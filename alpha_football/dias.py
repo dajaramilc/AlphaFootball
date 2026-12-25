@@ -371,6 +371,7 @@ def revisar_dia(estado: dict, fecha: date) -> Optional[str]:
              ('copas_nacionales', 'revisar_jornada'),
              ('finanzas', 'caducar_fondos_ascenso'),
              ('intercontinental', 'revisar_jornada'),            # v0.4.26.0: la final de diciembre
+             ('ciudad', 'revisar_jornada'),                      # obras de la ciudad deportiva y pedido de la directiva
              ('premios', 'revisar_jornada'),                     # v0.4.17.0: galas del Balón de Oro y del Sudamericano
              # v0.4.27.0: el techo de 350 M$ ya no recorta cada día (solo el presupuesto nuevo al empezar temporada)
              ('market', 'sincronizar_valor_lesionados'))         # v0.4.27.0: el lesionado vale menos mientras lo está

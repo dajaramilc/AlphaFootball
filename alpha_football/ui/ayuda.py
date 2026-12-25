@@ -406,6 +406,7 @@ _TEXTO_TARJETA = {
     'team_screen': "Elige el once, el banco, la formación, el estilo, la mentalidad y las órdenes.",
     'plantilla_screen': "Tus jugadores con su ficha, y las pestañas de entrenamiento, contratos y préstamos.",
     'cantera_screen': "Juveniles del club: se renuevan cada 6 meses. Súbelos al primer equipo o libéralos.",
+    'ciudad_screen': "Estadio, clínica, academia y más: construye y mejora las instalaciones de tu club.",
     'calendario_screen': "Tus partidos de liga y copa con su fecha real. Van con 3 días entre sí: si chocan, uno se reprograma.",   # v0.4.11.0
     'buscador_screen': "Busca jugadores de todas las ligas por nombre, posición y rangos, y negocia su fichaje.",
     'favoritos_screen': "Tu lista de jugadores seguidos: búscalos y negocia su fichaje cuando quieras.",
@@ -986,6 +987,18 @@ def _ayuda_cantera(estado: dict) -> list:
     ]
 
 
+# ---------------------------------------------------------------- ciudad deportiva
+def _ayuda_ciudad(estado: dict) -> list:
+    from alpha_football.ui import ciudad_screen as CS
+    r = CS._rects()
+    return [
+        (r['pano'], "La ciudad", "Flechas, Tab o clic para elegir un edificio. Los cuadritos son su nivel, de 1 a 5."),
+        (r['ficha'], "Ficha", "Lo que da hoy, lo que dará, cuánto cuesta y cuántos días tarda. Máximo dos obras a la vez."),
+        (r['construir'], "Construir", "Enter o C; pide confirmación. Luego cada nivel nuevo cobra mantenimiento."),
+        (r['volver'], "Volver", "Regresa al hub (también ESC)."),
+    ]
+
+
 # ---------------------------------------------------------------- calendario (v0.4.11.0)
 def _ayuda_calendario(estado: dict) -> list:
     from alpha_football.ui import calendario_screen as KS
@@ -1147,6 +1160,7 @@ def _ayuda_album(estado: dict) -> list:
 AYUDA['album_screen'] = _ayuda_album
 AYUDA['historial_pases_screen'] = _ayuda_historial_pases
 AYUDA['cantera_screen'] = _ayuda_cantera
+AYUDA['ciudad_screen'] = _ayuda_ciudad
 AYUDA['calendario_screen'] = _ayuda_calendario
 AYUDA['patrocinios_screen'] = _ayuda_patrocinios
 AYUDA['ojeador_screen'] = _ayuda_ojeador

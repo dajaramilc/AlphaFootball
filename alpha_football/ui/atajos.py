@@ -46,6 +46,7 @@ ATAJOS = {
     'otras_ligas_screen': "↑ ↓ País · ← → División · C Copas · H Ayuda · ESC Volver",   # v3.8.0
     'plantilla_screen': "Enter Ficha · X Comparar · Tab Pestaña · F Línea · S Orden · C Curso · N Dorsal · T Vender · R Renovar · P Prestar · L Liberar · H Ayuda · ESC Volver",
     'cantera_screen': "↑ ↓ Canterano · S Subir · L Liberar · Enter Confirmar · H Ayuda · ESC Volver",
+    'ciudad_screen': "← ↑ ↓ → Edificio · Enter Construir · H Ayuda · ESC Volver",
     'calendario_screen': "← → Mes · Clic en un día Simular hasta ahí · O Opciones · H Ayuda · ESC Volver",   # v0.4.14.1
     'buscador_screen': "↑ ↓ Jugador · V Ficha · Tab Sección · Enter Buscar · Filtros · Solo libres · H Ayuda · ESC Volver",
     'favoritos_screen': "Tab Sección · ↑ ↓ Jugador · V Ficha · Enter Negociar · Supr Quitar · Clic en la caja Buscar · H Ayuda · ESC Volver",

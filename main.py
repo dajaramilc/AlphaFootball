@@ -163,6 +163,7 @@ MODULOS_PANTALLA = {
     'otras_ligas_screen': 'alpha_football.ui.otras_ligas_screen',
     'plantilla_screen': 'alpha_football.ui.plantilla_screen',
     'cantera_screen': 'alpha_football.ui.cantera_screen',              # v4.8.0
+    'ciudad_screen': 'alpha_football.ui.ciudad_screen',
     'calendario_screen': 'alpha_football.ui.calendario_screen',        # v0.4.11.0
     'buscador_screen': 'alpha_football.ui.buscador_screen',
     'favoritos_screen': 'alpha_football.ui.favoritos_screen',
