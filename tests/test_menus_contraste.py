@@ -13,6 +13,7 @@ import pygame  # noqa: E402
 
 import test_control_pantallas as T  # noqa: E402
 from alpha_football import finanzas, identidad, paises, pendientes  # noqa: E402
+from alpha_football.ui.menu import load_division_teams  # noqa: E402
 from alpha_football.ui import escenas_menu as E, hub_secciones as H, inicio as N, league_screen as L, manga as M, vinetas  # noqa: E402
 
 SECCIONES = ('direccion', 'oficina', 'negociaciones', 'finanzas')
@@ -87,8 +88,8 @@ def test_teclado_llega_a_todo():
     for tab in SECCIONES:
         e = hub(tab)
         pintar(e)
-        T.cuadro(e, [T.tecla(pygame.K_DOWN)])                         # despierta el foco
-        blancos = [b for b in T.NAV._anteriores] if hasattr(T.NAV, '_anteriores') else None
+        blancos = {tuple(b['rect']) for b in T.NAV._vista['blancos']}
+        assert {tuple(r) for r in L.rects_de_pestana(tab)} <= blancos, tab
         for (_t, _s, destino), r in zip(L.TARJETAS[tab], L.rects_de_pestana(tab)):
             e = hub(tab)
             pintar(e)
@@ -96,7 +97,6 @@ def test_teclado_llega_a_todo():
             T.cuadro(e)
             sale = T.cuadro(e, [T.tecla(pygame.K_RETURN)])
             assert sale == destinos.get(destino, destino), (tab, destino, sale)
-        assert blancos is None or len(blancos) >= len(L.TARJETAS[tab])
     print("  test_teclado_llega_a_todo: OK")
 
 
@@ -106,7 +106,7 @@ def test_casos_limite():
         for liga, division in (('betplay', 2), ('argentina', 1), ('mls', 1)):
             for tab in ('inicio',) + SECCIONES:
                 e = hub(tab)
-                otra = T.load_league_teams(liga, division=division)
+                otra = load_division_teams(liga, division)
                 mi = otra.equipos[0]
                 mi.alineacion_activa = T.alineacion_por_defecto(mi)
                 e.update(liga=otra, mi_equipo=mi, equipos=otra.equipos, alineacion_activa=mi.alineacion_activa)
@@ -132,7 +132,7 @@ def test_temporada_terminada_y_plantilla_rota():
     e = hub('inicio')
     pintar(e)
     for p in e['liga'].calendario:
-        p.jugado = True
+        p.jugado, p.goles_local, p.goles_visitante = True, 2, 1
     pintar(e)
     e = hub('direccion')
     e['mi_equipo'].alineacion_activa = e['alineacion_activa'] = None
@@ -157,9 +157,9 @@ def test_dos_temporadas_y_guardado():
     for temporada in (1, 2):
         e['temporada'] = temporada
         for jornada in (1, 6, 11, 22):
-            for p in getattr(e['liga'], 'calendario', []):
+            for n, p in enumerate(e['liga'].calendario):
                 if p.jornada < jornada and not p.jugado:
-                    p.jugado, p.goles_local, p.goles_visitante = True, (p.local_id + jornada) % 4, p.visitante_id % 3
+                    p.jugado, p.goles_local, p.goles_visitante = True, (n + jornada) % 4, n % 3
             e['liga'].jornada_actual = jornada
             for tab in ('inicio',) + SECCIONES:
                 e['hub_tab'] = tab

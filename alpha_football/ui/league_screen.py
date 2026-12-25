@@ -1099,9 +1099,9 @@ def _render_jornada(screen, estado, liga, mi_equipo, foco: int, mouse_pos) -> No
             pygame.draw.rect(screen, M.PAPEL, c)
         color = M.TINTA if mio else (212, 212, 212)
         medio = c.centerx
-        lado = w // 2 - 34
+        lado = w // 2 - 26
         gl, gv = (int(p.goles_local), int(p.goles_visitante)) if p.jugado else (0, 0)
-        for eid, x, ancla, gana in ((p.local_id, medio - 28, 'midright', gl > gv), (p.visitante_id, medio + 28, 'midleft', gv > gl)):
+        for eid, x, ancla, gana in ((p.local_id, medio - 23, 'midright', gl > gv), (p.visitante_id, medio + 23, 'midleft', gv > gl)):
             M.texto(screen, equipos.get(eid, '?'), (x, c.centery), px, 'negrita' if mio or gana else 'texto', color, ancla, lado, 14)
         M.texto(screen, f"{gl} - {gv}" if p.jugado else "vs", (medio, c.centery), px, 'negrita', color if p.jugado or mio else (150, 150, 150),
                 'center')

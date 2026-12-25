@@ -319,6 +319,25 @@ def lupa(p, uno: tuple) -> Callable:
     return pintar
 
 
+def cantera(chico, color: tuple) -> Callable:
+    """Un juvenil dominando el balón."""
+    def pintar(c):
+        c.caja(0, 0, 960, 600, color)
+        c.elipse(500, 566, 180, 22, (214, 186, 84))
+        F.cuerpo(c, 480, 356, 1.4, chico, 'domina', boca=2)
+        return 490, 300
+    return pintar
+
+
+def festejo(p) -> Callable:
+    """Un gol entre bengalas, para la foto de Momentos."""
+    def pintar(c):
+        _fondo(c, 'bengalas', (52, 24, 74), (240, 196, 220), 1.2, .5, .4)
+        F.cuerpo(c, 480, 352, 1.5, p, 'festejo', boca=1)
+        return 480, 300
+    return pintar
+
+
 def division(cual: int) -> Callable:
     """1ª: la copa entre focos. 2ª: el barro, la lluvia y las ganas."""
     if cual == 1:

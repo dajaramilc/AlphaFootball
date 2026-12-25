@@ -134,6 +134,39 @@ def _quieto(estado: dict) -> bool:
     return not estado.get('animaciones', True)
 
 
+# ════════════════════════════════════════════════════════════ los dibujos de las tarjetas
+TAMANOS = {'plantilla_screen': (370, 206), 'cantera_screen': (120, 166), 'ciudad_screen': (318, 124),
+           'buscador_screen': (770, 330), 'ojeador_screen': (254, 146), 'momentos_screen': (134, 118)}
+
+
+def _dibujo(estado: dict, destino: str) -> tuple:
+    """(clave, función que pinta) del dibujo de una tarjeta."""
+    from alpha_football.ui import laminas
+    mi = estado['mi_equipo']
+    if destino == 'plantilla_screen':
+        ps = [_persona(j, mi) for j in _mejores(mi)]
+        return ('trio', *(p.clave for p in ps)), E.trio(ps, E.color_de(mi))
+    if destino == 'cantera_screen':
+        chico = F.persona({'id': 'pelado de la cantera', 'nombre': 'Pelado', 'dorsal': 10}, mi)
+        return ('cantera', chico.clave), E.cantera(chico, NOTA)
+    if destino == 'ciudad_screen':
+        return ('estadio', E.color_de(mi)), E.estadio(E.color_de(mi))
+    if destino == 'buscador_screen':
+        dt = laminas.dt_de(estado)
+        return ('telefono', dt.clave), E.telefono(dt)
+    if destino == 'ojeador_screen':
+        p = F.persona({'id': 'recomendado del ojeador', 'nombre': 'X'}, {'nombre': 'X', 'principal': (214, 88, 28), 'secundario': PAPEL})
+        p.numero = ''
+        return ('lupa',), E.lupa(p, (128, 178, 240))
+    p = F.persona({'id': 'momento', 'nombre': '', 'dorsal': 10}, mi)
+    return ('momento', p.clave), E.festejo(p)
+
+
+def _escena(screen, r: pygame.Rect, estado: dict, destino: str, fondo: tuple) -> None:
+    clave, pintar = _dibujo(estado, destino)
+    E.poner(screen, r, clave, pintar, fondo, _quieto(estado))
+
+
 # ════════════════════════════════════════════════════════════ Dirección
 def _cancha(tam: tuple) -> pygame.Surface:
     """Media cancha vista desde arriba, en dos verdes y tiza."""
@@ -195,9 +228,7 @@ def _plantilla(screen, r, dato, estado, fuerte) -> None:
     mi = estado['mi_equipo']
     _hoja(screen, r)
     foto = pygame.Rect(r.x + 214, r.y, r.width - 214, r.height)
-    js = _mejores(mi)
-    ps = [_persona(j, mi) for j in js]
-    E.poner(screen, foto, ('trio', *(p.clave for p in ps)), E.trio(ps, E.color_de(mi)), E.color_de(mi), _quieto(estado))
+    _escena(screen, foto, estado, 'plantilla_screen', E.color_de(mi))
     M.poligono(screen, [(foto.x - 1, r.y), (foto.x + 46, r.y), (foto.x, r.bottom - 1), (foto.x - 1, r.bottom - 1)], PAPEL)
     _titulo(screen, "Plantilla", (r.x + 18, r.y + 30), 190, px=34)
     _cifra(screen, dato, r.x + 18, r.y + 98, 180, 96)
@@ -240,18 +271,8 @@ def _entrenamiento(screen, r, dato, estado, fuerte) -> None:
 
 
 def _cantera(screen, r, dato, estado, fuerte) -> None:
-    from alpha_football import identidad
     _hoja(screen, r, NOTA, fuerte=fuerte)
-    f = identidad.de(estado['mi_equipo'])
-    chico = F.persona({'id': 'pelado de la cantera', 'nombre': 'Pelado', 'dorsal': 10}, dict(f, nombre=estado['mi_equipo'].nombre))
-
-    def pintar(c):
-        c.caja(0, 0, 960, 600, NOTA)
-        c.elipse(500, 566, 180, 22, (214, 186, 84))
-        F.cuerpo(c, 480, 356, 1.4, chico, 'domina', boca=2)
-        return 490, 300
-    foto = pygame.Rect(r.right - 126, r.y + 6, 120, r.height - 12)
-    E.poner(screen, foto, ('cantera', chico.clave), pintar, NOTA, _quieto(estado))
+    _escena(screen, pygame.Rect(r.right - 126, r.y + 6, 120, r.height - 12), estado, 'cantera_screen', NOTA)
     _titulo(screen, "Cantera", (r.x + 16, r.y + 28), 110)
     M.texto(screen, dato[0], (r.x + 16, r.y + 84), 80, 'titulo', TINTA, 'midleft', 106, 26)
     ls, px = M.lineas_que_caben(dato[1], 108, 17, 'negrita', 2, 14)
@@ -260,9 +281,8 @@ def _cantera(screen, r, dato, estado, fuerte) -> None:
 
 
 def _ciudad(screen, r, dato, estado, fuerte) -> None:
-    color = E.color_de(estado['mi_equipo'])
     foto = pygame.Rect(r.x, r.y, r.width, r.height - 54)
-    E.poner(screen, foto, ('estadio', color), E.estadio(color), COLORES['direccion'][2], _quieto(estado))
+    _escena(screen, foto, estado, 'ciudad_screen', COLORES['direccion'][2])
     pie = pygame.Rect(r.x, foto.bottom, r.width, 54)
     pygame.draw.rect(screen, PAPEL, pie)
     d = _titulo(screen, "Ciudad deportiva", (pie.x + 16, pie.centery + 2), 190)
@@ -293,11 +313,8 @@ def _reloj(screen, centro: tuple, radio: int, dias: Optional[int]) -> None:
 
 def _negociar(screen, r, dato, estado, fuerte) -> None:
     from alpha_football import temporada as T
-    from alpha_football.ui import laminas
     mi = estado['mi_equipo']
-    foto = pygame.Rect(r.x, r.y, 770, r.height)
-    dt = laminas.dt_de(estado)
-    E.poner(screen, foto, ('telefono', dt.clave), E.telefono(dt), COLORES['negociaciones'][0], _quieto(estado))
+    _escena(screen, pygame.Rect(r.x, r.y, 770, r.height), estado, 'buscador_screen', COLORES['negociaciones'][0])
     M.poligono(screen, [(r.x + 690, r.y), (r.right - 1, r.y), (r.right - 1, r.bottom - 1), (r.x + 620, r.bottom - 1)], TINTA)
     M.poligono(screen, [(r.x + 678, r.y), (r.x + 690, r.y), (r.x + 620, r.bottom - 1), (r.x + 608, r.bottom - 1)], PAPEL)
     x = r.x + 716
@@ -310,7 +327,7 @@ def _negociar(screen, r, dato, estado, fuerte) -> None:
     dias = T.dias_para_cierre(estado)
     _reloj(screen, centro, 76, dias)
     pygame.draw.circle(screen, TINTA, centro, 46)
-    M.texto(screen, dato[0] if dias is not None else "0", (centro[0], centro[1] + 3), 52, 'titulo', PAPEL, 'center', 78)
+    M.texto(screen, dato[0] if dias is not None else "—", (centro[0], centro[1] + 3), 52, 'titulo', PAPEL, 'center', 78)
     M.texto(screen, dato[1] if dias is not None else "Mercado cerrado", (centro[0], r.y + 226), 19, 'negrita',
             M.ROJO_CLARO if dato[3] else PAPEL, 'center', 190)
     pygame.draw.rect(screen, PAPEL if fuerte else TINTA, r, 5)
@@ -352,12 +369,8 @@ def _favoritos(screen, r, dato, estado, fuerte) -> None:
 
 
 def _ojeador(screen, r, dato, estado, fuerte) -> None:
-    from alpha_football import identidad
     _carpeta(screen, r, "Ojeador", MANILA, fuerte)
-    p = F.persona({'id': 'recomendado del ojeador', 'nombre': 'X'}, {'nombre': 'X', 'principal': (214, 88, 28), 'secundario': PAPEL})
-    p.numero = ''
-    foto = pygame.Rect(r.x + 5, r.y + 6, r.width - 10, 146)
-    E.poner(screen, foto, ('lupa',), E.lupa(p, (128, 178, 240)), MANILA, _quieto(estado))
+    _escena(screen, pygame.Rect(r.x + 5, r.y + 6, r.width - 10, 146), estado, 'ojeador_screen', MANILA)
     M.texto(screen, f"{dato[0]} {dato[1]}", (r.x + 22, r.y + 180), 18, 'negrita', TINTA, 'midleft', r.width - 40, 14)
     if fuerte:
         pygame.draw.rect(screen, TINTA, r, 5)
@@ -520,15 +533,7 @@ def _album(screen, r, dato, estado, fuerte) -> None:
 def _momentos(screen, r, dato, estado, fuerte) -> None:
     """Una foto instantánea."""
     _hoja(screen, r, PAPEL, _SOMBRA, fuerte)
-    color = E.color_de(estado['mi_equipo'])
-    p = F.persona({'id': 'momento', 'nombre': '', 'dorsal': 10}, estado['mi_equipo'])
-
-    def pintar(c):
-        E._fondo(c, 'bengalas', (52, 24, 74), (240, 196, 220), 1.2, .5, .4)
-        F.cuerpo(c, 480, 352, 1.5, p, 'festejo', boca=1)
-        return 480, 300
-    foto = pygame.Rect(r.x + 9, r.y + 12, r.width - 18, 118)
-    E.poner(screen, foto, ('momento', p.clave, color), pintar, (52, 24, 74), _quieto(estado))
+    _escena(screen, pygame.Rect(r.x + 9, r.y + 12, r.width - 18, 118), estado, 'momentos_screen', (52, 24, 74))
     _titulo(screen, "Momentos", (r.x + 12, r.y + 152), r.width - 24)
     M.texto(screen, "1 guardado" if dato[0] == '1' else f"{dato[0]} guardados", (r.x + 12, r.y + 180), 17, 'negrita', M.GRIS, 'midleft', r.width - 24, 14)
     _chincheta(screen, r.centerx, r.y + 4)
@@ -720,6 +725,12 @@ def alistar(estado: dict) -> None:
                 lambda: tecnico_screen.cara(cara, 156, 138)]
     trabajos += [lambda j=j: camiseta.camiseta(mi, 56, numeros.get(j.id)) for j in once]
     trabajos += [lambda p=_persona(j, mi): laminas.retrato(p, 52, 76, color) for j in _mejores(mi)]
+    from alpha_football import patrocinios
+    from alpha_football.ui import logos_marcas
+    trabajos += [lambda m=c['marca']: logos_marcas.logo(m, 97, 54) for c in patrocinios.datos(estado)['contratos'].values() if c]
+    trabajos.append(lambda: [M.fuente(px, 'titulo').size("Alpha 0") for px in range(24, 105, 2)])
+    for destino, tam in TAMANOS.items():
+        E.preparar(_dibujo(estado, destino)[0], tam, _dibujo(estado, destino)[1], 5)
     for i, t in enumerate(trabajos):
         vinetas.encargar(('sección', clave, i), t, 4)
 

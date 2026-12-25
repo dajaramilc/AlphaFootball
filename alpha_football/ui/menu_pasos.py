@@ -179,7 +179,7 @@ def ficha_club(estado: dict, liga: Any, equipo: Any) -> dict:
 
 
 def _dinero(v) -> str:
-    return f"${v / 1_000_000:.1f}M"
+    return f"{'-' if v < 0 else ''}${abs(v) / 1_000_000:.1f}M"
 
 
 def _estrellas(v) -> str:
