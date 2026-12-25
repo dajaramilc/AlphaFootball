@@ -1349,14 +1349,14 @@ def _ayuda_torneo_libre(estado: dict) -> list:
                 (T.R_CREAR, "Crear torneo", "Nombre, color, trofeo, formato, equipos y reglas."),
                 (T.R_PALMARES, "Palmarés", "Los campeones de los torneos que terminaste."), volver]
     if vista == 'equipos':
-        return [(T.R_ORIGEN, "Clubes", "Toca un escudo para invitarlo o sacarlo. Elige país y división, o escribe un nombre. El número es la media de su once."),
+        return [(T.R_ORIGEN, "Clubes", "Toca un escudo para invitarlo o sacarlo. Filtra por país o por nombre. El número es su media."),
                 (T.R_ELEGIDOS, "Los invitados", "Toca uno para manejarlo (★); otra vez y solo miras. La X lo saca."),
                 (T.R_PREVIA_CHICA, "Así va quedando", "El cuadro, los grupos o la liga con lo que llevas elegido."),
                 (R(24, 640, 640, 48), "Que decidan otros", "Completa al azar o con los mejores. «Equilibrar» trae rivales de tu nivel."),
                 seguir, volver]
     if vista == 'torneo':
         return [(T.R_FRANJA, "Próximo partido",
-                 "JUGAR o VER EN VIVO el que toca, o simular el partido, la fecha o todo lo que falta. Antes del primero puedes cambiar de club."),
+                 "Juégalo, míralo o simúlalo (el partido, la fecha o todo). Antes del primero puedes cambiar de club."),
                 (R(24, T.Y_TABS, 880, 36), "Pestañas", "Tabla o grupos, cuadro, resultados por fecha y goleadores."),
                 (T.R_CONTENIDO, "El torneo", "Tu club va marcado. Todo se guarda solo después de cada partido."), volver]
     if vista in ('palmares', 'club'):
@@ -1379,8 +1379,8 @@ def _ayuda_retos(estado: dict) -> list:
     volver = (manga.R_VOLVER, "Volver", "Un paso atrás (también Esc).")
     if vista == 'galeria':
         return [(T.rect_tomo(0).union(T.rect_tomo(13)), "Los retos",
-                 "Muévete por los tomos (flechas o rueda) y arriba cambia el protagonista. Enter otra vez abre su página. Debajo, tu vitrina: 42 medallas."),
-                (T.R_SPLASH, "El protagonista", "De qué va, qué tan difícil es (balones) y qué pide cada medalla. El reto del día es el tomo HOY."),
+                 "Flechas o rueda cambian el protagonista; Enter abre su página. Debajo, tu vitrina de 42 medallas."),
+                (T.R_SPLASH, "El protagonista", "De qué va, su dificultad (balones) y qué pide cada medalla. El reto del día es el tomo HOY."),
                 (T.R_JUGAR_YA.union(T.R_HISTORIA), "Jugar", "JUGAR va directo al partido; «Ver la historia» abre su página con reglas y camino."),
                 (pygame.Rect(T.R_ESTANTE.x + 6, T.R_ESTANTE.y + 3, 440, 34), "Filtros", "Todos, los que no has jugado o los que te deben el oro."), volver]
     if vista == 'reto':

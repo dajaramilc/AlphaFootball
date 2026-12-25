@@ -180,6 +180,15 @@ def test_portada_retos():
     print("  test_portada_retos: OK")
 
 
+def test_ayudas_cortas():
+    """Cada vista tiene ayuda y ninguna frase pasa del largo que cabe en su globo."""
+    for pantalla, clave, vistas in (('torneo_libre_screen', 'tl', S.VISTAS), ('retos_screen', 'retos', RS.VISTAS)):
+        for vista in vistas:
+            for x in ayuda.items(pantalla, {clave: {'vista': vista}}):
+                assert len(x[2]) <= 110, (pantalla, vista, x[1], len(x[2]))
+    print("  test_ayudas_cortas: OK")
+
+
 def test_copa_con_teclado():
     e = {'current_screen': 'torneo_libre_screen', 'menu_step': 'main', 'animaciones': True}
     random.seed(3)

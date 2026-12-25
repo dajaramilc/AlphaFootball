@@ -392,11 +392,7 @@ def _tomo(screen, c: dict, i: int, rid: str, ahora: int, animada: bool) -> None:
     sel = ui['hero'] == rid
     if sale:
         navegacion.registrar(r, meta['titulo'], principal=sel, al_enfocar=lambda: _elegir(ui, rid))
-    alza = ui.setdefault('alza', {})
-    meta_y = 8 if sel else 4 if sale and r.collidepoint(c['mouse']) else 0
-    v = alza.get(rid, 0)
-    alza[rid] = v = meta_y if not animada or abs(meta_y - v) < .4 else v + (meta_y - v) * min(1, c['dt'] / 70)
-    d = r.move(0, -round(v))
+    d, encima = r, sale and r.collidepoint(c['mouse'])
     color = A.COLOR[rid]
     pygame.draw.rect(screen, color if sale else D.oscuro(color, .7), d)
     if sale:
@@ -404,8 +400,12 @@ def _tomo(screen, c: dict, i: int, rid: str, ahora: int, animada: bool) -> None:
     letra = D.sobre(color) if sale else M.APAGADO
     M.texto(screen, "HOY" if rid == 'diario' else str(i + 1), (d.centerx, d.y + 14), 22, 'titulo', letra, 'center')
     pygame.draw.rect(screen, M.TINTA, d, 3)
-    if sel:
-        pygame.draw.rect(screen, M.PAPEL, d.inflate(2, 2), 3)
+    if sel:                                       # una flecha hacia el protagonista
+        pygame.draw.rect(screen, M.PAPEL, d, 3)
+        y = d.y - 3 + (round(math.sin(ahora / 180)) if animada else 0)
+        pygame.draw.polygon(screen, D.METAL['oro'], [(d.centerx - 13, y), (d.centerx + 13, y), (d.centerx, y - 9)])
+    elif encima:
+        pygame.draw.rect(screen, M.PAPEL, d, 2)
     if rid == 'diario' and sale:                  # el del día brilla aunque no esté elegido
         k = .5 + .5 * math.sin(ahora / 320) if animada else 1
         if not sel:
@@ -432,8 +432,6 @@ def _vista_galeria(screen, c: dict, estado: dict) -> Optional[str]:
     M.cabecera(screen, "RETOS", c['mouse'], "Situaciones imposibles, o casi. Nada de esto toca tu carrera.")
     if ui.get('hero') not in ORDEN:
         ui['hero'] = ui.get('sel') or ('diario' if not any(R.ganadas(ui['datos'], 'diario')) else ORDEN[0])
-    c['dt'] = ahora - ui.get('tick', ahora)
-    ui['tick'] = ahora
     _dibujar_portada(screen, ui, animada)
 
     screen.blit(_vitrina(R_ESTANTE.size), R_ESTANTE)
