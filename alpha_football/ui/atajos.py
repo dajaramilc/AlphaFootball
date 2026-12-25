@@ -127,6 +127,8 @@ def texto(nombre_pantalla: str, estado: dict) -> str:
             if vista == 'final':
                 return "Enter Saltar o elegir · H Ayuda · ESC Volver"
             return ATAJOS['retos_screen']
+        if nombre_pantalla == 'torneo_libre_screen' and (estado.get('tl') or {}).get('vista') == 'celebra':
+            return "Enter Saltar o continuar · H Ayuda · ESC Volver"
         if nombre_pantalla == 'contrato_dt_screen':
             return CONTRATO_DT[_modo_contrato(estado)]
         if nombre_pantalla == 'plantilla_screen':
