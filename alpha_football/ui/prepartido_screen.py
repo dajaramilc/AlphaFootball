@@ -17,6 +17,7 @@ import pygame
 from alpha_football import revision_once, tacticas_guardadas as TG
 from alpha_football.ui import manga as M, ventanas_comodidad as VC
 from alpha_football.ui import navegacion
+from alpha_football.ui import partido_aparte as PA
 from alpha_football.ui.foco import marcar
 
 logger = logging.getLogger(__name__)
@@ -53,7 +54,7 @@ def _simular_instantaneo(estado: dict, local: any, visitante: any) -> None:
         # Simular el partido usando el motor (v2.5.0: el user con su mentalidad, el rival con IA)
         from alpha_football.ui.match_screen import _ments
         user_eq = (estado.get('amis_mio') or local) if match_mode == 'amistoso' else mi_equipo
-        torneo = (estado.get('torneo_libre') or {}).get('t')
+        torneo = (PA.info(estado) or {}).get('t')
         # v3.1.0: el físico del user se cierra en vestuario (y el amistoso no gasta nada)
         from alpha_football.engine import _once_titular
         from alpha_football.models import asegurar_ids_unicos
@@ -64,10 +65,15 @@ def _simular_instantaneo(estado: dict, local: any, visitante: any) -> None:
         from alpha_football import ambiente as _amb
         ambiente = _amb.para_partido(estado, local, visitante, match_mode)
         from alpha_football.torneo_libre import cancha
-        with cancha(torneo):
-            res = simular_partido(local, visitante, aplicar_fisico=False, factor_tarjetas=_prensa.factor_tarjetas(estado),
-                                  ambiente=ambiente, ctx=_ctx_con_plan(local, visitante, user_eq, ambiente, estado),
-                                  **_ments(local, visitante, user_eq))
+        ctx_plan = _ctx_con_plan(local, visitante, user_eq, ambiente, estado)
+        if estado.get('reto_partido'):     # los retos pueden arrancar con el partido empezado
+            from alpha_football import retos as _retos
+            d_reto = estado['reto_partido']
+            res = _retos.simular_partido(d_reto['t'], d_reto['ref'], local, visitante, ctx=ctx_plan)
+        else:
+            with cancha(torneo):
+                res = simular_partido(local, visitante, aplicar_fisico=False, factor_tarjetas=_prensa.factor_tarjetas(estado),
+                                      ambiente=ambiente, ctx=ctx_plan, **_ments(local, visitante, user_eq))
         gl, gv = res.goles_local, res.goles_visitante
         # v4.0.0: lo que pasó de verdad (goleadores, notas, minutos, lesiones y rojas del partido)
         from alpha_football.partido_ctx import stats_de_equipo, minutos_por_id, incidencias_de, puestos_por_id
@@ -199,8 +205,7 @@ def _simular_instantaneo(estado: dict, local: any, visitante: any) -> None:
             # Amistoso no tiene consecuencias de liga/copa ni desarrollo de plantilla. El torneo solo anota.
             pen = None
             if torneo:
-                from alpha_football.ui.torneo_libre_screen import anotar_vivo
-                pen = anotar_vivo(estado, gl, gv, ctx, None)
+                pen = PA.anotar_vivo(estado, gl, gv, ctx, None)
             estado['prepartido_resultado'] = {
                 'titulo': f"{local.corto} {gl} - {gv} {visitante.corto}" + (f" ({pen} PEN)" if pen else ""),
                 'goles': [f"{PP.fmt_minuto(e.get('minuto', 0))}  {e.get('detalle', 'Gol')}" for e in sorted(goles_ev, key=lambda x: x.get('minuto', 0))],
@@ -410,9 +415,8 @@ def _salir_resultado(estado: dict) -> str:
         estado['hub_tab'] = 'inicio'   # v2.4.0: la copa se juega desde Inicio
         return "league_screen"
     elif mode == 'amistoso':
-        if estado.get('torneo_libre'):
-            from alpha_football.ui.torneo_libre_screen import salir_de_partido
-            return salir_de_partido(estado)
+        if PA.info(estado):
+            return PA.salir(estado)
         return "menu"
     return "league_screen"
 
@@ -661,7 +665,7 @@ def _dibujar_cartel(screen, estado: dict, local, visitante, d: dict) -> None:
         return s
     img = M.capa(('contra',), contra)
     screen.blit(img, img.get_rect(center=(r.centerx, r.y + 178)))
-    titulo = d['fecha'] or (estado.get('torneo_libre') or {}).get('rotulo') or "Amistoso"
+    titulo = d['fecha'] or (PA.info(estado) or {}).get('rotulo') or "Amistoso"
     M.etiqueta(screen, titulo, (r.x + 14, r.y + 14), 18, M.GRIS)
     if d['clasico']:
         M.etiqueta(screen, "Clásico: hoy no se saluda a nadie", (r.right - 14, r.y + 14), 18, M.TINTA, 'topright')
@@ -971,9 +975,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             VC.dibujar_revision(screen, revision_once.revisar(controlado), mouse_pos)
 
         if accion:
-            if estado.get('torneo_libre'):
-                from alpha_football.ui.torneo_libre_screen import guardar_once
-                guardar_once(estado)
+            PA.guardar_once(estado)
             try:  # lesionados y sancionados: fuera del once y del banco (a reservas)
                 from alpha_football.formaciones import retirar_no_disponibles
                 alin_c = getattr(controlado, 'alineacion_activa', None)
@@ -1024,9 +1026,8 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                     estado['hub_tab'] = 'inicio'   # v2.4.0
                     return "league_screen"
                 elif match_mode == 'amistoso':
-                    if estado.get('torneo_libre'):
-                        from alpha_football.ui.torneo_libre_screen import salir_de_partido
-                        return salir_de_partido(estado)
+                    if PA.info(estado):
+                        return PA.salir(estado)
                     return "menu"
                 return "league_screen"
         return None

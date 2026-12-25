@@ -15,6 +15,7 @@ from alpha_football import formaciones as F
 from alpha_football import sonidos
 from alpha_football.ui import gol_animado as GA
 from alpha_football.ui import manga, navegacion
+from alpha_football.ui import partido_aparte as PA
 from alpha_football.ui import partido_visual as PV
 from alpha_football.ui import vinetas as V
 from alpha_football.ui.partido_visual import (R_CAMBIO, R_DESCANSO, R_DESCANSO_DATOS, R_DESCANSO_EQUIPO, R_DESCANSO_RIVAL,
@@ -928,6 +929,27 @@ def _jugar_tanda(screen: pygame.Surface, estado: dict, teclas: list, clic, mouse
     estado['sim_comentarios'].append(f"¡Definición por penales {a}-{b}!")
 
 
+def _arrancar_a_mitad(estado: dict, local: Any, visitante: Any, user_eq: Any) -> None:
+    """Un reto puede arrancar con el partido empezado: minuto, marcador y lo que falta por jugar."""
+    from alpha_football import retos as RT
+    d = estado['reto_partido']
+    p = RT.partido(d['t'], d['ref'])
+    a = RT.arranque(p)
+    if not a:
+        return
+    previos = RT.goles_previos_eventos(d['t'], p, local, visitante)
+    mins = {j.id: a['min'] for j in _once_de(user_eq)} if user_eq is not None else {}
+    estado.update(sim_eventos=list(previos), sim_eventos_procesados=list(previos), sim_minuto=a['min'],
+                  sim_goles_l=a['gl'], sim_goles_v=a['gv'], sim_estado='segundo_tiempo', sim_minuto_por_jugador=mins)
+    estado['sim_comentarios'].append(f"Entras en el minuto {a['min']}: {local.corto} {a['gl']} - {a['gv']} {visitante.corto}.")
+    _resimular(estado, local, visitante, user_eq, a['min'], int(estado.get('sim_fin', 90)))
+
+
+def _once_de(equipo: Any) -> list:
+    from alpha_football.engine import _once_titular
+    return _once_titular(equipo)
+
+
 def _cerrar_partido_vivo(estado: dict, match_mode: str, liga: Any, mi_equipo: Any, partido: Any,
                          local: Any, visitante: Any, user_eq: Any, user_alin: Any,
                          goles_l: int, goles_v: int) -> None:
@@ -1005,9 +1027,8 @@ def _cerrar_partido_vivo(estado: dict, match_mode: str, liga: Any, mi_equipo: An
         partes = str(pen).split('-')
         if len(partes) == 2:
             pen = f"{partes[1].strip()}-{partes[0].strip()}"
-    if estado.get('torneo_libre'):
-        from alpha_football.ui.torneo_libre_screen import anotar_vivo
-        pen = anotar_vivo(estado, goles_l, goles_v, ctx, pen)
+    if PA.info(estado):
+        pen = PA.anotar_vivo(estado, goles_l, goles_v, ctx, pen)
     PP.armar_datos(estado, match_mode, local, visitante, goles_l, goles_v, ctx, notas,
                    estado.get('sim_eventos', []), penales=pen, pos_antes=pos_antes)
 
@@ -1017,9 +1038,8 @@ def _salir_partido(estado: dict, match_mode: str) -> str:
     for k in _CLAVES_SIM:
         estado.pop(k, None)
     if match_mode == 'amistoso':
-        if estado.get('torneo_libre'):
-            from alpha_football.ui.torneo_libre_screen import salir_de_partido
-            return salir_de_partido(estado)
+        if PA.info(estado):
+            return PA.salir(estado)
         # Fase 6: amistoso sin consecuencias; limpiar y volver al menú.
         for k in ('match_mode', 'amis_local', 'amis_visitante', 'amistoso_liga'):
             estado.pop(k, None)
@@ -1037,7 +1057,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
     from alpha_football.sanciones import en_competicion
     from alpha_football.torneo_libre import cancha
     with en_competicion('copa' if estado.get('match_mode') == 'copa' else 'liga'), \
-            cancha((estado.get('torneo_libre') or {}).get('t')):
+            cancha((PA.info(estado) or {}).get('t')):
         return _render(screen, estado)
 
 
@@ -1093,7 +1113,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             user_eq = mi_equipo
         elif match_mode == 'amistoso':
             # en un torneo manejas tu club (o ninguno, y solo miras)
-            user_eq = estado.get('amis_mio') if estado.get('torneo_libre') else local
+            user_eq = estado.get('amis_mio') if PA.info(estado) else local
         user_alin = None
         if user_eq is not None:
             user_alin = getattr(user_eq, 'alineacion_activa', None)
@@ -1184,6 +1204,11 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 except Exception as e_conv:
                     logger.error(f"No se pudieron normalizar convocados: {e_conv}")
             _abrir_entrada(estado, local, visitante, match_mode)
+            if estado.get('reto_partido'):
+                try:
+                    _arrancar_a_mitad(estado, local, visitante, user_eq)
+                except Exception as e_arr:
+                    logger.error(f"No se pudo arrancar el reto a mitad de partido: {e_arr}", exc_info=True)
 
         if estado.get('sim_entrada'):
             if not _entrada_clasico(screen, estado):
@@ -1575,10 +1600,8 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                     es_bracket_copa = necesita_penales(estado, goles_l, goles_v)
                 except Exception as e_np:
                     logger.error(f"Error al consultar si hay penales: {e_np}")
-            if estado.get('torneo_libre') and not estado.get('sim_desarrollo_done') and not estado.get('sim_penales_resuelto'):
-                from alpha_football import torneo_libre as _tl
-                info = estado['torneo_libre']
-                es_bracket_copa = _tl.necesita_penales(info['t'], _tl.partido(info['t'], info['ref']), goles_l, goles_v)
+            if PA.info(estado) and not estado.get('sim_desarrollo_done') and not estado.get('sim_penales_resuelto'):
+                es_bracket_copa = PA.necesita_penales(estado, goles_l, goles_v)
             if es_bracket_copa and user_eq is not None and not estado.get('sim_penales_resuelto'):
                 if estado.get('sim_tanda'):
                     _jugar_tanda(screen, estado, teclas, click_pos, mouse_pos)

@@ -354,6 +354,7 @@ def _ayuda_menu(estado: dict) -> list:
         'cargar': "Continúa una partida guardada en uno de los 5 slots.",
         'amistoso': "Juega un partido suelto entre dos equipos cualesquiera.",
         'torneo': "Copa Alpha: crea tu propio torneo personalizado.",
+        'retos': "Retos: situaciones ya armadas, con medallas. No tocan tu carrera.",
         'editor': "Edita equipos, jugadores y nombres de ligas de la base de datos.",
         'opciones': "Volumen, música y descargas de canciones.",
         'salir': "Cierra el juego.",
@@ -1269,6 +1270,36 @@ def _ayuda_torneo_libre(estado: dict) -> list:
 
 
 AYUDA['torneo_libre_screen'] = _ayuda_torneo_libre
+
+
+# ---------------------------------------------------------------- retos
+def _ayuda_retos(estado: dict) -> list:
+    from alpha_football.ui import retos_screen as T
+    ui = estado.get('retos') or {}
+    vista = ui.get('vista', 'galeria')
+    volver = (manga.R_VOLVER, "Volver", "Un paso atrás (también Esc).")
+    if vista == 'galeria':
+        return [(T.rect_tomo(0).union(T.rect_tomo(13)), "Los retos",
+                 "Cada tomo es una situación. Los balones son la dificultad; abajo, las medallas que ya ganaste."),
+                (pygame.Rect(185, 14, 420, 36), "Tu vitrina", "Cuántas medallas llevas de las 42."), volver]
+    if vista == 'reto':
+        a_medias = ui.get('sel') in ((ui.get('datos') or {}).get('curso') or {})
+        cero = [(T.R_REINICIAR, "Empezar de cero", "Borra lo que llevas en este reto (pregunta antes).")] if a_medias else []
+        return [(T.R_REGLAS, "Reglas", "Lo que cambia en este reto. Nada de esto toca tu carrera."),
+                (T.R_MEDALLAS, "Medallas", "Tres metas. Ganar una de arriba te da también las de abajo."),
+                (T.R_CAMINO, "Tu camino", "El partido que viene y cómo vas. Se guarda solo después de cada partido."),
+                (T.R_JUGAR, "Jugar", "Abre el partido: puedes armar el once, jugarlo en vivo o simularlo."), *cero, volver]
+    if vista == 'mercado':
+        return [(T.R_LISTA_OFERTA, "La lista de precios", "Toca para fichar o soltar. Un portero, cuatro defensas, tres medios y tres delanteros."),
+                (T.R_ARMAR, "Armar solo", "Un once que cabe en el presupuesto, por si no quieres pensar."),
+                (T.R_LISTO, "Listo", "Se enciende con once jugadores y sin pasarte de plata."), volver]
+    if vista == 'final':
+        return [(T.R_REPETIR, "Reintentar", "Vuelve a la página del reto para intentarlo otra vez."),
+                (T.R_GALERIA, "Volver a los retos", "A la galería de tomos.")]
+    return [volver]
+
+
+AYUDA['retos_screen'] = _ayuda_retos
 
 
 # ---------------------------------------------------------------- gala de premios (v0.4.17.0)

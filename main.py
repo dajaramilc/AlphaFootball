@@ -184,6 +184,7 @@ MODULOS_PANTALLA = {
     'album_screen': 'alpha_football.ui.album_screen',
     'rivales_screen': 'alpha_football.ui.rivales_screen',
     'torneo_libre_screen': 'alpha_football.ui.torneo_libre_screen',
+    'retos_screen': 'alpha_football.ui.retos_screen',
 }
 
 
@@ -199,9 +200,9 @@ def guardar_al_salir(estado: dict) -> None:
     try:
         from alpha_football.save import guardar_partida, campos_divisiones as _campos_divisiones
         from alpha_football.models import EstadoJuego
-        if estado.get('torneo_libre'):      # cerrando en pleno partido de torneo: primero vuelve la carrera
-            from alpha_football.ui.torneo_libre_screen import salir_de_partido
-            salir_de_partido(estado)
+        if estado.get('torneo_libre') or estado.get('reto_partido'):   # cerrando en pleno partido: vuelve la carrera
+            from alpha_football.ui import partido_aparte
+            partido_aparte.salir(estado)
         
         liga = estado.get('liga')
         mi_equipo = estado.get('mi_equipo')
@@ -362,7 +363,7 @@ def filtrar_eventos_ayuda(estado: dict, eventos_frame: list) -> list:
 SIN_ATAJOS_GLOBALES = {'menu', 'match_screen', 'prepartido_screen', 'options_screen', 'edit_screen',
                        'buscador_screen', 'despido_screen', 'veredicto_screen', 'contrato_dt_screen',
                        'resumen_temporada_screen', 'promo_releg_screen', 'save_slots_screen',
-                       'negociacion_screen', 'gala_balon_screen', 'tecnico_screen', 'torneo_libre_screen'}
+                       'negociacion_screen', 'gala_balon_screen', 'tecnico_screen', 'torneo_libre_screen', 'retos_screen'}
 
 
 def procesar_atajos_globales(estado: dict, eventos_frame: list) -> list:
