@@ -129,7 +129,8 @@ def test_la_edad_solo_pone_arrugas():
     for edad, anos in ((18, 0), (32, 0), (33, 1), (36, 1), (37, 2), (None, 0)):
         j = _j(12)
         j.edad = edad
-        assert A.de(j) == dict(A.de(_j(12)), anos=anos), edad
+        lampino = {'barba': 'no'} if edad and edad < A.SIN_BARBA else {}
+        assert A.de(j) == dict(A.de(_j(12)), anos=anos, **lampino), edad
 
 
 def test_la_nacionalidad_pesa_sin_mandar():
