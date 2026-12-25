@@ -80,11 +80,13 @@ def test_postpartido_teclado():
     print("  test_postpartido_teclado: OK")
 
 
-def test_amistoso_sin_tabla():
+def test_amistoso_sin_tabla():      # solo notas y por dónde se atacó
     e = estado_carrera(); a, b, r = _partido(e)
     PP.armar_datos(e, 'amistoso', a, b, 1, 0, r.ctx, r.notas, r.eventos)
     PP.render(screen, e, (0, 0), None, [pygame.K_RIGHT])
-    assert e.get('postpartido_tab', 'calificaciones') == 'calificaciones'
+    assert e['postpartido_tab'] == 'camino'
+    PP.render(screen, e, (0, 0), None, [pygame.K_RIGHT])
+    assert e['postpartido_tab'] == 'calificaciones'
     print("  test_amistoso_sin_tabla: OK")
 
 

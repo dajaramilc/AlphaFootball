@@ -396,7 +396,11 @@ def test_pantallas_de_paso():
     assert enter(e) == HUB
     e = abrir('promo_releg_screen', carrera(promo_releg_data={'ascendidos': [], 'descendidos': []}))
     assert enter(e) == HUB
-    e = abrir('resumen_temporada_screen', carrera())
+    e = carrera()
+    from alpha_football import momentos
+    if momentos.campeon_de_liga(e):         # si quedó campeón, el festejo va primero
+        momentos.visto(e, momentos.pendiente(e))
+    e = abrir('resumen_temporada_screen', e)
     assert enter(e) not in (None, 'resumen_temporada_screen')
     print("  test_pantallas_de_paso: OK")
 
@@ -411,6 +415,21 @@ def test_partido_en_vivo():
     enter(e); cuadro(e)
     assert not e['sim_tactico_abierto']
     print("  test_partido_en_vivo: OK")
+
+
+def test_momentos_con_control():
+    from alpha_football import momentos
+    e = carrera()
+    momentos.descenso(e, 1)
+    abrir('momentos_screen', e)
+    e['datos_carrera']['momentos']['cola'] = []
+    assert cuadro(e, [tecla(pygame.K_RETURN)]) == 'momento_screen'
+    e = abrir('momento_screen', e)
+    for _ in range(12):
+        d = cuadro(e, [tecla(pygame.K_RETURN)])
+        if d:
+            break
+    assert d == 'momentos_screen'
 
 
 def test_todas_cubiertas():

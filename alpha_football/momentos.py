@@ -183,7 +183,9 @@ def leyenda(estado: dict, j: Any) -> None:
     """Se retira uno tuyo que dejó huella."""
     try:
         from alpha_football import album
-        r = next((r for _k, f, r in album.jugadores(estado) if f.get('n') == j.nombre_completo), None)
+        # se lee sin sincronizar: su relevo ya ocupa el puesto y el álbum lo daría por ido sin saber que se retiró
+        fichas = ((estado.get('datos_carrera') or {}).get('album') or {}).get('jugadores') or {}
+        r = next((album.resumen(f) for f in fichas.values() if f.get('n') == j.nombre_completo), None)
         if r and (r['pj'] >= PARTIDOS_LEYENDA or r['titulos'] >= 2):
             anotar(estado, 'leyenda', j.nombre_completo, j, pj=int(r['pj']), g=int(r['g']), titulos=int(r['titulos']))
     except Exception as e:

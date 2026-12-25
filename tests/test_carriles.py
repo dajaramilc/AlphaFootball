@@ -182,6 +182,18 @@ def test_se_guardan_y_las_partidas_viejas_siguen():
     assert a.ordenes == {}
 
 
+def test_pospartido_por_donde():
+    from alpha_football.ui import postpartido as PP
+    class L: id = 'a'
+    ev = [{'tipo': 'gol', 'lado': 'l', 'carril': 1, 'robo': True}, {'tipo': 'defensa', 'lado': 'v', 'carril': 1},
+          {'tipo': 'atajada', 'lado': 'l', 'carril': -1}, {'tipo': 'tiro', 'equipo_id': 'b', 'carril': 0}, {'tipo': 'amarilla', 'lado': 'l'}]
+    c = PP.por_carril(ev, L)
+    assert c['l'][1] == [2, 1, 1] and c['l']['robos'] == 1
+    assert c['v'][-1] == [1, 1, 0] and c['v'][0] == [1, 1, 0]
+    assert 'la derecha' in PP.lectura_carriles(c['l'])
+    assert PP.lectura_carriles(PP.por_carril([], L)['l'])
+
+
 if __name__ == '__main__':
     from arranque import correr
     correr(globals())

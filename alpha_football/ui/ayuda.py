@@ -493,12 +493,18 @@ AYUDA['rivales_screen'] = _ayuda_rivales
 def _ayuda_momentos(estado):
     from alpha_football.ui import manga as M, momentos_screen as MS
     return [
-        (pygame.Rect(20, 66, MS.COLS * 312 - 12, 608), "Las páginas", "Cada una es un momento: títulos, ascensos, fichajes de cartel, debuts, cifras redondas y despedidas. Enter o clic la vuelve a contar."),
+        (pygame.Rect(20, 66, MS.COLS * 312 - 12, 608), "Las páginas", "Títulos, ascensos, fichajes, debuts, cifras redondas y despedidas. Enter o clic vuelve a contarlos."),
+        (pygame.Rect(20, 12, 620, 46), "Tu carrera en escenas", "Las más nuevas van primero. Av Pág y Re Pág pasan de página."),
         (M.R_VOLVER, "Volver", "Regresa a la oficina (también ESC)."),
     ]
 
 
 AYUDA['momentos_screen'] = _ayuda_momentos
+AYUDA['momento_screen'] = lambda estado: [
+    (pygame.Rect(40, 40, 1200, 420), "La escena", "Un momento grande de tu carrera, contado en dos a cuatro viñetas."),
+    (pygame.Rect(40, 480, 800, 180), "Pasar", "Enter, espacio o clic completa la viñeta y sigue con la otra."),
+    (pygame.Rect(880, 480, 360, 180), "Saltar", "ESC la cierra. Queda guardada en Oficina, Momentos, para verla cuando quieras."),
+]
 
 
 # ---------------------------------------------------------------- opciones (principal / playlist)
@@ -1409,8 +1415,8 @@ def _ayuda_partido(estado: dict) -> list:
     if sim == 'finalizado':   # v4.1.0: post-partido
         from alpha_football.ui import postpartido as PP
         return [
-            (_union([PP.R_TAB_CALIF, PP.R_TAB_TABLA, PP.R_TAB_RES]), "Pestañas",
-             "← → cambian: notas, cómo queda tu liga o copa y los demás resultados de la fecha."),
+            (_union([PP.R_TAB_CALIF, PP.R_TAB_TABLA, PP.R_TAB_RES, PP.R_TAB_CAMINO]), "Pestañas",
+             "← → cambian: notas, tu liga o copa, los demás resultados y por dónde atacó cada equipo."),
             (PP.R_PANEL, "Detalle", "Nota de cada jugador con goles, asistencias, tarjetas, lesiones y cambios. ↑ ↓ desplazan."),
             (PP.R_CONSECUENCIAS, "Lo que te deja", "Tu puesto en la tabla y las bajas de tu equipo."),
             (PP.R_CONTINUAR, "Continuar", "Vuelve al hub (también Enter)."),

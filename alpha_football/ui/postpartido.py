@@ -22,7 +22,8 @@ R_MARCADOR = pygame.Rect(20, 12, 1240, 132)
 R_TAB_CALIF = pygame.Rect(20, 154, 200, 36)
 R_TAB_TABLA = pygame.Rect(226, 154, 200, 36)
 R_TAB_RES = pygame.Rect(432, 154, 200, 36)
-PESTANAS = ('calificaciones', 'tabla', 'resultados')
+R_TAB_CAMINO = pygame.Rect(638, 154, 200, 36)          # en los amistosos ocupa el sitio de la tabla
+PESTANAS = ('calificaciones', 'tabla', 'resultados', 'camino')
 R_PANEL = pygame.Rect(20, 198, 1240, 440)
 R_FIGURA = pygame.Rect(R_PANEL.x, R_PANEL.y, 290, R_PANEL.height)
 R_CONTINUAR = pygame.Rect(980, 646, 280, 46)
@@ -79,6 +80,43 @@ def linea_de_tiempo(eventos: list, local, visitante) -> list:
             logger.error(f"linea_de_tiempo: evento inválido {ev.get('tipo')}: {e}")
     out.sort(key=lambda x: x['minuto'])
     return out
+
+
+def por_carril(eventos: list, local) -> dict:
+    """Las llegadas de cada equipo por carril: {'l': {-1: [llegadas, tiros, goles], 0: …, 1: …, 'robos': n}, 'v': …}."""
+    out = {lado: {-1: [0, 0, 0], 0: [0, 0, 0], 1: [0, 0, 0], 'robos': 0, 'parado': 0} for lado in 'lv'}
+    for ev in eventos or []:
+        lado = ev.get('lado') or ('l' if ev.get('equipo_id') == getattr(local, 'id', None) else 'v')
+        if ev.get('carril') not in (-1, 0, 1):
+            out[lado]['parado'] += ev.get('tipo') == 'gol'
+            continue
+        if ev.get('tipo') in ('atajada', 'defensa'):           # ahí el evento es del que defiende
+            lado = 'v' if lado == 'l' else 'l'
+        c = out[lado][ev['carril']]
+        c[0] += 1
+        c[1] += ev.get('tipo') != 'defensa'
+        c[2] += ev.get('tipo') == 'gol'
+        out[lado]['robos'] += bool(ev.get('robo'))
+    return out
+
+
+def lectura_carriles(c: dict) -> str:
+    """Una línea sobre cómo atacó ese equipo."""
+    total = sum(c[k][0] for k in (-1, 0, 1))
+    if not total:
+        return "No llegó ni una vez. Ni de visita."
+    k = max((-1, 0, 1), key=lambda x: (c[x][0], c[x][2]))
+    goles = [x for x in (-1, 0, 1) if c[x][2]]
+    donde = {-1: "la izquierda", 0: "el centro", 1: "la derecha"}
+    if c[k][0] / total < .45:
+        t = "Repartió el ataque por toda la cancha."
+    else:
+        t = f"Cargó por {donde[k]}: {round(c[k][0] * 100 / total)} % de sus llegadas."
+    if len(goles) == 1 and not c['parado']:
+        t += f" Todo el daño, por {donde[goles[0]]}."
+    elif not goles and not c['parado'] and total >= 8:
+        t += " Llegó mucho y no metió nada."
+    return t
 
 
 def _goles(eventos: list, local, lado: str) -> str:
@@ -173,6 +211,7 @@ def armar_datos(estado: dict, modo: str, local, visitante, gl: int, gv: int, ctx
             'figura_fila': dict(fig, lado='l' if any(f is fig for f in filas_l) else 'v', jugador=ctx.jugadores.get(fig['clave'])) if fig else None,
             'goles': tuple(_goles(eventos, local, lado) for lado in 'lv'),
             'linea': linea_de_tiempo(eventos, local, visitante),
+            'carriles': por_carril(eventos, local),
             'pos_antes': pos_antes,
             'resultados_ref': _ref_resultados(estado, modo, local, visitante),
         }
@@ -432,6 +471,59 @@ def _dibujar_resultados(screen, estado: dict, datos: dict) -> None:
         M.texto(screen, vis, (r.centerx + 46, r.centery), px, estilo, color, 'midleft', ancho // 2 - 56, 14)
 
 
+def _dibujar_camino(screen, datos: dict) -> None:
+    """Las dos canchas, atacando hacia arriba: una flecha por carril, tan alta como lo que se usó."""
+    carriles, equipos = datos.get('carriles'), datos.get('equipos')
+    if not carriles or not equipos:
+        return _vacio(screen, "Este partido no guardó por dónde se jugó.")
+    M.vineta(screen, R_PANEL)
+    tope = max(1, *(carriles[lado][k][0] for lado in 'lv' for k in (-1, 0, 1)))
+    ancho = (R_PANEL.width - 54) // 2
+    for i, lado in enumerate('lv'):
+        c, eq = carriles[lado], equipos[i]
+        x0 = R_PANEL.x + 18 + i * (ancho + 18)
+        M.texto(screen, eq.nombre, (x0, R_PANEL.y + 26), 26, 'titulo', ancla='midleft', ancho=ancho - 190)
+        total = sum(c[k][0] for k in (-1, 0, 1))
+        M.texto(screen, f"{total} {'llegada' if total == 1 else 'llegadas'}", (x0 + ancho, R_PANEL.y + 28), 19, 'negrita', ancla='midright')
+        z = pygame.Rect(x0, R_PANEL.y + 46, ancho, 306)
+        pygame.draw.rect(screen, M.GRIS_CLARO, z)
+        for x in (z.x + z.width // 3, z.x + 2 * z.width // 3):
+            for y in range(z.y + 6, z.bottom - 6, 18):
+                pygame.draw.line(screen, M.GRIS, (x, y), (x, y + 9), 2)
+        area = pygame.Rect(0, 0, z.width // 2, 54)
+        area.midtop = z.midtop
+        pygame.draw.rect(screen, M.TINTA, area, 2)
+        chica = pygame.Rect(0, 0, z.width // 4, 22)
+        chica.midtop = z.midtop
+        pygame.draw.rect(screen, M.TINTA, chica, 2)
+        pygame.draw.rect(screen, M.TINTA, z, 3)
+        for n, k in enumerate((-1, 0, 1)):
+            llega, tiros, goles = c[k]
+            cx, base = z.x + round(z.width * (n + .5) / 3), z.bottom - 62
+            if llega:
+                alto, g = 36 + round(150 * llega / tope), 15 + round(22 * llega / tope)
+                p = base - alto
+                forma = [(cx - g, base), (cx - g, p + g * 1.5), (cx - g * 2, p + g * 1.5), (cx, p - g * .7),
+                         (cx + g * 2, p + g * 1.5), (cx + g, p + g * 1.5), (cx + g, base)]
+                pygame.draw.polygon(screen, M.ROJO if goles else M.TINTA, forma)
+                pygame.draw.polygon(screen, M.PAPEL, forma, 4)
+                pygame.draw.polygon(screen, M.TINTA, forma, 2)
+                M.texto(screen, str(llega), (cx, base - 20), 28, 'titulo', M.PAPEL, 'center')
+            else:
+                M.texto(screen, "Nada", (cx, base - 20), 17, 'negrita', M.GRIS, 'center')
+            M.texto(screen, ("Izquierda", "Centro", "Derecha")[n], (cx, base + 18), 17, 'negrita', ancla='center')
+            detalle = f"{tiros} {'tiro' if tiros == 1 else 'tiros'}" + (f", {goles} {'gol' if goles == 1 else 'goles'}" if goles else "")
+            M.texto(screen, detalle, (cx, base + 40), 16, 'negrita' if goles else 'texto', M.ROJO if goles else M.TINTA, 'center')
+        t = lectura_carriles(c)
+        if c['parado']:
+            t += f" {c['parado']} {'gol' if c['parado'] == 1 else 'goles'} de balón parado."
+        if c['robos']:
+            t += f" {c['robos']} {'nació' if c['robos'] == 1 else 'nacieron'} de robar arriba."
+        ls, px = M.lineas_que_caben(t, ancho, 18, 'negrita', 2, 15)
+        for m, ln in enumerate(ls):
+            M.texto(screen, ln, (x0, z.bottom + 24 + m * (px + 5)), px, 'negrita', ancla='midleft', ancho=ancho)
+
+
 def render(screen, estado: dict, mouse_pos, click_pos, teclas: list) -> Optional[str]:
     """Dibuja el post-partido. Devuelve 'continuar' con Enter/Espacio o CONTINUAR; None si sigue."""
     navegacion.propio()      # esta pantalla mueve su propio foco
@@ -443,13 +535,15 @@ def render(screen, estado: dict, mouse_pos, click_pos, teclas: list) -> Optional
         datos = estado.get('postpartido') or {}
         con_tabla = datos.get('modo') != 'amistoso'
         tab = estado.get('postpartido_tab', 'calificaciones')
+        visibles = PESTANAS if con_tabla else ('calificaciones', 'camino')
+        r_camino = R_TAB_CAMINO if con_tabla else R_TAB_TABLA
         total = max(len(datos.get('filas_l', [])), len(datos.get('filas_v', [])))
         for k in teclas or []:
             if k in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
                 return 'continuar'
-            if k in (pygame.K_LEFT, pygame.K_RIGHT) and con_tabla:
-                i = PESTANAS.index(tab) if tab in PESTANAS else 0
-                tab = PESTANAS[(i + (1 if k == pygame.K_RIGHT else -1)) % len(PESTANAS)]
+            if k in (pygame.K_LEFT, pygame.K_RIGHT):
+                i = visibles.index(tab) if tab in visibles else 0
+                tab = visibles[(i + (1 if k == pygame.K_RIGHT else -1)) % len(visibles)]
             elif k == pygame.K_DOWN:
                 estado['postpartido_scroll'] = min(max(0, total - FILAS_VISIBLES), estado.get('postpartido_scroll', 0) + 1)
             elif k == pygame.K_UP:
@@ -459,6 +553,8 @@ def render(screen, estado: dict, mouse_pos, click_pos, teclas: list) -> Optional
                 return 'continuar'
             if R_TAB_CALIF.collidepoint(click_pos):
                 tab = 'calificaciones'
+            elif r_camino.collidepoint(click_pos):
+                tab = 'camino'
             elif R_TAB_TABLA.collidepoint(click_pos) and con_tabla:
                 tab = 'tabla'
             elif R_TAB_RES.collidepoint(click_pos) and con_tabla:
@@ -477,8 +573,11 @@ def render(screen, estado: dict, mouse_pos, click_pos, teclas: list) -> Optional
         opciones = [('calificaciones', "Notas", R_TAB_CALIF)]
         if con_tabla:
             opciones += [('tabla', "Tabla" if datos.get('modo') != 'copa' else "Copa", R_TAB_TABLA), ('resultados', "Resultados", R_TAB_RES)]
+        opciones.append(('camino', "Por dónde", r_camino))
         M.pestanas(screen, opciones, tab, mouse_pos, 19, 'postpartido')
-        if tab == 'resultados' and con_tabla:
+        if tab == 'camino':
+            _dibujar_camino(screen, datos)
+        elif tab == 'resultados' and con_tabla:
             _dibujar_resultados(screen, estado, datos)
         elif tab == 'tabla' and con_tabla:
             if datos.get('modo') == 'copa':
