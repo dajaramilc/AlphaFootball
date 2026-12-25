@@ -576,7 +576,7 @@ def _torso(c, p: Persona, h: dict, v: dict, espejo: bool, espalda: bool) -> None
             return
         if espalda:
             if p.espalda is not None:
-                _estampar(c, p.espalda, *pt(164, 0), 25, espejo, v['to'], ho * 1.35)
+                _estampar(c, p.espalda, *pt(164, 0), 25, espejo, v['to'], ho * .92)          # las mangas van encima: el nombre cabe entre las dos
             if p.dorsal is not None:
                 _estampar(c, p.dorsal, *pt(100, 0), 88, espejo, v['to'], ho * 1.35)
         elif p.dorsal is not None:                                          # pequeño, del lado del corazón

@@ -27,7 +27,7 @@ CANCHA_DE_TIERRA = {
         'familia': C("La familia", 'jornada', [
             V('duo:oficina', 'papa yo', "Don Yeison llegó con un cuaderno de colegio y cara de pocos amigos.",
               ('papa', "Mi hijo tiene examen de matemáticas. ¿Su club sabe de fracciones?"),
-              ('yo', "Señora, aquí sabemos de cuartos de final. Que es casi lo mismo.")),
+              ('yo', "Señor, aquí sabemos de cuartos de final. Que es casi lo mismo.")),
             V('cara:vestuario', 'j yo', "{jn} escucha desde la puerta.",
               ('j', "Pa, yo quiero jugar. También quiero comer."),
               ('papa', "Entonces alguien me promete algo, y lo promete bien.")),
@@ -38,7 +38,7 @@ CANCHA_DE_TIERRA = {
             O("Prometerle la gloria", "Estadio lleno, nombre en la espalda. Suena bonito en una sala.",
               [('fichar', 'j'), ('hinchada', 3), ('moral', 'j', 6)], R('lluvia_heroica', 'j', "La hinchada ya pregunta por un tal {jn} que ni ha debutado."),
               sigue='agente', marca='gloria'),
-            O("Ayudar en la casa", "El club paga el techo nuevo. Cara, pero duerme tranquilo.",
+            O("Ayudar en la casa", "El club paga el techo nuevo. Sale caro, pero duerme tranquilo.",
               [('fichar', 'j'), ('plata', -0.006), ('moral', 'j', 10)], R('duo:calle', 'papa j', "El techo quedó perfecto. El papá ya lo llama a usted «mi compadre»."),
               sigue='agente', marca='casa'),
         ]),
