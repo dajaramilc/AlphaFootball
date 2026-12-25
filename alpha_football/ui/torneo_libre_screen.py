@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-ALPHA FOOTBALL — Pantallas del modo Torneo (lógica en torneo_libre.py)
+ALPHA FOOTBALL — Pantallas de la Copa Alpha (lógica en torneo_libre.py)
 Lista de torneos → crear (nombre, formato, equipos, reglas, sorteo a mano) → el torneo → palmarés.
 El partido usa el camino del amistoso: aquí se aparta la carrera antes de jugar y se devuelve al volver.
 """
@@ -258,7 +258,7 @@ def _vista_lista(screen, c: dict, estado: dict) -> Optional[str]:
     if ui.get('lista') is None:
         ui['lista'] = TL.listar()
     lista = ui['lista']
-    M.cabecera(screen, "TORNEOS", c['mouse'], "Tu copa, tus reglas, tu desastre")
+    M.cabecera(screen, "COPA ALPHA", c['mouse'], "Crea tu propio torneo personalizado")
     M.vineta(screen, R_LISTA)
     ui['desde'] = max(0, min(ui.get('desde', 0), len(lista) - FILAS_LISTA))
     if not lista:
@@ -339,7 +339,7 @@ def _vista_palmares(screen, c: dict, estado: dict) -> None:
 # ════════════════════════════════════════════════════════════ crear
 
 def _cabecera_paso(screen, c: dict, titulo: str) -> None:
-    M.cabecera(screen, titulo, c['mouse'], f"Crear torneo · paso {PASOS[c['ui']['vista']]} de 4")
+    M.cabecera(screen, titulo, c['mouse'], f"Copa Alpha · paso {PASOS[c['ui']['vista']]} de 4")
 
 
 def _vista_nombre(screen, c: dict, estado: dict) -> None:

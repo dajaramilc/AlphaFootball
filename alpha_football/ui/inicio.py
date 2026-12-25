@@ -63,7 +63,7 @@ def opciones(partidas: list | None = None) -> list:
     lista = [("Nueva partida", "Elige club y arranca tu carrera", 'nueva'),
              ("Cargar partida", CANTIDADES[min(len(partidas), 5)], 'cargar'),
              ("Amistoso", "Un partido suelto, sin consecuencias", 'amistoso'),
-             ("Torneo", "Tu propia copa, con tus reglas", 'torneo'),
+             ("Copa Alpha", "Crea tu propio torneo personalizado", 'torneo'),
              ("Modo edición", "Clubes, jugadores, copas y colores", 'editor'),
              ("Opciones", "Sonido, pantalla y controles", 'opciones'),
              ("Salir", "Cerrar el juego", 'salir')]

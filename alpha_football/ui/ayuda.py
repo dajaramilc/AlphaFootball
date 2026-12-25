@@ -353,7 +353,7 @@ def _ayuda_menu(estado: dict) -> list:
         'nueva': "Empieza una carrera: país, división, club y tu DT.",
         'cargar': "Continúa una partida guardada en uno de los 5 slots.",
         'amistoso': "Juega un partido suelto entre dos equipos cualesquiera.",
-        'torneo': "Arma tu propia copa o liga, con los clubes y las reglas que quieras.",
+        'torneo': "Copa Alpha: crea tu propio torneo personalizado.",
         'editor': "Edita equipos, jugadores y nombres de ligas de la base de datos.",
         'opciones': "Volumen, música y descargas de canciones.",
         'salir': "Cierra el juego.",
