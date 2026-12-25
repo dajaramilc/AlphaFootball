@@ -654,6 +654,25 @@ BANCO_CONTEXTO = {
                         s="Un partido dice lo que dice un partido.",
                         a="Dice que todavía hay que mejorar todo.")] for r in ('gana', 'empata', 'pierde')},
     },
+    'capitan_corto': {
+        'pre': [
+            _q("Dicen que el vestuario no le hace caso a su capitán. ¿Es cierto?",
+               m="Este grupo habla en la cancha. Y el que lleva la cinta tiene mi confianza.",
+               a="El que no le haga caso al capitán me va a tener que hacer caso a mí.",
+               d="Son cosas que se resuelven adentro, y adentro se están resolviendo.",
+               i="Le hicieron caso ayer: pidió el salero y se lo pasaron."),
+            _q("¿La cinta de {club} le queda grande a quien la lleva?",
+               e="Tiene compromiso y ganas de aprender. Eso no se compra en ningún mercado.",
+               h="Puede ser. Si hay que corregir, el que se equivocó fui yo.",
+               s="Hoy el tema es {rival}. De la cinta hablamos otro día.",
+               p="Pregúntele a {rival} si quiere cambiarnos el suyo."),
+        ],
+        'post': {r: [_q("¿Le faltó una voz de mando al equipo hoy?",
+                        h="A veces sí. Estamos buscando quién la levante.",
+                        m="Voces hay. Falta que se pongan de acuerdo.",
+                        s="No voy a hablar de un jugador en particular.",
+                        i="La mía se oyó hasta en el parqueadero.")] for r in ('gana', 'empata', 'pierde')},
+    },
 }
 
 # Cómo se llama cada motivo nuevo en el overlay (y en la noticia de la declaración).
@@ -678,6 +697,7 @@ MOTIVO_TEXTO_CONTEXTO = {
     'salvado': "Salvados del descenso",
     'club_crece': "El club subió de escalón",
     'club_mengua': "El club bajó de escalón",
+    'capitan_corto': "Un capitán que no da la talla",
 }
 
 

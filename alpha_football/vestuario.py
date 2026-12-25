@@ -101,7 +101,6 @@ def impulso_moral(estado: dict, equipo, cantidad: int, motivo: str) -> int:
         return 0
 
 
-MORAL_CAPITAN = 1     # lo que suma ganar con un capitán líder en la cancha
 MORAL_ENEMIGO = 2     # contra un enemigo, ganar o perder pega el doble
 
 
@@ -125,8 +124,9 @@ def actualizar_moral(equipo, reporte: list, gf: int, gc: int, es_clasico: bool, 
         d_equipo = _mitad(d_equipo)
     from alpha_football import capitan
     cap = capitan.de(equipo)
-    if cap is not None and cap.id in jugaron_ids and capitan.es_lider(cap):     # con la cinta puesta se nota más
-        d_equipo = _mitad(d_equipo) if d_equipo < 0 else d_equipo + (MORAL_CAPITAN if gano else 0)
+    if cap is not None and cap.id in jugaron_ids:                               # con la cinta puesta se nota más, según su rango
+        r = capitan.rango(cap)
+        d_equipo = int(d_equipo * capitan.PERDER[r]) if d_equipo < 0 else d_equipo + (capitan.GANAR[r] if gano else 0)
     top5 = {id(j) for j in sorted(js, key=lambda x: -x.overall)[:5]}
     media_plantel = sum(j.overall for j in js) / len(js) if js else 0
     salida = {'quejas': [], 'pide_salir': []}       # v4.4.0: 'quejas' ya no se usa (salidas.py escribe)

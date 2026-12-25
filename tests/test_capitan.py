@@ -85,17 +85,19 @@ def test_bono_solo_con_capitan_lider_en_cancha():
     lider, novato = once[3], once[5]
     lider.rasgo = 'lider'
     mi.capitan = lider.id
+    da = lambda j: K.BONO[K.rango(j)]
+    assert da(lider) > 1
     ctx = PC.nuevo_estado(mi, rival, once, otros)
-    assert K.factor(ctx, 'l', novato) == K.BONO and K.factor(ctx, 'l', lider) == 1.0
+    assert K.factor(ctx, 'l', novato) == da(lider) and K.factor(ctx, 'l', lider) == 1.0
     vivo = ctx.copia()
-    assert K.factor(vivo, 'l', novato) == K.BONO
+    assert K.factor(vivo, 'l', novato) == da(lider)
     PC.aplicar_evento(vivo, {'tipo': 'roja', 'minuto': 30, 'jugador': lider, 'lado': 'l'})
-    assert K.factor(vivo, 'l', novato) == 1.0 and K.factor(ctx, 'l', novato) == K.BONO
+    assert K.factor(vivo, 'l', novato) == 1.0 and K.factor(ctx, 'l', novato) == da(lider)
     lesion = ctx.copia()
     PC.aplicar_evento(lesion, {'tipo': 'lesion', 'minuto': 30, 'jugador': lider, 'lado': 'l'})
     assert K.factor(lesion, 'l', novato) == 1.0
     cambio, entra = ctx.copia(), next(j for j in mi.jugadores if not any(j is x for x in once))
-    assert K.factor(cambio, 'l', novato) == K.BONO
+    assert K.factor(cambio, 'l', novato) == da(lider)
     PC.aplicar_evento(cambio, {'tipo': 'cambio', 'minuto': 60, 'sale': lider, 'entra': entra, 'jugador': entra, 'lado': 'l'})
     assert K.factor(cambio, 'l', novato) == 1.0
     mi.capitan = novato.id                                  # sin liderazgo: ni bono ni castigo
@@ -106,14 +108,14 @@ def test_bono_solo_con_capitan_lider_en_cancha():
     ctx = PC.nuevo_estado(mi, rival, once, otros)
     assert K.factor(ctx, 'l', novato) == 1.0
     PC.aplicar_evento(ctx, {'tipo': 'cambio', 'minuto': 60, 'sale': lider, 'entra': entra, 'jugador': entra, 'lado': 'l'})
-    assert K.factor(ctx, 'l', novato) == K.BONO
+    assert K.factor(ctx, 'l', novato) == da(entra)
 
 
 def test_el_equilibrio_no_cambia():
     """Los mismos partidos con bono y sin él: los goles se mueven menos de un 6 % y nadie saca ventaja."""
     e, _mi = _nueva()
     eqs, medidas = e['liga'].equipos, []
-    for bono in (1.0, 1.02):
+    for bono in (dict.fromkeys(K.BONO, 1.0), dict(K.BONO)):
         antes, K.BONO = K.BONO, bono
         goles = gana_l = 0
         try:
@@ -143,8 +145,89 @@ def test_moral_tras_el_partido():
             j.salario = 10 ** 9
         V.actualizar_moral(mi, [], gf, gc, clasico, {j.id for j in mi.jugadores}, rng=random.Random(1))
         return mi.jugadores[8].moral - 70
-    assert mueve(True, 2, 0) == mueve(False, 2, 0) + 1
-    assert mueve(False, 0, 1, True) < mueve(True, 0, 1, True) < 0
+    e, mi = _nueva()
+    mi.jugadores[4].personalidad = 'lider'
+    assert mueve(True, 2, 0) == mueve(False, 2, 0) + K.GANAR[K.rango(mi.jugadores[4])] > mueve(False, 2, 0)
+    assert mueve(False, 0, 1, True) < mueve(True, 0, 1, True) <= 0
+
+
+def _lider(j, rango):
+    """Deja a `j` justo en ese rango."""
+    j.rasgo, j.personalidad, j.cinta = 'lider', 'normal', 0
+    j.edad, j.mental = {1: (18, 45), 2: (26, 60), 3: (31, 75), 4: (34, 90), 5: (34, 90)}[rango]
+    j.cinta = K.ALPHA_CINTA if rango == 5 else 0
+    if rango == 4:
+        j.ataque = j.defensa = j.fisico = j.tecnica = 60
+    assert K.rango(j) == rango, (K.rango(j), K.liderazgo(j), j.overall)
+
+
+def test_rangos():
+    e, mi = _nueva()
+    j = mi.jugadores[6]
+    assert K.rango(j) == 0 and K.nombre_rango(j) == "No es líder"
+    da = []
+    for r in range(1, 6):
+        _lider(j, r)
+        da.append((K.BONO[r], K.GANAR[r], -K.PERDER[r]))
+    assert da == sorted(da) and K.nombre_rango(j) == "Líder ALPHA"
+    _lider(j, 4)
+    mi.capitan = j.id
+    K.revisar(e)
+    K.nombrar(e, j)
+    C.bandeja(e).clear()
+    for _ in range(K.ALPHA_CINTA):
+        K._suma_cinta(e, j, 1)
+    assert K.rango(j) == K.ALPHA and any('ALPHA' in m['asunto'] for m in C.bandeja(e)) and 'ALPHA' in N.lista(e)[0]['titular']
+    from alpha_football.models import Jugador
+    assert Jugador.from_dict(json.loads(json.dumps(j.to_dict()))).cinta == j.cinta
+
+
+def test_la_cinta_le_queda_grande():
+    from alpha_football import crecimiento as CR, directiva as D
+    e, mi = _nueva()                                        # un gigante: espera un Líder 4
+    assert K.pedido(e) == 4 and CR.escalon(mi) == 5
+    cap, bueno, otro = mi.jugadores[6], mi.jugadores[4], mi.jugadores[8]
+    _lider(bueno, 5)
+    K.revisar(e)
+    K.nombrar(e, cap)
+    for j in mi.jugadores:
+        j.moral = 90
+    C.bandeja(e).clear()
+    N.lista(e).clear()
+    conf = D.confianza(e)
+    jugaron = {j.id for j in mi.jugadores[:11]}
+    for n in range(1, 7):
+        K.partido(e, mi, [], jugaron)
+        if n == 1:
+            assert otro.moral == 90 - K.QUEDA_CORTO[4][0] and cap.moral == 90
+    asuntos = [(m['remitente'], m['asunto']) for m in C.bandeja(e)]
+    assert ('jugador', "La cinta le queda grande") in asuntos and ('presidente', "Tenemos que hablar de la cinta") in asuntos, asuntos
+    assert D.confianza(e) == conf + K.CONFIANZA_CORTO and any(n['tipo'] == 'crisis' for n in N.lista(e))
+    for _ in range(40):
+        K.partido(e, mi, [], jugaron)
+    assert otro.moral == K.QUEDA_CORTO[4][1]                # se desaniman, pero hasta un punto
+    r = K.previsto(e, bueno)
+    assert r['plantel'] >= K.MORAL_ARREGLO or r['pronto']
+    K.capitania(e).pop('cambio', None)
+    antes = otro.moral
+    K.nombrar(e, bueno)
+    assert otro.moral > antes and K.falta(e) == 0
+    antes = otro.moral
+    K.partido(e, mi, [], jugaron)
+    assert otro.moral == antes and K.capitania(e)['corto'] == 0
+    # sin nadie mejor en el plantel, el golpe es la mitad
+    bueno.rasgo = None
+    _lider(cap, 1)
+    K.nombrar(e, cap)
+    for j in mi.jugadores:
+        j.moral = 90
+    assert K.hay_mejor(e, cap) is None
+    K.partido(e, mi, [], jugaron); K.partido(e, mi, [], jugaron)
+    assert 90 > otro.moral > 90 - 2 * K.QUEDA_CORTO[3][0]
+    CR._poner(mi, 10)                                       # en un club de barrio nadie se queja
+    antes = otro.moral
+    K.partido(e, mi, [], jugaron)
+    assert otro.moral == antes
 
 
 def test_nombrar_y_que_cueste():
@@ -358,7 +441,7 @@ def test_ventana_textos_y_ayuda():
     K.nombrar(e, mi.jugadores[6])
     CV.abrir(e, mi.jugadores[6])
     K.partido(e, mi, [{'id': mi.jugadores[6].id, 'nota': 6.7}], {mi.jugadores[6].id})
-    assert "Lleva 1, con 6,7." in CV.aporta(e, mi.jugadores[6]) and "nadie se enoja" in CV.pierde(e, mi.jugadores[6])
+    assert "Lleva 1, con 6,7." in CV.aporta(e, mi.jugadores[6]) and "Le queda grande" in CV.pierde(e, mi.jugadores[6])
     assert str(K.MORAL_PIERDE) in CV.pierde(e, mi.jugadores[4])
     for pantalla in ('team_screen', 'plantilla_screen'):
         assert "Darle la cinta" in [i[1] for i in ayuda.AYUDA[pantalla](e)]

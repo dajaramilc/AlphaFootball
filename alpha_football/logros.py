@@ -74,6 +74,7 @@ LOGROS = [
     ('capitan_trofeo', "¡Arriba, capitán!", "Tu capitán levanta un trofeo."),
     ('capitan_50', "La cinta ya es suya", "Un mismo capitán llega a 50 partidos."),
     ('capitan_formado', "Fábrica de líderes", "Un capitán tuyo se hace líder con la cinta."),
+    ('capitan_alpha', "Manda hasta en el bus", "Tu capitán es Líder ALPHA después de 10 partidos con la cinta."),
     ('ciudad_3', "Ya no huele a potrero", "Lleva la ciudad deportiva al nivel 3."),
     ('ciudad_5', "La envidia del barrio", "Lleva la ciudad deportiva al nivel 5."),
     ('estadio_5', "Coloso con goteras nuevas", "Lleva el estadio al nivel 5."),
@@ -94,7 +95,7 @@ _CATEGORIAS = {
                  'viajero_5', 'salvado', 'clasicos_3', 'clasicos_5', 'clasico_goleada', 'tanda_1', 'tanda_5',
                  'remontada'),
     'plantel': ('balon_oro', 'fichaje_84', 'goleador_30', 'debut_canterano', 'canteranos_5', 'canterano_80',
-                'capitan_trofeo', 'capitan_50', 'capitan_formado'),
+                'capitan_trofeo', 'capitan_50', 'capitan_formado', 'capitan_alpha'),
     'club': ('millonario', 'temporadas_5', 'temporadas_10', 'ciudad_3', 'ciudad_5', 'estadio_5', 'marcas_80',
              'sube_escalon', 'club_grande', 'club_gigante', 'cinco_pilares'),
     'historias': ('historia_1', 'historias_12'),
@@ -414,6 +415,14 @@ def _mejor_canterano(estado: dict) -> int:
     return max(medias, default=0)
 
 
+def _capitan_alpha(estado: dict) -> bool:
+    from alpha_football import capitan as K
+    mi = estado.get('mi_equipo')
+    cap = K.elegido(mi) if mi is not None else None
+    partidos = (_dc(estado).get('capitania') or {}).get('partidos') or {}
+    return cap is not None and K.rango(cap) == K.ALPHA and int(partidos.get(str(cap.id), 0) or 0) >= 10
+
+
 def _capitania(estado: dict, clave: str) -> int:
     """Lo más alto de cada capitán en 'partidos' o 'trofeos', o los 'formados'."""
     v = (_dc(estado).get('capitania') or {}).get(clave) or 0
@@ -521,6 +530,7 @@ _HECHOS = {
     'debut_canterano': _debuto_canterano,
     'capitan_trofeo': lambda e: _capitania(e, 'trofeos') >= 1,
     'capitan_formado': lambda e: _capitania(e, 'formados') >= 1,
+    'capitan_alpha': lambda e: _capitan_alpha(e),
     'sube_escalon': lambda e: any(b > a for a, b in _escalones(e)),
     'club_grande': lambda e: any(a < 4 <= b for a, b in _escalones(e)),
     'club_gigante': lambda e: any(a <= 2 and b == 5 for a, b in _escalones(e)),

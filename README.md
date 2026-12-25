@@ -108,7 +108,7 @@ Lo nuevo de cada versión está en [CHANGELOG.md](CHANGELOG.md).
 - Calificación de DT que te sigue entre clubes y ofertas de otros banquillos; los clubes de la IA también cambian de técnico.
 - Doce historias por capítulos con jugadores de tu plantel, 113 decisiones y 38 finales.
 - Grandes momentos en escena, con 83 escenas a color y catorce celebraciones de campeón: tu primer día, títulos, ascensos, fichajes, debuts y despedidas, guardados para volver a verlos.
-- Vestuario y moral, 61 eventos con decisiones y 60 logros.
+- Vestuario y moral, 61 eventos con decisiones y 61 logros.
 - Álbum del club: leyendas, goleadores, títulos y quién creció más contigo, y cada temporada con su figura, su mejor once, cómo te fue y quién llegó o se fue.
 
 **Noticias y prensa**

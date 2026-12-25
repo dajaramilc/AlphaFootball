@@ -140,12 +140,26 @@ def cansa(estado: dict, tono: str) -> bool:
     return len(ultimos) == CANSA and all(t == tono for t in ultimos)
 
 
+def _con_capitan(estado: dict, once: list, j, r: int) -> int:
+    """El capitán traduce la charla: uno de rango 4 suaviza lo que cayó mal, un ALPHA además contagia; uno que queda corto le quita fuerza."""
+    from alpha_football import capitan as K
+    mi = estado.get('mi_equipo')
+    cap = K.de(mi) if mi is not None and any(x is j for x in mi.jugadores) else None
+    if cap is None or cap is j or not any(x is cap for x in once):
+        return r
+    if r < 0:
+        return min(0, r + max(0, K.rango(cap) - 3))
+    if r > 0 and K.rango(cap) == K.ALPHA:
+        return min(MORAL_MAX, r + 1)
+    return max(0, r - 1) if K.falta(estado, cap) >= 2 else r
+
+
 def dar(estado: dict, ctx, lado: str, tono: str, momento: str, dif: int = 0, fav: int = 0, minuto: int = 0,
         rng: Optional[random.Random] = None) -> dict:
     """Aplica la charla. Devuelve {'tono', 'reacciones': [(jugador, puntos)], 'media', 'texto', 'factor', 'efecto'}."""
     from alpha_football.partido_ctx import clave
     sit, cansado = situacion(momento, dif, fav), cansa(estado, tono)
-    lista = [(j, reaccion(j, tono, sit, cansado, rng)) for j in ctx.en_cancha.get(lado, [])]
+    lista = [(j, _con_capitan(estado, ctx.en_cancha[lado], j, reaccion(j, tono, sit, cansado, rng))) for j in ctx.en_cancha.get(lado, [])]
     media = sum(r for _j, r in lista) / max(1, len(lista))
     for j, r in lista:
         if r:

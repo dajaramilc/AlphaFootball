@@ -26,11 +26,11 @@ MOTIVOS = ('copa_final', 'copa_semi', 'clasico', 'titulo', 'descenso', 'lider', 
            'copa_ida', 'vuelta_ventaja', 'vuelta_remontada', 'vuelta_igualada', 'copa_penales',
            'vuelta_remontada_ok', 'vuelta_ventaja_perdida',
            'titulo_cerca', 'campeon_ya', 'descendido', 'ultima_jornada', 'salvado',
-           'club_crece', 'club_mengua')      # el club cambió de tamaño al cerrar la temporada pasada (crecimiento.py)
+           'club_crece', 'club_mengua', 'capitan_corto')      # el club cambió de tamaño al cerrar la temporada pasada (crecimiento.py)
 # solo se eligen si lo demás no pide conferencia; las goleadas se deciden con el marcador (postpartido)
 _BAJA_PRIORIDAD = ('lider', 'debut', 'cierre', 'racha_mala', 'racha_buena', 'lesionados', 'favorito', 'david',
                    'rival_directo', 'figura', 'copa_ronda', 'grupos', 'grupos_lider', 'grupos_clasificado',
-                   'club_crece', 'club_mengua')
+                   'club_crece', 'club_mengua', 'capitan_corto')
 # v0.4.27.0: motivos de copa cuyo banco del postpartido se elige por quién avanza (gana = avanzas), no por el marcador
 _MOTIVOS_POR_LLAVE = ('copa_final', 'copa_semi', 'copa_ronda', 'copa_penales', 'vuelta_remontada_ok',
                       'vuelta_ventaja_perdida')
@@ -645,6 +645,8 @@ def contexto(estado: dict, local, visitante, modo: str, pos: Optional[int] = Non
             ctx['quedan'] = int(getattr(liga, 'num_jornadas', 0) or 0) - ctx['jornada'] + 1
             from alpha_football import crecimiento
             ctx['salto'] = crecimiento.salto_reciente(estado)
+            from alpha_football import capitan
+            ctx['cinta'] = capitan.capitania(estado).get('corto', 0) if capitan.falta(estado) else 0
             ctx['diferencia_lider'] = getattr(tabla[0], 'puntos', 0) - getattr(mi, 'puntos', 0)
     except Exception as e:
         logger.error(f"prensa: no se pudo leer el contexto de la conferencia: {e}")
@@ -971,6 +973,8 @@ def _motivo_contextual(ctx: dict, fase: str) -> Optional[str]:
             return 'david'
         if abs(puesto - rival) == 1 and (puesto <= 4 or puesto >= n - 4):
             return 'rival_directo'
+    if fase == 'pre' and int(ctx.get('cinta') or 0) >= 4 and int(ctx['cinta']) % 3 == 1:      # el capitán no da la talla y se nota
+        return 'capitan_corto'
     if jornada >= 5 and ctx['goles_figura'] >= MIN_GOLES_FIGURA:
         return 'figura'
     return None

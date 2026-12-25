@@ -349,7 +349,8 @@ def _dibujar_ficha(screen, estado, mi_equipo, alin, jsel, sel, en_partido: bool,
                     ancla='midleft', ancho=R_CAPITAN.x - x - 8)
         cap, lleva = K.de(mi_equipo), K.de(mi_equipo, once)
         if cap is not None:
-            d = M.texto(screen, f"Capitán: {cap.apellido}" + ("" if lleva is cap else f". Hoy sale con ella {lleva.apellido}"), (x, r.y + 157), 17, 'negrita',
+            d = M.texto(screen, f"Capitán: {cap.apellido}, {K.RANGO[K.rango(cap)] if K.rango(cap) else 'no es líder'}" + ("" if lleva is cap else f". Hoy sale con ella {lleva.apellido}"),
+                        (x, r.y + 157), 17, 'negrita', M.ROJO if estado.get('mi_equipo') is mi_equipo and K.falta(estado, cap) else M.TINTA,
                         ancla='midleft', ancho=r.width - 28, minimo=14)
             EXP.registrar(d, 'capitan')
         _boton_capitan(screen, estado, mi_equipo, None, en_partido, mouse_pos)

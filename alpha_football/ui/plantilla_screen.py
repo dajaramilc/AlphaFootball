@@ -550,7 +550,7 @@ def _dibujar_lista(screen, estado, jugadores: list, orden: list, sel: int, scrol
 
 
 def _extras(j) -> list:
-    out = [(f"Amarillas: {S.texto_amarillas(j)}", 'azul'), (f"Liderazgo: {K.liderazgo(j)} de 100", 'azul')]
+    out = [(f"Amarillas: {S.texto_amarillas(j)}", 'azul'), (f"Liderazgo: {K.liderazgo(j)} de 100 · {K.nombre_rango(j)}", 'azul')]
     p = getattr(j, 'prestamo', None)
     if p:
         out.insert(0, (f"A préstamo de {p['dueno']}, vuelve J{p['vuelve'][1]} T{p['vuelve'][0]}", 'dorado'))

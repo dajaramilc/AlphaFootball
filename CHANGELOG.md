@@ -40,9 +40,10 @@
 - El Real Madriz ahora se llama Real Vardrid, también en las partidas ya empezadas.
 - Al técnico y a los presidentes ya no se les salen las rodillas del pantalón.
 - La Copa Alpha va aparte: no suma títulos, logros ni trofeos a tu carrera.
-- Veintinueve logros nuevos, ahora 60, en cinco grupos (títulos, partidos, plantel, club e historias), con cuánto te falta en los que se cuentan. En las partidas ya empezadas se reconoce lo que ya habías hecho, con una sola noticia.
+- Treinta logros nuevos, ahora 61, en cinco grupos (títulos, partidos, plantel, club e historias), con cuánto te falta en los que se cuentan. En las partidas ya empezadas se reconoce lo que ya habías hecho, con una sola noticia.
 - La segunda división ya no cuenta como «Campeón de liga», «Bicampeón» ni «Tricampeón»; los logros ya obtenidos se conservan.
 - Capitán con cinta: eliges quién la lleva en Dirección (tecla C) o en la ficha del jugador, entre los que más liderazgo tienen. Un capitán líder en la cancha hace rendir un poco más a sus compañeros y aguanta mejor el ánimo en las derrotas; el que no es líder se hace con quince partidos de buena nota. Si lo vendes o lo cedes el plantel lo siente, y cambiar a cada rato también cuesta. Uno que mande de verdad convence figuras que buscaban un club un escalón más grande y calma al plantel cuando el club baja.
+- Rangos de líder: Líder 1, 2, 3, 4 y Líder ALPHA. Cuanto más alto, más rinden sus compañeros, más anima ganar y menos duele perder. Suben con partidos y copas con la cinta; el ALPHA es una estrella que manda o alguien con 40 partidos de capitán. Cada tamaño de club espera un rango: si el capitán no es líder o queda corto, el plantel pierde ánimo partido a partido y lo reclaman un compañero, el presidente (que además confía menos en ti) y la prensa.
 - El capitán levanta la copa primero, y el brazalete se ve en los partidos, los penales, la charla, las celebraciones y las noticias. En las partidas ya empezadas llega un correo para confirmarlo o elegir a otro.
 
 ## 0.6.0.2 (24 de diciembre de 2026)

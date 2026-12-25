@@ -71,15 +71,27 @@ def manejar(estado: dict, teclas: list, click) -> Optional[str]:
 
 
 def aporta(estado: dict, j: Any) -> str:
-    if K.es_lider(j):
-        return (f"Es líder: con él en la cancha, sus compañeros rinden un {round((K.BONO - 1) * 100)} % más en ataque y en defensa. Ganar "
-                "anima un punto más y las derrotas duelen la mitad de la mitad.")
+    r = K.rango(j)
+    if r:
+        sube = {1: "sube", 2: "sube", 3: "se nota", 4: "se nota", K.ALPHA: "se dispara"}[r]
+        t = f"{K.RANGO[r]}: con él en la cancha, sus compañeros rinden un {K.porciento(r)} más. Al ganar, la moral {sube} (+{K.GANAR[r]}); al perder llega el {round(K.PERDER[r] * 100)} % del golpe."
+        if r == 4:
+            t += f" A ALPHA llega con {K.ALPHA_CINTA} partidos de cinta."
+        return t
     if getattr(j, 'rasgo', None) and j.personalidad in ('polemico', 'mercenario'):
-        return "No es líder y con ese carácter no lo será: la cinta le queda de adorno. No suma ni resta en la cancha."
+        return "No es líder y con ese carácter no lo será: la cinta le queda de adorno. No suma nada en la cancha."
     n, suma = K.capitania(estado)['camino'].get(str(j.id)) or (0, 0)
     lleva = f" Lleva {n}, con {suma / n:.1f}".replace('.', ',') + "." if n else ""
-    return (f"Todavía no es líder: no suma ni resta en la cancha. Con {K.PARTIDOS_FORMARSE} partidos de capitán y un promedio de "
+    return (f"Todavía no es líder: no suma nada en la cancha. Con {K.PARTIDOS_FORMARSE} partidos de capitán y un promedio de "
             f"{str(K.NOTA_FORMARSE).replace('.', ',')} se hace líder.{lleva}")
+
+
+def la_talla(estado: dict, j: Any) -> str:
+    """Lo que va a pasar partido a partido si queda corto para el club. Vacío si da la talla."""
+    f = K.falta(estado, j)
+    if not f:
+        return ""
+    return f"Le queda grande: el plantel perderá ánimo en cada partido ({'mucho' if f >= 3 else 'bastante' if f == 2 else 'un poco'}). "
 
 
 def _apellido(j: Any) -> str:
@@ -90,6 +102,8 @@ def _apellido(j: Any) -> str:
 def pierde(estado: dict, j: Any) -> str:
     r = K.previsto(estado, j)
     viejo = r['viejo']
+    if viejo is j and K.falta(estado, j):
+        return la_talla(estado, j) + ("Busca a otro." if K.hay_mejor(estado, j) else "En el plantel no hay nadie mejor: ficha a un líder o fórmalo.")
     if viejo is j:
         return "Ya lleva la cinta. Si lo dejas, nadie se entera y nadie se enoja."
     if r['gratis']:
@@ -102,7 +116,7 @@ def pierde(estado: dict, j: Any) -> str:
         cuenta += f" El plantel: moral {r['plantel']:+d}."
     if r['pronto']:
         cuenta += f" Cambiaste hace menos de {K.DIAS_ENTRE_CAMBIOS} días y el vestuario ya se marea."
-    return cuenta
+    return la_talla(estado, j) + cuenta
 
 
 def _carta(screen, estado: dict, j: Any, r: pygame.Rect, elegida: bool, encima: bool, hoy: bool) -> None:
@@ -124,12 +138,19 @@ def _carta(screen, estado: dict, j: Any, r: pygame.Rect, elegida: bool, encima: 
     x, ancho = r.x + 10, r.width - 20
     M.texto(screen, f"{PS.puesto_de(j)}, media {j.overall}, {j.edad} años", (x, placa.bottom + 16), 16, ancla='midleft', ancho=ancho, minimo=14)
     v = K.liderazgo(j)
-    M.texto(screen, "Liderazgo", (x, placa.bottom + 50), 17, 'negrita', ancla='midleft')
+    rango = K.rango(j)
+    if rango == K.ALPHA:
+        M.etiqueta(screen, K.RANGO[rango], (x, placa.bottom + 37), 18, M.ROJO)
+    else:
+        M.texto(screen, K.RANGO[rango], (x, placa.bottom + 50), 20 if rango else 17, 'negrita', M.TINTA if rango else M.GRIS, 'midleft', ancho - 54, 14)
     M.texto(screen, v, (r.right - 10, placa.bottom + 50), 40, 'titulo', ancla='midright')
     M.barra(screen, (x, placa.bottom + 74, ancho, 8), v, 100)
     from alpha_football.ui.ficha_jugador import texto_rasgo
     M.texto(screen, f"Rasgo: {texto_rasgo(j) or 'ninguno'}", (x, placa.bottom + 100), 15, ancla='midleft', ancho=ancho, minimo=14)
-    M.texto(screen, f"Carácter: {PERSONALIDAD_TXT.get(j.personalidad, 'normal')}", (x, placa.bottom + 121), 15, ancla='midleft', ancho=ancho, minimo=14)
+    if K.falta(estado, j):
+        M.texto(screen, "Corto para este club", (x, placa.bottom + 121), 15, 'negrita', M.ROJO, 'midleft', ancho, 14)
+    else:
+        M.texto(screen, f"Carácter: {PERSONALIDAD_TXT.get(j.personalidad, 'normal')}", (x, placa.bottom + 121), 15, ancla='midleft', ancho=ancho, minimo=14)
     pygame.draw.rect(screen, M.ROJO if elegida else M.TINTA, r, 5 if elegida or encima else 3)
 
 
@@ -140,6 +161,10 @@ def dibujar(screen, estado: dict, mouse_pos) -> None:
     js, hoy = lista(estado), K.de(estado['mi_equipo'])
     j = next((x for x in js if x.id == v['sel']), js[0])
     M.ventana(screen, R_VENTANA, "¿Quién lleva la cinta?")
+    from alpha_football import crecimiento
+    pide = K.pedido(estado)
+    M.texto(screen, f"Club {crecimiento.nombre_escalon(crecimiento.escalon(estado['mi_equipo'])).lower()}: " + (f"el plantel espera un {K.RANGO[pide]} o más" if pide else "el plantel sigue a cualquiera"),
+            (R_VENTANA.right - 18, R_VENTANA.y + 24), 18, 'negrita', M.PAPEL, 'midright', 600, 14)
     for i, x in enumerate(js):
         r = rect_carta(i, len(js))
         navegacion.registrar(r, x.nombre_corto)

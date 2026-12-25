@@ -95,6 +95,7 @@ class Jugador:
     escalon_salida: int = 0
     causas_moral: list = field(default_factory=list)
     jornadas_sin_jugar: int = 0
+    cinta: int = 0                     # partidos de capitán en toda la carrera; una copa levantada cuenta más (capitan.py)
     descontento_avisado: bool = False
     renovacion_avisada: bool = False       # v0.4.10.0: ya escribió pidiendo renovar este contrato
     # sanciones por competición y amarillas acumuladas de la temporada (sanciones.py);
@@ -312,6 +313,7 @@ class Jugador:
                 escalon_salida=int(datos.get("escalon_salida", 0) or 0),
                 causas_moral=[dict(c) for c in (datos.get("causas_moral") or []) if isinstance(c, dict)][-4:],
                 jornadas_sin_jugar=int(datos.get("jornadas_sin_jugar", 0) or 0),
+                cinta=max(0, int(datos.get("cinta", 0) or 0)),
                 descontento_avisado=bool(datos.get("descontento_avisado", False)),
                 renovacion_avisada=bool(datos.get("renovacion_avisada", False)),      # v0.4.10.0
                 sancion_copa=int(datos.get("sancion_copa", 0) or 0),

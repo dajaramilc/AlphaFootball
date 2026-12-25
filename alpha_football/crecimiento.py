@@ -517,7 +517,7 @@ def _cambio_de_escalon(estado: dict, temporada: int, h: dict) -> None:
     else:                   # lo siente todo el plantel, y más las figuras que piden un club más grande
         from alpha_football import capitan
         cap = capitan.de(mi)
-        parte = 2 if cap is not None and capitan.convence(cap) else 1        # un capitán que manda aguanta al grupo
+        parte = {capitan.ALPHA: 3, 4: 2}.get(capitan.rango(cap), 1)        # un capitán que manda aguanta al grupo
         for j in mi.jugadores:
             j.moral = max(0, int(j.moral) - (12 if escalon_pedido(j.overall) > h['esc'] else 4) // parte)
 
@@ -532,8 +532,18 @@ def _correo(estado: dict, h: dict) -> None:
     flojo = min(PILARES, key=lambda k: h['pilares'][k])
     C.enviar(estado, 'presidente', f"El club, después de la temporada {h['t']}",
              f"Míster, así quedó el club: {nombre_escalon(h['esc'])}, {h['total']:.0f} sobre 100 (antes {h['antes']:.0f}).\n\n"
-             + "\n".join(lineas) + f"\n\nLo que más nos frena: {NOMBRE[flojo].lower()}. {CONSEJO[flojo]}",
-             C.accion('crecimiento_screen', "VER EL CLUB"))
+             + "\n".join(lineas) + f"\n\nLo que más nos frena: {NOMBRE[flojo].lower()}. {CONSEJO[flojo]}"
+             + _la_cinta(estado), C.accion('crecimiento_screen', "VER EL CLUB"))
+
+
+def _la_cinta(estado: dict) -> str:
+    """Si el club creció más que su capitán, el presidente lo dice en el balance."""
+    from alpha_football import capitan as K
+    cap = K.de(estado['mi_equipo'])
+    if cap is None or not K.falta(estado, cap):
+        return ""
+    return (f"\n\nY una cosa más: para lo que somos, la cinta pide al menos un {K.RANGO[K.pedido(estado)]}. "
+            f"{cap.nombre_corto} {'es ' + K.nombre_rango(cap) if K.rango(cap) else 'no es líder'}.")
 
 
 # --- lo que da cada pilar (1.0 = como siempre) ────────────────────────────────

@@ -36,8 +36,8 @@ TEXTOS = {
                          "con un curso o, si queda cerca del suyo, jugando mucho ahí."),
     'rasgo': ("Rasgo", "Una maña que le cambia el juego. Se puede enseñar uno con un curso especial en Plantilla, "
                        "Entrenamiento."),
-    'capitan': ("Capitán", "El de la cinta. Si es líder y está en la cancha, sus compañeros rinden un poco más. Si no lo es, "
-                           "se hace llevándola 15 partidos con buena nota."),
+    'capitan': ("Capitán", "El de la cinta. Los líderes van de Líder 1 a Líder ALPHA: cuanto más alto, más rinden sus compañeros y mejor el ánimo. "
+                           "Un club grande pide uno alto; si queda corto (en rojo), el plantel se desanima."),
     'gastar': ("Puedes gastar hoy", "Lo que puedes soltar sin quedar bajo el saldo mínimo, ni hoy ni al cierre. Si no "
                                     "cabe otro sueldo, es cero."),
     'sueldo_libre': ("Libre para sueldos", "El tope que pone la directiva menos lo que ya pagas al año. Si sale en rojo, "

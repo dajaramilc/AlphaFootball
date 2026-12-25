@@ -180,6 +180,7 @@ def _ligas(estado: dict) -> list:
 # ── Cuando el que ficha eres tú ──────────────────────────────────────────────
 CONVENCIBLE = 4              # con el club a esta distancia de lo que busca, todavía lo convence un buen sueldo
 RECARGO_CONVENCER = 1.6
+FIGURA_MIRA_CINTA, RECARGO_CINTA = 80, 0.1      # a un vestuario sin capitán que mande, la figura le cobra la entrada
 RECARGO_ESCALON = 1.25       # lo que pide de más si al club le falta un escalón para lo que él busca
 LOCURA_CONTIGO = 0.06        # la excepción: la figura que se ilusiona con tu proyecto sin que nadie se lo explique
 
@@ -214,6 +215,11 @@ def opinion(estado: Optional[dict], jugador: Any, club: Any) -> dict:
                else f"Pide más sueldo: {motivo}"}
     if res['quiere'] and not es_retiro(jugador, tipo_c, tipo_v) and "proyecto" not in res['texto']:
         _mirar_escalon(jugador, mi, res)
+        from alpha_football import capitan
+        if jugador.overall >= FIGURA_MIRA_CINTA and res['quiere'] and capitan.falta(estado) >= 2 and res['exigencia'] < RECARGO_CONVENCER:
+            if res['texto'].startswith("Le gusta"):
+                res['texto'] = "Pide más sueldo: dice que en ese vestuario no manda nadie"
+            res['exigencia'] = round(res['exigencia'] + RECARGO_CINTA, 2)
     jugador.exigencia = res['exigencia']
     return res
 

@@ -1,4 +1,4 @@
-"""0.4.23.0: logros del DT (cada uno publica una noticia) y su overlay en HISTORIAL DE CARRERA. 0.4.25.0: 29 hitos. 0.4.27.0: 31. 0.6.0.3: 60."""
+"""0.4.23.0: logros del DT (cada uno publica una noticia) y su overlay en HISTORIAL DE CARRERA. 0.4.25.0: 29 hitos. 0.4.27.0: 31. 0.6.0.3: 61."""
 import sys, os, copy, json, shutil, tempfile
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ['SDL_VIDEODRIVER'] = 'dummy'
@@ -25,7 +25,7 @@ IDS_NUEVOS = ('bicampeon', 'tricampeon', 'campeon_continental', 'balon_oro', 'pj
               'rey_continental', 'el_alpha')                                      # 0.4.27.0
 IDS_0603 = ('ascenso', 'campeon_segunda', 'copa_nacional', 'doblete', 'triplete', 'invicto_liga', 'titulo_dos_clubes',
             'victorias_200', 'pj_750', 'tanda_1', 'tanda_5', 'remontada', 'clasico_goleada', 'debut_canterano',
-            'canteranos_5', 'canterano_80', 'capitan_trofeo', 'capitan_50', 'capitan_formado', 'ciudad_3', 'ciudad_5',
+            'canteranos_5', 'canterano_80', 'capitan_trofeo', 'capitan_50', 'capitan_formado', 'capitan_alpha', 'ciudad_3', 'ciudad_5',
             'estadio_5', 'marcas_80', 'sube_escalon', 'club_grande', 'club_gigante', 'cinco_pilares',
             'historia_1', 'historias_12')
 
@@ -84,9 +84,9 @@ def test_estructura_y_json():
     assert set(est['contadores']) >= {'pj', 'racha', 'clasicos_seguidos'} and est['obtenidos'] == {}
     json.dumps(d)
     assert G.logros({})['obtenidos'] == {}                               # sin datos_carrera (guardado viejo)
-    assert len(G.LOGROS) == 60 and {x[0] for x in G.LOGROS} == set(IDS) | set(IDS_NUEVOS) | set(IDS_0603)
+    assert len(G.LOGROS) == 61 and {x[0] for x in G.LOGROS} == set(IDS) | set(IDS_NUEVOS) | set(IDS_0603)
     assert set(G.CATEGORIA) == {x[0] for x in G.LOGROS}
-    assert sum(len(v) for v in G._CATEGORIAS.values()) == 60
+    assert sum(len(v) for v in G._CATEGORIAS.values()) == 61
     assert set(G._CATEGORIAS) == {'titulos', 'partidos', 'plantel', 'club', 'historias'}
     assert len({x[0] for x in G.LOGROS}) == len(G.LOGROS)                # sin ids repetidos
     assert all(titulo and desc for _id, titulo, desc in G.LOGROS)
