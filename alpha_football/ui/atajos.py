@@ -32,7 +32,7 @@ ATAJOS = {
     'copa_nacional_screen': "← → País · M Mi país · H Ayuda · ESC Volver",
     'rivales_screen': "↑ ↓ RePág AvPág Rival · H Ayuda · ESC Volver",
     'career_screen': "↑ ↓ Desplazar · L Logros · R Rivales · H Ayuda · ESC Volver",
-    'team_screen': "Flechas Mover · Espacio Cambiar · Enter OK · V Ficha · X Comparar · A Auto · R Reservas · T Tácticas · P Órdenes · [ ] Dibujo · - = Estilo · , . Ment. · H Ayuda · ESC Atrás",
+    'team_screen': "Espacio Cambiar · Enter OK · V Ficha · X Comparar · A Auto · R Reservas · T Tácticas · P Órdenes · [ ] Dibujo · - = Estilo · H Ayuda · ESC Atrás",
     'options_screen': "Flechas Mover · Enter Elegir · - = Volumen · H Ayuda · ESC Volver",
     'prepartido_screen': "1-4 Opción · 5-7 Táctica · ↑ ↓ Mover · Enter Elegir · H Ayuda · ESC Volver",
     'ofertas_screen': "Tab Sección · ↑ ↓ ← → Mover · A Aceptar · R Rechazar · Enter Elegir · H Ayuda · ESC Volver",
