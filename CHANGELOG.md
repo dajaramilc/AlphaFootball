@@ -2,12 +2,24 @@
 
 ## 0.6.0.3
 
+- Historias de la carrera: doce historias por capítulos con jugadores de tu plantel, 113 decisiones y 38 finales. Lo que eliges mueve el ánimo, la caja, la prensa y hasta el plantel. Quedan en Oficina › Historias.
+- Crea tu propio club (Nueva partida, al elegir división): siete historias, ciudad, nombre, escudo, uniforme, plaza, rivales, presupuesto, calidad, cantera, hinchada, exigencia y patrocinador. El club pobre siempre empieza en la última división.
+- Ciudad deportiva (Dirección): estadio, campo de entrenamiento, academia, clínica, gimnasio, tienda y museo y red de ojeadores, con cinco niveles cada uno. Las obras cuestan plata y días, y la directiva puede pedirlas o ayudar a pagarlas.
+- Retos: catorce situaciones armadas con medallas de bronce, plata y oro, y un reto distinto cada día. No tocan tu carrera.
+- Copa Alpha: crea tu propio torneo personalizado, con los clubes, el formato y las reglas que quieras.
+- Grandes momentos en escena: el primer día en el club (cambia con su tamaño), la fundación del tuyo, títulos, ascensos, descensos, fichajes de peso, debuts, cifras redondas y despedidas. Se vuelven a ver en Oficina › Momentos.
+- Tácticas por bandas: por dónde atacas, qué banda cargas atrás, en qué zonas presionas y papeles nuevos para los de banda. El técnico rival también lo hace.
+- El pospartido cuenta «Por dónde» llegó cada equipo: llegadas, tiros y goles por carril.
+- Once tipos nuevos de noticia (racha, crisis, nuevo líder, partido de la fecha, muralla, goleador, regreso, sanción, revelación, veterano y club nuevo) y más de cien dibujos nuevos repartidos entre todos. El primer día ya hay noticias.
+- Noticias, porterías y charla de vestuario redibujadas, con fondos, luz y más jugadores.
+- Los dorsales se editan en Plantilla con la tecla N.
 - Santos Dumont juega en la primera de Brasil, con Neymar Duro-en-fiesta (85), Coutinho, Gabigol, Cebollón y Rony. Baja Vasco da Goma, el de menos cartel de la división.
 - La charla de vestuario sale solo en los partidos importantes (clásicos, enemigos, semifinales y finales, vueltas de copa, título, descenso y duelos con el que tienes al lado en la tabla). En los demás, el descanso sigue directo al segundo tiempo.
 - Los partidos van a la mitad de velocidad en x1, x2 y x5.
 - Muchos más clásicos en todas las ligas: un club ya puede tener varios.
 - El segundo entrenador pide cambios en su propio apartado: te avisa quién está fundido o con amarilla y quién debería entrar. La tecla 8 hace el cambio.
 - El Manchester Desunido ahora se llama City Rojo, también en las partidas ya empezadas.
+- Arreglos: el que se retira ya no queda en el álbum como vendido, la despedida de leyenda es solo para quien jugó de verdad contigo, las escenas esperan a que termine el avance de días y el nombre de la espalda ya no lo tapa la manga.
 
 ## 0.6.0.2 (24 de diciembre de 2026)
 

@@ -357,7 +357,7 @@ def test_la_pantalla_esta_registrada():
         pygame.event.get = orig_get
     from alpha_football.ui import league_screen as L, ayuda
     assert any(t[2] == 'calendario_screen' for t in L.TARJETAS['direccion'])
-    assert len(L.TARJETAS['oficina']) == 12                                 # v0.4.23.0: + NOTICIAS; + COPA NACIONAL
+    assert len(L.TARJETAS['oficina']) == 14                                 # v0.4.23.0: + NOTICIAS; + COPA NACIONAL; v0.6.0.3: + MOMENTOS e HISTORIAS
     assert main.MODULOS_PANTALLA['calendario_screen'] == 'alpha_football.ui.calendario_screen'
     assert 'calendario_screen' in ayuda.AYUDA and ayuda.AYUDA['calendario_screen']({})
 

@@ -34,6 +34,10 @@ parodias (*Manchester Billete*, *Pool de Higado*, *FC Farcelona*, *Narconal*…)
 | <img src="docs/img/partido.png" alt="Partido en vivo" width="400"> | <img src="docs/img/direccion.png" alt="Dirección de equipo" width="400"> |
 | **Charla de vestuario** | **Tanda de penales** |
 | <img src="docs/img/charla.png" alt="Charla de vestuario" width="400"> | <img src="docs/img/penales.png" alt="Tanda de penales" width="400"> |
+| **Historias con decisiones** | **Ciudad deportiva** |
+| <img src="docs/img/historias.png" alt="Capítulo de una historia" width="400"> | <img src="docs/img/ciudad.png" alt="Ciudad deportiva" width="400"> |
+| **Retos** | **Crea tu club** |
+| <img src="docs/img/retos.png" alt="Galería de retos" width="400"> | <img src="docs/img/crear_club.png" alt="Creación de un club" width="400"> |
 | **Entrada de un clásico** | **Álbum del club** |
 | <img src="docs/img/clasico.png" alt="Entrada de un clásico" width="400"> | <img src="docs/img/album.png" alt="Álbum del club por temporada" width="400"> |
 | **Hub de la carrera** | **Plantilla** |
@@ -44,6 +48,12 @@ parodias (*Manchester Billete*, *Pool de Higado*, *FC Farcelona*, *Narconal*…)
 Lo nuevo de cada versión está en [CHANGELOG.md](CHANGELOG.md).
 
 ## Características
+
+**Formas de jugar**
+- **Carrera** con un club de las 22 ligas o con el tuyo: historia, ciudad, escudo, uniforme, rivales, presupuesto, cantera y patrocinador. El club pobre empieza en la última división.
+- **Retos**: catorce situaciones armadas (remontadas, tandas, un once con poca plata…) con tres medallas cada una, y un reto distinto cada día.
+- **Copa Alpha**: crea tu propio torneo personalizado.
+- **Amistosos** entre dos clubes cualquiera.
 
 **Mundo y calendario**
 - 12 países y 22 ligas de 12 equipos. Inglaterra, España, Italia, Alemania, Francia, Brasil, Argentina, Colombia, Uruguay y Ecuador tienen 1ª y 2ª división, con ascensos y descensos; Arabia Saudita y Estados Unidos, solo 1ª.
@@ -57,6 +67,7 @@ Lo nuevo de cada versión está en [CHANGELOG.md](CHANGELOG.md).
 - Simulación minuto a minuto con jugadas animadas y narración, velocidad x1/x2/x5, pausa con **P**, cambios y dirección en vivo. Cada gol se ve según cómo fue: cabezazo, chilena, panenka, vaselina, contragolpe y más, hasta 18 formas.
 - 17 formaciones (puedes usar una para atacar y otra para defender) y 9 estilos de DT con ventajas entre estilos de ±6 %.
 - Seis órdenes de equipo (línea, presión, ritmo, ancho, al robarla y entradas), papeles por jugador, marca al crack rival y balón parado. Una canchita animada muestra lo que ordenas y se guardan hasta tres planes.
+- Tácticas por bandas: por dónde atacas, qué banda cargas atrás y en qué zonas presionas. El rival también lo hace, y el pospartido cuenta por dónde llegó cada uno.
 - El DT rival cambia su plan durante el partido; tu segundo entrenador te lo cuenta, te aconseja y te pide sacar al que está fundido o con amarilla.
 - 40 situaciones de partido con efecto real y animación propia, doce árbitros con carácter, clima y clubes enemigos.
 - Charla de vestuario en los partidos importantes, antes de salir y al descanso: calmar, exigir o motivar. Cada jugador reacciona según su carácter.
@@ -83,12 +94,15 @@ Lo nuevo de cada versión está en [CHANGELOG.md](CHANGELOG.md).
 - Finanzas con taquilla, patrocinios (marcas de parodia), venta de camisetas, salarios, tope salarial y quiebra. Ningún club arranca una temporada con más de $350M.
 - Historial de transacciones con la fecha de cada movimiento.
 - Cantera con canteranos que suben al primer equipo.
+- Ciudad deportiva con siete instalaciones de cinco niveles. Cada obra cuesta plata y días, y mejora taquilla, entrenos, cantera, lesiones, energía, ventas u ojeadores.
 
 **Carrera del DT**
 - Objetivos por secciones (liga, internacional, finanzas, marca y juveniles) con premios, multas, advertencias y despido.
 - Técnico con la cara que tú armes (peinado, barba, forma de la cara, gafas y ropa): sale en las noticias de tu club y en las ruedas de prensa.
 - Historial contra cada rival, con clásicos y enemigos.
 - Calificación de DT que te sigue entre clubes y ofertas de otros banquillos; los clubes de la IA también cambian de técnico.
+- Doce historias por capítulos con jugadores de tu plantel, 113 decisiones y 38 finales.
+- Grandes momentos en escena: tu primer día, títulos, ascensos, fichajes, debuts y despedidas, guardados para volver a verlos.
 - Vestuario y moral, 61 eventos con decisiones y 31 logros.
 - Álbum del club: leyendas, goleadores, títulos y quién creció más contigo, y cada temporada con su figura, su mejor once, cómo te fue y quién llegó o se fue.
 
@@ -183,6 +197,9 @@ alpha_football/
   incidentes_partido.py, ambiente.py   situaciones, árbitros y clima
   entrenamiento.py, voluntad.py, album.py   entrenos, decisión del jugador y álbum
   charla.py, rivalidades.py, tanda.py   charla de vestuario, historial de rivales y penales
+  club_propio.py, ciudad.py, historias.py, momentos.py   tu club, instalaciones, historias y escenas
+  retos.py, torneo_libre.py   modo Retos y Copa Alpha
+  carriles.py           ataque, defensa y presión por bandas
   aspecto.py, identidad.py   caras de jugadores y técnicos y colores de los clubes
   sonidos.py, audio.py  efectos de los menús y música
   mando.py              control de juego

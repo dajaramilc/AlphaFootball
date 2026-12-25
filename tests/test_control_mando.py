@@ -278,7 +278,7 @@ def test_nombre_del_dt_con_control():
 
 def test_barra_segun_el_dispositivo():
     e = {'dispositivo': 'teclado'}
-    assert atajos.texto('plantilla_screen', e).startswith('↑ ↓ Mover')
+    assert atajos.texto('plantilla_screen', e).startswith('Enter Ficha · X Comparar')
     e['dispositivo'] = 'xbox'
     t = atajos.texto('plantilla_screen', e)
     assert t.startswith('A Elegir · B Volver · X Transferible') and t.endswith('Y Ayuda'), t
