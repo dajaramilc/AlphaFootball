@@ -151,6 +151,8 @@ def de(equipo) -> dict:
             ficha[clave] = _rgb(valor)
         elif clave == 'diseno' and valor in DISENOS:
             ficha[clave] = valor
+        elif clave == 'alterna' and isinstance(valor, (list, tuple)) and len(valor) == 2 and all(map(_rgb, valor)):
+            ficha[clave] = (_rgb(valor[0]), _rgb(valor[1]))
         elif clave == 'dorsal' and str(valor).isdigit() and DORSAL_PORTERO < int(valor) <= DORSAL_MAXIMO:
             ficha[clave] = int(valor)
     return ficha
@@ -169,8 +171,9 @@ def alterna(local: dict, visitante: dict) -> dict:
     mio = color_marcador(local)
     if distancia(mio, color_marcador(visitante)) >= DISTANCIA_MINIMA:
         return visitante
+    propia = (visitante['alterna'],) if visitante.get('alterna') else ()      # la que elegiste al crear tu club
     candidatas = [dict(visitante, principal=p, secundario=s, diseno='liso', pantalon=p, medias=p)
-                  for p, s in ((visitante['secundario'], visitante['principal']),
+                  for p, s in (*propia, (visitante['secundario'], visitante['principal']),
                                (BLANCO, visitante['principal']), ((255, 215, 0), NEGRO),
                                ((0, 190, 255), NEGRO))]
     return next((c for c in candidatas if distancia(mio, color_marcador(c)) >= DISTANCIA_MINIMA),

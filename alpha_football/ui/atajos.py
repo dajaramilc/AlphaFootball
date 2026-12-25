@@ -65,6 +65,7 @@ ATAJOS = {
     'tecnico_screen': "Flechas Mover · Enter Elegir · A Al azar · G Guardar · H Ayuda · ESC Volver",
     'ofertas_dt_screen': "↑ ↓ Botón · Enter Pulsar · H Ayuda · ESC Volver",
     'torneo_libre_screen': "Flechas Mover · Enter Elegir · H Ayuda · ESC Volver",
+    'crear_club': "Flechas Mover · Enter Elegir · Tab Campo · S Sorpréndeme · F Fundar ya · H Ayuda · ESC Volver",
     'album_screen': "1 2 3 Pestaña · ↑ ↓ RePág AvPág Jugador · Enter Ficha · F Filtro · C Club · S Orden · ← → Cambiar · H Ayuda · ESC Volver",
 }
 
@@ -169,6 +170,8 @@ def texto_mando(nombre_pantalla: str, estado: dict) -> str:
 def dibujar(screen, nombre_pantalla: str, estado: dict) -> None:
     """v3.6.0: franja de tinta al pie con los atajos de la pantalla, texto centrado."""
     try:
+        if nombre_pantalla == 'menu' and str((estado or {}).get('menu_step', '')).startswith('club_'):
+            nombre_pantalla = 'crear_club'       # los pasos de «crear mi club» sí llevan barra
         if nombre_pantalla in SIN_BARRA:
             return
         pygame.draw.rect(screen, (0, 0, 0), R_BARRA)

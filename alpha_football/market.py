@@ -839,6 +839,8 @@ def crear_oferta_ui(mi_equipo: Any, rivales: list, jornada: int, num_jornadas: i
         propios = [j for j in getattr(mi_equipo, "jugadores", []) or [] if not getattr(j, "prestamo", None)]
         transferibles = [j for j in propios
                          if getattr(j, "transferible", False) or getattr(j, "pide_salir", False)]   # v3.1.0
+        from alpha_football import club_propio as CPR      # el laboratorio vende más y mejor
+        prob *= CPR.factor_ofertas(estado)
         if azar.random() > (max(prob, PROB_OFERTA_CON_TRANSFERIBLES) if transferibles else prob):
             return None
         if not mi_equipo or len(getattr(mi_equipo, "jugadores", [])) <= PLANTILLA_MINIMA:
@@ -876,7 +878,8 @@ def crear_oferta_ui(mi_equipo: Any, rivales: list, jornada: int, num_jornadas: i
             setattr(objetivo, "valor", valor)
         except Exception:
             pass
-        monto = cifra_cerrada(valor * azar.uniform(0.95, 1.5) * factor_contrato(objetivo))   # v3.5.0; v0.4.18.0: cifra cerrada
+        monto = cifra_cerrada(valor * azar.uniform(0.95, 1.5) * factor_contrato(objetivo)    # v3.5.0; v0.4.18.0: cifra cerrada
+                              * CPR.factor_venta(estado, objetivo))
         from alpha_football.data.clasicos import es_clasico    # v3.5.0: el clásico solo paga cláusula
         if getattr(objetivo, 'moral', 70) >= 40:
             rivales = [r for r in rivales if not es_clasico(r, mi_equipo)]

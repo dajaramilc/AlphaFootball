@@ -746,6 +746,9 @@ def clasificados(estado: dict, tipo: str) -> list:
     # nombres de clubes de liga: el banco no puede duplicarlos (p. ej. "Penarol Roto" vive en Uruguay)
     en_ligas = {club_real(e.nombre) for lg in _ligas_vivas(estado) for e in (getattr(lg, 'equipos', None) or [])}
     en_ligas |= {club_real(e.nombre) for eqs in ordenados.values() for e in eqs}
+    from alpha_football import club_propio     # el club cuya plaza tomaste no reaparece desde el banco
+    if club_propio.reemplazado(estado):
+        en_ligas.add(club_real(club_propio.reemplazado(estado)))
     relleno, datos = _datos_intl(tipo)
     pool = _pool(estado, tipo)
     from alpha_football.data.internacional import EN_LIGA_PROPIA

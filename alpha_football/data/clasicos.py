@@ -147,4 +147,6 @@ def _emparejados(na: str, nb: str) -> bool:
 def es_clasico(a, b) -> bool:
     ra, rb = getattr(a, 'rival', ''), getattr(b, 'rival', '')
     na, nb = getattr(a, 'nombre', None), getattr(b, 'nombre', None)
-    return bool((ra and ra == nb) or (rb and rb == na) or (na and nb and _emparejados(str(na), str(nb))))
+    return bool((ra and ra == nb) or (rb and rb == na) or (nb and nb in (getattr(a, 'rivales_extra', None) or ()))
+                or (na and na in (getattr(b, 'rivales_extra', None) or ()))
+                or (na and nb and _emparejados(str(na), str(nb))))

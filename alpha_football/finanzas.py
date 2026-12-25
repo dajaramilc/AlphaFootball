@@ -197,7 +197,9 @@ def cobrado_camisetas(estado: dict, temporada: Optional[int] = None) -> int:
 def _cambiar_popularidad(estado: dict, delta: float) -> float:
     c = estado.setdefault('datos_carrera', {}).setdefault('camisetas', {})
     previa = float(c.get('popularidad', POPULARIDAD_INICIAL))
-    c['popularidad'] = round(max(POPULARIDAD_MIN, min(POPULARIDAD_MAX, previa + float(delta))), 2)
+    from alpha_football import club_propio as CPR
+    piso = max(POPULARIDAD_MIN, min(previa, CPR.piso_popularidad(estado)))     # hinchada fiel
+    c['popularidad'] = round(max(piso, min(POPULARIDAD_MAX, previa + float(delta))), 2)
     c['ultimo_delta'] = round(c['popularidad'] - previa, 2)
     return c['popularidad']
 
@@ -704,6 +706,10 @@ def aplicar_presupuesto_temporada(estado: dict) -> Optional[dict]:
                  TECHO_PRESUPUESTO - info['total'])
     info['ahorro'] = ahorro
     info['total'] += ahorro
+    from alpha_football import club_propio as CPR      # club creado por el user: lo que su historia pone o quita
+    extra, concepto = CPR.ajuste_presupuesto(estado, base, temporada, saldo_previo)
+    extra = min(extra, TECHO_PRESUPUESTO - info['total'])
+    info['total'] = max(0, info['total'] + extra)
     mi.balance = info['total']
     anotar_movimiento(estado, f"Presupuesto de la temporada {temporada}" + (" (con ahorro)" if ahorro else ""),
                       info['total'] - saldo_previo, 'presupuesto')      # v0.4.27.0: el reinicio también es un movimiento
@@ -723,7 +729,8 @@ def aplicar_presupuesto_temporada(estado: dict) -> Optional[dict]:
         C.enviar(estado, 'directiva', f"Presupuesto de la temporada {temporada}",
                  f"Este es su presupuesto para la nueva temporada, debido a sus resultados: "
                  f"${info['total'] / 1_000_000:.1f}M."
-                 + (f" Incluye ${ahorro / 1_000_000:.1f}M de lo que ahorró el año pasado." if ahorro else ""),
+                 + (f" Incluye ${ahorro / 1_000_000:.1f}M de lo que ahorró el año pasado." if ahorro else "")
+                 + (f" {concepto}: {'+' if extra > 0 else '-'}${abs(extra) / 1_000_000:.1f}M." if extra else ""),
                  C.accion('finanzas_screen', "VER FINANZAS"))
     except Exception as e:
         logger.error(f"No se pudo avisar el presupuesto de la temporada: {e}")
