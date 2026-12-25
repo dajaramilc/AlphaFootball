@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-ALPHA FOOTBALL — Logros del DT (v0.4.25.0: de 9 a 29 hitos; v0.4.27.0: 31; v0.6.0.3: 56, con categoría y progreso).
+ALPHA FOOTBALL — Logros del DT (v0.4.25.0: de 9 a 29 hitos; v0.4.27.0: 31; v0.6.0.3: 60, con categoría y progreso).
 Hitos de la carrera. Cada uno que se desbloquea queda en `datos_carrera['logros']` y publica una noticia
 'logro' de importancia 5 con un botón que abre HISTORIAL DE CARRERA. Lógica pura sobre `estado`: nada de pygame
 (el overlay vive en ui/career_screen.py).
@@ -78,6 +78,10 @@ LOGROS = [
     ('ciudad_5', "La envidia del barrio", "Lleva la ciudad deportiva al nivel 5."),
     ('estadio_5', "Coloso con goteras nuevas", "Lleva el estadio al nivel 5."),
     ('marcas_80', "Hasta las ollas patrocinan", "Alcanza 80 de reputación comercial."),
+    ('sube_escalon', "Ya no cabemos en el bus", "Haz que tu club suba un escalón de tamaño."),
+    ('club_grande', "El barrio nos queda chico", "Lleva a Grande a un club que tomaste más abajo."),
+    ('club_gigante', "De la tienda de la esquina al mundo", "Lleva a Gigante a un club que tomaste De barrio o Modesto."),
+    ('cinco_pilares', "La mesa no cojea", "Pon los cinco pilares de tu club en 60 o más."),
     ('historia_1', "Había una vez", "Termina una historia."),
     ('historias_12', "La biblioteca completa", "Termina las 12 historias."),
 ]
@@ -91,7 +95,8 @@ _CATEGORIAS = {
                  'remontada'),
     'plantel': ('balon_oro', 'fichaje_84', 'goleador_30', 'debut_canterano', 'canteranos_5', 'canterano_80',
                 'capitan_trofeo', 'capitan_50', 'capitan_formado'),
-    'club': ('millonario', 'temporadas_5', 'temporadas_10', 'ciudad_3', 'ciudad_5', 'estadio_5', 'marcas_80'),
+    'club': ('millonario', 'temporadas_5', 'temporadas_10', 'ciudad_3', 'ciudad_5', 'estadio_5', 'marcas_80',
+             'sube_escalon', 'club_grande', 'club_gigante', 'cinco_pilares'),
     'historias': ('historia_1', 'historias_12'),
 }
 CATEGORIA = {i: cat for cat, ids in _CATEGORIAS.items() for i in ids}
@@ -432,6 +437,18 @@ def _reputacion(estado: dict) -> int:
     return int(p.get('reputacion', 0) or 0) if p.get('club') == getattr(estado.get('mi_equipo'), 'nombre', None) else 0
 
 
+def _escalones(estado: dict) -> list:
+    """[(escalón en que lo tomaste, el más alto al que lo llevaste)] de cada club con temporadas cerradas."""
+    clubes = [c.get('historia') or [] for c in (_dc(estado).get('crecimiento') or {}).values() if isinstance(c, dict)]
+    return [(h[0]['esc_antes'], max(x['esc'] for x in h)) for h in clubes if h]
+
+
+def _pilar_flojo(estado: dict) -> int:
+    from alpha_football import crecimiento
+    c = crecimiento.asegurar(estado)
+    return int(min(c['pilares'].values())) if c else 0
+
+
 def _historias_terminadas(estado: dict) -> int:
     return len({t.get('id') for t in (_dc(estado).get('historias') or {}).get('terminadas') or []})
 
@@ -481,7 +498,7 @@ _MEDIDAS = {
     'temporadas_5': (lambda e: len(_historial(e)), 5), 'temporadas_10': (lambda e: len(_historial(e)), 10),
     'canterano_80': (_mejor_canterano, 80), 'capitan_50': (lambda e: _capitania(e, 'partidos'), 50),
     'ciudad_3': (_nivel_ciudad, 3), 'ciudad_5': (_nivel_ciudad, 5), 'estadio_5': (_nivel_estadio, 5),
-    'marcas_80': (_reputacion, 80), 'historias_12': (_historias_terminadas, 12),
+    'marcas_80': (_reputacion, 80), 'cinco_pilares': (_pilar_flojo, 60), 'historias_12': (_historias_terminadas, 12),
     **{i: (lambda e, k=k: logros(e)['contadores'][k], n) for i, k, n in _UMBRALES},
 }
 # 'salvado', 'manita', 'clasico_goleada', 'remontada' y 'canteranos_5' solo se ven en el partido
@@ -501,6 +518,9 @@ _HECHOS = {
     'debut_canterano': _debuto_canterano,
     'capitan_trofeo': lambda e: _capitania(e, 'trofeos') >= 1,
     'capitan_formado': lambda e: _capitania(e, 'formados') >= 1,
+    'sube_escalon': lambda e: any(b > a for a, b in _escalones(e)),
+    'club_grande': lambda e: any(a < 4 <= b for a, b in _escalones(e)),
+    'club_gigante': lambda e: any(a <= 2 and b == 5 for a, b in _escalones(e)),
     'historia_1': lambda e: _historias_terminadas(e) >= 1,
 }
 

@@ -389,6 +389,7 @@ class Equipo:
     identidad: dict = field(default_factory=dict)
     nombre_original: str = ""
     sin_fichajes_hasta: int = 0   # v4.6.0: quebró: no ficha hasta terminar esa temporada
+    estrellas_inicio: float = 0.0 # las que tenía al empezar la partida (0 = no ha cambiado de tamaño: crecimiento.py)
     sancion_puntos: int = 0       # v4.6.0: puntos restados por quiebra esta temporada (el recuento los respeta)
 
     # Estadísticas de liga acumuladas
@@ -509,6 +510,7 @@ class Equipo:
                 division=int(datos.get("division", 1)),
                 sin_fichajes_hasta=int(datos.get("sin_fichajes_hasta", 0) or 0),
                 sancion_puntos=int(datos.get("sancion_puntos", 0) or 0),
+                estrellas_inicio=float(datos.get("estrellas_inicio", 0) or 0),
                 rival=str(datos.get("rival", "") or ""),
                 rivales_extra=[str(r) for r in datos.get("rivales_extra") or []],
                 dt_nombre=str(datos.get("dt_nombre", "") or ""),  # v3.4.0

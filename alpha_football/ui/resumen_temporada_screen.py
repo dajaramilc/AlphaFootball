@@ -376,6 +376,9 @@ def _avanzar(estado: dict) -> None:
         except Exception as e_nmov:
             logger.error(f"Error publicando los ascensos y descensos: {e_nmov}")
 
+        from alpha_football import crecimiento as _crece      # el tamaño de los clubes, con las tablas todavía puestas (nunca lanza)
+        _crece.cerrar_temporada(estado, temp_anterior, movimientos, _paises)
+
         try:  # v4.4.0: temporada sin ningún objetivo cumplido → 0 a −2 según rendimiento
             from alpha_football.nivel_temporada import aplicar_objetivos
             aplicar_objetivos(estado, paises=_paises)

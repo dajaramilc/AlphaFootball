@@ -293,7 +293,7 @@ def ofertas_de(estado: dict, espacio: str) -> list:
 def generar_ofertas(estado: dict, espacio: str, rng: Optional[random.Random] = None, factor: float = 1.0,
                     anterior: Optional[dict] = None) -> list:
     """Ofertas para un espacio vacío (reemplazan a las que hubiera): la renovación de `anterior`
-    si cumplió su objetivo, y hasta 2 marcas nuevas de rubros libres. Retorna las nuevas."""
+    si cumplió su objetivo, y 2 marcas nuevas de rubros libres (3 desde que el club es Grande). Retorna las nuevas."""
     p = datos(estado)
     azar = rng or random.Random()
     p['ofertas'] = [o for o in p['ofertas'] if o.get('espacio') != espacio]
@@ -314,6 +314,9 @@ def generar_ofertas(estado: dict, espacio: str, rng: Optional[random.Random] = N
     from alpha_football import club_propio as CPR
     candidatas = [m for m in marcas_para(estado) if m[1] not in ocupados and (not anterior or m[0] != anterior.get('marca'))]
     azar.shuffle(candidatas)
+    from alpha_football import crecimiento as CRE       # las marcas del mundo no llaman a un club de barrio; a un gigante, casi solo ellas
+    esc = CRE.escalon(estado['mi_equipo'])
+    candidatas.sort(key=lambda m: CRE.marca_lejana(esc, m))
     locales = [m for m in CPR.marcas_locales(estado) if m[1] not in ocupados
                and (not anterior or m[0] != anterior.get('marca'))]
     if locales:                              # la marca de casa siempre escribe
@@ -322,7 +325,7 @@ def generar_ofertas(estado: dict, espacio: str, rng: Optional[random.Random] = N
     for m in candidatas:
         if m[1] not in {x[1] for x in elegidas}:
             elegidas.append(m)
-        if len(elegidas) == 2:
+        if len(elegidas) == (3 if esc >= 4 else 2):
             break
     for m in elegidas:
         variacion = azar.uniform(0.95, 1.05)

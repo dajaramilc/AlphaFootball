@@ -300,6 +300,8 @@ def post_partido_user(estado: dict, user_eq, rival, gf: int, gc: int, reporte: l
         from alpha_football import rivalidades as RV
         tanda = tuple(int(x) for x in penales.split('-')) if isinstance(penales, str) else penales
         RV.anotar(estado, rival.nombre, gf, gc, RV.en_casa(estado, user_eq), estado.get('match_mode') or 'liga', tanda)
+        from alpha_football import crecimiento
+        crecimiento.tras_partido(estado, rival, gf, gc)
         clasico = es_clasico(user_eq, rival)
         jugaron = {jid for jid, m in minutos.items() if int(m or 0) > 0}
         from alpha_football import enemigos as EN

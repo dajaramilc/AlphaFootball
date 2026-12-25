@@ -27,7 +27,8 @@ def cartel(club: Any, tipo: str, division: int = 1, nivel: Optional[int] = None)
     """Qué tan atractivo es el club: el nivel de su once, más o menos la fuerza de su liga y su categoría."""
     from alpha_football.market import fuerza_liga, nivel_club
     nivel = nivel_club(club) if nivel is None else nivel
-    return nivel + 0.4 * (fuerza_liga(tipo) - 85) - (6 if int(division or 1) != 1 else 0)
+    from alpha_football.crecimiento import cartel as por_crecer      # lo que ganó o perdió de tamaño en esta partida
+    return nivel + 0.4 * (fuerza_liga(tipo) - 85) - (6 if int(division or 1) != 1 else 0) + por_crecer(club)
 
 
 def es_retiro(jugador: Any, tipo_c: str, tipo_v: str = '') -> bool:
@@ -179,6 +180,7 @@ def _ligas(estado: dict) -> list:
 # ── Cuando el que ficha eres tú ──────────────────────────────────────────────
 CONVENCIBLE = 4              # con el club a esta distancia de lo que busca, todavía lo convence un buen sueldo
 RECARGO_CONVENCER = 1.6
+RECARGO_ESCALON = 1.25       # lo que pide de más si al club le falta un escalón para lo que él busca
 LOCURA_CONTIGO = 0.06        # la excepción: la figura que se ilusiona con tu proyecto sin que nadie se lo explique
 
 
@@ -210,5 +212,23 @@ def opinion(estado: Optional[dict], jugador: Any, club: Any) -> dict:
         res = {'quiere': True, 'exigencia': exigencia,
                'texto': "Le gusta tu club" if exigencia <= 1.05 or not motivo
                else f"Pide más sueldo: {motivo}"}
+    if res['quiere'] and not es_retiro(jugador, tipo_c, tipo_v) and "proyecto" not in res['texto']:
+        _mirar_escalon(jugador, mi, res)
     jugador.exigencia = res['exigencia']
     return res
+
+
+def _mirar_escalon(jugador: Any, mi: Any, res: dict) -> None:
+    """Un buen once no basta: la figura también mira el tamaño del club (crecimiento.py). Con un escalón de menos pide
+    más; con dos, ni contesta."""
+    from alpha_football import crecimiento as CRE
+    pide, tiene = CRE.escalon_pedido(jugador.overall), CRE.escalon(mi)
+    if tiene >= pide:
+        return
+    nombre = CRE.nombre_escalon(tiene).lower()
+    if pide - tiene >= 2:
+        res.update(quiere=False, exigencia=1.0,
+                   texto=f"No quiere ir: el club todavía es {nombre} y él busca uno {CRE.nombre_escalon(pide).lower()}")
+    elif res['exigencia'] < RECARGO_CONVENCER:
+        res.update(exigencia=round(min(RECARGO_CONVENCER, res['exigencia'] * RECARGO_ESCALON), 2),
+                   texto=f"Pide más sueldo: el club todavía es {nombre}")

@@ -64,10 +64,12 @@ def generar_canterano(estado: dict, equipo: Any, rng: random.Random, joya: bool 
     from alpha_football.nombres import nombre_unico
     from alpha_football.retiros import PAIS_POR_LIGA, _atributos_para
     nivel = int(nivel_club(equipo))
-    plus = 0                                  # la academia de tu ciudad deportiva
+    plus = techo = 0                          # la academia de tu ciudad deportiva y el pilar de la cantera
     if equipo is estado.get('mi_equipo'):
         from alpha_football import ciudad
         plus = ciudad.extra(estado, 'academia')
+        from alpha_football import crecimiento
+        techo = crecimiento.potencial_cantera(estado)
     if joya:
         ovr = min(TOPE_MEDIA, max(40, nivel - rng.randint(0, 4)))
         potencial, edad = ovr + rng.randint(BRECHA_MIN, 14), rng.randint(16, 18)       # v0.4.18.0: antes +5 a +12
@@ -77,7 +79,7 @@ def generar_canterano(estado: dict, equipo: Any, rng: random.Random, joya: bool 
     from alpha_football import club_propio as CPR      # la cantera del club que fundaste
     mas_media, mas_potencial, _p = CPR.bonus_cantera(estado, equipo)
     ovr = max(40, min(TOPE_MEDIA, ovr + mas_media + plus))
-    potencial += mas_potencial + plus
+    potencial += mas_potencial + plus + techo
     if posicion is None:
         posicion = rng.choices([p for p, _ in PESOS_POSICION], weights=[w for _, w in PESOS_POSICION])[0]
     pais = PAIS_POR_LIGA.get(_tipo_liga(estado, equipo), '')

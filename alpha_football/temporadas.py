@@ -376,7 +376,7 @@ def cerrar_continente(estado: dict, cont: str) -> dict:
     res = {'campeones': {}, 'copa': None, 'movimientos': []}
     if not activo(estado) or cont == CAL.continente(estado):
         return res
-    from alpha_football import competiciones as CP, nivel_temporada as NT, entrenadores as EN, mercado_ia as MIA
+    from alpha_football import competiciones as CP, nivel_temporada as NT, entrenadores as EN, mercado_ia as MIA, crecimiento as CRE
     from alpha_football.ui.league_screen import completar_ligas_de_fondo
     from alpha_football.ui.copa_screen import guardar_ranking_copas
     paises = paises_de(cont)
@@ -419,6 +419,7 @@ def cerrar_continente(estado: dict, cont: str) -> dict:
     paso("nivel de temporada", lambda: NT.preparar(estado, paises=paises))
     paso("despidos de DTs", lambda: EN.cierre_temporada(estado, paises=paises))
     paso("ascensos y descensos", _ascensos)
+    paso("tamaño de los clubes", lambda: CRE.cerrar_temporada(estado, anio_cerrado, res['movimientos'], paises, [res['copa']]))
     paso("bajón por objetivos", lambda: NT.aplicar_objetivos(estado, paises=paises))
     paso("reiniciar sus ligas", lambda: reiniciar_ligas([l for l, _t, _d in ligas(estado, paises)]))
     paso("topes de nivel", lambda: NT.aplicar_topes(estado, paises=paises))

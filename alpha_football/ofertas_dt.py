@@ -78,7 +78,7 @@ def _objetivo_de(club, liga) -> str:
 def revisar_jornada(estado: dict, rng: Optional[random.Random] = None) -> None:
     """Cierre de jornada de liga: vence la oferta vieja y, con suerte, llega una nueva."""
     try:
-        from alpha_football import directiva as D, correo as C
+        from alpha_football import directiva as D, correo as C, crecimiento as CRE
         liga, mi = estado.get('liga'), estado.get('mi_equipo')
         if liga is None or mi is None or estado.get('despido_pendiente'):
             return
@@ -113,14 +113,14 @@ def revisar_jornada(estado: dict, rng: Optional[random.Random] = None) -> None:
         _dc(estado)['oferta_dt'] = {'club_id': club.id, 'club': club.nombre, 'liga': liga_c.nombre,
                                     'media': round(float(club.ovr_promedio), 1),
                                     'objetivo': _objetivo_de(club, liga_c),
-                                    'presupuesto': int(getattr(club, 'balance', 0) or 0),
+                                    'presupuesto': int(getattr(club, 'balance', 0) or 0), 'escalon': CRE.escalon(club),
                                     'temporada': int(estado.get('temporada', 1) or 1), 'vence': jugadas + PLAZO}
         mi_nombre = getattr(estado.get('mi_equipo'), 'nombre', 'su club')
         # v4.7.0: el correo dice por qué te quieren y se responde desde OFERTAS DT
         C.enviar(estado, 'club', f"{club.nombre} quiere que lo dirijas",
                  f"Su calificación como DT ({D.calif_dt(estado)}/100) y su trabajo en {mi_nombre} no han pasado "
                  f"desapercibidos. Nos complace ofrecerle la dirección técnica de {club.nombre} ({liga_c.nombre}, "
-                 f"media {club.ovr_promedio:.1f}) desde este mismo momento. Dispone de {PLAZO} jornadas para "
+                 f"club {CRE.texto(club).lower()}, media {club.ovr_promedio:.1f}) desde este mismo momento. Dispone de {PLAZO} jornadas para "
                  "responder desde OFERTAS DT.",
                  C.accion('ofertas_dt_screen', "VER OFERTA"), firma=f"La Directiva de {club.nombre}")
     except Exception as e:

@@ -200,7 +200,8 @@ def _cambiar_popularidad(estado: dict, delta: float) -> float:
     c = estado.setdefault('datos_carrera', {}).setdefault('camisetas', {})
     previa = float(c.get('popularidad', POPULARIDAD_INICIAL))
     from alpha_football import club_propio as CPR
-    piso = max(POPULARIDAD_MIN, min(previa, CPR.piso_popularidad(estado)))     # hinchada fiel
+    from alpha_football import crecimiento as CRE
+    piso = max(POPULARIDAD_MIN, min(previa, max(CPR.piso_popularidad(estado), CRE.piso_popularidad(estado))))     # hinchada fiel
     c['popularidad'] = round(max(piso, min(POPULARIDAD_MAX, previa + float(delta))), 2)
     c['ultimo_delta'] = round(c['popularidad'] - previa, 2)
     return c['popularidad']
@@ -516,7 +517,8 @@ def procesar_jornada(estado: dict, es_local: bool, gf: int, gc: int) -> dict:
     taquilla = int(medio * TAQUILLA_FRAC / max(1, n / 2) * FACTOR_TAQUILLA[resultado]) if es_local else 0
     try:   # ciudad deportiva: estadio (taquilla) y tienda (patrocinios); 1.0 sin obras
         from alpha_football import ciudad
-        taquilla = int(taquilla * ciudad.factor(estado, 'taquilla'))
+        from alpha_football import crecimiento as CRE
+        taquilla = int(taquilla * ciudad.factor(estado, 'taquilla') * CRE.factor(estado, 'hinchada'))
         patrocinio = int(patrocinio * ciudad.factor(estado, 'patrocinio'))
     except Exception as e_ciu:
         logger.error(f"Error aplicando la ciudad deportiva a los ingresos: {e_ciu}")
@@ -713,7 +715,8 @@ def aplicar_presupuesto_temporada(estado: dict) -> Optional[dict]:
     copas = (dc.get('campeones_copas') or [{}])[-1] or {}
     campeon_copa = int(copas.get('temporada', 0) or 0) == temporada - 1 and \
         mi.nombre in [v for k, v in copas.items() if k != 'temporada']
-    base = presupuesto_base(mi, getattr(liga, 'tipo', 'betplay'), getattr(liga, 'division', 1) or 1)
+    from alpha_football import crecimiento as CRE       # el pilar de la chequera
+    base = int(presupuesto_base(mi, getattr(liga, 'tipo', 'betplay'), getattr(liga, 'division', 1) or 1) * CRE.factor(estado, 'chequera'))
     info = presupuesto_temporada(base, int(getattr(mi, 'balance', 0) or 0),
                                  reg.get('objetivo_resultado', '') if propio else '',
                                  propio and reg.get('campeon_liga') == mi.nombre, campeon_copa)

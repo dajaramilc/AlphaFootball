@@ -627,6 +627,8 @@ def al_subir(estado: dict, j: Any) -> None:
     elif {'obrero', 'estudioso'} & set(f['rasgos']):
         j.personalidad = 'profesional'
     _registrar(estado, j, 'subio', f=f)
+    from alpha_football import crecimiento
+    crecimiento.mover(estado, 'cantera', 1, "Juveniles que subieron")
     v['chicos'].pop(str(j.id), None)
     v['sucesos'] = [s for s in v['sucesos'] if s['chico'] != j.id]
 

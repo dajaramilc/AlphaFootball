@@ -128,6 +128,14 @@ def avisar_tope_salarial(estado: dict) -> None:
         logger.error(f"Error al revisar el tope salarial: {e}")
 
 
+def _por_tamano(obj: dict) -> str:
+    if not obj.get('escalon'):
+        return ""
+    from alpha_football.crecimiento import nombre_escalon
+    return (f"Tamaño del club: {nombre_escalon(obj['escalon']).lower()}."
+            + (" Con ese nombre, el plantel no es excusa: por eso la meta es más alta." if obj.get('por_tamano') else "") + "\n")
+
+
 def _correo_objetivos(estado: dict, obj: dict) -> None:
     """v4.7.0: la directiva comunica los objetivos de la temporada (deportivo y financieros)."""
     try:
@@ -142,6 +150,7 @@ def _correo_objetivos(estado: dict, obj: dict) -> None:
                  "Le comunicamos los objetivos que la directiva fija para esta temporada.\n\n"
                  f"Objetivo deportivo: {obj.get('texto', '')}. Ranking de la plantilla por media: "
                  f"{obj.get('ranking_inicial', '?')}º.\n"
+                 f"{_por_tamano(obj)}"
                  f"Tope de masa salarial: {m(int(obj.get('tope_salarial', 0) or 0))}.\n"
                  f"Saldo mínimo al cierre: {m(int(obj.get('saldo_minimo', 0) or 0))}.\n"
                  f"{extra}\n"
@@ -176,7 +185,9 @@ def definir_objetivo(estado: dict) -> Optional[dict]:
             cupo = 3
         ventaja = (ranking[0].ovr_promedio - ranking[1].ovr_promedio) if len(ranking) > 1 else 0
         from alpha_football.paises import tiene_2a
-        tipo, pos_max, texto = objetivo_por_ranking(r, len(ranking), division, cupo, ventaja, exigente=True,
+        from alpha_football import crecimiento as CRE       # a un club grande se le pide por lo que es, no por su plantel
+        r_pedido = CRE.puesto_pedido(estado, r)
+        tipo, pos_max, texto = objetivo_por_ranking(r_pedido, len(ranking), division, cupo, ventaja, exigente=True,
                                                     hay_descenso=tiene_2a(getattr(liga, 'tipo', '')))
         if division == 1 and (dc.get('ascendidos') or {}).get(mi.nombre) == temporada:     # recién ascendido
             tipo, pos_max, texto = 'salvarse', max(1, len(ranking) - 1), "No terminar último"
@@ -185,7 +196,8 @@ def definir_objetivo(estado: dict) -> Optional[dict]:
             tipo, pos_max, texto = CPR.meta_liga(estado, temporada, pos_max, division, len(ranking), cupo) \
                 or (tipo, pos_max, texto)
         obj = dc['objetivo'] = {'temporada': temporada, 'tipo': tipo, 'pos_max': pos_max, 'texto': texto,
-                                'ranking_inicial': r, 'presupuesto_ref': int(getattr(mi, 'balance', 0) or 0)}
+                                'ranking_inicial': r, 'escalon': CRE.escalon(mi), 'por_tamano': r_pedido < r,
+                                'presupuesto_ref': int(getattr(mi, 'balance', 0) or 0)}
         dc.setdefault('confianza', CONFIANZA_INICIAL)
         completar_financieros(estado, obj)
         _correo_objetivos(estado, obj)          # v4.7.0: lo primero que ves de la temporada
@@ -205,8 +217,9 @@ def texto_confianza(c: int) -> str:
 
 
 def actualizar_confianza(estado: dict, gf: int, gc: int) -> None:
-    """+3 por victoria, −3 por derrota (0..100)."""
-    delta = 3 if gf > gc else (-3 if gf < gc else 0)
+    """+3 por victoria, −3 por derrota (−2 en un club de barrio, −4 en un gigante), de 0 a 100."""
+    from alpha_football.crecimiento import exigencia
+    delta = 3 if gf > gc else (-exigencia(estado) if gf < gc else 0)
     dc = _dc(estado)
     dc['confianza'] = max(0, min(100, confianza(estado) + delta))
     if dc['confianza'] < 40 and not dc.get('aviso_confianza'):   # v3.1.0: aviso por correo

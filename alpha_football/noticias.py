@@ -25,7 +25,8 @@ MAX_TITULAR = 60
 
 TIPOS = ('resultado', 'fichaje', 'dt_cambio', 'rumor', 'campeon', 'descenso', 'declaracion', 'lesion',
          'vestuario', 'premio', 'economia', 'cantera', 'promesa', 'record', 'logro', 'otro',
-         'racha', 'crisis', 'lider', 'previa', 'muralla', 'goleador', 'regreso', 'sancion', 'revelacion', 'veterano', 'club')
+         'racha', 'crisis', 'lider', 'previa', 'muralla', 'goleador', 'regreso', 'sancion', 'revelacion', 'veterano', 'club',
+         'escalon')
 
 # tipo -> categoría de imagen (un ascenso se publica con categoria='ascenso')
 CATEGORIA = {'resultado': 'resultado', 'fichaje': 'fichaje', 'dt_cambio': 'entrenador', 'rumor': 'rumor',
@@ -34,7 +35,8 @@ CATEGORIA = {'resultado': 'resultado', 'fichaje': 'fichaje', 'dt_cambio': 'entre
              'promesa': 'promesa', 'record': 'record', 'logro': 'logro', 'otro': 'general',
              # v0.6.0.3: los que cuentan la temporada (noticias_temporada.py) y el club fundado por ti
              'racha': 'racha', 'crisis': 'crisis', 'lider': 'lider', 'previa': 'previa', 'muralla': 'muralla', 'goleador': 'goleador',
-             'regreso': 'regreso', 'sancion': 'sancion', 'revelacion': 'revelacion', 'veterano': 'veterano', 'club': 'club'}
+             'regreso': 'regreso', 'sancion': 'sancion', 'revelacion': 'revelacion', 'veterano': 'veterano', 'club': 'club',
+             'escalon': 'ascenso'}      # un club que cambia de tamaño (crecimiento.py); el que baja se publica con categoria='crisis'
 
 ETIQUETA = {'resultado': "RESULTADO", 'fichaje': "FICHAJE", 'dt_cambio': "ENTRENADOR", 'rumor': "RUMOR",
             'campeon': "CAMPEÓN", 'descenso': "DESCENSO", 'declaracion': "DECLARACIONES", 'lesion': "LESIÓN",
@@ -42,7 +44,7 @@ ETIQUETA = {'resultado': "RESULTADO", 'fichaje': "FICHAJE", 'dt_cambio': "ENTREN
             'promesa': "PROMESA", 'record': "RÉCORD", 'logro': "LOGRO", 'otro': "NOTICIA",
             'racha': "RACHA", 'crisis': "CRISIS", 'lider': "NUEVO LÍDER", 'previa': "PARTIDO DE LA FECHA", 'muralla': "MURALLA",
             'goleador': "GOLEADOR", 'regreso': "REGRESO", 'sancion': "SANCIÓN", 'revelacion': "REVELACIÓN", 'veterano': "VETERANO",
-            'club': "CLUB NUEVO"}
+            'club': "CLUB NUEVO", 'escalon': "CAMBIO DE TAMAÑO"}
 
 # v0.4.27.0: un fichaje atípico (negociacion._variante_fichaje) cambia solo la etiqueta de su tarjeta
 ETIQUETA_VARIANTE = {'ganga': "GANGA", 'generoso': "PAGO GENEROSO", 'traicion': "TRAICIÓN"}

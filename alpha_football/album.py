@@ -128,6 +128,9 @@ def anotar_titulo(estado: dict, codigo: str, temporada: Optional[int] = None) ->
         for k in _emparejar(album, mi.jugadores):
             _sumar(album['jugadores'][k]['tit'], f"{t}:{codigo}")
         momentos.titulo(estado, codigo, t)
+        if codigo == 'intercontinental':          # los demás títulos cuentan al cerrar la temporada
+            from alpha_football import crecimiento
+            crecimiento.mover(estado, 'vitrina', 5, "Copa Intercontinental")
     except Exception as e:
         logger.error(f"album: no se pudo anotar el título {codigo}: {e}", exc_info=True)
 
