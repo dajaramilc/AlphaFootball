@@ -233,6 +233,7 @@ TARJETAS = {
         ("HISTORIAL DE CARRERA", "Tus temporadas y títulos", 'career_screen'),
         ("ÁLBUM DEL CLUB", "Los jugadores que has tenido y lo que hicieron contigo", 'album_screen'),
         ("MOMENTOS", "Títulos, debuts y despedidas para volver a ver", 'momentos_screen'),
+        ("HISTORIAS", "Lo que pasa fuera de la cancha y cómo lo decidiste", 'libro_screen'),
         ("OTRAS LIGAS", "Las 22 ligas en vivo", 'otras_ligas_screen'),
         ("OBJETIVOS", "Lo que exige la directiva y su confianza", 'objetivos_screen'),
         ("MI CONTRATO", "Sueldo, años, patrimonio y renovación", 'contrato_dt_screen'),   # v3.2.0

@@ -256,6 +256,14 @@ def _momentos(estado, mi):
             [(frase(m), f"Temp. {m.get('temporada_de', m['temporada'])}") for m in lista[:8]] or [("El primero está por llegar", "")], False)
 
 
+def _historias(estado, mi):
+    from alpha_football import historias as HI
+    lista = HI.libro(estado)
+    vividas = [x for x in lista if x['estado'] != 'oculta']
+    filas = [(x['historia']['titulo'], "en curso" if x['estado'] == 'curso' else "terminada") for x in vividas]
+    return f"{len(vividas)} de {len(lista)}", "historias vividas", filas or [("La primera llega jugando", "")], HI.por_mostrar(estado)
+
+
 def _otras_ligas(estado, mi):
     from alpha_football.paises import pais_de
     liga_mia = getattr(estado.get('liga'), 'tipo', '')
@@ -395,7 +403,7 @@ DATOS = {
     'buscador_screen': _buscador, 'favoritos_screen': _favoritos, 'ofertas_screen': _ofertas,
     'historial_pases_screen': _historial, 'ojeador_screen': _ojeador,
     'notificaciones_screen': _notificaciones, 'noticias_screen': _noticias, 'stats_screen': _estadisticas,
-    'copa_screen': _copa, 'copa_nacional_screen': _copa_nacional, 'career_screen': _carrera, 'album_screen': _album, 'momentos_screen': _momentos, 'otras_ligas_screen': _otras_ligas,
+    'copa_screen': _copa, 'copa_nacional_screen': _copa_nacional, 'career_screen': _carrera, 'album_screen': _album, 'momentos_screen': _momentos, 'libro_screen': _historias, 'otras_ligas_screen': _otras_ligas,
     'objetivos_screen': _objetivos, 'contrato_dt_screen': _contrato, 'ofertas_dt_screen': _ofertas_dt,
     'tecnico_screen': _tecnico,
     'finanzas_screen': _resumen, 'contratos': _contratos, 'patrocinios_screen': _patrocinios,
