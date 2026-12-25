@@ -104,7 +104,7 @@ ESCUDOS = {
     'Bahía Citizen': ('anillo', 'franja', 'bandera'),
     'Vasco da Goma': ('suizo', 'banda', 'cruz'),                             # banda y cruz de Malta
     'Sport Sin Arrecife': ('clasico', 'aros', 'leon', 'estrellas1'),
-    'Santos Dumont B': ('frances', 'bastones', 'balon'),
+    'Santos Dumont': ('frances', 'bastones', 'balon'),
     'Ceará Sin Cera': ('redondo', 'bastones', 'balon', 'borde'),
     'Fortaleza de Naipes': ('suizo', 'aros', 'torre', 'borde'),
     'Juventude Jubilada': ('frances', 'bastones', 'iniciales', 'corona'),

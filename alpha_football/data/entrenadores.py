@@ -101,6 +101,7 @@ DT_REALES: dict[str, tuple[str, str]] = {
     "Galo Cansado": ("Eduardo Dominguito", "choloismo"),
     "Cruzeiro Endeudado": ("Artur Jorgito", "flickismo"),
     "Bahía Citizen": ("Rogério Cenicero", "cruyffismo"),
+    "Santos Dumont": ("Cuca Cucaracha", "cruyffismo"),
     "Vasco da Goma": ("Pedro Emanuelle", "haramball"),
     "Pincharratas de La Plata": ("Cacique Medinazo", "fullbackismo"),
     "Vélez Sarsfall": ("Mellizo Barro Schelotto", "kloppismo"),

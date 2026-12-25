@@ -154,7 +154,7 @@ FICHAS = {
     # Segunda brasileña (las claves de las filiales viejas siguen para las partidas guardadas)
     'Sport Sin Arrecife': ('#C8102E', '#111111', 'franjas', '#111111', '#C8102E', 10),  # Sport Recife: Lucas Lima
     'Palmeiras de Sao Paulo B': ('#006437', '#FFFFFF', 'liso', '#FFFFFF', '#006437', 9),  # Palmeiras: Vitor Roque
-    'Santos Dumont B': ('#FFFFFF', '#111111', 'liso', '#FFFFFF', '#FFFFFF', 10),  # Santos: Neymar
+    'Santos Dumont': ('#FFFFFF', '#111111', 'liso', '#FFFFFF', '#FFFFFF', 10),  # Santos: Neymar
     'Ceará Sin Cera': ('#111111', '#FFFFFF', 'rayas', '#111111', '#111111', 10),  # Ceará: Vina
     'Cruzeiro do Sul B': ('#0033A0', '#FFFFFF', 'liso', '#FFFFFF', '#FFFFFF', 10),  # Cruzeiro: Matheus Pereira
     'Fortaleza de Naipes': ('#1B3A8C', '#D50000', 'franjas', '#1B3A8C', '#FFFFFF', 10),  # Fortaleza: Crispim
@@ -381,6 +381,7 @@ FIGURAS = {
     'San Lorenzont': ('Alexis Cuello',),
     'Gremiont': ('Martin Braithwaite Vikingo',),
     'Botaagua': ('Danilo Santurrón',),
+    'Santos Dumont': ('Neymar Duro-en-fiesta',),
     'Deportivo Casi': ('Gustavo Cuellón',),
     'Junior daddy': ('Luis Murciélago',),
     'Poderoso de la Montaña Rusa': ('Juanfer Quintero Panza',),

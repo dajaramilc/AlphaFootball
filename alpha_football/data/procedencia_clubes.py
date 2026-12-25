@@ -59,7 +59,7 @@ LIGAS = {
         'Galo Cansado': 'Clube Atlético Mineiro',
         'Cruzeiro Endeudado': 'Cruzeiro Esporte Clube',
         'Bahía Citizen': 'Esporte Clube Bahia',
-        'Vasco da Goma': 'CR Vasco da Gama',
+        'Santos Dumont': 'Santos FC',
     },
     'argentina': {
         'Boca Grande': 'Boca Juniors',
@@ -133,7 +133,7 @@ LIGAS = {
     },
     'segunda_brasil': {
         'Sport Sin Arrecife': 'Sport Club do Recife',
-        'Santos Dumont B': 'Santos FC',
+        'Vasco da Goma': 'CR Vasco da Gama',
         'Ceará Sin Cera': 'Ceará Sporting Club',
         'Fortaleza de Naipes': 'Fortaleza Esporte Clube',
         'Juventude Jubilada': 'Esporte Clube Juventude',

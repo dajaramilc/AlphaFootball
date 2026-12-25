@@ -194,6 +194,7 @@ PATROCINIOS_REALES = {
     "Galo Cansado": {'camiseta': "H3Bet", 'manga': "Naik", 'estadio': "MRB Construtora"},
     "Cruzeiro Endeudado": {'camiseta': "Betnacionall", 'manga': "Adibas", 'estadio': None},
     "Bahía Citizen": {'camiseta': None, 'manga': "Pumba", 'estadio': None},
+    "Santos Dumont": {'camiseta': None, 'manga': "Umbrow", 'estadio': None},
     "Vasco da Goma": {'camiseta': None, 'manga': "Naik", 'estadio': None},
     # Liga Profesional Argentina 2026
     "Boca Grande": {'camiseta': "Betsun", 'manga': "Adibas", 'estadio': None},

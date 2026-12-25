@@ -1,21 +1,29 @@
 # -*- coding: utf-8 -*-
 """Clubes que cambiaron de nombre entre versiones. Se aplica al abrir partidas y bases guardadas con el nombre viejo:
-muchas cosas (escudo, colores, clásicos, historial) se buscan por nombre."""
+muchas cosas (escudo, colores, clásicos, historial) se buscan por nombre, y el calendario por el código que sale de él."""
 from __future__ import annotations
 
+import re
 from typing import Any
 
-CLUBES = {"Manchester Desunido": "City Rojo", "Man Desunido": "City Rojo"}
+CLUBES = {"Manchester Desunido": "City Rojo", "Man Desunido": "City Rojo", "Santos Dumont B": "Santos Dumont"}
+
+
+def _codigo(nombre: str) -> str:
+    """El mismo que arma models.Equipo.id."""
+    return nombre.lower().replace(" ", "_")
+
+
+_CAMBIOS = {**CLUBES, **{_codigo(v): _codigo(n) for v, n in CLUBES.items()}}
+_VIEJOS = re.compile(r"\b(?:" + "|".join(map(re.escape, _CAMBIOS)) + r")\b")
 
 
 def hay_viejos(crudo: bytes) -> bool:
-    return any(v.encode() in crudo for v in CLUBES)
+    return any(v.encode() in crudo for v in _CAMBIOS)
 
 
 def texto(t: str) -> str:
-    for viejo, nuevo in CLUBES.items():
-        t = t.replace(viejo, nuevo)
-    return t
+    return _VIEJOS.sub(lambda m: _CAMBIOS[m[0]], t)
 
 
 def al_dia(x: Any) -> Any:
