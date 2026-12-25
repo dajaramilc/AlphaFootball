@@ -50,8 +50,10 @@ def clubes_fijos(cargar) -> dict:
 
 def buscar(clubes: dict, nombre: str, media: float = 75.0, fuera: tuple = ()) -> Equipo:
     """El club pedido; si el editor le cambió el nombre, el de media más parecida (nunca falla)."""
-    if nombre in clubes and nombre not in fuera:
-        return clubes[nombre]
+    from alpha_football.data.escudos_clubes import ALIAS
+    for n in (nombre, ALIAS.get(nombre)):             # el nombre de fábrica y el de siempre son el mismo club
+        if n in clubes and n not in fuera:
+            return clubes[n]
     libres = [e for n, e in clubes.items() if n not in fuera]
     return min(libres, key=lambda e: abs(TL.media_once(e) - media))
 
