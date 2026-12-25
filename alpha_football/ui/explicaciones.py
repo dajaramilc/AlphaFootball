@@ -32,8 +32,8 @@ TEXTOS = {
                                                "ofertas de clubes más grandes."),
     'presupuesto': ("Presupuesto", "Lo que hay para fichar y pagar. Crece con ventas, premios, taquilla y "
                                    "patrocinios; los sueldos se lo comen."),
-    'puesto': ("Puesto", "Donde mejor rinde. Fuera de ahí pierde nivel; con un curso de entrenamiento puede "
-                         "aprender otro."),
+    'puesto': ("Puesto", "Donde mejor rinde. Fuera de ahí pierde nivel; puede aprender otro "
+                         "con un curso o, si queda cerca del suyo, jugando mucho ahí."),
     'rasgo': ("Rasgo", "Una maña que le cambia el juego. Se puede enseñar uno con un curso especial en Plantilla, "
                        "Entrenamiento."),
     'gastar': ("Puedes gastar hoy", "Lo que puedes soltar sin quedar bajo el saldo mínimo, ni hoy ni al cierre. Si no "

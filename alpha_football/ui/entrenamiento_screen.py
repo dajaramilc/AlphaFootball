@@ -420,7 +420,7 @@ def _dibujar_cursos(screen, estado, mouse_pos) -> None:
         if i >= len(cursos):
             pygame.draw.rect(screen, M.TONO, c)
             M.texto(screen, "Pupitre libre", (c.x + 14, c.centery - 11), 19, 'negrita', ancla='midleft')
-            M.texto(screen, f"{E.DIAS_APRENDER} días y sale sabio", (c.x + 14, c.centery + 12), 16, color=M.GRIS, ancla='midleft')
+            M.texto(screen, f"De {PS.CERCANIA[0][1]} a {PS.CERCANIA[-1][1]} días y sale sabio", (c.x + 14, c.centery + 12), 16, color=M.GRIS, ancla='midleft')
             M.boton(screen, rs['elegir'], "ELEGIR ALUMNO", rs['elegir'].collidepoint(mouse_pos), principal=i == len(cursos), px=18)
             continue
         d = cursos[i]
@@ -471,7 +471,7 @@ def _dibujar_ventana(screen, estado, mouse_pos) -> None:
     sin_puesto = ("" if j is None or any(t == 'puesto' for t, _o in puede)
                   else "un arquero no cambia de oficio" if PS.puesto_de(j) == 'POR' else "ya no le cabe ni uno más")
     titulos = ((118, "Un atributo", f"+{E.PUNTOS_ATRIBUTO} puntos"),
-               (212, "Un puesto nuevo", sin_puesto or "lo que rinde hoy ahí; al graduarse, 97 %"),
+               (212, "Un puesto nuevo", sin_puesto or "días de curso: cuanto más lejos del suyo, más"),
                (342, "Un rasgo", f"ya es {E.RASGOS.get(j.rasgo, j.rasgo).lower()}" if j is not None and j.rasgo else "para siempre"))
     for dy, t, nota in titulos:
         d = M.texto(screen, t, (_X_OBJ, R_VENTANA.y + dy), 18, 'negrita', ancla='midleft')
@@ -481,7 +481,7 @@ def _dibujar_ventana(screen, estado, mouse_pos) -> None:
         if tipo == 'rasgo':
             t, dato = E.RASGOS[o], ""
         elif tipo == 'puesto':
-            t, dato = o, f"{PS.rendimiento(j, o) * 100:.0f} %" if activo else ""
+            t, dato = o, f"{PS.dias_curso(j, o)} d" if activo else ""
         else:
             t, dato = E.ENFOQUES[o], str(getattr(j, o)) if j is not None else ""
         encima = r.collidepoint(mouse_pos)
@@ -521,7 +521,7 @@ def _resumen(j, objetivo: tuple, repite: bool) -> list:
         out.append("Ya tocó techo: por cada punto pierde otro donde le sobra." if j.overall >= (getattr(j, 'potencial', 0) or 99)
                    else f"Gana un punto cada {E.DIAS_APRENDER // E.PUNTOS_ATRIBUTO} días.")
     elif tipo == 'puesto':
-        out = [f"{j.apellido}, {PS.PUESTOS[o][0].lower()} en {E.DIAS_APRENDER} días.",
+        out = [f"{j.apellido}, {PS.PUESTOS[o][0].lower()} en {PS.dias_curso(j, o)} días.",
                f"Hoy rinde al {PS.rendimiento(j, o) * 100:.0f} % ahí; con diploma, al 97 %."]
     else:
         out = [f"{j.apellido}, {E.RASGOS[o].lower()} en {E.DIAS_APRENDER} días.", f"Gana {EFECTO_RASGO[o]}."]

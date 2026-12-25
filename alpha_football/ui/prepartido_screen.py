@@ -64,14 +64,14 @@ def _simular_instantaneo(estado: dict, local: any, visitante: any) -> None:
                               **_ments(local, visitante, user_eq))
         gl, gv = res.goles_local, res.goles_visitante
         # v4.0.0: lo que pasó de verdad (goleadores, notas, minutos, lesiones y rojas del partido)
-        from alpha_football.partido_ctx import stats_de_equipo, minutos_por_id, incidencias_de
+        from alpha_football.partido_ctx import stats_de_equipo, minutos_por_id, incidencias_de, puestos_por_id
         ctx = res.ctx
         lado_u = 'l' if user_eq is not None and getattr(user_eq, 'id', None) == local.id else 'v'
         lado_r = 'v' if lado_u == 'l' else 'l'
         if ctx is not None:
             minutos_user = minutos_por_id(ctx, lado_u)
         cierre_fisico = ({'incidencias': incidencias_de(ctx, lado_u), 'incidencias_rival': incidencias_de(ctx, lado_r),
-                          'minutos_rival': minutos_por_id(ctx, lado_r)} if ctx is not None else {})
+                          'minutos_rival': minutos_por_id(ctx, lado_r), 'puestos': puestos_por_id(ctx, lado_u)} if ctx is not None else {})
         # v4.1.0: línea de tiempo (goles, tarjetas, lesiones, cambios) y pantalla post-partido
         from alpha_football.ui import postpartido as PP
         linea = PP.linea_de_tiempo(getattr(res, 'eventos', []), local, visitante)

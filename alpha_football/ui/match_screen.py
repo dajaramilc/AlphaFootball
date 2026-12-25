@@ -795,7 +795,7 @@ def _cerrar_partido_vivo(estado: dict, match_mode: str, liga: Any, mi_equipo: An
                                   estado['sim_desarrollo'] or [], PCX.minutos_por_id(ctx, lu),
                                   incidencias=PCX.incidencias_de(ctx, lu),
                                   incidencias_rival=PCX.incidencias_de(ctx, lr),
-                                  minutos_rival=PCX.minutos_por_id(ctx, lr))
+                                  minutos_rival=PCX.minutos_por_id(ctx, lr), puestos=PCX.puestos_por_id(ctx, lu))
             except Exception as e_ves:
                 logger.error(f"Error de vestuario tras el partido en vivo: {e_ves}")
             restaurar()

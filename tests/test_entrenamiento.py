@@ -129,10 +129,13 @@ def test_aprender_puesto_rasgo_y_atributo_tarda_tres_meses_y_avisa():
     for j in js:
         j.rasgo, j.puestos_sec, j.lesion_dias = None, [], 0
         j.ataque, j.mental, j.potencial = 60, 60, 99
+    from alpha_football import posiciones as P
     puesto = next(o for t, o in EN.opciones_especial(js[0]) if t == 'puesto')
+    P.dias_curso, dias_curso = (lambda j, p: EN.DIAS_APRENDER), P.dias_curso      # aquí todos a 90: la cercanía va aparte
     assert EN.pedir_especial(e, js[0], 'puesto', puesto)[0]
     assert EN.pedir_especial(e, js[1], 'rasgo', 'lider')[0]
     assert EN.pedir_especial(e, js[2], 'atributo', 'ataque')[0]
+    P.dias_curso = dias_curso
     ok, msg = EN.pedir_especial(e, js[3], 'atributo', 'mental')
     assert not ok and '3' in msg
     assert not EN.pedir_especial(e, js[0], 'puesto', 'POR')[0]

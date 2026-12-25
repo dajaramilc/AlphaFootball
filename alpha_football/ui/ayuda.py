@@ -724,7 +724,7 @@ def _ayuda_plantilla(estado: dict) -> list:
                  "Clic o ↑ ↓. Arriba, los que más pueden crecer. Los números son su media y su techo."),
                 (_union(objetivos.values()), "2. Qué aprende",
                  "Un atributo (+3), un puesto (pasa a rendir 97 %) o un rasgo. En gris, lo que no puede aprender."),
-                (rs['confirmar'], "3. Confirmar", "Empieza el curso: dura 90 días. Si ya tenía otro, lo cambia y arranca de cero."),
+                (rs['confirmar'], "3. Confirmar", "Empieza el curso: 90 días, y un puesto nuevo de 45 a 150 según lo cerca que esté del suyo. Si ya tenía otro, lo cambia y arranca de cero."),
                 (rs['cancelar'], "Cancelar", "Cierra sin cambiar nada (Esc).")]
     tab = estado.get('plantilla_tab') or 'jugadores'
     pestanas = (_union(P.rects_pestanas().values()), "Pestañas",
@@ -742,7 +742,7 @@ def _ayuda_plantilla(estado: dict) -> list:
             (T.R_BALANCE, "Qué ganas y qué arriesgas",
              "Media extra al mes, energía de la semana y riesgo de lesión de tu plantel. En rojo, sobrecarga."),
             (T.R_ENFOQUE, "Enfoque por línea", "Cada 60 días un punto pasa a ese atributo; la media no cambia."),
-            (T.R_CURSOS, "Cursos especiales", "Hasta 3 alumnos a la vez, 90 días cada uno. QUITAR pide confirmar y pierde lo avanzado."),
+            (T.R_CURSOS, "Cursos especiales", "Hasta 3 alumnos a la vez. Un puesto cercano tarda 45 días; uno lejano, hasta 150. QUITAR pide confirmar y pierde lo avanzado."),
             volver]
     if tab == 'contratos':
         c = P._rects_contratos()

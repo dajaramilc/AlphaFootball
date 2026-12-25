@@ -53,7 +53,7 @@ DIAS_ENFOQUE = 60
 
 # Plan especial
 MAX_ESPECIALES = 3
-DIAS_APRENDER = 90                                   # unos 3 meses de juego
+DIAS_APRENDER = 90                                   # atributo o rasgo; el puesto, según lo cerca que esté (P.dias_curso)
 PUNTOS_ATRIBUTO = 3                                  # uno por cada tercio del plan
 RASGOS = {'regateador': "Regateador", 'lider': "Líder", 'rustico': "Rústico",
           'pulmon_de_hierro': "Pulmón de hierro"}
@@ -259,6 +259,19 @@ def opciones_especial(j) -> list:
     return out
 
 
+def dias_de(j, tipo: str, objetivo: str) -> int:
+    """Lo que dura ese curso para ese jugador."""
+    return P.dias_curso(j, objetivo) if tipo == 'puesto' else DIAS_APRENDER
+
+
+def _total(plan: dict) -> int:
+    """Los días del curso; los empezados en versiones anteriores siguen a 90."""
+    try:
+        return max(1, int(plan.get('total') or DIAS_APRENDER))
+    except (TypeError, ValueError):
+        return DIAS_APRENDER
+
+
 def pedir_especial(estado: dict, j, tipo: str, objetivo: str) -> tuple:
     """(True/False, mensaje para mostrar). Si el jugador ya tenía plan, lo cambia y empieza de cero."""
     planes = datos(estado)['especiales']
@@ -271,7 +284,8 @@ def pedir_especial(estado: dict, j, tipo: str, objetivo: str) -> tuple:
         return False, f"Solo hay profes para {MAX_ESPECIALES} a la vez."
     if previo is not None:
         planes.remove(previo)
-    planes.append({'jugador': j.id, 'nombre': j.nombre_completo, 'tipo': tipo, 'objetivo': objetivo, 'dias': 0})
+    planes.append({'jugador': j.id, 'nombre': j.nombre_completo, 'tipo': tipo, 'objetivo': objetivo, 'dias': 0,
+                   'total': dias_de(j, tipo, objetivo)})
     return True, f"{j.nombre_completo} empieza a estudiar {texto_objetivo(tipo, objetivo)}."
 
 
@@ -292,7 +306,7 @@ def especiales(estado: dict) -> list:
         if j is not None:
             out.append({'jugador': j, 'tipo': p['tipo'], 'objetivo': p['objetivo'],
                         'texto': texto_objetivo(p['tipo'], p['objetivo']), 'dias': p['dias'],
-                        'total': DIAS_APRENDER, 'avance': min(1.0, p['dias'] / DIAS_APRENDER)})
+                        'total': _total(p), 'avance': min(1.0, p['dias'] / _total(p))})
     return out
 
 
@@ -314,7 +328,7 @@ def _avanzar_especial(j, plan: dict) -> bool:
     if tipo == 'atributo' and plan['dias'] % (DIAS_APRENDER // PUNTOS_ATRIBUTO) == 0:
         _subir_atributo(j, objetivo)
         _revalorar(j)
-    if plan['dias'] < DIAS_APRENDER:
+    if plan['dias'] < _total(plan):
         return False
     if tipo == 'puesto':
         P.aprender(j, objetivo)

@@ -298,6 +298,13 @@ def _leer_estado(ruta: str) -> EstadoJuego:
         # No bloqueamos por versión distinta: el modelo reconstruye de forma tolerante.
         logger.warning("Guardado '%s' tiene esquema v%s; el actual es v%s. Cargando tolerante.",
                        ruta, version, SCHEMA_VERSION)
+    try:
+        from alpha_football.posiciones import poner_reales
+        n = poner_reales(contenido[_CLAVE_ESTADO])
+        if n:
+            logger.info("Partida '%s': %d jugadores pasan a su puesto real", ruta, n)
+    except Exception as error:      # si algo falla, la partida se carga tal como estaba
+        logger.error("No se pudieron poner los puestos reales: %s", error)
     return EstadoJuego.from_dict(contenido[_CLAVE_ESTADO])
 
 

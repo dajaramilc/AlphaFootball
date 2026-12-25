@@ -24,7 +24,7 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - [%
 logger = logging.getLogger(__name__)
 
 # v3.7.0: países y ligas salen del registro central (alpha_football/paises.py).
-from alpha_football import paises as _paises
+from alpha_football import paises as _paises, posiciones as PST
 
 R_BORRAR_VENTANA = pygame.Rect(380, 250, 520, 220)
 R_BORRAR_SI = pygame.Rect(410, 390, 220, 52)
@@ -1174,7 +1174,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                     estado['fichajes_realizados'] = 0
                     estado['dt_nombre'] = dt_nombre_final
                     estado['dt_nacionalidad'] = nac_final
-                    estado['datos_carrera'] = {}  # v2.3.6: ranking de copas + Balón de Oro
+                    estado['datos_carrera'] = {'puestos_reales': PST.VERSION_REALES}  # v2.3.6: ranking de copas + Balón de Oro
                     # v2.3 (Fase 9): persistir país + división elegidos
                     estado['selected_country_id'] = _pais_sel
                     estado['selected_division'] = _div_sel

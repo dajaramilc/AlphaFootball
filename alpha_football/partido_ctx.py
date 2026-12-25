@@ -324,6 +324,12 @@ def minutos_por_id(ctx: EstadoPartido, lado: str) -> dict:
             if ctx.lado_jugador.get(k) == lado}
 
 
+def puestos_por_id(ctx: EstadoPartido, lado: str) -> dict:
+    """{jugador.id: puesto que ocupó} de los de un lado que jugaron."""
+    return {getattr(j, 'id', None): ctx.puestos[k] for k, j in ctx.jugadores.items()
+            if ctx.lado_jugador.get(k) == lado and k in ctx.puestos}
+
+
 def incidencias_de(ctx: EstadoPartido, lado: str) -> list:
     """Incidencias (lesión/sanción) de un lado, con el objeto jugador en 'jugador', más una
     'amarilla' por cada amonestado que terminó el partido (la doble amarilla ya es roja y no suma

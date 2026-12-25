@@ -88,12 +88,16 @@ def _valido(j) -> bool:
     return p in PUESTOS and PUESTOS[p][1] == _linea(j)
 
 
+def _sec_estimados(j, puesto: str) -> list:
+    r = _hash(j, "sec") % 100
+    n = 0 if r < 57 else 1 if r < 85 else 2 if r < 97 else 3 if r < 99 else 4
+    return sorted(VECINOS[puesto], key=lambda v: _hash(j, v))[:n]
+
+
 def _fijar(j, puesto: str) -> None:
     """Puesto natural derivado y sus secundarios: ~4 de 10 traen 1 o 2; muy pocos 3 o 4."""
     j.puesto = puesto
-    r = _hash(j, "sec") % 100
-    n = 0 if r < 57 else 1 if r < 85 else 2 if r < 97 else 3 if r < 99 else 4
-    j.puestos_sec = sorted(VECINOS[puesto], key=lambda v: _hash(j, v))[:n]
+    j.puestos_sec = _sec_estimados(j, puesto)
 
 
 def asignar_puestos(jugadores: list) -> None:
@@ -175,6 +179,92 @@ def aprender(j, puesto: str) -> bool:
         return False
     j.puestos_sec = sec + [puesto]
     return True
+
+
+# ── Aprender otro puesto: cuanto más lejos del suyo (o de uno que ya juega), más cuesta ──
+# (rendimiento mínimo ahí, días de curso, partidos completos para adaptarse jugando; 0 = jugando no se aprende)
+CERCANIA = ((0.93, 45, 10), (0.87, 75, 18), (0.84, 90, 25), (0.70, 120, 0), (0.0, 150, 0))
+
+
+def _escalon(j, puesto: str) -> tuple:
+    r = rendimiento(j, puesto)
+    return next(e for e in CERCANIA if r >= e[0])
+
+
+def dias_curso(j, puesto: str) -> int:
+    return _escalon(j, puesto)[1]
+
+
+def partidos_adaptarse(j, puesto: str) -> int:
+    """Partidos completos que le faltan de cero para aprender ese puesto jugando (0 = no puede o ya lo juega)."""
+    natural = puesto_de(j)
+    if (puesto not in PUESTOS or puesto == natural or "POR" in (puesto, natural) or puesto in secundarios_de(j)
+            or len(getattr(j, "puestos_sec", None) or []) >= MAX_SECUNDARIOS):
+        return 0
+    return _escalon(j, puesto)[2]
+
+
+def rodaje(j) -> list:
+    """[(puesto, partidos jugados ahí, los que necesita)] de lo que está aprendiendo jugando, lo más avanzado primero."""
+    datos = getattr(j, "forma_datos", None)
+    r = datos.get("rodaje") if isinstance(datos, dict) else None
+    out = [(p, float(v), partidos_adaptarse(j, p)) for p, v in (r if isinstance(r, dict) else {}).items()]
+    return sorted((x for x in out if x[2]), key=lambda x: -x[1] / x[2])
+
+
+def sumar_rodaje(j, puesto: str, minutos: int) -> bool:
+    """Jugó `minutos` en ese puesto. True si con eso ya lo aprendió."""
+    meta = partidos_adaptarse(j, puesto)
+    if not meta or minutos <= 0:
+        return False
+    if not isinstance(getattr(j, "forma_datos", None), dict):
+        j.forma_datos = {}
+    r = j.forma_datos.get("rodaje")
+    r = j.forma_datos["rodaje"] = dict(r) if isinstance(r, dict) else {}
+    r[puesto] = round(float(r.get(puesto, 0) or 0) + min(90, minutos) / 90, 2)
+    if r[puesto] < meta - 0.01 or not aprender(j, puesto):
+        return False
+    r.pop(puesto, None)
+    return True
+
+
+# ── Partidas guardadas antes de tener los puestos reales ──────────────────────
+VERSION_REALES = 1
+
+
+def poner_reales(datos: dict) -> int:
+    """Una sola vez por partida: corrige en el guardado (dict) los puestos que el juego había estimado, con los de la base de
+    esta versión. Solo si es el mismo jugador (id y nombre), de la misma línea y con el puesto estimado; lo que aprendió se
+    le queda y lo demás no se toca."""
+    dc = datos.get("datos_carrera")
+    if not isinstance(dc, dict) or dc.get("puestos_reales") == VERSION_REALES:
+        return 0
+    import gzip
+    import json
+    from types import SimpleNamespace
+    from alpha_football.rutas import raiz_juego
+    base = json.loads(gzip.decompress((raiz_juego() / "alpha_football" / "data" / "base_de_fabrica.json.gz").read_bytes()))
+    reales = {(j["id"], j["nombre"], j["apellido"]): j for liga in base.values() if isinstance(liga, list)
+              for e in liga for j in (e.get("jugadores") or [e]) if j.get("puesto") in PUESTOS and "apellido" in j}
+    n, pila = 0, [datos]
+    while pila:
+        x = pila.pop()
+        if isinstance(x, list):
+            pila.extend(y for y in x if isinstance(y, (dict, list)))
+        elif "apellido" in x and "posicion" in x and "overall" in x:
+            real, viejo, sec = reales.get((x.get("id"), x.get("nombre"), x["apellido"])), x.get("puesto"), x.get("puestos_sec") or []
+            if not real or real["puesto"] == viejo or viejo not in PUESTOS or PUESTOS[real["puesto"]][1] != x["posicion"]:
+                continue
+            estimados = _sec_estimados(SimpleNamespace(**{k: x.get(k) for k in ("id", "nombre", "apellido")}), viejo)
+            if sec[:len(estimados)] == estimados:       # lo que venga después lo aprendió en la partida
+                p, suyos = real["puesto"], list(real.get("puestos_sec") or [])
+                x["puesto"] = p
+                x["puestos_sec"] = (suyos + [s for s in sec[len(estimados):] if s != p and s not in suyos])[:MAX_SECUNDARIOS]
+                n += 1
+        else:
+            pila.extend(y for y in x.values() if isinstance(y, (dict, list)))
+    dc["puestos_reales"] = VERSION_REALES
+    return n
 
 
 _FIFA = {

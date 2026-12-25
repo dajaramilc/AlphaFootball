@@ -421,6 +421,9 @@ def _grande(screen, rect, j, estado_txt, extra, equipo, club, libre, hueco_cab: 
     rasgo = texto_rasgo(j)
     filas = [("Rasgo", f"{rasgo}: {EFECTO_RASGO[j.rasgo]}" if j.rasgo in EFECTO_RASGO else rasgo or "Ninguno. Todavía."),
              ("Carácter", texto_personalidad(j) + (", canterano" if getattr(j, 'canterano', '') else ""))]
+    en_marcha = PS.rodaje(j)
+    if en_marcha:
+        filas.append(("Adaptación", ", ".join(f"{p} {v:.0f} de {meta} partidos" for p, v, meta in en_marcha[:2])))
     filas += [tuple(str(t).split(': ', 1)) if ': ' in str(t) else ("", t) for t, _c in extra]
     for nombre, t in filas:
         if y + 20 > fondo:

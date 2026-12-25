@@ -238,14 +238,28 @@ def cierre_temporada(estado: dict, rng: Optional[random.Random] = None) -> list:
     return textos
 
 
+def _adaptaciones(estado: dict, user_eq, minutos: dict, puestos: Optional[dict]) -> None:
+    """Suma el rodaje fuera de puesto y avisa por correo a quien ya aprendió el nuevo."""
+    from alpha_football import correo as C, posiciones as P
+    for j in user_eq.jugadores if puestos else []:
+        p = puestos.get(j.id)
+        if p and P.sumar_rodaje(j, p, int(minutos.get(j.id, 0) or 0)):
+            C.enviar(estado, 'club', f"{j.nombre_completo} ya juega de {P.PUESTOS[p][0].lower()}",
+                     f"De tanto ponerlo ahí, {j.nombre_completo} se adaptó: ahora también es {P.PUESTOS[p][0].lower()} ({p}) y "
+                     "rinde casi igual que en su puesto. Sin curso y sin diploma: a punta de partidos.",
+                     C.accion('team_screen', "VER DIRECCIÓN DE EQUIPO"), jugador=j)
+
+
 def post_partido_user(estado: dict, user_eq, rival, gf: int, gc: int, reporte: list, minutos: dict,
                       rng: Optional[random.Random] = None, incidencias: Optional[list] = None,
-                      incidencias_rival: Optional[list] = None, minutos_rival: Optional[dict] = None) -> list:
+                      incidencias_rival: Optional[list] = None, minutos_rival: Optional[dict] = None,
+                      puestos: Optional[dict] = None) -> list:
     """
     Cierre del partido del user (liga o copa, vivo o instantáneo): físico de ambos equipos,
     lesiones/sanciones por correo, moral, clásico y rachas. Nunca en amistosos.
     v4.0.0: `incidencias`/`incidencias_rival` = las del partido (partido_ctx.incidencias_de); con
     ellas no se sortean lesiones ni rojas al cierre. `minutos_rival` = minutos reales del rival.
+    `puestos` = {jugador.id: puesto que ocupó}: quien juega mucho en uno cercano al suyo lo aprende.
     """
     from alpha_football import energia as E, correo as C, directiva as D
     from alpha_football.data.clasicos import es_clasico
@@ -281,6 +295,7 @@ def post_partido_user(estado: dict, user_eq, rival, gf: int, gc: int, reporte: l
                 C.enviar(estado, 'club', f"Suspensión: {j.nombre} {j.apellido}",
                          f"Tras su expulsión, el jugador se perderá {inc['partidos']} partido(s) {de_comp}.",
                          C.accion('team_screen', "VER DIRECCIÓN DE EQUIPO"))
+        _adaptaciones(estado, user_eq, minutos, puestos)
         clasico = es_clasico(user_eq, rival)
         jugaron = {jid for jid, m in minutos.items() if int(m or 0) > 0}
         from alpha_football import enemigos as EN
