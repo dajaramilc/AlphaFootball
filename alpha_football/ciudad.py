@@ -723,7 +723,7 @@ def avance_objetivo(estado: dict, oc: dict, al_cierre: bool = False) -> tuple:
         p = next(x for x in PAREJAS if x['id'] == oc['pareja'])
         fs = [lleva(k, NIVEL_PAREJA) for k in (p['a'], p['b'])]
         return sum(fs) / 2, "¡Hecho!" if min(fs) >= 1 else " y ".join(
-            f"{INSTALACIONES[k]['nombre']} {c['nivel'][k]}/{NIVEL_PAREJA}" for k in (p['a'], p['b'])) + "."
+            f"{INSTALACIONES[k]['nombre']} {min(NIVEL_PAREJA, c['nivel'][k])}/{NIVEL_PAREJA}" for k in (p['a'], p['b'])) + "."
     n = len(c['encargados'])
     if t == 'conservar':                                # se juzga solo al cierre
         return (1.0 if al_cierre else .99) if n >= int(meta) else 0.0, f"Tienes {n}. No sueltes a nadie."
