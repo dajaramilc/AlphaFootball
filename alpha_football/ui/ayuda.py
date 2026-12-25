@@ -1263,7 +1263,7 @@ def _items_direccion(estado: dict, en_partido: bool) -> list:
         (rc['form_ayuda'], "Tácticas afines", "Las tácticas que encajan con esta formación: con una de ellas rindes un poco más."),
         (_union([rc['tact_prev'], rc['tact_box'], rc['tact_next']]), "Estilo", "Estilo de juego del DT (teclas - y =). La familiaridad sube jugándolo."),
         (_union(rc['ment_' + m] for m in T.MENTALIDADES), "Mentalidad", "De autobús a todo o nada: más ataque = más goles a favor y en contra (, y .)."),
-        (T.R_ORDENES, "Órdenes", "Línea, presión, ritmo y ancho, el papel de cada uno, la marca al crack y el balón parado (tecla P)."),
+        (T.R_ORDENES, "Órdenes", "Palancas, papeles, marca al crack, balón parado y las zonas: bandas y presión (tecla P)."),
     ]
     if en_partido:
         its += [

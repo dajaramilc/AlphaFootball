@@ -113,7 +113,7 @@ def test_papeles():
     once = E._once_titular(a)
     lat = next(j for j in once if j.posicion == 'DEF')
     assert O.peso_ataque(lat, {'roles': {O.llave(lat): 'sube'}}) > 2 > O.peso_ataque(lat, {'roles': {}})
-    assert set(O.roles_de('LD')) == {'sube', 'guarda'} and len(O.roles_de('DC')) == 3 and not O.roles_de('POR')
+    assert set(O.roles_de('LD')) == {'sube', 'guarda'} and len(O.roles_de('DC')) == 4 and not O.roles_de('POR')
     a.ordenes = {'roles': {O.llave(lat): 'sube'}}
     oc, _ = O.ventajas(*lado(a), *lado(b))
     _, ca = O.ventajas(*lado(b), *lado(a))
