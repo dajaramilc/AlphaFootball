@@ -1164,6 +1164,8 @@ def _protagonistas(d: dict) -> tuple:
             b.ropa = F.ropa_de(identidad.alterna(dict(fa, principal=a.ropa['uno'], secundario=a.ropa['dos']) if not a.ropa['guantes'] else fa,
                                                  dict(fb, principal=b.ropa['uno'], secundario=b.ropa['dos'], pantalon=b.ropa['pantalon'],
                                                       medias=b.ropa['medias'], diseno=b.ropa['diseno'])))
+            if len(jugs) > 1 and jugs[1].get('capitan'):
+                b.ropa = F.Y.con_brazalete(b.ropa)
     return a, b
 
 

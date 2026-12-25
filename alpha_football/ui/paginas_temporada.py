@@ -16,7 +16,7 @@ from typing import Any, Optional
 
 import pygame
 
-from alpha_football import identidad
+from alpha_football import capitan, identidad
 from alpha_football.ciudad import talla_estadio
 from alpha_football.ui import copas
 from alpha_football.ui import figuras_tinta as F
@@ -39,11 +39,12 @@ def _tabla(liga) -> list:
 
 def persona_de(estado: dict, club: Any, j: Any = None, vecinos: Optional[list] = None) -> F.Persona:
     """El jugador (o la figura del club) vestido con su camiseta, con la misma cara que en el resto del juego."""
+    cap = capitan.de(club)
     j = j or personajes.figura(club)
     if j is not None and not j.dorsal:
         identidad.dorsales(club)
     salto = personajes.salto(estado, j, vecinos or [club]) if j is not None else 0
-    return F.persona(j, club, salto)
+    return F.persona(j, club, salto, capitan=j is not None and j is cap)
 
 
 def mejor_partido(liga, mi) -> Optional[dict]:
@@ -69,7 +70,7 @@ def resumen(estado: dict) -> dict:
     d = {'temporada': temporada, 'liga': liga.nombre, 'copa': copas.de_liga(liga), 'n': zlib.crc32(f"{temporada}|{mi.nombre}|{campeon.nombre}".encode()) % 9973,
          'mi': mi.nombre, 'yo': persona_de(estado, mi, None, liga.equipos),
          'campeon': {'nombre': campeon.nombre, 'pts': campeon.puntos, 'dg': campeon.gf - campeon.gc, 'gf': campeon.gf,
-                     'soy': campeon.id == mi.id, 'p': persona_de(estado, campeon, None, liga.equipos)},
+                     'soy': campeon.id == mi.id, 'p': persona_de(estado, campeon, capitan.de(campeon), liga.equipos)},
          'puesto': next((i + 1 for i, e in enumerate(tabla) if e.id == mi.id), 0), 'pts': mi.puntos,
          'partido': None, 'goleador': None, 'movimientos': None,
          'tallas': {'mia': talla_estadio(estado, mi), 'campeon': talla_estadio(estado, campeon)}}

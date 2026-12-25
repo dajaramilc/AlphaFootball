@@ -18,6 +18,15 @@ def _dos(e, r, f1=lambda j: True, f2=lambda j: True):
     return E._dos(e, r, f1, f2)
 
 
+def _capitan_y_rival(e, r):
+    """El capitán de verdad y otro que le discute la cinta: uno de los que más mandan."""
+    from alpha_football import capitan as K, eventos as E
+    mi = e.get('mi_equipo')
+    cap = K.de(mi) if mi is not None else None
+    otros = [j for j in K.candidatos(mi, 6) if j is not cap and any(j is x for x in E._disp(e))] if cap is not None else []
+    return [cap, r.choice(otros)] if otros else None
+
+
 def _media(e):
     from alpha_football import eventos as E
     return E._media(e)
@@ -415,7 +424,7 @@ EVENTOS_EXTRA: list = [
                      "hasta que aprendan a encontrarse en el campo."},
      ]},
     {'id': 'capitania_disputa', 'peso': 5, 'remitente': 'club', 'defecto': 2,
-     'elige': lambda e, r: _dos(e, r),
+     'elige': _capitan_y_rival,
      'asunto': "Brazalete en disputa: {j} contra {j2}",
      'cuerpo': "El brazalete de capitán está en discusión: {j} lo viene portando y {j2} dice que a él "
                "le corresponde por antigüedad. El grupo está dividido. Usted decide.",
@@ -435,7 +444,7 @@ EVENTOS_EXTRA: list = [
           'titular': "{j} sigue como capitán de {club}",
           'noticia': "El técnico ratificó a {j} con el brazalete. {j2} encajó el golpe y dejó claro "
                      "que no le gustó la decisión."},
-         {'texto': "CAMBIAR DE CAPITÁN", 'efectos': [('moral', 'j', -4), ('moral', 'j2', 4)],
+         {'texto': "CAMBIAR DE CAPITÁN", 'efectos': [('capitan', 'j2')],
           'titular': "{j2} es el nuevo capitán de {club}",
           'noticia': "El entrenador le pasó el brazalete a {j2}, por antigüedad. {j} se enteró por "
                      "el grupo de chat y no lo tomó bien."},

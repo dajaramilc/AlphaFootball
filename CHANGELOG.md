@@ -37,6 +37,8 @@
 - El Real Madriz ahora se llama Real Vardrid, también en las partidas ya empezadas.
 - Al técnico y a los presidentes ya no se les salen las rodillas del pantalón.
 - La Copa Alpha va aparte: no suma títulos, logros ni trofeos a tu carrera.
+- Capitán con cinta: eliges quién la lleva en Dirección (tecla C) o en la ficha del jugador, entre los que más liderazgo tienen. Un capitán líder en la cancha hace rendir un poco más a sus compañeros y aguanta mejor el ánimo en las derrotas; el que no es líder se hace con quince partidos de buena nota. Si lo vendes o lo cedes el plantel lo siente, y cambiar a cada rato también cuesta.
+- El capitán levanta la copa primero, y el brazalete se ve en los partidos, los penales, la charla, las celebraciones y las noticias. En las partidas ya empezadas llega un correo para confirmarlo o elegir a otro.
 
 ## 0.6.0.2 (24 de diciembre de 2026)
 

@@ -779,9 +779,22 @@ AYUDA['otras_ligas_screen'] = _ayuda_otras_ligas
 
 
 # ---------------------------------------------------------------- plantilla
+def _ayuda_capitan(estado: dict) -> list:
+    """La ventana de la cinta, encima de Dirección o de Plantilla."""
+    from alpha_football.ui import capitan_ventana as V
+    n = len(V.lista(estado))
+    return [(_union(V.rect_carta(i, n) for i in range(n)), "Candidatos",
+             "Los que más mandan. El liderazgo sale del rasgo, el carácter, la edad, lo mental y los partidos jugados."),
+            (R(V.R_VENTANA.x + 18, V.R_CERRAR.y - 142, V.R_VENTANA.width - 36, 134), "Qué cambia",
+             "Lo que da en la cancha y a quién le sube o le baja la moral. Cambiar seguido de capitán sale caro."),
+            (V.R_CONFIRMAR, "Darle la cinta", "Lo nombra capitán (Enter)."), (V.R_CERRAR, "Cerrar", "Todo queda como estaba (Esc).")]
+
+
 def _ayuda_plantilla(estado: dict) -> list:
     from alpha_football.ui import entrenamiento_screen as T, ficha_jugador as FJ, plantilla_screen as P
     r = P._rects()
+    if estado.get('capitan_ventana') is not None:
+        return _ayuda_capitan(estado)
     if estado.get('plantilla_liberar_sel') is not None:       # v0.4.27.0: la ventana de confirmar LIBERAR
         rs = P.rects_overlay_liberar()
         return [(P.R_OVERLAY_LIB, "Liberar jugador",
@@ -793,7 +806,7 @@ def _ayuda_plantilla(estado: dict) -> list:
                  "En rojo, el suyo; en gris, los que ya tienen dueño: si eliges uno de esos, los dos cambian."),
                 (P.rect_cerrar_dorsal(), "Cancelar", "Cierra sin cambiar nada (Esc).")]
     if estado.get('plantilla_ficha'):
-        return _ayuda_ficha_grande(FJ, 6)
+        return _ayuda_ficha_grande(FJ, 7)
     if T.ventana_abierta(estado):
         objetivos, rs = T.rects_objetivos(), T.rects_ventana()
         return [(_union(T.rect_fila_curso(i) for i in range(T.FILAS_CURSO)), "1. Alumno",
@@ -865,6 +878,7 @@ def _ayuda_plantilla(estado: dict) -> list:
         (r['renovar'], "Renovar contrato", "Abre la negociación para extender su contrato (tecla R)."),
         (r['transferible'], "Transferible", "Lo pone en venta o lo quita (tecla T). Ponerlo baja su moral."),
         (r['dorsal'], "Dorsal", "Cambia su número (tecla N, o clic en el número de la lista)."),
+        (P.R_LISTA, "Capitán", "La «C» es del que lleva la cinta. Para dársela a otro: tecla B, o HACER CAPITÁN en su ficha."),
         (r['lista_prestamo'], "Préstamo", "Pone al jugador en la lista de préstamo: los clubes te mandan ofertas de cesión (tecla P)."),
         (r['liberar'], "Liberar jugador", "Queda libre y pagas la mitad de sus sueldos pendientes (tecla L; antes ves el monto y confirmas)."),
         volver,
@@ -1475,6 +1489,7 @@ def _items_direccion(estado: dict, en_partido: bool) -> list:
          "Elige un jugador: FICHA abre todos sus datos (tecla V) y COMPARAR lo pone al lado de otro (tecla X)."),
         (_union([T.R_COBRA_LIBRES, T.R_COBRA_CORNERS]), "Balón parado",
          "Elige un jugador y márcalo para que cobre tiros libres o córners; sin marca, cobra el de mejor técnica."),
+        (T.R_CAPITAN, "Capitán", "La cinta (tecla C). Un líder en la cancha hace rendir más al resto; el que no lo es, aprende jugando con ella."),
         (T._FICHA, "Ficha", "Atributos y estado del jugador."),
         (T._FICHA, "Energía", "Negra bien; menos de 70 rinde menos; roja (<55) se cansa el doble."),
         (T._FICHA, "Forma", "Pésima, mala, normal, buena o imparable (últimas 5 notas). El imparable titila en rojo en el campo."),   # v0.4.26.0
@@ -1500,6 +1515,8 @@ def _ayuda_team(estado: dict) -> list:
     if estado.get('team_ficha') is not None:
         from alpha_football.ui import ficha_jugador as FJ
         return _ayuda_ficha_grande(FJ, 1)
+    if estado.get('capitan_ventana') is not None:
+        return _ayuda_capitan(estado)
     if estado.get('team_tacticas') is not None:
         from alpha_football.ui import tacticas_ventana as V
         return [(V.rect_nombre(0), "Nombre", "Clic y escribe; Enter lo deja."),

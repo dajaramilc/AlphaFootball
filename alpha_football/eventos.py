@@ -136,6 +136,13 @@ def aplicar(estado: dict, efectos: list, prot: list, rng: Optional[random.Random
             _dc(estado)['confianza'] = max(0, min(100, D.confianza(estado) + int(ef[2])))
             out.append(f"Confianza de la directiva {int(ef[2]):+d}")
             continue
+        if clave == 'capitan':
+            from alpha_football import capitan
+            for j in _objetivos(estado, ef[1], prot, azar):
+                r = capitan.nombrar(estado, j, avisar=False)
+                out.append(r.get('texto', ''))
+                out += [_frase('moral', quien, r[k]) for quien, k in ((_nom(j), 'nuevo'), (_nom(r['viejo']) if r.get('viejo') else '', 'pierde'), ("El plantel", 'plantel')) if r.get(k)]
+            continue
         _, quien, valor = ef
         objs = _objetivos(estado, quien, prot, azar)
         if not objs:

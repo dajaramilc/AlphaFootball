@@ -91,7 +91,7 @@ def _con_plantel(club: dict, jugadores: list) -> dict:
     """El club `club` (ya copiado) vistiendo a otros jugadores."""
     d = json.loads(json.dumps(club))
     d['jugadores'] = [json.loads(json.dumps(j.to_dict())) for j in jugadores]
-    d['cobra_libres'] = d['cobra_corners'] = 0
+    d['cobra_libres'] = d['cobra_corners'] = d['capitan'] = 0
     d['ordenes'] = {}
     e = TL.copia(Equipo.from_dict(d))
     return e

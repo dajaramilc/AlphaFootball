@@ -111,6 +111,11 @@ def equipo_de(j, club=None):
     return eq
 
 
+def es_capitan(j, equipo) -> bool:
+    from alpha_football import capitan
+    return equipo is not None and capitan.de(equipo) is j
+
+
 def dorsal_de(j, equipo) -> str:
     """El dorsal como texto ('' si no juega en ningún club o es de la cantera)."""
     if equipo is None or not any(x is j for x in equipo.jugadores):
@@ -293,6 +298,8 @@ def _tarjeta(screen, rect, j, estado_txt, extra, equipo, club, libre) -> int:
     x, ancho, tope = rect.x + 14, rect.width - 28, rect.bottom - 10 - libre
     foto = pygame.Rect(x, rect.y + 14, 104, 110)
     _retrato(screen, foto, j, equipo, club)
+    if es_capitan(j, equipo):
+        EXP.registrar(M.etiqueta(screen, "Capitán", (foto.x + 4, foto.y + 4), 14), 'capitan')
     x1, derecha = foto.right + 14, rect.right - 14
     dorsal = dorsal_de(j, equipo)
     fin = derecha
@@ -391,6 +398,8 @@ def _grande(screen, rect, j, estado_txt, extra, equipo, club, libre, hueco_cab: 
         r = pygame.Rect(a.x, a.y, 34 + 34 * len(dorsal), 72)
         pygame.draw.rect(screen, M.TINTA, r)
         M.texto(screen, dorsal, (r.centerx, r.centery + 2), 70, 'titulo', M.PAPEL, 'center')
+    if es_capitan(j, equipo):
+        EXP.registrar(M.etiqueta(screen, "Capitán", (a.right - 6, a.y + 6), 18, M.ROJO, 'topright'), 'capitan')
     nivel = FO.nivel(j)
     quedan = FO.partidos_restantes(j)
     casillas = ((j.overall, "Media"), (pot_texto(j), "Potencial"),

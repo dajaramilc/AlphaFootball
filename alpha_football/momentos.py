@@ -275,8 +275,12 @@ def titulo(estado: dict, codigo: str, temporada: Optional[int] = None) -> bool:
         datos = {'talla': talla(estado), 'pais': str(getattr(liga, 'tipo', '') or ''), 'primero': not any(x['tipo'] == 'titulo' and x['club'] == mi.nombre for x in lista(estado))}
         if codigo in ('liga', 'liga2'):
             datos |= {'puntos': int(mi.puntos), 'gf': int(mi.gf), 'gc': int(mi.gc), 'pj': int(mi.pj)}
-        return anotar(estado, 'titulo', f"{t}:{codigo}", max(mi.jugadores, key=lambda j: (j.posicion != 'POR', j.overall), default=None),
-                      codigo=codigo, nombre=nombre, temporada_de=t, **datos)
+        from alpha_football import capitan
+        quien = capitan.de(mi)                                  # la levanta el que lleva la cinta
+        if not anotar(estado, 'titulo', f"{t}:{codigo}", quien, codigo=codigo, nombre=nombre, temporada_de=t, **datos):
+            return False
+        capitan.levanto(estado, quien)
+        return True
     except Exception as e:
         logger.error(f"momentos: título {codigo}: {e}", exc_info=True)
 

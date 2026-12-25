@@ -56,7 +56,8 @@ def rect_tono(i: int, n: int = 3) -> pygame.Rect:
 
 def abrir(estado: dict, momento: str, once: list, rival, dif: int = 0, fav: int = 0, reparto=None, lado: str = 'l') -> dict:
     """`once`: los que están escuchando. `dif`: por cuántos goles vas (en el descanso)."""
-    todos = sorted(once, key=lambda j: -int(getattr(j, 'overall', 0) or 0))[:len(CERCA) + len(FONDO) + len(ESPALDAS)]
+    cap = reparto.capitanes.get(lado) if reparto is not None else None                    # el de la cinta, siempre al frente
+    todos = sorted(once, key=lambda j: (j is not cap, -int(getattr(j, 'overall', 0) or 0)))[:len(CERCA) + len(FONDO) + len(ESPALDAS)]
     todos = todos[:len(CERCA)] + todos[len(CERCA) + len(ESPALDAS):] + todos[len(CERCA):len(CERCA) + len(ESPALDAS)]      # los de espaldas, al final
     return {'momento': momento, 'talla': talla_estadio(estado, estado.get('mi_equipo')), 'dif': dif, 'fav': fav, 'rival': getattr(rival, 'nombre', ''), 'cursor': 0, 'res': None, 'desde': pygame.time.get_ticks(),
             'n': len(once) + abs(dif) + int(estado.get('temporada', 1) or 1), 'once': list(once), 'todos': todos, 'dt': V.tecnico(estado),
