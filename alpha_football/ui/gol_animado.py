@@ -21,6 +21,7 @@ from alpha_football.ui import esqueleto as E
 from alpha_football.ui import manga as M
 from alpha_football.ui import marioneta
 from alpha_football.ui import muneco as Y
+from alpha_football.ui import porteria
 from alpha_football.ui import vinetas as V
 from alpha_football.ui.esqueleto import POSES, _pose, corriendo
 from alpha_football.ui.muneco import PAPEL, TINTA, ruido
@@ -487,25 +488,7 @@ def _red(s, cx: float, z: float, golpe: tuple, infla: float, color) -> None:
     x0, x1, y0, y1 = cx - 520 * z, cx + 520 * z, PISO - 560 * z, PISO
     if x0 > W + 60 or x1 < -60:
         return
-    gx, gy = golpe
-
-    def p(x, y):
-        dx, dy = x - gx, y - gy
-        k = infla * math.exp(-(dx * dx + dy * dy) / (2 * (170 * z) ** 2))
-        return x + dx * k * .85 + 26 * k, y + dy * k * .85 - 34 * k
-    nx, ny = 19, 11
-    for i in range(nx + 1):
-        x = x0 + (x1 - x0) * i / nx
-        pygame.draw.lines(s, color, False, [p(x, y0 + (y1 - y0) * j / 14) for j in range(15)], 3)
-    for j in range(ny + 1):
-        y = y0 + (y1 - y0) * j / ny
-        pygame.draw.lines(s, color, False, [p(x0 + (x1 - x0) * i / 22, y) for i in range(23)], 3)
-    g = 15 * z
-    for ancho, c in ((g + 6, TINTA), (g, PAPEL)):
-        _poli(s, [(x0 - ancho, y0 - ancho), (x1 + ancho, y0 - ancho), (x1 + ancho, y0 + ancho), (x0 - ancho, y0 + ancho)], c)
-    for x in (x0, x1):
-        for ancho, c in ((g + 6, TINTA), (g, PAPEL)):
-            _poli(s, [(x - ancho, y0 - ancho * .9), (x + ancho, y0 - ancho * .9), (x + ancho, y1), (x - ancho, y1)], c)
+    porteria.pintar(s, x0, x1, y0, y1, 30 * z, golpe, infla, color)
 
 
 def _balon(s, x, y, r, giro) -> None:

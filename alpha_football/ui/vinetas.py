@@ -28,6 +28,7 @@ from alpha_football.ui import fondos
 from alpha_football.ui import manga as M
 from alpha_football.ui import muneco as Y
 from alpha_football.ui import personajes as PJ
+from alpha_football.ui import porteria
 from alpha_football.ui.muneco import PAPEL, POSES, TINTA, TRAMA, ruido
 
 logger = logging.getLogger(__name__)
@@ -201,17 +202,11 @@ def _estela(c, puntos, ancho=40, color=TINTA):
     c._rellenar(t.q, color)
 
 
-def _red(c, x0, x1, y0, y1, color=150):
-    """El arco visto de frente, con la red."""
-    for i in range(15):
-        x = x0 + (x1 - x0) * i / 14
-        c.linea((x, y0), (x0 + 40 + (x1 - x0 - 80) * i / 14, y1), color, 3)
-    for i in range(1, 9):
-        y = y0 + (y1 - y0) * i / 9
-        c.linea((x0, y), (x1, y + 8), color, 3)
-    for a, b in (((x0, y1), (x0, y0)), ((x1, y1), (x1, y0)), ((x0, y0), (x1, y0))):
-        c.linea(a, b, TINTA, 34)
-        c.linea(a, b, PAPEL, 21)
+def _red(c, x0, x1, y0, y1, color=150, golpe=None):
+    """El arco visto de frente, con la red. `golpe`: dónde la hunde el balón."""
+    (px0, py0), (px1, py1) = c._px([(x0, y0), (x1, y1)])
+    k = (px1 - px0) / (x1 - x0)
+    porteria.pintar(c.s, px0, px1, py0, py1, 26 * k, c._px([golpe])[0] if golpe else (0, 0), .8 if golpe else 0, (color,) * 3, mallas=16)
 
 
 def _gota(c, x, y, s=1.0):
