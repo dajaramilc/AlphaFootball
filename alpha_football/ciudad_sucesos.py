@@ -46,7 +46,7 @@ def dias_para_responder(estado: dict) -> int:
     a = activo(estado)
     try:
         return max(0, DIAS_ESPERA - (C.hoy(estado) - date.fromisoformat(a['desde'])).days) if a else 0
-    except (ValueError, KeyError):
+    except (ValueError, KeyError, TypeError):
         return 0
 
 

@@ -140,7 +140,7 @@ def _decision(screen, estado: dict, z: Any, w: dict) -> None:
     y0 = r.bottom - 3 * 82 + 10
     for i, (t, nota) in enumerate(d['opciones']):
         b = pygame.Rect(x, y0 + i * 82, ancho, 72)
-        color, seg = z.fila(b, False, lambda i=i: w.__setitem__('fin', VI.resolver(estado, s['id'], i) or {'texto': "Eso ya se arregló solo.", 'notas': []}),
+        color, seg = z.fila(b, False, lambda i=i: _decidir(estado, w, i),
                             t, True, 'principal' if i == 0 else '')
         pygame.draw.rect(screen, M.TINTA, b, 2)
         n = pygame.Rect(b.x + 12, b.y + 16, 40, 40)
@@ -150,6 +150,12 @@ def _decision(screen, estado: dict, z: Any, w: dict) -> None:
         M.texto(screen, t, (b.x + 66, yc), 21, 'negrita', color, 'midleft', ancho - 80, 15)
         if nota:
             M.texto(screen, nota, (b.x + 66, b.centery + 15), 16, 'texto', P.AMBAR if nota.startswith("Puede") and color == M.TINTA else seg, 'midleft')
+
+
+def _decidir(estado: dict, w: dict, i: int) -> None:
+    if any(s['id'] == w['s']['id'] for s in VI.sucesos(estado)) and not VI.se_puede(estado, w['s'], i):
+        return                                              # esa tecla no es de este suceso, o no alcanza la plata
+    w['fin'] = VI.resolver(estado, w['s']['id'], i) or {'texto': "Eso ya se arregló solo.", 'notas': []}
 
 
 def _seguir(estado: dict) -> None:
@@ -276,4 +282,4 @@ def tecla(estado: dict, k: int) -> None:
     if k in (pygame.K_ESCAPE, pygame.K_BACKSPACE):
         _seguir(estado) if w.get('fin') else _cerrar(estado)
     elif w['tipo'] == 'decision' and not w.get('fin') and k in (pygame.K_1, pygame.K_2, pygame.K_3):
-        w['fin'] = VI.resolver(estado, w['s']['id'], k - pygame.K_1) or {'texto': "Eso ya se arregló solo.", 'notas': []}
+        _decidir(estado, w, k - pygame.K_1)

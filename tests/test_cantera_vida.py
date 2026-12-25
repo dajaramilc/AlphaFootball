@@ -258,6 +258,51 @@ def test_ignorarla_no_regala_nada():
 
 
 # ════════════════════════════════════════════════════════════ pantalla
+def test_fallas_de_la_revision():
+    from alpha_football.market import PLANTILLA_MAXIMA
+    e = partida()                                                       # el libro lleno de gente que sí llegó
+    casa, mi = VI._casa(e)['chicos'], e['mi_equipo']
+    casa[:] = [{'id': 10 ** 7 + i, 'nombre': "A", 'apellido': f"B{i}", 'como': 'subio', 'club': '', 'plata': 0} for i in range(VI.MAX_CASA)]
+    j = K.cantera(e)[0]
+    VI.al_salir(e, j, 'liberado')
+    assert len(casa) == VI.MAX_CASA and casa[-1]['apellido'] == j.apellido and casa[-1]['como'] == 'liberado'
+
+    e = partida()                                                       # la tecla 3 donde solo hay dos opciones, y sin plata
+    mi = e['mi_equipo']
+    _suceso(e, 'seleccion')
+    s = VI.sucesos(e)[0]
+    assert VI.resolver(e, s['id'], 2) == {} and s in VI.sucesos(e)
+    _suceso(e, 'padres')
+    s, mi.balance = VI.sucesos(e)[0], 0
+    contrato = VI.ficha(e, next(x for x in K.cantera(e) if x.id == s['chico'])).get('contrato')
+    assert VI.resolver(e, s['id'], 0) == {} and s in VI.sucesos(e) and "no alcanza" in VI.textos(e, s)['opciones'][0][1]
+    assert VI.ficha(e, next(x for x in K.cantera(e) if x.id == s['chico'])).get('contrato') == contrato
+    assert VI.resolver(e, s['id'], 1)                                   # la gratis sí se puede
+
+    e = partida()                                                       # el comprador se llenó: se va a otro y ese paga
+    mi, otros = e['mi_equipo'], [x for x in e['liga'].equipos if x is not e['mi_equipo']]
+    lleno, j = otros[0], K.cantera(e)[0]
+    while len(lleno.jugadores) < PLANTILLA_MAXIMA:
+        lleno.jugadores.append(copy.deepcopy(lleno.jugadores[0]))
+    caja, suma = mi.balance, sum(x.balance for x in otros)
+    assert VI._vender(e, j, lleno.nombre, 100_000)
+    duenos = [x for x in otros if any(y is j for y in x.jugadores)]
+    assert len(duenos) == 1 and duenos[0] is not lleno and not any(x.id == j.id for x in K.cantera(e))
+    assert mi.balance == caja + 100_000 and sum(x.balance for x in otros) == suma - 100_000
+    for x in otros:
+        x.balance = 0
+    assert VI._rival_que_compra(e, random.Random(1), 50_000) == ''
+
+    e = partida()                                                       # liga de cuatro: una copa, no dos
+    e['liga'].equipos = [e['mi_equipo']] + [x for x in e['liga'].equipos if x is not e['mi_equipo']][:3]
+    VI._casa(e)['titulos'].clear()
+    VI._abrir_temporada(e, VI.vida(e), random.Random(3))
+    avanzar(e, 330)
+    t = VI.vida(e)['torneo']
+    assert t['campeon'] is not None and len(t['llaves']) == 2, t['llaves']
+    print("  test_fallas_de_la_revision: OK")
+
+
 def cuadros(e, *teclas):
     for k in teclas or (None,):
         T.cuadro(e, [T.tecla(k)] if k else ())

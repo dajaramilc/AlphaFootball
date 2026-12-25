@@ -318,6 +318,32 @@ def test_guardado_y_dos_temporadas():
     print("  dos temporadas y guardar/cargar: OK")
 
 
+def test_fallas_de_la_revision():
+    e = rico()
+    c = C.asegurar(e)
+    for k in ('residencia', 'analisis', 'plaza'):                       # partida de antes de las tres nuevas
+        c['nivel'].pop(k), c['ref'].pop(k)
+    assert C.extra(e, 'plaza') == 0
+    for k in ('academia', 'residencia'):
+        for t in range(1, 30):
+            e['temporada'] = t
+            assert all(x['bueno'] != 'experto' for x in C.candidatos(e, k))
+    e = rico()                                                          # con una obra en marcha no se pide una pareja de dos
+    parejo(e, C.NIVEL_PAREJA - 1)
+    c = C.asegurar(e)
+    c['obras'] = [{'k': 'estadio', 'a': C.NIVEL_PAREJA}]
+    for semilla in range(150):
+        o = C.crear_objetivo(e, random.Random(semilla))
+        if o['tipo'] == 'pareja':
+            p = next(p for p in PAREJAS if p['id'] == o['pareja'])
+            assert sum(c['nivel'][k] < C.NIVEL_PAREJA for k in (p['a'], p['b'])) + 1 <= C.MAX_OBRAS
+    e = rico()
+    s = CS._estado_sucesos(e, C.asegurar(e))
+    s['activo'] = {'id': next(iter(SUCESOS)), 'desde': None, 'club': C.nombre_club(e)}
+    assert CS.dias_para_responder(e) == 0                               # fecha dañada: se vence, no se cae
+    print("  fallas de la revisión: OK")
+
+
 def _cuadro(e, *eventos):
     pygame.event.clear()
     for ev in eventos:

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 from typing import Optional
 
 import pygame
@@ -47,8 +48,9 @@ def fijar_lectura(**cambios) -> None:
     LECTURA.update({k: bool(v) for k, v in cambios.items() if k in LECTURA})
     if LECTURA != antes:
         olvidar_fuentes()
-        for cache in (_CABE, _PARRAFOS, _CAPAS):
+        for cache in (_CABE, _PARRAFOS):
             cache.clear()
+        olvidar_capas()
 
 
 def _crece(px: int) -> int:
@@ -333,25 +335,34 @@ _CAPAS: dict = {}
 
 def capa(clave: tuple, crear) -> pygame.Surface:
     """Un dibujo caro que se hace una sola vez. Al pasarse de memoria salen los que llevan más tiempo sin usarse: nunca se
-    botan todos de golpe, que era un tirón en plena animación."""
+    botan todos de golpe, que era un tirón en plena animación. También la llama el hilo que pinta: por eso el candado."""
     global _peso
-    s = _CAPAS.pop(clave, None)
-    if s is None:
-        s = crear()
+    with _CANDADO:
+        s = _CAPAS.pop(clave, None)
+        if s is not None:
+            _CAPAS[clave] = s                       # vuelve al final de la fila
+            return s
+    s = crear()                                     # fuera del candado: nadie espera a que otro dibuje
+    with _CANDADO:
+        if clave in _CAPAS:                         # el otro hilo la hizo mientras tanto
+            return _CAPAS[clave]
         _peso += _bytes(s)
-        if not _CAPAS:                                                # se vaciaron al cambiar la lectura
-            _peso = _bytes(s)
-        while _CAPAS and (_peso > MAX_CAPAS or len(_CAPAS) > 600):
-            try:
-                _peso -= _bytes(_CAPAS.pop(next(iter(_CAPAS))))
-            except (KeyError, StopIteration, RuntimeError):          # el hilo que pinta también guarda aquí
-                break
-    _CAPAS[clave] = s
+        while _CAPAS and (_peso > MAX_CAPAS or len(_CAPAS) >= 600):
+            _peso -= _bytes(_CAPAS.pop(next(iter(_CAPAS))))
+        _CAPAS[clave] = s
     return s
+
+
+def olvidar_capas() -> None:
+    global _peso
+    with _CANDADO:
+        _CAPAS.clear()
+        _peso = 0
 
 
 MAX_CAPAS = 260 * 1024 * 1024
 _peso = 0
+_CANDADO = threading.RLock()
 
 
 def _bytes(s) -> int:

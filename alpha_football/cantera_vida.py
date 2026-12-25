@@ -440,7 +440,7 @@ def _titulo(estado: dict, cual: str, temporada: int) -> None:
     _casa(estado)['titulos'].append([int(temporada), cual])
 
 
-def _jugar_fecha(estado: dict, v: dict, efectos: bool) -> None:
+def _jugar_fecha(estado: dict, v: dict, efectos: bool, sucesos_nuevos: bool = True) -> None:
     az = _azar(estado, v)
     chicos = _chicos(estado)
     fichas = {j.id: ficha(estado, j) for j in chicos}
@@ -451,7 +451,7 @@ def _jugar_fecha(estado: dict, v: dict, efectos: bool) -> None:
     if efectos:
         _guardar(estado, chicos)
         v['sucesos'] = [s for s in v['sucesos'] if n < s['ronda'] + VENCE_FECHAS]
-        if n in v.get('programa', []):
+        if sucesos_nuevos and n in v.get('programa', []):
             _nuevo_suceso(estado, v, chicos, az)
         _aclarar_mayores(estado)
         _avisar_listos(estado, chicos)
@@ -509,7 +509,7 @@ def revisar(estado: dict) -> None:
     if not liga or liga.get('temporada') != t:
         if liga and liga.get('temporada') == t - 1:             # lo que quedó sin jugar de la temporada que cerró
             while liga['ronda'] < LJ.RONDAS:
-                _jugar_fecha(estado, v, True)
+                _jugar_fecha(estado, v, True, False)            # un suceso nuevo se borraría al abrir la siguiente
             _cerrar_liga(estado, v, True)
         _abrir_temporada(estado, v, _azar(estado, v))
         liga = v['liga']
@@ -519,7 +519,8 @@ def revisar(estado: dict) -> None:
     if liga['ronda'] >= LJ.RONDAS:
         _cerrar_liga(estado, v, hoy.isoformat() > v['desde'])
     for i, d in enumerate(LJ.fechas_torneo(estado)):
-        if d <= hoy and (v['torneo'] or {'fase': 0})['fase'] <= i:
+        t_ = v['torneo'] or {'fase': 0, 'campeon': None}
+        if d <= hoy and t_['fase'] <= i and t_['campeon'] is None:      # con pocos clubes se acaba antes
             _jugar_torneo(estado, v, d.isoformat() >= v['desde'])
     _revisar_captacion(estado, v, hoy)
 
@@ -605,9 +606,9 @@ def _registrar(estado: dict, j: Any, como: str, club: str = '', plata: int = 0, 
         r = {'id': int(j.id), 'nombre': j.nombre, 'apellido': j.apellido, 'pos': PS.puesto_de(j), 'linea': j.posicion,
              'nac': str(j.nacionalidad or ''), 'edad': int(j.edad), 't': _temporada(estado), 'media': int(j.overall),
              'frase': origen(f)[1] if f else ''}
+        if len(lista) >= MAX_CASA:                        # sobran: primero se olvidan los que nunca llegaron
+            lista.remove(next((x for x in lista if x.get('como') in ('se_fue', 'liberado')), lista[0]))
         lista.append(r)
-        if len(lista) > MAX_CASA:                         # sobran: primero se olvidan los que nunca llegaron
-            lista.remove(next((x for x in lista if x['como'] in ('se_fue', 'liberado')), lista[0]))
     r.update(como=como, club=club, plata=int(plata))
     return r
 
@@ -654,20 +655,26 @@ def _vender(estado: dict, j: Any, club: str, monto: int) -> bool:
     from alpha_football import market, traspasos_pendientes as TP
     from alpha_football.finanzas import contrato_inicial
     destino, mi = TP._club(estado, club), estado['mi_equipo']
+    if destino is None or destino is mi or len(destino.jugadores) >= market.PLANTILLA_MAXIMA:       # se llenó mientras decidías
+        cabe = [e for e in estado['liga'].equipos if e is not mi and len(e.jugadores) < market.PLANTILLA_MAXIMA]
+        if not cabe:
+            return False
+        destino = max(cabe, key=lambda e: int(e.balance))
+        club = destino.nombre
     lista = [x for x in _chicos(estado) if x.id != j.id]
     al_salir(estado, j, 'vendido', club, monto)
     _guardar(estado, lista)
     _mover_caja(estado, monto, f"Venta de {j.nombre_completo} (cantera)", 'ventas')
-    if destino is not None and len(destino.jugadores) < market.PLANTILLA_MAXIMA:
-        j.joya, j.canterano = False, mi.nombre
-        j.valor = market.calcular_valor(j)
-        j.salario, j.contrato_anios, j.clausula = contrato_inicial(j)
-        destino.jugadores.append(j)
-        try:
-            from alpha_football.negociacion import registrar_pase
-            registrar_pase(estado, j, mi.nombre, destino.nombre, monto, True)
-        except Exception as e:
-            logger.error(f"cantera: no se pudo anotar el pase de {j.apellido}: {e}")
+    destino.balance = int(destino.balance) - monto
+    j.joya, j.canterano = False, mi.nombre
+    j.valor = market.calcular_valor(j)
+    j.salario, j.contrato_anios, j.clausula = contrato_inicial(j)
+    destino.jugadores.append(j)
+    try:
+        from alpha_football.negociacion import registrar_pase
+        registrar_pase(estado, j, mi.nombre, destino.nombre, monto, True)
+    except Exception as e:
+        logger.error(f"cantera: no se pudo anotar el pase de {j.apellido}: {e}")
     return True
 
 
@@ -707,8 +714,11 @@ def prestar(estado: dict, ident: int, club: Any, meses: int = 12) -> tuple:
 
 
 # ════════════════════════════════════════════════════════════ sucesos
-def _rival_que_compra(estado: dict, az: random.Random) -> str:
-    otros = [e.nombre for e in estado['liga'].equipos if e is not estado['mi_equipo']]
+def _rival_que_compra(estado: dict, az: random.Random, monto: int = 0) -> str:
+    """Un club de tu liga. Con `monto`, uno que tenga cupo y plata para el doble (por si le regateas); '' si no hay."""
+    from alpha_football.market import PLANTILLA_MAXIMA
+    otros = [e.nombre for e in estado['liga'].equipos if e is not estado['mi_equipo']
+             and (not monto or (len(e.jugadores) < PLANTILLA_MAXIMA and int(e.balance) >= monto * 2))]
     return az.choice(otros) if otros else ''
 
 
@@ -758,9 +768,13 @@ def _nuevo_suceso(estado: dict, v: dict, chicos: list, az: random.Random) -> Opt
         j = az.choices(cands, weights=pesos)[0]
         otro = az.choice([x for x in chicos if x.id != j.id]) if clave == 'pelea' else None
         figura = _figura(estado) if clave in ('idolo', 'cano') else None
+        monto = _oferta(estado, j) if clave == 'oferta' else 0
+        rival = _rival_que_compra(estado, az, monto)
+        if monto and not rival:
+            continue                                        # nadie tiene cupo y plata para comprarlo
         s = {'id': v['n'] * 10 + len(v['sucesos']), 'clave': clave, 'chico': j.id, 'n': j.nombre_completo, 'c': j.apellido, 'edad': int(j.edad),
-             'ronda': v['liga']['ronda'] - 1, 'rival': _rival_que_compra(estado, az), 'd': otro.apellido if otro else '',
-             'otro': otro.id if otro else 0, 'figura': figura.apellido if figura else '', 'monto': _oferta(estado, j) if clave == 'oferta' else 0}
+             'ronda': v['liga']['ronda'] - 1, 'rival': rival, 'd': otro.apellido if otro else '',
+             'otro': otro.id if otro else 0, 'figura': figura.apellido if figura else '', 'monto': monto}
         v['sucesos'].append(s)
         v['usados'] = (v['usados'] + [clave])[-12:]
         d = textos(estado, s)
@@ -789,13 +803,28 @@ def sucesos(estado: dict) -> list:
     return [s for s in (v or {}).get('sucesos') or [] if s.get('clave') in B.SUCESOS and str(s.get('chico')) in v['chicos']]
 
 
+def _cuesta(estado: dict, o: dict) -> int:
+    return sum(precio(estado, e[1]) for e in o.get('ef', ()) if e[0] == 'plata' and e[1] < 0)
+
+
+def _alcanza(estado: dict, cuesta: int) -> bool:
+    return not cuesta or int(estado['mi_equipo'].balance) >= cuesta
+
+
+def se_puede(estado: dict, s: dict, opcion: int) -> bool:
+    """La opción existe y hay plata en caja para pagarla (siempre hay al menos una gratis)."""
+    ops = B.SUCESOS[s['clave']]['opciones']
+    return 0 <= opcion < len(ops) and _alcanza(estado, _cuesta(estado, ops[opcion]))
+
+
 def textos(estado: dict, s: dict) -> dict:
     """{'titulo', 'texto', 'escena', 'opciones': [(texto, costo)]} listo para dibujar."""
     from alpha_football.ciudad import dinero
     d, ops = B.SUCESOS[s['clave']], []
     for o in d['opciones']:
-        cuesta = sum(precio(estado, e[1]) for e in o.get('ef', ()) if e[0] == 'plata' and e[1] < 0)
-        ops.append((_llenar(s, o['t']), f"Cuesta {dinero(cuesta)}" if cuesta else "Puede salir mal" if 'p' in o else ""))
+        cuesta = _cuesta(estado, o)
+        nota = f"Cuesta {dinero(cuesta)}" + ("" if _alcanza(estado, cuesta) else ": no alcanza la plata")
+        ops.append((_llenar(s, o['t']), nota if cuesta else "Puede salir mal" if 'p' in o else ""))
     return {'titulo': _llenar(s, d['titulo']), 'texto': _llenar(s, d['texto']), 'escena': d['escena'], 'opciones': ops}
 
 
@@ -844,8 +873,7 @@ def _aplicar(estado: dict, s: dict, efectos: tuple, az: random.Random) -> list:
             monto *= 2
         elif k == 'vender':
             from alpha_football.ciudad import dinero
-            _vender(estado, j, s['rival'], monto)
-            notas.append(f"Caja +{dinero(monto)}")
+            notas.append(f"Caja +{dinero(monto)}" if _vender(estado, j, s['rival'], monto) else "Nadie tenía cupo: se queda")
         elif k == 'se_va':
             al_salir(estado, j, 'se_fue')
             _guardar(estado, [x_ for x_ in lista if x_.id != j.id])
@@ -863,7 +891,7 @@ def resolver(estado: dict, ident: int, opcion: int) -> dict:
     """Decide. Devuelve {'texto', 'notas'} (vacío si ya no estaba)."""
     v = vida(estado)
     s = next((x for x in sucesos(estado) if x['id'] == ident), None)
-    if s is None:
+    if s is None or not se_puede(estado, s, opcion):
         return {}
     az = _azar(estado, v)
     o = B.SUCESOS[s['clave']]['opciones'][opcion]
@@ -963,7 +991,7 @@ def _mundo(estado: dict) -> dict:
     """{(id, apellido): (jugador, club)}; se rehace cuando cambia el día o tu plantilla."""
     from alpha_football.mercado_ia import ligas_de_la_partida
     mi = estado['mi_equipo']
-    clave = (id(estado), _temporada(estado), _hoy(estado), len(mi.jugadores), len(_casa(estado)['chicos']))
+    clave = (id(estado), mi.nombre, _temporada(estado), _hoy(estado), hash(tuple(j.id for j in mi.jugadores)), len(_casa(estado)['chicos']))
     if _MUNDO.get('clave') != clave:
         d = {(j.id, j.apellido): (j, 'Libre') for j in estado.get('free_agents_list') or []}
         for liga, _t, _d in ligas_de_la_partida(estado):

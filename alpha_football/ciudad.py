@@ -222,7 +222,7 @@ def extra(estado: dict, k: str) -> int:
         c = ((estado.get('datos_carrera') or {}).get('ciudad') or {}).get(nombre_club(estado))
         if not c:
             return 0                 # sin ciudad todavía: nada construido
-        return max(0, int(c['nivel'][k]) - int(c['ref'][k]))
+        return max(0, int(c['nivel'].get(k, 1)) - int(c['ref'].get(k, c['nivel'].get(k, 1))))     # las nuevas no están en partidas viejas
     except Exception as e:
         logger.error(f"ciudad: no se pudo leer {k}: {e}")
         return 0
@@ -360,7 +360,7 @@ def ayuda_directiva(estado: dict, k: str) -> int:
     c = asegurar(estado)
     if c is None or confianza(estado) < CONFIANZA_AYUDA or c.get('ayuda_temporada') == _temporada(estado):
         return 0
-    return _redondo(costo(estado, k) * AYUDA_FRAC) if costo(estado, k) else 0
+    return min(_redondo(costo(estado, k) * AYUDA_FRAC), costo(estado, k) // 2) if costo(estado, k) else 0
 
 
 # --- obras ────────────────────────────────────────────────────────────────────
@@ -582,7 +582,8 @@ def candidatos(estado: dict, k: str) -> list:
     mitad = int(getattr(liga, 'jornada_actual', 1) or 1) * 2 > int(getattr(liga, 'num_jornadas', 22) or 22)
     azar = random.Random(f"encargado|{nombre_club(estado)}|{_temporada(estado)}|{mitad}|{k}")
     usados = {e.get('nombre') for e in (_datos(estado).get('encargados') or {}).values()}
-    buenos = azar.sample(sorted(BUENOS), 3)
+    # un experto no se notaría en la academia ni en la residencia: allá solo cuentan los niveles enteros
+    buenos = azar.sample(sorted(b for b in BUENOS if b != 'experto' or k not in ('academia', 'residencia')), 3)
     out = []
     while len(out) < 3:
         nombre = f"{azar.choice(NOMBRES_ENCARGADO)} {azar.choice(APELLIDOS_ENCARGADO)}"
@@ -672,7 +673,7 @@ def crear_objetivo(estado: dict, rng: Optional[random.Random] = None) -> Optiona
                                   'texto': f"Llegar a {meta:.1f} de nivel medio".replace('.', ',')}))
         for p in PAREJAS:
             faltan = [k for k in (p['a'], p['b']) if c['nivel'][k] < NIVEL_PAREJA]
-            if (faltan and not tarde and all(k in pagables and c['nivel'][k] == NIVEL_PAREJA - 1 for k in faltan)
+            if (faltan and not tarde and len(c['obras']) + len(faltan) <= MAX_OBRAS and all(k in pagables and c['nivel'][k] == NIVEL_PAREJA - 1 for k in faltan)
                     and sum(costo(estado, k) for k in faltan) <= bolsillo):
                 opciones.append((16, {'tipo': 'pareja', 'meta': NIVEL_PAREJA, 'pareja': p['id'],
                                       'texto': f"Completar la pareja «{p['nombre']}»"}))
