@@ -62,6 +62,7 @@ ATAJOS = {
     'gala_balon_screen': "Enter Continuar · H Ayuda",   # v0.4.17.0
     'tecnico_screen': "Flechas Mover · Enter Elegir · A Al azar · G Guardar · H Ayuda · ESC Volver",
     'ofertas_dt_screen': "↑ ↓ Botón · Enter Pulsar · H Ayuda · ESC Volver",
+    'torneo_libre_screen': "Flechas Mover · Enter Elegir · H Ayuda · ESC Volver",
     'album_screen': "1 2 3 Pestaña · ↑ ↓ RePág AvPág Jugador · Enter Ficha · F Filtro · C Club · S Orden · ← → Cambiar · H Ayuda · ESC Volver",
 }
 

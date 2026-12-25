@@ -93,6 +93,8 @@ def _goles(eventos: list, local, lado: str) -> str:
 
 def consecuencias(estado: dict, datos: dict) -> list:
     """Lo que te deja el partido, en frases cortas: el puesto en la tabla y las bajas de tu equipo."""
+    if estado.get('torneo_libre'):
+        return [estado['torneo_libre']['nota']]
     if datos.get('modo') == 'amistoso':
         return ["Era amistoso: ni puntos, ni bajas, ni excusas."]
     out, mi = [], estado.get('mi_equipo')

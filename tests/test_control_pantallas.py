@@ -14,7 +14,8 @@ random.seed(13)
 screen = pygame.display.set_mode((1280, 720))
 
 _tmp = tempfile.mkdtemp()
-from alpha_football import save
+from alpha_football import save, torneo_libre
+torneo_libre.CARPETA = _tmp + '/torneos'
 save.guardar_en_slot = lambda *a, **k: None          # los tests no tocan los slots reales
 os.chdir(_tmp)
 
@@ -203,6 +204,7 @@ def test_direccion_por_pantalla():
         'correo_screen': (con_correo(), None, 'notificaciones_screen'),
         'team_screen': (carrera(), 'CONFIRMAR', None),
         'edit_screen': ({'menu_step': 'main'}, None, 'menu'),
+        'torneo_libre_screen': ({'menu_step': 'main'}, 'CREAR', 'menu'),
         'save_slots_screen': (carrera(save_slots_return=HUB), None, HUB),
         'tecnico_screen': (carrera(), None, HUB),
         'rivales_screen': (carrera(), None, 'career_screen'),

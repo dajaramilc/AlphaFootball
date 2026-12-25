@@ -53,7 +53,7 @@ def cerrar(estado: dict) -> None:
 
 
 def _mi_club(estado: dict, a):
-    amis = estado.get('amis_local') if estado.get('team_contexto') == 'amistoso' else None
+    amis = (estado.get('amis_mio') or estado.get('amis_local')) if estado.get('team_contexto') == 'amistoso' else None
     return amis if any(x is a for x in getattr(amis, 'jugadores', None) or []) else estado.get('mi_equipo')
 
 

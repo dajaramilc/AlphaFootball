@@ -999,11 +999,15 @@ def _cerrar_partido_vivo(estado: dict, match_mode: str, liga: Any, mi_equipo: An
         logger.error(f"Error al cerrar el partido en vivo: {e_dev}")
     restaurar()   # amistoso o sin carrera: igual se deja la alineación como estaba
     pen = estado.get('sim_penales_marcador') if estado.get('sim_penales_resuelto') else None
+    mi_equipo = estado.get('amis_mio') or mi_equipo
     if pen and mi_equipo is not None and mi_equipo.id == visitante.id:
         # el marcador de la tanda está en el punto de vista del user; el título va local-visitante
         partes = str(pen).split('-')
         if len(partes) == 2:
             pen = f"{partes[1].strip()}-{partes[0].strip()}"
+    if estado.get('torneo_libre'):
+        from alpha_football.ui.torneo_libre_screen import anotar_vivo
+        pen = anotar_vivo(estado, goles_l, goles_v, ctx, pen)
     PP.armar_datos(estado, match_mode, local, visitante, goles_l, goles_v, ctx, notas,
                    estado.get('sim_eventos', []), penales=pen, pos_antes=pos_antes)
 
@@ -1013,6 +1017,9 @@ def _salir_partido(estado: dict, match_mode: str) -> str:
     for k in _CLAVES_SIM:
         estado.pop(k, None)
     if match_mode == 'amistoso':
+        if estado.get('torneo_libre'):
+            from alpha_football.ui.torneo_libre_screen import salir_de_partido
+            return salir_de_partido(estado)
         # Fase 6: amistoso sin consecuencias; limpiar y volver al menú.
         for k in ('match_mode', 'amis_local', 'amis_visitante', 'amistoso_liga'):
             estado.pop(k, None)
@@ -1028,7 +1035,9 @@ def _salir_partido(estado: dict, match_mode: str) -> str:
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
     """Con un partido de copa en curso, las sanciones que cuentan son las de copa (sanciones.py)."""
     from alpha_football.sanciones import en_competicion
-    with en_competicion('copa' if estado.get('match_mode') == 'copa' else 'liga'):
+    from alpha_football.torneo_libre import cancha
+    with en_competicion('copa' if estado.get('match_mode') == 'copa' else 'liga'), \
+            cancha((estado.get('torneo_libre') or {}).get('t')):
         return _render(screen, estado)
 
 
@@ -1083,7 +1092,8 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         if mi_equipo and mi_equipo.id in (local.id, visitante.id):
             user_eq = mi_equipo
         elif match_mode == 'amistoso':
-            user_eq = local
+            # en un torneo manejas tu club (o ninguno, y solo miras)
+            user_eq = estado.get('amis_mio') if estado.get('torneo_libre') else local
         user_alin = None
         if user_eq is not None:
             user_alin = getattr(user_eq, 'alineacion_activa', None)
@@ -1565,6 +1575,10 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                     es_bracket_copa = necesita_penales(estado, goles_l, goles_v)
                 except Exception as e_np:
                     logger.error(f"Error al consultar si hay penales: {e_np}")
+            if estado.get('torneo_libre') and not estado.get('sim_desarrollo_done') and not estado.get('sim_penales_resuelto'):
+                from alpha_football import torneo_libre as _tl
+                info = estado['torneo_libre']
+                es_bracket_copa = _tl.necesita_penales(info['t'], _tl.partido(info['t'], info['ref']), goles_l, goles_v)
             if es_bracket_copa and user_eq is not None and not estado.get('sim_penales_resuelto'):
                 if estado.get('sim_tanda'):
                     _jugar_tanda(screen, estado, teclas, click_pos, mouse_pos)
