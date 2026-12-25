@@ -47,6 +47,7 @@ class Escena:
         def de(x, portero=None):
             return C.persona(reparto.de(x, 'l', portero))
         self.p = de(self.j)
+        self.dorsal = (m.get('jugador') or {}).get('dorsal') or (reparto.dorsal(self.j, 'l') if self.j is not None else '') or ''
         resto = [x for x in propios if x is not self.j and getattr(x, 'apellido', '') != getattr(self.j, 'apellido', '')]
         self.otros = [de(x) for x in resto[:4]]
         while len(self.otros) < 4:

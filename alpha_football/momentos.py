@@ -14,6 +14,7 @@ momento: {'id', 'tipo', 'temporada', 'jornada', 'club', 'clave', 'jugador': fich
 from __future__ import annotations
 
 import logging
+import random
 from types import SimpleNamespace
 from typing import Any, Optional
 
@@ -92,9 +93,10 @@ def _la_que_toca(usadas: list, opciones: list, giro: int) -> Any:
     return elegida
 
 
-def elegir_escenas(m: dict, usadas: Optional[dict] = None) -> list:
-    """Las escenas de un momento. Sin `usadas` (partidas viejas) salen de su número: siempre las mismas."""
-    memoria, giro, opciones = usadas if usadas is not None else {}, int(m.get('id', 0) or 0), escenas_posibles(m)
+def elegir_escenas(m: dict, usadas: Optional[dict] = None, azar: int = 0) -> list:
+    """Las escenas de un momento. Con `azar`, dos carreras no empiezan por la misma.
+    Sin `usadas` (partidas viejas) salen de su número: siempre las mismas."""
+    memoria, giro, opciones = usadas if usadas is not None else {}, int(m.get('id', 0) or 0) + azar, escenas_posibles(m)
     if m.get('tipo') == 'titulo':
         return [_la_que_toca(memoria.setdefault('titulo', []), partes, giro * 5 + i) for i, partes in enumerate(opciones) if partes]
     if not opciones:
@@ -158,7 +160,7 @@ def anotar(estado: dict, tipo: str, clave: str, jugador: Any = None, club: str =
              'club': club or estado['mi_equipo'].nombre, 'jugador': _ficha(jugador), **datos}
         if not isinstance(libro.get('usadas'), dict):
             libro['usadas'] = {}
-        m['escenas'] = elegir_escenas(m, libro['usadas'])
+        m['escenas'] = elegir_escenas(m, libro['usadas'], random.Random().randrange(1000))
         libro['lista'].append(m)
         libro['lista'] = libro['lista'][-MAX_LISTA:]
         if en_cola:

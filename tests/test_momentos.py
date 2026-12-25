@@ -192,6 +192,25 @@ def test_las_otras_versiones_se_turnan():
     assert salen[0] != salen[1] and salen[1] != salen[2] and set(salen) == set(MO.VERSIONES['descenso'])
 
 
+def test_cada_carrera_empieza_distinto():
+    salen = set()
+    for _ in range(40):
+        e = _limpia()
+        MO.inicio(e)
+        salen.add(tuple(MO.lista(e)[0]['escenas']))
+    assert len(salen) == 2, salen
+
+
+def test_el_numero_de_la_camiseta():
+    """El que se ve en la camiseta es el que lleva puesto, aunque la ficha se haya guardado sin número."""
+    e = _limpia()
+    j = e['mi_equipo'].jugadores[5]
+    puesto, j.dorsal = getattr(j, 'dorsal', 0), 0
+    m = {'id': 1, 'tipo': 'fichaje', 'club': e['mi_equipo'].nombre, 'jugador': MO._ficha(j), 'de': 'Otro', 'monto': 9}
+    assert 1 <= int(MS.Escena(e, m).dorsal) <= 99
+    j.dorsal = puesto
+
+
 def test_sobrevive_guardar_y_cargar():
     e = _limpia()
     MO.titulo(e, 'liga')

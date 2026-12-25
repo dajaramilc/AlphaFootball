@@ -37,7 +37,7 @@ def _saluda(t):
 
 
 def _dorsal(e: Any) -> Any:
-    return (e.m.get('jugador') or {}).get('dorsal') or getattr(e.p, 'dorsal', None) or ''
+    return e.dorsal
 
 
 def _balon(c, x: float, y: float, giro: float = 0, s: float = 1.0) -> None:
