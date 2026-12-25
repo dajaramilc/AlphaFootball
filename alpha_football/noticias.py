@@ -24,18 +24,25 @@ IMPORTANCIA_FEED = 3            # el feed del hub solo muestra las de importanci
 MAX_TITULAR = 60
 
 TIPOS = ('resultado', 'fichaje', 'dt_cambio', 'rumor', 'campeon', 'descenso', 'declaracion', 'lesion',
-         'vestuario', 'premio', 'economia', 'cantera', 'promesa', 'record', 'logro', 'otro')
+         'vestuario', 'premio', 'economia', 'cantera', 'promesa', 'record', 'logro', 'otro',
+         'racha', 'crisis', 'lider', 'previa', 'muralla', 'goleador', 'regreso', 'sancion', 'revelacion', 'veterano', 'club')
 
 # tipo -> categoría de imagen (un ascenso se publica con categoria='ascenso')
 CATEGORIA = {'resultado': 'resultado', 'fichaje': 'fichaje', 'dt_cambio': 'entrenador', 'rumor': 'rumor',
              'campeon': 'titulo', 'descenso': 'descenso', 'declaracion': 'prensa', 'lesion': 'lesion',
              'vestuario': 'vestuario', 'premio': 'premio', 'economia': 'economia', 'cantera': 'promesa',
-             'promesa': 'promesa', 'record': 'record', 'logro': 'logro', 'otro': 'general'}
+             'promesa': 'promesa', 'record': 'record', 'logro': 'logro', 'otro': 'general',
+             # v0.6.0.3: los que cuentan la temporada (noticias_temporada.py) y el club fundado por ti
+             'racha': 'racha', 'crisis': 'crisis', 'lider': 'lider', 'previa': 'previa', 'muralla': 'muralla', 'goleador': 'goleador',
+             'regreso': 'regreso', 'sancion': 'sancion', 'revelacion': 'revelacion', 'veterano': 'veterano', 'club': 'club'}
 
 ETIQUETA = {'resultado': "RESULTADO", 'fichaje': "FICHAJE", 'dt_cambio': "ENTRENADOR", 'rumor': "RUMOR",
             'campeon': "CAMPEÓN", 'descenso': "DESCENSO", 'declaracion': "DECLARACIONES", 'lesion': "LESIÓN",
             'vestuario': "VESTUARIO", 'premio': "PREMIO", 'economia': "ECONOMÍA", 'cantera': "CANTERA",
-            'promesa': "PROMESA", 'record': "RÉCORD", 'logro': "LOGRO", 'otro': "NOTICIA"}
+            'promesa': "PROMESA", 'record': "RÉCORD", 'logro': "LOGRO", 'otro': "NOTICIA",
+            'racha': "RACHA", 'crisis': "CRISIS", 'lider': "NUEVO LÍDER", 'previa': "PARTIDO DE LA FECHA", 'muralla': "MURALLA",
+            'goleador': "GOLEADOR", 'regreso': "REGRESO", 'sancion': "SANCIÓN", 'revelacion': "REVELACIÓN", 'veterano': "VETERANO",
+            'club': "CLUB NUEVO"}
 
 # v0.4.27.0: un fichaje atípico (negociacion._variante_fichaje) cambia solo la etiqueta de su tarjeta
 ETIQUETA_VARIANTE = {'ganga': "GANGA", 'generoso': "PAGO GENEROSO", 'traicion': "TRAICIÓN"}
@@ -45,19 +52,47 @@ COLOR = {'resultado': (38, 84, 150), 'fichaje': (22, 122, 92), 'rumor': (112, 72
          'entrenador': (68, 82, 104), 'titulo': (176, 132, 28), 'ascenso': (44, 132, 62),
          'descenso': (146, 44, 44), 'lesion': (170, 62, 50), 'vestuario': (128, 86, 52),
          'premio': (190, 150, 40), 'promesa': (34, 132, 146), 'record': (184, 96, 30),
-         'logro': (150, 112, 30), 'economia': (62, 104, 74), 'general': (58, 66, 82), 'prensa': (86, 72, 126)}
+         'logro': (150, 112, 30), 'economia': (62, 104, 74), 'general': (58, 66, 82), 'prensa': (86, 72, 126),
+         'club': (120, 20, 40),
+         'racha': (150, 60, 24), 'crisis': (60, 60, 70), 'lider': (170, 130, 30), 'previa': (110, 30, 50), 'muralla': (70, 84, 96),
+         'goleador': (150, 30, 40), 'regreso': (40, 110, 90), 'sancion': (150, 20, 34), 'revelacion': (40, 90, 140),
+         'veterano': (100, 84, 60)}
+
+# categoría sin archivos propios -> de cuál toma prestadas las imágenes
+PRESTADAS = {'racha': 'resultado', 'crisis': 'descenso', 'lider': 'titulo', 'previa': 'general', 'muralla': 'resultado', 'goleador': 'resultado',
+             'regreso': 'promesa', 'sancion': 'descenso', 'revelacion': 'ascenso', 'veterano': 'logro', 'club': 'general'}
 
 # categoría -> láminas dibujadas por programa (las escenas de ui/laminas.py). Se suman a las imágenes de RUTA_IMAGENES:
 # cada noticia nueva lleva la que hace más tiempo no sale.
 LAMINAS = {
     'resultado': ('gol', 'atajada', 'abrazo', 'hinchada', 'banca', 'marcador', 'lluvia_heroica', 'portada', 'chilena', 'duelo',
-                  'rodillas', 'cara_a_cara', 'derrota'),
-    'logro': ('copa_arriba', 'medalla_oro', 'podio', 'vitrina', 'sello', 'dt_en_hombros', 'beso_copa', 'reverencia', 'revista'),
-    'ascenso': ('sube_escalera', 'primera', 'pelotera', 'trapo', 'bus_campeon'),
-    'entrenador': ('dt_raya', 'dt_espaldas', 'pizarra', 'dt_presentado', 'silla_caliente'),
-    'general': ('centro', 'estadio_lleno', 'periodico', 'tunel', 'microfonos'),
-    'premio': ('balon_de_oro', 'alfombra', 'sobre', 'trono', 'aplausos'),
-    'promesa': ('sombra_grande', 'domina_balon', 'estrella_nace', 'conos', 'afiche'),
+                  'rodillas', 'cara_a_cara', 'derrota', 'cabezazo', 'volea', 'barrida', 'mano_a_mano', 'grito'),
+    'logro': ('copa_arriba', 'medalla_oro', 'podio', 'vitrina', 'sello', 'dt_en_hombros', 'beso_copa', 'reverencia', 'revista', 'estatua'),
+    'ascenso': ('sube_escalera', 'primera', 'pelotera', 'trapo', 'bus_campeon', 'plaza_llena'),
+    'entrenador': ('dt_raya', 'dt_espaldas', 'pizarra', 'dt_presentado', 'silla_caliente', 'dt_firma', 'dt_tunel', 'dt_mirada'),
+    'general': ('centro', 'estadio_lleno', 'periodico', 'tunel', 'microfonos', 'balon_en_la_red', 'bufandas'),
+    'premio': ('balon_de_oro', 'alfombra', 'sobre', 'trono', 'aplausos', 'discurso'),
+    'promesa': ('sombra_grande', 'domina_balon', 'estrella_nace', 'conos', 'afiche', 'con_su_idolo', 'solo_con_la_luz'),
+    'fichaje': ('presentacion', 'firma', 'bienvenida', 'llegada', 'camiseta_puesta'),
+    'rumor': ('entre_dos', 'por_telefono', 'paparazzi', 'secreto', 'al_oido'),
+    'titulo': ('campeones', 'copa_sola', 'vuelta_olimpica', 'copa_arriba', 'beso_copa', 'dt_en_hombros'),
+    'descenso': ('hundido', 'consuelo', 'se_va_solo', 'cae', 'puerta_cerrada', 'bandera_en_el_piso'),
+    'lesion': ('en_el_piso', 'muletas', 'radiografia', 'camilla', 'parte_medico'),
+    'vestuario': ('ronda', 'discusion', 'solo_en_la_banca', 'camisetas_colgadas', 'portazo', 'pizarra_rota'),
+    'economia': ('caja_fuerte', 'cuentas', 'junta', 'balanza', 'remate', 'bolsillos_vacios', 'la_calculadora'),
+    'record': ('gigante', 'placa', 'rompe_el_record', 'grito', 'reverencia'),
+    'racha': ('en_llamas', 'racha_ganadora', 'estampida', 'barrio_en_fiesta', 'grito', 'abrazo', 'hinchada', 'bufandas', 'cohete'),
+    'crisis': ('racha_negra', 'tormenta', 'dt_bajo_la_lluvia', 'panuelos', 'afuera_del_club', 'silla_caliente', 'consuelo', 'pizarra_rota'),
+    'lider': ('cima', 'corona', 'la_tabla', 'desde_arriba', 'primera', 'plaza_llena', 'bufandas'),
+    'previa': ('cartel_grande', 'choque_de_escudos', 'salen_del_tunel', 'balon_en_el_centro', 'afiche_pegado', 'duelo', 'cara_a_cara'),
+    'muralla': ('muro', 'candado', 'guantes', 'la_saca_del_angulo', 'atajada'),
+    'goleador': ('bota_de_oro', 'lleva_la_cuenta', 'diana', 'cargado_de_balones', 'gol', 'cabezazo', 'volea', 'chilena', 'gigante'),
+    'regreso': ('vuelve', 'dias_tachados', 'se_quita_el_yeso', 'lo_esperaban', 'solo_con_la_luz', 'aplausos'),
+    'sancion': ('tarjeta_roja', 'tarjeta_gigante', 'a_la_ducha', 'tras_las_rejas', 'desde_la_grada', 'solo_en_la_banca'),
+    'revelacion': ('cohete', 'chico_y_gigante', 'lupa', 'se_cuela_en_la_foto', 'sube_escalera', 'pelotera', 'revista'),
+    'veterano': ('le_gana_al_reloj', 'sus_fotos', 'la_edad_en_la_espalda', 'maestro', 'reverencia', 'estatua'),
+    'club': ('telon', 'corta_la_cinta', 'acta', 'primera_bandera', 'cambio_de_escudo'),      # se funda un club
+    'prensa': ('zona_mixta', 'flashazos', 'grabadoras', 'microfonos', 'periodico'),
 }
 
 RUTA_IMAGENES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets', 'noticias')
@@ -463,12 +498,15 @@ def _elegir_lamina(estado: dict, n: dict, equipos, jugadores) -> None:
         uso[n['lamina']] = n['id']
         if n['lamina'] in dibujadas:
             n['lamina_datos'] = _reparto(estado, n, equipos, jugadores)
+            if 'dato' in n:                  # el número de la noticia: partidos de racha, goles, edad
+                n['lamina_datos']['dato'] = _entero(n['dato'], 0)
     except Exception as e:
         logger.error(f"noticias: no se pudo elegir la lámina de {n.get('id')}: {e}", exc_info=True)
 
 
 def _archivos(cat: str) -> list:
     """Los archivos `<categoria><n>.png` de RUTA_IMAGENES, en orden."""
+    cat = PRESTADAS.get(cat, cat)
     try:
         patron = re.compile(rf"^{re.escape(str(cat))}(\d+)\.({'|'.join(EXT_IMAGEN)})$", re.IGNORECASE)
         return [a for _n, a in sorted((int(m.group(1)), a) for a in os.listdir(RUTA_IMAGENES) for m in [patron.match(a)] if m)]

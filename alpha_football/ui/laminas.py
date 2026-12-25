@@ -41,13 +41,26 @@ def _cielo(c, color=NOCHE) -> None:
     c.caja(0, 0, ANCHO, ALTO, color)
 
 
+SIN_LADO = {'tribuna_noche', 'tribuna_dia', 'bengalas', 'calle', 'callejon', 'estadio_vacio', 'entrenamiento', 'vestuario',
+            'sala_trofeos', 'sala_prensa', 'gala', 'arco_frente'}                             # se pueden voltear
+PARECIDOS = {'tribuna_noche': ('tribuna_noche', 'bengalas', 'tribuna_noche'), 'bengalas': ('bengalas', 'bengalas', 'tribuna_noche'),
+             'gala': ('gala', 'gala', 'sala_trofeos'), 'sala_trofeos': ('sala_trofeos', 'gala')}
+_VARIA = 0                  # sale del id de la noticia mientras se dibuja una lámina; 0: el fondo tal cual
+
+
 def _escenario(c, nombre: str, velo: tuple = (), zoom: float = 1.0, cx: float = .5, cy: float = .5) -> bool:
     """Pone detrás el fondo pintado; False si no está (la escena dibuja entonces el suyo). `velo`: (gris, fuerza) para apagarlo;
     `zoom` lo acerca hacia (cx, cy), de 0 a 1."""
+    espejo = False
+    if _VARIA and nombre in SIN_LADO:                        # la misma escena no sale siempre con el mismo fondo
+        espejo = bool(_VARIA % 2)
+        otros = PARECIDOS.get(nombre, (nombre,))
+        nombre = otros[_VARIA // 2 % len(otros)]
+        zoom *= 1 + (_VARIA // 6 % 3) * .09
     w, h = ANCHO * zoom, ALTO * zoom
     x, y = -(w - ANCHO) * cx, -(h - ALTO) * cy
     (x0, y0), (x1, y1) = c._px([(x, y), (x + w, y + h)])
-    return fondos.poner(c.s, nombre, (x0, y0, x1 - x0, y1 - y0), velo)
+    return fondos.poner(c.s, nombre, (x0, y0, x1 - x0, y1 - y0), velo, espejo)
 
 
 # ---- luz y profundidad
@@ -1157,8 +1170,13 @@ def _protagonistas(d: dict) -> tuple:
 def dibujar(nombre: str, d: Optional[dict], w: int, h: int, n: int = 0) -> pygame.Surface:
     """La escena `nombre` encuadrada en w × h."""
     d = d or {}
+    global _VARIA
     a, b = _protagonistas(d)
-    return encuadrar(lambda c: ESCENAS[nombre](c, a, b, n, d), w, h)
+    _VARIA = n * 7919 % 36
+    try:
+        return encuadrar(lambda c: ESCENAS[nombre](c, a, b, n, d), w, h)
+    finally:
+        _VARIA = 0
 
 
 def encuadrar(pintar: Callable, w: int, h: int, foco: Optional[tuple] = None) -> pygame.Surface:
@@ -1320,3 +1338,6 @@ def telefono_mudo(c, dt, presi, n) -> tuple:
         c.elipse(630 + i * 70, 280, 20, 20, PAPEL, 6)
     _orla(c, 150)
     return 500, 290
+
+
+from alpha_football.ui import laminas_extra, laminas_tipos  # noqa: E402,F401  (las demás escenas se apuntan solas en ESCENAS)

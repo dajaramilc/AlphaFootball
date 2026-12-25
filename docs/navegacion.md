@@ -53,7 +53,7 @@ ya entra; uno dibujado a mano necesita `navegacion.registrar(rect)`. Una pantall
 | edit_screen | Dirección | Secciones, listas, campos (con teclado en pantalla), desplegables, archivo | Recorrer listas largas es fila a fila |
 | promo_releg_screen | Propio | Continuar | — |
 | otras_ligas_screen | Propio | País, división, copas (C / X), volver | — |
-| plantilla_screen | Dirección | Lista, columnas, orden, ficha, préstamos, liberar | — |
+| plantilla_screen | Dirección | Lista, columnas, orden, ficha, préstamos, liberar, dorsal (N) | — |
 | cantera_screen | Dirección | Lista, subir, liberar, volver | — |
 | calendario_screen | Dirección | Días (simular hasta ahí), meses, volver | — |
 | buscador_screen | Dirección | Nombre, filtros, orden, resultados, fichar, préstamo, favorito | — |

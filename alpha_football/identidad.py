@@ -244,3 +244,14 @@ def dorsales(equipo) -> dict:
         libres = (n for n in (*preferidos, *range(2, DORSAL_MAXIMO + 1)) if n not in usados)
         poner(j, next(libres, DORSAL_MAXIMO))
     return {j.id: j.dorsal for j in jugadores}
+
+
+def poner_dorsal(equipo, jugador, n: int):
+    """Le da el dorsal `n` a un jugador del club. Si ya tenía dueño, los dos lo cambian; devuelve ese otro jugador (o None)."""
+    dorsales(equipo)
+    n = max(DORSAL_PORTERO, min(DORSAL_MAXIMO, int(n)))
+    otro = next((q for q in equipo.jugadores if q is not jugador and q.dorsal == n), None)
+    if otro is not None:
+        otro.dorsal = jugador.dorsal
+    jugador.dorsal = n
+    return otro

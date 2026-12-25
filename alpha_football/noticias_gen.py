@@ -683,6 +683,11 @@ def _cuentas_pendientes(estado: dict, rng) -> int:
     return n
 
 
+def _temporada(estado: dict, rng) -> int:
+    from alpha_football import noticias_temporada
+    return noticias_temporada.generar(estado, rng)
+
+
 def generar_jornada(estado: dict, rng=None) -> int:
     """Publica las noticias de la jornada que se acaba de cerrar. Devuelve cuántas publicó."""
     if not estado.get('liga') or not estado.get('mi_equipo'):
@@ -695,7 +700,7 @@ def generar_jornada(estado: dict, rng=None) -> int:
         return 0
     total = 0
     for generador in (_titulos, _resultados, _cuentas_pendientes, _lesiones, _promesas, _candidatos_balon, _candidatos_sudamericano,
-                      _records, _polemico, _transferibles, _no_ven, _logros):
+                      _records, _polemico, _transferibles, _no_ven, _logros, _temporada):
         try:
             total += int(generador(estado, rng) or 0)
         except Exception as e:

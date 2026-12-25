@@ -78,7 +78,8 @@ def _rects() -> dict:
         'renovar': pygame.Rect(x, y + 43, tercio, 38),
         'lista_prestamo': pygame.Rect(x + tercio + 8, y + 43, tercio, 38),
         'liberar': pygame.Rect(x + 2 * (tercio + 8), y + 43, tercio, 38),
-        'transferible': pygame.Rect(x, y + 86, w, 38),
+        'transferible': pygame.Rect(x, y + 86, 2 * tercio + 8, 38),
+        'dorsal': pygame.Rect(x + 2 * (tercio + 8), y + 86, tercio, 38),
     }
 
 
@@ -376,6 +377,8 @@ def _accion(estado: dict, clave: str, jugadores: list, sel: int) -> Optional[str
     elif clave == 'liberar':
         estado.pop('plantilla_ficha', None)
         _pedir_liberar(estado, j)
+    elif clave == 'dorsal':
+        abrir_dorsal(estado, j)
     elif clave == 'curso':
         estado.pop('plantilla_ficha', None)
         estado['plantilla_tab'] = 'entrenamiento'
@@ -558,7 +561,7 @@ def _dibujar_ficha(screen, j, titular: bool, mouse_pos, estado: dict) -> None:
     M.boton(screen, rs['ficha'], "VER FICHA", rs['ficha'].collidepoint(mouse_pos), principal=True, px=18)
     for clave, t, activo in (('curso', "CURSO (C)", True), ('renovar', "RENOVAR (R)", not p),
                              ('lista_prestamo', "A PRÉSTAMO" if p else "EN LISTA (P)" if en_lista(estado, j) else "PRÉSTAMO (P)", not p),
-                             ('liberar', "LIBERAR (L)", True), ('transferible', _texto_transferible(j), not p)):
+                             ('liberar', "LIBERAR (L)", True), ('dorsal', "DORSAL (N)", True), ('transferible', _texto_transferible(j), not p)):
         M.boton(screen, rs[clave], t, rs[clave].collidepoint(mouse_pos), activo, px=17)
 
 
@@ -757,6 +760,84 @@ def _dibujar_overlay_liberar(screen, estado: dict, jugadores: list, mouse_pos) -
     M.boton(screen, rs['cancelar'], "CANCELAR (Esc)", rs['cancelar'].collidepoint(mouse_pos))
 
 
+# ---- la ventana del dorsal
+R_DORSAL = pygame.Rect(130, 74, 1020, 560)
+
+
+def rect_numero(n: int) -> pygame.Rect:
+    return pygame.Rect(R_DORSAL.x + 300 + (n - 1) % 11 * 64, R_DORSAL.y + 68 + (n - 1) // 11 * 46, 58, 40)
+
+
+def rect_cerrar_dorsal() -> pygame.Rect:
+    return pygame.Rect(R_DORSAL.x + 40, R_DORSAL.bottom - 66, 210, 44)
+
+
+def abrir_dorsal(estado: dict, j) -> None:
+    from alpha_football.identidad import dorsales
+    dorsales(estado['mi_equipo'])
+    estado['plantilla_dorsal'], estado['plantilla_dorsal_tecleado'] = j.id, ''
+    navegacion.enfocar(rect_numero(j.dorsal))
+
+
+def _del_dorsal(estado: dict, equipo):
+    return next((q for q in equipo.jugadores if q.id == estado.get('plantilla_dorsal')), None)
+
+
+def _atender_dorsal(estado: dict, equipo, teclas: list, click) -> None:
+    j = _del_dorsal(estado, equipo)
+    if j is None or pygame.K_ESCAPE in teclas or (click and (rect_cerrar_dorsal().collidepoint(click) or not R_DORSAL.collidepoint(click))):
+        estado.pop('plantilla_dorsal', None)
+        return
+    for k in teclas:                                         # teclear el número lleva el foco hasta él; Enter lo pone
+        d = k - pygame.K_0 if pygame.K_0 <= k <= pygame.K_9 else k - pygame.K_KP_1 + 1 if pygame.K_KP_1 <= k <= pygame.K_KP_9 else 0 if k == pygame.K_KP_0 else None
+        if d is None:
+            continue
+        t = estado.get('plantilla_dorsal_tecleado', '') + str(d)
+        t = (t if len(t) <= 2 else str(d)).lstrip('0')
+        estado['plantilla_dorsal_tecleado'] = t
+        if t:
+            estado['nav_raton'] = False                      # manda el teclado: Enter toma el número enfocado
+            navegacion.enfocar(rect_numero(int(t)))
+    n = next((n for n in range(1, 100) if click and rect_numero(n).collidepoint(click)), None)
+    if n is None:
+        return
+    from alpha_football.identidad import poner_dorsal
+    antes = j.dorsal
+    otro = poner_dorsal(equipo, j, n)
+    estado.pop('plantilla_dorsal', None)
+    if n != antes:
+        _avisar(estado, f"{j.nombre_corto} se queda con el {n} y {otro.nombre_corto} pasa al {antes}" if otro else f"{j.nombre_corto} ahora lleva el {n}")
+
+
+def _dibujar_dorsal(screen, estado: dict, equipo, mouse_pos) -> None:
+    """Los 99 números: en gris, los que ya tienen dueño; el enfocado se prueba en la camiseta."""
+    from alpha_football.ui import camiseta
+    j = _del_dorsal(estado, equipo)
+    if j is None:
+        return
+    foco = navegacion.enfocado()
+    M.ventana(screen, R_DORSAL, f"El dorsal de {j.nombre_corto}")
+    duenos = {q.dorsal: q for q in equipo.jugadores}
+    # el del ratón manda; si no, el del foco
+    n = next((n for n in range(1, 100) if rect_numero(n).collidepoint(mouse_pos)), None) if estado.get('nav_raton', True) else None
+    n = n or next((n for n in range(1, 100) if foco and foco['rect'] == rect_numero(n)), j.dorsal)
+    for i in range(1, 100):
+        r, dueno = rect_numero(i), duenos.get(i)
+        suyo, encima = dueno is j, i == n
+        navegacion.registrar(r, str(i), principal=suyo)
+        pygame.draw.rect(screen, M.ROJO if suyo else M.TINTA if encima else M.TONO if dueno else M.PAPEL, r)
+        pygame.draw.rect(screen, M.TINTA, r, 2)
+        M.texto(screen, i, (r.centerx, r.centery + 1), 26, 'titulo', M.PAPEL if suyo or encima else M.GRIS if dueno else M.TINTA, 'center')
+    x = R_DORSAL.x + 145
+    camiseta.dibujar(screen, equipo, (x, R_DORSAL.y + 210), 'grande', n)
+    dueno = duenos.get(n)
+    t = "Es el que lleva hoy" if dueno is j else f"Es de {dueno.nombre_corto}" if dueno else "Está libre"
+    M.texto(screen, t, (x, R_DORSAL.y + 392), 20, 'negrita', ancla='center', ancho=262, minimo=14)
+    if dueno and dueno is not j:
+        M.texto(screen, f"Si lo eliges, él pasa al {j.dorsal}.", (x, R_DORSAL.y + 420), 17, color=M.GRIS, ancla='center', ancho=262, minimo=14)
+    M.boton(screen, rect_cerrar_dorsal(), "CANCELAR (Esc)", rect_cerrar_dorsal().collidepoint(mouse_pos), px=18)
+
+
 def _dibujar_aviso(screen, estado: dict) -> None:
     ahora = pygame.time.get_ticks()
     msg, lib = estado.get('plantilla_msg'), estado.get('plantilla_liberar_msg')
@@ -852,6 +933,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                                _extras(j), mi_equipo)
         if estado.get('plantilla_liberar_sel') is not None:
             _dibujar_overlay_liberar(screen, estado, jugadores, mouse_pos)
+        if estado.get('plantilla_dorsal') is not None:
+            _dibujar_dorsal(screen, estado, mi_equipo, mouse_pos)
         _dibujar_aviso(screen, estado)
         return None
     except Exception as e:
@@ -894,6 +977,9 @@ def _atender(estado: dict, mi_equipo, tab: str, teclas: list, click, rueda: int)
         elif (click and (rs['cancelar'].collidepoint(click) or not R_OVERLAY_LIB.collidepoint(click))) \
                 or any(k in (pygame.K_ESCAPE, pygame.K_BACKSPACE, pygame.K_n) for k in teclas):
             estado.pop('plantilla_liberar_sel', None)
+        return None
+    if estado.get('plantilla_dorsal') is not None:            # la ventana de los números, también
+        _atender_dorsal(estado, mi_equipo, teclas, click)
         return None
     orden, sel, scroll = _seleccion(estado, jugadores, tab)
     if estado.get('plantilla_ficha'):
@@ -951,7 +1037,7 @@ def _atender(estado: dict, mi_equipo, tab: str, teclas: list, click, rueda: int)
     visibles, clave_scroll = (FILAS_CONTRATOS, 'contratos_scroll') if contratos else (FILAS_VISIBLES, 'plantilla_scroll')
     scroll += rueda
     atajos = {pygame.K_t: 'transferible', pygame.K_l: 'liberar', pygame.K_r: 'renovar', pygame.K_p: 'lista_prestamo',
-              pygame.K_c: 'curso', pygame.K_v: 'ficha', pygame.K_RETURN: 'ficha', pygame.K_KP_ENTER: 'ficha'}
+              pygame.K_c: 'curso', pygame.K_n: 'dorsal', pygame.K_v: 'ficha', pygame.K_RETURN: 'ficha', pygame.K_KP_ENTER: 'ficha'}
     for k in teclas:
         if orden and k in (pygame.K_UP, pygame.K_DOWN):
             pos = max(0, min(len(orden) - 1, orden.index(sel) + (1 if k == pygame.K_DOWN else -1)))
@@ -990,6 +1076,9 @@ def _atender(estado: dict, mi_equipo, tab: str, teclas: list, click, rueda: int)
         return _accion(estado, clave, jugadores, sel)
     for i in range(min(visibles, len(orden) - scroll)):
         if (rect_fila_contrato(i) if contratos else _rect_fila(i)).collidepoint(click):
+            if not contratos and click[0] < COLUMNAS[1][2] - 6:       # el número se cambia tocándolo
+                estado['plantilla_sel'] = orden[scroll + i]
+                return _accion(estado, 'dorsal', jugadores, orden[scroll + i])
             if orden[scroll + i] == sel:
                 return _accion(estado, 'ficha', jugadores, sel)
             estado['plantilla_sel'] = orden[scroll + i]

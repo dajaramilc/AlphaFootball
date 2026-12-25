@@ -732,6 +732,10 @@ def _ayuda_plantilla(estado: dict) -> list:
                  "Queda como agente libre y pagas esta indemnización (la mitad de los sueldos pendientes)."),
                 (rs['confirmar'], "Confirmar", "Libera al jugador y paga la indemnización (Enter)."),
                 (rs['cancelar'], "Cancelar", "Cierra la ventana sin liberar a nadie (Esc).")]
+    if estado.get('plantilla_dorsal') is not None:
+        return [(R(P.R_DORSAL.x + 296, P.R_DORSAL.y + 64, 704, 414), "Los 99 números",
+                 "En rojo, el suyo; en gris, los que ya tienen dueño: si eliges uno de esos, los dos cambian."),
+                (P.rect_cerrar_dorsal(), "Cancelar", "Cierra sin cambiar nada (Esc).")]
     if estado.get('plantilla_ficha'):
         return _ayuda_ficha_grande(FJ, 6)
     if T.ventana_abierta(estado):
@@ -804,6 +808,7 @@ def _ayuda_plantilla(estado: dict) -> list:
         (r['curso'], "Curso especial", "Lo manda a aprender un atributo, un puesto o un rasgo (tecla C)."),
         (r['renovar'], "Renovar contrato", "Abre la negociación para extender su contrato (tecla R)."),
         (r['transferible'], "Transferible", "Lo pone en venta o lo quita (tecla T). Ponerlo baja su moral."),
+        (r['dorsal'], "Dorsal", "Cambia su número (tecla N, o clic en el número de la lista)."),
         (r['lista_prestamo'], "Préstamo", "Pone al jugador en la lista de préstamo: los clubes te mandan ofertas de cesión (tecla P)."),
         (r['liberar'], "Liberar jugador", "Queda libre y pagas la mitad de sus sueldos pendientes (tecla L; antes ves el monto y confirmas)."),
         volver,

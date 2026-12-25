@@ -42,7 +42,7 @@ ATAJOS = {
     'edit_screen': "Tab Pestaña · ↑ ↓ Lista · → Plantilla · ← Clubes · Ctrl+S Guardar · Ctrl+Z Deshacer · Enter Confirmar texto · H Ayuda · ESC Menú",
     'promo_releg_screen': "Enter Continuar · H Ayuda · ESC Continuar",
     'otras_ligas_screen': "↑ ↓ País · ← → División · C Copas · H Ayuda · ESC Volver",   # v3.8.0
-    'plantilla_screen': "↑ ↓ Mover · Enter Ficha · X Comparar · Tab Pestaña · F Línea · S Orden · C Curso · T Vender · R Renovar · P Prestar · L Liberar · H Ayuda · ESC Volver",
+    'plantilla_screen': "↑ ↓ Mover · Enter Ficha · X Comparar · Tab Pestaña · F Línea · S Orden · C Curso · N Dorsal · T Vender · R Renovar · P Prestar · L Liberar · H Ayuda · ESC Volver",
     'cantera_screen': "↑ ↓ Canterano · S Subir · L Liberar · Enter Confirmar · H Ayuda · ESC Volver",
     'calendario_screen': "← → Mes · Clic en un día Simular hasta ahí · O Opciones · H Ayuda · ESC Volver",   # v0.4.14.1
     'buscador_screen': "↑ ↓ Jugador · V Ficha · Tab Sección · Enter Buscar · Filtros · Solo libres · H Ayuda · ESC Volver",
@@ -72,12 +72,13 @@ PLANTILLA = {
     'curso': "↑ ↓ Alumno · Flechas Mover · Enter Elegir · H Ayuda · ESC Cancelar",
     'entrenamiento': "1 2 3 Semana · Flechas Mover · Enter Cambiar · C Curso · Tab Pestaña · H Ayuda · ESC Volver",
     'contratos': "↑ ↓ Jugador · Enter Ficha · X Comparar · R Renovar · T Transferible · P Préstamo · L Liberar · Tab Pestaña · H Ayuda · ESC Volver",
+    'dorsal': "Flechas Mover · 0-9 Teclear el número · Enter Elegir · H Ayuda · ESC Cancelar",
     'prestamos': "↑ ↓ Desplazar · Enter Elegir · Tab Pestaña · H Ayuda · ESC Volver",
 }
 
 
 def _parte_plantilla(estado: dict) -> str:
-    return ('ficha' if estado.get('plantilla_ficha') else 'curso' if estado.get('entreno_curso')
+    return ('dorsal' if estado.get('plantilla_dorsal') is not None else 'ficha' if estado.get('plantilla_ficha') else 'curso' if estado.get('entreno_curso')
             else estado.get('plantilla_tab') or 'jugadores')
 
 

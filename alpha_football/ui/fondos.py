@@ -26,7 +26,7 @@ def abrir(nombre: str) -> Optional[pygame.Surface]:
     return abrir(RESERVA[nombre]) if img is None and nombre in RESERVA else img
 
 
-def poner(s: pygame.Surface, nombre: str, caja: tuple, velo: tuple = ()) -> bool:
+def poner(s: pygame.Surface, nombre: str, caja: tuple, velo: tuple = (), espejo: bool = False) -> bool:
     """Lo pinta en `caja` (x, y, ancho, alto; puede salirse de `s`). `velo`: (gris, 0-255) para apagarlo. False si no hay imagen."""
     img = abrir(nombre)
     if img is None:
@@ -40,6 +40,8 @@ def poner(s: pygame.Surface, nombre: str, caja: tuple, velo: tuple = ()) -> bool
         return True
     trozo = pygame.Rect(int((visto.x - x) / e), int((visto.y - y) / e), max(1, round(visto.w / e)), max(1, round(visto.h / e))).clip(img.get_rect())
     parte = pygame.transform.smoothscale(img.subsurface(trozo), visto.size)
+    if espejo:
+        parte = pygame.transform.flip(parte, True, False)
     if velo:
         capa = pygame.Surface(visto.size)
         capa.fill((velo[0],) * 3)
