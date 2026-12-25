@@ -244,6 +244,8 @@ def corto_de(nombre: str) -> str:
         if len(junto) > MAX_CORTO:
             break
         corto = junto
+    while corto.split(' ', 1)[0].lower() in ('de', 'del', 'la', 'los', 'las', 'y') and ' ' in corto:      # «Vecinos de Buga» es «Buga», no «de Buga»
+        corto = corto.split(' ', 1)[1]
     return corto or nombre[:MAX_CORTO].strip()
 
 

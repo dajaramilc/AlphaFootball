@@ -341,6 +341,21 @@ def test_fundar_sin_tocar_nada_y_desde_elegir_club():
     print("  test_fundar_sin_tocar_nada_y_desde_elegir_club: OK")
 
 
+def test_fundacion_en_escena():
+    from alpha_football import momentos
+    from alpha_football.ui import momento_screen as MS
+    for historia in ('barrio', 'magnate'):
+        e, _b = fundar('colombia', historia)
+        m = momentos.pendiente(e)
+        assert m['tipo'] == 'fundacion' and m['historia'] == historia and m['plaza'] and m['club'] == e['mi_equipo'].nombre
+        esc = MS.Escena(e, m)
+        for a, (ms, _x, _y) in enumerate(esc.actos):
+            MS.pintar(screen, esc, a, ms)
+    assert set(CP.HISTORIAS) | {'personalizada'} == set(MS.FUNDACIONES)
+    assert CP.corto_de("Vecinos de Buga") == "Buga"
+    print("  test_fundacion_en_escena: OK")
+
+
 def test_pantallas_y_ayuda():
     e = nueva_partida('inglaterra')
     C.entrar(e)
