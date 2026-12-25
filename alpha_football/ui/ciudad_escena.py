@@ -2,8 +2,9 @@
 """
 ALPHA FOOTBALL — el panorama de la ciudad deportiva: planos, hora, estación, clima, vida, obras e inauguraciones.
 
-De atrás hacia adelante: cielo, montañas y barrio, la loma del estadio, la avenida con la fila del medio y el paseo
-con el campo y la plaza. Cada plano se corre distinto al mover la cámara (paralaje). Todo lo quieto se pinta una vez;
+De atrás hacia adelante: cielo, montañas y barrio, la loma del estadio, la avenida con la fila del medio, el paseo con el
+campo y la plaza, y el follaje que enmarca. Todo fuga a la puerta del estadio (FUGA): el bulevar, las franjas del césped, las
+farolas y el costado de los edificios. Cada plano se corre distinto al mover la cámara (paralaje). Todo lo quieto se pinta una vez;
 lo vivo va en función de `t` (segundos): con t = 0 queda congelado.
 """
 from __future__ import annotations
@@ -21,14 +22,15 @@ from alpha_football.ui.ciudad_dibujo import (AGUA, ALTO, ANCHO, G1, G3, G4, G5, 
 logger = logging.getLogger(__name__)
 
 PISO = 606                              # debajo va la franja de avisos
-ESCALA = (.74, .9, 1.0)                 # de cada plano: lo de atrás, más pequeño
+ESCALA = (.72, .9, 1.02)                # de cada plano: lo de atrás, más pequeño
 CORRE = (.55, .95, 1.4)                 # y cuánto se mueve con la cámara
-CORRE_FONDO = .3
+CORRE_FONDO, CORRE_MARCO = .3, 2.4
+FUGA = (490, 110)                       # a donde se juntan las líneas
 # Dónde va cada uno: (centro, piso, plano)
 SITIOS = {
     'ojeadores': (82, 246, 0), 'analisis': (218, 246, 0), 'estadio': (490, 246, 0), 'tienda': (790, 246, 0),
-    'academia': (112, 420, 1), 'residencia': (490, 420, 1), 'clinica': (656, 420, 1), 'gimnasio': (818, 420, 1),
-    'entrenamiento': (288, 570, 2), 'plaza': (686, 570, 2),
+    'academia': (112, 420, 1), 'residencia': (318, 420, 1), 'clinica': (652, 420, 1), 'gimnasio': (818, 420, 1),
+    'entrenamiento': (228, 572, 2), 'plaza': (744, 572, 2),
 }
 PINTAR = ('ojeadores', 'analisis', 'tienda', 'estadio', 'academia', 'residencia', 'clinica', 'gimnasio', 'entrenamiento', 'plaza')
 MARGEN = 24                             # lo que sobra a cada lado de los planos para poder correrlos
@@ -212,7 +214,204 @@ def _camino(p: Pluma, pts):
     p.poli(pts, (238, 214, 170), 2, (150, 118, 86))
 
 
-def _suelo(plano: int, hora: str, estacion: str, clima: str) -> pygame.Surface:
+def borde(y: float) -> float:
+    """El medio ancho del bulevar a la altura `y`: 26 en la puerta del estadio y casi cuatro veces más delante."""
+    return 26 * (y - FUGA[1]) / 136
+
+
+def _en_fuga(x: float, y: float) -> float:
+    """Dónde cae a la altura `y` lo que en el borde de abajo está en `x`."""
+    return FUGA[0] + (x - FUGA[0]) * (y - FUGA[1]) / (PISO - FUGA[1])
+
+
+def _franjas(p: Pluma, y0: float, y1: float, origen: int, color: tuple) -> None:
+    """El césped cortado a franjas que se juntan en el estadio."""
+    claro = mezcla(color, (255, 255, 190), .17)
+    for i in range(-16, 17, 2):
+        a, b = FUGA[0] + i * 116, FUGA[0] + (i + 1) * 116
+        p.poli([(_en_fuga(a, y0) + MARGEN, y0 - origen), (_en_fuga(b, y0) + MARGEN, y0 - origen),
+                (_en_fuga(b, y1) + MARGEN, y1 - origen), (_en_fuga(a, y1) + MARGEN, y1 - origen)], claro, 0)
+
+
+def _bulevar(p: Pluma, y0: float, y1: float, origen: int, uno: tuple) -> None:
+    """El tramo del bulevar entre dos alturas: andén, losas cada vez más juntas hacia el fondo y la franja del club."""
+    cx = FUGA[0] + MARGEN
+
+    def cinta(k, color, grueso=0.0, tinta=T):
+        p.poli([(cx - borde(y0) * k, y0 - origen), (cx + borde(y0) * k, y0 - origen), (cx + borde(y1) * k, y1 - origen),
+                (cx - borde(y1) * k, y1 - origen)], color, grueso, tinta)
+    cinta(1.1, (206, 186, 156), 2, (112, 88, 70))
+    cinta(.98, (244, 224, 186), 0)
+    y = float(FUGA[1] + 136)
+    while y < y1:
+        if y > y0:
+            p.linea((cx - borde(y) * .98, y - origen), (cx + borde(y) * .98, y - origen), .7 + (y - 246) / 260, (214, 188, 146))
+        y = FUGA[1] + (y - FUGA[1]) * 1.075
+    for k in (-.5, .5):
+        p.linea((cx + borde(y0) * k, y0 - origen), (cx + borde(y1) * k, y1 - origen), 1, (214, 188, 146))
+    cinta(.17, mezcla(uno, (244, 224, 186), .22), 0)
+
+
+FAROLAS = ((266, 0), (330, 1), (374, 1), (436, 1), (494, 2), (562, 2))     # (altura en la pantalla, plano), a cada lado del bulevar
+
+
+def _farolas(plano: int) -> list:
+    """[(x, y, tamaño)] de las farolas de ese plano, de la más lejana a la más cercana."""
+    return [(FUGA[0] + lado * borde(y) * 1.16, y, (y - FUGA[1]) / 380) for y, pl in FAROLAS if pl == plano for lado in (-1, 1)]
+
+
+def _farola(p: Pluma, x: float, y: float, k: float, uno: tuple) -> None:
+    p.elipse(x + 6 * k, y, 9 * k, 2.4 * k, (70, 110, 80), 0)
+    p.linea((x, y), (x, y - 62 * k), 5.4 * k)
+    p.linea((x, y - 1), (x, y - 62 * k), 2.8 * k, (84, 92, 116))
+    p.poli([(x + 2 * k, y - 50 * k), (x + 17 * k, y - 48 * k), (x + 17 * k, y - 26 * k), (x + 9.5 * k, y - 31 * k), (x + 2 * k, y - 26 * k)], uno, 1.8 * k)
+    p.elipse(x, y - 67 * k, 7 * k, 7 * k, (255, 240, 184), 2 * k)
+
+
+def _bruma(hora: str, clima: str) -> pygame.Surface:
+    """El aire que aclara lo lejano, entre la loma y la avenida."""
+    def crear():
+        color = mezcla(CIELOS[hora][1], (255, 255, 255), 0 if hora == 'noche' else .25)
+        s = pygame.Surface((1, 170), pygame.SRCALPHA)
+        for y in range(170):
+            s.set_at((0, y), (*color, round((104 if clima in ('lluvia', 'nieve') else 74) * math.sin(math.pi * min(1, (y + 14) / 170)) ** 1.2)))
+        return pygame.transform.scale(s, (ANCHO, 170))
+    return capa(('ciu_bruma', hora, clima), crear)
+
+
+def _marco(hora: str, estacion: str, clima: str) -> pygame.Surface:
+    """Lo que queda pegado a la cámara: una rama arriba y las matas de las dos esquinas, casi a contraluz."""
+    def crear():
+        ancho = ANCHO + 120
+        s = pygame.Surface((ancho * 2, (PISO + 20) * 2), pygame.SRCALPHA)
+        p = Pluma(s, (0, 0, 0), (0, 0, 0), None, random.Random(4), k=2)
+        hoja, azar = mezcla(HOJAS[estacion], (18, 44, 58), .52), random.Random(12)
+        luz = mezcla(hoja, HOJAS[estacion], .45)
+
+        def mata(cx, cy, rx, ry, n, r):
+            bolas = [(cx + azar.uniform(-1, 1) * rx, cy + azar.uniform(-1, 1) * ry, r * azar.uniform(.7, 1.15)) for _ in range(n)]
+            for x, y, q in bolas:
+                p.elipse(x, y, q + 2.4, q * .82 + 2.4, T, 0)
+            for x, y, q in bolas:
+                p.elipse(x, y, q, q * .82, hoja, 0)
+            for x, y, q in bolas:
+                p.elipse(x - q * .25, y - q * .3, q * .5, q * .32, luz, 0)
+        p.trazo([(ancho + 10, 4), (ancho - 90, 20), (ancho - 190, 12)], 9, T)
+        p.trazo([(ancho + 10, 4), (ancho - 90, 20), (ancho - 190, 12)], 5, (92, 64, 52))
+        mata(ancho - 96, 4, 84, 13, 15, 19)
+        mata(ancho - 40, 20, 40, 18, 8, 19)
+        mata(34, PISO - 2, 42, 20, 10, 23)
+        mata(ancho - 34, PISO - 2, 40, 20, 10, 23)
+        _tenir(s, hora, clima)
+        return pygame.transform.smoothscale(s, (ancho, PISO + 20))
+    return capa(('ciu_marco', hora, estacion, clima), crear)
+
+
+# ---- el costado de los edificios
+PLANOS = ('estadio', 'entrenamiento', 'plaza')           # de frente a la cámara: no llevan costado
+HONDO = (.075, .1, .1)
+
+
+def _pared(img: pygame.Surface, k: str, nivel: int, hacia: int) -> list:
+    """[(y, izquierda, derecha, color)] del cuerpo del edificio: sin astas, letreros, árboles ni lo que lleve encima."""
+    w, h = img.get_size()
+    filas = {}
+    for y in range(h):
+        x, tramos = 0, []
+        while x < w:
+            while x < w and img.get_at((x, y))[3] < 150:
+                x += 1
+            a = x
+            while x < w and img.get_at((x, y))[3] >= 150:
+                x += 1
+            if x > a:
+                tramos.append((a, x - 1))
+        if tramos:
+            filas[y] = max(tramos, key=lambda q: q[1] - q[0])
+    if not filas:
+        return []
+    medio = sorted(d - a for a, d in filas.values())[len(filas) * 3 // 4]
+    tope = h * TAPADOS.get((k, nivel), 0)
+    salida, previo, centro = [], None, None
+    for y in sorted(filas, reverse=True):                 # de abajo arriba, hasta donde el cuerpo deja de ser ancho
+        a, d = filas[y]
+        if d - a < medio * .5 or y < tope:
+            if len(salida) > h * .25:
+                break
+            continue
+        borde_, dentro = (d, -1) if hacia > 0 else (a, 1)
+        vivas = [c for c in (img.get_at((max(0, min(w - 1, borde_ + dentro * q)), y))[:3] for q in (5, 8, 11, 15)) if sum(c) > 190]
+        if vivas:
+            color = min(vivas, key=lambda c: sum(abs(i - j) for i, j in zip(c, previo))) if previo else vivas[0]
+            if previo is None or sum(abs(i - j) for i, j in zip(color, previo)) > 90:
+                previo = color
+        if previo:
+            salida.append((y, a, d, previo))
+    if not salida:
+        return []
+    iz, de = (sorted(q[i] for q in salida)[len(salida) // 2] for i in (1, 2))      # la valla, el toldo o la piscina de al lado no son pared
+    return [(y, a if a >= iz - 11 else iz, d if d <= de + 11 else de, c) for y, a, d, c in salida]
+
+
+# lo que va encima y no hace pared, como parte del alto (de arriba abajo)
+TAPADOS = {('analisis', 5): .8, ('ojeadores', 5): .3}
+SIN_COSTADO = {('ojeadores', 2)}
+
+
+def _costado(sp: dict, k: str, nivel: int):
+    """(dibujo, dx, dy): lo que se ve del edificio hacia el fondo, con el color de su propia pared en sombra. None si no tiene."""
+    if 'costado' in sp:
+        return sp['costado']
+    sp['costado'] = None
+    img = sp['img']
+    w, h = img.get_size()
+    cx, b, plano = SITIOS[k]
+    hacia = 1 if cx < FUGA[0] else -1                    # el lado que mira al bulevar
+    filas = _pared(img, k, nivel, hacia) if nivel > 1 and (k, nivel) not in SIN_COSTADO else []
+    if len(filas) < 12:
+        return None
+    f, z, m = HONDO[plano], 2, 60
+    vx, vy = FUGA[0] - (cx + sp['dx']), FUGA[1] - (b + sp['dy'])     # la fuga vista desde la esquina del dibujo
+
+    def lejos(x, y, q=f):
+        return ((m + x + (vx - x) * q) * z, (m + y + (vy - y) * q) * z)
+    s = pygame.Surface(((w + 2 * m) * z, (h + 2 * m) * z), pygame.SRCALPHA)
+    alto = {y: (a, d, c) for y, a, d, c in filas}
+    arriba, abajo = min(alto), max(alto)
+    lado = [(alto[y][1] if hacia > 0 else alto[y][0], y) for y in sorted(alto)]
+    techo = [(alto[arriba][0], arriba), (alto[arriba][1], arriba)]
+    gris = mezcla(alto[arriba][2], (255, 255, 255), .1)
+    cuerpo = [(alto[y][0], y) for y in sorted(alto, reverse=True)] + [(alto[y][1], y) for y in sorted(alto)]
+    fondo = [lejos(*p) for p in cuerpo]
+    pygame.draw.polygon(s, mezcla(gris, (24, 24, 62), .3), fondo)      # lo de atrás, con su línea
+    pygame.draw.lines(s, T, True, fondo, 5)
+    for i in range(len(lado) - 1):              # el costado, a tiras del color de esa altura
+        (xa, ya), (xb, yb) = lado[i], lado[i + 1]
+        color = mezcla(alto[ya][2], (24, 24, 62), .4)
+        q = [lejos(xa, ya, 0), lejos(xb, yb + .8, 0), lejos(xb, yb + .8), lejos(xa, ya)]
+        pygame.draw.polygon(s, color, q)
+        if abs(xa - xb) > 1:                             # un alero: cara que mira hacia arriba
+            pygame.draw.polygon(s, mezcla(alto[yb][2], (24, 24, 62), .16), q)
+    tapa = [lejos(*techo[0], 0), lejos(*techo[1], 0), lejos(*techo[1]), lejos(*techo[0])]
+    pygame.draw.polygon(s, mezcla(gris, (24, 24, 62), .14), tapa)
+    esquina = techo[1] if hacia > 0 else techo[0]
+    for p, g in ((esquina, 4), (techo[0] if hacia > 0 else techo[1], 5), (lado[-1], 5)):
+        pygame.draw.line(s, T, lejos(*p, 0), lejos(*p), g)
+    for p, q in ((techo[0], techo[1]), (lado[0], lado[-1])):
+        pygame.draw.line(s, T, lejos(*p), lejos(*q), 4)
+    for q in (.36, .68):                                 # dos juntas en la pared, que también fugan
+        pygame.draw.line(s, mezcla(alto[lado[len(lado) // 2][1]][2], (24, 24, 62), .56), lejos(*lado[len(lado) // 8], f * q), lejos(*lado[-1], f * q), 2)
+    s = pygame.transform.smoothscale(s, (w + 2 * m, h + 2 * m))
+    sp['costado'] = (s.convert_alpha() if pygame.display.get_surface() else s, -m, -m)
+    return sp['costado']
+
+
+def _x_abajo(x: float, y: float) -> float:
+    """Lo contrario de _en_fuga: por dónde sale abajo la línea que pasa por (x, y)."""
+    return FUGA[0] + (x - FUGA[0]) * (PISO - FUGA[1]) / (y - FUGA[1])
+
+
+def _suelo(plano: int, hora: str, estacion: str, clima: str, uno: tuple = (200, 40, 60)) -> pygame.Surface:
     def crear():
         verde, azar = CESPED[estacion], random.Random(20 + plano)
         m = MARGEN
@@ -224,14 +423,23 @@ def _suelo(plano: int, hora: str, estacion: str, clima: str) -> pygame.Surface:
             verde = mezcla(verde, (190, 220, 210), .22)
             cima = [(0, y(224)), (140, y(215)), (330, y(221)), (520, y(212)), (720, y(220)), (W, y(213))]
             p.poli(cima + [(W, alto), (0, alto)], verde, 0)
+            _franjas(p, 232, Y_LOMA + alto, Y_LOMA, verde)
             p.trazo(cima, 2.4)
             _pasto(p, y(222), alto, verde, estacion, clima, azar, 40)
-            for k in ('ojeadores', 'analisis', 'estadio', 'tienda'):
+            for k in ('ojeadores', 'analisis', 'tienda'):                 # las puertas dan a un andén que baja al bulevar
                 x, b, _pl = SITIOS[k]
-                x, ancho = x + m, 34 if k == 'estadio' else 14
-                _camino(p, [(x - ancho, y(b - 2)), (x + ancho, y(b - 2)), (x + ancho * 1.5, alto), (x - ancho * 1.5, alto)])
-            for x, k in ((152, .7), (290, .8), (688, .75), (866, .8), (905, .65)):
+                _camino(p, [(x + m - 13, y(b - 2)), (x + m + 13, y(b - 2)), (_en_fuga(_x_abajo(x + 16, b), 284) + m, alto), (_en_fuga(_x_abajo(x - 16, b), 284) + m, alto)])
+            _bulevar(p, 243, Y_LOMA + alto, Y_LOMA, uno)
+            for x, k in ((152, .6), (290, .68), (690, .64), (866, .68), (905, .56)):
                 p.arbol(x + m, y(238), k)
+            p.elipse(636 + m, y(269), 40, 8, mezcla(verde, (90, 90, 60), .3), 0)       # la laguna de los patos
+            p.elipse(636 + m, y(268.5), 36, 6.6, AGUA, 1.6)
+            p.elipse(628 + m, y(267), 15, 1.8, (170, 220, 236), 0)
+            for x in (626, 648):
+                p.elipse(x + m, y(267), 3.6, 2.4, P, 1.1)
+                p.elipse(x + m + 3, y(264), 1.9, 1.9, P, .9)
+            for x, yy, k in _farolas(0):
+                _farola(p, x + m, y(yy), k, uno)
         elif plano == 1:                                                  # la avenida y la fila del medio
             alto = 178
             s, p = _lienzo(alto)
@@ -242,23 +450,24 @@ def _suelo(plano: int, hora: str, estacion: str, clima: str) -> pygame.Surface:
             p.caja(-4, y(286), W + 8, 25, (108, 112, 130), 2)
             for x in range(6, W, 44):
                 p.caja(x, y(297), 22, 2.6, (255, 226, 130), 0)
-            for i in range(5):                                            # la cebra frente al estadio
-                p.caja(470 + m + i * 9, y(288), 5, 21, P, 0)
+            for i in range(-3, 4):                                        # la cebra frente al estadio, en fuga
+                a, b = FUGA[0] + m + i * 11.5, FUGA[0] + m + i * 13
+                p.poli([(a - 3, y(288)), (a + 3, y(288)), (b + 3.6, y(309)), (b - 3.6, y(309))], P, 0)
             p.caja(-4, y(311), W + 8, 7, (232, 220, 200), 1.6)
+            _franjas(p, 318, Y_MEDIO + alto, Y_MEDIO, verde)
             _pasto(p, y(318), alto, verde, estacion, clima, azar, 60)
             for k in ('academia', 'residencia', 'clinica', 'gimnasio'):
                 x, b, _pl = SITIOS[k]
-                x += m
-                _camino(p, [(x - 20, y(b - 3)), (x + 20, y(b - 3)), (x + 30, alto), (x - 30, alto)])
-            for x, by, k in ((238, 372, 1.0), (290, 358, .9), (342, 376, 1.05), (376, 412, 1.0), (572, 372, .8), (738, 372, .8), (902, 400, .9)):
+                x0, x1 = _x_abajo(x - 20, b), _x_abajo(x + 20, b)
+                _camino(p, [(x + m - 20, y(b - 3)), (x + m + 20, y(b - 3)), (_en_fuga(x1, 460) + m, alto), (_en_fuga(x0, 460) + m, alto)])
+            _bulevar(p, 318, Y_MEDIO + alto, Y_MEDIO, uno)
+            for x, by, k in ((22, 344, .66), (214, 346, .7), (236, 366, .82), (572, 352, .7), (734, 350, .7), (900, 366, .8)):
                 p.arbol(x + m, y(by), k)
-            p.elipse(266 + m, y(412), 44, 13, mezcla(verde, (90, 90, 60), .3), 0)      # la laguna de los patos
-            p.elipse(266 + m, y(411), 40, 11, AGUA, 2)
-            p.elipse(258 + m, y(408), 18, 3, (170, 220, 236), 0)
-            for x in (252, 280):
-                p.elipse(x + m, y(409), 5, 3.4, P, 1.4)
-                p.elipse(x + m + 4, y(405), 2.6, 2.6, P, 1.2)
-                p.linea((x + m + 6, y(405)), (x + m + 9, y(405)), 1.8, (244, 150, 50))
+            for by in (350, 404):                                         # y dos filas de árboles que se van al fondo
+                for lado in (-1, 1):
+                    p.arbol(FUGA[0] + lado * (borde(by) + 27 * (by - 110) / 300) + m, y(by), (by - 110) / 330)
+            for x, yy, k in _farolas(1):
+                _farola(p, x + m, y(yy), k, uno)
         else:                                                             # el paseo, el campo y la plaza
             alto = ALTO - Y_FRENTE
             s, p = _lienzo(alto)
@@ -269,20 +478,24 @@ def _suelo(plano: int, hora: str, estacion: str, clima: str) -> pygame.Surface:
             p.caja(-4, y(459), W + 8, 19, (240, 218, 178), 2, )
             for x in range(0, W, 30):
                 p.linea((x, y(460)), (x - 6, y(477)), 1.1, (206, 176, 130))
+            _franjas(p, 479, PISO + 10, Y_FRENTE, verde)
             _pasto(p, y(480), y(PISO + 8), verde, estacion, clima, azar, 80)
-            _camino(p, [(470 + m, y(478)), (508 + m, y(478)), (520 + m, y(PISO + 6)), (462 + m, y(PISO + 6))])
-            _camino(p, [(520 + m, y(560)), (560 + m, y(552)), (560 + m, y(572)), (520 + m, y(582))])
-            for x, by, k in ((34, 520, 1.25), (898, 506, 1.15), (868, 544, .9), (884, 600, 1.0), (88, 540, 1.0), (456, 520, .9), (24, 600, 1.1)):
+            _camino(p, [(560 + m, y(548)), (612 + m, y(548)), (612 + m, y(568)), (566 + m, y(568))])
+            _camino(p, [(376 + m, y(548)), (420 + m, y(548)), (414 + m, y(568)), (376 + m, y(568))])
+            _bulevar(p, 478, PISO + 10, Y_FRENTE, uno)
+            for x, by, k in ((36, 512, 1.2), (900, 508, 1.15), (606, 508, .95), (384, 506, .95)):
                 p.arbol(x + m, y(by), k)
+            for x, yy, k in _farolas(2):
+                _farola(p, x + m, y(yy), k, uno)
             for x in range(-10, W + 20, 26):                              # el seto del primer plano
-                if not 455 < x - m < 530:
+                if not 380 < x - m < 600:
                     p.elipse(x, y(PISO + 6), 18, 13, T, 0)
             for x in range(-10, W + 20, 26):
-                if not 455 < x - m < 530:
+                if not 380 < x - m < 600:
                     p.elipse(x, y(PISO + 7), 16, 11, mezcla(HOJAS[estacion], (20, 60, 60), .35), 0)
                     p.elipse(x - 4, y(PISO + 3), 6, 3, mezcla(HOJAS[estacion], (255, 255, 200), .2), 0)
         return _cerrar(s, alto, hora, clima)
-    return capa(('ciu_suelo', plano, hora, estacion, clima), crear)
+    return capa(('ciu_suelo', plano, hora, estacion, clima, uno), crear)
 
 
 def _adorno(cual: str, uno: tuple, dos: tuple, hora: str) -> pygame.Surface:
@@ -317,7 +530,7 @@ def _adorno(cual: str, uno: tuple, dos: tuple, hora: str) -> pygame.Surface:
     return capa(('ciu_adorno', cual, uno, dos, hora), crear)
 
 
-ADORNOS = {'mural': (66, 566), 'huerta': (110, PISO - 2), 'estatua': (858, PISO - 2)}
+ADORNOS = {'mural': (62, 536), 'huerta': (46, PISO - 4), 'estatua': (490, 548)}
 
 
 # ════════════════════════════════════════════════════════════ gente y cosas que se mueven
@@ -712,7 +925,15 @@ def panorama(screen, r: pygame.Rect, datos: dict, t: float, cam: float) -> None:
     n = 0
     for plano, y_suelo in enumerate((Y_LOMA, Y_MEDIO, Y_FRENTE)):
         dx = ox + corrimiento(cam, plano)
-        screen.blit(_suelo(plano, hora, est, clima), (dx - MARGEN, oy + y_suelo))
+        if plano == 1:
+            screen.blit(_bruma(hora, clima), (ox, oy + 116))
+        screen.blit(_suelo(plano, hora, est, clima, uno), (dx - MARGEN, oy + y_suelo))
+        _paseantes(screen, dx, oy, plano, t, camisas, hora)
+        if hora == 'noche':
+            for x, y, k in _farolas(plano):
+                for radio, alfa in ((34, 26), (20, 44), (10, 110)):
+                    b = _bola(max(2, round(radio * k)), (255, 236, 170), alfa)
+                    screen.blit(b, (dx + x - b.get_width() / 2, oy + y - 67 * k - b.get_height() / 2))
         if plano == 1:                                                    # la avenida pasa detrás de esta fila
             for cual, vel, y in ((1, -52, 299), (0, 40, 311), (2, 66, 311), (4, -38, 299)):
                 img = _bus(uno, dos, hora, cual)
@@ -735,6 +956,9 @@ def panorama(screen, r: pygame.Rect, datos: dict, t: float, cam: float) -> None:
             x, y = dx + cx, oy + b
             sp = sprite(k, datos['niveles'][k], eq, uno, dos, ESCALA[plano], hora, datos['ramas'][k], hoja)
             screen.blit(sp['sombra'], (round(x + sp['dx']), round(y - sp['alto_sombra'])))
+            if k not in PLANOS and (lateral := _costado(sp, k, datos['niveles'][k])):
+                lado, lx, ly = lateral
+                screen.blit(lado, (round(x + sp['dx']) + lx, round(y + sp['dy']) + ly))
             if k == datos.get('sel'):
                 borde = _halo(sp)
                 borde.set_alpha(205 + int(50 * math.sin(t * 4)))
@@ -750,11 +974,24 @@ def panorama(screen, r: pygame.Rect, datos: dict, t: float, cam: float) -> None:
             n += 1
     if 'perro' in datos['adornos']:
         f = t * .55
-        _perro(screen, ox + corrimiento(cam, 2) + 288 + math.cos(f) * 120, oy + 540 + math.sin(f) * 22, t, 1 if math.sin(f) < 0 else -1, 1.1)
+        _perro(screen, ox + corrimiento(cam, 2) + SITIOS['entrenamiento'][0] + math.cos(f) * 120, oy + 542 + math.sin(f) * 22, t, 1 if math.sin(f) < 0 else -1, 1.1)
     else:
         f = (t * 34) % (ANCHO + 900) - 60 if t else 470
         _perro(screen, ox + corrimiento(cam, 2) + f, oy + 477, t, 1)
+    screen.blit(_marco(hora, est, clima), (ox - 60 + round(cam * CORRE_MARCO), oy))
     _clima(screen, pygame.Rect(ox, oy, ANCHO, PISO), clima, t)
+
+
+def _paseantes(screen, dx, oy, plano: int, t: float, camisas, hora: str) -> None:
+    """Los que van y vienen por el bulevar: se achican camino al estadio y crecen de vuelta."""
+    limites = ((0, 282), (282, 460), (460, 2000))[plano]
+    for i in range(7):
+        va = i % 2 == 0
+        u = (t * (.03 + i % 3 * .006) + i * .146) % 1
+        y = FUGA[1] + 142 * 3.55 ** (1 - u if va else u)
+        if limites[0] <= y < limites[1]:
+            alto = 2 * round((9 + (y - FUGA[1]) * .038) / 2)
+            _poner(screen, persona(camisas[(i * 3) % 7], i + 2, _paso(t, i), alto, hora), dx + FUGA[0] + borde(y) * (-.62, .4, -.36, .74)[i % 4], oy + y)
 
 
 def _halo(sp: dict) -> pygame.Surface:
