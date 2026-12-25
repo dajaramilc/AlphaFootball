@@ -465,6 +465,23 @@ def _gotas(s, x, y, t: float, color, semilla=0, cuantas=26, fuerza=1.0) -> None:
             pygame.draw.circle(s, color, (px - math.cos(a) * r, py - math.sin(a) * r), r * .6)
 
 
+def lluvia(s, rect, ms: float, cuantas: int = 70, suelo: Optional[int] = None) -> None:
+    """Aguacero sobre `rect`: hilos inclinados y, si hay `suelo` (y), aros donde pegan las gotas."""
+    r, antes = pygame.Rect(rect), s.get_clip()
+    s.set_clip(r.clip(antes))
+    alto, k = r.height + 160, r.height / 420
+    for i in range(cuantas):
+        largo = (34 + ruido(i + 9) * 46) * max(.7, min(1.5, k))
+        y = r.y - 80 + (ruido(i + 40) * alto + ms * (.8 + ruido(i + 5) * .5) * max(.8, k)) % alto
+        x = r.x + ruido(i + 77) * (r.width + 160) - (y - r.y) * .3
+        pygame.draw.line(s, TINTA if i % 3 else PAPEL, (x, y), (x - largo * .32, y + largo), 2)
+    if suelo is not None:
+        for i in range(round(r.width / 120)):
+            u = (ms / 520 + ruido(i + 3)) % 1
+            pygame.draw.ellipse(s, (110, 110, 110), (r.x + 50 + i * 124 - 34 * u, suelo + ruido(i + 60) * 20 - 8 * u, 68 * u + 2, 16 * u + 2), 2)
+    s.set_clip(antes)
+
+
 def _red(s, cx: float, z: float, golpe: tuple, infla: float, color) -> None:
     """El arco de frente; la red se hunde donde pega el balón."""
     x0, x1, y0, y1 = cx - 520 * z, cx + 520 * z, PISO - 560 * z, PISO
@@ -669,6 +686,9 @@ def _celebra(s, p: dict, personas: tuple, equipos: tuple, reparto, ms: float, or
     if p['tono'] in ('normal', 'epico', 'corto') and p['clase'] != 'contra' and ms > 260 * k:
         _papelitos(s, ms - 260 * k, 34 if p['tono'] != 'epico' else 60, reparto.fichas[p['lado']])
 
+    if p.get('lluvia') and llena >= 1:
+        lluvia(s, (0, 0, W, H), ms, 60)
+
     # el grito: letra por letra, cada una con su rebote; luego se corre para dejarle sitio al que marcó
     corre = _suave((ms - grito * .62) / (420 * k))
     letras = _letras(p)
@@ -736,7 +756,7 @@ def _banda(s, p: dict, equipos: tuple, reparto, ms: float) -> None:
     M.texto(s, getattr(j, 'nombre_completo', '') or nombre_eq, (x, 626 + dy), 62, 'titulo', PAPEL, 'midleft', 900 - x, 30)
     asis = p.get('asistente')
     m = p['minuto']
-    partes = [nombre_eq, f"minuto {f'90+{m - 90}' if m > 90 else m}"]
+    partes = [nombre_eq, "en la tanda" if p.get('en_tanda') else f"minuto {f'90+{m - 90}' if m > 90 else m}"]
     if p['clase'] == 'contra':
         partes.append("en contra")
     elif asis is not None:
@@ -787,6 +807,8 @@ def _escena(s, p: dict, personas: tuple, equipos: tuple, reparto, ms: float) -> 
     t, sacude = _reloj(p, ms)
     if t < corte + 300 * p['k']:
         origen = _jugada(s, p, personas, reparto, min(t, corte))
+        if p.get('lluvia'):
+            lluvia(s, (0, 0, W, H), ms, 90, round(PISO) + 10)
     else:
         origen = (640, 330)
     if t >= corte:

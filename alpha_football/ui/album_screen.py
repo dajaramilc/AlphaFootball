@@ -2,7 +2,7 @@
 """
 ALPHA FOOTBALL — Álbum del club. OFICINA > ÁLBUM DEL CLUB.
 Tres pestañas: LEYENDAS (seis podios), JUGADORES (todos los que has tenido, con orden y filtros) y
-POR TEMPORADA (tu mejor once y la figura de cada año). Al elegir a alguien se abre su FICHA.
+POR TEMPORADA (la tira de años, la figura, tu mejor once, cómo te fue, los mejores y los movimientos). Al elegir a alguien se abre su FICHA.
 Teclado: 1 2 3 o Tab pestaña · ↑ ↓ RePág AvPág jugador · Enter ficha · F filtro · C club · S orden ·
 ← → año o jugador · Esc volver. Los datos salen de alpha_football/album.py.
 """
@@ -34,10 +34,14 @@ FILAS_FICHA = 6
 PODIOS = (('g', "Máximo goleador", "goles"), ('a', "Máximo asistidor", "asistencias"),
           ('pj', "Más partidos", "partidos"), ('titulos', "Más títulos", "títulos"),
           ('crecio', "El que más creció", "puntos de media"), ('venta', "Mejor venta", "a caja"))
-R_ANIO_ANT = pygame.Rect(20, 112, 56, 36)
-R_ANIO_SIG = pygame.Rect(356, 112, 56, 36)
-R_FIGURA = pygame.Rect(20, 156, 392, 534)
-R_ONCE = pygame.Rect(426, 112, 834, 578)
+R_ANIO_ANT = pygame.Rect(20, 114, 44, 54)
+R_ANIO_SIG = pygame.Rect(1216, 114, 44, 54)
+ANIOS_TIRA = 9
+R_FIGURA = pygame.Rect(20, 180, 344, 510)
+R_ONCE = pygame.Rect(376, 180, 506, 510)
+R_CAMPANA = pygame.Rect(894, 180, 366, 170)
+R_MEJORES = pygame.Rect(894, 360, 366, 177)
+R_MOVIMIENTOS = pygame.Rect(894, 547, 366, 143)
 R_PERFIL = pygame.Rect(20, 64, 396, 626)
 R_CURVA = pygame.Rect(430, 64, 830, 230)
 R_TEMPS = pygame.Rect(430, 304, 830, 220)
@@ -189,8 +193,15 @@ def _dibujar_leyendas(screen, estado: dict, mouse_pos) -> None:
         if zona.collidepoint(mouse_pos):
             pygame.draw.rect(screen, M.TONO, zona)
         navegacion.registrar(zona, f['n'])
-        _busto(screen, estado, k, f, zona.height - 6, bottomleft=(r.x + 10, zona.bottom))
-        x = r.x + 176
+        cromo = pygame.Rect(r.x + 3, y, 160, zona.bottom - y + 1)          # la estampa: su color de fondo, como en POR TEMPORADA
+        antes = screen.get_clip()
+        screen.set_clip(cromo.clip(antes))
+        pygame.draw.rect(screen, P.colores(_club_de(estado, f))[0], cromo)
+        M.velocidad(screen, cromo, (80, cromo.height // 2), semilla=i + 1, color=M.PAPEL)
+        _busto(screen, estado, k, f, zona.height - 6, midbottom=(cromo.centerx, zona.bottom))
+        screen.set_clip(antes)
+        pygame.draw.line(screen, M.TINTA, (cromo.right, y), (cromo.right, zona.bottom), 3)
+        x = r.x + 178
         ancho = r.right - x - 12
         M.texto(screen, f['n'], (x, y + 24), 22, 'negrita', ancla='midleft', ancho=ancho, minimo=15)
         d = M.texto(screen, _valor(campo, res[campo]), (x, y + 74), 58, 'titulo', ancla='midleft', ancho=ancho)
@@ -270,12 +281,14 @@ def _mover_anio(estado: dict, paso: int) -> None:
 
 
 def rects_once() -> list:
-    """[(posición, rect)] de las once casillas, de la delantera al portero."""
+    """[(posición, rect)] de las once casillas sobre la cancha, de la delantera al portero."""
     out = []
     for fila, (pos, n) in enumerate((('DEL', 3), ('MED', 3), ('DEF', 4), ('POR', 1))):
-        ancho, alto = 192, 130
-        x0 = R_ONCE.centerx - (n * ancho + (n - 1) * 12) // 2
-        out += [(pos, pygame.Rect(x0 + i * (ancho + 12), R_ONCE.y + 46 + fila * (alto + 3), ancho, alto))
+        ancho, alto = 118, 112
+        paso = ancho + (4 if n == 4 else 34)
+        x0 = R_ONCE.centerx - (paso * (n - 1) + ancho) // 2
+        baja = 10 if n == 3 else 0
+        out += [(pos, pygame.Rect(x0 + i * paso, R_ONCE.y + 42 + fila * 115 + (baja if i == 1 else 0), ancho, alto))
                 for i in range(n)]
     return out
 
@@ -292,6 +305,156 @@ def _casillas(estado: dict) -> list:
     return out
 
 
+def _tira(estado: dict) -> list:
+    """[(temporada, rect)] de los años visibles en la tira; el elegido siempre entra."""
+    anios, t = _datos(estado)['anios'], _anio_elegido(estado)
+    if t is None:
+        return []
+    desde = max(0, min(anios.index(t) - ANIOS_TIRA // 2, len(anios) - ANIOS_TIRA))
+    ancho = (R_ANIO_SIG.x - R_ANIO_ANT.right - 8) // ANIOS_TIRA
+    return [(a, pygame.Rect(R_ANIO_ANT.right + 8 + i * ancho, R_ANIO_ANT.y, ancho - 8, R_ANIO_ANT.height))
+            for i, a in enumerate(anios[desde:desde + ANIOS_TIRA])]
+
+
+def _mejores(estado: dict) -> list:
+    """[(rect, título, valor, (clave, ficha, fila))] de los que mandaron en cada cosa ese año."""
+    del_anio = A.del_anio(_datos(estado)['lista'], _anio_elegido(estado) or 0)
+    out = []
+    for campo, titulo, uno, varios in (('g', "Goleador", "gol", "goles"), ('a', "Asistidor", "asist.", "asist."),
+                                       ('v', "Vallas", "valla", "vallas"), ('pj', "El fijo", "PJ", "PJ")):
+        quien = max((x for x in del_anio if x[2][campo] > 0), key=lambda x: (x[2][campo], x[2]['puntos']), default=None)
+        if quien:
+            n = int(quien[2][campo])
+            r = pygame.Rect(R_MEJORES.x + 3, R_MEJORES.y + 34 + len(out) * 35, R_MEJORES.width - 6, 35)
+            out.append((r, titulo, f"{n} {uno if n == 1 else varios}", quien))
+    return out
+
+
+def _dibujar_tira(screen, estado: dict, t: int, mouse_pos) -> None:
+    datos, actual = _datos(estado), int(estado.get('temporada', 1) or 1)
+    anios = datos['anios']
+    M.boton(screen, R_ANIO_ANT, "<", R_ANIO_ANT.collidepoint(mouse_pos), activo=t != anios[0])
+    M.boton(screen, R_ANIO_SIG, ">", R_ANIO_SIG.collidepoint(mouse_pos), activo=t != anios[-1])
+    for a, r in _tira(estado):
+        c = A.campana(estado, datos['lista'], a)
+        elegido = a == t
+        color = M.PAPEL if elegido else M.TINTA
+        pygame.draw.rect(screen, M.TINTA if elegido else M.TONO if r.collidepoint(mouse_pos) else M.PAPEL, r)
+        pygame.draw.rect(screen, M.TINTA, r, 2)
+        navegacion.registrar(r, _anio(estado, a))
+        M.texto(screen, _anio(estado, a), (r.x + 12, r.y + 17), 17, 'negrita', color, 'midleft', r.width - 20)
+        pie = "En curso" if a == actual else f"{c['pos']}.º puesto" if c['pos'] else "Sin tabla"
+        M.texto(screen, pie, (r.x + 12, r.y + 38), 14, 'texto', color, 'midleft', r.width - 20)
+        if c['titulos']:                       # la cinta roja: ese año se ganó algo
+            pygame.draw.rect(screen, M.ROJO, (r.x, r.bottom - 6, r.width, 6))
+
+
+def _dibujar_figura(screen, estado: dict, t: int, figura: tuple, mouse_pos) -> None:
+    k, f, fila = figura
+    r = R_FIGURA
+    club = next((c for a, c, _f in reversed(A.filas(f)) if a == t), '')
+    fondo = pygame.Rect(r.x, r.y, r.width, 342)
+    pygame.draw.rect(screen, P.colores(club)[0], fondo)
+    M.velocidad(screen, fondo, (fondo.width // 2, 170), semilla=t, color=M.PAPEL)
+    _busto(screen, estado, k, f, 318, midbottom=(r.centerx, fondo.bottom))
+    M.etiqueta(screen, "La figura del año", (r.x + 12, r.y + 12), 17)
+    _insignia(screen, estado, club, (r.right - 34, r.y + 34), 44)
+    pygame.draw.rect(screen, M.PAPEL, (r.x, fondo.bottom, r.width, r.bottom - fondo.bottom))
+    if r.collidepoint(mouse_pos):
+        pygame.draw.rect(screen, M.TONO, (r.x, fondo.bottom, r.width, r.bottom - fondo.bottom))
+    navegacion.registrar(r, f['n'])
+    pygame.draw.line(screen, M.TINTA, (r.x, fondo.bottom), (r.right - 1, fondo.bottom), 4)
+    pygame.draw.rect(screen, M.TINTA, r, 3)
+    y = fondo.bottom
+    M.texto(screen, f['n'], (r.x + 16, y + 32), 34, 'titulo', ancla='midleft', ancho=r.width - 32, minimo=20)
+    paso = (r.width - 32) // 4
+    cuarto = (int(fila['v']), "vallas") if f.get('pos') == 'POR' else (int(fila['g']), "goles")
+    for i, (v, que) in enumerate(((int(fila['pj']), "partidos"), cuarto, (int(fila['a']), "asist."),
+                                  (f"{fila['nota']:.1f}", "nota"))):
+        x = r.x + 16 + i * paso
+        M.texto(screen, v, (x, y + 88), 42, 'titulo', M.ROJO if que == "nota" else M.TINTA, 'midleft', paso - 6)
+        M.texto(screen, que, (x, y + 122), 15, color=M.GRIS, ancla='midleft')
+
+
+def _cancha(screen, r: pygame.Rect) -> None:
+    """La cancha vista desde arriba, en franjas de gris, con el arco propio abajo."""
+    pygame.draw.rect(screen, M.TONO, r)
+    alto = r.height / 8
+    for i in range(0, 8, 2):
+        pygame.draw.rect(screen, M.PAPEL, (r.x, round(r.y + i * alto), r.width, round(alto)))
+    q = r.inflate(-20, -16)
+    pygame.draw.rect(screen, M.PISTA, q, 3)
+    pygame.draw.line(screen, M.PISTA, (q.x, q.centery), (q.right - 1, q.centery), 3)
+    pygame.draw.circle(screen, M.PISTA, q.center, 58, 3)
+    for y in (q.y, q.bottom - 74):
+        pygame.draw.rect(screen, M.PISTA, (q.centerx - 118, y, 236, 74), 3)
+
+
+def _dibujar_once(screen, estado: dict, mouse_pos) -> None:
+    M.vineta(screen, R_ONCE)
+    y = M.titulo_bloque(screen, R_ONCE, "Tu mejor once", "4-3-3", 34)
+    _cancha(screen, pygame.Rect(R_ONCE.x + 3, y, R_ONCE.width - 6, R_ONCE.bottom - y - 3))
+    for r, quien, pos in _casillas(estado):
+        placa = pygame.Rect(r.x, r.y + 72, r.width, 20)
+        if quien is None:
+            pygame.draw.rect(screen, M.PAPEL, placa)
+            pygame.draw.rect(screen, M.PISTA, placa, 2)
+            M.texto(screen, f"{pos} vacante", placa.center, 14, color=M.GRIS, ancla='center')
+            continue
+        k, f, fila = quien
+        encima = r.collidepoint(mouse_pos)
+        navegacion.registrar(r, f['n'])
+        _busto(screen, estado, k, f, 74, midbottom=(r.centerx, placa.y))
+        pygame.draw.rect(screen, M.ROJO if encima else M.TINTA, placa)
+        M.texto(screen, f['n'].split(' ', 1)[-1] if len(f['n']) > 13 else f['n'], placa.center, 15, 'negrita', M.PAPEL,
+                'center', placa.width - 8, 12)
+        dato = f"{int(fila['v'])} vallas" if pos == 'POR' else f"{int(fila['g'])} G, {int(fila['a'])} A"
+        pie = pygame.Rect(r.x, placa.bottom, r.width, 19)
+        pygame.draw.rect(screen, M.PAPEL, pie)
+        pygame.draw.rect(screen, M.TINTA, pie, 1)
+        M.texto(screen, dato, (pie.x + 8, pie.centery), 14, ancla='midleft', ancho=74)
+        M.texto(screen, f"{fila['nota']:.1f}", (pie.right - 8, pie.centery), 14, 'negrita', ancla='midright')
+
+
+def _dibujar_campana(screen, estado: dict, t: int) -> None:
+    c, r = A.campana(estado, _datos(estado)['lista'], t), R_CAMPANA
+    M.vineta(screen, r)
+    y = M.titulo_bloque(screen, r, "Cómo te fue", "En curso" if t == int(estado.get('temporada', 1) or 1) else "", 34)
+    if c['pos']:
+        M.texto(screen, f"{c['pos']}.º", (r.x + 16, y + 38), 66, 'titulo', ancla='midleft', ancho=118)
+    _insignia(screen, estado, c['club'], (r.x + 152, y + 21), 26)
+    M.texto(screen, c['club'], (r.x + 172, y + 21), 17, 'negrita', ancla='midleft', ancho=r.width - 184, minimo=13)
+    if c['pts'] is not None:
+        M.texto(screen, f"{c['pts']} puntos", (r.x + 140, y + 46), 17, ancla='midleft')
+        M.texto(screen, f"{c['gf']} a favor, {c['gc']} en contra", (r.x + 140, y + 67), 15, color=M.GRIS, ancla='midleft', ancho=r.width - 152)
+    pie = pygame.Rect(r.x + 3, r.bottom - 47, r.width - 6, 44)
+    if c['titulos']:
+        pygame.draw.rect(screen, M.ROJO, pie)
+        ls, px = M.lineas_que_caben("Ganaste: " + ", ".join(A.NOMBRE_TITULO.get(x, x) for x in c['titulos']), pie.width - 24, 18, 'negrita', 2, 14)
+        for i, ln in enumerate(ls):
+            M.texto(screen, ln, (pie.x + 13, pie.centery + (i - (len(ls) - 1) / 2) * 19), px, 'negrita', M.PAPEL, 'midleft')
+    else:
+        pygame.draw.line(screen, M.PISTA, (pie.x + 12, pie.y), (pie.right - 12, pie.y))
+        sin = "La vitrina espera." if t == int(estado.get('temporada', 1) or 1) else "Ese año no hubo copa que limpiar."
+        M.texto(screen, c['objetivo'] or sin, (pie.x + 13, pie.centery), 16, ancla='midleft', ancho=pie.width - 26, minimo=13)
+
+
+def _dibujar_movimientos(screen, estado: dict, t: int) -> None:
+    llegan, salen = A.movimientos(_datos(estado)['lista'], t)
+    r = R_MOVIMIENTOS
+    M.vineta(screen, r)
+    pygame.draw.line(screen, M.TINTA, (r.centerx, r.y), (r.centerx, r.bottom - 1), 2)
+    for x, titulo, lista in ((r.x, "Llegaron", llegan), (r.centerx, "Se fueron", salen)):
+        M.titulo_bloque(screen, (x, r.y, r.width // 2, 30), titulo, str(len(lista)), 30)
+        visibles = lista[:4] if len(lista) <= 4 else lista[:3]
+        for i, f in enumerate(visibles):
+            M.texto(screen, f['n'], (x + 12, r.y + 45 + i * 22), 15, ancla='midleft', ancho=r.width // 2 - 22, minimo=12)
+        if len(lista) > 4:
+            M.texto(screen, f"y {len(lista) - 3} más", (x + 12, r.y + 45 + 66), 15, color=M.GRIS, ancla='midleft')
+        elif not lista:
+            M.texto(screen, "Nadie", (x + 12, r.y + 45), 15, color=M.GRIS, ancla='midleft')
+
+
 def _dibujar_temporadas(screen, estado: dict, mouse_pos) -> None:
     t = _anio_elegido(estado)
     if t is None:
@@ -299,55 +462,22 @@ def _dibujar_temporadas(screen, estado: dict, mouse_pos) -> None:
         M.vacio(screen, R_CONTENIDO, 'calendario', "Aún no hay año que contar.",
                 "Con el primer partido aparece tu once de la temporada.")
         return
-    anios = _datos(estado)['anios']
-    M.boton(screen, R_ANIO_ANT, "<", R_ANIO_ANT.collidepoint(mouse_pos), activo=t != anios[0])
-    M.boton(screen, R_ANIO_SIG, ">", R_ANIO_SIG.collidepoint(mouse_pos), activo=t != anios[-1])
-    en_curso = t == int(estado.get('temporada', 1) or 1)
-    M.texto(screen, f"Temporada {_anio(estado, t)}" + (" (en curso)" if en_curso else ""),
-            ((R_ANIO_ANT.right + R_ANIO_SIG.x) // 2, R_ANIO_ANT.centery), 24, 'negrita', ancla='center',
-            ancho=R_ANIO_SIG.x - R_ANIO_ANT.right - 12)
-
-    _once, figura = A.anuario(_datos(estado)['lista'], t)
-    M.vineta(screen, R_FIGURA)
-    y = M.titulo_bloque(screen, R_FIGURA, "La figura del año")
+    _dibujar_tira(screen, estado, t, mouse_pos)
+    figura = A.anuario(_datos(estado)['lista'], t)[1]
     if figura:
-        k, f, fila = figura
-        zona = pygame.Rect(R_FIGURA.x + 3, y, R_FIGURA.width - 6, R_FIGURA.bottom - y - 3)
-        if zona.collidepoint(mouse_pos):
-            pygame.draw.rect(screen, M.TONO, zona)
-        navegacion.registrar(zona, f['n'])
-        cx = R_FIGURA.centerx
-        M.velocidad(screen, (zona.x, y, zona.width, 280), (cx, y + 140), semilla=t)
-        _busto(screen, estado, k, f, 270, midbottom=(cx, y + 282))
-        pygame.draw.line(screen, M.TINTA, (R_FIGURA.x, y + 282), (R_FIGURA.right - 1, y + 282), 3)
-        M.texto(screen, f['n'], (cx, y + 310), 28, 'negrita', ancla='center', ancho=R_FIGURA.width - 24, minimo=16)
-        for i, (v, que) in enumerate(((int(fila['pj']), "partidos"), (int(fila['g']), "goles"),
-                                      (int(fila['a']), "asist."), (f"{fila['nota']:.2f}", "nota"))):
-            x = R_FIGURA.x + 50 + i * 97
-            M.texto(screen, v, (x, y + 372), 48, 'titulo', ancla='center', ancho=92)
-            M.texto(screen, que, (x, y + 408), 16, color=M.GRIS, ancla='center')
-        todas = A.filas(f)
-        club = next((c for a, c, _f in reversed(todas) if a == t), '')
-        _insignia(screen, estado, club, (R_FIGURA.x + 34, y + 456), 34)
-        M.texto(screen, club, (R_FIGURA.x + 62, y + 456), 18, 'negrita', ancla='midleft', ancho=R_FIGURA.width - 80)
-
-    M.vineta(screen, R_ONCE)
-    M.titulo_bloque(screen, R_ONCE, "Tu mejor once")
-    for r, quien, pos in _casillas(estado):
-        if quien is None:
-            pygame.draw.rect(screen, M.TONO, r)
-            M.texto(screen, f"{pos}: vacante", r.center, 16, color=M.GRIS, ancla='center')
-            continue
-        k, f, fila = quien
-        if r.collidepoint(mouse_pos):
-            pygame.draw.rect(screen, M.TONO, r)
+        _dibujar_figura(screen, estado, t, figura, mouse_pos)
+    _dibujar_once(screen, estado, mouse_pos)
+    _dibujar_campana(screen, estado, t)
+    M.vineta(screen, R_MEJORES)
+    M.titulo_bloque(screen, R_MEJORES, "Los que mandaron", "", 34)
+    for i, (r, titulo, valor, (k, f, _fila)) in enumerate(_mejores(estado)):
+        color, gris = M.franja(screen, r, i, False, r.collidepoint(mouse_pos))
         navegacion.registrar(r, f['n'])
-        _busto(screen, estado, k, f, 78, midbottom=(r.centerx, r.y + 80))
-        pygame.draw.line(screen, M.TINTA, (r.x + 20, r.y + 80), (r.right - 20, r.y + 80), 2)
-        M.texto(screen, f['n'], (r.centerx, r.y + 96), 17, 'negrita', ancla='center', ancho=r.width - 8, minimo=14)
-        dato = f"{int(fila['v'])} vallas" if pos == 'POR' else f"{int(fila['g'])} g · {int(fila['a'])} a"
-        M.texto(screen, f"{int(fila['pj'])} PJ · {dato}", (r.centerx, r.y + 117), 15, color=M.GRIS, ancla='center',
-                ancho=r.width - 8)
+        _busto(screen, estado, k, f, 33, midbottom=(r.x + 24, r.bottom))
+        M.texto(screen, titulo, (r.x + 48, r.centery), 14, color=gris, ancla='midleft', ancho=66)
+        M.texto(screen, f['n'], (r.x + 118, r.centery), 16, 'negrita', color, 'midleft', 146, 12)
+        M.texto(screen, valor, (r.right - 10, r.centery), 16, 'negrita', color, 'midright', 74)
+    _dibujar_movimientos(screen, estado, t)
 
 
 # ════════════════════════════════════════════════════════════ dibujo: ficha
@@ -579,12 +709,15 @@ def _clic(estado: dict, pos) -> Optional[str]:
             _mover_anio(estado, -1)
         elif R_ANIO_SIG.collidepoint(pos):
             _mover_anio(estado, 1)
+        elif any(q.collidepoint(pos) for _a, q in _tira(estado)):
+            estado['album_anio'] = next(a for a, q in _tira(estado) if q.collidepoint(pos))
         elif R_FIGURA.collidepoint(pos):
             figura = A.anuario(_datos(estado)['lista'], _anio_elegido(estado))[1]
             if figura:
                 _ver(estado, figura[0])
         else:
-            quien = next((q for r, q, _p in _casillas(estado) if q and r.collidepoint(pos)), None)
+            quien = next((q for r, q, _p in _casillas(estado) if q and r.collidepoint(pos)), None) \
+                or next((x[3] for x in _mejores(estado) if x[0].collidepoint(pos)), None)
             if quien:
                 _ver(estado, quien[0])
     return None

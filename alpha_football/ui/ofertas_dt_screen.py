@@ -15,7 +15,6 @@ import pygame
 from alpha_football.ui import figuras_tinta as F
 from alpha_football.ui import laminas as L
 from alpha_football.ui import manga as M
-from alpha_football.ui.paginas_temporada import persona_de
 
 from alpha_football import entrenadores as EN
 
@@ -125,7 +124,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         M.boton(screen, R_VOLVER, "Volver", R_VOLVER.collidepoint(mouse_pos))
         if not ofertas:
             L.en_pantalla(screen, R_VACIO, ('sin_ofertas', L.dt_de(estado).clave), lambda c: L.telefono_mudo(c, L.dt_de(estado), None, 1))
-            t = pygame.Rect(R_VACIO.x + 24, R_VACIO.bottom - 128, 860, 104)
+            t = pygame.Rect(R_VACIO.x + 24, R_VACIO.bottom - 128, 740, 104)
             pygame.draw.rect(screen, M.TINTA, t)
             M.texto(screen, "El teléfono no suena", (t.x + 18, t.y + 8), 44, 'titulo', M.PAPEL)
             M.texto(screen, "Cuando un club que va mal eche a su DT y tu calificación alcance, te escribirán.", (t.x + 18, t.y + 66), 20,
@@ -143,7 +142,7 @@ def _dibujar_oferta(screen, estado: dict, i: int, o: dict, foco: int, mouse_pos)
     r = M.vineta(screen, _fila(i))
     eq, liga = EN._club_por_id(estado, o['club_id'])
     if eq is not None and eq.jugadores:
-        screen.blit(L.retrato(persona_de(estado, eq), 150, r.height - 2 * M.BORDE), (r.x + M.BORDE, r.y + M.BORDE))
+        screen.blit(L.retrato(L.dt_de(estado), 150, r.height - 2 * M.BORDE), (r.x + M.BORDE, r.y + M.BORDE))
     pygame.draw.line(screen, M.TINTA, (r.x + 153, r.y), (r.x + 153, r.bottom - 1), M.BORDE)
     x, w = r.x + 170, 620
     M.texto(screen, o['club'], (x, r.y + 8), 38, 'titulo', ancho=w)

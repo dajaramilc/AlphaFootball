@@ -205,6 +205,7 @@ def test_direccion_por_pantalla():
         'edit_screen': ({'menu_step': 'main'}, None, 'menu'),
         'save_slots_screen': (carrera(save_slots_return=HUB), None, HUB),
         'tecnico_screen': (carrera(), None, HUB),
+        'rivales_screen': (carrera(), None, 'career_screen'),
     }
     for nombre, (e, principal, vuelta) in casos.items():
         n = probar_direccion(nombre, e, principal)

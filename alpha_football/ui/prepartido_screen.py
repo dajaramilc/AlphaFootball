@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 SCREEN_W = M.ANCHO
 
 
-def _ctx_con_plan(local, visitante, user_eq, ambiente):
+def _ctx_con_plan(local, visitante, user_eq, ambiente, estado=None):
     """El rival sale con el mismo plan que en vivo (y que cuenta la previa). None si no se pudo armar."""
     try:
         from alpha_football import ordenes
@@ -32,6 +32,9 @@ def _ctx_con_plan(local, visitante, user_eq, ambiente):
         from alpha_football.partido_ctx import nuevo_estado
         ctx = nuevo_estado(local, visitante, _once_titular(local), _once_titular(visitante))
         ctx.ambiente = ambiente
+        if estado is not None:
+            from alpha_football import charla
+            charla.aplicar_previa(estado, ctx)
         ordenes.preparar(ctx, local, visitante, 'l' if getattr(user_eq, 'id', None) == local.id else 'v')
         return ctx
     except Exception as e:
@@ -60,7 +63,7 @@ def _simular_instantaneo(estado: dict, local: any, visitante: any) -> None:
         from alpha_football import ambiente as _amb
         ambiente = _amb.para_partido(estado, local, visitante, match_mode)
         res = simular_partido(local, visitante, aplicar_fisico=False, factor_tarjetas=_prensa.factor_tarjetas(estado),
-                              ambiente=ambiente, ctx=_ctx_con_plan(local, visitante, user_eq, ambiente),
+                              ambiente=ambiente, ctx=_ctx_con_plan(local, visitante, user_eq, ambiente, estado),
                               **_ments(local, visitante, user_eq))
         gl, gv = res.goles_local, res.goles_visitante
         # v4.0.0: lo que pasó de verdad (goleadores, notas, minutos, lesiones y rojas del partido)
@@ -151,6 +154,7 @@ def _simular_instantaneo(estado: dict, local: any, visitante: any) -> None:
             if penales_str:
                 pl, pv = _copa._marcador_a_tupla(penales_str) or (0, 0)
                 pen_user = (pl, pv) if mi_equipo.id == local.id else (pv, pl)
+                cierre_fisico['penales'] = pen_user
             _copa.registrar_resultado_copa(estado, gl, gv, pen_user)
             try:  # v3.1.0: físico, moral, correo del partido del user
                 from alpha_football.vestuario import post_partido_user
@@ -393,7 +397,7 @@ def _salir_resultado(estado: dict) -> str:
     for k in ('sim_penales_resuelto', 'sim_penales_marcador', 'sim_penales_gana_user',
               'sim_penales_secuencia', 'sim_penales_cobradores_l', 'sim_penales_cobradores_v',
               'sim_penales_sel', 'postpartido', 'postpartido_tab', 'postpartido_scroll',   # v4.1.0
-              'prepartido_paso', 'prepartido_scroll', 'prepartido_aviso', 'revision_once', 'revision_ok'):
+              'prepartido_paso', 'prepartido_scroll', 'prepartido_aviso', 'revision_once', 'revision_ok', 'prepartido_charla', 'charla_previa'):
         estado.pop(k, None)
     if mode == 'copa':
         estado['hub_tab'] = 'inicio'   # v2.4.0: la copa se juega desde Inicio
@@ -538,6 +542,10 @@ def _datos_previa(estado: dict, local, visitante, controlado, match_mode: str) -
             d['forma'] = (_forma(estado, local), _forma(estado, visitante))
         from alpha_football.data.clasicos import es_clasico
         d['clasico'] = es_clasico(local, visitante)
+        if match_mode != 'amistoso' and estado.get('mi_equipo') is not None:
+            from alpha_football import rivalidades
+            d['historial'] = rivalidades.frase(estado, rival.nombre)
+            d['enemigo'] = rivalidades.tipo(estado, local, visitante) == 'enemigo'
     except Exception as e:
         logger.error(f"Error al reunir los datos del prepartido: {e}")
     notas = []
@@ -646,6 +654,8 @@ def _dibujar_cartel(screen, estado: dict, local, visitante, d: dict) -> None:
     M.etiqueta(screen, titulo, (r.x + 14, r.y + 14), 18, M.GRIS)
     if d['clasico']:
         M.etiqueta(screen, "Clásico: hoy no se saluda a nadie", (r.right - 14, r.y + 14), 18, M.TINTA, 'topright')
+    elif d.get('enemigo'):
+        M.etiqueta(screen, "Enemigo: aquí hay cuentas pendientes", (r.right - 14, r.y + 14), 18, M.ROJO, 'topright')
 
 
 def _parrafos(textos: list, ancho: int, alto: int) -> tuple:
@@ -655,6 +665,52 @@ def _parrafos(textos: list, ancho: int, alto: int) -> tuple:
         if sum(map(len, bloques)) * (px + 4) + 3 * len(bloques) <= alto:
             return bloques, px, px + 4
     return [[M.recortar(t, M.fuente(14), ancho)] for t in textos], 14, min(18, alto // max(1, len(textos)) - 3)
+
+
+def _arrancar(estado: dict, local, visitante, accion: str) -> Optional[str]:
+    """Al partido en vivo ('jugar') o al resultado directo ('sim')."""
+    if accion == 'jugar':
+        estado.pop('sim_resultado', None)
+        estado.pop('sim_estado', None)
+        return "match_screen"
+    _simular_instantaneo(estado, local, visitante)
+    return None
+
+
+def _abrir_charla(estado: dict, local, visitante, controlado, match_mode: str, accion: str) -> bool:
+    """Antes de un partido grande se habla en el vestuario. False si no toca (o si algo falla)."""
+    estado.pop('charla_previa', None)
+    try:
+        from alpha_football import charla
+        if not charla.es_grande(estado, local, visitante, match_mode):
+            return False
+        from alpha_football.engine import _once_titular
+        from alpha_football.ui import charla_screen, vinetas
+        mio = controlado.id == local.id
+        rival, once = visitante if mio else local, _once_titular(controlado)
+        estado['prepartido_charla'] = dict(charla_screen.abrir(estado, 'previa', once, rival, 0, charla.favorito(controlado, rival),
+                                                              vinetas.Reparto(local, visitante, estado), 'l' if mio else 'v'), accion=accion)
+        return True
+    except Exception as e:
+        logger.error(f"No se pudo abrir la charla previa: {e}", exc_info=True)
+        return False
+
+
+def _paso_charla(screen, estado: dict, local, controlado, teclas: list, clic, mouse_pos) -> Optional[str]:
+    """Un cuadro de la charla previa; devuelve la acción pendiente cuando termina."""
+    from alpha_football import charla
+    from alpha_football.ui import charla_screen
+    d = estado['prepartido_charla']
+    lado = 'l' if controlado.id == local.id else 'v'
+    try:
+        listo = charla_screen.paso(screen, d, estado, teclas, clic, mouse_pos, lambda tono: charla.previa(estado, lado, d['once'], tono, d['fav']))
+    except Exception as e:
+        logger.error(f"Error en la charla previa: {e}", exc_info=True)
+        listo = True
+    if not listo:
+        return None
+    estado.pop('prepartido_charla', None)
+    return d['accion']
 
 
 def _dibujar_previa(screen, d: dict) -> None:
@@ -681,6 +737,10 @@ def _dibujar_previa(screen, d: dict) -> None:
             else:
                 M.texto(screen, v, (cx + s * 48, cy), 19, 'negrita', M.TINTA, 'midright' if s < 0 else 'midleft', r.width // 2 - 62, 14)
         y += alto
+        pygame.draw.line(screen, M.PISTA, (r.x + 16, y), (r.right - 17, y))
+    if d.get('historial'):
+        M.texto(screen, f"Historial: {d['historial']}", (cx, y + 13), 17, 'negrita', M.TINTA, 'center', r.width - 40, 13)
+        y += 26
         pygame.draw.line(screen, M.PISTA, (r.x + 16, y), (r.right - 17, y))
     y += 6
     fin, izq = r.bottom - 8, R_ESPERAMOS.x - r.x - 44
@@ -786,6 +846,11 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             return _render_resultado(screen, estado, mouse_pos, click_pos, [e.key for e in key_events])
 
         controlado = estado.get('amis_local') if match_mode == 'amistoso' else mi_equipo
+        if estado.get('prepartido_charla'):
+            accion = _paso_charla(screen, estado, local, controlado, [e.key for e in key_events], click_pos, mouse_pos)
+            if accion is None:
+                return None
+            return _arrancar(estado, local, visitante, accion)
         seguir = None                                   # 'jugar' / 'sim' elegido en la ventana de revisión
         if estado.get('revision_once'):
             seguir = _cerrar_revision(estado, controlado, key_events, click_pos)
@@ -902,12 +967,12 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                     retirar_no_disponibles(alin_c, list(controlado.jugadores))
             except Exception as e_ret:
                 logger.error(f"No se pudo retirar a los no disponibles de la alineación: {e_ret}")
-        if accion == 'jugar':
-            estado.pop('sim_resultado', None)
-            estado.pop('sim_estado', None)
-            return "match_screen"
-        if accion == 'sim':
-            _simular_instantaneo(estado, local, visitante)
+        if accion:
+            if _abrir_charla(estado, local, visitante, controlado, match_mode, accion):
+                return None
+            destino = _arrancar(estado, local, visitante, accion)
+            if destino:
+                return destino
         if click_pos:
             if btn_jugar.collidepoint(click_pos) or btn_sim.collidepoint(click_pos):
                 pass

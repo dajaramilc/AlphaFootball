@@ -182,6 +182,7 @@ MODULOS_PANTALLA = {
     'ofertas_dt_screen': 'alpha_football.ui.ofertas_dt_screen',        # v3.4.0
     'tecnico_screen': 'alpha_football.ui.tecnico_screen',
     'album_screen': 'alpha_football.ui.album_screen',
+    'rivales_screen': 'alpha_football.ui.rivales_screen',
 }
 
 

@@ -1,5 +1,26 @@
 # Cambios
 
+## 0.6.0.2 (24 de diciembre de 2026)
+
+- Charla de vestuario: al descanso y antes de los partidos grandes eliges calmar, exigir o motivar. Cada jugador reacciona según su carácter y eso cambia el ánimo y el rendimiento; repetir siempre el mismo tono cansa.
+- Rivalidades: historial contra cada club (Oficina › Historial de carrera › Rivales), clásicos y enemigos con más faltas y tarjetas, noticias propias y una entrada especial al partido.
+- Penales jugables: en las tandas de copa eliges quién patea y a qué lado, y a dónde se lanza tu portero.
+- Los técnicos rivales tienen cara: 159 dibujados según el entrenador que parodian. Salen en noticias, ruedas de prensa y partidos.
+- En Ofertas DT el que espera la llamada eres tú, no un desconocido.
+- Álbum del club rediseñado, sobre todo «Por temporada»: tira de años, figura, tu once sobre la cancha, cómo te fue, los mejores y quién llegó o se fue.
+- Si el partido es con lluvia, llueve también en las jugadas, los goles y los penales.
+- La simulación se pausa con P.
+- Las jugadas y las situaciones del partido ahora se mueven, cada una con su animación: remate, barrida, atajada, tarjeta, lesión, cambio y las 40 situaciones (el perro se roba el balón, el dron revolotea, las abejas persiguen…).
+- Dieciocho formas de marcar un gol, según cómo lo cuenta la jugada: panenka, vaselina, palomita, contragolpe, al palo y adentro, de lejos, gambeta al portero…
+- Tres gritos de gol distintos de la hinchada.
+- Técnico con tu cara: peinado, barba, forma de la cara, gafas y ropa. Se arma después de poner nombre y nacionalidad al empezar la carrera, y se cambia en Oficina › Mi técnico. Sale en las noticias de tu club.
+- En las ruedas de prensa hablas tú, uno de tus jugadores o los dos.
+- Las fotos de las noticias se ven completas, sin cabezas ni copas cortadas, y la tribuna dibujada ya no es una fila de siluetas.
+- El puesto exacto de cada jugador (LD, MCD, EI…) aparece en las negociaciones, el mercado y los filtros.
+- Dirección de equipo abre la ficha completa de un jugador y compara dos.
+- Un jugador se adapta a un puesto cercano jugando en él, y los cursos de posición duran entre 45 y 150 días según lo lejos que esté.
+- Puestos corregidos con lo que dice Wikipedia de cada jugador. Muchos de las segundas de Suramérica siguen con el puesto estimado, porque no hay una fuente que los tenga.
+
 ## 0.6.0.1 (24 de diciembre de 2026)
 
 - Medias del club «Otros» consultadas una por una: 237 de 308 salieron de una fuente (FC 27 o, si no están ahí, FC 26 o FC 25). Las otras 71 siguen estimadas según la edad; casi todas son de la liga de Brasil.

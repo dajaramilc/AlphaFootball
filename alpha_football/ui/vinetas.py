@@ -72,13 +72,24 @@ def arbitro(nombre: str = '') -> Y.Persona:
     return Y.Persona(r, dict(Y.ARBITRO), None, ('arbitro', nombre))
 
 
+def tecnico(estado: dict) -> Y.Persona:
+    """Tu técnico, con la cara de MI TÉCNICO y su traje."""
+    from alpha_football import tecnico as T
+    return _de_traje(T.rasgos(estado))
+
+
+def _de_traje(r: dict) -> Y.Persona:
+    from alpha_football.ui.figuras_tinta import ROPA_DT
+    return Y.Persona(r, dict(ROPA_DT), None, ('dt', tuple(r.values())))
+
+
 class Reparto:
     """Los dos equipos de un partido ya vestidos: reparto.de(jugador, lado) da a cualquiera con su número."""
 
     def __init__(self, local: Any, visitante: Any, estado: Optional[dict] = None):
         self.fichas = dict(zip('lv', Y.fichas_partido(local, visitante)))
         self.dorsales = {'l': identidad.dorsales(local), 'v': identidad.dorsales(visitante)}
-        self.estado, self._hechos = estado, {}
+        self.equipos, self.estado, self._hechos = {'l': local, 'v': visitante}, estado, {}
 
     def de(self, j: Any, lado: str, portero: Optional[bool] = None) -> Optional[Y.Persona]:
         if j is None:
@@ -89,6 +100,21 @@ class Reparto:
             # se guarda también al jugador: si se fuera de la memoria, otro podría heredar su id() y su cara
             self._hechos[clave] = (j, persona(j, self.fichas[lado], self.dorsal(j, lado), self.estado, portero,
                                               (tuple(otro['principal']),)))
+        return self._hechos[clave][1]
+
+    def tecnico(self, lado: str) -> Optional[Y.Persona]:
+        """El DT de ese lado: el tuyo con su cara, el rival con la suya. None si no se sabe quién es."""
+        clave = ('dt', lado)
+        if clave not in self._hechos:
+            eq, e, p = self.equipos[lado], self.estado or {}, None
+            if getattr(e.get('mi_equipo'), 'id', None) == eq.id:
+                p = tecnico(e)
+            else:
+                from alpha_football import entrenadores
+                from alpha_football.ui.laminas import tecnico_rival
+                dt = entrenadores.dt_de(e, eq) if e.get('datos_carrera') else None
+                p = _de_traje(tecnico_rival(dt, eq.nombre).rasgos) if dt else None
+            self._hechos[clave] = (None, p)
         return self._hechos[clave][1]
 
     def dorsal(self, j: Any, lado: str) -> Any:

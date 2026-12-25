@@ -745,7 +745,126 @@ _CLAVES_SIM = ('sim_resultado', 'sim_eventos', 'sim_desarrollo', 'sim_desarrollo
                'sim_penales_resuelto', 'sim_penales_marcador', 'sim_penales_gana_user', 'sim_penales_sel',
                'sim_penales_secuencia', 'sim_penales_cobradores_l', 'sim_penales_cobradores_v',
                'sim_ment', 'sim_rival_abierto', 'sim_filas', 'sim_vineta', 'sim_gol_desde', 'sim_gol_vineta', 'sim_gol_espera', 'sim_banca', 'sim_cambiaron', 'sim_descanso_equipo',
-               'sim_penales_cursor')   # la mentalidad de la IA no pasa al marcador del próximo partido
+               'sim_penales_cursor', 'sim_charla', 'sim_entrada', 'sim_tanda')   # la mentalidad de la IA no pasa al marcador del próximo partido
+
+
+# ════════════════════════════════════════════════════════════ charla, clásico y tanda jugada
+def _abrir_entrada(estado: dict, local: Any, visitante: Any, match_mode: str) -> None:
+    """Clásicos y enemigos entran distinto. Nunca lanza: sin entrada el partido arranca como siempre."""
+    try:
+        from alpha_football import rivalidades as RV
+        tipo = RV.tipo(estado, local, visitante) if match_mode != 'amistoso' else ''
+        if tipo:
+            from alpha_football.ui import entrada_clasico as EC
+            ctx = estado['sim_ctx']
+            capitanes = tuple(PV._mejor(ctx, l) for l in 'lv')
+            estado['sim_entrada'] = EC.abrir(estado, local, visitante, tipo, PV._partido(estado, local, visitante)['reparto'], capitanes)
+    except Exception as e:
+        logger.error(f"No se pudo armar la entrada del clásico: {e}", exc_info=True)
+
+
+def _eventos_simples() -> tuple:
+    """(teclas, clic) del cuadro, para las escenas que ocupan toda la pantalla antes del pitazo."""
+    teclas, clic = [], None
+    for ev in pygame.event.get():
+        if ev.type == pygame.KEYDOWN:
+            teclas.append(ev.key)
+        elif ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
+            clic = ev.pos
+        elif ev.type == pygame.QUIT:
+            pygame.event.post(ev)
+            break
+    return teclas, clic
+
+
+def _entrada_clasico(screen: pygame.Surface, estado: dict) -> bool:
+    """Un cuadro de la entrada; True cuando ya se puede jugar."""
+    from alpha_football.ui import entrada_clasico as EC
+    try:
+        listo = EC.paso(screen, estado['sim_entrada'], estado, *_eventos_simples())
+    except Exception as e:
+        logger.error(f"Error en la entrada del clásico: {e}", exc_info=True)
+        listo = True
+    if listo:
+        estado.pop('sim_entrada', None)
+    return bool(listo)
+
+
+def _abrir_charla(estado: dict, local: Any, visitante: Any, user_eq: Any) -> bool:
+    """El descanso termina en el vestuario. False si no se pudo (se sigue al segundo tiempo)."""
+    try:
+        from alpha_football import charla as CH
+        from alpha_football.ui import charla_screen as CS
+        lado = _lado_user(local, user_eq)
+        rival, ctx = visitante if lado == 'l' else local, estado['sim_ctx']
+        dif = (estado['sim_goles_l'] - estado['sim_goles_v']) * (1 if lado == 'l' else -1)
+        estado['sim_charla'] = CS.abrir(estado, 'descanso', ctx.en_cancha.get(lado, []), rival, dif, CH.favorito(user_eq, rival),
+                                        PV._partido(estado, local, visitante)['reparto'], lado)
+        return True
+    except Exception as e:
+        logger.error(f"No se pudo abrir la charla: {e}", exc_info=True)
+        return False
+
+
+def _charla_descanso(screen: pygame.Surface, estado: dict, local: Any, visitante: Any, user_eq: Any, teclas: list, clic, mouse_pos) -> bool:
+    """Un cuadro de la charla; True cuando el equipo vuelve a la cancha."""
+    from alpha_football import charla as CH
+    from alpha_football.ui import charla_screen as CS
+    d = estado['sim_charla']
+
+    def decir(tono):
+        r = CH.dar(estado, estado['sim_ctx'], _lado_user(local, user_eq), tono, 'descanso', d['dif'], d['fav'], 45)
+        estado['sim_comentarios'].append(f"Charla del descanso ({CH.NOMBRE[tono].lower()}): {r['texto']}")
+        return r
+    try:
+        listo = CS.paso(screen, d, estado, teclas, clic, mouse_pos, decir)
+    except Exception as e:
+        logger.error(f"Error en la charla del descanso: {e}", exc_info=True)
+        listo = True
+    if listo:
+        estado['sim_charla'] = None             # la clave queda: solo hay una charla por descanso
+    return listo
+
+
+def _abrir_tanda(estado: dict, local: Any, visitante: Any, user_eq: Any, cobradores: list) -> bool:
+    """La tanda jugada: tus cinco primero y luego el resto. False si no se pudo (se resuelve sola, como antes)."""
+    try:
+        from alpha_football import tanda
+        from alpha_football.ui import penales_vivo
+        ctx, lado = estado.get('sim_ctx'), _lado_user(local, user_eq)
+        rival = visitante if lado == 'l' else local
+        mejores = lambda eq: sorted(aptos_penales(eq, ctx), key=lambda j: getattr(j, 'penales', 0), reverse=True)
+        mios = list(cobradores) + [j for j in mejores(user_eq) if not any(j is c for c in cobradores)]
+        portero = lambda l: next((j for j in ctx.en_cancha.get(l, []) if getattr(j, 'posicion', '') == 'POR'), None)
+        t = tanda.nueva(mios, mejores(rival), portero(lado), portero('v' if lado == 'l' else 'l'))
+        estado['sim_tanda'] = penales_vivo.abrir(estado, t, local, visitante, lado, PV._partido(estado, local, visitante)['reparto'])
+        estado['sim_tanda']['lluvia'] = PV.llueve(estado)
+        return True
+    except Exception as e:
+        logger.error(f"No se pudo abrir la tanda jugada: {e}", exc_info=True)
+        return False
+
+
+def _jugar_tanda(screen: pygame.Surface, estado: dict, teclas: list, clic, mouse_pos) -> None:
+    from alpha_football import tanda
+    from alpha_football.ui import penales_vivo
+    d = estado['sim_tanda']
+    try:
+        listo = penales_vivo.paso(screen, d, estado, teclas, clic, mouse_pos)
+    except Exception as e:
+        logger.error(f"Error en la tanda jugada: {e}", exc_info=True)
+        tanda.resolver(d['t'])
+        listo = True
+    if not listo:
+        return
+    t = d['t']
+    a, b = tanda.marcador(t)
+    patearon = lambda mio: list(dict.fromkeys(getattr(x['jugador'], 'apellido', '?') for x in t['tiros'] if x['mio'] is mio))
+    estado.update(sim_penales_resuelto=True, sim_penales_marcador=f"{a}-{b}", sim_penales_gana_user=a > b, sim_penales_secuencia=tanda.secuencia(t),
+                  sim_penales_cobradores_l=patearon(True), sim_penales_cobradores_v=patearon(False))
+    estado.pop('sim_penales_sel', None)
+    estado.pop('sim_tanda', None)
+    estado['sim_comentarios'].append(f"¡Definición por penales {a}-{b}!")
 
 
 def _cerrar_partido_vivo(estado: dict, match_mode: str, liga: Any, mi_equipo: Any, partido: Any,
@@ -796,7 +915,8 @@ def _cerrar_partido_vivo(estado: dict, match_mode: str, liga: Any, mi_equipo: An
                                   estado['sim_desarrollo'] or [], PCX.minutos_por_id(ctx, lu),
                                   incidencias=PCX.incidencias_de(ctx, lu),
                                   incidencias_rival=PCX.incidencias_de(ctx, lr),
-                                  minutos_rival=PCX.minutos_por_id(ctx, lr), puestos=PCX.puestos_por_id(ctx, lu))
+                                  minutos_rival=PCX.minutos_por_id(ctx, lr), puestos=PCX.puestos_por_id(ctx, lu),
+                                  penales=estado.get('sim_penales_marcador') if estado.get('sim_penales_resuelto') else None)
             except Exception as e_ves:
                 logger.error(f"Error de vestuario tras el partido en vivo: {e_ves}")
             restaurar()
@@ -934,6 +1054,8 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                                              auto_l=_lu != 'l', auto_v=_lu != 'v')
             from alpha_football import prensa as _prensa     # v0.4.23.0: tono agresivo de la prensa (nunca lanza)
             estado['sim_ctx'].factor_tarjetas = _prensa.factor_tarjetas(estado)
+            from alpha_football import charla as _charla     # lo que dejó la charla de antes de salir
+            _charla.aplicar_previa(estado, estado['sim_ctx'])
             from alpha_football import ambiente as _amb      # árbitro y clima (nunca lanza)
             _ambiente = _amb.para_partido(estado, local, visitante, match_mode)
             estado['sim_ctx'].ambiente = _ambiente
@@ -990,7 +1112,12 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                     F.normalizar_convocados(user_alin, user_eq.jugadores)
                 except Exception as e_conv:
                     logger.error(f"No se pudieron normalizar convocados: {e_conv}")
+            _abrir_entrada(estado, local, visitante, match_mode)
 
+        if estado.get('sim_entrada'):
+            if not _entrada_clasico(screen, estado):
+                return None
+            estado['sim_last_tick'] = pygame.time.get_ticks()
         minuto = estado['sim_minuto']
         goles_l = estado['sim_goles_l']
         goles_v = estado['sim_goles_v']
@@ -1316,7 +1443,9 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         # C. Medio tiempo: resumen; desde ahí, la dirección (REANUDAR) o directo al segundo tiempo.
         elif sim_state == 'medio_tiempo' and not en_pausa and estado.get('sim_cambio_forzado') is None:
             seguir = user_eq is None               # sin equipo controlable (caso raro) no hay nada que decidir
-            if user_eq is not None and estado.get('sim_descanso_equipo'):
+            if user_eq is not None and estado.get('sim_charla'):
+                seguir = _charla_descanso(screen, estado, local, visitante, user_eq, teclas, click_pos, mouse_pos)
+            elif user_eq is not None and estado.get('sim_descanso_equipo'):
                 seguir = _menu_tactico(screen, estado, user_eq, user_alin, mouse_pos, click_pos,
                                        "MEDIO TIEMPO — FORMACIÓN / TÁCTICA / DIRECCIÓN", key_events=teclas_ev) == 'reanudar'
             elif user_eq is not None:
@@ -1328,6 +1457,8 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 else:
                     seguir = (any(k in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE) for k in teclas)
                               or bool(click_pos and R_DESCANSO_SEGUIR.collidepoint(click_pos)))
+            if seguir and user_eq is not None and 'sim_charla' not in estado:
+                seguir = not _abrir_charla(estado, local, visitante, user_eq)
             if seguir:
                 if user_eq is not None:
                     estado['sim_comentarios'].append(
@@ -1348,7 +1479,12 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 except Exception as e_np:
                     logger.error(f"Error al consultar si hay penales: {e_np}")
             if es_bracket_copa and user_eq is not None and not estado.get('sim_penales_resuelto'):
+                if estado.get('sim_tanda'):
+                    _jugar_tanda(screen, estado, teclas, click_pos, mouse_pos)
+                    return None
                 cobradores = _menu_penales(screen, estado, user_eq, mouse_pos, click_pos, teclas, (local, visitante))
+                if cobradores is not None and _abrir_tanda(estado, local, visitante, user_eq, cobradores):
+                    return None
                 if cobradores is not None:
                     try:
                         from alpha_football.engine import tanda_penales_jugadores

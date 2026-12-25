@@ -135,6 +135,15 @@ def _sala(screen, estado: dict, ov: dict) -> None:
     M.texto(screen, ("Jugador" if es_jugador else "Técnico") + f" de {club}", (x, r.bottom - 24), 15, 'texto', M.GRIS_CLARO, 'midleft', r.width - 32, 12)
 
 
+def _cara_rival(estado: dict, ov: dict, w: int, h: int) -> pygame.Surface:
+    """El técnico rival que declaró, por su nombre."""
+    from alpha_football import entrenadores
+    from alpha_football.ui import laminas as L
+    nombre = str(ov.get('dt_rival') or '')
+    dt = next((d for d in entrenadores.dts(estado)['por_club'].values() if isinstance(d, dict) and d.get('nombre') == nombre), {'nombre': nombre})
+    return L.retrato(L.tecnico_rival(dt, str(ov.get('rival') or '')), w, h)
+
+
 def _parrafo(screen, t: str, y: int, ancho: int, px: int, estilo: str, maximo: int, color=M.TINTA, x: int = _X) -> int:
     """`t` en hasta `maximo` líneas, con la letra más grande que quepa; devuelve la y siguiente."""
     ls, px = M.lineas_que_caben(t, ancho, px, estilo, maximo, 15)
@@ -159,7 +168,11 @@ def dibujar(screen, estado: dict, mouse_pos=(0, 0)) -> None:
         y = R_PANEL.y + 96
         resp = ov.get('respuesta')
         if ov.get('declaracion') and resp is None:
-            y = _parrafo(screen, f"{ov.get('dt_rival', '')}: «{ov['declaracion']}»", y, ancho, 18, 'texto', 2, M.GRIS) + 8
+            q = pygame.Rect(_X, y, 62, 62)
+            screen.blit(_cara_rival(estado, ov, q.width, q.height), q)
+            pygame.draw.rect(screen, M.TINTA, q, 2)
+            _parrafo(screen, f"{ov.get('dt_rival', '')}: «{ov['declaracion']}»", y + 8, ancho - 76, 18, 'texto', 2, M.GRIS, x=_X + 76)
+            y = q.bottom + 8
         y = _parrafo(screen, ov.get('pregunta', {}).get('texto', ""), y, ancho, 27, 'negrita', 3)
         if resp is None:
             for i, tono in enumerate(tonos_de(ov)):

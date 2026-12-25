@@ -16,6 +16,7 @@ from typing import Any, Callable, Optional
 import pygame
 
 from alpha_football import identidad
+from alpha_football.aspecto import FICHAS_DT, normal
 from alpha_football.ui import figuras_tinta as F
 from alpha_football.ui import fondos
 from alpha_football.ui import manga as M
@@ -573,7 +574,7 @@ def poner_mi_tecnico(estado: dict) -> None:
 def _dt(d, a, n):
     if _MIO['dt'] is not None and d.get('mi_dt', a.club == _MIO['club']):          # las noticias viejas no traen la marca
         return _MIO['dt']
-    return F.persona({'id': d.get('dt') or n + 77, 'nombre': d.get('dt') or 'dt'}, a.club, traje=True)
+    return tecnico_rival({'nombre': d.get('dt') or 'dt', 'edad': d.get('dt_edad'), 'nacionalidad': d.get('dt_pais')}, a.club, n)
 
 
 @_escena
@@ -974,6 +975,17 @@ def dt_de(estado: dict) -> F.Persona:
     """Tú: la cara que elegiste en MI TÉCNICO o, sin editar, la que sale de tu nombre."""
     from alpha_football import tecnico
     return tecnico_como(tecnico.rasgos(estado), str(estado.get('dt_nombre') or 'DT'), getattr(estado.get('mi_equipo'), 'nombre', ''))
+
+
+def tecnico_rival(dt: dict, club='', n: int = 0) -> F.Persona:
+    """El DT de otro club, por su nombre: con su ficha (data/aspectos_dt.py) o una cara genérica que siempre es la misma."""
+    nombre = str(dt.get('nombre') or '')
+    p = F.persona({'id': nombre if nombre not in ('', 'dt') else n + 77, 'nombre': nombre, 'pais': dt.get('nacionalidad') or '', 'edad': dt.get('edad') or 0}, club, traje=True)
+    edad = int(dt.get('edad') or 0)
+    if edad >= 56 and p.rasgos['color'] != 'cano' and normal(nombre) not in FICHAS_DT:          # al genérico también se le nota la edad
+        p.rasgos = dict(p.rasgos, color='cano')
+        p.clave = (tuple(p.rasgos.values()), *p.clave[1:])
+    return p
 
 
 def tecnico_como(r: dict, nombre: str = '', club: str = '') -> F.Persona:

@@ -57,6 +57,7 @@ ATAQUE_LLUVIA = 0.98
 GOL_EXTRA_LLUVIA = 0.02            # al arquero se le escapa
 TARJETAS_LLUVIA = 1.15
 TARJETAS_ENEMIGO = 1.25
+FALTAS_CLASICO = 1.15            # en un clásico o contra un enemigo también se pega más
 
 
 # La víspera del rival (la tuya sale de tu semana de entrenamiento: energia.piernas)
@@ -70,13 +71,15 @@ class Ambiente:
     """Lo que rodea un partido. Sin argumentos es neutro (no cambia nada)."""
 
     def __init__(self, arbitro: str = "", tipo: str = "", clima: str = "normal", enemigo: str = "",
-                 dt: dict | None = None):
+                 dt: dict | None = None, clasico: bool = False):
         self.arbitro, self.tipo, self.clima, self.enemigo = arbitro, tipo, clima, enemigo
+        self.clasico = clasico
         self.dt = dt or {}                       # lado -> (nombre del DT, calificación)
-        extra = (TARJETAS_LLUVIA if clima == "lluvia" else 1.0) * (TARJETAS_ENEMIGO if enemigo else 1.0)
+        extra = (TARJETAS_LLUVIA if clima == "lluvia" else 1.0) * (TARJETAS_ENEMIGO if enemigo or clasico else 1.0)
         self.tarjetas = {k: v * extra for k, v in zip("lv", TARJETAS.get(tipo, (1.0, 1.0)))}
         self.penales = dict(zip("lv", PENALES.get(tipo, (1.0, 1.0))))
-        self.faltas = dict(zip("lv", FALTAS.get(tipo, (1.0, 1.0))))
+        pica = FALTAS_CLASICO if enemigo or clasico else 1.0
+        self.faltas = {k: v * pica for k, v in zip("lv", FALTAS.get(tipo, (1.0, 1.0)))}
         calor = GASTO_CALOR if clima == "calor" else 1.0
         self.gasto = {"l": calor, "v": GASTO_ALTURA if clima == "altura" else calor}
         self.ahogo = {"l": 1.0, "v": AHOGO_ALTURA if clima == "altura" else 1.0}
@@ -114,6 +117,8 @@ class Ambiente:
         texto = " ".join(t for t in (self.linea_arbitro(), self.linea_clima()) if t)
         if self.enemigo:
             texto += f" Y ojo: {self.enemigo} es ENEMIGO."
+        elif self.clasico:
+            texto += " Y es un CLÁSICO: hoy pegan hasta los suplentes."
         return {"minuto": 1, "tipo": "ambiente", "detalle": texto.strip()}
 
 
@@ -172,7 +177,8 @@ def para_partido(estado: dict, local, visitante, match_mode: str = "liga") -> Am
                     dt[lado] = (d.get("nombre", ""), d.get("calif"))
         except Exception as e:
             logger.error(f"ambiente: sin datos del rival: {e}")
-        amb = Ambiente(arbitro, tipo, clima, enemigo, dt)
+        from alpha_football.data.clasicos import es_clasico
+        amb = Ambiente(arbitro, tipo, clima, enemigo, dt, es_clasico(local, visitante))
         amb.clave = f"{estado.get('temporada', 1)}|{match_mode}|{fecha}|{local.nombre}|{visitante.nombre}"
         for lado, (_n, calif) in dt.items():
             capaz = 0.5 if calif is None else max(0.0, min(1.0, calif / 100))

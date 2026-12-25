@@ -380,6 +380,7 @@ _TEXTO_TARJETA = {
     'stats_screen': "Goleadores, asistidores, vallas invictas y mejores notas de la liga y tu equipo.",
     'copa_screen': "Tu copa internacional: fase de liga o grupos, llaves y estadísticas.",
     'copa_nacional_screen': "La llave de la copa de cada país: tu camino va resaltado.",
+    'rivales_screen': "Tu historial contra cada club, con los clásicos y los enemigos primero.",
     'career_screen': "Tus temporadas anteriores, títulos y récords como DT.",
     'album_screen': "Todos los jugadores que has tenido y lo que hicieron contigo.",
     'otras_ligas_screen': "Tablas y resultados de las demás ligas y sus copas, en vivo.",
@@ -465,6 +466,7 @@ def _ayuda_carrera(estado: dict) -> list:
     return [
         (C.R_VOLVER, "Volver", "Regresa al hub (también ESC, Retroceso o Enter)."),
         (C.R_LOGROS, "Logros", "Hitos del DT: los obtenidos con su temporada y jornada, y los que faltan (tecla L)."),
+        (C.R_RIVALES, "Rivales", "Cómo te ha ido contra cada club, clásicos y enemigos primero (tecla R)."),
         (C.R_TOTALES, "Totales", "Resumen de toda tu carrera: temporadas, títulos, puntos, goles y récord."),
         (C.R_BALON_ORO, "Premios", "Balón de Oro y Sudamericano del Año de cada temporada; en negrita si es de tu club."),
         (C.R_TEMPORADAS, "Temporada por temporada", "Posición, puntos, goles y campeones de cada año. ↑ ↓ o rueda para desplazar."),
@@ -472,6 +474,18 @@ def _ayuda_carrera(estado: dict) -> list:
 
 
 AYUDA['career_screen'] = _ayuda_carrera
+
+
+def _ayuda_rivales(estado: dict) -> list:
+    from alpha_football.ui import manga as M, rivales_screen as R
+    return [
+        (R.R_LISTA, "Los rivales", "Clásicos y enemigos arriba; después, los que más has enfrentado con este club. ↑ ↓ o rueda."),
+        (R.R_FICHA, "El elegido", "Cuántas ganaste, empataste y perdiste, y los últimos partidos contra él."),
+        (M.R_VOLVER, "Volver", "Regresa al historial de carrera (también ESC)."),
+    ]
+
+
+AYUDA['rivales_screen'] = _ayuda_rivales
 
 
 # ---------------------------------------------------------------- opciones (principal / playlist)
@@ -1061,9 +1075,11 @@ def _ayuda_album(estado: dict) -> list:
                 (AL.R_TABLA, "Lista", "Clic en un título de columna ordena (S). Clic o Enter abre la ficha; rueda para bajar."),
                 volver]
     if tab == 'temporadas':
-        return [tabs, (_union([AL.R_ANIO_ANT, AL.R_ANIO_SIG]), "Año", "Cambia de temporada (← →)."),
+        return [tabs, (_union([AL.R_ANIO_ANT, AL.R_ANIO_SIG]), "Los años", "Clic en un año o ← →. La cinta roja marca los años con título."),
                 (AL.R_FIGURA, "Figura", "Quien más pesó ese año. Clic abre su ficha."),
-                (AL.R_ONCE, "Mejor once", "Los once con mejor temporada entre nota, partidos y goles."), volver]
+                (AL.R_ONCE, "Mejor once", "Los once con mejor temporada entre nota, partidos y goles."),
+                (AL.R_CAMPANA, "Cómo te fue", "Puesto, puntos, goles y títulos de ese año."),
+                (_union([AL.R_MEJORES, AL.R_MOVIMIENTOS]), "Mejores y movimientos", "Quién mandó en cada cosa, quién llegó y quién se fue."), volver]
     return [tabs, (AL.R_CONTENIDO, "Podios", "Los tres primeros de cada récord contigo. Clic abre su ficha."), volver]
 
 

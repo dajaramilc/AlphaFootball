@@ -253,12 +253,13 @@ def _adaptaciones(estado: dict, user_eq, minutos: dict, puestos: Optional[dict])
 def post_partido_user(estado: dict, user_eq, rival, gf: int, gc: int, reporte: list, minutos: dict,
                       rng: Optional[random.Random] = None, incidencias: Optional[list] = None,
                       incidencias_rival: Optional[list] = None, minutos_rival: Optional[dict] = None,
-                      puestos: Optional[dict] = None) -> list:
+                      puestos: Optional[dict] = None, penales=None) -> list:
     """
     Cierre del partido del user (liga o copa, vivo o instantáneo): físico de ambos equipos,
     lesiones/sanciones por correo, moral, clásico y rachas. Nunca en amistosos.
     v4.0.0: `incidencias`/`incidencias_rival` = las del partido (partido_ctx.incidencias_de); con
     ellas no se sortean lesiones ni rojas al cierre. `minutos_rival` = minutos reales del rival.
+    `penales` = la tanda, (tuyos, suyos) o "4-2", para el historial contra ese rival.
     `puestos` = {jugador.id: puesto que ocupó}: quien juega mucho en uno cercano al suyo lo aprende.
     """
     from alpha_football import energia as E, correo as C, directiva as D
@@ -296,6 +297,9 @@ def post_partido_user(estado: dict, user_eq, rival, gf: int, gc: int, reporte: l
                          f"Tras su expulsión, el jugador se perderá {inc['partidos']} partido(s) {de_comp}.",
                          C.accion('team_screen', "VER DIRECCIÓN DE EQUIPO"))
         _adaptaciones(estado, user_eq, minutos, puestos)
+        from alpha_football import rivalidades as RV
+        tanda = tuple(int(x) for x in penales.split('-')) if isinstance(penales, str) else penales
+        RV.anotar(estado, rival.nombre, gf, gc, RV.en_casa(estado, user_eq), estado.get('match_mode') or 'liga', tanda)
         clasico = es_clasico(user_eq, rival)
         jugaron = {jid for jid, m in minutos.items() if int(m or 0) > 0}
         from alpha_football import enemigos as EN

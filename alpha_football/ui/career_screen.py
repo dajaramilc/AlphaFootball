@@ -213,6 +213,7 @@ R_TOTALES = pygame.Rect(24, 64, 372, 310)
 R_BALON_ORO = pygame.Rect(24, 386, 372, 310)
 R_TEMPORADAS = pygame.Rect(408, 64, SCREEN_W - 432, 632)
 # v0.4.23.0: logros del DT (overlay; botón a la izquierda de VOLVER, tecla L)
+R_RIVALES = pygame.Rect(736, 14, 152, 36)
 R_LOGROS = pygame.Rect(896, 14, 200, 36)
 R_PANEL_LOGROS = pygame.Rect(240, 100, 800, 540)
 FILAS_LOGROS = 8
@@ -328,6 +329,8 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                 if event.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE, pygame.K_RETURN):
                     estado.pop('career_scroll_offset', None)
                     return "volver"
+                if event.key == pygame.K_r:
+                    return 'rivales_screen'
                 if event.key == pygame.K_UP:
                     scroll_delta -= 1
                 elif event.key == pygame.K_DOWN:
@@ -339,7 +342,10 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
         btn_volver = R_VOLVER
         M.cabecera(screen, "Carrera", mouse_pos,
                    f"{estado.get('dt_nombre', 'Míster')} con {mi_equipo.nombre}  ·  "
-                   f"Temporada {estado.get('temporada', 1)}", mi_equipo, btn_volver, R_LOGROS.x - 12)
+                   f"Temporada {estado.get('temporada', 1)}", mi_equipo, btn_volver, R_RIVALES.x - 12)
+        M.boton(screen, R_RIVALES, "RIVALES (R)", R_RIVALES.collidepoint(mouse_pos))
+        if click_pos and R_RIVALES.collidepoint(click_pos):
+            return 'rivales_screen'
         M.boton(screen, R_LOGROS, "LOGROS (L)", R_LOGROS.collidepoint(mouse_pos))
 
         # --- Totales ---

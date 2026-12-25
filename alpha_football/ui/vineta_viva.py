@@ -867,11 +867,31 @@ def _camara(v: dict) -> tuple:
 
 def preparar(v: dict, personas: tuple) -> None:
     """Deja pintadas las piezas que pide el guion (lo pesado), sin tocar la pantalla."""
-    c = Cuadro(None, (0, 0, 10, 10), _camara(v))
-    for t in range(0, MS_GUION, 60):
-        GUIONES[guion(v)](c, personas[0], personas[1], t, v.get('n', 0))
+    ensayar(lambda c, t: GUIONES[guion(v)](c, personas[0], personas[1], t, v.get('n', 0)), camara=_camara(v))
+
+
+def ensayar(actuar, hasta: int = MS_GUION, camara: tuple = (640, 300, .5)) -> None:
+    """Recorre `actuar(cuadro, ms)` sin pantalla y pinta las piezas de todas las poses que use."""
+    c = Cuadro(None, (0, 0, 10, 10), camara)
+    for t in range(0, hasta, 60):
+        actuar(c, t)
     for p, espejo, poses in c.poses.values():
         marioneta.de(p, espejo).preparar(poses)
+
+
+_LISTAS: set = set()
+
+
+def alistar(clave: tuple, actuar, hasta: int = MS_GUION) -> bool:
+    """¿Ya se puede mover esta escena sin tirones? La primera vez la manda a pintar al hilo de vinetas.py."""
+    def pintar():
+        try:
+            ensayar(actuar, hasta)
+        except Exception as e:
+            logger.error(f"No se pudo preparar la escena {clave[0]}: {e}", exc_info=True)
+        _LISTAS.add(clave)
+    V.encargar(('escena viva', *clave), pintar)
+    return clave in _LISTAS
 
 
 def dibujar(screen, v: dict, personas: tuple, rect, ms: float) -> bool:

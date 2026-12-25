@@ -488,7 +488,13 @@ ONCE = (('POR', 1), ('DEF', 4), ('MED', 3), ('DEL', 3))
 
 def anuario(lista: list, temporada: int) -> tuple:
     """(mejor once {posición: [(clave, ficha, fila)]}, figura) de esa temporada."""
-    del_anio = []
+    todos = del_anio(lista, temporada)
+    return {pos: [x for x in todos if x[1]['pos'] == pos][:n] for pos, n in ONCE}, (todos[0] if todos else None)
+
+
+def del_anio(lista: list, temporada: int) -> list:
+    """[(clave, ficha, fila)] de los que jugaron contigo esa temporada, del mejor al peor."""
+    out = []
     for k, ficha, _r in lista:
         partes = [f for t, _c, f in filas(ficha) if t == temporada]
         if not partes:
@@ -498,10 +504,37 @@ def anuario(lista: list, temporada: int) -> tuple:
             continue
         f['nota'] = f['sn'] / f['n'] if f['n'] else 0.0
         f['puntos'] = f['nota'] * min(f['pj'], 20) / 2 + f['g'] * .5 + f['a'] * .3 + f['v'] * .3
-        del_anio.append((k, ficha, f))
-    del_anio.sort(key=lambda x: -x[2]['puntos'])
-    once = {pos: [x for x in del_anio if x[1]['pos'] == pos][:n] for pos, n in ONCE}
-    return once, (del_anio[0] if del_anio else None)
+        out.append((k, ficha, f))
+    return sorted(out, key=lambda x: -x[2]['puntos'])
+
+
+def campana(estado: dict, lista: list, temporada: int) -> dict:
+    """Cómo te fue ese año: club, puesto, puntos, goles, títulos y objetivo. Lo que no conste va en None."""
+    titulos = sorted({cod for _k, f, _r in lista for t, cod in map(marca, f.get('tit') or []) if t == temporada})
+    c = {'club': '', 'pos': None, 'pts': None, 'gf': 0, 'gc': 0, 'titulos': titulos, 'objetivo': ''}
+    mi, liga = estado.get('mi_equipo'), estado.get('liga')
+    if temporada == _temporada(estado) and mi is not None:
+        orden = sorted(getattr(liga, 'equipos', None) or [], key=lambda e: (e.puntos, e.gf - e.gc, e.gf), reverse=True)
+        pos = next((i for i, e in enumerate(orden, 1) if e is mi), None)
+        return dict(c, club=mi.nombre, pos=pos if mi.pj else None, pts=mi.puntos, gf=mi.gf, gc=mi.gc)
+    h = next((h for h in reversed(estado.get('historial') or [])
+              if isinstance(h, dict) and int(h.get('temporada', 0) or 0) == temporada), None)
+    if h is None:
+        clubes = [club for _k, f, _r in lista for t, club, _f in filas(f) if t == temporada]
+        return dict(c, club=max(set(clubes), key=clubes.count) if clubes else '')
+    res = str(h.get('objetivo_resultado') or '')
+    objetivo = {'superado': "Objetivo superado", 'cumplido': "Objetivo cumplido", 'fallado': "Objetivo sin cumplir"}.get(res, '')
+    if h.get('despedido') or h.get('se_fue'):
+        objetivo = "Te despidieron al final" if h.get('despedido') else "Te fuiste a otro club"
+    return dict(c, club=str(h.get('equipo') or ''), pos=h.get('pos') or h.get('posicion'), pts=h.get('pts', h.get('puntos')),
+                gf=h.get('gf', 0), gc=h.get('gc', 0), objetivo=objetivo)
+
+
+def movimientos(lista: list, temporada: int) -> tuple:
+    """(fichas que llegaron, fichas que se fueron) esa temporada; lo más caro primero."""
+    llegan = [f for _k, f, _r in lista if f.get('llega') == temporada and f.get('como') != 'estaba']
+    salen = [f for _k, f, _r in lista if f.get('sale') and f['sale'][0] == temporada]
+    return sorted(llegan, key=lambda f: -int(f.get('precio') or 0)), sorted(salen, key=lambda f: -int(f['sale'][2] or 0))
 
 
 def plata(monto: int) -> str:

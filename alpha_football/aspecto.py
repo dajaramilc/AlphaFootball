@@ -144,6 +144,10 @@ try:
     from alpha_football.data.aspectos import FICHAS
 except ImportError:                             # sin datos generados: todos van con cara genérica
     FICHAS = {}
+try:
+    from alpha_football.data.aspectos_dt import FICHAS_DT          # los entrenadores, por el nombre que llevan en el juego
+except ImportError:
+    FICHAS_DT = {}
 
 
 def _nombre(jugador: Any) -> str:
@@ -152,7 +156,8 @@ def _nombre(jugador: Any) -> str:
 
 def ficha(jugador: Any) -> Optional[dict]:
     """Su ficha, o None si va con una cara genérica."""
-    return FICHAS.get(normal(_nombre(jugador))) or FICHAS.get(getattr(jugador, 'cara', '') or '')
+    quien = normal(_nombre(jugador))
+    return FICHAS.get(quien) or FICHAS.get(getattr(jugador, 'cara', '') or '') or FICHAS_DT.get(quien)
 
 
 @lru_cache(maxsize=4096)

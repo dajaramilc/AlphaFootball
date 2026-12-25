@@ -154,10 +154,16 @@ def vineta_libre(ctx, minuto: int) -> dict:
             'n': tramo % 12, 'titulo': t[tramo % len(t)] if minuto else TITULOS['inicio'][0], 'minuto': minuto, 'lado': lado}
 
 
+_ORDENES_DT = ('mentalidad', 'plan', 'estilo')
+
+
 def _personas(p: dict, v: dict) -> tuple:
     r = p['reparto']
     amb = getattr(p['ctx'], 'ambiente', None)
-    return tuple(V.arbitro(getattr(amb, 'arbitro', '')) if x == 'arbitro' else r.de(x[0], x[1]) if x else None for x in (v['a'], v['b']))
+    a, b = (V.arbitro(getattr(amb, 'arbitro', '')) if x == 'arbitro' else r.de(x[0], x[1]) if x else None for x in (v['a'], v['b']))
+    if v['escena'] == 'dt' and v.get('tipo') in _ORDENES_DT:             # el que grita desde la raya es el técnico
+        a = r.tecnico(v['lado']) or a
+    return a, b
 
 
 def _capas(p: dict, v: dict, tam: tuple, ya: bool = False) -> Optional[tuple]:
@@ -324,6 +330,13 @@ def marcador(screen, local, visitante, gl: int, gv: int, centro: str, debajo: tu
 MS_ESPERA_VIVA = 450                    # lo más que se espera a que estén las piezas; si no, sale el dibujo quieto
 
 
+def llueve(estado: dict) -> bool:
+    """¿Se está jugando bajo el agua? Por el clima del partido o porque ya cayó el aguacero (incidente)."""
+    if getattr(getattr(estado.get('sim_ctx'), 'ambiente', None), 'clima', '') == 'lluvia':
+        return True
+    return any(ev.get('incidente') == 'lluvia_fuerte' for ev in estado.get('sim_eventos_procesados') or [])
+
+
 def vineta(screen, estado: dict, local, visitante, v: dict, animada: bool) -> None:
     """La jugada: título, protagonista y el dibujo. Mientras se dibuja la nueva se ve la anterior."""
     p = _partido(estado, local, visitante)
@@ -344,6 +357,8 @@ def vineta(screen, estado: dict, local, visitante, v: dict, animada: bool) -> No
             VV.dibujar(screen, w, _personas(p, w), R_ESCENA, pygame.time.get_ticks() - p['desde'])
         else:
             V.dibujar(screen, p['capas'], R_ESCENA, p.get('desde', 0), animada)
+        if llueve(estado) and (VV.guion(w) or w.get('escena')) not in ('lluvia', 'charco'):       # esos dos ya traen la suya
+            G.lluvia(screen, R_ESCENA, pygame.time.get_ticks() if animada else 0, 60, R_ESCENA.bottom - 34)
     r = R_VINETA
     M.poligono(screen, [(r.x, r.y), (r.x + 372, r.y), (r.x + 284, r.bottom - 1), (r.x, r.bottom - 1)], M.PAPEL)
     M.poligono(screen, [(r.x, r.y), (r.x + 364, r.y), (r.x + 276, r.bottom - 1), (r.x, r.bottom - 1)], M.TINTA)
@@ -566,6 +581,7 @@ def panel(screen, estado: dict, local, visitante, mouse_pos, con_equipo: bool, m
 # ════════════════════════════════════════════════════════════ la página del gol
 def pagina_gol(screen, estado: dict, local, visitante, plan: dict, pasados: int, animada: bool) -> None:
     """Toda la pantalla: del remate al festejo (gol_animado.py). Clic, Enter o A la saltan."""
+    plan['lluvia'] = llueve(estado)
     G.dibujar(screen, plan, _partido(estado, local, visitante)['reparto'], (local, visitante), pasados, animada)
 
 

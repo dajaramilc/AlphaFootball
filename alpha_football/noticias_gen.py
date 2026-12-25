@@ -194,6 +194,11 @@ def _publicar_resultado(estado: dict, liga, c: dict, importancia: int) -> int:
     if _ya(estado, clave):
         return 0
     titular, cuerpo = _texto_resultado(liga, c)
+    mi = estado.get('mi_equipo')
+    if c['tipo'] == 'clasico' and mi is not None and mi.id in (c['loc'].id, c['vis'].id):
+        from alpha_football import rivalidades as RV
+        otro = c['vis'] if c['loc'].id == mi.id else c['loc']
+        cuerpo += f" El historial contigo al mando de {mi.nombre}: {RV.frase(estado, otro.nombre)}"
     N.publicar(estado, 'resultado', titular, cuerpo, importancia=importancia, equipos=[c['loc'], c['vis']], clave=clave)
     return 1
 
@@ -647,6 +652,37 @@ def _titulos(estado: dict, rng) -> int:
     return n
 
 
+def _cuentas_pendientes(estado: dict, rng) -> int:
+    """Lo que rodea a tus clásicos y enemigos: lo que quedó del último y la previa del que viene."""
+    from alpha_football import rivalidades as RV
+    mi, liga = estado.get('mi_equipo'), estado.get('liga')
+    equipos, t, n = {e.id: e for e in liga.equipos}, estado.get('temporada', 1), 0
+    mios = sorted((p for p in liga.calendario if mi.id in (p.local_id, p.visitante_id)), key=lambda p: p.jornada)
+    rival_de = lambda p: equipos.get(p.visitante_id if p.local_id == mi.id else p.local_id)
+    jugados = [p for p in mios if p.jugado]
+    siguiente = next((p for p in mios if not p.jugado), None)
+    if jugados and jugados[-1].jornada == _ultima_jugada(liga):
+        p, rival = jugados[-1], rival_de(jugados[-1])
+        clave = f"cuentas:{t}:{p.jornada}:{getattr(rival, 'nombre', '')}"
+        if RV.tipo(estado, mi, rival) == 'enemigo' and not _ya(estado, clave):       # el clásico ya sale en los resultados
+            gf, gc = (p.goles_local, p.goles_visitante) if p.local_id == mi.id else (p.goles_visitante, p.goles_local)
+            titular = (f"{mi.nombre} le cobró la cuenta a {rival.nombre}: {gf}-{gc}" if gf > gc else
+                       f"{rival.nombre} se rio en la cara de {mi.nombre}: {gc}-{gf}" if gf < gc else f"{mi.nombre} y {rival.nombre} siguen sin saludarse: {gf}-{gc}")
+            N.publicar(estado, 'resultado', titular, f"Se tenían ganas y se notó en cada pelota. {RV.frase(estado, rival.nombre)}", importancia=4, equipos=[mi, rival], clave=clave)
+            n += 1
+    if siguiente is not None:
+        rival = rival_de(siguiente)
+        tipo, clave = RV.tipo(estado, mi, rival), f"previa:{t}:{siguiente.jornada}:{getattr(rival, 'nombre', '')}"
+        if tipo and not _ya(estado, clave):
+            titular = (f"Se viene el clásico: {mi.nombre} contra {rival.nombre}" if tipo == 'clasico' else f"Hay cuentas pendientes: {mi.nombre} se cruza con {rival.nombre}")
+            racha, veces = RV.con(estado, rival.nombre)['racha']
+            pica = (" En la ciudad ya no se habla de otra cosa." if veces < 2 else f" Son {veces} derrotas seguidas y la gente no lo olvida." if racha == 'P' else
+                    f" Con {veces} victorias seguidas, allá prometen que esta vez sí." if racha == 'G' else " Nadie logra ganarle al otro y eso los tiene peor.")
+            N.publicar(estado, 'declaracion', titular, f"Jornada {siguiente.jornada}. {RV.frase(estado, rival.nombre)}{pica}", importancia=4, equipos=[mi, rival], clave=clave)
+            n += 1
+    return n
+
+
 def generar_jornada(estado: dict, rng=None) -> int:
     """Publica las noticias de la jornada que se acaba de cerrar. Devuelve cuántas publicó."""
     if not estado.get('liga') or not estado.get('mi_equipo'):
@@ -658,7 +694,7 @@ def generar_jornada(estado: dict, rng=None) -> int:
         logger.error(f"noticias_gen: no se pudo preparar la memoria: {e}", exc_info=True)
         return 0
     total = 0
-    for generador in (_titulos, _resultados, _lesiones, _promesas, _candidatos_balon, _candidatos_sudamericano,
+    for generador in (_titulos, _resultados, _cuentas_pendientes, _lesiones, _promesas, _candidatos_balon, _candidatos_sudamericano,
                       _records, _polemico, _transferibles, _no_ven, _logros):
         try:
             total += int(generador(estado, rng) or 0)

@@ -432,6 +432,11 @@ def _reparto(estado: dict, n: dict, equipos, jugadores) -> dict:
                       'pais': getattr(j, 'nacionalidad', '') or '', 'edad': getattr(j, 'edad', 0) or 0, 'cara': getattr(j, 'cara', '') or '',
                       'salto': salto_guardado(estado, j)})
     d = {'clubes': [_color_ficha(e) for e in clubes], 'jugadores': fuera, 'mi_dt': bool(clubes) and clubes[0] is mi}
+    if clubes and clubes[0] is not mi:
+        from alpha_football import entrenadores
+        dt = entrenadores.dt_de(estado, clubes[0]) if isinstance((estado.get('datos_carrera') or {}).get('dts'), dict) else None
+        if dt:
+            d.update(dt=str(dt.get('nombre') or ''), dt_edad=int(dt.get('edad') or 0), dt_pais=str(dt.get('nacionalidad') or ''))
     return dict(d, goles=goles) if goles else d
 
 

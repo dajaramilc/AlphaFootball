@@ -10,7 +10,7 @@ cuida las finanzas y cumple (o no) lo que te pide la directiva.
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![Pygame](https://img.shields.io/badge/Pygame-2.6-B30024)
-![Versión](https://img.shields.io/badge/versión-0.6.0.1-000000)
+![Versión](https://img.shields.io/badge/versión-0.6.0.2-000000)
 ![Plataforma](https://img.shields.io/badge/plataforma-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
 <img src="docs/img/inicio.png" alt="Pantalla de inicio" width="820">
@@ -50,17 +50,18 @@ Lo nuevo de cada versión está en [CHANGELOG.md](CHANGELOG.md).
 - Las otras ligas y copas se juegan en paralelo y se siguen desde OTRAS LIGAS.
 
 **Partido y táctica**
-- Simulación minuto a minuto con viñetas y narración, velocidad x1/x2/x5, cambios y dirección en vivo. El gol se celebra según cómo fue: cabezazo, volea, chilena, penal o tiro libre.
+- Simulación minuto a minuto con jugadas animadas y narración, velocidad x1/x2/x5, cambios y dirección en vivo. Cada gol se ve según cómo fue: cabezazo, chilena, panenka, vaselina, contragolpe y más, hasta 18 formas.
 - 17 formaciones (puedes usar una para atacar y otra para defender) y 9 estilos de DT con ventajas entre estilos de ±6 %.
 - Seis órdenes de equipo (línea, presión, ritmo, ancho, al robarla y entradas), papeles por jugador, marca al crack rival y balón parado. Una canchita animada muestra lo que ordenas y se guardan hasta tres planes.
 - El DT rival cambia su plan durante el partido; tu segundo entrenador te lo cuenta y te aconseja.
-- 40 situaciones de partido con efecto real, doce árbitros con carácter, clima y clubes enemigos.
+- 40 situaciones de partido con efecto real y animación propia, doce árbitros con carácter, clima y clubes enemigos.
+- Charla de vestuario al descanso y antes de los partidos grandes, y tandas de penales jugables: quién patea, a qué lado y a dónde se lanza tu portero.
 - Quince posiciones, con un puesto natural y hasta cuatro secundarios por jugador.
 - Forma en 5 niveles, moral, energía, lesiones, tarjetas y sanciones por competición.
 
 **Entrenamiento**
 - Tres intensidades, enfoque por línea y calendario semanal de entrenos y descansos. Entrenar duro la víspera deja las piernas pesadas.
-- Hasta tres jugadores a la vez en cursos para aprender un puesto o un rasgo.
+- Hasta tres jugadores a la vez en cursos para aprender un puesto o un rasgo. También se adaptan a un puesto cercano jugando en él.
 
 **Mercado**
 - Ventanas de fichajes por fechas; el último día de mercado se juega hora a hora.
@@ -77,6 +78,8 @@ Lo nuevo de cada versión está en [CHANGELOG.md](CHANGELOG.md).
 
 **Carrera del DT**
 - Objetivos por secciones (liga, internacional, finanzas, marca y juveniles) con premios, multas, advertencias y despido.
+- Técnico con la cara que tú armes: sale en las noticias de tu club y en las ruedas de prensa.
+- Historial contra cada rival, clásicos y enemigos con más tensión, y un álbum del club con el resumen de cada temporada.
 - Calificación de DT que te sigue entre clubes y ofertas de otros banquillos; los clubes de la IA también cambian de técnico.
 - Vestuario y moral, 61 eventos con decisiones y 31 logros.
 - Álbum del club: goleadores, títulos y quién creció más contigo.

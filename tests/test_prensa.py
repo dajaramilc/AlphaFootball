@@ -923,7 +923,15 @@ def test_prepartido_ofrece_el_overlay_en_un_clasico():
     _tecla(pygame.K_RETURN)
     assert PS.render(screen, e) is None and not PO.activo(e)             # CONTINUAR cierra el overlay
     _tecla(pygame.K_RETURN)
-    assert PS.render(screen, e) == 'match_screen'                        # ahora sí: JUGAR
+    assert PS.render(screen, e) is None and e.get('prepartido_charla')    # clásico: primero la charla
+    _tecla(pygame.K_1)
+    assert PS.render(screen, e) is None
+    for _ in range(3):
+        _tecla(pygame.K_RETURN)
+        if PS.render(screen, e) == 'match_screen':                       # ahora sí: JUGAR
+            break
+    else:
+        raise AssertionError("la charla no arranca el partido")
 
 
 def test_prepartido_sin_motivo_no_ofrece_nada():
