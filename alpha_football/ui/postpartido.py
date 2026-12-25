@@ -232,7 +232,8 @@ def armar_datos(estado: dict, modo: str, local, visitante, gl: int, gv: int, ctx
     try:   # v0.4.23.0: logros del DT (partidos dirigidos, racha, clásicos, salvado en la última jornada)
         if (modo or 'liga') in ('liga', 'copa'):
             from alpha_football import logros
-            logros.registrar_partido(estado, local, visitante, gl, gv, modo or 'liga', pos_antes=pos_antes)
+            logros.registrar_partido(estado, local, visitante, gl, gv, modo or 'liga', pos_antes=pos_antes,
+                                     eventos=eventos, ctx=ctx, penales=penales)
     except Exception as e:
         logger.error(f"logros del post-partido: {e}")
     return datos

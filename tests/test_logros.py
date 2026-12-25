@@ -1,11 +1,12 @@
-"""0.4.23.0: logros del DT (cada uno publica una noticia) y su overlay en HISTORIAL DE CARRERA. 0.4.25.0: 29 hitos. 0.4.27.0: 31."""
-import sys, os, copy, json
+"""0.4.23.0: logros del DT (cada uno publica una noticia) y su overlay en HISTORIAL DE CARRERA. 0.4.25.0: 29 hitos. 0.4.27.0: 31. 0.6.0.3: 56."""
+import sys, os, copy, json, shutil, tempfile
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ['SDL_VIDEODRIVER'] = 'dummy'
 os.environ['SDL_AUDIODRIVER'] = 'dummy'
 import pygame; pygame.init()
 screen = pygame.display.set_mode((1280, 720))
 from alpha_football import save
+_GUARDAR = save.guardar_en_slot
 save.guardar_en_slot = lambda *a, **k: None
 from test_revision_v291 import estado_carrera   # noqa: E402
 
@@ -13,6 +14,7 @@ from alpha_football import noticias as N
 from alpha_football import logros as G
 from alpha_football.ui import league_screen as L
 from alpha_football.ui import career_screen as C
+from alpha_football.ui import logros_panel as LP
 
 _BASE = None
 IDS = ('titulo_liga', 'final_continental', 'pj_50', 'pj_100', 'pj_200', 'racha_8', 'salvado', 'clasicos_3',
@@ -21,6 +23,10 @@ IDS_NUEVOS = ('bicampeon', 'tricampeon', 'campeon_continental', 'balon_oro', 'pj
               'victorias_100', 'racha_5', 'racha_12', 'invicto_10', 'invicto_20', 'manita', 'muro_5', 'viajero_5',
               'clasicos_5', 'goleador_30', 'millonario', 'temporadas_5', 'temporadas_10',
               'rey_continental', 'el_alpha')                                      # 0.4.27.0
+IDS_0603 = ('ascenso', 'campeon_segunda', 'copa_nacional', 'doblete', 'triplete', 'invicto_liga', 'titulo_dos_clubes',
+            'victorias_200', 'pj_750', 'tanda_1', 'tanda_5', 'remontada', 'clasico_goleada', 'debut_canterano',
+            'canteranos_5', 'canterano_80', 'capitan_trofeo', 'capitan_50', 'capitan_formado', 'ciudad_3', 'ciudad_5',
+            'estadio_5', 'marcas_80', 'historia_1', 'historias_12')
 
 
 def _estado():
@@ -31,6 +37,10 @@ def _estado():
         L.inicializar_calendario_liga(_BASE['liga'])
         for x in _BASE['liga'].equipos:
             x.rival = ''
+        from alpha_football import ciudad
+        c = ciudad.asegurar(_BASE)                                       # club grande: sin ciudad ya cumplida
+        c['nivel'] = {k: 1 for k in c['nivel']}
+        G.logros(_BASE)['revision'] = G._REVISION                        # las partidas viejas tienen sus pruebas
     return copy.deepcopy(_BASE)
 
 
@@ -73,7 +83,10 @@ def test_estructura_y_json():
     assert set(est['contadores']) >= {'pj', 'racha', 'clasicos_seguidos'} and est['obtenidos'] == {}
     json.dumps(d)
     assert G.logros({})['obtenidos'] == {}                               # sin datos_carrera (guardado viejo)
-    assert len(G.LOGROS) == 31 and {x[0] for x in G.LOGROS} == set(IDS) | set(IDS_NUEVOS)
+    assert len(G.LOGROS) == 56 and {x[0] for x in G.LOGROS} == set(IDS) | set(IDS_NUEVOS) | set(IDS_0603)
+    assert set(G.CATEGORIA) == {x[0] for x in G.LOGROS}
+    assert sum(len(v) for v in G._CATEGORIAS.values()) == 56
+    assert set(G._CATEGORIAS) == {'titulos', 'partidos', 'plantel', 'club', 'historias'}
     assert len({x[0] for x in G.LOGROS}) == len(G.LOGROS)                # sin ids repetidos
     assert all(titulo and desc for _id, titulo, desc in G.LOGROS)
 
@@ -399,6 +412,235 @@ def test_el_cierre_de_temporada_revisa_los_logros():
     assert e['temporada'] == 2 and ob.get('titulo_liga', {}).get('temporada') == 1
 
 
+# ------------------------------------------------------------------ 0.6.0.3
+def _campana(e, temporada=1, pos=1, division=1, fase='', derrotas=3, **mas):
+    e.setdefault('historial', []).append(dict({'temporada': temporada, 'equipo': e['mi_equipo'].nombre, 'pos': pos,
+                                               'division': division, 'derrotas': derrotas, 'libertadores': fase}, **mas))
+
+
+def _copa_nacional(e, temporada=1, club=None):
+    e['datos_carrera'].setdefault('titulos_copa_nacional', []).append(
+        {'temporada': temporada, 'pais': 'premier', 'club': club or e['mi_equipo'].nombre})
+
+
+def test_la_segunda_no_es_la_liga():
+    e = _estado()
+    for t in (1, 2, 3):
+        _campana(e, t, division=2)
+    assert G.revisar(e) == ['campeon_segunda']
+    e = _estado()                                                        # registro viejo sin división
+    e['historial'] = [{'temporada': 1, 'equipo': e['mi_equipo'].nombre, 'pos': 1}]
+    e['datos_carrera']['ascendidos'] = {e['mi_equipo'].nombre: 2}
+    assert set(G.revisar(e)) == {'campeon_segunda', 'ascenso'}
+    G.desbloquear(e, 'titulo_liga')                                      # lo ya obtenido no se quita
+    G.revisar(e)
+    assert 'titulo_liga' in _obtenidos(e)
+
+
+def test_ascenso_y_copa_nacional():
+    e = _estado(); _campana(e, pos=2, division=2)
+    assert G.revisar(e) == []
+    e['historial'][-1]['ascenso'] = True
+    assert G.revisar(e) == ['ascenso']
+    e = _estado(); e['datos_carrera']['momentos'] = {'lista': [{'tipo': 'ascenso', 'temporada': 1}]}
+    assert G.revisar(e) == ['ascenso']
+    e = _estado(); _copa_nacional(e)
+    assert G.revisar(e) == ['copa_nacional']
+
+
+def test_doblete_triplete_e_invicto():
+    e = _estado(); _campana(e, 1); _copa_nacional(e, 2)                  # en temporadas distintas no hay doblete
+    assert not {'doblete', 'triplete', 'invicto_liga'} & set(G.revisar(e))
+    _copa_nacional(e, 1)
+    nuevos = G.revisar(e)
+    assert 'doblete' in nuevos and 'triplete' not in nuevos
+    e['datos_carrera']['campeones_copas'] = [{'temporada': 1, 'champions': e['mi_equipo'].nombre}]
+    assert 'triplete' in G.revisar(e)
+    e = _estado(); _campana(e, derrotas=1)
+    assert 'invicto_liga' not in G.revisar(e)
+    _campana(e, 2, division=2, derrotas=0)                               # invicto en segunda no cuenta
+    assert 'invicto_liga' not in G.revisar(e)
+    _campana(e, 3, derrotas=0)
+    assert 'invicto_liga' in G.revisar(e)
+
+
+def test_titulo_con_dos_clubes():
+    e = _estado(); _campana(e, 1); _copa_nacional(e, 2)
+    assert 'titulo_dos_clubes' not in G.revisar(e)
+    _copa_nacional(e, 3, club="Otro FC")
+    assert 'titulo_dos_clubes' in G.revisar(e)
+
+
+def test_umbrales_nuevos_y_tandas():
+    e = _estado(); mi = e['mi_equipo']; rival = _rivales(e)[0]
+    c = G.logros(e)['contadores']
+    c['victorias'], c['pj'] = 198, 748
+    nuevos = G.registrar_partido(e, mi, rival, 1, 0, 'liga')
+    assert 'victorias_200' not in nuevos and 'pj_750' not in nuevos
+    nuevos = G.registrar_partido(e, mi, rival, 1, 0, 'liga')
+    assert 'victorias_200' in nuevos and 'pj_750' in nuevos
+    assert 'tanda_1' not in G.registrar_partido(e, mi, rival, 1, 1, 'copa', penales='3-4')     # perdida
+    assert 'tanda_1' not in G.registrar_partido(e, rival, mi, 1, 1, 'copa', penales='4-3')     # perdida de visitante
+    assert 'tanda_1' in G.registrar_partido(e, rival, mi, 0, 0, 'copa', penales='2-4')
+    for _ in range(3):
+        assert 'tanda_5' not in G.registrar_partido(e, mi, rival, 1, 1, 'copa', penales='5-4')
+    assert 'tanda_5' in G.registrar_partido(e, mi, rival, 1, 1, 'copa', penales='5-4')
+
+
+def _goles(local, visitante, orden):
+    return [{'tipo': 'gol', 'minuto': 10 * (i + 1), 'equipo_id': (local if x == 'l' else visitante).id}
+            for i, x in enumerate(orden)]
+
+
+def test_remontada_y_goleada_en_el_clasico():
+    e = _estado(); mi = e['mi_equipo']; rival = _rivales(e)[0]
+    ev = _goles(mi, rival, 'vllv l'.replace(' ', ''))                    # nunca dos abajo
+    assert 'remontada' not in G.registrar_partido(e, mi, rival, 3, 2, 'liga', eventos=ev)
+    ev = _goles(mi, rival, 'vvll')                                       # empata, no gana
+    assert 'remontada' not in G.registrar_partido(e, mi, rival, 2, 2, 'liga', eventos=ev)
+    ev = _goles(rival, mi, 'llvvv')                                      # de visitante
+    assert 'remontada' in G.registrar_partido(e, rival, mi, 2, 3, 'liga', eventos=ev)
+    assert 'clasico_goleada' not in G.registrar_partido(e, mi, rival, 4, 0, 'liga')            # no es clásico
+    mi.rival = rival.nombre
+    assert 'clasico_goleada' not in G.registrar_partido(e, mi, rival, 2, 0, 'liga')
+    assert 'clasico_goleada' in G.registrar_partido(e, mi, rival, 3, 0, 'liga')
+
+
+def test_canteranos():
+    from alpha_football import partido_ctx as PC
+    e = _estado(); mi = e['mi_equipo']; rival = _rivales(e)[0]
+    once = mi.jugadores[:11]
+    for j in once[:4]:
+        j.canterano = mi.nombre
+    ctx = PC.nuevo_estado(mi, rival, once, rival.jugadores[:11])
+    assert 'canteranos_5' not in G.registrar_partido(e, mi, rival, 0, 0, 'liga', ctx=ctx)
+    once[4].canterano = mi.nombre
+    assert 'canteranos_5' in G.registrar_partido(e, mi, rival, 0, 0, 'liga', ctx=ctx)
+
+    e = _estado(); mi = e['mi_equipo']; j = mi.jugadores[0]
+    j.ataque = j.defensa = j.fisico = j.tecnica = j.mental = 79
+    j.canterano = mi.nombre
+    assert not {'canterano_80', 'debut_canterano'} & set(G.revisar(e))
+    j.ataque = j.defensa = j.fisico = j.tecnica = j.mental = 80
+    assert G.revisar(e) == ['canterano_80']
+    e['datos_carrera']['album'] = {'jugadores': {'x': {'como': 'cantera', 'filas': {}}}}
+    assert 'debut_canterano' not in G.revisar(e)
+    e['datos_carrera']['album']['jugadores']['x']['filas'] = {f"1|{mi.nombre}": "1,0,0,0,6,1"}
+    assert 'debut_canterano' in G.revisar(e)
+
+
+def test_capitanes():
+    e = _estado()
+    assert not {'capitan_trofeo', 'capitan_50', 'capitan_formado'} & set(G.revisar(e))
+    assert 'capitania' not in e['datos_carrera']                         # solo se lee
+    e['datos_carrera']['capitania'] = {'partidos': {'7': 49, '8': 3}, 'trofeos': {}, 'formados': 0}
+    assert G.revisar(e) == []
+    e['datos_carrera']['capitania'] = {'partidos': {'7': 50}, 'trofeos': {'7': 1}, 'formados': 1}
+    assert set(G.revisar(e)) == {'capitan_trofeo', 'capitan_50', 'capitan_formado'}
+
+
+def test_club_e_historias():
+    from alpha_football import ciudad, patrocinios
+    e = _estado(); c = ciudad.asegurar(e); p = patrocinios.datos(e)
+
+    def niveles(n, estadio):
+        c['nivel'] = {k: n for k in c['nivel']}
+        c['nivel']['estadio'] = estadio
+
+    niveles(2, 4); p['reputacion'] = 79
+    assert G.revisar(e) == []
+    niveles(3, 4); p['reputacion'] = 80
+    assert set(G.revisar(e)) == {'ciudad_3', 'marcas_80'}
+    niveles(5, 5)
+    assert set(G.revisar(e)) == {'ciudad_5', 'estadio_5'}
+    d = e['datos_carrera']['historias'] = {'terminadas': []}
+    assert G.revisar(e) == []
+    d['terminadas'] = [{'id': 'h0'}]
+    assert G.revisar(e) == ['historia_1']
+    d['terminadas'] = [{'id': f'h{i}'} for i in range(11)] + [{'id': 'h0'}]        # repetida no suma
+    assert G.revisar(e) == []
+    d['terminadas'].append({'id': 'h11'})
+    assert G.revisar(e) == ['historias_12']
+
+
+def test_copa_alpha_y_retos_no_suman():
+    for clave in ('torneo_libre', 'reto_partido'):
+        e = _estado(); mi = e['mi_equipo']; _campana(e); e[clave] = {'t': 1}
+        assert G.revisar(e) == [] and G.registrar_partido(e, mi, _rivales(e)[0], 9, 0, 'liga') == []
+        assert G.logros(e)['contadores']['pj'] == 0
+
+
+def test_partida_vieja_un_solo_resumen():
+    e = _estado(); del G.logros(e)['revision']
+    for t in range(1, 6):
+        _campana(e, t)
+    G.logros(e)['contadores']['victorias'] = 200
+    antes = len(N.lista(e))
+    nuevos = G.revisar(e)
+    assert {'titulo_liga', 'tricampeon', 'temporadas_5', 'victorias_200'} <= set(nuevos)
+    assert len(N.lista(e)) == antes + 1
+    n = N.lista(e)[0]
+    assert n['titular'].startswith("Logros reconocidos") and "Tricampeón" in n['cuerpo']
+    assert G.revisar(e) == [] and len(N.lista(e)) == antes + 1
+    _copa_nacional(e, 1)                                                 # lo que venga después sí se avisa solo
+    assert set(G.revisar(e)) == {'copa_nacional', 'doblete'} and len(N.lista(e)) == antes + 3
+    e = _estado(); del G.logros(e)['revision']; _copa_nacional(e)        # si es uno solo, va con su noticia
+    antes = len(N.lista(e))
+    assert G.revisar(e) == ['copa_nacional']
+    assert len(N.lista(e)) == antes + 1 and N.lista(e)[0]['titular'].startswith("Logro:")
+
+
+def test_progreso_y_categoria():
+    e = _estado(); G.logros(e)['contadores']['victorias'] = 36
+    filas = {f['id']: f for f in G.para_overlay(e)}
+    assert filas['victorias_50']['progreso'] == (36, 50) and filas['victorias_50']['categoria'] == 'partidos'
+    assert filas['titulo_liga']['progreso'] is None and filas['historia_1']['progreso'] is None
+    assert filas['historias_12']['progreso'] == (0, 12) and filas['ciudad_3']['progreso'] == (1, 3)
+    G.logros(e)['contadores']['victorias'] = 70
+    G.desbloquear(e, 'pj_50')
+    filas = {f['id']: f for f in G.para_overlay(e)}
+    assert filas['victorias_50']['progreso'] == (50, 50) and filas['pj_50']['progreso'] == (50, 50)
+
+
+def test_el_cierre_reconoce_el_ascenso():
+    from alpha_football.ui.resumen_temporada_screen import avanzar_nueva_temporada
+    e = _estado(); arriba = e['liga']
+    abajo = e['segunda_division'][arriba.tipo]
+    mi = abajo.equipos[0]
+    e['liga'], e['mi_equipo'], e['liga_usuario_division'] = abajo, mi, 2
+    L.inicializar_calendario_liga(abajo)
+    _poner_posicion(e, 1)
+    avanzar_nueva_temporada(e)
+    assert e['historial'][-1]['ascenso'] and e['historial'][-1]['division'] == 2
+    assert {'ascenso', 'campeon_segunda'} <= _obtenidos(e) and 'titulo_liga' not in _obtenidos(e)
+
+
+def test_partida_del_leicester():
+    from alpha_football.ui.menu import _aplicar_estado_cargado
+    from alpha_football.ui.save_slots_screen import estado_juego_actual
+    copia = os.path.expanduser('~/.cache/afx/leicester/slot_1.json')
+    if not os.path.exists(copia):
+        return
+    with tempfile.TemporaryDirectory() as carpeta:
+        shutil.copy(copia, save.ruta_slot(1, carpeta))
+
+        def cargar():
+            e = {}
+            assert _aplicar_estado_cargado(e, save.cargar_slot(1, carpeta))
+            return e
+
+        e = cargar()
+        antes = len(N.lista(e))
+        nuevos = G.revisar(e)
+        print(f"    Leicester reconoce: {nuevos}")
+        assert len(N.lista(e)) <= antes + 1 and len(G.para_overlay(e)) == len(G.LOGROS)
+        obtenidos = _obtenidos(e)
+        _GUARDAR(estado_juego_actual(e), 1, "Leicester", carpeta)
+        e = cargar()
+        assert _obtenidos(e) == obtenidos and G.logros(e)['revision'] == G._REVISION
+        assert G.revisar(e) == []
+
+
 # ------------------------------------------------------------------ interfaz
 def test_career_overlay():
     e = _estado()
@@ -418,17 +660,28 @@ def test_career_overlay():
     _clic((5, 5))                                                        # clic fuera del panel lo cierra
     assert C.render(screen, e) is None and not e['career_logros']
     _tecla(pygame.K_l); C.render(screen, e)
-    _clic(C.R_PANEL_LOGROS.center)                                       # clic dentro no lo cierra
+    _clic((LP.R_PANEL.centerx, LP.R_PANEL.bottom - 6))                     # clic dentro no lo cierra
     assert C.render(screen, e) is None and e['career_logros'] is True
-    for _ in range(len(C.filas_logros(e))):                                                   # la rueda desplaza sin pasarse
+    for _ in range(len(G.LOGROS)):                                            # la rueda desplaza sin pasarse
         _rueda(-1); C.render(screen, e)
-    assert e['career_logros_scroll'] == len(C.filas_logros(e)) - C.FILAS_LOGROS
-    for _ in range(len(C.filas_logros(e))):
+    assert e['career_logros_scroll'] == LP.tope(e) == LP.renglones(len(G.LOGROS)) - LP.FILAS
+    for _ in range(len(G.LOGROS)):
         _rueda(1); C.render(screen, e)
     assert e['career_logros_scroll'] == 0
     _tecla(pygame.K_DOWN); C.render(screen, e)
     assert e['career_logros_scroll'] == 1
-    assert all(C.R_PANEL_LOGROS.contains(C.rect_fila_logro(i)) for i in range(C.FILAS_LOGROS))
+    vistos = []                                                          # las secciones, con flechas y con clic
+    for k, r in LP.rects_secciones()[1:]:
+        _tecla(pygame.K_RIGHT); C.render(screen, e)
+        assert LP.seccion(e) == k and e['career_logros_scroll'] == 0
+        vistos += [f['id'] for f in LP.visibles(e)]
+        assert all(f['categoria'] == k for f in LP.visibles(e))
+    assert sorted(vistos) == sorted(i for i, _t, _d in G.LOGROS)                                 # ninguno se queda sin sección
+    _clic(LP.rects_secciones()[0][1].center); C.render(screen, e)
+    assert LP.seccion(e) == 'todos'
+    avances = [LP._avance(f) for f in LP.visibles(e) if not f['obtenido']]
+    assert avances == sorted(avances, reverse=True)                      # el más cercano, primero
+    assert all(LP.R_PANEL.contains(LP.rect_logro(i)) for i in range(LP.FILAS * LP.COLUMNAS))
     for i in IDS[:4]:
         G.desbloquear(e, i)
     pygame.event.clear()

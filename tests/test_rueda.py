@@ -86,7 +86,7 @@ def test_listas():
     e['historial'] = [{'temporada': i, 'equipo': 'Club', 'pos': 3, 'pts': 40} for i in range(1, 31)]
     recorrer(career_screen, e, career_screen.R_TEMPORADAS.center, lambda: e.get('career_scroll_offset', 0))
     e['career_logros'] = True
-    recorrer(career_screen, e, career_screen.R_PANEL_LOGROS.center, lambda: e.get('career_logros_scroll', 0))
+    recorrer(career_screen, e, career_screen.logros_panel.R_PANEL.center, lambda: e.get('career_logros_scroll', 0))
     e['career_logros'] = False
 
     mi = e['mi_equipo']

@@ -37,6 +37,8 @@
 - El Real Madriz ahora se llama Real Vardrid, también en las partidas ya empezadas.
 - Al técnico y a los presidentes ya no se les salen las rodillas del pantalón.
 - La Copa Alpha va aparte: no suma títulos, logros ni trofeos a tu carrera.
+- Veinticinco logros nuevos, ahora 56, en cinco grupos (títulos, partidos, plantel, club e historias), con cuánto te falta en los que se cuentan. En las partidas ya empezadas se reconoce lo que ya habías hecho, con una sola noticia.
+- La segunda división ya no cuenta como «Campeón de liga», «Bicampeón» ni «Tricampeón»; los logros ya obtenidos se conservan.
 
 ## 0.6.0.2 (24 de diciembre de 2026)
 

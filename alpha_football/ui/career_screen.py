@@ -107,7 +107,7 @@ def draw_pitch_lines(screen: pygame.Surface) -> None:
     """Se conserva por las llamadas viejas: en papel no hay marcas de cancha de fondo."""
 
 
-from alpha_football.ui import manga as M, navegacion   # noqa: E402
+from alpha_football.ui import logros_panel, manga as M, navegacion   # noqa: E402
 from alpha_football import copas_nacionales as NAC   # noqa: E402
 
 
@@ -216,78 +216,6 @@ R_TEMPORADAS = pygame.Rect(408, 64, SCREEN_W - 432, 632)
 R_LIBRO = pygame.Rect(700, 14, 128, 36)        # el libro de tus historias (tecla B)
 R_RIVALES = pygame.Rect(836, 14, 128, 36)
 R_LOGROS = pygame.Rect(972, 14, 128, 36)
-R_PANEL_LOGROS = pygame.Rect(240, 100, 800, 540)
-FILAS_LOGROS = 8
-ALTO_FILA_LOGRO = 52
-_GRIS_LOGRO = COLORS['azul']
-_velo_logros = None
-
-
-def filas_logros(estado: dict) -> list:
-    """Las filas del overlay: los logros obtenidos (el más reciente arriba) y después los pendientes."""
-    from alpha_football import logros
-    return logros.para_overlay(estado)
-
-
-def rect_fila_logro(i: int) -> pygame.Rect:
-    return pygame.Rect(R_PANEL_LOGROS.x + 16, R_PANEL_LOGROS.y + 62 + i * ALTO_FILA_LOGRO,
-                       R_PANEL_LOGROS.w - 32, ALTO_FILA_LOGRO - 4)
-
-
-def _manejar_logros(estado: dict, event) -> None:
-    """Con el overlay abierto consume todos los eventos: Esc, Retroceso, Enter, L o un clic fuera lo cierran."""
-    maximo = max(0, len(filas_logros(estado)) - FILAS_LOGROS)
-    paso = 0
-    if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-        if not R_PANEL_LOGROS.collidepoint(event.pos):
-            estado['career_logros'] = False
-    elif event.type == pygame.MOUSEWHEEL:
-        paso = -event.y
-    elif event.type == pygame.KEYDOWN:
-        if event.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE, pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_l):
-            estado['career_logros'] = False
-        elif event.key == pygame.K_UP:
-            paso = -1
-        elif event.key == pygame.K_DOWN:
-            paso = 1
-    if paso:
-        estado['career_logros_scroll'] = max(0, min(maximo, int(estado.get('career_logros_scroll', 0) or 0) + paso))
-
-
-def _dibujar_logros(screen: pygame.Surface, estado: dict) -> None:
-    """El panel de logros sobre toda la pantalla: ✓ dorado con "T3 · J12" los obtenidos, atenuados los pendientes."""
-    global _velo_logros
-    filas = filas_logros(estado)
-    scroll = max(0, min(max(0, len(filas) - FILAS_LOGROS), int(estado.get('career_logros_scroll', 0) or 0)))
-    estado['career_logros_scroll'] = scroll
-    if _velo_logros is None or _velo_logros.get_size() != (SCREEN_W, SCREEN_H):
-        _velo_logros = pygame.Surface((SCREEN_W, SCREEN_H), pygame.SRCALPHA)
-        _velo_logros.fill((0, 0, 0, 170))
-    screen.blit(_velo_logros, (0, 0))
-    M.vineta(screen, R_PANEL_LOGROS)
-    obtenidos = sum(1 for f in filas if f['obtenido'])
-    M.titulo_bloque(screen, R_PANEL_LOGROS, "Logros del DT", f"{obtenidos} de {len(filas)}", 52)
-    M.deslizador(screen, (R_PANEL_LOGROS.right - 12, rect_fila_logro(0).y, 6, FILAS_LOGROS * ALTO_FILA_LOGRO - 4), scroll,
-                 FILAS_LOGROS, len(filas), R_PANEL_LOGROS, lambda n: estado.__setitem__('career_logros_scroll', n))
-    dorado = COLORS.get('dorado', (255, 215, 0))
-    for k, f in enumerate(filas[scroll:scroll + FILAS_LOGROS]):
-        r = rect_fila_logro(k)
-        pygame.draw.rect(screen, COLORS['sel'] if f['obtenido'] else COLORS['caja'], r)
-        if f['obtenido']:
-            pygame.draw.rect(screen, dorado, r, width=1)
-            pygame.draw.lines(screen, dorado, False, [(r.x + 14, r.centery), (r.x + 22, r.centery + 8),
-                                                      (r.x + 36, r.centery - 8)], 4)
-            draw_text(screen, f['titulo'], (r.x + 52, r.y), size='md', color='dorado', shadow=False)
-            draw_text(screen, f['descripcion'], (r.x + 52, r.y + 26), size='sm', color='blanco', shadow=False)
-            cuando = f"T{f['temporada']} · J{f['jornada']}"
-            draw_text(screen, cuando, (r.right - 14 - get_font('sm').size(cuando)[0], r.y + 14), size='sm',
-                      color='azul', shadow=False)
-        else:
-            pygame.draw.circle(screen, _GRIS_LOGRO, (r.x + 25, r.centery), 9, 2)
-            screen.blit(get_font('md').render(f['titulo'], True, _GRIS_LOGRO), (r.x + 52, r.y))
-            screen.blit(get_font('sm').render(f['descripcion'], True, _GRIS_LOGRO), (r.x + 52, r.y + 26))
-    draw_text(screen, "↑ ↓ o rueda: desplazar · Esc o clic fuera: cerrar",
-              (R_PANEL_LOGROS.x + 18, R_PANEL_LOGROS.bottom - 34), size='sm', color='azul', shadow=False)
 
 
 def palmares(estado: dict) -> list:
@@ -320,7 +248,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
             if event.type == pygame.QUIT:
                 return "quit"
             if estado.get('career_logros'):       # v0.4.23.0: el overlay de logros consume todo
-                _manejar_logros(estado, event)
+                logros_panel.manejar(estado, event)
                 continue
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 click_pos = event.pos
@@ -340,7 +268,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                 elif event.key == pygame.K_DOWN:
                     scroll_delta += 1
                 elif event.key == pygame.K_l:
-                    estado['career_logros'], estado['career_logros_scroll'] = True, 0
+                    logros_panel.abrir(estado)
 
         draw_gradient_bg(screen)
         btn_volver = R_VOLVER
@@ -440,10 +368,10 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
             estado.pop('career_scroll_offset', None)
             return "volver"
         if click_pos and R_LOGROS.collidepoint(click_pos):
-            estado['career_logros'], estado['career_logros_scroll'] = True, 0
+            logros_panel.abrir(estado)
         if estado.get('career_logros'):
             rueda.bloquear()
-            _dibujar_logros(screen, estado)
+            logros_panel.dibujar(screen, estado)
     except Exception as general_error:
         logger.error(f"Error en career_screen: {general_error}", exc_info=True)
         return "volver"

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-ALPHA FOOTBALL — Logros del DT (v0.4.25.0: de 9 a 29 hitos; v0.4.27.0: 31).
+ALPHA FOOTBALL — Logros del DT (v0.4.25.0: de 9 a 29 hitos; v0.4.27.0: 31; v0.6.0.3: 56, con categoría y progreso).
 Hitos de la carrera. Cada uno que se desbloquea queda en `datos_carrera['logros']` y publica una noticia
 'logro' de importancia 5 con un botón que abre HISTORIAL DE CARRERA. Lógica pura sobre `estado`: nada de pygame
 (el overlay vive en ui/career_screen.py).
@@ -8,7 +8,9 @@ Hitos de la carrera. Cada uno que se desbloquea queda en `datos_carrera['logros'
     datos_carrera['logros'] = {'obtenidos': {id: {'temporada', 'jornada'}},
                                'contadores': {'pj', 'racha', 'clasicos_seguidos', 'victorias', 'invicto',
                                               'derrotas_seguidas', 'sin_ganar', 'porteria_cero',
-                                              'visitante_ganados'}}
+                                              'visitante_ganados', 'tandas'},
+                               'revision': versión con la que ya se repasó la partida}
+    datos_carrera['capitania'] = {'partidos': {id: n}, 'trofeos': {id: n}, 'formados': n}   (solo se lee)
 """
 from __future__ import annotations
 
@@ -52,7 +54,47 @@ LOGROS = [
     ('millonario', "Caja fuerte", "Junta 550 millones de dólares en la caja del club."),
     ('temporadas_5', "Cinco temporadas", "Completa 5 temporadas al frente del club."),
     ('temporadas_10', "Una década", "Completa 10 temporadas al frente del club."),
+    # v0.6.0.3
+    ('ascenso', "El ascensor va para arriba", "Sube a primera división."),
+    ('campeon_segunda', "Rey del potrero", "Gana la segunda división."),
+    ('copa_nacional', "Copa en casa", "Gana la copa nacional."),
+    ('doblete', "Doblete", "Gana la liga de primera y la copa nacional la misma temporada."),
+    ('triplete', "Triplete, y que lloren", "Gana liga, copa nacional y copa internacional la misma temporada."),
+    ('invicto_liga', "Ni un rasguño", "Gana la liga de primera sin perder un partido."),
+    ('titulo_dos_clubes', "Trotamundos con trofeo", "Gana títulos con dos clubes distintos."),
+    ('victorias_200', "200 victorias", "Gana 200 partidos oficiales."),
+    ('pj_750', "750 partidos", "Dirige 750 partidos oficiales (liga y copa)."),
+    ('tanda_1', "Sangre fría", "Gana una tanda de penales en un partido oficial."),
+    ('tanda_5', "Dueño de los doce pasos", "Gana 5 tandas de penales en partidos oficiales."),
+    ('remontada', "Esto no se acaba hasta que se acaba", "Gana un partido oficial que perdías por dos goles."),
+    ('clasico_goleada', "Baile en el clásico", "Gana un clásico por 3 goles de diferencia o más."),
+    ('debut_canterano', "Se lo dije a mi tía", "Haz debutar a un canterano tuyo."),
+    ('canteranos_5', "Jardín de infantes", "Pon cinco canteranos en el once de un partido oficial."),
+    ('canterano_80', "Hecho en casa", "Un canterano tuyo llega a 80 de media."),
+    ('capitan_trofeo', "¡Arriba, capitán!", "Tu capitán levanta un trofeo."),
+    ('capitan_50', "La cinta ya es suya", "Un mismo capitán llega a 50 partidos."),
+    ('capitan_formado', "Fábrica de líderes", "Un capitán tuyo se hace líder con la cinta."),
+    ('ciudad_3', "Ya no huele a potrero", "Lleva la ciudad deportiva al nivel 3."),
+    ('ciudad_5', "La envidia del barrio", "Lleva la ciudad deportiva al nivel 5."),
+    ('estadio_5', "Coloso con goteras nuevas", "Lleva el estadio al nivel 5."),
+    ('marcas_80', "Hasta las ollas patrocinan", "Alcanza 80 de reputación comercial."),
+    ('historia_1', "Había una vez", "Termina una historia."),
+    ('historias_12', "La biblioteca completa", "Termina las 12 historias."),
 ]
+_CATEGORIAS = {
+    'titulos': ('titulo_liga', 'bicampeon', 'tricampeon', 'final_continental', 'campeon_continental', 'rey_continental',
+                'el_alpha', 'ascenso', 'campeon_segunda', 'copa_nacional', 'doblete', 'triplete', 'invicto_liga',
+                'titulo_dos_clubes'),
+    'partidos': ('pj_50', 'pj_100', 'pj_200', 'pj_300', 'pj_500', 'pj_750', 'victorias_50', 'victorias_100',
+                 'victorias_200', 'racha_5', 'racha_8', 'racha_12', 'invicto_10', 'invicto_20', 'manita', 'muro_5',
+                 'viajero_5', 'salvado', 'clasicos_3', 'clasicos_5', 'clasico_goleada', 'tanda_1', 'tanda_5',
+                 'remontada'),
+    'plantel': ('balon_oro', 'fichaje_84', 'goleador_30', 'debut_canterano', 'canteranos_5', 'canterano_80',
+                'capitan_trofeo', 'capitan_50', 'capitan_formado'),
+    'club': ('millonario', 'temporadas_5', 'temporadas_10', 'ciudad_3', 'ciudad_5', 'estadio_5', 'marcas_80'),
+    'historias': ('historia_1', 'historias_12'),
+}
+CATEGORIA = {i: cat for cat, ids in _CATEGORIAS.items() for i in ids}
 _INFO = {i: (titulo, desc) for i, titulo, desc in LOGROS}
 # (logro, contador, umbral): se desbloquea cuando el contador llega al umbral
 _UMBRALES = (('pj_50', 'pj', 50), ('pj_100', 'pj', 100), ('pj_200', 'pj', 200), ('pj_300', 'pj', 300),
@@ -60,13 +102,17 @@ _UMBRALES = (('pj_50', 'pj', 50), ('pj_100', 'pj', 100), ('pj_200', 'pj', 200), 
              ('racha_5', 'racha', 5), ('racha_8', 'racha', 8), ('racha_12', 'racha', 12),
              ('invicto_10', 'invicto', 10), ('invicto_20', 'invicto', 20), ('muro_5', 'porteria_cero', 5),
              ('viajero_5', 'visitante_ganados', 5), ('clasicos_3', 'clasicos_seguidos', 3),
-             ('clasicos_5', 'clasicos_seguidos', 5))
+             ('clasicos_5', 'clasicos_seguidos', 5), ('victorias_200', 'victorias', 200), ('pj_750', 'pj', 750),
+             ('tanda_1', 'tandas', 1), ('tanda_5', 'tandas', 5))
 _CONTADORES = ('pj', 'racha', 'clasicos_seguidos', 'victorias', 'invicto', 'derrotas_seguidas', 'sin_ganar',
-               'porteria_cero', 'visitante_ganados')
+               'porteria_cero', 'visitante_ganados', 'tandas')
 _DIFERENCIA_MANITA = 5
 _MEDIA_LUJO = 84
 _GOLES_GOLEADOR = 30
 _CAJA_MILLONARIO = 550_000_000          # v0.4.27.0: antes 1.000 M
+_DIFERENCIA_CLASICO = 3
+_CANTERANOS_ONCE = 5
+_REVISION = 2                           # v0.6.0.3: la primera pasada de una partida reconoce lo ya cumplido
 _ACCION = {'pantalla': 'career_screen', 'texto': "VER LOGROS"}
 
 
@@ -99,7 +145,7 @@ def logros(estado: dict) -> dict:
 
 
 def desbloquear(estado: dict, logro_id: str, temporada: Optional[int] = None,
-                jornada: Optional[int] = None) -> Optional[dict]:
+                jornada: Optional[int] = None, avisar: bool = True) -> Optional[dict]:
     """Marca el logro como obtenido y publica su noticia. None si ya estaba o no existe."""
     info = _INFO.get(logro_id)
     if info is None:
@@ -111,6 +157,8 @@ def desbloquear(estado: dict, logro_id: str, temporada: Optional[int] = None,
     t = int(temporada if temporada is not None else (estado.get('temporada', 1) or 1))
     j = int(jornada if jornada is not None else (getattr(liga, 'jornada_actual', 0) or 0))
     est['obtenidos'][logro_id] = {'temporada': t, 'jornada': j}
+    if not avisar:
+        return {'tipo': 'logro', 'logro': logro_id}
     titulo, descripcion = info
     try:
         from alpha_football import noticias
@@ -120,6 +168,24 @@ def desbloquear(estado: dict, logro_id: str, temporada: Optional[int] = None,
         # el logro ya quedó guardado: solo falta la noticia, que no debe tumbar el cierre del partido
         logger.error(f"logros: no se pudo publicar la noticia de {logro_id}: {e}", exc_info=True)
         return {'tipo': 'logro', 'logro': logro_id}
+
+
+def _publicar_resumen(estado: dict, ids: list, temporada: Optional[int], jornada: Optional[int]) -> None:
+    """Una sola noticia para los logros que se reconocen de golpe en una partida ya empezada."""
+    try:
+        from alpha_football import noticias
+        ob = logros(estado)['obtenidos'][ids[0]]
+        noticias.publicar(estado, 'logro', f"Logros reconocidos: {len(ids)} de tu carrera",
+                          "Lo que ya habías hecho ahora cuenta: " + ", ".join(_INFO[i][0] for i in ids) + ".",
+                          importancia=5, accion=dict(_ACCION), clave="logro:retro",
+                          temporada=ob['temporada'] if temporada is None else temporada,
+                          jornada=ob['jornada'] if jornada is None else jornada)
+    except Exception as e:
+        logger.error(f"logros: no se pudo publicar el resumen: {e}", exc_info=True)
+
+
+def _fuera_de_carrera(estado: dict) -> bool:
+    return bool(estado.get('torneo_libre') or estado.get('reto_partido'))       # la Copa Alpha y los retos van aparte
 
 
 def _es_mi(estado: dict, equipo) -> bool:
@@ -150,13 +216,17 @@ def _salvado(estado: dict, pos_antes: Optional[int]) -> bool:
 
 
 def registrar_partido(estado: dict, local, visitante, gl: int, gv: int, modo: str,
-                      pos_antes: Optional[int] = None) -> list:
+                      pos_antes: Optional[int] = None, eventos: Optional[list] = None, ctx=None,
+                      penales: Optional[str] = None) -> list:
     """Cuenta un partido oficial del user (liga o copa) y devuelve los ids desbloqueados con él.
-    `pos_antes` = puesto de liga antes del partido (para 'salvado')."""
+    `pos_antes` = puesto de liga antes del partido (para 'salvado'); `eventos` y `ctx` son los del partido
+    (remontada y once de canteranos) y `penales` el marcador de la tanda, local-visitante."""
     nuevos: list = []
     try:
-        if modo not in ('liga', 'copa') or estado.get('mi_equipo') is None or estado.get('torneo_libre'):      # la Copa Alpha va aparte
+        if modo not in ('liga', 'copa') or estado.get('mi_equipo') is None or _fuera_de_carrera(estado):
             return nuevos
+        if logros(estado).get('revision') != _REVISION:
+            revisar(estado)
         es_local = _es_mi(estado, local)
         gf, gc = (int(gl), int(gv)) if es_local else (int(gv), int(gl))
         gano = gf > gc
@@ -170,14 +240,24 @@ def registrar_partido(estado: dict, local, visitante, gl: int, gv: int, modo: st
         c['porteria_cero'] = c['porteria_cero'] + 1 if gc == 0 else 0
         if not es_local:                                         # solo los partidos de visitante cuentan para esta racha
             c['visitante_ganados'] = c['visitante_ganados'] + 1 if gano else 0
+        tanda = re.findall(r'\d+', str(penales or ''))
+        if len(tanda) == 2 and int(tanda[0]) != int(tanda[1]) and (int(tanda[0]) > int(tanda[1])) == es_local:
+            c['tandas'] += 1
         from alpha_football.data.clasicos import es_clasico
-        if es_clasico(local, visitante):                         # los partidos que no son clásico no tocan la cuenta
+        clasico = es_clasico(local, visitante)
+        if clasico:                                              # los partidos que no son clásico no tocan la cuenta
             c['clasicos_seguidos'] = c['clasicos_seguidos'] + 1 if gano else 0
         candidatos = [i for i, contador, umbral in _UMBRALES if c[contador] >= umbral]
         if gf - gc >= _DIFERENCIA_MANITA:
             candidatos.append('manita')
         if modo == 'liga' and _salvado(estado, pos_antes):
             candidatos.append('salvado')
+        if clasico and gf - gc >= _DIFERENCIA_CLASICO:
+            candidatos.append('clasico_goleada')
+        if gano and _peor_diferencia(eventos, local, es_local) <= -2:
+            candidatos.append('remontada')
+        if ctx is not None and _canteranos_titulares(estado, ctx, 'l' if es_local else 'v') >= _CANTERANOS_ONCE:
+            candidatos.append('canteranos_5')
         for logro_id in candidatos:
             if desbloquear(estado, logro_id):
                 nuevos.append(logro_id)
@@ -204,20 +284,161 @@ def _hay_fichaje_de_lujo(estado: dict) -> bool:
     """Una compra tuya (propio, con tu club de destino) de media >= 84 EN EL MOMENTO de fichar: lee el historial de
     pases, que guarda la media de entonces; un jugador que llegó con 80 y creció no cuenta. Un guardado viejo sin
     historial no lo desbloquea hasta el próximo fichaje."""
-    club = getattr(estado.get('mi_equipo'), 'nombre', None)
+    clubes = _mis_clubes(estado)
     historial = (estado.get('datos_carrera') or {}).get('historial_pases') or []
-    return bool(club) and any(
-        isinstance(p, dict) and p.get('propio') and str(p.get('a')) == club
+    return any(
+        isinstance(p, dict) and p.get('propio') and str(p.get('a')) in clubes
         and int(p.get('media', 0) or 0) >= _MEDIA_LUJO for p in historial)
 
 
-def _titulos_de_liga(historial: list) -> int:
-    return sum(1 for h in historial if h.get('pos') == 1)
+def _peor_diferencia(eventos: Optional[list], local, es_local: bool) -> int:
+    """Lo más abajo que estuvo tu marcador durante el partido."""
+    diferencia = peor = 0
+    for ev in sorted((e for e in eventos or [] if e.get('tipo') == 'gol'), key=lambda e: e.get('minuto', 0)):
+        lado = ev.get('lado') or ('l' if ev.get('equipo_id') == getattr(local, 'id', None) else 'v')
+        diferencia += 1 if (lado == 'l') == es_local else -1
+        peor = min(peor, diferencia)
+    return peor
 
 
-def _hay_goleador(estado: dict) -> bool:
+def _canteranos_titulares(estado: dict, ctx, lado: str) -> int:
+    mios = _mis_clubes(estado)
+    return sum(1 for k, j in ctx.jugadores.items()
+               if ctx.lado_jugador.get(k) == lado and ctx.entrada.get(k) == 0 and getattr(j, 'canterano', '') in mios)
+
+
+def _historial(estado: dict) -> list:
+    return [h for h in (estado.get('historial') or []) if isinstance(h, dict)]
+
+
+def _dc(estado: dict) -> dict:
+    return estado.get('datos_carrera') or {}
+
+
+def _mis_clubes(estado: dict) -> set:
+    return {c for c in [getattr(estado.get('mi_equipo'), 'nombre', None)] + [h.get('equipo') for h in _historial(estado)] if c}
+
+
+def _fichas_album(estado: dict) -> list:
+    return [f for f in ((_dc(estado).get('album') or {}).get('jugadores') or {}).values() if isinstance(f, dict)]
+
+
+def _momentos(estado: dict, tipo: str) -> list:
+    return [m for m in (_dc(estado).get('momentos') or {}).get('lista') or [] if m.get('tipo') == tipo]
+
+
+def _marcas_album(estado: dict, codigo: str) -> set:
+    """Temporadas en que alguien de tu plantel tiene anotado ese título."""
+    return {int(t.partition(':')[0]) for f in _fichas_album(estado) for t in f.get('tit') or []
+            if t.partition(':')[2] == codigo}
+
+
+def _subio_al_cerrar(estado: dict, h: dict) -> bool:
+    anotada = (_dc(estado).get('ascendidos') or {}).get(h.get('equipo'))
+    return anotada is not None and anotada == int(h.get('temporada', 0) or 0) + 1
+
+
+def _palmares(estado: dict) -> set:
+    """{(temporada, 'liga'|'liga2'|'copa_nacional'|'internacional'|'intercontinental', club)} de todo lo que quedó
+    guardado de tu carrera. Los registros viejos no dicen la división: la delatan el álbum, los momentos o el ascenso."""
+    titulos = set()
+    for m in _momentos(estado, 'titulo'):
+        cod = str(m.get('codigo') or '')
+        cod = 'internacional' if cod in ('champions', 'libertadores') else cod
+        titulos.add((int(m.get('temporada_de') or m.get('temporada') or 0), cod, str(m.get('club') or '')))
+    segundas = _marcas_album(estado, 'liga2') | {t for t, cod, _c in titulos if cod == 'liga2'}
+    continentales = _dc(estado).get('campeones_copas') or []
+    for h in _historial(estado):
+        t, club = int(h.get('temporada', 0) or 0), str(h.get('equipo') or '')
+        if h.get('pos') == 1:
+            division = h.get('division') or (2 if t in segundas or _subio_al_cerrar(estado, h) else 1)
+            titulos.add((t, 'liga2' if division == 2 else 'liga', club))
+        if _es_campeon(h.get('libertadores')) or club and any(
+                c.get('temporada') == t and club in (c.get('champions'), c.get('libertadores')) for c in continentales):
+            titulos.add((t, 'internacional', club))
+    for c in _dc(estado).get('titulos_copa_nacional') or []:
+        titulos.add((int(c.get('temporada', 0) or 0), 'copa_nacional', str(c.get('club') or '')))
+    return titulos
+
+
+def _temporadas_con(estado: dict, codigo: str) -> set:
+    return {t for t, cod, _c in _palmares(estado) if cod == codigo}
+
+
+def _titulos_de_liga(estado: dict) -> int:
+    """Ligas de primera ganadas; la segunda no cuenta."""
+    titulos = _palmares(estado)
+    return sum(1 for h in _historial(estado) if h.get('pos') == 1
+               and (int(h.get('temporada', 0) or 0), 'liga', str(h.get('equipo') or '')) in titulos)
+
+
+def _doblete(estado: dict) -> set:
+    return _temporadas_con(estado, 'liga') & _temporadas_con(estado, 'copa_nacional')
+
+
+def _liga_invicta(estado: dict) -> bool:
+    primeras = _temporadas_con(estado, 'liga')
+    return any(h.get('derrotas') == 0 and h.get('pos') == 1 and h.get('temporada') in primeras for h in _historial(estado))
+
+
+def _ascendio(estado: dict) -> bool:
+    return bool(_momentos(estado, 'ascenso') or _marcas_album(estado, 'ascenso')) or any(
+        h.get('ascenso') or _subio_al_cerrar(estado, h) for h in _historial(estado))
+
+
+def _balon_en_casa(estado: dict) -> bool:
+    """Para partidas viejas: la gala ya desbloquea el logro cuando se entrega."""
+    mios = {(int(h.get('temporada', 0) or 0), h.get('equipo')) for h in _historial(estado)}
+    mios.add((int(estado.get('temporada', 1) or 1), getattr(estado.get('mi_equipo'), 'nombre', None)))
+    return any((p.get('temporada'), (p.get('ganador') or {}).get('equipo')) in mios
+               for p in _dc(estado).get('balon_oro') or [] if isinstance(p, dict))
+
+
+def _debuto_canterano(estado: dict) -> bool:
+    if _momentos(estado, 'debut'):
+        return True
+    from alpha_football import album
+    return any(f.get('como') == 'cantera' and album.resumen(f)['pj'] > 0 for f in _fichas_album(estado))
+
+
+def _mejor_canterano(estado: dict) -> int:
+    mios = _mis_clubes(estado)
+    medias = [int(j.overall) for j in getattr(estado.get('mi_equipo'), 'jugadores', None) or []
+              if getattr(j, 'canterano', '') in mios]
+    medias += [int(f.get('mmax', 0) or 0) for f in _fichas_album(estado) if f.get('como') == 'cantera']
+    return max(medias, default=0)
+
+
+def _capitania(estado: dict, clave: str) -> int:
+    """Lo más alto de cada capitán en 'partidos' o 'trofeos', o los 'formados'."""
+    v = (_dc(estado).get('capitania') or {}).get(clave) or 0
+    return int(max(v.values(), default=0) if isinstance(v, dict) else v)
+
+
+def _nivel_ciudad(estado: dict) -> int:
+    from alpha_football import ciudad
+    c = ciudad.asegurar(estado)
+    return ciudad.nivel_general(c['nivel']) if c else 0
+
+
+def _nivel_estadio(estado: dict) -> int:
+    from alpha_football import ciudad
+    c = ciudad.asegurar(estado)
+    return c['nivel']['estadio'] if c else 0
+
+
+def _reputacion(estado: dict) -> int:
+    p = _dc(estado).get('patrocinios') or {}
+    return int(p.get('reputacion', 0) or 0) if p.get('club') == getattr(estado.get('mi_equipo'), 'nombre', None) else 0
+
+
+def _historias_terminadas(estado: dict) -> int:
+    return len({t.get('id') for t in (_dc(estado).get('historias') or {}).get('terminadas') or []})
+
+
+def _max_goles(estado: dict) -> int:
     jugadores = getattr(estado.get('mi_equipo'), 'jugadores', None) or []
-    return any(int(getattr(j, 'goles', 0) or 0) >= _GOLES_GOLEADOR for j in jugadores)
+    return max((int(getattr(j, 'goles', 0) or 0) for j in jugadores), default=0)
 
 
 def _caja(estado: dict) -> int:
@@ -236,6 +457,9 @@ def _copas_ganadas(estado: dict) -> set:
         for tipo in ('champions', 'libertadores'):
             if CP.campeon(estado, tipo) == user:
                 ganadas.add(tipo)
+    mios = {(int(h.get('temporada', 0) or 0), h.get('equipo')) for h in _historial(estado)}
+    for c in _dc(estado).get('campeones_copas') or []:
+        ganadas.update(t for t in ('champions', 'libertadores') if (c.get('temporada'), c.get(t)) in mios)
     est['copas_ganadas'] = sorted(ganadas)
     return ganadas
 
@@ -248,45 +472,101 @@ def _gano_intercontinental(estado: dict) -> bool:
                               for h in reg.get('historial') or [])
 
 
+# logro -> (cuánto llevas, meta); los de meta 1 son de sí o no y no muestran progreso
+_MEDIDAS = {
+    'bicampeon': (_titulos_de_liga, 2), 'tricampeon': (_titulos_de_liga, 3),
+    'rey_continental': (lambda e: len(_copas_ganadas(e)), 2),
+    'titulo_dos_clubes': (lambda e: len({c for _t, _cod, c in _palmares(e) if c}), 2),
+    'goleador_30': (_max_goles, _GOLES_GOLEADOR), 'millonario': (_caja, _CAJA_MILLONARIO),
+    'temporadas_5': (lambda e: len(_historial(e)), 5), 'temporadas_10': (lambda e: len(_historial(e)), 10),
+    'canterano_80': (_mejor_canterano, 80), 'capitan_50': (lambda e: _capitania(e, 'partidos'), 50),
+    'ciudad_3': (_nivel_ciudad, 3), 'ciudad_5': (_nivel_ciudad, 5), 'estadio_5': (_nivel_estadio, 5),
+    'marcas_80': (_reputacion, 80), 'historias_12': (_historias_terminadas, 12),
+    **{i: (lambda e, k=k: logros(e)['contadores'][k], n) for i, k, n in _UMBRALES},
+}
+# 'salvado', 'manita', 'clasico_goleada', 'remontada' y 'canteranos_5' solo se ven en el partido
+_HECHOS = {
+    'titulo_liga': lambda e: _titulos_de_liga(e) >= 1,
+    'final_continental': lambda e: any(_es_final(t) for t in _fases(e)),
+    'campeon_continental': lambda e: any(_es_campeon(t) for t in _fases(e)),
+    'el_alpha': _gano_intercontinental,
+    'balon_oro': _balon_en_casa,
+    'fichaje_84': _hay_fichaje_de_lujo,
+    'ascenso': _ascendio,
+    'campeon_segunda': lambda e: bool(_temporadas_con(e, 'liga2')),
+    'copa_nacional': lambda e: bool(_temporadas_con(e, 'copa_nacional')),
+    'doblete': lambda e: bool(_doblete(e)),
+    'triplete': lambda e: bool(_doblete(e) & _temporadas_con(e, 'internacional')),
+    'invicto_liga': _liga_invicta,
+    'debut_canterano': _debuto_canterano,
+    'capitan_trofeo': lambda e: _capitania(e, 'trofeos') >= 1,
+    'capitan_formado': lambda e: _capitania(e, 'formados') >= 1,
+    'historia_1': lambda e: _historias_terminadas(e) >= 1,
+}
+
+
+def _fases(estado: dict) -> list:
+    return [h.get('libertadores') for h in _historial(estado)] + [estado.get('copa_mejor_fase_temp')]
+
+
+def _cumplido(estado: dict, logro_id: str) -> bool:
+    if logro_id in _HECHOS:
+        return _HECHOS[logro_id](estado)
+    if logro_id in _MEDIDAS:
+        medir, meta = _MEDIDAS[logro_id]
+        return medir(estado) >= meta
+    return False
+
+
 def revisar(estado: dict, temporada: Optional[int] = None, jornada: Optional[int] = None) -> list:
-    """Los logros que salen de mirar el estado (títulos, finales y copas, fichaje de lujo, goleador, caja,
-    temporadas cumplidas). Se llama al cerrar cada jornada y al cerrar la temporada; devuelve los ids
-    recién desbloqueados. 'balon_oro' lo desbloquea la gala del premio (premios.py), no esta revisión."""
+    """Los logros que salen de mirar el estado guardado. Se llama al cerrar cada jornada y al cerrar la temporada;
+    devuelve los ids recién desbloqueados. La primera pasada de una partida reconoce lo ya cumplido y, si son
+    varios, los cuenta en una sola noticia."""
     nuevos: list = []
-    historial = [h for h in (estado.get('historial') or []) if isinstance(h, dict)]
-    fases = [h.get('libertadores') for h in historial] + [estado.get('copa_mejor_fase_temp')]
-    comprobaciones = (
-        ('titulo_liga', lambda: _titulos_de_liga(historial) >= 1),
-        ('bicampeon', lambda: _titulos_de_liga(historial) >= 2),
-        ('tricampeon', lambda: _titulos_de_liga(historial) >= 3),
-        ('final_continental', lambda: any(_es_final(t) for t in fases)),
-        ('campeon_continental', lambda: any(_es_campeon(t) for t in fases)),
-        ('rey_continental', lambda: len(_copas_ganadas(estado)) >= 2),
-        ('el_alpha', lambda: _gano_intercontinental(estado)),
-        ('fichaje_84', lambda: _hay_fichaje_de_lujo(estado)),
-        ('goleador_30', lambda: _hay_goleador(estado)),
-        ('millonario', lambda: _caja(estado) >= _CAJA_MILLONARIO),
-        ('temporadas_5', lambda: len(historial) >= 5),
-        ('temporadas_10', lambda: len(historial) >= 10),
-    )
-    for logro_id, se_cumple in comprobaciones:
+    if _fuera_de_carrera(estado):
+        return nuevos
+    est = logros(estado)
+    primera = est.get('revision') != _REVISION
+    for logro_id, _titulo, _desc in LOGROS:
         try:
-            if se_cumple() and desbloquear(estado, logro_id, temporada, jornada):
+            if (logro_id not in est['obtenidos'] and _cumplido(estado, logro_id)
+                    and desbloquear(estado, logro_id, temporada, jornada, avisar=not primera)):
                 nuevos.append(logro_id)
         except Exception as e:
             logger.error(f"logros: no se pudo revisar {logro_id}: {e}", exc_info=True)
+    if primera and estado.get('mi_equipo') is not None:
+        est['revision'] = _REVISION
+        if len(nuevos) == 1:
+            del est['obtenidos'][nuevos[0]]
+            desbloquear(estado, nuevos[0], temporada, jornada)
+        elif nuevos:
+            _publicar_resumen(estado, nuevos, temporada, jornada)
     return nuevos
 
 
+def _progreso(estado: dict, logro_id: str, obtenido: bool) -> Optional[tuple]:
+    medir, meta = _MEDIDAS.get(logro_id, (None, 1))
+    if meta <= 1:
+        return None
+    if obtenido:
+        return meta, meta
+    try:
+        return max(0, min(meta, int(medir(estado)))), meta
+    except Exception as e:
+        logger.error(f"logros: no se pudo medir {logro_id}: {e}", exc_info=True)
+        return 0, meta
+
+
 def para_overlay(estado: dict) -> list:
-    """[{'id','titulo','descripcion','obtenido','temporada','jornada'}]: los obtenidos primero (el más reciente
-    arriba) y después los pendientes en el orden de LOGROS."""
+    """[{'id','titulo','descripcion','categoria','progreso','obtenido','temporada','jornada'}]: los obtenidos primero
+    (el más reciente arriba) y después los pendientes en el orden de LOGROS. `progreso` es (hecho, meta) o None."""
     obtenidos = logros(estado)['obtenidos']
     orden = {i: n for n, i in enumerate(obtenidos)}
     filas = []
     for logro_id, titulo, descripcion in LOGROS:
         ob = obtenidos.get(logro_id) if isinstance(obtenidos.get(logro_id), dict) else None
         filas.append({'id': logro_id, 'titulo': titulo, 'descripcion': _con_copas(descripcion), 'obtenido': ob is not None,
+                      'categoria': CATEGORIA[logro_id], 'progreso': _progreso(estado, logro_id, ob is not None),
                       'temporada': int((ob or {}).get('temporada', 0) or 0),
                       'jornada': int((ob or {}).get('jornada', 0) or 0)})
     hechos = sorted((f for f in filas if f['obtenido']),

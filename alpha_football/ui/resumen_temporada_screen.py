@@ -212,6 +212,8 @@ def _avanzar(estado: dict) -> None:
                 "gf": _tuyo['gf'],
                 "gc": _tuyo['gc'],
                 "campeon_liga": campeon_nombre,
+                "division": liga_division,
+                "derrotas": mi_equipo.pp,
                 "libertadores": mejor_fase,
                 # Información del bono (se muestra en el resumen de la temporada)
                 "bono_liga": bono_liga,
@@ -346,6 +348,13 @@ def _avanzar(estado: dict) -> None:
         movimientos = _promo['movimientos']
         if user_asc:
             _album.anotar_titulo(estado, 'ascenso', temp_anterior)
+            try:
+                if estado['historial'][-1]['temporada'] == temp_anterior:
+                    estado['historial'][-1]['ascenso'] = True
+                from alpha_football import logros as _logros_asc
+                _logros_asc.revisar(estado, temporada=temp_anterior, jornada=int(getattr(liga, 'num_jornadas', 0) or 0))
+            except Exception as e_la:
+                logger.error(f"Error al revisar el logro del ascenso: {e_la}")
         elif user_des:
             from alpha_football import momentos as _momentos
             _momentos.descenso(estado, temp_anterior)
