@@ -148,8 +148,9 @@ def test_el_cierre_fija_el_presupuesto_y_avisa():
     mi.balance = 999_000_000
     e['temporada'] = 2
     e['historial'] = [{'temporada': 1, 'equipo': mi.nombre, 'objetivo_resultado': 'cumplido', 'campeon_liga': 'Otro'}]
+    from alpha_football import crecimiento as CR
+    base = int(CR.factor(e, 'chequera') * F.presupuesto_base(mi, e['liga'].tipo, 1))      # el pilar de la chequera
     F.cierre_temporada(e)
-    base = F.presupuesto_base(mi, e['liga'].tipo, 1)
     esperado = F.presupuesto_temporada(base, 999_000_000, 'cumplido')
     ahorro = min(int(base * F.AHORRO_TOPE_PCT), F.TECHO_PRESUPUESTO - esperado['total'])   # el 25% topa en 30% de la base
     assert mi.balance == esperado['total'] + ahorro < 999_000_000

@@ -219,9 +219,28 @@ def _de_jugadores(estado, m, rng):
                 dict(equipos=[eq], jugadores=[p], dato=p.edad, importancia=3)
 
 
+def _del_tamano(estado, m, rng):
+    """Desde la mitad de la temporada: si el club va camino de cambiar de escalón (crecimiento.py)."""
+    from alpha_football import crecimiento as CR
+    liga, mi, t = estado['liga'], estado['mi_equipo'], estado.get('temporada', 1)
+    i = CR.info(estado)
+    if G._ultima_jugada(liga) < int(liga.num_jornadas) // 2 or i is None:
+        return
+    va = CR.escalon_de(i['va'])
+    if va == i['escalon']:
+        return
+    sube, nombre = va > i['escalon'], CR.nombre_escalon(va).lower()
+    yield 8, f"tamano:{t}:{va}", 'escalon', (
+        (f"{mi.nombre} va camino de ser un club {nombre}", f"{mi.corto}, camino de ser {nombre}") if sube else
+        (f"{mi.nombre} puede dejar de ser {i['nombre'].lower()}", f"{mi.corto} se puede achicar")), (
+        "Obras, gente en la tribuna y cuentas claras: si la temporada cierra así, el club sube un escalón." if sube else
+        f"Lo que más pesa hoy: {CR.NOMBRE[i['flojo']].lower()}. Si nada cambia de aquí al final, el club baja un escalón."), \
+        dict(equipos=[mi], importancia=4, categoria='ascenso' if sube else 'crisis')
+
+
 def generar(estado: dict, rng) -> int:
     m, posibles = _memoria(estado), []
-    for fuente in (_de_rachas, _de_la_tabla, _de_jugadores):
+    for fuente in (_de_rachas, _de_la_tabla, _de_jugadores, _del_tamano):
         try:
             posibles += [x for x in fuente(estado, m, rng) if x[1] not in m['vistas']]
         except Exception as e:

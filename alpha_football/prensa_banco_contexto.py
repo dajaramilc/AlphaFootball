@@ -5,7 +5,7 @@ Solo datos (nada de lógica, nada de pygame): `prensa.py` los fusiona con su BAN
 
 - BANCO_CONTEXTO: motivos nuevos. Copa: fase de liga / de grupos (`grupos*`), ida y vuelta de las eliminatorias
   (`copa_ida`, `vuelta_*`, `copa_penales`). Liga: último partido y título / descenso matemáticos (`titulo_cerca`,
-  `campeon_ya`, `descendido`, `ultima_jornada`, `salvado`).
+  `campeon_ya`, `descendido`, `ultima_jornada`, `salvado`). Club: `club_crece` y `club_mengua`, tras cambiar de escalón.
 - 'post' va por resultado del partido (gana | empata | pierde) salvo los motivos de copa que se deciden por la
   eliminatoria (`copa_penales`, `vuelta_remontada_ok`, `vuelta_ventaja_perdida`): ahí 'gana' = tú avanzas y
   'pierde' = quedas fuera. 'cualquiera' sirve si el resultado no importa; 'campeon_sin_ganar' es el título cerrado
@@ -615,6 +615,45 @@ BANCO_CONTEXTO = {
             ],
         },
     },
+    # ------------------------------------------------------------------ el tamaño del club (solo en la previa)
+    'club_crece': {
+        'pre': [
+            _q("{club} ya no es el club que era. ¿Le pesa el traje nuevo?",
+               m="Pesaba más el viejo, que venía remendado. Este equipo se ganó cada peldaño.",
+               h="Crecer en los papeles es fácil. Falta que se note los domingos.",
+               i="Un poco en los hombros. En la nevera de la sede, en cambio, por fin hay hielo.",
+               p="Que le pregunten a {rival}, que hasta el año pasado ni nos saludaba."),
+            _q("Más presupuesto, marcas más grandes, más gente. ¿Se acabaron las excusas?",
+               a="Nunca me gustaron. Ahora además salen caras: hay que ganar.",
+               d="La directiva hizo su parte y el cuerpo técnico hará la suya. Vamos paso a paso.",
+               m="Se acabó la espera. Este club quiere más y yo también.",
+               s="De la plata habla el presidente. Yo hablo de {rival}."),
+        ],
+        'post': {r: [_q("¿Ya se siente el nuevo tamaño de {club}?",
+                        h="Se siente en la responsabilidad. Lo demás hay que ganárselo cada semana.",
+                        m="Se siente en la tribuna, y eso empuja.",
+                        i="En la fila para entrar al parqueadero, sobre todo.",
+                        d="Los clubes crecen despacio. Los titulares, más rápido.")] for r in ('gana', 'empata', 'pierde')},
+    },
+    'club_mengua': {
+        'pre': [
+            _q("{club} se achicó este año. ¿Con qué se levanta esto?",
+               m="Con once que corran y una hinchada que no se bajó del bus. Eso no lo recorta nadie.",
+               h="Con trabajo y sin prometer nada. Nos ganamos este lugar, para mal.",
+               a="Ganando. Lo demás son discursos, y de esos ya tuvimos suficientes.",
+               i="Con cinta y alambre, como todo en esta casa."),
+            _q("Hay menos plata y algunas figuras miran la puerta. ¿Le preocupa?",
+               d="Es parte del oficio. El que esté, que esté convencido.",
+               a="La puerta es grande. El que quiera salir, que avise antes del partido.",
+               e="Tengo jugadores con palabra. Me quedo con los que entrenaron hoy bajo la lluvia.",
+               s="Las salidas las maneja la oficina. Hoy el tema es {rival}."),
+        ],
+        'post': {r: [_q("¿Este partido dice algo del momento de {club}?",
+                        h="Dice que hay que seguir. No estamos para mucho más.",
+                        m="Dice que aquí nadie se rindió.",
+                        s="Un partido dice lo que dice un partido.",
+                        a="Dice que todavía hay que mejorar todo.")] for r in ('gana', 'empata', 'pierde')},
+    },
 }
 
 # Cómo se llama cada motivo nuevo en el overlay (y en la noticia de la declaración).
@@ -637,6 +676,8 @@ MOTIVO_TEXTO_CONTEXTO = {
     'descendido': "Con el descenso consumado",
     'ultima_jornada': "Última jornada de liga",
     'salvado': "Salvados del descenso",
+    'club_crece': "El club subió de escalón",
+    'club_mengua': "El club bajó de escalón",
 }
 
 

@@ -586,6 +586,15 @@ def info(estado: dict) -> Optional[dict]:
         'historia': c['historia']}
 
 
+def salto_reciente(estado: dict) -> int:
+    """+1 o −1 si tu club cambió de escalón al cerrar la temporada pasada; 0 si no."""
+    c = asegurar(estado)
+    h = c['historia'][-1] if c and c['historia'] else None
+    if h is None or int(h['t']) != int(estado.get('temporada', 1) or 1) - 1:
+        return 0
+    return (h['esc'] > h['esc_antes']) - (h['esc'] < h['esc_antes'])
+
+
 def ranking(estado: dict) -> list:
     """Los clubes de tu liga por tamaño: [(club, tamaño)]."""
     return sorted(((e, tamano(e)) for e in estado['liga'].equipos), key=lambda x: -x[1])

@@ -25,10 +25,12 @@ MOTIVOS = ('copa_final', 'copa_semi', 'clasico', 'titulo', 'descenso', 'lider', 
            'grupos', 'grupos_lider', 'grupos_clasificado', 'grupos_peligro', 'grupos_milagro', 'grupos_eliminado',
            'copa_ida', 'vuelta_ventaja', 'vuelta_remontada', 'vuelta_igualada', 'copa_penales',
            'vuelta_remontada_ok', 'vuelta_ventaja_perdida',
-           'titulo_cerca', 'campeon_ya', 'descendido', 'ultima_jornada', 'salvado')
+           'titulo_cerca', 'campeon_ya', 'descendido', 'ultima_jornada', 'salvado',
+           'club_crece', 'club_mengua')      # el club cambió de tamaño al cerrar la temporada pasada (crecimiento.py)
 # solo se eligen si lo demás no pide conferencia; las goleadas se deciden con el marcador (postpartido)
 _BAJA_PRIORIDAD = ('lider', 'debut', 'cierre', 'racha_mala', 'racha_buena', 'lesionados', 'favorito', 'david',
-                   'rival_directo', 'figura', 'copa_ronda', 'grupos', 'grupos_lider', 'grupos_clasificado')
+                   'rival_directo', 'figura', 'copa_ronda', 'grupos', 'grupos_lider', 'grupos_clasificado',
+                   'club_crece', 'club_mengua')
 # v0.4.27.0: motivos de copa cuyo banco del postpartido se elige por quién avanza (gana = avanzas), no por el marcador
 _MOTIVOS_POR_LLAVE = ('copa_final', 'copa_semi', 'copa_ronda', 'copa_penales', 'vuelta_remontada_ok',
                       'vuelta_ventaja_perdida')
@@ -641,6 +643,8 @@ def contexto(estado: dict, local, visitante, modo: str, pos: Optional[int] = Non
                                         if rival is not None and x.id == getattr(rival, 'id', None)), 0)
             ctx['jornada'] = _jornada_de_liga(estado)
             ctx['quedan'] = int(getattr(liga, 'num_jornadas', 0) or 0) - ctx['jornada'] + 1
+            from alpha_football import crecimiento
+            ctx['salto'] = crecimiento.salto_reciente(estado)
             ctx['diferencia_lider'] = getattr(tabla[0], 'puntos', 0) - getattr(mi, 'puntos', 0)
     except Exception as e:
         logger.error(f"prensa: no se pudo leer el contexto de la conferencia: {e}")
@@ -948,6 +952,8 @@ def _motivo_contextual(ctx: dict, fase: str) -> Optional[str]:
     n, puesto, rival, jornada = ctx['n'], ctx['puesto'], ctx['rival_puesto'], ctx['jornada']
     if jornada == 1:
         return 'debut'
+    if fase == 'pre' and jornada <= 3 and ctx.get('salto'):
+        return 'club_crece' if ctx['salto'] > 0 else 'club_mengua'
     if ctx['quedan'] == 1:                                   # v0.4.27.0: el último partido de la liga
         return 'ultima_jornada'
     if 0 < ctx['quedan'] <= 2:

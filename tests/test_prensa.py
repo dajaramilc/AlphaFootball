@@ -167,7 +167,7 @@ def test_banco_completo():
     contexto_ = {'grupos', 'grupos_lider', 'grupos_clasificado', 'grupos_peligro', 'grupos_milagro',
                  'grupos_eliminado', 'copa_ida', 'vuelta_ventaja', 'vuelta_remontada', 'vuelta_igualada',
                  'copa_penales', 'vuelta_remontada_ok', 'vuelta_ventaja_perdida', 'titulo_cerca', 'campeon_ya',
-                 'descendido', 'ultima_jornada', 'salvado'}
+                 'descendido', 'ultima_jornada', 'salvado', 'club_crece', 'club_mengua'}
     assert set(P.BANCO) == antiguos | nuevos | contexto_
     assert set(P.MOTIVO_TEXTO) >= set(P.BANCO)
     # los que no tienen alguno de los grupos: sin post (previa sola), sin pre (postpartido solo) o con post por llave

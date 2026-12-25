@@ -103,11 +103,12 @@ Lo nuevo de cada versión está en [CHANGELOG.md](CHANGELOG.md).
 **Carrera del DT**
 - Objetivos por secciones (liga, internacional, finanzas, marca, juveniles y ciudad deportiva) con premios, multas, advertencias y despido.
 - Técnico con la cara que tú armes (peinado, barba, forma de la cara, gafas y ropa): sale en las noticias de tu club y en las ruedas de prensa.
+- Tu club crece o se achica: cinco pilares (vitrina, hinchada, chequera, ciudad deportiva y cantera) y cinco escalones, De barrio a Gigante, que cambian presupuesto, marcas, exigencias y quién quiere venir. Los demás clubes también.
 - Historial contra cada rival, con clásicos y enemigos.
 - Calificación de DT que te sigue entre clubes y ofertas de otros banquillos; los clubes de la IA también cambian de técnico.
 - Doce historias por capítulos con jugadores de tu plantel, 113 decisiones y 38 finales.
 - Grandes momentos en escena, con 83 escenas a color y catorce celebraciones de campeón: tu primer día, títulos, ascensos, fichajes, debuts y despedidas, guardados para volver a verlos.
-- Vestuario y moral, 61 eventos con decisiones y 31 logros.
+- Vestuario y moral, 61 eventos con decisiones y 60 logros.
 - Álbum del club: leyendas, goleadores, títulos y quién creció más contigo, y cada temporada con su figura, su mejor once, cómo te fue y quién llegó o se fue.
 
 **Noticias y prensa**
@@ -118,7 +119,7 @@ Lo nuevo de cada versión está en [CHANGELOG.md](CHANGELOG.md).
 
 **Aspecto y sonido**
 - Todo el juego en manga: negro, blanco y rojo, con tres intros animadas que se turnan.
-- Cada figura se parece al futbolista que parodia; el resto usa un set de caras genéricas. También tienen cara 159 técnicos rivales. Los clubes tienen su color, su camiseta y un escudo reconocible.
+- Cada figura se parece al futbolista que parodia; el resto usa un set de caras genéricas. También tienen cara los 182 técnicos rivales. Los clubes tienen su color, su camiseta y un escudo reconocible.
 - 281 marcas de parodia con logo.
 - Efectos de sonido al moverse, elegir, entrar y volver. Se apagan en OPCIONES.
 

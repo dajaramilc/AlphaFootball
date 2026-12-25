@@ -293,7 +293,7 @@ def ofertas_de(estado: dict, espacio: str) -> list:
 def generar_ofertas(estado: dict, espacio: str, rng: Optional[random.Random] = None, factor: float = 1.0,
                     anterior: Optional[dict] = None) -> list:
     """Ofertas para un espacio vacío (reemplazan a las que hubiera): la renovación de `anterior`
-    si cumplió su objetivo, y 2 marcas nuevas de rubros libres (3 desde que el club es Grande). Retorna las nuevas."""
+    si cumplió su objetivo, y hasta 2 marcas nuevas de rubros libres. Retorna las nuevas."""
     p = datos(estado)
     azar = rng or random.Random()
     p['ofertas'] = [o for o in p['ofertas'] if o.get('espacio') != espacio]
@@ -325,7 +325,7 @@ def generar_ofertas(estado: dict, espacio: str, rng: Optional[random.Random] = N
     for m in candidatas:
         if m[1] not in {x[1] for x in elegidas}:
             elegidas.append(m)
-        if len(elegidas) == (3 if esc >= 4 else 2):
+        if len(elegidas) == 2:
             break
     for m in elegidas:
         variacion = azar.uniform(0.95, 1.05)

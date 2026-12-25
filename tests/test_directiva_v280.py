@@ -56,6 +56,7 @@ def test_definir_objetivo_una_vez_por_temporada():
 
 def test_confianza():
     e = estado_carrera()
+    e['mi_equipo'].estrellas = 3.0            # club modesto: perder cuesta 3 (en un gigante, 4)
     assert D.confianza(e) == D.CONFIANZA_INICIAL
     D.actualizar_confianza(e, 2, 0)
     assert D.confianza(e) == D.CONFIANZA_INICIAL + 3

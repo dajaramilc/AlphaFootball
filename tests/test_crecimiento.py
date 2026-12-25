@@ -224,7 +224,8 @@ def test_los_pilares_dan_algo():
     assert CR.marca_lejana(5, ("A", "r", 'ambiciosa', 'europa')) and not CR.marca_lejana(3, ("A", "r", 'ambiciosa', 'global'))
     e['mi_equipo'].estrellas = 5.0
     P.datos(e)['contratos']['camiseta'] = None
-    assert len(P.generar_ofertas(e, 'camiseta', random.Random(1))) == 3
+    region = {m[0]: m[3] for m in P.marcas_para(e)}
+    assert {region[o['marca']] for i in range(8) for o in P.generar_ofertas(e, 'camiseta', random.Random(i))} == {'global'}
 
 
 def test_partida_vieja_cuenta_lo_ya_ganado():
@@ -283,6 +284,33 @@ def test_pase_de_figuras():
     assert m["Ventas que dolieron"] == -1.5
     CR.por_pase(e, j, "Otro", mi.nombre)
     assert m["Fichajes que ilusionan"] == 1
+
+
+def test_la_prensa_y_las_noticias_hablan_del_tamano():
+    from alpha_football import prensa as PR, noticias_temporada as NT, historias as H
+    e = _e()
+    mi = e['mi_equipo']
+    ctx = {'n': 12, 'puesto': 6, 'rival_puesto': 9, 'jornada': 2, 'quedan': 20, 'derrotas': 0, 'sin_ganar': 0, 'racha': 0,
+           'lesionados': 0, 'goles_figura': 0}
+    assert PR._motivo_contextual(ctx, 'pre') is None
+    assert PR._motivo_contextual({**ctx, 'salto': 1}, 'pre') == 'club_crece'
+    assert PR._motivo_contextual({**ctx, 'salto': -1}, 'pre') == 'club_mengua'
+    assert PR._motivo_contextual({**ctx, 'salto': 1, 'jornada': 9}, 'pre') is None
+    c = CR.asegurar(e)
+    c['historia'] = [{'t': 1, 'antes': 50, 'total': 62, 'esc_antes': 3, 'esc': 4, 'pilares': dict(c['pilares']), 'movs': {}}]
+    assert CR.salto_reciente(e) == 0
+    e['temporada'] = 2
+    assert CR.salto_reciente(e) == 1
+    for p in e['liga'].calendario:
+        p.jugado = p.jornada <= 12
+    c['pilares'] = dict.fromkeys(CR.PILARES, CR.tamano(mi) - 30)
+    c['ciudad'][1] -= 40
+    m = NT._memoria(e)
+    salida = list(NT._del_tamano(e, m, random.Random(1)))
+    assert len(salida) == 1 and salida[0][2] == 'escalon' and 'puede dejar de ser' in salida[0][3][0], salida
+    h = c['pilares']['hinchada']
+    H.aplicar(e, {}, [('hinchada', 10)], random.Random(1))
+    assert abs(CR.asegurar(e)['pilares']['hinchada'] - h - 3) < 0.01
 
 
 if __name__ == '__main__':

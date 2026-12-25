@@ -81,7 +81,7 @@ LOGROS = [
     ('sube_escalon', "Ya no cabemos en el bus", "Haz que tu club suba un escalón de tamaño."),
     ('club_grande', "El barrio nos queda chico", "Lleva a Grande a un club que tomaste más abajo."),
     ('club_gigante', "De la tienda de la esquina al mundo", "Lleva a Gigante a un club que tomaste De barrio o Modesto."),
-    ('cinco_pilares', "La mesa no cojea", "Pon los cinco pilares de tu club en 60 o más."),
+    ('cinco_pilares', "La mesa no cojea", "Toma un club que no sea grande y sube sus cinco pilares a 60."),
     ('historia_1', "Había una vez", "Termina una historia."),
     ('historias_12', "La biblioteca completa", "Termina las 12 historias."),
 ]
@@ -444,9 +444,12 @@ def _escalones(estado: dict) -> list:
 
 
 def _pilar_flojo(estado: dict) -> int:
+    """El pilar más bajo de tu club; 0 si ya era grande cuando llegaste (no lo subiste tú) o aún no cierras temporada."""
     from alpha_football import crecimiento
     c = crecimiento.asegurar(estado)
-    return int(min(c['pilares'].values())) if c else 0
+    if not c or not c['historia'] or c['historia'][0]['esc_antes'] >= 4:
+        return 0
+    return int(min(c['pilares'].values()))
 
 
 def _historias_terminadas(estado: dict) -> int:

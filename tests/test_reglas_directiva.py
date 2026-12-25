@@ -149,7 +149,8 @@ def test_recien_ascendido():
 def test_ahorro():
     e = estado()
     mi, liga = e['mi_equipo'], e['liga']
-    base = F.presupuesto_base(mi, liga.tipo, 1)
+    from alpha_football import crecimiento as CR
+    base = int(F.presupuesto_base(mi, liga.tipo, 1) * CR.factor(e, 'chequera'))      # el pilar de la chequera
     for saldo, ahorro in ((-1_000_000, 0), (8_000_000, 2_000_000), (base * 3, int(base * 0.30))):
         mi.balance = saldo
         sin = F.presupuesto_temporada(base, saldo, '')['total']

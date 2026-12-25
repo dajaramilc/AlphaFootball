@@ -14,16 +14,18 @@ from test_revision_v291 import estado_carrera   # noqa: E402
 
 def test_generar_canterano_rangos():
     e = estado_carrera(); mi = e['mi_equipo']; nivel = M.nivel_club(mi)
+    from alpha_football import crecimiento
+    techo = crecimiento.potencial_cantera(e)                                      # el pilar de la cantera sube el techo
     rng = random.Random(1)
     for _ in range(40):
         j = K.generar_canterano(e, mi, rng)
         assert 15 <= j.edad <= 18 and not j.joya
         assert max(40, nivel - 28) <= j.overall <= max(40, nivel - 18)
-        assert j.overall + 10 <= j.potencial <= min(99, j.overall + 20)           # v0.4.18.0: mínimo 10 (antes 8)
+        assert j.overall + 10 <= j.potencial <= min(99, j.overall + 20 + techo)           # v0.4.18.0: mínimo 10 (antes 8)
         assert j.posicion in ('POR', 'DEF', 'MED', 'DEL')
     joya = K.generar_canterano(e, mi, rng, joya=True)
     assert joya.joya and 16 <= joya.edad <= 18 and nivel - 4 <= joya.overall <= nivel
-    assert joya.overall + 10 <= joya.potencial <= min(99, joya.overall + 14)      # v0.4.18.0: antes +5 a +12
+    assert joya.overall + 10 <= joya.potencial <= min(99, joya.overall + 14 + techo)      # v0.4.18.0: antes +5 a +12
     ids = {K.generar_canterano(e, mi, rng).id for _ in range(5)}
     assert len(ids) == 5                                   # ids únicos (contador regen_id)
     print("  test_generar_canterano_rangos: OK")

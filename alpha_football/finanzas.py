@@ -716,7 +716,7 @@ def aplicar_presupuesto_temporada(estado: dict) -> Optional[dict]:
     campeon_copa = int(copas.get('temporada', 0) or 0) == temporada - 1 and \
         mi.nombre in [v for k, v in copas.items() if k != 'temporada']
     from alpha_football import crecimiento as CRE       # el pilar de la chequera
-    base = int(presupuesto_base(mi, getattr(liga, 'tipo', 'betplay'), getattr(liga, 'division', 1) or 1) * CRE.factor(estado, 'chequera'))
+    base = int(CRE.factor(estado, 'chequera') * presupuesto_base(mi, getattr(liga, 'tipo', 'betplay'), getattr(liga, 'division', 1) or 1))
     info = presupuesto_temporada(base, int(getattr(mi, 'balance', 0) or 0),
                                  reg.get('objetivo_resultado', '') if propio else '',
                                  propio and reg.get('campeon_liga') == mi.nombre, campeon_copa)

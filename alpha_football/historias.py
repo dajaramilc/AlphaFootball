@@ -463,6 +463,8 @@ def aplicar(estado: dict, inst: dict, efectos: list, rng: random.Random) -> list
             elif clave == 'hinchada':
                 from alpha_football.finanzas import _cambiar_popularidad
                 _cambiar_popularidad(estado, ef[1])
+                from alpha_football import crecimiento
+                crecimiento.mover(estado, 'hinchada', float(ef[1]) * 0.3, "Lo que se vivió en las historias")
                 linea = f"La hinchada {int(ef[1]):+d}"
             elif clave == 'fichar':
                 linea = _fichar(estado, inst, ef[1])

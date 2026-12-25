@@ -49,7 +49,7 @@ def test_publicar_campos():
 
 def test_tablas_del_contrato():
     assert (N.MAX_NOTICIAS, N.JORNADAS_VIDA, N.IMPORTANCIA_FEED) == (50, 3, 3)
-    assert len(N.TIPOS) == 27 and set(N.CATEGORIA) == set(N.TIPOS) == set(N.ETIQUETA)
+    assert len(N.TIPOS) == 28 and set(N.CATEGORIA) == set(N.TIPOS) == set(N.ETIQUETA)
     assert len(N.COLOR) == 27 and set(N.CATEGORIA.values()) <= set(N.COLOR)
     assert all(len(c) == 3 and all(0 <= v <= 255 for v in c) for c in N.COLOR.values())
     print("  test_tablas_del_contrato: OK")
