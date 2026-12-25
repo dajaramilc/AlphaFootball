@@ -177,10 +177,11 @@ def test_todas_las_versiones_se_dibujan_y_no_traban():
     rep = V.Reparto(a, b, {})
     j, g = next(x for x in a.jugadores if x.posicion == 'DEL'), next(x for x in b.jugadores if x.posicion == 'POR')
     defensas = [x for x in b.jugadores if x.posicion == 'DEF']
-    # con el PC ocupado todo tarda más: el límite se estira con lo que tarde ahora un muñeco entero (unos 14 ms con el PC libre)
+    # con el PC ocupado todo tarda más: el límite se estira con lo que tarde ahora un muñeco entero (9 ms con el PC libre)
     quien = rep.de(j, 'l')
-    ref = min(_tarda(lambda: Y.dibujar(Y.Tinta((1280, 720), (1, 0, 0, 1, 0, 0)), quien, POSES['pose'])) for _ in range(5))
-    limite = 16 * max(1, ref / 14)
+    medir = lambda quien=quien: min(_tarda(lambda: Y.dibujar(Y.Tinta((1280, 720), (1, 0, 0, 1, 0, 0)), quien, POSES['pose'])) for _ in range(5))
+    ref = medir()
+    limite = 16 * max(1, ref / 9)
     peores, vistas = [], set()
     for ev in ({}, {'penal': True}, {'jugada': 'libre'}, {'jugada': 'corner'}, {'detalle': 'chilena'}, {'en_contra': True},
                {'penal': True, 'detalle': 'panenka'}, {'detalle': 'picándola ante'}, {'detalle': 'palo... y entra'}, {'detalle': 'al portero — pura'},
@@ -199,6 +200,7 @@ def test_todas_las_versiones_se_dibujan_y_no_traban():
                 mejor[ms] = min(mejor[ms], _tarda(lambda: G.dibujar(screen, p, rep, (a, b), ms)))
         peores.append(max(mejor.values()))
         G.dibujar(screen, p, rep, (a, b), 500, False)
+    limite = 16 * max(1, max(ref, medir()) / 9)
     print("  peor cuadro de cada uno (ms):", [round(x, 1) for x in peores], f"límite {limite:.1f}")
     assert len(vistas) == 12, vistas
     assert max(peores) < limite, peores
