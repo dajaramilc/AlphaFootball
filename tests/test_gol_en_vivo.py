@@ -14,6 +14,7 @@ import pygame
 import test_presentacion_v410 as T
 from alpha_football import aspecto
 from alpha_football.ui.menu import load_league_teams, _ligas_por_division
+from alpha_football import engine
 from alpha_football.engine import simular_partido
 from alpha_football.partido_ctx import aplicar_evento, clave
 from alpha_football.ui import gol_animado as G
@@ -103,7 +104,18 @@ def test_cada_gol_a_su_manera():
     def plan(antes=(0, 0), lado='l', minuto=30, vel=1, mio='l', abajo=0, suyos=1, n=0, **ev):
         return G.plan({'minuto': minuto, 'detalle': '', **ev}, None, lado, antes, mio, vel, abajo, suyos, n)
     assert plan(penal=True)['clase'] == 'penal' and plan(jugada='libre')['clase'] == 'libre' and plan(jugada='corner')['clase'] == 'cabezazo'
-    assert {plan(n=n)['clase'] for n in range(12)} == {'remate', 'volea', 'chilena'}
+    assert {plan(n=n)['clase'] for n in range(12)} == {'remate', 'volea', 'chilena', 'contragolpe'}
+    assert {plan(n=n, asistente=None)['clase'] for n in range(12)} == {'remate', 'lejos', 'angulo', 'cruzado', 'chilena', 'rincon'}
+    assert {plan(n=n, jugada='centro')['clase'] for n in range(12)} == {'cabezazo', 'palomita'}
+    # el relato manda: cada frase del motor que dice cómo fue lleva a su animación, y el apellido del goleador no confunde
+    def de(frase, **ev):
+        return plan(detalle=frase.format(j='Freddy Rincón Palomino', eq='Palo FC'), **ev)['clase']
+    dichas = [de(f) for f in engine._GOL]
+    assert {'palo', 'regate', 'rincon', 'angulo', 'empujada', 'cruzado', 'lejos', 'vaselina'} <= set(dichas), dichas
+    assert dichas.count('rincon') == dichas.count('palo') == 1, dichas
+    assert {de(f, penal=True) for f in engine._PENAL_GOL} == {'penal', 'panenka'}
+    for clase in set(dichas) | {'palomita', 'contragolpe', 'panenka'}:
+        assert clase in G.ENTRA and clase in G.CORRE and clase in G._PEGA, clase
     normal, rival, epico, cuarto = plan(), plan(lado='v'), plan((1, 1), minuto=92), plan((3, 0))
     assert [p['tono'] for p in (normal, rival, epico, cuarto)] == ['normal', 'rival', 'epico', 'corto']
     assert 5500 <= normal['ms'] <= 6000 and 5500 <= epico['ms'] <= 6000
@@ -169,10 +181,14 @@ def test_todas_las_versiones_se_dibujan_y_no_traban():
     quien = rep.de(j, 'l')
     ref = min(_tarda(lambda: Y.dibujar(Y.Tinta((1280, 720), (1, 0, 0, 1, 0, 0)), quien, POSES['pose'])) for _ in range(5))
     limite = 16 * max(1, ref / 14)
-    peores = []
-    for ev in ({}, {'penal': True}, {'jugada': 'libre'}, {'jugada': 'corner'}, {'detalle': 'chilena'}, {'detalle': 'remate seco'}, {'en_contra': True}):
+    peores, vistas = [], set()
+    for ev in ({}, {'penal': True}, {'jugada': 'libre'}, {'jugada': 'corner'}, {'detalle': 'chilena'}, {'en_contra': True},
+               {'penal': True, 'detalle': 'panenka'}, {'detalle': 'picándola ante'}, {'detalle': 'palo... y entra'}, {'detalle': 'al portero — pura'},
+               {'detalle': 'un defensor de encima'}, {'minuto': 41, 'n': 2}):
         quien = (defensas[0], 'v') if ev.get('en_contra') else (j, 'l')
-        p = G.plan({'minuto': 40, 'portero': g, 'detalle': '', **ev}, quien, 'l', (0, 0), 'l', barrera=defensas)
+        n = ev.pop('n', 0)
+        p = G.plan({'minuto': 40, 'portero': g, 'detalle': '', 'defensor': defensas[1], **ev}, quien, 'l', (0, 0), 'l', barrera=defensas, n=n)
+        vistas.add(p['clase'])
         G.preparar(p, rep)
         mejor = {}
         for _ in range(3):
@@ -181,6 +197,7 @@ def test_todas_las_versiones_se_dibujan_y_no_traban():
         peores.append(max(mejor.values()))
         G.dibujar(screen, p, rep, (a, b), 500, False)
     print("  peor cuadro de cada uno (ms):", [round(x, 1) for x in peores], f"límite {limite:.1f}")
+    assert len(vistas) == 12, vistas
     assert max(peores) < limite, peores
 
 

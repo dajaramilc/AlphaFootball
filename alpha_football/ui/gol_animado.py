@@ -42,7 +42,15 @@ AGONICO = 85
 PISO = 640
 GRITOS = {'normal': "¡GOOOOL!", 'epico': "¡GOOOOOL!", 'rival': "GOL", 'corto': "¡GOOL!", 'contra': "¡EN CONTRA!"}
 SELLOS = {'cabezazo': "De cabeza", 'chilena': "De chilena", 'volea': "De volea", 'penal': "De penal", 'libre': "De tiro libre",
-          'contra': "En contra"}
+          'contra': "En contra", 'panenka': "A lo Panenka", 'vaselina': "Por encima del arquero", 'empujada': "En el segundo palo",
+          'palo': "Palo y adentro", 'angulo': "Al ángulo", 'regate': "Dejó sentado al arquero", 'cruzado': "Con gambeta y cruzado",
+          'lejos': "Desde lejos", 'rincon': "Al rincón", 'palomita': "De palomita", 'contragolpe': "De contragolpe"}
+# lo que cuenta el relato (engine._GOL) -> cómo fue. Son trozos de frase, no palabras sueltas: hay apellidos como Rincón
+RELATO = (('panenka', 'panenka'), ('picándola ante', 'vaselina'), ('la empuja en el segundo palo', 'empujada'), ('palo... y entra', 'palo'),
+          ('la clava en el', 'angulo'), ('al portero — pura', 'regate'), ('un defensor de encima', 'cruzado'), ('remate seco de', 'lejos'),
+          ('la manda al rinc', 'rincon'), ('chilena', 'chilena'))
+SUELTAS = ('remate', 'volea', 'contragolpe', 'remate', 'chilena', 'contragolpe')      # el relato no dice cómo fue
+SIN_PASE = ('remate', 'lejos', 'angulo', 'cruzado', 'chilena', 'rincon')              # y nadie se la dio
 
 
 # ════════════════════════════════════════════════════════════ curvas
@@ -104,6 +112,11 @@ APUNTA = _pose(pies=(-64, 70, 10), to=-6, pe=-2, gi=22, gp=34, ca=-18, bo=.8, a1
                manos=('índice', 'índice'))
 APUNTA2 = _pose(pies=(-64, 70, 26), to=-2, pe=0, gi=24, gp=34, ca=-10, bo=1, a1=1, a2=1, b1=-132, c1=-30, b2=142, c2=30,
                 manos=('índice', 'índice'))
+PALOMITA = _pose((), altura=150, to=78, pe=64, gi=20, gp=40, ca=-6, bo=1, **_AB, **_PIE, b1=-40, c1=-16, b2=-20, c2=-10, m1=-38, r1=30, t1=100,
+                 m2=-66, r2=26, t2=130, manos=_ABIERTAS)
+PALOMITA0 = {**PALOMITA, 'altura': 110, 'to': 52, 'pe': 34, 'm1': -10, 'm2': -40}
+TOQUE = _pose(('pie2',), to=6, pe=2, gi=24, gp=46, ca=20, bo=.3, **_AB, **_PIE, b1=-42, c1=-26, b2=52, c2=34, m1=40, r1=8, t1=-24, m2=-8, r2=14,
+              manos=_ABIERTAS)
 LAMENTO2 = {**POSES['lamento'], 'ca': 26, 'to': 12, 'bo': .25}
 # los festejos: entra corriendo, un gesto grande y luego dos poses que van y vienen
 FESTEJOS = (('salto', ALZA_PUNO, BAJA_PUNO), ('festejo', ABRE, ABRE2), ('salto', APUNTA, APUNTA2), ('festejo', BAJA_PUNO, ALZA_PUNO))
@@ -111,21 +124,20 @@ FESTEJOS = (('salto', ALZA_PUNO, BAJA_PUNO), ('festejo', ABRE, ABRE2), ('salto',
 
 # ════════════════════════════════════════════════════════════ plan
 def clase_de(ev: dict, n: int) -> str:
-    """Cómo fue: lo que diga el motor; si no dice nada, un remate, una volea o (de vez en cuando) una chilena."""
+    """Cómo fue: lo que diga el motor; si no dice nada, según haya habido pase o no."""
     t = str(ev.get('detalle', '')).lower()
     if ev.get('en_contra'):
         return 'contra'
     if ev.get('penal'):
-        return 'penal'
+        return 'panenka' if 'panenka' in t else 'penal'
     if ev.get('jugada') == 'libre':
         return 'libre'
-    if ev.get('jugada') == 'corner' or 'cabece' in t or 'de cabeza' in t:
-        return 'cabezazo'
-    if 'chilena' in t:
-        return 'chilena'
-    if 'remate seco' in t or 'segundo palo' in t:
-        return 'volea'
-    return ('remate', 'volea', 'remate', 'remate', 'chilena', 'remate')[n % 6]
+    if ev.get('jugada') in ('corner', 'centro') or 'cabece' in t or 'de cabeza' in t:
+        return 'palomita' if n % 3 == 1 else 'cabezazo'
+    for trozo, clase in RELATO:
+        if trozo in t:
+            return clase
+    return (SUELTAS if ev.get('asistente') is not None or 'asistente' not in ev else SIN_PASE)[n % 6]
 
 
 def tono_de(lado: str, mio: Optional[str], antes: tuple, minuto: int) -> str:
@@ -169,9 +181,11 @@ def plan(ev: dict, quien: Optional[tuple], lado: str, antes: tuple, mio: Optiona
     otro = 'v' if lado == 'l' else 'l'
     barrera = [(j, otro) for j in barrera][:3] if clase == 'libre' else []
     portero = ev.get('portero')
+    rival = ev.get('defensor') if clase in CON_RIVAL else None          # al que deja atrás
     return {'clase': clase, 'tono': tono, 'tiempos': tiempos, 'ms': sum(tiempos) + round(MS_SALE * k), 'k': k, 'a': quien,
             'portero': (portero, otro) if portero is not None and (quien is None or portero is not quien[0]) else None,
-            'asistente': ev.get('asistente'), 'barrera': barrera, 'lado': lado, 'antes': tuple(antes), 'despues': despues, 'minuto': minuto, 'n': n,
+            'asistente': ev.get('asistente'), 'barrera': barrera,
+            'rival': (rival, otro) if rival is not None and rival is not portero and (quien is None or rival is not quien[0]) else None, 'lado': lado, 'antes': tuple(antes), 'despues': despues, 'minuto': minuto, 'n': n,
             'lema': lema(lado, antes, minuto, maximo_en_contra, goles_suyos, clase == 'contra')}
 
 
@@ -187,8 +201,22 @@ def tapa(p: dict, ms: float, animada: bool = True) -> bool:
 GOLPE = .74             # en qué momento de la anticipación le pega; el resto es cámara lenta tras el golpe
 
 
+CON_RIVAL = ('cruzado', 'contragolpe')
+
+
 def _claves(clase: str) -> list:
-    if clase in ('remate', 'penal', 'libre'):
+    if clase in ('vaselina', 'panenka', 'regate'):                      # con calma: el toque suave, sin zapatazo
+        corre = [(i * .1, corriendo(.4 + i * .28, ca=12, bo=.1), _suave) for i in range(5)]
+        return corre + [(.56, {**ARMADO, 'm1': -20, 'r1': 70}, _suave), (GOLPE, TOQUE, _suave), (1, {**TOQUE, 'm1': 62, 'to': -4, 'bo': .8}, _frena)]
+    if clase in ('contragolpe', 'cruzado'):                             # viene lanzado con la pelota
+        corre = [(i * .055, corriendo(.4 + i * .2, ca=8), _suave) for i in range(10)]
+        return corre + [(.62, ARMADO, _suave), (GOLPE, POSES['zapatazo'], _acelera), (1, PASADO, _frena)]
+    if clase == 'palomita':
+        return [(0, corriendo(.9), _suave), (.24, AGACHADO, _suave), (.52, PALOMITA0, _frena), (GOLPE, PALOMITA, _suave),
+                (1, {**PALOMITA, 'altura': 60, 'to': 84, 'ca': 6}, _frena)]
+    if clase == 'empujada':
+        return [(0, corriendo(.62), _suave), (.24, corriendo(.92), _suave), (GOLPE, POSES['barrida'], _frena), (1, {**POSES['barrida'], 'bo': 1}, _frena)]
+    if clase in ('remate', 'penal', 'libre', 'palo', 'angulo', 'lejos', 'rincon'):
         return [(0, corriendo(.62), _suave), (.22, corriendo(.90), _suave), (.52, ARMADO, _suave),
                 (GOLPE, POSES['zapatazo'], _acelera), (1, PASADO, _frena)]
     if clase == 'volea':
@@ -204,12 +232,25 @@ def _claves(clase: str) -> list:
             (1, {**POSES['barrida'], 'bo': 1}, _frena)]
 
 
-_CON = {'cabezazo': 'coronilla', 'chilena': 'suela1'}
+_CON = {'cabezazo': 'coronilla', 'palomita': 'coronilla', 'chilena': 'suela1'}
 _PEGA = {'remate': (40, -46), 'penal': (40, -46), 'libre': (40, -46), 'volea': (26, -56), 'cabezazo': (70, 0), 'chilena': (-44, -26),
          'contra': (52, -30)}
+_PEGA.update({c: (40, -46) for c in ('palo', 'angulo', 'lejos', 'rincon', 'contragolpe', 'cruzado')}, palomita=(74, 6), empujada=(52, -30),
+             vaselina=(40, -22), panenka=(40, -22), regate=(40, -22))
 X_REMATE, X_ARCO = 560, 1980            # en el mundo: dónde le pega y el centro del arco
-Y_CLAVA = {'cabezazo': 250, 'chilena': 230, 'volea': 210, 'remate': 260, 'penal': 330, 'libre': 170, 'contra': 440}
-CORRE = {'remate': 330, 'penal': 250, 'libre': 330, 'volea': 300, 'cabezazo': 240, 'chilena': 60, 'contra': 380}
+# desde dónde: los que se hacen encima del arco y los que salen de lejos
+DESDE = {'empujada': 1190, 'palomita': 900, 'vaselina': 760, 'regate': 1040, 'cruzado': 700, 'angulo': 420, 'lejos': 320, 'contragolpe': 640}
+# por dónde entra: (a cuánto del centro del arco, altura en la pantalla)
+ENTRA = {'cabezazo': (60, 250), 'chilena': (60, 230), 'volea': (60, 210), 'remate': (60, 260), 'penal': (250, 330), 'libre': (60, 170),
+         'contra': (60, 440), 'panenka': (20, 300), 'vaselina': (90, 330), 'empujada': (190, 560), 'palo': (300, 250), 'angulo': (400, 150),
+         'regate': (150, 585), 'cruzado': (330, 545), 'lejos': (-60, 330), 'rincon': (-390, 575), 'palomita': (120, 480), 'contragolpe': (200, 400)}
+CORRE = {'remate': 330, 'penal': 250, 'libre': 330, 'volea': 300, 'cabezazo': 240, 'chilena': 60, 'contra': 380, 'panenka': 250, 'vaselina': 420,
+         'empujada': 420, 'palo': 330, 'angulo': 330, 'regate': 620, 'cruzado': 560, 'lejos': 330, 'rincon': 330, 'palomita': 320, 'contragolpe': 760}
+# cuánto se curva por arriba (el resto, 90)
+ARCO = {'libre': 420, 'cabezazo': 40, 'contra': 150, 'panenka': 300, 'vaselina': 880, 'empujada': 10, 'regate': 0, 'cruzado': 20, 'rincon': 14,
+        'angulo': 230, 'lejos': 30, 'palomita': 20, 'palo': 60}
+EN_LOS_PIES = ('vaselina', 'regate', 'cruzado', 'contragolpe')           # llega con la pelota dominada
+PALO_V = .8                                                             # cuándo toca el poste la que pega en el palo
 _GUARDADAS: dict = {}
 
 
@@ -221,12 +262,26 @@ def _de_clase(clase: str) -> list:
 
 def _x_remate(clase: str, u: float) -> float:
     """Dónde va el que remata: frena al llegar al balón."""
-    return X_REMATE - CORRE[clase] * (1 - _frena(u / GOLPE)) + 40 * max(0, u - GOLPE)
+    k = u / GOLPE
+    llega = _01(k) ** .9 if clase in EN_LOS_PIES else _frena(k)          # con la pelota no frena: la lleva
+    return DESDE.get(clase, X_REMATE) - CORRE[clase] * (1 - llega) + 40 * max(0, u - GOLPE)
 
 
 def _pose_vuelo(clase: str, u: float) -> dict:
-    """El arquero: espera, se tira y no llega."""
-    return _entre_poses([(0, ESPERA, _suave), (.25, AGACHADO, _suave), (1, {**POSES['vuelo'], 'altura': 250 if clase != 'contra' else 120}, _frena)], u)
+    """El arquero: espera, se tira y no llega; o sale a achicar y la pelota le pasa por encima."""
+    if clase == 'vaselina':
+        return _entre_poses([(0, corriendo(.62), _suave), (.3, corriendo(.92), _suave), (.6, AGACHADO, _suave), (1, POSES['protesta'], _suave)], u)
+    if clase == 'regate':
+        return _entre_poses([(0, corriendo(.62), _suave), (.35, AGACHADO, _suave), (.7, POSES['caido'], _frena), (1, POSES['caido'], _suave)], u)
+    alto = {'contra': 120, 'rincon': 60, 'cruzado': 60, 'empujada': 90, 'palomita': 140, 'contragolpe': 170, 'lejos': 200}.get(clase, 250)
+    return _entre_poses([(0, ESPERA, _suave), (.25, AGACHADO, _suave), (1, {**POSES['vuelo'], 'altura': alto}, _frena)], u)
+
+
+def _pose_rival(clase: str, u: float) -> dict:
+    """El defensor: en la gambeta se tira y pasa de largo; en el contragolpe corre detrás y no llega."""
+    if clase == 'cruzado':
+        return _entre_poses([(0, corriendo(.62), _suave), (.25, corriendo(.92), _suave), (.55, POSES['barrida'], _frena), (1, POSES['barrida'], _suave)], u)
+    return _entre_poses([(i * .1, corriendo(.7 + i * .24, bo=.6), _suave) for i in range(11)], u)
 
 
 def _festejo(p: dict) -> tuple:
@@ -356,6 +411,8 @@ def preparar(p: dict, reparto) -> None:
         m.preparar([_pose_festejo(p, i * 1000 / 45 * p['k'])[0] for i in range(110)])
     if g is not None:
         marioneta.de(g, True).preparar([_pose_vuelo(p['clase'], i / 24) for i in range(25)])
+    if p.get('rival'):
+        marioneta.de(reparto.de(*p['rival'])).preparar([_pose_rival(p['clase'], i / 24) for i in range(25)])
     _fondo(), _bola(), _letras(p), _fila_barrera(p, reparto)
 
 
@@ -470,10 +527,10 @@ def _jugada(s, p: dict, personas: tuple, reparto, ms: float) -> tuple:
     pega = antes * GOLPE
     v = _01((ms - pega) / (antes - pega + vuelo))                       # el balón, desde que le pegan hasta la red
     dentro = max(0.0, ms - antes - vuelo)
-    alto = {'chilena': .7, 'cabezazo': .7}.get(clase, .76)              # los que saltan necesitan más cielo
+    alto = {'chilena': .7, 'cabezazo': .7, 'vaselina': .7}.get(clase, .76)              # los que saltan necesitan más cielo
     z = alto + .08 * _suave(u / GOLPE) - (alto - .72) * _suave((v - .1) / .5) - .08 * _suave((v - .1) / .5)
     ida = _suave((v - .08) / .84)
-    cam = _mix(X_REMATE - 560 - 60 * (1 - _suave(u / GOLPE)), X_ARCO - 690, ida)
+    cam = _mix(DESDE.get(clase, X_REMATE) - 560 - 60 * (1 - _suave(u / GOLPE)), X_ARCO - 690, ida)
     s.blit(_fondo(), (-round(_01(cam / (X_ARCO - 690)) * 900 + 60), 0))
     _rafagas(s, max(.25 * _suave(u / GOLPE), math.sin(math.pi * _01(v)) ** .6 if 0 < v < 1 else 0), ms, TINTA)
 
@@ -484,27 +541,43 @@ def _jugada(s, p: dict, personas: tuple, reparto, ms: float) -> tuple:
     if fig is not None:
         h = fig.huesos(_entre_poses(_de_clase(clase), GOLPE), _x_remate(clase, GOLPE), PISO, 1.0)
         q = h[_CON.get(clase, 'suela1')]
-        q = q if clase == 'cabezazo' else q[1]
+        q = q if clase in ('cabezazo', 'palomita') else q[1]
     else:
-        q = (X_REMATE + 80, PISO - 120)
+        q = (DESDE.get(clase, X_REMATE) + 80, PISO - 120)
     b0 = (q[0] + _PEGA[clase][0], q[1] + _PEGA[clase][1])
-    meta = (X_ARCO + (60 if clase != 'penal' else 250), Y_CLAVA[clase])
-    arco = {'libre': 420, 'cabezazo': 40, 'contra': 150}.get(clase, 90)
+    meta = (X_ARCO + ENTRA[clase][0], ENTRA[clase][1])
+    arco = ARCO.get(clase, 90)
+    poste = (X_ARCO + 505, 300)
+
+    def vuela(w):
+        """Por dónde va la pelota de 0 (el golpe) a 1 (la red)."""
+        if clase == 'palo':                                            # al poste, y del poste adentro
+            if w < PALO_V:
+                t = w / PALO_V
+                return _mix(b0[0], poste[0], t), _mix(b0[1], poste[1], t) - arco * 2 * t * (1 - t)
+            t = (w - PALO_V) / (1 - PALO_V)
+            return _mix(poste[0], meta[0], t), _mix(poste[1], meta[1], t)
+        if clase == 'regate':                                          # rueda mansa hasta la red
+            return _mix(b0[0], meta[0], w), _mix(b0[1], PISO - 40, _01(w * 5)) + (meta[1] - PISO + 40) * w
+        return _mix(b0[0], meta[0], w), _mix(b0[1], meta[1], w) - arco * 2 * w * (1 - w)
     if v <= 0:                                                         # viene (o espera quieto)
         k = _01(u / GOLPE)
-        if clase in ('penal', 'libre', 'remate', 'contra'):
+        if clase in EN_LOS_PIES:                                       # la lleva: pegada al pie, un toque por zancada
+            bx = _mix(xr + 96 + 26 * abs(math.sin(k * 9)), b0[0], _suave((k - .7) / .3))
+            by = _mix(PISO - 40, b0[1], _acelera((k - .86) / .14))
+        elif clase in ('penal', 'panenka', 'libre', 'remate', 'contra', 'palo', 'angulo', 'lejos', 'rincon'):
             quieto = (b0[0], PISO - 40)
             sube = _acelera((k - .86) / .14)
             bx, by = (quieto[0] if clase != 'contra' else _mix(b0[0] + 620, b0[0], k)), _mix(quieto[1], b0[1], sube)
         else:
             bx = b0[0] + 620 * (1 - k)                                 # el centro viene de frente
-            by = b0[1] + (-300 if clase == 'volea' else 90) * (1 - k) - 120 * k * (1 - k)
+            by = b0[1] + {'volea': -300, 'empujada': -40, 'palomita': -190}.get(clase, 90) * (1 - k) - 120 * k * (1 - k)
     else:
         w = v if clase != 'libre' else _mix(v, _suave(v), .4)
-        bx, by = _mix(b0[0], meta[0], w), _mix(b0[1], meta[1], w) - arco * 2 * w * (1 - w)
+        bx, by = vuela(w)
     asienta = _frena(dentro / max(1, impacto * .9))
     if dentro:
-        bx, by = meta[0] + 34 * asienta, meta[1] + 70 * asienta ** 2
+        bx, by = meta[0] + 34 * asienta, min(PISO - 34, meta[1] + 70 * asienta ** 2)
 
     def ver(x, y):                                                      # del mundo a la pantalla, con el suelo quieto
         return W / 2 + (x - cam - W / 2) * z, PISO + (y - PISO) * z
@@ -519,10 +592,23 @@ def _jugada(s, p: dict, personas: tuple, reparto, ms: float) -> tuple:
         _red(s, ver(X_ARCO, 0)[0], z, (px, py), infla, (150, 150, 150) if not dentro else TINTA)
     if clase == 'libre':
         _barrera(s, ver, z, math.sin(math.pi * _01(v * 2.2)), _fila_barrera(p, reparto))
-    if g is not None and v > .1:
-        du = _01((v - (.05 if clase == 'penal' else .3)) / .7) * .86 + .14 * asienta
-        gx, gy = ver(X_ARCO + (-40 if clase != 'penal' else -60) - 200 * _frena(du), PISO)
+    if g is not None and (v > .1 or clase in ('vaselina', 'regate')):
+        if clase in ('vaselina', 'regate'):                             # sale a achicar mientras el otro llega
+            du = _01(.62 * _01((u / GOLPE - .35) / .65) + .38 * v) if v < 1 else 1
+            lejos, cerca = (1700, 1330) if clase == 'vaselina' else (1420, 800)
+            gx, gy = ver(_mix(lejos, cerca, _suave(du / .6)), PISO)
+        else:
+            du = _01((v - (.05 if clase in ('penal', 'panenka') else .3)) / .7) * .86 + .14 * asienta
+            tira = {'penal': -60, 'panenka': -230, 'rincon': 150}.get(clase, -40)            # hacia dónde se juega el arquero
+            gx, gy = ver(X_ARCO + tira - 200 * _frena(du), PISO)
         marioneta.de(g, True).dibujar(s, _pose_vuelo(clase, du), gx + 30, gy, z * .95)
+    if p.get('rival'):
+        r = _01(ms / (antes + vuelo * .6))
+        x = _mix(DESDE[clase] - 330, DESDE[clase] - 60, _frena(r / .55)) if clase == 'cruzado' else xr - _mix(210, 380, _suave(r))
+        x, y = ver(x, PISO)
+        if -500 < x < W + 500:
+            _sombra(s, x, 110 * z)
+            marioneta.de(reparto.de(*p['rival'])).dibujar(s, _pose_rival(clase, r), x, y - 14 * z, z * .94)
     if fig is not None:
         fx, fy = ver(xr, PISO)
         if -500 < fx < W + 500:
@@ -530,7 +616,9 @@ def _jugada(s, p: dict, personas: tuple, reparto, ms: float) -> tuple:
             fig.dibujar(s, pose, fx, fy, z)
     if 0 < v < 1:                                                       # la estela, de la cola a la punta
         cola = max(0.0, v - .2)
-        qx, qy = ver(_mix(b0[0], meta[0], cola), _mix(b0[1], meta[1], cola) - arco * 2 * cola * (1 - cola))
+        if clase == 'palo' and v > PALO_V:
+            cola = max(cola, PALO_V)
+        qx, qy = ver(*vuela(cola))
         dx, dy = px - qx, py - qy
         d = math.hypot(dx, dy) or 1
         nx, ny = -dy / d * 34 * z, dx / d * 34 * z
@@ -542,6 +630,9 @@ def _jugada(s, p: dict, personas: tuple, reparto, ms: float) -> tuple:
         r = 230 * _rebote(tras * 1.6) * (1 - _acelera(tras))
         if r > 8:
             _estrella(s, cx, cy, r, PAPEL, 12, .2, 6)
+    if clase == 'palo' and v >= PALO_V and (ms - pega) / (antes - pega + vuelo) < PALO_V + .5:      # ¡toc!: el palo
+        toc = ((ms - pega) / (antes - pega + vuelo) - PALO_V) / .5
+        _estrella(s, *ver(*poste), 200 * _rebote(toc * 1.6) * (1 - _acelera(toc)) + 2, PAPEL, 11, .4, 6)
     _balon(s, px, py, 46 * z * (1 + .1 * math.sin(ms / 90)) if v <= 0 else 48 * z, ms * (.9 if v > 0 else .25))
     if dentro:
         _gotas(s, px, py, dentro / (700 * p['k']), TINTA, 7)
