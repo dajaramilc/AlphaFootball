@@ -42,6 +42,10 @@ parodias (*Manchester Billete*, *Pool de Higado*, *FC Farcelona*, *Narconal*…)
 | <img src="docs/img/clasico.png" alt="Entrada de un clásico" width="400"> | <img src="docs/img/album.png" alt="Álbum del club por temporada" width="400"> |
 | **Hub de la carrera** | **Plantilla** |
 | <img src="docs/img/hub.png" alt="Hub" width="400"> | <img src="docs/img/plantilla.png" alt="Plantilla" width="400"> |
+| **Copa Alpha** | **Cantera** |
+| <img src="docs/img/copa_alpha.png" alt="Portada de la Copa Alpha" width="400"> | <img src="docs/img/cantera.png" alt="Cantera" width="400"> |
+| **Campeones** | **Primer día en el club** |
+| <img src="docs/img/campeones.png" alt="Celebración de un título" width="400"> | <img src="docs/img/primer_dia.png" alt="Llegada al club" width="400"> |
 | **Finanzas** | **Objetivos de la directiva** |
 | <img src="docs/img/finanzas.png" alt="Finanzas" width="400"> | <img src="docs/img/objetivos.png" alt="Objetivos" width="400"> |
 
@@ -52,7 +56,7 @@ Lo nuevo de cada versión está en [CHANGELOG.md](CHANGELOG.md).
 **Formas de jugar**
 - **Carrera** con un club de las 22 ligas o con el tuyo: historia, ciudad, escudo, uniforme, rivales, presupuesto, cantera y patrocinador. El club pobre empieza en la última división.
 - **Retos**: catorce situaciones armadas (remontadas, tandas, un once con poca plata…) con tres medallas cada una, y un reto distinto cada día.
-- **Copa Alpha**: crea tu propio torneo personalizado.
+- **Copa Alpha**: crea tu propio torneo personalizado o juega una de las ocho plantillas listas.
 - **Amistosos** entre dos clubes cualquiera.
 
 **Mundo y calendario**
@@ -93,16 +97,16 @@ Lo nuevo de cada versión está en [CHANGELOG.md](CHANGELOG.md).
 **Club y dinero**
 - Finanzas con taquilla, patrocinios (marcas de parodia), venta de camisetas, salarios, tope salarial y quiebra. Ningún club arranca una temporada con más de $350M.
 - Historial de transacciones con la fecha de cada movimiento.
-- Cantera con canteranos que suben al primer equipo.
-- Ciudad deportiva con siete instalaciones de cinco niveles. Cada obra cuesta plata y días, y mejora taquilla, entrenos, cantera, lesiones, energía, ventas u ojeadores.
+- Cantera con chicos que tienen historia, carácter y ánimo: planes, mentores, préstamos, liga y copa juvenil, captación y decisiones. Su potencial se ve como un rango que se va aclarando.
+- Ciudad deportiva con diez instalaciones de cinco niveles, especialidades, encargados y sucesos. Cada obra cuesta plata y días, y mejora taquilla, entrenos, cantera, lesiones, energía, ánimo, ventas u ojeadores.
 
 **Carrera del DT**
-- Objetivos por secciones (liga, internacional, finanzas, marca y juveniles) con premios, multas, advertencias y despido.
+- Objetivos por secciones (liga, internacional, finanzas, marca, juveniles y ciudad deportiva) con premios, multas, advertencias y despido.
 - Técnico con la cara que tú armes (peinado, barba, forma de la cara, gafas y ropa): sale en las noticias de tu club y en las ruedas de prensa.
 - Historial contra cada rival, con clásicos y enemigos.
 - Calificación de DT que te sigue entre clubes y ofertas de otros banquillos; los clubes de la IA también cambian de técnico.
 - Doce historias por capítulos con jugadores de tu plantel, 113 decisiones y 38 finales.
-- Grandes momentos en escena: tu primer día, títulos, ascensos, fichajes, debuts y despedidas, guardados para volver a verlos.
+- Grandes momentos en escena, con 83 escenas a color y catorce celebraciones de campeón: tu primer día, títulos, ascensos, fichajes, debuts y despedidas, guardados para volver a verlos.
 - Vestuario y moral, 61 eventos con decisiones y 31 logros.
 - Álbum del club: leyendas, goleadores, títulos y quién creció más contigo, y cada temporada con su figura, su mejor once, cómo te fue y quién llegó o se fue.
 

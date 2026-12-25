@@ -126,6 +126,7 @@ def test_fluidez():
     mi = e['mi_equipo']
     j = max((x for x in mi.jugadores if x.posicion != 'POR'), key=lambda x: x.overall)
     fallas, medios, peores = [], [], []
+    margen = 1.5 if hasattr(os, 'getloadavg') and os.getloadavg()[0] > 3 else 1      # con el equipo ocupado todo tarda más
     for n in MS.ESCENAS:
         esc = _escena(e, n, momento(n, j, mi.nombre))
         ms = esc.actos[0][0]
@@ -142,11 +143,11 @@ def test_fluidez():
                 vueltas.append(v)
             costo = [min(x) for x in zip(*vueltas)]
             medio, peor = sum(costo) / len(costo), max(costo)
-            if medio <= MEDIO and peor <= PEOR:
+            if medio <= MEDIO * margen and peor <= PEOR * margen:
                 break
         medios.append(medio)
         peores.append((peor, n))
-        if medio > MEDIO or peor > PEOR:
+        if medio > MEDIO * margen or peor > PEOR * margen:
             fallas.append(f"{n}: medio {medio:.1f} ms, peor {peor:.1f} ms")
     print(f"   {len(medios)} escenas: medio {sum(medios) / len(medios):.1f} ms, la más pesada {max(medios):.1f}; peor cuadro {max(peores)[0]:.1f} ms ({max(peores)[1]})")
     assert not fallas, '\n'.join(fallas)

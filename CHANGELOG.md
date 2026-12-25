@@ -4,10 +4,12 @@
 
 - Historias de la carrera: doce historias por capítulos con jugadores de tu plantel, 113 decisiones y 38 finales. Lo que eliges mueve el ánimo, la caja, la prensa y hasta el plantel. Quedan en Oficina › Historias.
 - Crea tu propio club (Nueva partida, al elegir división): siete historias, ciudad, nombre, escudo, uniforme, plaza, rivales, presupuesto, calidad, cantera, hinchada, exigencia y patrocinador. El club pobre siempre empieza en la última división.
-- Ciudad deportiva (Dirección): estadio, campo de entrenamiento, academia, clínica, gimnasio, tienda y museo y red de ojeadores, con cinco niveles cada uno. Las obras cuestan plata y días, y la directiva puede pedirlas o ayudar a pagarlas.
-- Retos: catorce situaciones armadas con medallas de bronce, plata y oro, y un reto distinto cada día. No tocan tu carrera.
-- Copa Alpha: crea tu propio torneo personalizado, con los clubes, el formato y las reglas que quieras.
-- Grandes momentos en escena: el primer día en el club (cambia con su tamaño), la fundación del tuyo, títulos, ascensos, descensos, fichajes de peso, debuts, cifras redondas y despedidas. Se vuelven a ver en Oficina › Momentos.
+- Ciudad deportiva (Dirección) a todo color, con hora, estación, clima, gente y obras que crecen. Diez instalaciones de cinco niveles, especialidades en los niveles 3 y 5, encargados con sus mañas, cinco parejas de edificios que se ayudan y veinte sucesos con decisión. La directiva pide algo de la ciudad cada temporada en Objetivos.
+- Cantera con vida propia: cada chico tiene historia, carácter y ánimo, y su potencial se ve como un rango que se va aclarando. Planes, mentores, préstamos, contratos, liga y copa juvenil con partidos en viñetas, captación en el barrio, la región o el extranjero, veinte sucesos y el seguimiento de los que salieron de la casa.
+- Menús de la carrera distintos entre sí: Inicio en negro, Dirección es una cancha, Oficina un tablero de corcho, Negociaciones azul y Finanzas papel de diario. En el menú principal cada modo tiene su color y su dibujo.
+- Retos: catorce situaciones armadas con medallas de bronce, plata y oro, y un reto distinto cada día. No tocan tu carrera. Portada a color con el reto protagonista, y siempre se ve qué falta para cada medalla.
+- Copa Alpha: crea tu propio torneo personalizado, con los clubes, el formato, el color y las reglas que quieras y vista previa mientras lo armas, o juega una de las ocho plantillas listas.
+- Grandes momentos en escena: 83 escenas a color, con cámara, luces y público. Catorce celebraciones de campeón que no se repiten hasta agotarlas; el primer día en el club (cambia con su tamaño), la fundación del tuyo, ascensos, descensos, fichajes de peso, debuts, cifras redondas y despedidas. Se vuelven a ver en Oficina › Momentos.
 - Tácticas por bandas: por dónde atacas, qué banda cargas atrás, en qué zonas presionas y papeles nuevos para los de banda. El técnico rival también lo hace.
 - El pospartido cuenta «Por dónde» llegó cada equipo: llegadas, tiros y goles por carril.
 - Once tipos nuevos de noticia (racha, crisis, nuevo líder, partido de la fecha, muralla, goleador, regreso, sanción, revelación, veterano y club nuevo) y más de cien dibujos nuevos repartidos entre todos. El primer día ya hay noticias.
@@ -20,6 +22,8 @@
 - El segundo entrenador pide cambios en su propio apartado: te avisa quién está fundido o con amarilla y quién debería entrar. La tecla 8 hace el cambio.
 - El Manchester Desunido ahora se llama City Rojo, también en las partidas ya empezadas.
 - Arreglos: el que se retira ya no queda en el álbum como vendido, la despedida de leyenda es solo para quien jugó de verdad contigo, las escenas esperan a que termine el avance de días y el nombre de la espalda ya no lo tapa la manga. El festejo de campeón ya no se pierde en carreras muy largas.
+- Animaciones más fluidas: las jugadas, los goles y los penales ya no saltan de una postura a otra ni salen cortados por el borde, y los dibujos guardados ya no se botan todos de golpe a mitad de una escena.
+- Los menores de 18 creados por el juego ya no salen con barba.
 
 ## 0.6.0.2 (24 de diciembre de 2026)
 
