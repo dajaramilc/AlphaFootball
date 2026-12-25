@@ -17,6 +17,7 @@ import pygame
 
 from alpha_football import identidad
 from alpha_football.ui import figuras_tinta as F
+from alpha_football.ui import fondos
 from alpha_football.ui import manga as M
 from alpha_football.ui.personajes import PAPEL, TINTA, TRAMA
 
@@ -35,6 +36,12 @@ def _escena(f: Callable) -> Callable:
 # ════════════════════════════════════════════════════════════ fondos
 def _cielo(c, color=NOCHE) -> None:
     c.caja(0, 0, ANCHO, ALTO, color)
+
+
+def _escenario(c, nombre: str) -> bool:
+    """Pone detrás el fondo pintado; False si no está (la escena dibuja entonces el suyo)."""
+    (x0, y0), (x1, y1) = c._px([(0, 0), (ANCHO, ALTO)])
+    return fondos.poner(c.s, nombre, (x0, y0, x1 - x0, y1 - y0))
 
 
 def _rayos(c, x, y, color=PAPEL, cuantos=36, desde=120, n=1, ancho=1.0) -> None:
@@ -94,7 +101,9 @@ def _sombra(c, x, y, rx=110) -> None:
     c.elipse(x, y, rx, rx * .13, TINTA)
 
 
-def _estadio(c, n=1, piso=470, noche=True) -> None:
+def _estadio(c, n=1, piso=470, noche=True, fondo='tribuna_noche') -> None:
+    if _escenario(c, fondo if noche else 'tribuna_dia') or (noche and _escenario(c, 'tribuna_noche')):
+        return
     _cielo(c, NOCHE if noche else PAPEL)
     if noche:
         _focos(c)
@@ -169,10 +178,11 @@ def _hinchas(c, y, uno, dos, n=1, escala=1.0, detras=False, brazos=True) -> None
 # ════════════════════════════════════════════════════════════ resultado
 @_escena
 def _gol(c, a, b, n, d):
-    _cielo(c)
-    _rayos(c, 700, 260, (70, 70, 70), 40, 200, n)
-    _red(c, 480, 1000, 30, 520, (800, 220, 60))
-    _palo(c, 470, 20, 470, 600)
+    if not _escenario(c, 'arco'):
+        _cielo(c)
+        _rayos(c, 700, 260, (70, 70, 70), 40, 200, n)
+        _red(c, 480, 1000, 30, 520, (800, 220, 60))
+        _palo(c, 470, 20, 470, 600)
     F.balon(c, 800, 205, 62, 20)
     _pasto(c, 500)
     _sombra(c, 260, 512)
@@ -196,9 +206,10 @@ def _atajada(c, a, b, n, d):
 
 @_escena
 def _abrazo(c, a, b, n, d):
-    _cielo(c, PAPEL)
-    _publico(c, 20, 420, n, True)
-    _rayos(c, 480, 260, PAPEL, 30, 170, n, 2.2)
+    if not _escenario(c, 'bengalas'):
+        _cielo(c, PAPEL)
+        _publico(c, 20, 420, n, True)
+        _rayos(c, 480, 260, PAPEL, 30, 170, n, 2.2)
     otro, tercero = F.comparsa(a, n + 1), F.comparsa(a, n + 2)
     F.busto(c, 760, 250, 1.05, tercero, True, 8, 1)
     F.busto(c, 300, 270, 1.15, otro, False, -10, 1)
@@ -223,13 +234,14 @@ def _hinchada(c, a, b, n, d):
 
 @_escena
 def _banca(c, a, b, n, d):
-    _cielo(c, PAPEL)
-    c.mancha([(0, 40), (960, 90), (960, 170), (0, 130)], NOCHE, 0)
-    c.caja(0, 130, 960, 300, TRAMA)
-    for x in range(40, 960, 230):
-        c.mancha([(x, 150), (x + 180, 158), (x + 180, 420), (x, 420)], PAPEL, 5)
-    c.caja(0, 410, 960, 26, (40, 40, 40), 5)
-    _pasto(c, 480)
+    if not _escenario(c, 'banquillo'):
+        _cielo(c, PAPEL)
+        c.mancha([(0, 40), (960, 90), (960, 170), (0, 130)], NOCHE, 0)
+        c.caja(0, 130, 960, 300, TRAMA)
+        for x in range(40, 960, 230):
+            c.mancha([(x, 150), (x + 180, 158), (x + 180, 420), (x, 420)], PAPEL, 5)
+        c.caja(0, 410, 960, 26, (40, 40, 40), 5)
+        _pasto(c, 480)
     for i, (x, y, pose, e) in enumerate(((150, 330, 'festejo', .95), (820, 320, 'salto', .95), (330, 300, 'puno', 1.0))):
         _sombra(c, x, 500, 80)
         F.cuerpo(c, x, y, e, F.comparsa(a, n + i), pose, espejo=i == 1)
@@ -296,9 +308,10 @@ def _chilena(c, a, b, n, d):
 
 @_escena
 def _duelo(c, a, b, n, d):
-    _cielo(c, PAPEL)
-    _publico(c, 60, 380, n, True)
-    _pasto(c, 450)
+    if not _escenario(c, 'tribuna_dia'):
+        _cielo(c, PAPEL)
+        _publico(c, 60, 380, n, True)
+        _pasto(c, 450)
     _rapidas(c, TINTA, n, 12, 90, 430)
     _sombra(c, 330, 520)
     _sombra(c, 640, 520)
@@ -419,9 +432,10 @@ def _sello(c, a, b, n, d):
 
 @_escena
 def _dt_en_hombros(c, a, b, n, d):
-    _cielo(c, PAPEL)
-    _publico(c, 20, 330, n, True)
-    _rayos(c, 500, 180, PAPEL, 26, 170, n, 2.4)
+    if not _escenario(c, 'bengalas'):
+        _cielo(c, PAPEL)
+        _publico(c, 20, 330, n, True)
+        _rayos(c, 500, 180, PAPEL, 26, 170, n, 2.4)
     dt = _dt(d, a, n)
     F.cuerpo(c, 500, 275, 1.0, dt, 'a_hombros')
     for i, x in enumerate((180, 800, 380, 610)):
@@ -432,9 +446,10 @@ def _dt_en_hombros(c, a, b, n, d):
 
 @_escena
 def _beso_copa(c, a, b, n, d):
-    _cielo(c)
-    _publico(c, 40, 560, n)
-    c.mancha([(300, -10), (760, -10), (900, 610), (200, 610)], (60, 60, 60), 0)
+    if not _escenario(c, 'bengalas'):
+        _cielo(c)
+        _publico(c, 40, 560, n)
+        c.mancha([(300, -10), (760, -10), (900, 610), (200, 610)], (60, 60, 60), 0)
     F.busto(c, 430, 250, 1.5, a, boca=2)
     F.copa(c, 725, 520, 2.3, 8)
     _confeti(c, n, 34)
@@ -444,10 +459,11 @@ def _beso_copa(c, a, b, n, d):
 @_escena
 def _reverencia(c, a, b, n, d):
     uno, dos = a.ropa['uno'], a.ropa['dos']
-    _cielo(c)
-    _focos(c, 40)
-    _publico(c, 170, 420, n)
-    _pasto(c, 430, PAPEL)
+    if not _escenario(c, 'tribuna_noche'):
+        _cielo(c)
+        _focos(c, 40)
+        _publico(c, 170, 420, n)
+        _pasto(c, 430, PAPEL)
     _sombra(c, 560, 560)
     F.cuerpo(c, 560, 372, 1.2, a, 'festejo', de_espaldas=True)
     F.bandera(c, 180, 440, 260, uno, dos, -10)
@@ -494,7 +510,7 @@ def _primera(c, a, b, n, d):
 
 @_escena
 def _pelotera(c, a, b, n, d):
-    _estadio(c, n, 480)
+    _estadio(c, n, 480, fondo='bengalas')
     for i, (x, y, pose) in enumerate(((180, 380, 'salto'), (790, 390, 'salto'), (330, 330, 'festejo'), (640, 330, 'puno'))):
         F.cuerpo(c, x, y, 1.0, F.comparsa(a, n + i), pose, espejo=i % 2 == 1)
     F.cuerpo(c, 490, 330, 1.25, a, 'salto')
@@ -518,10 +534,11 @@ def _trapo(c, a, b, n, d):
 @_escena
 def _bus_campeon(c, a, b, n, d):
     uno, dos = a.ropa['uno'], a.ropa['dos']
-    _cielo(c, PAPEL)
-    for i in range(7):
-        h = 150 + (i * 97 + n * 31) % 160
-        c.caja(i * 145 - 10, 400 - h, 130, h, TRAMA, 4)
+    if not _escenario(c, 'calle'):
+        _cielo(c, PAPEL)
+        for i in range(7):
+            h = 150 + (i * 97 + n * 31) % 160
+            c.caja(i * 145 - 10, 400 - h, 130, h, TRAMA, 4)
     for i in range(4):
         F.cuerpo(c, 220 + i * 170, 304, .74, a if i == 1 else F.comparsa(a, n + i), ('puno', 'alza', 'festejo', 'salto')[i],
                  sostiene=_copa_en_mano if i == 1 else None)
@@ -561,7 +578,7 @@ def _dt(d, a, n):
 
 @_escena
 def _dt_raya(c, a, b, n, d):
-    _estadio(c, n, 470)
+    _estadio(c, n, 470, fondo='banquillo')
     c.linea((0, 556), (960, 536), 12, NOCHE)
     _sombra(c, 520, 552)
     F.cuerpo(c, 520, 350, 1.3, _dt(d, a, n), 'senala')
@@ -636,10 +653,11 @@ def _silla_caliente(c, a, b, n, d):
 # ════════════════════════════════════════════════════════════ general
 @_escena
 def _centro(c, a, b, n, d):
-    _cielo(c)
-    _focos(c)
-    _publico(c, 170, 330, n)
-    _pasto(c, 330)
+    if not _escenario(c, 'estadio_vacio'):
+        _cielo(c)
+        _focos(c)
+        _publico(c, 170, 330, n)
+        _pasto(c, 330)
     c.elipse(480, 560, 420, 130, PAPEL, 9)
     c.linea((0, 470), (960, 470), 9)
     _sombra(c, 500, 508, 130)
@@ -681,10 +699,11 @@ def _periodico(c, a, b, n, d):
 
 @_escena
 def _tunel(c, a, b, n, d):
-    _cielo(c)
-    c.mancha([(300, 130), (660, 130), (720, 470), (240, 470)], PAPEL, 0)
-    _rayos(c, 480, 290, PAPEL, 26, 190, n, 1.2)
-    c.mancha([(240, 470), (720, 470), (900, 600), (60, 600)], (120, 120, 120), 0)
+    if not _escenario(c, 'tunel'):
+        _cielo(c)
+        c.mancha([(300, 130), (660, 130), (720, 470), (240, 470)], PAPEL, 0)
+        _rayos(c, 480, 290, PAPEL, 26, 190, n, 1.2)
+        c.mancha([(240, 470), (720, 470), (900, 600), (60, 600)], (120, 120, 120), 0)
     for i, x in enumerate((230, 760)):
         F.cuerpo(c, x, 420, 1.15, F.comparsa(a, n + i), 'aleja', de_espaldas=True, espejo=i == 1)
     F.cuerpo(c, 490, 400, 1.35, a, 'aleja', de_espaldas=True)
@@ -693,8 +712,9 @@ def _tunel(c, a, b, n, d):
 
 @_escena
 def _microfonos(c, a, b, n, d):
-    _cielo(c, PAPEL)
-    c.caja(0, 0, 960, 600, TRAMA)
+    if not _escenario(c, 'sala_prensa'):
+        _cielo(c, PAPEL)
+        c.caja(0, 0, 960, 600, TRAMA)
     F.busto(c, 520, 220, 1.4, a, boca=1)
     for i, x in enumerate((90, 230, 370, 660, 800, 910)):
         lado = 1 if x < 500 else -1
@@ -707,8 +727,9 @@ def _microfonos(c, a, b, n, d):
 # ════════════════════════════════════════════════════════════ premio
 @_escena
 def _balon_de_oro(c, a, b, n, d):
-    _cielo(c)
-    _rayos(c, 690, 300, PAPEL, 40, 190, n, 1.3)
+    if not _escenario(c, 'gala'):
+        _cielo(c)
+        _rayos(c, 690, 300, PAPEL, 40, 190, n, 1.3)
     F.busto(c, 320, 240, 1.45, a, boca=2)
     F.balon_oro(c, 690, 520, 2.3)
     return 480, 250
@@ -716,17 +737,18 @@ def _balon_de_oro(c, a, b, n, d):
 
 @_escena
 def _alfombra(c, a, b, n, d):
-    _cielo(c)
-    c.mancha([(400, 200), (600, 200), (860, 600), (160, 600)], (110, 110, 110), 6)
-    for i in range(5):
-        for lado in (-1, 1):
-            x = 500 + lado * (150 + i * 74)
-            c.caja(x - 7, 240 + i * 58, 14, 90 + i * 14, PAPEL, 4)
-    az = random.Random(n)
-    for _ in range(12):
-        x, y = az.uniform(0, 960), az.uniform(40, 300)
-        if abs(x - 500) > 140:
-            _estallido(c, x, y, az.uniform(16, 40), PAPEL, 8, int(x), 0)
+    if not _escenario(c, 'gala'):
+        _cielo(c)
+        c.mancha([(400, 200), (600, 200), (860, 600), (160, 600)], (110, 110, 110), 6)
+        for i in range(5):
+            for lado in (-1, 1):
+                x = 500 + lado * (150 + i * 74)
+                c.caja(x - 7, 240 + i * 58, 14, 90 + i * 14, PAPEL, 4)
+        az = random.Random(n)
+        for _ in range(12):
+            x, y = az.uniform(0, 960), az.uniform(40, 300)
+            if abs(x - 500) > 140:
+                _estallido(c, x, y, az.uniform(16, 40), PAPEL, 8, int(x), 0)
     gala = F.Persona(a.rasgos, dict(F.ROPA_DT), '', a.nombre, a.club, a.clave)
     F.cuerpo(c, 500, 372, 1.22, gala, 'puno', boca=2)
     return 510, 180
@@ -787,12 +809,13 @@ def _sombra_grande(c, a, b, n, d):
 
 @_escena
 def _domina_balon(c, a, b, n, d):
-    _cielo(c, PAPEL)
-    c.caja(0, 0, 960, 420, TRAMA)
-    for x in range(-40, 1000, 150):
-        c.linea((x, 60), (x, 440), 9, NOCHE)
-    c.linea((0, 90), (960, 90), 9, NOCHE)
-    _pasto(c, 440)
+    if not _escenario(c, 'entrenamiento'):
+        _cielo(c, PAPEL)
+        c.caja(0, 0, 960, 420, TRAMA)
+        for x in range(-40, 1000, 150):
+            c.linea((x, 60), (x, 440), 9, NOCHE)
+        c.linea((0, 90), (960, 90), 9, NOCHE)
+        _pasto(c, 440)
     _sombra(c, 500, 548)
     F.cuerpo(c, 500, 340, 1.3, a, 'domina')
     F.balon(c, 640, 352, 38, 30)
@@ -814,9 +837,10 @@ def _estrella_nace(c, a, b, n, d):
 
 @_escena
 def _conos(c, a, b, n, d):
-    _cielo(c, PAPEL)
-    _rapidas(c, TINTA, n, 16, 40, 380)
-    _pasto(c, 440)
+    if not _escenario(c, 'entrenamiento'):
+        _cielo(c, PAPEL)
+        _rapidas(c, TINTA, n, 16, 40, 380)
+        _pasto(c, 440)
     for i, x in enumerate((150, 330, 700, 880)):
         e = 1.0 + (i % 2) * .3
         with c.en(x, 540 + (i % 2) * 30, 0, e):

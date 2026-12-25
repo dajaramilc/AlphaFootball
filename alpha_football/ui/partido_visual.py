@@ -15,6 +15,7 @@ import pygame
 from alpha_football.partido_ctx import clave, nota_en_vivo
 from alpha_football.ui import manga as M
 from alpha_football.ui import gol_animado as G
+from alpha_football.ui import vineta_viva as VV
 from alpha_football.ui import navegacion
 from alpha_football.ui import rival_visual as RV
 from alpha_football.ui import vinetas as V
@@ -79,7 +80,7 @@ def _partido(estado: dict, local: Any, visitante: Any) -> dict:
     ctx = estado.get('sim_ctx')
     if _actual.get('ctx') is not ctx or ctx is None or _actual.get('equipos') != (id(local), id(visitante)):
         _actual.clear()
-        _actual.update(ctx=ctx, equipos=(id(local), id(visitante)), reparto=V.Reparto(local, visitante, estado), capas=None, goles_pedidos=set(), goles_hechos=set())
+        _actual.update(ctx=ctx, equipos=(id(local), id(visitante)), reparto=V.Reparto(local, visitante, estado), capas=None, goles_pedidos=set(), goles_hechos=set(), vivas_pedidas=set(), vivas_hechas=set())
     return _actual
 
 
@@ -111,6 +112,7 @@ def vineta_de(ev: dict, ctx) -> dict:
     otro = 'v' if lado == 'l' else 'l'
     m, j = int(ev.get('minuto', 0) or 0), ev.get('jugador')
     n = (m * 7 + len(str(ev.get('detalle', '')))) % 12
+    guion = None
     escena, a, b = _ESCENA_DE.get(t, t), (j, _lado_de(ctx, j, lado)) if j is not None else None, None
     if t in ('tiro', 'defensa'):
         k = ev.get('defensor') if t == 'tiro' else ev.get('atacante')
@@ -125,8 +127,9 @@ def vineta_de(ev: dict, ctx) -> dict:
         b = 'arbitro'
     elif t == 'incidente':
         escena = V.DE_INCIDENTE.get(ev.get('incidente'), 'susto')
+        guion = VV.DE_INCIDENTE.get(ev.get('incidente'), 'susto')
         k = _mejor(ctx, otro, n)
-        b = (k, otro) if escena == 'pelea' and k is not None else None
+        b = (k, otro) if guion in VV.CON_RIVAL and k is not None else None
     if a is None:
         k = _mejor(ctx, lado, n)
         a = (k, lado) if k is not None else None
@@ -137,7 +140,7 @@ def vineta_de(ev: dict, ctx) -> dict:
     titulo = titulos[n % len(titulos)]
     if t == 'ocasion':
         titulo = "¡AL PALO!" if ev.get('palo') or 'palo' in str(ev.get('detalle', '')).lower() else titulos[1 + n % 2]
-    return {'tipo': t, 'escena': escena, 'a': a, 'b': b, 'n': n, 'titulo': titulo, 'minuto': m, 'lado': lado}
+    return {'tipo': t, 'escena': escena, 'guion': guion, 'a': a, 'b': b, 'n': n, 'titulo': titulo, 'minuto': m, 'lado': lado}
 
 
 def vineta_libre(ctx, minuto: int) -> dict:
@@ -160,6 +163,25 @@ def _personas(p: dict, v: dict) -> tuple:
 def _capas(p: dict, v: dict, tam: tuple, ya: bool = False) -> Optional[tuple]:
     a, b = _personas(p, v)
     return V.escena(v['escena'], tam, a, b, v['n'], ya=ya)
+
+
+def _alistar_viva(p: dict, v: dict) -> bool:
+    """Si ya están pintadas las piezas de la viñeta en movimiento (si nadie las pidió, las pide)."""
+    if VV.guion(v) is None or v.get('guion_roto'):
+        return False
+    personas = _personas(p, v)
+    marca = (VV.guion(v), v['n'] % 6, *(x.clave if x else None for x in personas))
+    if marca not in p['vivas_pedidas']:
+        p['vivas_pedidas'].add(marca)
+
+        def pintar():
+            try:
+                VV.preparar(v, personas)
+                p['vivas_hechas'].add(marca)
+            except Exception as e:
+                logger.error(f"No se pudo preparar la viñeta {marca[0]}: {e}", exc_info=True)
+        V.encargar(('viva', id(p['reparto']), *marca), pintar)
+    return marca in p['vivas_hechas']
 
 
 MINUTOS_ANTES_GOL = 15                  # con cuánta ventaja se pintan las piezas de un gol
@@ -227,7 +249,10 @@ def adelantar(estado: dict, local, visitante, minuto: int, cuantos: int = 6, mio
             if ev.get('tipo') == 'gol' and minuto < ev['minuto'] <= minuto + MINUTOS_ANTES_GOL:
                 _alistar_gol(p, plan_gol(estado, ev, mio))
             if minuto < ev['minuto'] <= minuto + cuantos:
-                _capas(p, vineta_de(ev, ctx), R_ESCENA.size)
+                v = vineta_de(ev, ctx)
+                _capas(p, v, R_ESCENA.size)
+                if estado.get('animaciones', True):
+                    _alistar_viva(p, v)
     except Exception as e:
         logger.error(f"No se pudieron adelantar las viñetas: {e}")
 
@@ -296,18 +321,29 @@ def marcador(screen, local, visitante, gl: int, gv: int, centro: str, debajo: tu
 
 
 # ════════════════════════════════════════════════════════════ viñeta y relato
+MS_ESPERA_VIVA = 450                    # lo más que se espera a que estén las piezas; si no, sale el dibujo quieto
+
+
 def vineta(screen, estado: dict, local, visitante, v: dict, animada: bool) -> None:
     """La jugada: título, protagonista y el dibujo. Mientras se dibuja la nueva se ve la anterior."""
     p = _partido(estado, local, visitante)
     capas = _capas(p, v, R_ESCENA.size)
     if capas is not None and p.get('capas') is not capas:
-        p.update(capas=capas, vista=v, desde=pygame.time.get_ticks())
+        ahora, viva = pygame.time.get_ticks(), animada and _alistar_viva(p, v)
+        if p.get('nueva') is not capas:
+            p.update(nueva=capas, espera=ahora)
+        if viva or not animada or ahora - p['espera'] > MS_ESPERA_VIVA:
+            p.update(capas=capas, vista=v, desde=ahora, viva=viva)
     if p.get('capas') is None:
         p['vista'] = v
     w = p.get('vista') or v
     M.vineta(screen, R_VINETA)
     if p.get('capas'):
-        V.dibujar(screen, p['capas'], R_ESCENA, p.get('desde', 0), animada)
+        if p.get('viva') and animada and not w.get('guion_roto'):
+            V.fondo(screen, p['capas'], R_ESCENA, p['desde'])
+            VV.dibujar(screen, w, _personas(p, w), R_ESCENA, pygame.time.get_ticks() - p['desde'])
+        else:
+            V.dibujar(screen, p['capas'], R_ESCENA, p.get('desde', 0), animada)
     r = R_VINETA
     M.poligono(screen, [(r.x, r.y), (r.x + 372, r.y), (r.x + 284, r.bottom - 1), (r.x, r.bottom - 1)], M.PAPEL)
     M.poligono(screen, [(r.x, r.y), (r.x + 364, r.y), (r.x + 276, r.bottom - 1), (r.x, r.bottom - 1)], M.TINTA)

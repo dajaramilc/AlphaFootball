@@ -25,7 +25,7 @@ from alpha_football.ui.muneco import PAPEL
 FINO = 2                        # se pinta al doble y se reduce: bordes suaves
 PASO_TORSO, PASO_BOCA, PASO_PIE = 8, .25, .25
 FILO = 4                        # el borde de papel que lo despega del fondo
-MAX_GUARDADAS = 12
+MAX_GUARDADAS = 26
 
 
 def _a(v: float, paso: float) -> float:

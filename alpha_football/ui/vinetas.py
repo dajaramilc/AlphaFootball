@@ -24,6 +24,7 @@ import pygame
 
 from alpha_football import identidad
 from alpha_football.ui import escudos
+from alpha_football.ui import fondos
 from alpha_football.ui import manga as M
 from alpha_football.ui import muneco as Y
 from alpha_football.ui import personajes as PJ
@@ -124,6 +125,11 @@ def _estallido(c, x, y, r, color=ROJO, puntas=13, w=6, semilla=0):
 
 def _tribuna(c, noche=False):
     """El público, la valla y el pasto."""
+    raya = .6 if noche else .79                                # a qué altura de la foto empieza el pasto
+    (x0, y0), (x1, y1) = c._px([(-420, 500 - 1300 * raya), (1660, 500 + 1300 * (1 - raya))])
+    if fondos.poner(c.s, 'tribuna_noche' if noche else 'tribuna_dia', (x0, y0, x1 - x0, y1 - y0), (0, 110) if noche else (255, 110)):
+        _pasto(c, noche)
+        return
     c.poli([(-900, -400), (2200, -400), (2200, 470), (-900, 470)], 40 if noche else 238)
     for f in range(4):
         for i in range(34):
@@ -691,6 +697,14 @@ def esperar(limite: float = 5.0) -> None:
     fin = time.monotonic() + limite
     while _pedidas and time.monotonic() < fin:
         time.sleep(.01)
+
+
+def fondo(screen, capas: tuple, rect, desde: int = 0) -> None:
+    """Solo la capa de atrás, meciéndose un poco (las figuras las mueve vineta_viva.py)."""
+    r, antes = pygame.Rect(rect), screen.get_clip()
+    screen.set_clip(r.clip(antes))
+    screen.blit(capas[0], (r.x - SANGRE + round(14 * math.sin((pygame.time.get_ticks() - desde) / 1500)), r.y - SANGRE))
+    screen.set_clip(antes)
 
 
 def dibujar(screen, capas: tuple, rect, desde: int = 0, animada: bool = True) -> None:
