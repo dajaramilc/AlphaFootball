@@ -119,6 +119,7 @@ def expandir_liga(liga, objetivo: int = 25, tope: int = 40):
 # Sudamérica arranca con media máxima 81; después cada jugador puede crecer hasta su
 # potencial (o más, si su potencial dinámico sube por rendimiento).
 TECHO_SUDAMERICA = 81
+SIN_TECHO = {'Neymar Duro-en-fiesta'}      # Diego lo quiere por encima del resto del continente
 from alpha_football.paises import SUDAMERICA as _SUDAMERICA  # noqa: E402
 TIPOS_SUDAMERICA = _SUDAMERICA + ('libertadores',)   # v3.7.0: incluye uruguay y ecuador
 _ATRIBUTOS = ("ataque", "defensa", "fisico", "tecnica", "mental")
@@ -134,7 +135,7 @@ def aplicar_techo_ovr(equipos, techo: int) -> int:
         for j in getattr(equipo, "jugadores", []) or []:
             try:
                 exceso = int(j.overall) - techo
-                if exceso <= 0:
+                if exceso <= 0 or j.nombre_completo in SIN_TECHO:
                     continue
                 for attr in _ATRIBUTOS:
                     setattr(j, attr, max(10, getattr(j, attr) - exceso))

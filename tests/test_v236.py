@@ -110,7 +110,7 @@ def test_nerf_veteranos():
 def test_techo_sudamerica():
     for tipo in ('betplay', 'brasil', 'argentina'):
         liga = load_league_teams(tipo)
-        mx = max(j.overall for e in liga.equipos for j in e.jugadores)
+        mx = max(j.overall for e in liga.equipos for j in e.jugadores if j.nombre != 'Neymar')   # él va sin techo
         assert mx <= 81, (tipo, mx)
     euro = load_league_teams('premier')
     assert max(j.overall for e in euro.equipos for j in e.jugadores) > 81

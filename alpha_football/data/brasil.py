@@ -25,7 +25,7 @@ def generar_atributos_por_posicion(ovr_sugerido: int, posicion: str) -> tuple[in
     Garantiza de manera resiliente que el promedio entero sea exactamente el OVR.
     """
     try:
-        ovr_objetivo = min(max(ovr_sugerido, 40), 83)
+        ovr_objetivo = min(max(ovr_sugerido, 40), 85)
         
         if posicion == "POR":
             ataque = 15
@@ -74,7 +74,7 @@ def generar_atributos_por_posicion(ovr_sugerido: int, posicion: str) -> tuple[in
 
     except Exception as error_generacion:
         logger.error(f"Fallo al generar atributos (OVR={ovr_sugerido}, Pos={posicion}): {error_generacion}. Aplicando fallback.")
-        valor_defecto = min(max(ovr_sugerido, 45), 83)
+        valor_defecto = min(max(ovr_sugerido, 45), 85)
         return (valor_defecto, valor_defecto, valor_defecto, valor_defecto, valor_defecto)
 
 # Plantillas de parodia para los clubes brasileños (20 jugadores base por equipo)
@@ -420,7 +420,7 @@ PLANTILLAS_PARODIA = {
             ("Benjamín", "Rollito", "MED", 74, "regateador", 26),
             ("Miguel", "Tercero en Discordia", "MED", 70, None, 22),
             ("Philippe", "Coutinho Regreso", "MED", 76, "regateador", 35),
-            ("Neymar", "Duro-en-fiesta", "DEL", 81, "regateador", 34),
+            ("Neymar", "Duro-en-fiesta", "DEL", 85, "regateador", 34),
             ("Everton", "Cebollon", "DEL", 74, "regateador", 30),
             ("Gabigol", "Gabilento", "DEL", 75, "lider", 29),
             ("Rony", "Ronito Volador", "DEL", 73, "pulmon_de_hierro", 31),
