@@ -145,10 +145,62 @@ def test_las_ordenes_valen_solo_este_partido():
     assert mi.ordenes == antes
 
 
+def _cansar(e, lado, j, cuanto=70):
+    from alpha_football.partido_ctx import clave
+    e['sim_ctx'].energia[clave(j)] = -cuanto
+
+
+def test_pide_cambio_por_cansancio_o_amarilla():
+    from alpha_football.partido_ctx import clave
+    e, lado = _partido()
+    ctx, mi = e['sim_ctx'], e['mi_equipo']
+    campo = [j for j in ctx.en_cancha[lado] if j.posicion != 'POR']
+    por = next(j for j in ctx.en_cancha[lado] if j.posicion == 'POR')
+    assert O.cambio_sugerido(ctx, mi, lado, 40) is None                              # todos bien: nadie pide nada
+    ctx.amarillas[clave(por)] = 1
+    assert O.cambio_sugerido(ctx, mi, lado, 60) is None                              # al arquero no se le toca
+    d = next(j for j in campo if j.posicion == 'DEF')
+    ctx.amarillas[clave(d)] = 1
+    assert O.cambio_sugerido(ctx, mi, lado, 10) is None                              # muy temprano
+    c = O.cambio_sugerido(ctx, mi, lado, 60)
+    assert c and c['sale'] is d and 'amarilla' in c['porque'] and c['entra'] not in ctx.en_cancha[lado]
+    m = next(j for j in campo if j.posicion == 'MED')
+    _cansar(e, lado, m, 85)
+    c = O.cambio_sugerido(ctx, mi, lado, 60)
+    assert c['sale'] is m and '%' in c['porque']                                     # sin piernas urge más que la amarilla
+    assert O.cambio_sugerido(ctx, mi, lado, 60, 5) is None                           # sin cambios no pide
+
+
+def test_la_tecla_8_y_el_boton_hacen_el_cambio():
+    for modo in ('tecla', 'clic'):
+        e, lado = _partido()
+        ctx, mi = e['sim_ctx'], e['mi_equipo']
+        antes = list(mi.alineacion_activa.titulares)
+        _cuadro(e, _tecla(pygame.K_8), _clic(PV.R_CAMBIO_HACER.center))              # nadie lo pide: no pasa nada
+        assert mi.alineacion_activa.titulares == antes and not e['sim_subs_realizadas']
+        sale = next(j for j in ctx.en_cancha[lado] if j.posicion == 'MED')
+        _cansar(e, lado, sale)
+        e['sim_minuto'] = 11
+        _cuadro(e)
+        entra = e['sim_cambio_pedido']['dato']['entra']
+        assert e['sim_cambio_pedido']['dato']['sale'] is sale
+        if os.environ.get('CAPTURA_CAMBIO'):
+            pygame.image.save(screen, os.environ['CAPTURA_CAMBIO'])
+        _cuadro(e, _tecla(pygame.K_8) if modo == 'tecla' else _clic(PV.R_CAMBIO_HACER.center))
+        assert entra in ctx.en_cancha[lado] and sale not in ctx.en_cancha[lado], modo
+        assert e['sim_subs_realizadas'] == 1 and len(ctx.en_cancha[lado]) == 11
+        assert mi.jugadores.index(sale) in e['sim_salieron']
+        assert sum(ev['tipo'] == 'cambio' for ev in e['sim_eventos_procesados']) == 1
+        assert any('» DT: entra ' in c for c in e['sim_comentarios'])
+        MS._restaurar_alineacion(mi, mi.alineacion_activa, e['sim_alin_partido'])
+        assert mi.alineacion_activa.titulares == antes                               # vale solo este partido
+
+
 def test_no_tapa_nada():
-    zonas = [PV.R_MARCADOR, PV.R_VINETA, PV.R_TRANSMISION, PV.R_VELOCIDAD, PV.R_TACTICA, PV.R_RIVAL, PV.R_NUMEROS, *PV.rects_mentalidad()]
+    zonas = [PV.R_CAMBIO, PV.R_MARCADOR, PV.R_VINETA, PV.R_TRANSMISION, PV.R_VELOCIDAD, PV.R_TACTICA, PV.R_RIVAL, PV.R_NUMEROS, *PV.rects_mentalidad()]
     assert not any(PV.R_SEGUNDO.colliderect(z) for z in zonas)
     assert all(PV.R_SEGUNDO.contains(r) for r in PV.rects_consejo())
+    assert PV.R_CAMBIO.contains(PV.R_CAMBIO_HACER) and not PV.R_CAMBIO.colliderect(PV.R_NUMEROS)
     todos = zonas + PV.rects_velocidad()
     assert all(pygame.Rect(0, 0, 1280, 720).contains(z) for z in todos)
 

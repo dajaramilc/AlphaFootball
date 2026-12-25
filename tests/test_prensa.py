@@ -6,6 +6,7 @@ os.environ['SDL_VIDEODRIVER'] = 'dummy'
 os.environ['SDL_AUDIODRIVER'] = 'dummy'
 import pygame; pygame.init()
 screen = pygame.display.set_mode((1280, 720))
+from alpha_football.data import clasicos
 from alpha_football import save
 save.guardar_en_slot = lambda *a, **k: None
 from test_revision_v291 import estado_carrera   # noqa: E402
@@ -28,6 +29,9 @@ def _estado():
         for x in _BASE['liga'].equipos:
             x.rival = ''
     return copy.deepcopy(_BASE)
+
+
+clasicos._emparejados = lambda a, b: False       # aquí el clásico se pone a mano con `rival`
 
 
 def _situar(e, jornada=1):

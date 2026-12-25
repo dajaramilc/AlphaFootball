@@ -9,7 +9,7 @@ LIGAS = {
         'Manchester Billete': 'Manchester City F.C.',
         'Arsenal Pechofrio': 'Arsenal F.C.',
         'Pool de Higado': 'Liverpool F.C.',
-        'Manchester Desunido': 'Manchester United F.C.',
+        'City Rojo': 'Manchester United F.C.',
         'Chelsea Guarderia': 'Chelsea F.C.',
         'Spurs sin Copas': 'Tottenham Hotspur F.C.',
         'Newcastle Petrodolar': 'Newcastle United F.C.',

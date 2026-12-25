@@ -2086,7 +2086,7 @@
       "gc": 0
     },
     {
-      "nombre": "Manchester Desunido",
+      "nombre": "City Rojo",
       "ciudad": "Manchester",
       "estrellas": 4.2,
       "estilo_dt": "anchelottismo",
@@ -2784,7 +2784,7 @@
         }
       ],
       "es_usuario": false,
-      "nombre_corto": "Man Desunido",
+      "nombre_corto": "City Rojo",
       "tactica_familiaridad": {},
       "puntos": 0,
       "pj": 0,

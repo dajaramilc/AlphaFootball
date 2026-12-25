@@ -16,7 +16,7 @@ ESCUDOS = {
     'Manchester Billete': ('anillo', 'liso', 'barco'),                       # redondo con el barco
     'Arsenal Pechofrio': ('moderno', 'liso', 'canon'),                       # el cañón
     'Pool de Higado': ('frances', 'liso', 'ave', 'borde'),                   # el pájaro del puerto
-    'Manchester Desunido': ('clasico', 'jefe', 'demonio'),                   # el diablo
+    'City Rojo': ('clasico', 'jefe', 'demonio'),                   # el diablo
     'Chelsea Guarderia': ('anillo', 'liso', 'leon'),                         # león dentro del anillo
     'Spurs sin Copas': ('ovalo', 'liso', 'gallo'),                           # gallo sobre el balón
     'Newcastle Petrodolar': ('suizo', 'bastones', 'castillo', 'corona'),     # rayas y castillo

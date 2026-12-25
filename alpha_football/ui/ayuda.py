@@ -1376,7 +1376,7 @@ def _ayuda_partido(estado: dict) -> list:
         (M.R_VINETA, "La jugada", "Lo que está pasando y su protagonista, con su cara y su dorsal."),
         (M.R_TRANSMISION, "Relato", "Lo último, en grande. Goles, tarjetas y lesiones detienen el reloj: Enter, A o un clic en el gol lo saltan."),
         (M.R_VELOCIDAD, "Velocidad", "El ritmo del reloj: x1, x2 o x5 (la tecla V pasa de uno a otro)."),
-        (M.R_NUMEROS, "Así va el partido", "Remates, atajadas, faltas y tarjetas de lo que ya se jugó."),
+        (M.R_NUMEROS, "Así va el partido", "Remates, tiros al arco, faltas y tarjetas de lo que ya se jugó."),
     ]
     if estado.get('mi_equipo') is not None or estado.get('amis_local') is not None:
         its += [
@@ -1384,6 +1384,7 @@ def _ayuda_partido(estado: dict) -> list:
             (M.R_RIVAL, "Rival", "Pausa y muestra su cancha: notas, piernas, tarjetas, por dónde ataca y por dónde entrarle (tecla R)."),
             (_union(M._rects_tira_mentalidad()), "Mentalidad", "Cambia la actitud al instante sin pausar (teclas 1 a 5)."),
             (M.R_SEGUNDO, "Tu segundo entrenador", "Te lee al rival y aconseja; «Hacerle caso» (6 y 7) lo pone ya. Vale solo por este partido."),
+            (M.R_CAMBIO, "El cambio que pide", "Te avisa quién está fundido o con amarilla y quién puede entrar. La tecla 8 hace el cambio."),
         ]
     return its
 

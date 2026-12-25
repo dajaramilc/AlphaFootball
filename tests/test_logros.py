@@ -35,7 +35,8 @@ def _estado():
 
 
 def _rivales(e, n=2):
-    return [x for x in e['liga'].equipos if x is not e['mi_equipo']][:n]
+    from alpha_football.data.clasicos import es_clasico
+    return [x for x in e['liga'].equipos if x is not e['mi_equipo'] and not es_clasico(x, e['mi_equipo'])][:n]
 
 
 def _obtenidos(e):

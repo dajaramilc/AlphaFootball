@@ -71,7 +71,7 @@ RASGOS_DISPONIBLES = ["regateador", "lider", "rustico", "pulmon_de_hierro"]
 
 NOMBRES_CORTOS = {
     "Manchester Billete": "Man Billete", "Arsenal Pechofrio": "Arsenal", "Pool de Higado": "Pool",
-    "Manchester Desunido": "Man Desunido", "Chelsea Guarderia": "Chelsea", "Spurs sin Copas": "Spurs",
+    "City Rojo": "City Rojo", "Chelsea Guarderia": "Chelsea", "Spurs sin Copas": "Spurs",
     # v3.7.0: 6 clubes más (liga de 12)
     "Newcastle Petrodolar": "Newcastle", "Aston Villano": "Villano", "Nottingham Deforestado": "Forest",
     "Brighton Algoritmo": "Brighton", "Crystal Palacete": "Palacete", "Everton Caramelo": "Everton",
@@ -87,7 +87,7 @@ ESTILO_FIJO = {
     "Manchester Billete": "cruyffismo",
     "Arsenal Pechofrio": "cruyffismo",
     "Pool de Higado": "flickismo",
-    "Manchester Desunido": "anchelottismo",
+    "City Rojo": "anchelottismo",
     "Chelsea Guarderia": "anchelottismo",
     "Spurs sin Copas": "haramball",
 }
@@ -232,7 +232,7 @@ DATOS_PREMIER = {
             ("Hugo", "Ekitiquete", "DEL", 85, None, 24),
         ]
     },
-    "Manchester Desunido": {
+    "City Rojo": {
         "ciudad": "Manchester",
         "estrellas": 4.2,
         "jugadores": [

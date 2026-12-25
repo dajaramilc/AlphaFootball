@@ -160,7 +160,8 @@ def test_analisis_jugador_ya_no_esta():
 
 
 def _objetivo_compra(e, moral=70):
-    club = e['liga'].equipos[2]; j = sorted(club.jugadores, key=lambda x: -x.overall)[5]
+    from alpha_football.data.clasicos import es_clasico
+    club = next(x for x in e['liga'].equipos[2:] if not es_clasico(x, e['mi_equipo'])); j = sorted(club.jugadores, key=lambda x: -x.overall)[5]
     j.moral = moral; j.contrato_anios = 3
     return club, j
 

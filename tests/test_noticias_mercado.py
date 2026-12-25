@@ -125,7 +125,9 @@ def test_tope_de_fichajes_de_la_ia_por_jornada():
 
 
 def test_fichaje_del_user_siempre_publica():
-    e = estado_chico(); mi, rival = e['mi_equipo'], e['liga'].equipos[3]
+    from alpha_football.data.clasicos import es_clasico
+    e = estado_chico(); mi = e['mi_equipo']
+    rival = next(x for x in e['liga'].equipos if x is not mi and not es_clasico(x, mi))
     NG.registrar_pase(e, crack(60, 1), rival.nombre, mi.nombre, 300_000, True)       # compra
     NG.registrar_pase(e, crack(61, 2), mi.nombre, rival.nombre, 400_000, True)       # venta
     venta, compra = _fichajes(e)

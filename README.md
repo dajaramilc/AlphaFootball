@@ -10,7 +10,7 @@ cuida las finanzas y cumple (o no) lo que te pide la directiva.
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![Pygame](https://img.shields.io/badge/Pygame-2.6-B30024)
-![Versión](https://img.shields.io/badge/versión-0.6.0.2-000000)
+![Versión](https://img.shields.io/badge/versión-0.6.0.3-000000)
 ![Plataforma](https://img.shields.io/badge/plataforma-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
 <img src="docs/img/inicio.png" alt="Pantalla de inicio" width="820">
@@ -32,6 +32,10 @@ parodias (*Manchester Billete*, *Pool de Higado*, *FC Farcelona*, *Narconal*…)
 | Partido en vivo | Dirección de equipo |
 |---|---|
 | <img src="docs/img/partido.png" alt="Partido en vivo" width="400"> | <img src="docs/img/direccion.png" alt="Dirección de equipo" width="400"> |
+| **Charla de vestuario** | **Tanda de penales** |
+| <img src="docs/img/charla.png" alt="Charla de vestuario" width="400"> | <img src="docs/img/penales.png" alt="Tanda de penales" width="400"> |
+| **Entrada de un clásico** | **Álbum del club** |
+| <img src="docs/img/clasico.png" alt="Entrada de un clásico" width="400"> | <img src="docs/img/album.png" alt="Álbum del club por temporada" width="400"> |
 | **Hub de la carrera** | **Plantilla** |
 | <img src="docs/img/hub.png" alt="Hub" width="400"> | <img src="docs/img/plantilla.png" alt="Plantilla" width="400"> |
 | **Finanzas** | **Objetivos de la directiva** |
@@ -50,18 +54,22 @@ Lo nuevo de cada versión está en [CHANGELOG.md](CHANGELOG.md).
 - Las otras ligas y copas se juegan en paralelo y se siguen desde OTRAS LIGAS.
 
 **Partido y táctica**
-- Simulación minuto a minuto con jugadas animadas y narración, velocidad x1/x2/x5, cambios y dirección en vivo. Cada gol se ve según cómo fue: cabezazo, chilena, panenka, vaselina, contragolpe y más, hasta 18 formas.
+- Simulación minuto a minuto con jugadas animadas y narración, velocidad x1/x2/x5, pausa con **P**, cambios y dirección en vivo. Cada gol se ve según cómo fue: cabezazo, chilena, panenka, vaselina, contragolpe y más, hasta 18 formas.
 - 17 formaciones (puedes usar una para atacar y otra para defender) y 9 estilos de DT con ventajas entre estilos de ±6 %.
 - Seis órdenes de equipo (línea, presión, ritmo, ancho, al robarla y entradas), papeles por jugador, marca al crack rival y balón parado. Una canchita animada muestra lo que ordenas y se guardan hasta tres planes.
-- El DT rival cambia su plan durante el partido; tu segundo entrenador te lo cuenta y te aconseja.
+- El DT rival cambia su plan durante el partido; tu segundo entrenador te lo cuenta, te aconseja y te pide sacar al que está fundido o con amarilla.
 - 40 situaciones de partido con efecto real y animación propia, doce árbitros con carácter, clima y clubes enemigos.
-- Charla de vestuario en los partidos importantes, antes de salir y al descanso, y tandas de penales jugables: quién patea, a qué lado y a dónde se lanza tu portero.
-- Quince posiciones, con un puesto natural y hasta cuatro secundarios por jugador.
+- Charla de vestuario en los partidos importantes, antes de salir y al descanso: calmar, exigir o motivar. Cada jugador reacciona según su carácter.
+- Tandas de penales jugables: eliges quién patea, a qué lado y a dónde se lanza tu portero.
+- Más de 200 clásicos dentro de las ligas, con entrada propia, más faltas y más tarjetas. Un club puede tener varios.
+- Si el partido es con lluvia, llueve también en las jugadas, los goles y los penales.
+- Quince posiciones, con un puesto natural y hasta cuatro secundarios por jugador. El puesto exacto sale también en el mercado, las negociaciones y los filtros.
+- Ficha completa y comparación de dos jugadores sin salir de la dirección de equipo.
 - Forma en 5 niveles, moral, energía, lesiones, tarjetas y sanciones por competición.
 
 **Entrenamiento**
 - Tres intensidades, enfoque por línea y calendario semanal de entrenos y descansos. Entrenar duro la víspera deja las piernas pesadas.
-- Hasta tres jugadores a la vez en cursos para aprender un puesto o un rasgo. También se adaptan a un puesto cercano jugando en él.
+- Hasta tres jugadores a la vez en cursos para aprender un puesto o un rasgo. También se adaptan a un puesto cercano jugando en él; un curso de posición dura entre 45 y 150 días según lo lejos que esté.
 
 **Mercado**
 - Ventanas de fichajes por fechas; el último día de mercado se juega hora a hora.
@@ -78,21 +86,21 @@ Lo nuevo de cada versión está en [CHANGELOG.md](CHANGELOG.md).
 
 **Carrera del DT**
 - Objetivos por secciones (liga, internacional, finanzas, marca y juveniles) con premios, multas, advertencias y despido.
-- Técnico con la cara que tú armes: sale en las noticias de tu club y en las ruedas de prensa.
-- Historial contra cada rival, clásicos y enemigos con más tensión, y un álbum del club con el resumen de cada temporada.
+- Técnico con la cara que tú armes (peinado, barba, forma de la cara, gafas y ropa): sale en las noticias de tu club y en las ruedas de prensa.
+- Historial contra cada rival, con clásicos y enemigos.
 - Calificación de DT que te sigue entre clubes y ofertas de otros banquillos; los clubes de la IA también cambian de técnico.
 - Vestuario y moral, 61 eventos con decisiones y 31 logros.
-- Álbum del club: goleadores, títulos y quién creció más contigo.
+- Álbum del club: leyendas, goleadores, títulos y quién creció más contigo, y cada temporada con su figura, su mejor once, cómo te fue y quién llegó o se fue.
 
 **Noticias y prensa**
 - Sección NOTICIAS y feed en el hub: fichajes (ganga, pago generoso, traición y récord de traspaso), liberaciones, rumores, títulos al instante, Balón de Oro, Sudamericano del Año, equipo del año y récords.
 - Desde una noticia se abre la ficha del jugador y se le puede seguir en favoritos.
-- Ruedas de prensa con 8 tonos y preguntas según la situación real del partido (grupos, ida y vuelta, pelea por el título, descenso).
+- Ruedas de prensa en las que hablas tú, uno de tus jugadores o los dos, con 8 tonos y preguntas según la situación real del partido (grupos, ida y vuelta, pelea por el título, descenso).
 - Correo con acciones directas y resumen de fin de temporada.
 
 **Aspecto y sonido**
 - Todo el juego en manga: negro, blanco y rojo, con tres intros animadas que se turnan.
-- Cada figura se parece al futbolista que parodia; el resto usa un set de caras genéricas. Los clubes tienen su color, su camiseta y un escudo reconocible.
+- Cada figura se parece al futbolista que parodia; el resto usa un set de caras genéricas. También tienen cara 159 técnicos rivales. Los clubes tienen su color, su camiseta y un escudo reconocible.
 - 281 marcas de parodia con logo.
 - Efectos de sonido al moverse, elegir, entrar y volver. Se apagan en OPCIONES.
 
@@ -147,7 +155,9 @@ en el PATH).
 |---|---|
 | Cualquier pantalla | **flechas** mover · **Enter** elegir · **ESC** volver · **H** ayuda · **Ctrl+K** salto rápido · **+ −** volumen |
 | Hub | **J** jugar · **D** +1 día · **N** noticias · **← →** pestañas · **R** resultados · **M** correo · **O** opciones |
-| Dirección de equipo | **flechas** mover · **Espacio** cambiar · **[ ]** formación · **- =** estilo · **, .** mentalidad · **A** auto · **T** tácticas · **P** órdenes |
+| Dirección de equipo | **flechas** mover · **Espacio** cambiar · **[ ]** formación · **- =** estilo · **, .** mentalidad · **V** ficha · **X** comparar · **A** auto · **R** reservas · **T** tácticas · **P** órdenes |
+| Historial de carrera | **R** rivales · **L** logros |
+| Partido en vivo | **P** pausa · **V** velocidad · **T** táctica · **R** rival · **1-5** mentalidad · **6 7** consejos del segundo entrenador · **8** el cambio que pide · **Enter** saltar el gol o el aviso |
 | Finanzas | **T** historial de transacciones |
 | Ficha de un jugador ajeno | **F** agregar o quitar de favoritos |
 
@@ -172,7 +182,8 @@ alpha_football/
   ordenes.py, posiciones.py, tacticas_guardadas.py   táctica fina
   incidentes_partido.py, ambiente.py   situaciones, árbitros y clima
   entrenamiento.py, voluntad.py, album.py   entrenos, decisión del jugador y álbum
-  aspecto.py, identidad.py   caras de los jugadores y colores de los clubes
+  charla.py, rivalidades.py, tanda.py   charla de vestuario, historial de rivales y penales
+  aspecto.py, identidad.py   caras de jugadores y técnicos y colores de los clubes
   sonidos.py, audio.py  efectos de los menús y música
   mando.py              control de juego
   forma.py, desarrollo.py, vestuario.py   rendimiento y progreso de los jugadores

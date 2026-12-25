@@ -512,3 +512,40 @@ def aplicar(equipo: Any, cambio: dict) -> None:
     b = base_de(getattr(equipo, 'estilo_dt', ''))
     equipo.ordenes = {k: v for k, v in ordenes.items()
                       if not (k in PALANCAS and v == b[k]) and v not in ('', None) and v != {}}
+
+
+CAMBIO_AMARILLA_DESDE = 30      # antes de este minuto nadie gasta un cambio por una amarilla
+CAMBIOS_MAX = 5
+
+
+def cambio_sugerido(ctx, equipo, lado: str, minuto: int, hechos: int = 0) -> Optional[dict]:
+    """El cambio que pide el segundo entrenador: saca a uno con las piernas en rojo o con amarilla, y mete al mejor
+    fresco para ese puesto. {'sale', 'entra', 'porque'} o None si nadie lo necesita (o nadie sirve para entrar)."""
+    from alpha_football import posiciones as P
+    from alpha_football.energia import UMBRAL_AMARILLO, UMBRAL_ROJO
+    from alpha_football.engine import _energia_hoy, suplentes_disponibles
+    from alpha_football.partido_ctx import clave
+    if hechos >= CAMBIOS_MAX:
+        return None
+    piden = []
+    for j in ctx.en_cancha.get(lado, []):
+        puesto = ctx.puestos.get(clave(j)) or P.puesto_de(j)
+        if puesto == 'POR':
+            continue
+        piernas = max(0.0, min(100.0, _energia_hoy(ctx, j, minuto)))
+        fundido = piernas < UMBRAL_ROJO
+        amarilla = ctx.amarillas.get(clave(j), 0) > 0 and minuto >= CAMBIO_AMARILLA_DESDE
+        if fundido or amarilla:                       # el que más barre es el que más arriesga la segunda
+            urge = (100 - piernas if fundido else 0) + (0 if not amarilla else 65 if j.posicion in ('DEF', 'MED') else 50)
+            piden.append((urge, j, puesto, piernas, fundido, amarilla))
+    sups = [(j, _energia_hoy(ctx, j, 0)) for j in suplentes_disponibles(ctx, lado, equipo) if j.posicion != 'POR'] if piden else []
+    for _u, sale, puesto, piernas, fundido, amarilla in sorted(piden, key=lambda x: -x[0]):
+        def vale(x, puesto=puesto):
+            return x[0].overall * P.rendimiento(x[0], puesto) * min(1.0, x[1] / UMBRAL_AMARILLO)
+        entra = max((x for x in sups if x[1] > piernas), key=vale, default=None)
+        if entra is None or vale(entra) < sale.overall * P.rendimiento(sale, puesto) * (.8 if fundido else .87):
+            continue                                  # peor el remedio
+        porque = (f"Tiene amarilla y está fundido: {piernas:.0f} %" if fundido and amarilla else
+                  f"No da más: le queda {piernas:.0f} % de energía" if fundido else "Tiene amarilla: otra y nos quedamos con uno menos")
+        return {'sale': sale, 'entra': entra[0], 'porque': porque + "."}
+    return None

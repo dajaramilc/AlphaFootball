@@ -17,7 +17,7 @@ from alpha_football.ui import gol_animado as GA
 from alpha_football.ui import manga, navegacion
 from alpha_football.ui import partido_visual as PV
 from alpha_football.ui import vinetas as V
-from alpha_football.ui.partido_visual import (R_DESCANSO, R_DESCANSO_DATOS, R_DESCANSO_EQUIPO, R_DESCANSO_RIVAL,
+from alpha_football.ui.partido_visual import (R_CAMBIO, R_DESCANSO, R_DESCANSO_DATOS, R_DESCANSO_EQUIPO, R_DESCANSO_RIVAL,
                                               R_DESCANSO_SEGUIR, R_MARCADOR, R_NUMEROS, R_PENALES, R_PENALES_DEFINIR,
                                               R_PENALES_LISTA, R_RIVAL, R_RIVAL_PANEL, R_RIVAL_VOLVER, R_SEGUNDO, R_SELECTOR, R_TACTICA,
                                               R_TRANSMISION, R_VELOCIDAD, R_VINETA)
@@ -484,6 +484,46 @@ def _hacer_caso(estado: dict, user_eq: Any, local: Any, visitante: Any, i: int, 
     estado['sim_cambiaron'] = None
 
 
+def _cambio_pedido(estado: dict, user_eq: Any, local: Any, visitante: Any, minuto: int) -> Optional[dict]:
+    """El cambio que pide el segundo entrenador. Se piensa una vez por minuto: el botón hace justo lo que se lee."""
+    lado, ctx = _lado_user(local, user_eq), estado.get('sim_ctx')
+    if lado is None or ctx is None or getattr(user_eq, 'alineacion_activa', None) is None:
+        return None
+    subs = int(estado.get('sim_subs_realizadas', 0) or 0)
+    marca = (id(ctx), minuto, subs, len(estado.get('sim_eventos_procesados', []) or []), tuple(id(j) for j in ctx.en_cancha.get(lado, [])))
+    guardado = estado.get('sim_cambio_pedido')
+    if not guardado or guardado['marca'] != marca:
+        from alpha_football import ordenes
+        try:
+            dato = ordenes.cambio_sugerido(ctx, user_eq, lado, minuto, subs)
+        except Exception as e:
+            logger.error(f"El segundo entrenador no supo qué cambio pedir: {e}", exc_info=True)
+            dato = None
+        guardado = estado['sim_cambio_pedido'] = {'marca': marca, 'dato': dato}
+    return guardado['dato']
+
+
+def _hacer_cambio_pedido(estado: dict, user_eq: Any, local: Any, visitante: Any, minuto: int) -> None:
+    """Tecla 8: hace ese cambio (cuenta entre los cinco) y vuelve a jugar lo que falta de la mitad."""
+    pedido = _cambio_pedido(estado, user_eq, local, visitante, minuto)
+    if not pedido:
+        return
+    try:
+        alin, js = user_eq.alineacion_activa, list(user_eq.jugadores)
+        sale = next(i for i, x in enumerate(js) if x is pedido['sale'])
+        entra = next(i for i, x in enumerate(js) if x is pedido['entra'])
+        F.intercambiar(alin, ('campo', alin.titulares.index(sale)), ('banco', alin.convocados.index(entra)))
+    except Exception as e:
+        logger.error(f"No se pudo hacer el cambio pedido: {e}")
+        return
+    estado['sim_salieron'] = sorted(set(estado.get('sim_salieron', []) or []) | {sale})
+    estado['sim_subs_realizadas'] = int(estado.get('sim_subs_realizadas', 0) or 0) + 1
+    _resimular(estado, local, visitante, user_eq, minuto)
+    linea = f"Min {minuto}: » DT: entra {pedido['entra'].nombre_completo} por {pedido['sale'].nombre_completo}"
+    estado.setdefault('sim_comentarios', []).append(linea)
+    estado.setdefault('sim_filas', {})[linea] = 'orden'
+
+
 # v4.1.0: pausas del reloj en vivo. La del gol dura lo que su página (gol_animado.py) y un respiro para volver al partido.
 MS_VUELVE_DEL_GOL = 450
 MS_ESPERA_GOL = 900      # lo más que espera la página a que estén sus dibujos (un gol al minuto 1)
@@ -744,7 +784,7 @@ _CLAVES_SIM = ('sim_resultado', 'sim_eventos', 'sim_desarrollo', 'sim_desarrollo
                'sim_cambio_forzado', 'sim_cambio_sel', 'postpartido', 'postpartido_tab', 'postpartido_scroll',
                'sim_penales_resuelto', 'sim_penales_marcador', 'sim_penales_gana_user', 'sim_penales_sel',
                'sim_penales_secuencia', 'sim_penales_cobradores_l', 'sim_penales_cobradores_v',
-               'sim_ment', 'sim_rival_abierto', 'sim_filas', 'sim_vineta', 'sim_gol_desde', 'sim_gol_vineta', 'sim_gol_espera', 'sim_banca', 'sim_cambiaron', 'sim_descanso_equipo',
+               'sim_ment', 'sim_rival_abierto', 'sim_filas', 'sim_vineta', 'sim_gol_desde', 'sim_gol_vineta', 'sim_gol_espera', 'sim_banca', 'sim_cambio_pedido', 'sim_cambiaron', 'sim_descanso_equipo',
                'sim_penales_cursor', 'sim_charla', 'sim_entrada', 'sim_tanda', 'sim_pausado', 'sim_pausado_desde',
                'sim_pausado_visto')   # la mentalidad de la IA no pasa al marcador del próximo partido
 
@@ -1335,7 +1375,8 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             PV.panel(screen, estado, local, visitante, mouse_pos, user_eq is not None,
                      getattr(user_eq, 'mentalidad', 'normal'), int(estado.get('sim_subs_realizadas', 0) or 0),
                      _banca(estado, user_eq, local, visitante, minuto),
-                     estado.get('sim_cambiaron') is not None and minuto - estado['sim_cambiaron'] <= MINUTOS_AVISO_PLAN)
+                     estado.get('sim_cambiaron') is not None and minuto - estado['sim_cambiaron'] <= MINUTOS_AVISO_PLAN,
+                     _cambio_pedido(estado, user_eq, local, visitante, minuto))
 
         # 4. Render de Modales (Goles y Medio Tiempo)
         click_pos = None
@@ -1402,6 +1443,8 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                     teclas = []
                 elif k in (pygame.K_6, pygame.K_7) and mostrar_tactica:
                     _hacer_caso(estado, user_eq, local, visitante, k - pygame.K_6, minuto)
+                elif k == pygame.K_8 and mostrar_tactica:
+                    _hacer_cambio_pedido(estado, user_eq, local, visitante, minuto)
                 elif pygame.K_1 <= k <= pygame.K_5 and mostrar_tactica:
                     try:
                         from alpha_football.engine import MENTALIDADES
@@ -1420,6 +1463,9 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                         _cambiar_mentalidad_en_vivo(estado, user_eq, local, visitante, m, minuto)
                     break
 
+        if mostrar_tactica and click_pos and PV.R_CAMBIO_HACER.collidepoint(click_pos):
+            click_pos = None
+            _hacer_cambio_pedido(estado, user_eq, local, visitante, minuto)
         if mostrar_tactica and click_pos:
             for i, r in enumerate(PV.rects_consejo()):
                 if r.collidepoint(click_pos):

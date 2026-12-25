@@ -36,12 +36,15 @@ ya entra; uno dibujado a mano necesita `navegacion.registrar(rect)`. Una pantall
 |---|---|---|---|
 | menu | Propio; alta del DT por dirección | Menú, país, división, club, amistoso, cargar, DT; O / Start abre Opciones | — |
 | league_screen | Dirección | Barra, correo, pestañas y tarjetas de noticias, VER COPA, historial, jugar, +1 día, jornadas, salir. Tab / LB RB cambian de pestaña | — |
-| match_screen | Dirección | Velocidad, táctica, rival, mentalidad, penales, cambio por lesión, postpartido | El volumen |
+| match_screen | Dirección | Pausa (P), velocidad (V), táctica (T), rival (R), mentalidad, charla del descanso, tanda de penales, cambio por lesión, postpartido | El volumen |
 | copa_screen | Propio | Pestañas, fechas, selector de copa (C / X) | — |
-| career_screen | Propio | Historial y logros (L / X) | — |
-| team_screen | Dirección | Jugadores, banco, reservas, formación, estilo, mentalidad, auto, confirmar, cancelar | — |
+| career_screen | Propio | Historial, logros (L / X) y rivales (R) | — |
+| rivales_screen | Propio | Lista de rivales y su historial, volver | — |
+| album_screen | Dirección | Leyendas, jugadores, por temporada, años, volver | — |
+| tecnico_screen | Dirección | Rasgos y sus opciones, al azar (A), guardar (G), volver | — |
+| team_screen | Dirección | Jugadores, banco, reservas, ficha (V), comparar (X), formación, estilo, mentalidad, auto, confirmar, cancelar | — |
 | options_screen | Dirección | Volumen, pantalla completa, importar música y sus resultados, playlist, guardar, volver | — |
-| prepartido_screen | Propio; conferencia por dirección | Jugar, simular, dirección, rival, volver, prensa | — |
+| prepartido_screen | Propio; conferencia por dirección | Jugar, simular, dirección, rival, volver, prensa, charla de vestuario | — |
 | ofertas_screen | Dirección | Ofertas, aceptar, rechazar, contraofertar, monto (X), volver | — |
 | stats_screen | Propio | Pestañas, liga / mi equipo, volver | — |
 | save_slots_screen | Dirección | Slots, volver, salir al menú, borrar (X) | — |

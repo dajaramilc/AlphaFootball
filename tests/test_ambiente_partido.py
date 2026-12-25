@@ -141,7 +141,9 @@ def test_clima():
 
 def test_rivalidades():
     liga = load_league_teams('premier')
-    mi, otro, tercero, cuarto, quinto = [copy.deepcopy(e) for e in liga.equipos[:5]]
+    from alpha_football.data.clasicos import es_clasico
+    neutrales = [e for e in liga.equipos[1:] if not es_clasico(liga.equipos[0], e)][:4]
+    mi, otro, tercero, cuarto, quinto = [copy.deepcopy(e) for e in [liga.equipos[0]] + neutrales]
     for e in (mi, otro, tercero, cuarto, quinto):
         e.rival = ''
     liga.equipos = [mi, otro, tercero, cuarto, quinto]

@@ -12,7 +12,7 @@ from functools import lru_cache
 CLASICOS = [
     ('real vadrid', 'farcelona'), ('patetico', 'real vadrid'), ('flaco de bilbao', 'suciedad'),
     ('gordona', 'farcelona'),
-    ('desunido', 'billete'), ('higado', 'desunido'), ('pechofrio', 'spurs'), ('chelsea', 'pechofrio'),
+    ('city rojo', 'billete'), ('higado', 'city rojo'), ('pechofrio', 'spurs'), ('chelsea', 'pechofrio'),
     ('flamenguito', 'flumando'), ('palmerinha', 'don pablo'), ('botaagua', 'flamenguito'),
     ('boca grande', 'river au'), ('desindependiente', 'corriendo'), ('san lorenzont', 'boca grande'),
     ('talleres', 'belgrano'),
@@ -47,8 +47,8 @@ CLASICOS = [
     ('nueva york cheesecake', 'red bull sin alas'), ('inter mi ami', 'orlando mickey'),
     # v0.6.0.3: más derbis y rivalidades de región. Van al final: no cambian el rival principal de quien ya tenía.
     # Inglaterra
-    ('pechofrio', 'desunido'), ('chelsea', 'spurs'), ('billete', 'higado'), ('villano', 'deforestado'),
-    ('villano', 'bromista'), ('deforestado', 'milagrito'), ('milagrito', 'bromista'), ('leeds', 'desunido'),
+    ('pechofrio', 'city rojo'), ('chelsea', 'spurs'), ('billete', 'higado'), ('villano', 'deforestado'),
+    ('villano', 'bromista'), ('deforestado', 'milagrito'), ('milagrito', 'bromista'), ('leeds', 'city rojo'),
     ('leeds', 'sheffield united'), ('leeds', 'burnley'), ('sunderland', 'middlesbrough'), ('petrodolar', 'middlesbrough'),
     ('bromista', 'hollywood'), ('towner', 'tractorista'), ('santitos', 'algoritmo'),
     # España

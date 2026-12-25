@@ -15,7 +15,7 @@ FICHAS = {
     'Manchester Billete': ('#8EC9F0', '#FFFFFF', 'liso', '#FFFFFF', '#8EC9F0', 9),  # Manchester City: Haaland
     'Arsenal Pechofrio': ('#D50000', '#FFFFFF', 'mangas', '#FFFFFF', '#D50000', 7),  # Arsenal: Saka
     'Pool de Higado': ('#C8102E', '#FFFFFF', 'liso', '#C8102E', '#C8102E', 4),  # Liverpool: Van Dijk
-    'Manchester Desunido': ('#DA291C', '#FFFFFF', 'liso', '#FFFFFF', '#111111', 8),  # Manchester United: Bruno Fernandes
+    'City Rojo': ('#DA291C', '#FFFFFF', 'liso', '#FFFFFF', '#111111', 8),  # Manchester United: Bruno Fernandes
     'Chelsea Guarderia': ('#14349B', '#FFFFFF', 'liso', '#14349B', '#FFFFFF', 10),  # Chelsea: Palmer
     'Spurs sin Copas': ('#FFFFFF', '#0B1F4D', 'liso', '#0B1F4D', '#FFFFFF', 17),  # Tottenham: Romero
     'Newcastle Petrodolar': ('#111111', '#FFFFFF', 'rayas', '#111111', '#111111', 39),  # Newcastle: Guimarães
@@ -388,7 +388,7 @@ FIGURAS = {
     'Manchester Billete': ('Erling Gasoland',),
     'Arsenal Pechofrio': ('Bukayo Sacachispas',),
     'Pool de Higado': ('Virgil El Muro',),
-    'Manchester Desunido': ('Bruno Penaldes',),
+    'City Rojo': ('Bruno Penaldes',),
     'Chelsea Guarderia': ('Cole Frío',),
     'Spurs sin Copas': ('Ángel Romeral', 'Óscar Romerillo Mago', 'Cristian Romerazo', 'Carlos Romería'),
     'Newcastle Petrodolar': ('Bruno Guimaraesquisito',),

@@ -32,8 +32,10 @@ R_PANEL = pygame.Rect(914, 176, 346, 530)
 R_VELOCIDAD = pygame.Rect(1036, 186, 214, 36)
 R_TACTICA = pygame.Rect(924, 228, 160, 38)
 R_RIVAL = pygame.Rect(1090, 228, 160, 38)
-R_SEGUNDO = pygame.Rect(914, 368, 346, 196)            # el segundo entrenador
-R_NUMEROS = pygame.Rect(914, 572, 346, 134)
+R_SEGUNDO = pygame.Rect(914, 368, 346, 190)            # el segundo entrenador
+R_CAMBIO = pygame.Rect(914, 564, 346, 62)              # el cambio que pide (tecla 8)
+R_CAMBIO_HACER = pygame.Rect(R_CAMBIO.right - 88, R_CAMBIO.y + 8, 78, 46)
+R_NUMEROS = pygame.Rect(914, 632, 346, 74)
 R_RIVAL_PANEL = pygame.Rect(14, 12, 1252, 696)
 R_RIVAL_VOLVER = pygame.Rect(R_RIVAL_PANEL.x + 760, R_RIVAL_PANEL.bottom - 64, 478, 50)
 R_SELECTOR = pygame.Rect(250, 90, 780, 530)
@@ -568,8 +570,29 @@ def segundo_entrenador(screen, banca: Optional[dict], cambiaron: bool, mouse_pos
             M.texto(screen, ln, (r.centerx, r.centery + dy), 16, 'negrita', M.PAPEL if encima or M._pulsado(r) else M.TINTA, 'center', r.width - 8)
 
 
+def cambio_sugerido(screen, cambio: Optional[dict], subs: int, mouse_pos) -> None:
+    """El apartado del cambio: a quién sacar, quién entra, por qué, y su botón (tecla 8)."""
+    z, r = R_CAMBIO, R_CAMBIO_HACER
+    M.vineta(screen, z, borde=2)
+    x = z.x + 12
+    if not cambio:
+        M.texto(screen, "Cambios", (x, z.y + 21), 17, 'negrita', ancla='midleft')
+        M.texto(screen, "Ya gastaste los cinco." if subs >= 5 else "Por ahora nadie pide salir.", (x, z.y + 43), 16, 'texto', M.GRIS, 'midleft')
+        return
+    w = r.x - x - 10
+    M.texto(screen, f"Entra {cambio['entra'].apellido} por {cambio['sale'].apellido}", (x, z.y + 15), 17, 'negrita', M.TINTA, 'midleft', w, 13)
+    ls, px = M.lineas_que_caben(cambio['porque'], w, 15, 'texto', 2, 13)
+    for i, ln in enumerate(ls):
+        M.texto(screen, ln, (x, z.y + 34 + i * 16), px, 'texto', M.GRIS, 'midleft', w, 13)
+    encima = r.collidepoint(mouse_pos)
+    navegacion.registrar(r, "Hacer el cambio")
+    M.boton(screen, r, "", encima, registrar=False)
+    for ln, dy in (("8 Hacer", -9), ("cambio", 9)):
+        M.texto(screen, ln, (r.centerx, r.centery + dy), 16, 'negrita', M.PAPEL if encima or M._pulsado(r) else M.TINTA, 'center', r.width - 8)
+
+
 def panel(screen, estado: dict, local, visitante, mouse_pos, con_equipo: bool, mentalidad: str, subs: int,
-          banca: Optional[dict] = None, cambiaron: bool = False) -> None:
+          banca: Optional[dict] = None, cambiaron: bool = False, cambio: Optional[dict] = None) -> None:
     """La columna de mando: velocidad, táctica, rival, mentalidad y los números del partido."""
     from alpha_football.engine import MENTALIDADES, NOMBRE_MENTALIDAD
     pygame.draw.rect(screen, M.TONO, (R_PANEL.x, R_PANEL.y, R_PANEL.width, R_SEGUNDO.y - R_PANEL.y - 6))
@@ -589,13 +612,10 @@ def panel(screen, estado: dict, local, visitante, mouse_pos, con_equipo: bool, m
         for r, t in ((R_TACTICA, "Táctica (T)"), (R_RIVAL, "Rival (R)")):
             M.boton(screen, r, t, activo=False, px=19, registrar=False)
     segundo_entrenador(screen, banca if con_equipo else None, cambiaron, mouse_pos)
-    z = R_NUMEROS
-    pygame.draw.rect(screen, M.PAPEL, z)
-    for eq, x in ((local, z.x), (visitante, z.right - 24)):
-        img = V.insignia(eq, 27)
-        screen.blit(img, (x, z.y))
-    M.texto(screen, "Así va el partido", (z.centerx, z.y + 14), 17, 'negrita', ancla='center')
-    numeros(screen, (z.x, z.y + 28, z.width, z.height - 28), estadisticas(estado.get('sim_eventos_procesados', []), estado.get('sim_ctx'))[:5], 16)
+    cambio_sugerido(screen, cambio if con_equipo else None, subs, mouse_pos)
+    pygame.draw.rect(screen, M.PAPEL, R_NUMEROS)
+    filas = estadisticas(estado.get('sim_eventos_procesados', []), estado.get('sim_ctx'))
+    numeros(screen, R_NUMEROS, [f for f in filas if f[0] in ("Remates", "Al arco", "Faltas", "Tarjetas")], 15)
 
 
 # ════════════════════════════════════════════════════════════ la página del gol

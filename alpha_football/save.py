@@ -25,6 +25,7 @@ import hashlib
 import json
 import logging
 import os
+from pathlib import Path
 import shutil
 from datetime import datetime, timezone
 from typing import Any, Optional
@@ -298,6 +299,12 @@ def _leer_estado(ruta: str) -> EstadoJuego:
         # No bloqueamos por versión distinta: el modelo reconstruye de forma tolerante.
         logger.warning("Guardado '%s' tiene esquema v%s; el actual es v%s. Cargando tolerante.",
                        ruta, version, SCHEMA_VERSION)
+    try:
+        from alpha_football.data import renombrados
+        if renombrados.hay_viejos(Path(ruta).read_bytes()):
+            contenido[_CLAVE_ESTADO] = renombrados.al_dia(contenido[_CLAVE_ESTADO])
+    except Exception as error:
+        logger.error("No se pudieron poner los nombres nuevos de los clubes: %s", error)
     try:
         from alpha_football.posiciones import poner_reales
         n = poner_reales(contenido[_CLAVE_ESTADO])

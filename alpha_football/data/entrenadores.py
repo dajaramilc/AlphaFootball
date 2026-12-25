@@ -11,7 +11,7 @@ DT_REALES: dict[str, tuple[str, str]] = {
     "Manchester Billete": ("Enzo Maresco", "cruyffismo"),
     "Arsenal Pechofrio": ("Mikel Artetazo", "artetismo"),
     "Pool de Higado": ("Andoni Irabola", "kloppismo"),
-    "Manchester Desunido": ("Mauricio Pochetino", "kloppismo"),
+    "City Rojo": ("Mauricio Pochetino", "kloppismo"),
     "Chelsea Guarderia": ("Xabi Alonzo", "fullbackismo"),
     "Spurs sin Copas": ("Roberto De Zerbido", "dezerbismo"),
     # ── LaLiga ──

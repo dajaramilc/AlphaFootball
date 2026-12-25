@@ -14,13 +14,18 @@ save.guardar_en_slot = lambda *a, **k: None
 from test_revision_v291 import estado_carrera   # noqa: E402
 
 
+def _club(e):
+    from alpha_football.data.clasicos import es_clasico
+    return next(x for x in e['liga'].equipos[2:] if not es_clasico(x, e['mi_equipo']))
+
+
 def _abierto(e, j=1):
     e['liga'].jornada_actual = j
 
 
 def test_pedido_reglas_del_club():
     e = estado_carrera(); _abierto(e, 1)
-    club = e['liga'].equipos[2]
+    club = _club(e)
     top = sorted(club.jugadores, key=lambda x: -x.overall)[0]
     assert P.evaluar_pedido(e, top, club, 6, 100)[0] == 'rechaza'           # pieza clave
     from alpha_football.formaciones import mejor_once
@@ -38,7 +43,7 @@ def test_pedido_reglas_del_club():
 
 def test_analisis_se_resuelve_la_jornada_siguiente():
     e = estado_carrera(); _abierto(e, 1)
-    club = e['liga'].equipos[2]
+    club = _club(e)
     from alpha_football.formaciones import mejor_once
     tit = {club.jugadores[i].nombre_completo for i in mejor_once(club.jugadores, "4-3-3")}
     top3 = {x.nombre_completo for x in sorted(club.jugadores, key=lambda x: -x.overall)[:3]}
@@ -56,7 +61,7 @@ def test_analisis_se_resuelve_la_jornada_siguiente():
 def test_plantilla_llena_no_pide():
     e = estado_carrera(); _abierto(e, 1)
     from alpha_football.market import PLANTILLA_MAXIMA
-    mi, club = e['mi_equipo'], e['liga'].equipos[2]
+    mi, club = e['mi_equipo'], _club(e)
     while len(mi.jugadores) < PLANTILLA_MAXIMA:
         mi.jugadores.append(Jugador(nombre='Relleno', apellido=str(len(mi.jugadores)), posicion='MED',
                                     ataque=50, defensa=50, fisico=50, tecnica=50, mental=50))

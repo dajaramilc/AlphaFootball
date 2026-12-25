@@ -147,7 +147,7 @@ PATROCINIOS_REALES = {
     "Manchester Billete": {'camiseta': "Etihat", 'manga': "Pumba", 'estadio': "Etihat"},
     "Arsenal Pechofrio": {'camiseta': "Fly Emirados", 'manga': "Adibas", 'estadio': "Fly Emirados"},
     "Pool de Higado": {'camiseta': "Standar Charte", 'manga': "Adibas", 'estadio': None},
-    "Manchester Desunido": {'camiseta': "Qualcomb Snapdrogan", 'manga': "Adibas", 'estadio': None},
+    "City Rojo": {'camiseta': "Qualcomb Snapdrogan", 'manga': "Adibas", 'estadio': None},
     "Chelsea Guarderia": {'camiseta': "Sirkle USDC", 'manga': "Naik", 'estadio': None},
     "Spurs sin Copas": {'camiseta': "Aya Seguros", 'manga': "Naik", 'estadio': None},
     "Newcastle Petrodolar": {'camiseta': "Knocks Hidrata", 'manga': "Adibas", 'estadio': None},

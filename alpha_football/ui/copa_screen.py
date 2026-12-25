@@ -79,7 +79,7 @@ _IDENTIDAD_CLUB = {
     'palmeiras': ('palmeir', 'palmerinha', 'palmeras de sao'),
     'flamengo': ('flamengu',),
     'man_city': ('manchester billete', 'manchester city'),
-    'man_utd': ('manchester desunido', 'manchester united'),
+    'man_utd': ('city rojo', 'manchester desunido', 'manchester united'),
     'liverpool': ('pool de higado', 'liverpool'),
     'arsenal': ('arsenal',),
     'chelsea': ('chelsea',),
