@@ -58,6 +58,14 @@ def buscar(clubes: dict, nombre: str, media: float = 75.0, fuera: tuple = ()) ->
     return min(libres, key=lambda e: abs(TL.media_once(e) - media))
 
 
+def buscar_varios(clubes: dict, pedidos, fuera: tuple = ()) -> list:
+    """Varios clubes de (nombre, media), siempre distintos entre sí y de los de `fuera`."""
+    out = []
+    for n, m in pedidos:
+        out.append(buscar(clubes, n, m, tuple(fuera) + tuple(e.nombre for e in out)))
+    return out
+
+
 def _copia(e: Equipo) -> dict:
     return TL.copia(e)
 
@@ -436,7 +444,8 @@ def poner_once(t: dict, jugadores: list) -> None:
     """Guarda el once comprado como la plantilla del club (con un banco de relleno sin precio)."""
     base = t['equipos'][t['mio']]
     relleno = [Equipo.from_dict(json.loads(json.dumps(base))).jugadores]
-    baratos = sorted((j for j in relleno[0] if j.overall < 76), key=lambda j: j.overall)[:6]
+    comprados = {j.nombre_completo for j in jugadores}      # al cambiar el once, los de antes no se repiten en el banco
+    baratos = sorted((j for j in relleno[0] if j.overall < 76 and j.nombre_completo not in comprados), key=lambda j: j.overall)[:6]
     nuevo = _con_plantel(base, list(jugadores) + baratos)
     once = [i for i in F.mejor_once(Equipo.from_dict(json.loads(json.dumps(nuevo))).jugadores[:11], "4-3-3")]
     t['equipos'][t['mio']] = nuevo
@@ -459,8 +468,8 @@ def _liga_contra(t: dict, rivales: list, casa_alternada: bool = True, rotulo: st
 
 
 def _armar_colista(clubes, semilla):
-    rivales = [buscar(clubes, n, m) for n, m in (("Colonia Perfume", 74.5), ("Hamburguesa SV", 74.4), ("Unión Sin Muro", 75),
-                                                  ("Mönchen-Trabalenguas", 75), ("Salchicha de Frankfurt", 75), ("Bayer Neverkusen", 79.5))]
+    rivales = buscar_varios(clubes, (("Colonia Perfume", 74.5), ("Hamburguesa SV", 74.4), ("Unión Sin Muro", 75),
+                                                  ("Mönchen-Trabalenguas", 75), ("Salchicha de Frankfurt", 75), ("Bayer Neverkusen", 79.5)))
     yo = buscar(clubes, "Schalke Cero Puntos", 73.0, tuple(e.nombre for e in rivales))
     t = _corrida('colista', [_copia(yo)] + [_copia(e) for e in rivales], yo.nombre, semilla)
     _liga_contra(t, [e.nombre for e in rivales])
@@ -468,21 +477,21 @@ def _armar_colista(clubes, semilla):
 
 
 def _armar_remontada(clubes, semilla):
-    yo, rival = buscar(clubes, "Real Vadrid", 86.6), buscar(clubes, "Manchester Billete", 85.5)
+    yo, rival = buscar_varios(clubes, (("Real Vadrid", 86.6), ("Manchester Billete", 85.5)))
     t = _corrida('remontada', [_copia(yo), _copia(rival)], yo.nombre, semilla)
     _fecha(t, "Semifinal · vuelta", [_p(yo.nombre, rival.nombre, previo=[0, 3], desempate=True)])
     return t
 
 
 def _armar_minuto60(clubes, semilla):
-    yo, rival = buscar(clubes, "Pool de Higado", 84.5), buscar(clubes, "Milan Abuelo", 81.5)
+    yo, rival = buscar_varios(clubes, (("Pool de Higado", 84.5), ("Milan Abuelo", 81.5)))
     t = _corrida('minuto60', [_copia(yo), _copia(rival)], yo.nombre, semilla, reglas={'neutral': True}, mentalidad='ofensiva')
     _fecha(t, "Final · faltan treinta", [_p(yo.nombre, rival.nombre, arranque={'min': 60, 'gl': 0, 'gv': 2}, desempate=True)])
     return t
 
 
 def _armar_nueve(clubes, semilla):
-    yo, rival = buscar(clubes, "Boca Grande", 75.9), buscar(clubes, "Flamenguito", 77.3)
+    yo, rival = buscar_varios(clubes, (("Boca Grande", 75.9), ("Flamenguito", 77.3)))
     t = _corrida('nueve', [_copia(yo), _copia(rival)], yo.nombre, semilla, reglas={'neutral': True})
     plantel = _ids(t['equipos'][yo.nombre])
     once = [plantel[i] for i in F.mejor_once(plantel, "4-3-3")]
@@ -495,7 +504,7 @@ def _armar_nueve(clubes, semilla):
 
 
 def _armar_sin_energia(clubes, semilla):
-    yo, rival = buscar(clubes, "Inter de Milan Roto", 84.0), buscar(clubes, "Napoli Pizzeria", 81.8)
+    yo, rival = buscar_varios(clubes, (("Inter de Milan Roto", 84.0), ("Napoli Pizzeria", 81.8)))
     t = _corrida('sin_energia', [_copia(yo), _copia(rival)], yo.nombre, semilla, reglas={'neutral': True})
     fisico(t, yo.nombre, _ids(t['equipos'][yo.nombre]), energia=28.0)
     _fecha(t, "Final · sin piernas", [_p(yo.nombre, rival.nombre, desempate=True)])
@@ -504,8 +513,8 @@ def _armar_sin_energia(clubes, semilla):
 
 def _armar_juveniles(clubes, semilla):
     base = buscar(clubes, "FC Farcelona", 86.5)
-    rivales = [buscar(clubes, n, m, (base.nombre,)) for n, m in (("Rayo Vallecansado", 76.7), ("Sevilla Sin Monchi", 75.0),
-                                                                   ("Gordona", 75.2))]
+    rivales = buscar_varios(clubes, fuera=(base.nombre,), pedidos=(("Rayo Vallecansado", 76.7), ("Sevilla Sin Monchi", 75.0),
+                                                                   ("Gordona", 75.2)))
     chicos = mejores_de(clubes, lambda j: j.edad < 21 and j.posicion != 'POR', {'DEF': 6, 'MED': 6, 'DEL': 5},
                         clave=lambda j: (-j.overall, j.apellido))
     arqueros = mejores_de(clubes, lambda j: j.edad < 23 and j.posicion == 'POR', {'POR': 2})
@@ -517,7 +526,7 @@ def _armar_juveniles(clubes, semilla):
 
 def _armar_nacionalidad(clubes, semilla):
     base = buscar(clubes, "Penarol Roto", 72.0)
-    rivales = [buscar(clubes, n, m, (base.nombre,)) for n, m in (("River Au", 76.5), ("Palmerinha", 76.8), ("Flaco de bilbao", 80.6))]
+    rivales = buscar_varios(clubes, fuera=(base.nombre,), pedidos=(("River Au", 76.5), ("Palmerinha", 76.8), ("Flaco de bilbao", 80.6)))
     charruas = mejores_de(clubes, lambda j: pais_del_jugador(j) == "Uruguay", {'POR': 2, 'DEF': 6, 'MED': 6, 'DEL': 4})
     yo = _con_plantel(_copia(base), charruas)
     t = _corrida('nacionalidad', [yo] + [_copia(e) for e in rivales], base.nombre, semilla, reglas={'neutral': True})
@@ -528,7 +537,7 @@ def _armar_nacionalidad(clubes, semilla):
 
 def _armar_gigantes(clubes, semilla):
     yo = buscar(clubes, "Flaco de bilbao", 80.6)
-    rivales = [buscar(clubes, n, m, (yo.nombre,)) for n, m in (("Pool de Higado", 84.5), ("FC Farcelona", 86.5), ("Real Vadrid", 86.6))]
+    rivales = buscar_varios(clubes, fuera=(yo.nombre,), pedidos=(("Pool de Higado", 84.5), ("FC Farcelona", 86.5), ("Real Vadrid", 86.6)))
     t = _corrida('gigantes', [_copia(yo)] + [_copia(e) for e in rivales], yo.nombre, semilla, reglas={'neutral': True})
     for rotulo, r in zip(("Cuartos de final", "Semifinal", "Final"), rivales):
         _fecha(t, rotulo, [_p(yo.nombre, r.nombre, desempate=True)])
@@ -537,15 +546,15 @@ def _armar_gigantes(clubes, semilla):
 
 def _armar_cerrojo(clubes, semilla):
     yo = buscar(clubes, "Patetico de Madriz", 82.7)
-    rivales = [buscar(clubes, n, m, (yo.nombre,)) for n, m in (("Flaco de bilbao", 80.6), ("FC Farcelona", 86.5),
-                                                               ("Real Vadrid", 86.6))]
+    rivales = buscar_varios(clubes, fuera=(yo.nombre,), pedidos=(("Flaco de bilbao", 80.6), ("FC Farcelona", 86.5),
+                                                               ("Real Vadrid", 86.6)))
     t = _corrida('cerrojo', [_copia(yo)] + [_copia(e) for e in rivales], yo.nombre, semilla, mentalidad='autobus')
     _liga_contra(t, [e.nombre for e in rivales], rotulo="Cerrojo")
     return t
 
 
 def _armar_clasico(clubes, semilla):
-    yo, rival = buscar(clubes, "FC Farcelona", 86.5), buscar(clubes, "Real Vadrid", 86.6)
+    yo, rival = buscar_varios(clubes, (("FC Farcelona", 86.5), ("Real Vadrid", 86.6)))
     t = _corrida('clasico', [_copia(yo), _copia(rival)], yo.nombre, semilla)
     plantel = _ids(t['equipos'][yo.nombre])
     crack = max(plantel, key=lambda j: (j.overall, j.ataque))
@@ -572,8 +581,8 @@ def _armar_penales(clubes, semilla):
 
 
 def _armar_relampago(clubes, semilla):
-    rivales = [buscar(clubes, n, m) for n, m in (("Boca Grande", 75.9), ("River Au", 76.5), ("Pincharratas de La Plata", 74.5),
-                                                  ("Rosario Canalla", 73.3))]
+    rivales = buscar_varios(clubes, (("Boca Grande", 75.9), ("River Au", 76.5), ("Pincharratas de La Plata", 74.5),
+                                                  ("Rosario Canalla", 73.3)))
     yo = buscar(clubes, "San Lorenzont", 70.5, tuple(e.nombre for e in rivales))
     t = _corrida('relampago', [_copia(yo)] + [_copia(e) for e in rivales], yo.nombre, semilla)
     nombres = [yo.nombre] + [e.nombre for e in rivales]
@@ -584,8 +593,8 @@ def _armar_relampago(clubes, semilla):
 
 def _armar_mercado(clubes, semilla):
     base = buscar(clubes, "Brighton Algoritmo", 78.5)
-    rivales = [buscar(clubes, n, m, (base.nombre,)) for n, m in (("Rayo Vallecansado", 76.7), ("Sevilla Sin Monchi", 75.0),
-                                                                ("Gordona", 75.2))]
+    rivales = buscar_varios(clubes, fuera=(base.nombre,), pedidos=(("Rayo Vallecansado", 76.7), ("Sevilla Sin Monchi", 75.0),
+                                                                ("Gordona", 75.2)))
     t = _corrida('mercado', [_copia(base)] + [_copia(e) for e in rivales], base.nombre, semilla, comprado=False)
     _liga_contra(t, [e.nombre for e in rivales], rotulo="Jornada")
     of = oferta(clubes, semilla)
@@ -632,12 +641,14 @@ def reto_del_dia(clubes: dict, hoy: Optional[str] = None) -> dict:
     plantel = _ids(t['equipos'][yo.nombre])
     if 'cansados' in claves:
         fisico(t, yo.nombre, plantel, energia=65.0)
+    crack = None
     if 'sin_figura' in claves:
         crack = max(plantel, key=lambda j: (j.overall, j.ataque))
         fisico(t, yo.nombre, [crack], sanc=99)
     if 'diez' in claves:
-        once = [plantel[i] for i in F.mejor_once(plantel, "4-3-3")]
-        fuera = [j for j in plantel if j.id not in {x.id for x in once}]
+        sanos = [j for j in plantel if j is not crack]      # sin la figura también son diez, no nueve
+        once = [sanos[i] for i in F.mejor_once(sanos, "4-3-3")]
+        fuera = [j for j in sanos if j.id not in {x.id for x in once}]
         quitar = [j for j in once if j.posicion == 'MED'][:1] or once[-1:]
         fisico(t, yo.nombre, fuera + quitar, lesion=99)
     extra = {}

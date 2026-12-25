@@ -19,7 +19,7 @@
 - Muchos más clásicos en todas las ligas: un club ya puede tener varios.
 - El segundo entrenador pide cambios en su propio apartado: te avisa quién está fundido o con amarilla y quién debería entrar. La tecla 8 hace el cambio.
 - El Manchester Desunido ahora se llama City Rojo, también en las partidas ya empezadas.
-- Arreglos: el que se retira ya no queda en el álbum como vendido, la despedida de leyenda es solo para quien jugó de verdad contigo, las escenas esperan a que termine el avance de días y el nombre de la espalda ya no lo tapa la manga.
+- Arreglos: el que se retira ya no queda en el álbum como vendido, la despedida de leyenda es solo para quien jugó de verdad contigo, las escenas esperan a que termine el avance de días y el nombre de la espalda ya no lo tapa la manga. El festejo de campeón ya no se pierde en carreras muy largas.
 
 ## 0.6.0.2 (24 de diciembre de 2026)
 

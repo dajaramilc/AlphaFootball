@@ -250,8 +250,8 @@ def corto_de(nombre: str) -> str:
 
 
 def sortear_ciudad(b: dict, rng: random.Random) -> None:
-    ciudades = [c for c in CIUDADES.get(b['pais'], ('Villa Gol',)) if c != b.get('ciudad')]
-    b['ciudad'] = rng.choice(ciudades)
+    todas = CIUDADES.get(b['pais'], ('Villa Gol',))
+    b['ciudad'] = rng.choice([c for c in todas if c != b.get('ciudad')] or list(todas))
 
 
 def sortear_estadio(b: dict, rng: random.Random) -> None:

@@ -22,7 +22,8 @@ logger = logging.getLogger(__name__)
 # Lo que es de la carrera (o de otro partido): se aparta mientras se juega uno del torneo y vuelve intacto
 CARRERA = ('mi_equipo', 'liga', 'equipos', 'alineacion_activa', 'datos_carrera', 'primera_division', 'segunda_division',
            'copas', 'partido_actual', 'temporada', 'jornada', 'transfer_log', 'historial', 'slot_activo', 'match_mode',
-           'team_contexto', 'team_equipo_objetivo', 'team_modo_prepartido', 'amis_local', 'amis_visitante', 'amis_mio')
+           'team_contexto', 'team_equipo_objetivo', 'team_modo_prepartido', 'amis_local', 'amis_visitante', 'amis_mio',
+           'charla_previa', 'prepartido_charla', 'postpartido')
 
 R_CONTINUAR = pygame.Rect(996, 640, 260, 48)
 R_CREAR = pygame.Rect(916, 372, 324, 60)

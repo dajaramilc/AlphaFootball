@@ -168,21 +168,20 @@ def inicio(estado: dict) -> None:
 
 
 # ════════════════════════════════════════════════════════════ qué merece un momento
-def titulo(estado: dict, codigo: str, temporada: Optional[int] = None) -> None:
+def titulo(estado: dict, codigo: str, temporada: Optional[int] = None) -> bool:
     """Ganaste algo: 'liga', 'liga2', 'ascenso', 'copa_nacional', 'intercontinental' o una copa internacional."""
     try:
         from alpha_football.album import NOMBRE_TITULO
         t = int(temporada or estado.get('temporada', 1) or 1)
         mi, liga = estado['mi_equipo'], estado.get('liga')
         if codigo == 'ascenso':
-            anotar(estado, 'ascenso', f"{t}", temporada_de=t)
-            return
+            return anotar(estado, 'ascenso', f"{t}", temporada_de=t)
         nombre = getattr(liga, 'nombre', '') if codigo in ('liga', 'liga2') else NOMBRE_TITULO.get(codigo, "Copa")
         datos = {}
         if codigo in ('liga', 'liga2'):
             datos = {'puntos': int(mi.puntos), 'gf': int(mi.gf), 'gc': int(mi.gc), 'pj': int(mi.pj)}
-        anotar(estado, 'titulo', f"{t}:{codigo}", max(mi.jugadores, key=lambda j: (j.posicion != 'POR', j.overall), default=None),
-               codigo=codigo, nombre=nombre, temporada_de=t, **datos)
+        return anotar(estado, 'titulo', f"{t}:{codigo}", max(mi.jugadores, key=lambda j: (j.posicion != 'POR', j.overall), default=None),
+                      codigo=codigo, nombre=nombre, temporada_de=t, **datos)
     except Exception as e:
         logger.error(f"momentos: título {codigo}: {e}", exc_info=True)
 
@@ -243,9 +242,14 @@ def campeon_de_liga(estado: dict) -> bool:
     if mi is None or not getattr(liga, 'equipos', None) or max(liga.equipos, key=lambda e: (e.puntos, e.gf - e.gc, e.gf)) is not mi:
         return False
     codigo = 'liga' if int(getattr(liga, 'division', 1) or 1) == 1 else 'liga2'
-    antes = len(lista(estado))
-    titulo(estado, codigo)
-    return len(lista(estado)) > antes
+    return bool(titulo(estado, codigo))
+
+
+def campeon_de_copa(estado: dict) -> str:
+    """Quién ganó la copa internacional que juegas ('' si aún no hay campeón)."""
+    from alpha_football import competiciones as CP
+    t = CP.tipo_copa_user(estado)
+    return str((CP.copa(estado, t) or {}).get('campeon') or '') if t else ''
 
 
 def revisar_copa(estado: dict) -> None:

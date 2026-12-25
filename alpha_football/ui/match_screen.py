@@ -558,7 +558,7 @@ def _resimular(estado: dict, local: Any, visitante: Any, user_eq: Any, minuto: i
     """
     from alpha_football.engine import simular_rango, _once_titular, evento_cambio
     from alpha_football import partido_ctx as PCX
-    fin = fin if fin is not None else (45 if minuto < 45 else int(estado.get('sim_fin', 90)))   # v4.4.0
+    fin = fin if fin is not None else (45 if minuto < 45 and estado.get('sim_estado') != 'segundo_tiempo' else int(estado.get('sim_fin', 90)))   # v4.4.0
     ctx = estado.get('sim_ctx')
     previos = [e for e in estado.get('sim_eventos', []) if e['minuto'] <= minuto]
     try:

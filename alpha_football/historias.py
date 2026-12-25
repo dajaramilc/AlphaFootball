@@ -30,8 +30,9 @@ TOPE_PLATA = 0.04           # lo máximo que las historias pueden dejar en caja 
 COSAS_TOPO = ("un termo de aromática", "unos audífonos rojos", "un chicle de menta")
 
 SALIDAS = {
-    'se_fue': ("Se fue antes del final", "{j} ya no está en {club}. La historia se quedó sin su último capítulo."),
-    'lesion': ("La camilla dijo otra cosa", "{j} tiene para meses. Lo que venía quedará para otro día."),
+    'se_fue': ("Se fue antes del final", "{baja} ya no está en {club}. La historia se quedó sin su último capítulo."),
+    'lesion': ("La camilla dijo otra cosa", "{baja} tiene para meses. Lo que venía quedará para otro día."),
+    'otro_dt': ("Cambio de banca", "A {baja} lo sacaron de {rival}. La historia se quedó sin rival."),
     'despido': ("Cambiaste de banco", "Te fuiste de {origen} con la caja en la mano y la historia se quedó allá."),
 }
 
@@ -62,7 +63,7 @@ def _plantel(estado: dict) -> list:
 def jugador(estado: dict, inst: dict, rol: str):
     """El jugador real de ese rol, si sigue en tu plantilla."""
     ficha = inst.get('elenco', {}).get(rol) or {}
-    if not ficha.get('real'):
+    if not ficha.get('real') and not ficha.get('fichado'):      # fichado: espera en la cantera hasta que lo subas
         return None
     return next((j for j in _plantel(estado)
                  if j.id == ficha.get('id') and _nom(j) == ficha.get('nombre')), None)
@@ -242,6 +243,8 @@ def _hechos_de(estado: dict, inst: dict, comunes: set) -> set:
     j = jugador(estado, inst, 'j')
     if j is not None:
         goles, partidos = inst.get('foto', {}).get('j', (j.goles, j.partidos_jugados))
+        if j.partidos_jugados < partidos or j.goles < goles:      # empezó otra temporada: las cuentas volvieron a cero
+            goles = partidos = 0
         if j.goles > goles:
             out.add('gol')
         if j.partidos_jugados > partidos:
@@ -254,6 +257,14 @@ def _hechos_de(estado: dict, inst: dict, comunes: set) -> set:
 
 
 # ════════════════════════════════════════════════════════════ salidas
+def _cambio_de_dt(estado: dict, ficha: dict) -> bool:
+    """¿El técnico rival de la historia ya no dirige ese club?"""
+    from alpha_football import entrenadores as EN
+    club = next((e for e in getattr(estado.get('liga'), 'equipos', []) or [] if e.nombre == ficha['club']), None)
+    dt = EN.dt_de(estado, club) if club is not None else None
+    return bool(dt and dt.get('nombre')) and ficha.get('nombre') not in (dt['nombre'], "el Profe Candado")
+
+
 def _salida_de(estado: dict, inst: dict) -> Optional[str]:
     h = POR_ID.get(inst.get('id'))
     if h is None or inst.get('cap') not in h['capitulos']:
@@ -264,6 +275,9 @@ def _salida_de(estado: dict, inst: dict) -> Optional[str]:
     if inst.get('club') != mi.nombre:
         return 'despido'
     for rol, ficha in inst.get('elenco', {}).items():
+        inst.setdefault('vars', {})['baja'] = ficha.get('nombre', '')
+        if ficha.get('club') and _cambio_de_dt(estado, ficha):
+            return 'otro_dt'
         if not ficha.get('real'):
             continue
         j = jugador(estado, inst, rol)
@@ -401,7 +415,7 @@ def _plata(estado: dict, fraccion: float) -> Optional[str]:
 def _fichar(estado: dict, inst: dict, rol: str) -> Optional[str]:
     """El personaje inventado pasa a ser un juvenil de verdad de tu plantilla (o de la cantera si no hay cupo)."""
     ficha = inst['elenco'].get(rol)
-    if not ficha or ficha.get('real'):
+    if not ficha or ficha.get('real') or ficha.get('fichado'):
         return None
     from alpha_football import cantera as K, market
     from alpha_football.finanzas import contrato_inicial
@@ -417,6 +431,7 @@ def _fichar(estado: dict, inst: dict, rol: str) -> Optional[str]:
     j.llegada = int(estado.get('temporada', 1) or 1)
     if len(mi.jugadores) >= market.PLANTILLA_MAXIMA:
         K._guardar(estado, K.cantera(estado) + [j])
+        ficha['fichado'] = True
         return f"{ficha['nombre']}: a la cantera (plantilla llena)"
     mi.jugadores.append(j)       # al final: los índices de la alineación no cambian
     inst['elenco'][rol] = _snapshot(j)

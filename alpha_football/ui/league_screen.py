@@ -1466,7 +1466,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             return 'copa_nacional_screen'
         try:                                              # un título, un fichaje de cartel, un debut… se cuentan en escena
             from alpha_football import momentos
-            _hoy = (estado.get('temporada', 1), getattr(liga, 'jornada_actual', 1), len(getattr(liga, 'equipos', ())))
+            _hoy = (estado.get('temporada', 1), getattr(liga, 'jornada_actual', 1), len(getattr(liga, 'equipos', ())),
+                    momentos.campeon_de_copa(estado))
             if estado.get('_momentos_copa') != _hoy:
                 estado['_momentos_copa'] = _hoy
                 momentos.revisar_copa(estado)
