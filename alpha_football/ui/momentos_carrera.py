@@ -68,7 +68,7 @@ def asc_escalon(e, c, t):
     """De un escalón al otro, hasta arriba, donde dice PRIMERA."""
     SALTOS, ARRIBA_ = (900, 1650, 2400), 2900
     alturas, bordes = (0, 110, 230, 350), (120, 430, 760, 1210)
-    c.cam((0, 200, 668, .74), (900, 330, 672, .74), (2400, 800, 742, .72), (3100, 1130, 790, .7), (4300, 1000, 676, .5, _suave), (5800, 1000, 668, .49), golpes=((ARRIBA_ + 60, 18),))
+    c.cam((0, 200, 668, .72), (900, 330, 668, .62), (2400, 800, 690, .56), (3100, 1060, 690, .54), (4300, 1000, 676, .5, _suave), (5800, 1000, 668, .49), golpes=((ARRIBA_ + 60, 18),))
     c.fondo('estadio_vacio', 'alba', z0=.7, x0=700, sube=20)
     c.haces(CALIDO, 5, .28)
     c.luz(1230, -40, 700, (120, 86, 40), tramo(t, 1500, 1200))
@@ -114,7 +114,7 @@ def asc_escalon(e, c, t):
     c.publico(792, 1.4, 1.3, 26, desde=ARRIBA_ - 200)
     c.tono()
     c.titular(300, "Un escalón a la vez. El último, de un brinco.", hasta=ARRIBA_ - 100)
-    c.estampa("¡ASCENSO!", (W // 2, 580), 4100, 128, 2)
+    c.estampa("¡ASCENSO!", (320, 300), 4100, 128, -4, ancho=600)
 
 
 def _hoja_segunda() -> pygame.Surface:
@@ -167,7 +167,7 @@ def asc_hombros(e, c, t):
     """El técnico no tocó el piso desde el pitazo hasta la madrugada."""
     SUBE, v = 900, .16
     x = 420 + max(0, t - SUBE - 500) * v
-    c.cam((0, 440, 680, .72), (SUBE, 460, 676, .68), (SUBE + 900, 520, 668, .58), (5800, 1000, 664, .56), golpes=((SUBE + 200, 12),), vaiven=9)
+    c.cam((0, 440, 668, .6), (SUBE, 460, 668, .6), (SUBE + 900, 520, 668, .58), (5800, 1000, 664, .56), golpes=((SUBE + 200, 12),), vaiven=9)
     c.fondo('tribuna_dia', 'tarde', prof=.22, z0=.6, x0=800, sube=20)
     c.haces((255, 200, 130), 4, .26)
     for i, hx in enumerate((-300, 200, 700, 1200, 1700)):
@@ -193,7 +193,7 @@ def asc_hombros(e, c, t):
     c.confeti(-1500, 140)
     c.publico(792, 1.4, 1.35, 28)
     c.tono((255, 246, 236))
-    c.titular(1700, "El técnico no tocó el piso desde el pitazo hasta la madrugada.", hasta=3900)
+    c.titular(1700, "El técnico no tocó el piso desde el pitazo hasta la madrugada.", y=626, hasta=3850)
     c.estampa("¡ASCENSO!", (W // 2, 580), 4100, 128, 2)
 
 
@@ -201,13 +201,13 @@ def asc_puerta(e, c, t):
     """La puerta de primera llevaba años con llave. Alguien trajo los guayos."""
     PATEA, ABRE = 1300, 1560
     abre = _rebote(_01((t - ABRE) / 620))
-    c.cam((0, 480, 690, .78), (PATEA, 560, 694, .8), (ABRE + 700, 700, 664, .62, _frena), (6400, 720, 660, .6), golpes=((ABRE, 30),), sitio=4700)
+    c.cam((0, 560, 676, .64), (PATEA, 620, 676, .66), (ABRE + 700, 700, 664, .62, _frena), (6400, 720, 660, .6), golpes=((ABRE, 30),), sitio=4700)
     c.fondo('callejon', 'fiesta', z0=.7, x0=700)
     c.poli([(330, -300), (1270, -300), (1270, SUELO - 10), (330, SUELO - 10)], (92, 84, 130), 10)
     c.poli([(480, -96), (1120, -96), (1120, SUELO - 10), (480, SUELO - 10)], TINTA, 0)
     if abre > .02:
         c.poli([(500, -76), (1100, -76), (1100, SUELO - 10), (500, SUELO - 10)], (255, 246, 208), 0)
-        c.rayos(800, 300, (150, 116, 60), 18, _01(abre))
+        c.rayos(800, 300, (96, 74, 38), 18, _01(abre))
         c.luz(800, 320, 620, (180, 150, 90), _01(abre))
     for lado in (-1, 1):
         w = 300 * max(0, 1 - abre * .86)
@@ -254,9 +254,9 @@ def desc_lluvia(e, c, t):
     c.luz(640, 60, 620, (60, 76, 110), .8)
     c.actor(e.otros[0], serie((0, 'lamento'), (900, 'lamento'), (1700, 'abatido')), 60, 40)
     c.actor(e.otros[1], serie((0, 'parado'), (300, 'parado'), (1000, {**POSES['rodillas'], 'ca': 34, 'bo': 0, 'b1': -14, 'c1': 6, 'b2': 14, 'c2': -6, 'to': 16}, _acelera), (6000, {**POSES['rodillas'], 'ca': 40, 'bo': 0, 'b1': -14, 'c1': 6, 'b2': 14, 'c2': -6, 'to': 20})), 330, 10)
-    c.actor(e.arquero, respira({**POSES['abatido'], 'ca': 30}, 3, 1.4), 980, 36, True)
+    c.actor(e.arquero, respira({**POSES['abatido'], 'ca': 30}, 3, 1.4), 1130, 36, True)
     c.actor(e.p, serie((0, 'protesta'), (600, 'protesta'), (1400, 'lamento'), (2600, 'lamento'), (3500, 'abatido'), (4500, {**POSES['parado'], 'ca': -10})), 690)
-    pose, x = anda(2500, 4200, 1500, 880, serie((4200, 'parado'), (4600, OFRECE), (5400, {**OFRECE, 'b1': 40, 'ca': 0})))
+    pose, x = anda(2500, 4200, 1500, 910, serie((4200, 'parado'), (4600, OFRECE), (5400, {**OFRECE, 'b1': 40, 'ca': 0})))
     if t > 2400:
         c.actor(e.dt, pose, x, 0, True)
     c.lluvia(110)
@@ -319,7 +319,7 @@ def desc_luces(e, c, t):
             c.s.blit(r, (round(px - 380 * c.z), 0), special_flags=pygame.BLEND_RGB_ADD)
     c.actor(e.p, pose, 560)
     if t > 3300:
-        p2, x2 = anda(3300, 4600, 1500, 800, serie((4600, 'parado'), (5000, 'da_la_mano', _rebote)))
+        p2, x2 = anda(3300, 4600, 1500, 850, serie((4600, 'parado'), (5000, {**OFRECE, 'b1': 26, 'c1': 22, 'b2': 30, 'c2': 20, 'to': 14}, _rebote)))
         c.actor(e.dt, p2, x2, 0, True)
     c.tono((226, 230, 255), 1.0)
     c.titular(300, "Apagaron las torres una por una. A él no lo movió nadie.")
@@ -433,7 +433,7 @@ def _silueta(c, p, pose: dict, x: float, sube: float, s: float) -> None:
 def fich_estadio(e, c, t):
     """Con la camiseta en alto y el estadio gritando un apellido."""
     ALZA = 900
-    c.cam((0, 640, 730, .88), (ALZA, 640, 726, .86), (ALZA + 700, 640, 660, .62, _frena), (6600, 640, 655, .6), golpes=((ALZA + 60, 18),), sitio=3700)
+    c.cam((0, 640, 730, .88), (ALZA, 640, 726, .86), (ALZA + 700, 640, 664, .57, _frena), (6600, 640, 658, .56), golpes=((ALZA + 60, 18),), sitio=3700)
     c.fondo('bengalas', 'fiesta', z0=.64, sube=30)
     c.haces(CALIDO, 5, .32, junto=t > ALZA + 10)
     if t > ALZA:
@@ -447,7 +447,7 @@ def fich_estadio(e, c, t):
     mx, my = c.manos(e.p, q, 640)
     arriba = tramo(t, ALZA - 160, 300)
     if arriba >= .5:                                                      # la sostiene por los hombros, detrás de las manos
-        _camiseta(c, e, mx, my + 130, .56, 2.5 * math.sin(t / 300), e.apellido.upper(), _dorsal(e))
+        _camiseta(c, e, mx, my - 130, .6, 2.5 * math.sin(t / 300), e.apellido.upper(), _dorsal(e))
     c.actor(e.p, pose, 640)
     if arriba < .5:
         _camiseta(c, e, mx, my + 40, .5, 0, e.apellido.upper(), _dorsal(e))
@@ -466,7 +466,7 @@ def fich_aeropuerto(e, c, t):
     """El avión, la escalerilla y una pancarta con el apellido casi bien escrito."""
     PARA, BAJA, PISA = 1500, 1900, 3700
     xa = _mix(-1900, 60, _frena(_01(t / PARA)))
-    c.cam((0, 300, 620, .46), (PARA, 560, 636, .52), (PISA, 760, 660, .6), (5600, 800, 664, .64), golpes=((PARA, 9),))
+    c.cam((0, 300, 620, .46), (PARA, 560, 636, .52), (PISA, 860, 660, .6), (5600, 940, 664, .63), golpes=((PARA, 9),))
     pista = c.capa(('pista',), _pista)
     if c.s is not None:
         c.s.blit(pista, (round(-60 - (c.cx - 600) * .06), round(-40 + (c.m(0, SUELO)[1] - 650) * .4)))
@@ -474,10 +474,10 @@ def fich_aeropuerto(e, c, t):
     k = tramo(t, PARA - 300, 600)
     if k > 0:
         U.escalera(c, _mix(1500, 640, k), 330)
-    U.pancarta(c, 1210, 60 + 330 * (1 - tramo(t, PARA - 300, 600, _rebote)), f"¡LLEGÓ {e.apellido.upper()}!", 560)
-    for i, x in enumerate((1160, 1330, 1500)):
+    U.pancarta(c, 1330, -70 + 330 * (1 - tramo(t, PARA - 300, 600, _rebote)), f"¡LLEGÓ {e.apellido.upper()}!", 560)
+    for i, x in enumerate((1230, 1390, 1550)):
         q = _hincha(e, i)
-        p = c.actor(q, cambia(PISA - 200, respira('alza' if i == 1 else 'brazos', i), fiesta(i, 80)), x, 20, True, .9)
+        p = c.actor(q, cambia(PISA - 200, respira('pose' if i == 1 else 'puno', i), fiesta(i, 60)), x, 20, True, .9)
         if i == 2:
             mx, my = c.parte(q, p, 'mano1', x, True, 20, .9)
             c.bandera(mx, my, 240, -12 + 10 * math.sin(t / 280), i, .8)
@@ -559,8 +559,8 @@ def deb_consejo(e, c, t):
         c.velocidad(.5 * (1 - tramo(t, VA + 500, 500)))
     c.golpe(760, 300, t - VA + 120, 110)
     c.tono((240, 240, 255), 1.1)
-    c.globo(800, CONSEJOS[int(e.m.get('id', 0) or 0) % len(CONSEJOS)], (60, 40, 520, 120), (470, 190), VA - 100)
-    c.globo(2500, "Sí, profe.", (900, 62, 220, 80), (790, 196), VA - 100)
+    c.globo(800, CONSEJOS[int(e.m.get('id', 0) or 0) % len(CONSEJOS)], (60, 34, 520, 104), (440, 164), VA - 100)
+    c.globo(2500, "Sí, profe.", (800, 40, 220, 80), (800, 166), VA - 100)
 
 
 def deb_entra(e, c, t):
@@ -599,18 +599,19 @@ def deb_entra(e, c, t):
 def deb_tablero(e, c, t):
     """El número en verde, el abrazo del que sale y la raya de cal."""
     VERDE, CRUZA, ENTRA = 700, 2300, 3300
-    c.cam((0, 700, 690, .74), (VERDE + 900, 660, 686, .74), (CRUZA, 700, 690, .78), (ENTRA + 900, 860, 684, .7), (5400, 880, 684, .7), golpes=((VERDE, 9), (CRUZA, 8)))
+    c.cam((0, 700, 690, .74), (VERDE + 900, 660, 680, .72), (CRUZA, 700, 684, .74), (ENTRA + 900, 860, 684, .7), (5400, 880, 684, .7), golpes=((VERDE, 9), (CRUZA, 8)))
     c.fondo('banquillo', 'tarde', z0=.72, x0=700)
     c.haces(CALIDO, 4, .2)
     c.flashes(8, 60, 260)
     c.actor(e.dt, serie((0, 'cruzado'), (VERDE + 200, 'cruzado'), (VERDE + 500, 'senala', _rebote), (CRUZA, 'senala'), (ENTRA, _aplaude()), (5400, _aplaude())), 150, 24)
     juez = gente('cuarto juez', (30, 34, 44), ORO, (30, 34, 44), edad=44)
     sube = tramo(t, VERDE - 260, 360, _rebote)
-    pj = serie((0, 'muestra'), (VERDE - 260, 'muestra'), (VERDE + 100, 'alza', _rebote), (CRUZA + 500, 'alza'), (CRUZA + 900, 'pose'))
+    agarra = {**POSES['alza'], 'b1': -128, 'c1': -44, 'b2': 128, 'c2': 44, 'manos': ('puño', 'puño')}
+    pj = serie((0, 'muestra'), (VERDE - 260, 'muestra'), (VERDE + 100, agarra, _rebote), (CRUZA + 500, agarra), (CRUZA + 900, 'pose'))
     q = pj(t)
     mx, my = c.manos(juez, q, 410, False, 10)
     if t < CRUZA + 700:
-        U.tablero(c, mx, my - 40 + (1 - sube) * 40, _dorsal(e) or 1, .92)
+        U.tablero(c, mx, my - 30 + (1 - sube) * 40, _dorsal(e) or 1, .92)
     c.actor(juez, pj, 410, 10)
     calienta = lambda q: {**corriendo(q / 560 % 1, to=2), 'ca': -4}  # noqa: E731
     sale, xs = anda(CRUZA - 1300, CRUZA - 100, 1700, 870, serie((CRUZA - 100, 'parado'), (CRUZA, 'da_la_mano', _rebote), (CRUZA + 500, 'da_la_mano'), (CRUZA + 800, _aplaude(2)), (5400, _aplaude(2))))
@@ -663,7 +664,7 @@ def deb_toque(e, c, t):
     c.confeti(PASA + 900, 120)
     c.publico(790, 1.4, 1.3, 26, desde=PASA + 500)
     c.tono()
-    c.titular(300, "La primera que tocó se la comió. La cancha, no: la presión.", hasta=PASA - 200)
+    c.titular(300, "Le cayó un melón del cielo. Lo bajó como si fuera domingo.", hasta=PASA - 200)
     c.estampa("¡DEBUT!", (W // 2, 585), PASA + 1000, 130, -2, hasta=4750)
     _final_debut(e, c, 4900)
 
@@ -772,12 +773,12 @@ def gol_red(e, c, t):
 def par_pasillo(e, c, t):
     """Los compañeros en fila, aplaudiendo, y él por el medio."""
     PARA = 3100
-    c.cam((0, 200, 660, .62), (PARA, 700, 664, .64), (PARA + 700, 700, 655, .56, _frena), (6400, 700, 652, .55), golpes=((PARA, 16),), sitio=4300)
+    c.cam((0, 200, 664, .58), (PARA, 640, 666, .6), (PARA + 700, 640, 658, .54, _frena), (6400, 640, 654, .53), golpes=((PARA, 16),), sitio=4300)
     c.fondo('tribuna_dia', 'tarde', z0=.62, x0=700, sube=20)
     c.haces((255, 214, 150), 5, .28)
     c.flashes(12, 60, 320)
     x = lambda q: _mix(-420, 700, _01(q / PARA) * 1.0)  # noqa: E731
-    _numero(c, _cuenta(e, t, PARA), W / 2, 176, (.62 + .16 * max(0, 1 - (t - PARA) / 320) * (t > PARA)) * tramo(t, 0, 300, _frena))
+    _numero(c, _cuenta(e, t, PARA), W / 2, 138, (.5 + .16 * max(0, 1 - (t - PARA) / 320) * (t > PARA)) * tramo(t, 0, 300, _frena))
     fila = (e.otros[0], e.arquero, e.otros[1], e.otros[2], e.otros[3])
     for i, q in enumerate(fila):                                          # la fila de atrás se inclina cuando pasa
         xi = 40 + i * 250 + (60 if i > 2 else 0)
@@ -800,11 +801,13 @@ def par_silla(e, c, t):
     c.luz(640, 60, 560, (110, 90, 50), .5 + .5 * tramo(t, TAPA, 300))
     if t > TAPA:
         c.rayos(640, 360, (80, 62, 30), 16, .8 * tramo(t, TAPA, 300))
-    _numero(c, _cuenta(e, t - TAPA, 1000), 1060, 170, .5 * tramo(t, TAPA, 360, _rebote))
+    _numero(c, _cuenta(e, t - TAPA, 1000), 640, 128, .46 * tramo(t, TAPA, 360, _rebote))
     c.actor(e.otros[0], cambia(TAPA + 300, serie((0, 'senala'), (TAPA - 200, 'senala'), (TAPA + 100, {**POSES['senala'], 'b2': 160}, _rebote)), _aplaude(1)), 330, 20)
     c.actor(e.otros[1], cambia(TAPA + 300, respira('cruzado'), _aplaude(2)), 130, 40)
     c.actor(e.dt, cambia(TAPA + 300, respira('pose'), _aplaude(3)), 1150, 20, True)
     U.silla(c, 640, '', 1.6)
+    if t > TAPA + 400:
+        c.imagen(U.rotulo(c, e.apellido.upper(), 46, ORO, TINTA), 640, 352, .82 * tramo(t, TAPA + 400, 300, _rebote))
     llega, x = anda(TAPA + 200, SIENTA - 300, 1500, 700, 'parado')
     sienta = serie((SIENTA - 300, 'parado'), (SIENTA, AGACHA), (SIENTA + 260, 'sentado', _acelera), (SIENTA + 1300, 'sentado'), (SIENTA + 1700, {**POSES['sentado'], 'b2': 150, 'c2': 14, 'a2': 1, 'bo': 1}, _rebote), (SIENTA + 2700, 'sentado'))
     if t > SIENTA - 300:
@@ -818,8 +821,6 @@ def par_silla(e, c, t):
         c.poli([(640 + a * (1 + .5 * u) + 10 * math.sin(t / 90 + b), b + y) for a, b in ola], c.uno, 7)
         for q in (-90, 0, 90):
             pygame.draw.line(c.s, TINTA, c.m(640 + q * .7, 270 + y), c.m(640 + q, 640 + y), 4)
-    if t > TAPA + 400:
-        c.imagen(U.rotulo(c, e.apellido.upper(), 46, ORO, TINTA), 640, 170, tramo(t, TAPA + 400, 300, _rebote) * (1 - tramo(t, SIENTA - 200, 260)))
     c.confeti(TAPA, 90)
     c.polvo(650, 690, t - SIENTA - 260, 12, 600)
     c.tono((255, 250, 242))
@@ -862,7 +863,7 @@ def ley_vuelta(e, c, t):
     c.confeti(-2000, 60, lento=.7)
     c.publico(796, 1.4, 1.3, 14)
     c.tono((255, 240, 226), 1.0)
-    c.titular(400, "La última vuelta. Nadie se fue antes del final.")
+    c.titular(400, "La última vuelta. Nadie se fue antes del final.", y=626, hasta=3700)
     c.estampa("GRACIAS", (W // 2, 590), 3900, 124, -2, c.uno if sum(c.uno) < 640 else ORO)
 
 
@@ -886,18 +887,18 @@ def ley_adios(e, c, t):
     """Su camiseta sube hasta el techo del estadio y ahí se queda."""
     SUBE = 1300
     k = tramo(t, SUBE, 2400)
-    c.cam((0, 640, 690, .78), (SUBE, 640, 690, .76), (SUBE + 2200, 640, 660, .56), (7000, 640, 654, .55), sitio=4500)
+    c.cam((0, 640, 690, .78), (SUBE, 640, 690, .76), (SUBE + 2200, 640, 660, .53), (7000, 640, 656, .52), sitio=4500)
     c.fondo('estadio_vacio', 'fiesta', z0=.66, sube=20)
     c.oscuro(.2)
     c.haces(CALIDO, 5, .3, junto=t > SUBE)
-    y = _mix(330, -60, k)
+    y = _mix(330, -270, k)
     if t > SUBE:
         c.rayos(640, y, (110, 84, 40), 18, .75 * k)
     c.luz(640, y, 420, (120, 96, 50), .5 + .5 * k)
     c.flashes(16, 80, 420, 1000)
     if c.s is not None and k > 0:
         for lado in (-1, 1):
-            pygame.draw.line(c.s, TINTA, c.m(640 + lado * 120, y - 130), c.m(640 + lado * 170, -1200), 5)
+            pygame.draw.line(c.s, TINTA, c.m(640 + lado * 90, y - 150), c.m(640 + lado * 130, -1300), 5)
     for i, x in ((0, 130), (1, 330), (2, 950), (3, 1150)):
         c.actor(e.otros[i], cambia(400, respira('pose', i), _aplaude(i)), x, 36, x > 640)
     if t < SUBE:
@@ -905,8 +906,8 @@ def ley_adios(e, c, t):
         mx, my = c.manos(e.p, p, 640)
         _camiseta(c, e, mx, _mix(my + 40, 330, tramo(t, SUBE - 300, 300)), _mix(.5, .7, tramo(t, SUBE - 300, 300)), 0, e.apellido.upper(), _dorsal(e))
     else:
+        _camiseta(c, e, 640, y, _mix(.7, .82, k), 3 * math.sin(t / 700) * k, e.apellido.upper(), _dorsal(e))
         c.actor(e.p, serie((SUBE, 'alza'), (SUBE + 900, {**POSES['parado'], 'ca': -30}), (SUBE + 2400, {**POSES['parado'], 'ca': -30}), (SUBE + 2900, _saluda), (9e6, _saluda)), 640)
-        _camiseta(c, e, 640, y, _mix(.7, 1.0, k), 3 * math.sin(t / 700) * k, e.apellido.upper(), _dorsal(e))
     c.confeti(SUBE + 900, 100, lento=.8)
     c.publico(796, 1.4, 1.3, 16)
     c.tono((250, 242, 255))
@@ -916,28 +917,28 @@ def ley_adios(e, c, t):
 def ley_botines(e, c, t):
     """El clavo, los cordones y la luz que nadie quiso apagar."""
     CUELGA_, SALE = 2000, 3300
-    c.cam((0, 700, 694, .8), (CUELGA_, 760, 694, .82), (SALE + 1400, 860, 684, .78), (5800, 880, 700, .86))
+    c.cam((0, 700, 694, .8), (CUELGA_, 760, 694, .82), (SALE + 1400, 860, 684, .78), (5800, 900, 690, .8))
     c.fondo('vestuario', 'tarde', z0=.78, x0=700)
     c.oscuro(.5 * tramo(t, SALE, 1600))
-    c.luz(960, 330, 420, (150, 116, 60), .5 + .5 * tramo(t, SALE, 1200))
-    U.pancarta(c, 380, -30, f"GRACIAS, {e.apellido.upper()}", 560)
-    c.poli([(780, 118), (1140, 118), (1140, 146), (780, 146)], (170, 108, 66), 6)
-    for q in (840, 960, 1080):
+    c.luz(1020, 330, 420, (150, 116, 60), .5 + .5 * tramo(t, SALE, 1200))
+    U.pancarta(c, 480, -30, f"GRACIAS, {e.apellido.upper()}", 560)
+    c.poli([(840, 118), (1200, 118), (1200, 146), (840, 146)], (170, 108, 66), 6)
+    for q in (900, 1020, 1140):
         c.poli([(q - 9, 140), (q + 9, 140), (q + 9, 172), (q - 9, 172)], ORO, 4)
-    pose, x = anda(0, CUELGA_ - 700, 60, 800, serie((CUELGA_ - 700, 'parado'), (CUELGA_, CUELGA, _suave), (CUELGA_ + 400, CUELGA), (CUELGA_ + 900, {**POSES['parado'], 'ca': 14}), (SALE, {**POSES['parado'], 'ca': 14})))
+    pose, x = anda(0, CUELGA_ - 700, 60, 790, serie((CUELGA_ - 700, 'parado'), (CUELGA_, CUELGA, _suave), (CUELGA_ + 400, CUELGA), (CUELGA_ + 900, {**POSES['parado'], 'ca': 14}), (SALE, {**POSES['parado'], 'ca': 14})))
     if t < CUELGA_:
         p = c.actor(e.p, pose, x)
         mx, my = c.parte(e.p, p, 'mano2', x(t))
         k = tramo(t, CUELGA_ - 300, 300)
-        U.botines(c, _mix(mx, 960, k), _mix(my, 168, k), .82, 10 * math.sin(t / 200))
+        U.botines(c, _mix(mx, 1020, k), _mix(my, 168, k), .82, 10 * math.sin(t / 200))
     else:
-        U.botines(c, 960, 168, .82, 16 * math.sin((t - CUELGA_) / 260) * math.exp(-(t - CUELGA_) / 1500))
+        U.botines(c, 1020, 168, .82, 16 * math.sin((t - CUELGA_) / 260) * math.exp(-(t - CUELGA_) / 1500))
         if t < SALE:
             c.actor(e.p, pose, x)
         else:                                                             # se va por donde vino, y vuelve a mirar
-            sale, xs = anda(SALE, SALE + 2600, 800, -500)
+            sale, xs = anda(SALE, SALE + 2600, 790, -500)
             c.actor(e.p, cambia(SALE, pose, sale, 200), xs, 0, True)
-    pj, xj = anda(SALE + 900, SALE + 2000, 1700, 1180, serie((SALE + 2000, {**POSES['parado'], 'ca': -24}), (SALE + 2500, {**POSES['parado'], 'ca': -24})))
+    pj, xj = anda(SALE + 900, SALE + 2000, 1800, 1270, serie((SALE + 2000, {**POSES['parado'], 'ca': -24}), (SALE + 2500, {**POSES['parado'], 'ca': -24})))
     if t > SALE + 900:
         c.actor(e.p_joven, pj, xj, 10, True)
     c.tono((255, 240, 224), 1.1)
@@ -1077,14 +1078,14 @@ def lle_carro(e, c, t):
     """La mudanza en el techo del carro y el comité de bienvenida en la acera."""
     PARA, BAJA, ABRAZA_ = 1500, 1900, 3100
     xc = _mix(-1300, 380, _frena(_01(t / PARA)))
-    c.cam((0, 200, 668, .58), (PARA, 600, 674, .68), (ABRAZA_, 700, 676, .7), (7000, 680, 650, .6), golpes=((PARA, 8),), sitio=4700)
+    c.cam((0, 200, 668, .58), (PARA, 640, 674, .64), (ABRAZA_, 760, 672, .66), (7000, 720, 650, .58), golpes=((PARA, 8),), sitio=4700)
     c.fondo('calle', 'dia', z0=.66)
-    U.pancarta(c, 900, -110 + 6 * math.sin(t / 420), f"¡BIENVENIDO, {e.dt_nombre.split()[-1].upper()}!", 660)
+    U.pancarta(c, 940, -190 + 6 * math.sin(t / 420), f"¡BIENVENIDO, {e.dt_nombre.split()[-1].upper()}!", 660)
     q = _hincha(e, 0)
-    p = c.actor(q, cambia(ABRAZA_, respira('brazos', 1), fiesta(1, 70)), 1330, 20, True)
-    mx, my = c.parte(q, p, 'mano1', 1330, True, 20)
+    p = c.actor(q, cambia(ABRAZA_, respira('brazos', 1), fiesta(1, 70)), 1270, 20, True)
+    mx, my = c.parte(q, p, 'mano1', 1270, True, 20)
     c.bandera(mx, my, 240, -14 + 12 * math.sin(t / 280), 0, .85)
-    c.actor(e.otros[0], cambia(ABRAZA_ + 300, respira('cruzado', 2), fiesta(2, 70)), 1180, 20, True)
+    c.actor(e.otros[0], cambia(ABRAZA_ + 300, respira('cruzado', 2), fiesta(2, 70)), 1140, 20, True)
     brinco = 4 * abs(math.sin(t / 80)) * (t < PARA)
     if BAJA - 400 < t < BAJA + 200:
         c.actor(e.dt, respira('pose'), 600, 20, sombra=False)
@@ -1101,7 +1102,7 @@ def lle_carro(e, c, t):
     c.confeti(ABRAZA_, 110)
     c.publico(796, 1.4, 1.2, 22)
     c.tono((255, 250, 240))
-    c.titular(300, "Toda una carrera cabe en un baúl. La planta, no.", hasta=ABRAZA_)
+    c.titular(300, "Toda una carrera cabe en un baúl. La planta, no.", y=626, hasta=ABRAZA_)
     c.estampa("CLUB NUEVO", (W // 2, 590), ABRAZA_ + 500, 116, 3, hasta=4550)
     _final_llegada(e, c, 4700)
 
