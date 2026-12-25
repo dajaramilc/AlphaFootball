@@ -33,7 +33,7 @@ ATAJOS = {
     'momento_screen': "Enter Siguiente · ESC Saltar",
     'momentos_screen': "Flechas Elegir · Enter Volver a ver · RePág AvPág Página · H Ayuda · ESC Volver",
     'rivales_screen': "↑ ↓ RePág AvPág Rival · H Ayuda · ESC Volver",
-    'career_screen': "↑ ↓ Desplazar · L Logros · R Rivales · H Ayuda · ESC Volver",
+    'career_screen': "↑ ↓ Desplazar · L Logros · R Rivales · B Libro · H Ayuda · ESC Volver",
     'team_screen': "Espacio Cambiar · Enter OK · V Ficha · X Comparar · A Auto · R Reservas · T Tácticas · P Órdenes · [ ] Dibujo · - = Estilo · H Ayuda · ESC Atrás",
     'options_screen': "Flechas Mover · Enter Elegir · - = Volumen · H Ayuda · ESC Volver",
     'prepartido_screen': "1-4 Opción · 5-7 Táctica · ↑ ↓ Mover · Enter Elegir · H Ayuda · ESC Volver",
@@ -44,7 +44,7 @@ ATAJOS = {
     'edit_screen': "Tab Pestaña · ↑ ↓ Lista · → Plantilla · ← Clubes · Ctrl+S Guardar · Ctrl+Z Deshacer · Enter Confirmar texto · H Ayuda · ESC Menú",
     'promo_releg_screen': "Enter Continuar · H Ayuda · ESC Continuar",
     'otras_ligas_screen': "↑ ↓ País · ← → División · C Copas · H Ayuda · ESC Volver",   # v3.8.0
-    'plantilla_screen': "↑ ↓ Mover · Enter Ficha · X Comparar · Tab Pestaña · F Línea · S Orden · C Curso · N Dorsal · T Vender · R Renovar · P Prestar · L Liberar · H Ayuda · ESC Volver",
+    'plantilla_screen': "↑ ↓ Mover · Enter Ficha · X Comparar · Tab Pestaña · F Línea · S Orden · C Curso · N Dorsal · T Vender · R Renovar · P Prestar · L Liberar · H Ayuda",
     'cantera_screen': "↑ ↓ Canterano · S Subir · L Liberar · Enter Confirmar · H Ayuda · ESC Volver",
     'calendario_screen': "← → Mes · Clic en un día Simular hasta ahí · O Opciones · H Ayuda · ESC Volver",   # v0.4.14.1
     'buscador_screen': "↑ ↓ Jugador · V Ficha · Tab Sección · Enter Buscar · Filtros · Solo libres · H Ayuda · ESC Volver",
@@ -66,6 +66,8 @@ ATAJOS = {
     'ofertas_dt_screen': "↑ ↓ Botón · Enter Pulsar · H Ayuda · ESC Volver",
     'torneo_libre_screen': "Flechas Mover · Enter Elegir · H Ayuda · ESC Volver",
     'crear_club': "Flechas Mover · Enter Elegir · Tab Campo · S Sorpréndeme · F Fundar ya · H Ayuda · ESC Volver",
+    'historia_screen': "Enter Seguir · ← → Elegir · 1 2 3 Decidir · H Ayuda · ESC Saltar diálogo / Volver",
+    'libro_screen': "↑ ↓ Historia · ← → Capítulo · H Ayuda · ESC Volver",
     'album_screen': "1 2 3 Pestaña · ↑ ↓ RePág AvPág Jugador · Enter Ficha · F Filtro · C Club · S Orden · ← → Cambiar · H Ayuda · ESC Volver",
 }
 

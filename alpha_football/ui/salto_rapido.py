@@ -53,6 +53,7 @@ PANTALLAS = (
     ("Copa nacional", "Las llaves de cada país", 'copa_nacional_screen', {}),
     ("Historial de carrera", "Temporadas y títulos", 'career_screen', {}),
     ("Rivales", "Tu historial contra cada club, clásicos y enemigos", 'rivales_screen', {}),
+    ("El libro de tu carrera", "Las historias que viviste, capítulo a capítulo", 'libro_screen', {}),
     ("Álbum del club", "Leyendas y jugadores que has tenido", 'album_screen', {}),
     ("Momentos", "Títulos, fichajes, debuts y despedidas en escena", 'momentos_screen', {}),
     ("Otras ligas", "Tablas y resultados", 'otras_ligas_screen', {}),

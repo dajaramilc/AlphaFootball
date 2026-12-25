@@ -1156,6 +1156,30 @@ AYUDA['noticias_screen'] = _ayuda_noticias
 AYUDA['despido_screen'] = _ayuda_despido
 
 
+# ---------------------------------------------------------------- historias de la carrera
+def _ayuda_historia(estado: dict) -> list:
+    from alpha_football.ui import historia_screen as S
+    return [
+        (S.R_PAGINA, "Las viñetas", "Lee el capítulo: Enter o clic sacan el siguiente globo; Esc los muestra todos."),
+        (S.R_CARTAS, "Tu decisión", "← → o 1 2 3 y Enter. Cambia lo que viene: moral, caja, directiva, hinchada..."),
+        (pygame.Rect(manga.R_VOLVER), "Volver", "Con las tarjetas a la vista, Esc la deja para luego: se abre desde el Correo. "
+                                             "A las 3 jornadas se decide sola."),
+    ]
+
+
+def _ayuda_libro(estado: dict) -> list:
+    from alpha_football.ui import libro_screen as S
+    return [
+        (S.R_LISTA, "Historias", "Las que viviste y las que van en curso; las que faltan salen como «???». ↑ ↓ elige."),
+        (S.R_HOJA, "La hoja", "Cada capítulo con lo que se dijo, lo que decidiste y, al acabar, tu final. ← → pasa hoja."),
+        (pygame.Rect(manga.R_VOLVER), "Volver", "Regresa a donde estabas (también Esc)."),
+    ]
+
+
+AYUDA['historia_screen'] = _ayuda_historia
+AYUDA['libro_screen'] = _ayuda_libro
+
+
 # ---------------------------------------------------------------- finanzas
 def _ayuda_finanzas(estado: dict) -> list:
     from alpha_football.ui import finanzas_screen as F

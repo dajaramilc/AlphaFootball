@@ -40,7 +40,7 @@ ya entra; uno dibujado a mano necesita `navegacion.registrar(rect)`. Una pantall
 | league_screen | Dirección | Barra, correo, pestañas y tarjetas de noticias, VER COPA, historial, jugar, +1 día, jornadas, salir. Tab / LB RB cambian de pestaña | — |
 | match_screen | Dirección | Pausa (P), velocidad (V), táctica (T), rival (R), mentalidad, charla del descanso, tanda de penales, cambio por lesión, postpartido | El volumen |
 | copa_screen | Propio | Pestañas, fechas, selector de copa (C / X) | — |
-| career_screen | Propio | Historial, logros (L / X) y rivales (R) | — |
+| career_screen | Propio | Historial, logros (L / X), rivales (R) y el libro de historias (B) | — |
 | rivales_screen | Propio | Lista de rivales y su historial, volver | — |
 | momento_screen | Propio | Enter o clic: siguiente acto; Esc: saltar | — |
 | momentos_screen | Dirección | Las páginas de tus momentos, volver | — |
@@ -73,6 +73,8 @@ ya entra; uno dibujado a mano necesita `navegacion.registrar(rect)`. Una pantall
 | negociacion_screen | Propio | Ofertar, cláusula, montos (X = teclado), contrato, favorito, volver | X abre el teclado solo en la oferta al club |
 | contrato_dt_screen | Propio | Ofertas, aceptar, rechazar (R / X), volver | — |
 | veredicto_screen | Propio | Continuar | — |
+| historia_screen | Propio | Leer los globos (A), elegir decisión (cruceta y A, o 1 2 3), saltar el diálogo y volver (B) | — |
+| libro_screen | Propio | Elegir historia (↑ ↓), pasar hoja (← →), volver | — |
 | gala_balon_screen | Propio | Continuar | — |
 | ofertas_dt_screen | Propio | Aceptar, rechazar, volver | — |
 
