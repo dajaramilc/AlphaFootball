@@ -39,6 +39,15 @@ NOMBRES = (
 )
 TROFEOS = (('champions', "La Orejona"), ('libertadores', "La Libertadora"), ('intercontinental', "La Mundial"),
            ('liga', "El Platón"))
+COLORES = {'rojo': (206, 0, 40), 'naranja': (232, 104, 20), 'dorado': (232, 172, 0), 'verde': (20, 140, 62),
+           'turquesa': (0, 146, 150), 'azul': (26, 84, 200), 'morado': (112, 56, 186), 'rosa': (216, 48, 128)}
+
+
+def color_de(t: dict) -> tuple:
+    """El color del torneo (o de su línea en el palmarés). Los de antes no lo tenían: les toca uno fijo por su id."""
+    if t.get('color') in COLORES:
+        return COLORES[t['color']]
+    return list(COLORES.values())[sum(map(ord, str(t.get('id', '')))) % len(COLORES)]
 
 
 # ════════════════════════════════════════════════════════════ equipos
@@ -239,7 +248,7 @@ def _abrir_llaves(t: dict, sembrados: list) -> None:
 
 
 def crear(nombre: str, trofeo: str, formato: str, equipos: list, reglas: dict, mio: Optional[str] = None,
-          rng: Optional[random.Random] = None) -> dict:
+          rng: Optional[random.Random] = None, color: Optional[str] = None) -> dict:
     """`equipos`: objetos Equipo (se copian), sin repetir. Con sorteo 'mano', su orden es el del cuadro."""
     rng = rng or random.Random()
     nombres = [e.nombre for e in equipos]
@@ -257,6 +266,8 @@ def crear(nombre: str, trofeo: str, formato: str, equipos: list, reglas: dict, m
          'equipos': {d['nombre']: d for d in dicts}, 'once': {}, 'estado': {n_: {} for n_ in nombres},
          'fechas': [], 'llaves': [], 'grupos': [], 'siembra': [], 'goles': {}, 'asistencias': {},
          'podio': [], 'creado': time.time()}
+    if color in COLORES:
+        t['color'] = color
     if formato == 'liga':
         orden = list(nombres)
         rng.shuffle(orden)
@@ -275,6 +286,39 @@ def crear(nombre: str, trofeo: str, formato: str, equipos: list, reglas: dict, m
 
 
 # ════════════════════════════════════════════════════════════ consultas
+
+def cuentas(formato: str, n: int, reglas: dict) -> dict:
+    """Cuántas fechas y partidos salen con esas reglas, sin crear el torneo."""
+    r = ajustar_reglas(formato, n, reglas)
+    fechas = partidos = 0
+    entran = n
+    if formato != 'eliminacion':
+        tam = tamanos_grupos(n, r['grupos']) if formato == 'grupos' else [n]
+        fechas = max(x - 1 + x % 2 for x in tam) * r['vueltas']
+        partidos = sum(x * (x - 1) // 2 for x in tam) * r['vueltas']
+        entran = r['grupos'] * r['pasan'] if formato == 'grupos' else 0
+    if entran >= 2:
+        rondas = (entran - 1).bit_length()
+        final = 2 if r['final_doble'] else 1
+        fechas += (rondas - 1) * r['vueltas'] + final
+        partidos += (entran - 2) * r['vueltas'] + final
+        if r['tercero'] and entran >= 4:
+            fechas += r['vueltas']
+            partidos += r['vueltas']
+    return {'fechas': fechas, 'partidos': partidos, 'entran': entran}
+
+
+def sin_empezar(t: dict) -> bool:
+    return not any(jugado(p) for f in t['fechas'] for p in f['partidos'])
+
+
+def cambiar_mio(t: dict, nombre: Optional[str]) -> bool:
+    """Tu club se puede cambiar mientras no se haya jugado nada. None = solo mirar."""
+    if not sin_empezar(t) or (nombre is not None and nombre not in t['orden']):
+        return False
+    t['mio'] = nombre
+    return True
+
 
 def jugado(p: dict) -> bool:
     return p['gl'] is not None
@@ -670,7 +714,7 @@ def _al_palmares(t: dict) -> None:
         return
     lista.insert(0, {'id': t['id'], 'nombre': t['nombre'], 'trofeo': t['trofeo'], 'formato': t['formato'],
                      'equipos': len(t['orden']), 'campeon': t['podio'][0], 'segundo': (t['podio'] + [''])[1],
-                     'mio': t['mio'], 'fecha': time.strftime('%d/%m/%Y')})
+                     'mio': t['mio'], 'color': t.get('color'), 'fecha': time.strftime('%d/%m/%Y')})
     try:
         _escribir(os.path.join(carpeta(), 'palmares.json'), lista[:200])
     except OSError as e:

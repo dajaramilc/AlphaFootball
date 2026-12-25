@@ -253,6 +253,7 @@ def _precargar(ui: dict) -> None:
     try:
         for i, rid in enumerate(ORDEN):
             pantalla_carga.mostrar("DESEMPOLVANDO LOS RETOS", R.RETOS[rid]['titulo'], i / len(ORDEN))
+            _corrida(ui, rid)
             _portada(ui, rid)
             _lomo(ui, rid)
     finally:
