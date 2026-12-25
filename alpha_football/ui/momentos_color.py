@@ -62,7 +62,7 @@ def persona(p: Optional[Y.Persona]) -> Optional[Y.Persona]:
     r = _gente.get(clave)
     if r is None:
         # la piel más clara es el blanco de los dientes: se corre un tono para poder distinguirlos
-        r = _gente[clave] = Y.Persona({**p.rasgos, 'piel': max(1, p.rasgos['piel'])}, {**p.ropa, **TRAJE} if p.ropa.get('traje') else p.ropa, p.dorsal, clave, p.espalda, paleta(p.rasgos))
+        r = _gente[clave] = Y.Persona({**p.rasgos, 'piel': max(1, p.rasgos['piel'])}, {**p.ropa, **TRAJE} if p.ropa.get('traje') and sum(p.ropa['uno']) < 200 else p.ropa, p.dorsal, clave, p.espalda, paleta(p.rasgos))
         while len(_gente) > 80:
             _gente.popitem(last=False)
     return r

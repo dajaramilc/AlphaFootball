@@ -356,6 +356,24 @@ class Toma(VV.Cuadro):
         self.muneco(p, pose, x, sube, espejo, s, principal)
         return pose
 
+    def siluetas(self, lista: tuple, fuerza: float = 1.0) -> None:
+        """[(persona, pose, x, sube)] a contraluz: no se sabe si van o vienen."""
+        if self.s is None:
+            for p, pose, x, sube in lista:
+                self.muneco(p, pose, x, sube)
+            return
+        hoja, real = capa(('hoja siluetas',), lambda: pygame.Surface((W, H), pygame.SRCALPHA)), self.s
+        hoja.fill((0, 0, 0, 0))
+        self.s = hoja
+        try:
+            for p, pose, x, sube in lista:
+                self.muneco(p, pose, x, sube)
+        finally:
+            self.s = real
+        k = round(255 - 225 * fuerza)
+        hoja.fill((k, k, min(255, k + 14)), special_flags=pygame.BLEND_RGB_MULT)
+        self.s.blit(hoja, (0, 0))
+
     def parte(self, p, pose: dict, cual: str, x: float, espejo: bool = False, sube: float = 0, s: float = 1.0) -> tuple:
         q = marioneta.de(p, espejo).huesos(pose, x, SUELO - sube, s)[cual]
         return q if not isinstance(q[0], tuple) else q[1]
