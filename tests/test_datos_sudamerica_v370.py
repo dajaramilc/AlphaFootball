@@ -25,7 +25,7 @@ def test_doce_clubes_validos():
             for pos, n in POS_MIN.items():
                 assert sum(1 for j in js if j[2] == pos) >= n, (mod, club, pos)
             for nom, ape, pos, ovr, rasgo, edad in js:
-                assert pos in POS_MIN and rasgo in RASGOS and 16 <= edad <= 41 and 40 <= ovr <= (83 if nom == 'Neymar' else 81), (mod, club, nom)
+                assert pos in POS_MIN and rasgo in RASGOS and 16 <= edad <= 41 and 40 <= ovr <= 81, (mod, club, nom)
                 assert (nom, ape) not in vistos, (mod, club, nom, ape)
                 vistos.add((nom, ape))
     print("  test_doce_clubes_validos: OK")

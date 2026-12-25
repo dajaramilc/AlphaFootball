@@ -420,13 +420,12 @@ PLANTILLAS_PARODIA = {
             ("Benjamín", "Rollito", "MED", 74, "regateador", 26),
             ("Miguel", "Tercero en Discordia", "MED", 70, None, 22),
             ("Philippe", "Coutinho Regreso", "MED", 76, "regateador", 35),
-            ("Neymar", "Duro-en-fiesta", "DEL", 83, "regateador", 34),
+            ("Neymar", "Duro-en-fiesta", "DEL", 81, "regateador", 34),
             ("Everton", "Cebollon", "DEL", 74, "regateador", 30),
             ("Gabigol", "Gabilento", "DEL", 75, "lider", 29),
             ("Rony", "Ronito Volador", "DEL", 73, "pulmon_de_hierro", 31),
             ("Álvaro", "Barrial", "DEL", 74, None, 26),
             ("Thaciano", "Talismán", "DEL", 72, None, 31),
-            ("Moisés", "Mar Cerrado", "DEL", 72, None, 30),
         ]
     },
 }

@@ -55,7 +55,7 @@ def test_santos_en_primera():
     santos = next(q for q in una.equipos if q.nombre == 'Santos Dumont')
     assert len(una.equipos) == len(dos.equipos) == 12 and any(q.nombre == 'Vasco da Goma' for q in dos.equipos)
     mejor = max(santos.jugadores, key=lambda j: j.overall)
-    assert mejor.nombre == 'Neymar' and mejor.overall == 83
+    assert mejor.nombre == 'Neymar' and mejor.overall == 81
 
 
 def test_base_editada():

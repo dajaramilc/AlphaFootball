@@ -33,7 +33,7 @@ def test_medias_creibles():
         for c in DB[liga]:
             once = sum(sorted((j['overall'] for j in c['jugadores']), reverse=True)[:11]) / 11
             assert bajo <= once <= alto, (liga, c['nombre'], round(once, 1))
-            assert max(j['overall'] for j in c['jugadores']) <= (83 if c['nombre'] == 'Santos Dumont' else 81), c['nombre']   # Neymar
+            assert max(j['overall'] for j in c['jugadores']) <= 81, c['nombre']
             puestos = [j['posicion'] for j in c['jugadores']]
             assert len(puestos) >= 18 and puestos.count('POR') >= 2 and {'DEF', 'MED', 'DEL'} <= set(puestos), c['nombre']
             nombres = [(j['nombre'], j['apellido']) for j in c['jugadores']]
