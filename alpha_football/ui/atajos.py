@@ -31,7 +31,7 @@ ATAJOS = {
     'copa_screen': "1-4 Pestañas · ← → Fecha/Pestaña · C Copa · H Ayuda · ESC Volver",   # v3.8.0; v0.4.26.0: sin "R Simular resto"
     'copa_nacional_screen': "← → País · M Mi país · H Ayuda · ESC Volver",
     'rivales_screen': "↑ ↓ RePág AvPág Rival · H Ayuda · ESC Volver",
-    'career_screen': "↑ ↓ Desplazar · L Logros · R Rivales · H Ayuda · ESC Volver",
+    'career_screen': "↑ ↓ Desplazar · L Logros · R Rivales · B Libro · H Ayuda · ESC Volver",
     'team_screen': "Espacio Cambiar · Enter OK · V Ficha · X Comparar · A Auto · R Reservas · T Tácticas · P Órdenes · [ ] Dibujo · - = Estilo · H Ayuda · ESC Atrás",
     'options_screen': "Flechas Mover · Enter Elegir · - = Volumen · H Ayuda · ESC Volver",
     'prepartido_screen': "1-4 Opción · 5-7 Táctica · ↑ ↓ Mover · Enter Elegir · H Ayuda · ESC Volver",
@@ -63,6 +63,8 @@ ATAJOS = {
     'tecnico_screen': "Flechas Mover · Enter Elegir · A Al azar · G Guardar · H Ayuda · ESC Volver",
     'ofertas_dt_screen': "↑ ↓ Botón · Enter Pulsar · H Ayuda · ESC Volver",
     'torneo_libre_screen': "Flechas Mover · Enter Elegir · H Ayuda · ESC Volver",
+    'historia_screen': "Enter Seguir · ← → Elegir · 1 2 3 Decidir · H Ayuda · ESC Saltar diálogo / Volver",
+    'libro_screen': "↑ ↓ Historia · ← → Capítulo · H Ayuda · ESC Volver",
     'album_screen': "1 2 3 Pestaña · ↑ ↓ RePág AvPág Jugador · Enter Ficha · F Filtro · C Club · S Orden · ← → Cambiar · H Ayuda · ESC Volver",
 }
 

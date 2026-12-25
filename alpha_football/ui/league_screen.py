@@ -1459,6 +1459,13 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         if (estado.get('datos_carrera') or {}).get('copa_nac_festejo'):     # ganaste la copa de tu país
             return 'copa_nacional_screen'
 
+        try:    # un capítulo nuevo de tus historias entra solo (una vez; no a mitad de un avance de días)
+            from alpha_football import historias
+            if not estado.get('hub_avance') and historias.por_mostrar(estado):
+                return 'historia_screen'
+        except Exception as e_hist:
+            logger.error(f"Error al revisar las historias: {e_hist}")
+
         # v3.8.0: las copas (motor de competiciones) avanzan sin abrir su pantalla. Solo se
         # sincroniza cuando cambia la temporada, la jornada o el club del user.
         try:

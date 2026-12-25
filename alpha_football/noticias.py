@@ -548,6 +548,7 @@ def cierre_jornada(estado: dict) -> None:
         return
     _paso(estado, 'rumores', 'revisar_jornada')
     _paso(estado, 'noticias_gen', 'generar_jornada')
+    _paso(estado, 'historias', 'cierre_jornada')     # capítulos de las historias de la carrera
     try:
         purgar(estado)
     except Exception as e:

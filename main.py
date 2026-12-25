@@ -184,6 +184,8 @@ MODULOS_PANTALLA = {
     'album_screen': 'alpha_football.ui.album_screen',
     'rivales_screen': 'alpha_football.ui.rivales_screen',
     'torneo_libre_screen': 'alpha_football.ui.torneo_libre_screen',
+    'historia_screen': 'alpha_football.ui.historia_screen',
+    'libro_screen': 'alpha_football.ui.libro_screen',
 }
 
 

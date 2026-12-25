@@ -413,6 +413,15 @@ def test_partido_en_vivo():
     print("  test_partido_en_vivo: OK")
 
 
+def test_historias_y_libro():
+    """Mueven su propio foco: sin nada pendiente, A abre el libro y B vuelve."""
+    e = abrir('historia_screen', carrera())
+    assert enter(e) == 'libro_screen'
+    e = abrir('libro_screen', carrera())
+    assert esc(e) == HUB
+    print("  test_historias_y_libro: OK")
+
+
 def test_todas_cubiertas():
     """Va al final: toda pantalla registrada se ha abierto en alguna prueba de arriba."""
     faltan = sorted(set(juego.MODULOS_PANTALLA) - ABIERTAS)
