@@ -97,6 +97,9 @@ LAMINAS = {
     'prensa': ('zona_mixta', 'flashazos', 'grabadoras', 'microfonos', 'periodico'),
 }
 
+# un club que cambia de tamaño no toma prestadas las de ascensos ni las de crisis: (sube, baja)
+LAMINAS_ESCALON = (('antes_y_ahora', 'izan_el_escudo', 'no_hay_boletas'), ('tribuna_a_oscuras', 'trasteo'))
+
 RUTA_IMAGENES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets', 'noticias')
 EXT_IMAGEN = ('jpg', 'jpeg', 'png')
 
@@ -412,7 +415,7 @@ def purgar(estado: dict) -> int:
 
 def etiqueta(noticia: dict) -> str:
     """Texto de la etiqueta de la tarjeta ("FICHAJE", "RUMOR"…); un ascenso viaja con tipo 'descenso'."""
-    if noticia.get('categoria') == 'ascenso':
+    if noticia.get('categoria') == 'ascenso' and noticia.get('tipo') != 'escalon':
         return "ASCENSO"
     if noticia.get('liberacion'):                  # v0.4.27.0: un club suelta a un jugador (tipo 'otro', imagen de fichaje)
         return "LIBERADO"
@@ -518,8 +521,11 @@ def _elegir_lamina(estado: dict, n: dict, equipos, jugadores) -> None:
             dibujadas = tuple(x for x in dibujadas if x != 'sobre')          # el sobre nombra a un solo ganador
         if 'igualado' in n['titular'] or 'empataron' in n['cuerpo']:
             dibujadas = tuple(x for x in dibujadas if x != 'derrota')
+        de_tamano = n['tipo'] == 'escalon'
+        if de_tamano:
+            dibujadas = LAMINAS_ESCALON[n['categoria'] == 'crisis']
         # las fotos fijas de títulos traen una copa cualquiera: ahí solo van las escenas, que muestran la de verdad
-        candidatas = list(dibujadas) + ([] if n['categoria'] in ('titulo', 'lider') else _archivos(n['categoria']))
+        candidatas = list(dibujadas) + ([] if de_tamano or n['categoria'] in ('titulo', 'lider') else _archivos(n['categoria']))
         if not candidatas:
             return
         dc = _dc(estado)

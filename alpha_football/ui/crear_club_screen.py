@@ -12,11 +12,12 @@ import copy
 import logging
 import math
 import random
+from types import SimpleNamespace
 from typing import Any
 
 import pygame
 
-from alpha_football import club_propio as CP, identidad, rutas
+from alpha_football import club_propio as CP, crecimiento, identidad, rutas
 from alpha_football.data.identidad_clubes import DISENOS
 from alpha_football.ui import camiseta, dos_tintas as D, escudos, figuras_tinta as F, historia_piezas as Z
 from alpha_football.ui import manga as M, menu_pasos, navegacion
@@ -1069,6 +1070,10 @@ def _dinero(v: int) -> str:
     return f"${v / 1_000_000:.1f}M"
 
 
+def _escalon(b: dict) -> str:
+    return crecimiento.texto(SimpleNamespace(estrellas=CP.estrellas_de(b['params'])))
+
+
 def _pintar_numeros(screen, estado: dict, mouse) -> None:
     b = estado['club_nuevo']
     liga, tono = liga_plaza(estado), tono_club(b)
@@ -1094,10 +1099,11 @@ def _pintar_numeros(screen, estado: dict, mouse) -> None:
     datos = (("Caja de arranque", _dinero(CP.saldo_inicial(liga.tipo, b['division'], b['params']['dinero']))),
              ("Media del plantel", f"{media} ({CP.puesto_previsto(b, liga)}º)"),
              ("Juega en", f"{b['division']}ª división"))
+    datos += (("Tamaño del club", _escalon(b)),)
     for k, (rotulo, valor) in enumerate(datos):
-        x = caja.x + 16 + k * 250
+        x = caja.x + 16 + k * 188
         _t(screen, rotulo, (x, caja.y + 18), 17, color=M.PAPEL)
-        _t(screen, valor, (x, caja.y + 48), 36, 'titulo', AMARILLO, ancho=230)
+        _t(screen, valor, (x, caja.y + 48), 36, 'titulo', AMARILLO, ancho=176)
     nivel = CP.nivel_patrocinio({'historia': b['historia'], 'params': b['params']})
     pie = CP.motivo_pobre(CP.tipo_de(b)) if CP.es_pobre(b['params']) else f"Patrocinan: {CP.PATROCINIO_TXT[nivel]}."
     _t(screen, pie, (caja.x + 16, caja.y + 80), 16, 'negrita', M.ROJO_CLARO if CP.es_pobre(b['params']) else M.PAPEL,
@@ -1164,7 +1170,7 @@ def _pintar_resumen(screen, estado: dict, mouse) -> None:
     filas = (("Plaza", f"{b['division']}ª división, en lugar de {b['reemplaza']}"),
              ("El clásico", rivales[0] if rivales else "Nadie, por ahora"),
              ("Más pique", ", ".join(rivales[1:]) or "Sin más enemigos"),
-             ("Caja", _dinero(CP.saldo_inicial(liga.tipo, b['division'], b['params']['dinero']))),
+             ("Tamaño", f"Club {_escalon(b).lower()}, con {_dinero(CP.saldo_inicial(liga.tipo, b['division'], b['params']['dinero']))} en caja"),
              ("Plantel", f"{len(plantilla)} jugadores · media {media} ({CP.puesto_previsto(b, liga)}º) · "
                          f"{edad:.0f} años"),
              ("La figura", f"{figura.nombre_completo}, {figura.puesto or figura.posicion} · media {figura.overall}"),

@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 ALPHA FOOTBALL — LAS PÁGINAS DE MANGA ENTRE TEMPORADAS
-Cinco páginas que pasan mientras se cierra la temporada: el campeón, tu mejor partido, tu goleador, quién sube y
-quién baja, y la temporada que empieza. `resumen(estado)` toma los datos ANTES del cierre (que reinicia las tablas);
+Seis páginas que pasan mientras se cierra la temporada: el campeón, tu mejor partido, tu goleador, quién sube y
+quién baja, el tamaño del club (proyectado hasta que el cierre lo decide) y la temporada que empieza. `resumen(estado)` toma los datos ANTES del cierre (que reinicia las tablas);
 los ascensos llegan después, con `movimientos(...)`. El reloj, las teclas y el hilo los lleva pantalla_carga.py.
 
 Para que no salga siempre igual: la escena, la frase y el lado de cada página dependen de la temporada y del club.
@@ -16,7 +16,7 @@ from typing import Any, Optional
 
 import pygame
 
-from alpha_football import capitan, identidad
+from alpha_football import capitan, crecimiento, identidad
 from alpha_football.ciudad import talla_estadio
 from alpha_football.ui import copas
 from alpha_football.ui import figuras_tinta as F
@@ -27,7 +27,7 @@ from alpha_football.ui import personajes
 
 logger = logging.getLogger(__name__)
 
-PAGINAS = ('campeon', 'partido', 'goleador', 'movimientos', 'nueva')
+PAGINAS = ('campeon', 'partido', 'goleador', 'movimientos', 'tamano', 'nueva')
 MS_ENTRADA, MS_ESCALON = 230, 90            # lo que tarda en entrar cada viñeta y cuánto espera a la anterior
 R_PIE = pygame.Rect(20, 684, 1240, 24)
 
@@ -72,7 +72,7 @@ def resumen(estado: dict) -> dict:
          'campeon': {'nombre': campeon.nombre, 'pts': campeon.puntos, 'dg': campeon.gf - campeon.gc, 'gf': campeon.gf,
                      'soy': campeon.id == mi.id, 'p': persona_de(estado, campeon, capitan.de(campeon), liga.equipos)},
          'puesto': next((i + 1 for i, e in enumerate(tabla) if e.id == mi.id), 0), 'pts': mi.puntos,
-         'partido': None, 'goleador': None, 'movimientos': None,
+         'partido': None, 'goleador': None, 'movimientos': None, 'tamano': tamano_proyectado(estado),
          'tallas': {'mia': talla_estadio(estado, mi), 'campeon': talla_estadio(estado, campeon)}}
     mejor = mejor_partido(liga, mi)
     if mejor:
@@ -91,6 +91,19 @@ def movimientos(promo: Optional[dict]) -> dict:
     p = promo or {}
     return {'suben': [x['nombre'] for x in p.get('ascendidos') or []], 'bajan': [x['nombre'] for x in p.get('descendidos') or []],
             'yo': 'sube' if p.get('user_ascendio') else 'baja' if p.get('user_descendio') else None}
+
+
+def tamano_proyectado(estado: dict) -> dict:
+    """Antes del cierre solo se sabe lo que el club lleva: la página lo dice así."""
+    i = crecimiento.info(estado)
+    return {'proyeccion': True, 'antes': i['total'], 'total': i['va'], 'esc_antes': i['escalon'], 'esc': crecimiento.escalon_de(i['va']),
+            'pilares': [(p['clave'], p['nombre'], p['valor'] if p['antes'] is None else p['antes'], p['valor']) for p in i['pilares']]}
+
+
+def tamano_cerrado(hecho: dict, previo: Optional[dict]) -> dict:
+    """Lo que decidió crecimiento.cerrar_temporada, con los pilares de antes que ya tenía la proyección."""
+    pilares = [(k, nombre, antes, hecho['pilares'].get(k, ahora)) for k, nombre, antes, ahora in (previo or {}).get('pilares') or ()]
+    return dict({k: hecho[k] for k in ('antes', 'total', 'esc_antes', 'esc')}, proyeccion=False, pilares=pilares)
 
 
 # ════════════════════════════════════════════════════════════ piezas
@@ -277,6 +290,39 @@ def _movimientos(d: dict) -> list:
             (lista(m['bajan'], 460), 784, 542, 1)]
 
 
+def _tamano(d: dict) -> list:
+    t, n = d['tamano'], d['n']
+    paso = t['esc'] - t['esc_antes']
+    escena = ('antes_y_ahora', 'izan_el_escudo', 'no_hay_boletas')[n % 3] if paso > 0 else ('tribuna_a_oscuras', 'trasteo')[n % 2] if paso < 0 else 'estadio_lleno'
+    lado = corte(590, 652, 0, 70, _escena(escena, d['yo'], F.comparsa(d['yo'], n), n))
+    nombre = crecimiento.nombre_escalon(t['esc'])
+    if t['proyeccion']:
+        titulo = f"Va para {nombre.lower()}" if paso else f"Sigue {nombre.lower()}"
+        nota = "Es una proyección: lo que llevaría si cerrara hoy. El tamaño definitivo se decide al cerrar la temporada."
+    else:
+        titulo = f"{'Sube' if paso > 0 else 'Baja'} a {nombre.lower()}" if paso else f"Sigue {nombre.lower()}"
+        nota = "Ya es definitivo: con este tamaño empieza la temporada que viene."
+    tabla = _bloque(620, 236)
+    for i, (_k, pilar, antes, ahora) in enumerate(t['pilares']):
+        y, dif = i * 47 + 20, round(ahora) - round(antes)
+        M.texto(tabla, pilar, (0, y), 21, 'negrita', M.PAPEL, 'midleft', 160)
+        barra = pygame.Rect(166, y - 11, 280, 22)
+        pygame.draw.rect(tabla, (70, 70, 70), barra)
+        menor, mayor = sorted((antes, ahora))
+        pygame.draw.rect(tabla, M.PAPEL, (barra.x, barra.y, round(barra.w * menor / 100), barra.h))
+        tramo = pygame.Rect(barra.x + round(barra.w * menor / 100), barra.y, round(barra.w * (mayor - menor) / 100), barra.h)
+        pygame.draw.rect(tabla, M.GRIS_CLARO if dif >= 0 else M.ROJO, tramo)
+        M.texto(tabla, f"{antes:.0f} a {ahora:.0f}", (460, y), 20, 'negrita', M.PAPEL, 'midleft', 96)
+        M.texto(tabla, f"{'+' if dif > 0 else '−'}{abs(dif)}" if dif else "igual", (618, y), 20, 'negrita', M.ROJO_CLARO if dif < 0 else M.PAPEL, 'midright', 56)
+    pie_nota = _bloque(620, 60)
+    for i, ln in enumerate(M.lineas(nota, 610, 20, 'negrita', 2)):
+        M.texto(pie_nota, ln, (0, i * 27), 20, 'negrita', M.GRIS_CLARO)
+    return [(lado, 16, 16, -1), (_cinta("El tamaño del club", 20), 626, 34, 1), (_titulo(titulo, 620, 84, 1), 626, 84, 1),
+            (_dato(f"{t['antes']:.0f}", "antes", 150), 626, 200, 1),
+            (_dato(f"{t['total']:.0f}", "proyección" if t['proyeccion'] else "ahora", 150), 800, 200, 1),
+            (tabla, 626, 318, 1), (pie_nota, 626, 584, 1)]
+
+
 def _salida(c, a: F.Persona, n: int) -> tuple:
     """Tu equipo sale del túnel, de espaldas, hacia la cancha."""
     L._cielo(c)
@@ -300,7 +346,7 @@ def _nueva(d: dict) -> list:
     return [(grande, 16, 16, -1), (t, 40, 466, -1), (_cinta(frase, 22, ancho=600), 46, 612, 1)]
 
 
-CREAR = {'campeon': _campeon, 'partido': _partido, 'goleador': _goleador, 'movimientos': _movimientos, 'nueva': _nueva}
+CREAR = {'campeon': _campeon, 'partido': _partido, 'goleador': _goleador, 'movimientos': _movimientos, 'tamano': _tamano, 'nueva': _nueva}
 
 
 def crear(nombre: str, d: dict) -> list:
@@ -323,7 +369,7 @@ def dibujar(screen, piezas: list, ms: int, animada: bool = True) -> None:
 
 
 def pie(screen, actual: int, fraccion: float, avance: float, listo: bool, ms: int, paso: str = '', titular: str = '') -> None:
-    """Abajo: las cinco rayas de las páginas, qué tecla pulsar y, si la carga sigue, el balón que rueda y lo que se hace."""
+    """Abajo: las rayas de las páginas, qué tecla pulsar y, si la carga sigue, el balón que rueda y lo que se hace."""
     r = R_PIE
     for i in range(len(PAGINAS)):
         t = pygame.Rect(r.x + i * 46, r.y + 8, 40, 7)

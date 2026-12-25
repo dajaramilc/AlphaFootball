@@ -173,7 +173,7 @@ def test_pestanas_y_tarjetas_llevan_a_cada_pantalla():
                 'negociaciones': ['buscador_screen', 'favoritos_screen', 'ofertas_screen', 'historial_pases_screen',
                                   'ojeador_screen'],
                 'oficina': ['notificaciones_screen', 'noticias_screen', 'stats_screen', 'copa_screen', 'copa_nacional_screen', 'career_screen', 'album_screen', 'momentos_screen', 'libro_screen', 'otras_ligas_screen', 'objetivos_screen',
-                            'contrato_dt_screen', 'ofertas_dt_screen', 'tecnico_screen'],      # v3.2.0: MI CONTRATO · v3.4.0: OFERTAS DT
+                            'contrato_dt_screen', 'ofertas_dt_screen', 'tecnico_screen', 'crecimiento_screen'],      # v3.2.0: MI CONTRATO · v3.4.0: OFERTAS DT
                 'finanzas': ['finanzas_screen', 'plantilla_screen', 'patrocinios_screen']}     # v4.9.0
     rects = league_screen._rects_barra()
     assert len(rects) == 6          # v4.2.0: GUARDAR pasó a OPCIONES

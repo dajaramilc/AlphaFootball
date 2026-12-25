@@ -47,6 +47,7 @@ ATAJOS = {
     'plantilla_screen': "Enter Ficha · X Comparar · Tab Pestaña · F Línea · S Orden · C Curso · B Capitán · N Dorsal · T Vender · R Renovar · P Prestar · L Liberar · H Ayuda · ESC Volver",
     'cantera_screen': "Tab Pestaña · Flechas Mover · S Subir · P Plan · T Prestar · C Contrato · D Decidir · L Liberar · H Ayuda · ESC Volver",
     'ciudad_screen': "← ↑ ↓ → Edificio y ficha · Enter Construir · X Especialidad · E Encargado · S Suceso · H Ayuda · ESC Volver",
+    'crecimiento_screen': "Tab Vista · Flechas Elegir · Enter Ir a mejorarlo · H Ayuda · ESC Volver",
     'calendario_screen': "← → Mes · Clic en un día Simular hasta ahí · O Opciones · H Ayuda · ESC Volver",   # v0.4.14.1
     'buscador_screen': "↑ ↓ Jugador · V Ficha · Tab Sección · Enter Buscar · Filtros · Solo libres · H Ayuda · ESC Volver",
     'favoritos_screen': "Tab Sección · ↑ ↓ Jugador · V Ficha · Enter Negociar · Supr Quitar · Clic en la caja Buscar · H Ayuda · ESC Volver",
@@ -141,6 +142,8 @@ def texto(nombre_pantalla: str, estado: dict) -> str:
             return "Clic Campo · 0-9 Escribir · Tab Siguiente · Enter Aplicar · H Ayuda · ESC Cerrar"
         if nombre_pantalla == 'otras_ligas_screen' and estado.get('otras_ligas_copas'):
             return "← → Copa · C Ligas · H Ayuda · ESC Volver"
+        if nombre_pantalla == 'crecimiento_screen' and estado.get('crece_vista') in ('historia', 'liga'):
+            return f"Tab Vista · {'← → Temporada' if estado['crece_vista'] == 'historia' else '↑ ↓ Club'} · H Ayuda · ESC Volver"
         return ATAJOS.get(nombre_pantalla, POR_DEFECTO)
     except Exception as e:
         logger.error(f"No se pudo armar la barra de atajos de {nombre_pantalla}: {e}")
@@ -168,6 +171,8 @@ def texto_mando(nombre_pantalla: str, estado: dict) -> str:
             nombre_x = "Teclear monto"
         elif nombre_pantalla == 'plantilla_screen':       # X es la tecla T: en estas partes no hace nada
             nombre_x = {'entrenamiento': '', 'prestamos': '', 'curso': ''}.get(_parte_plantilla(estado), nombre_x)
+        elif nombre_pantalla == 'crecimiento_screen' and estado.get('crece_vista') in ('historia', 'liga'):
+            nombre_x = ''
         if nombre_pantalla == 'team_screen' and estado.get('team_ordenes') is not None:      # AUTO no va en las órdenes
             nombre_x = ''
         if nombre_x:

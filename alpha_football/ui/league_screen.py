@@ -237,6 +237,7 @@ TARJETAS = {
         ("MI CONTRATO", "Sueldo, años, patrimonio y renovación", 'contrato_dt_screen'),   # v3.2.0
         ("OFERTAS DT", "Clubes que te quieren como DT", 'ofertas_dt_screen'),   # v3.4.0
         ("MI TÉCNICO", "Su cara, su pelo y su edad", 'tecnico_screen'),
+        ("EL CLUB", "Su tamaño y los cinco pilares que lo sostienen", 'crecimiento_screen'),
     ],
     'finanzas': [
         ("RESUMEN", "Ingresos, gastos, masa salarial y saldo", 'finanzas_screen'),

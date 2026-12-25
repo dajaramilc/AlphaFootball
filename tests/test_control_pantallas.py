@@ -455,6 +455,15 @@ def test_ciudad_con_control():
     print("  test_ciudad_con_control: OK")
 
 
+def test_tamano_del_club_con_control():
+    e = abrir('crecimiento_screen', carrera(crece_pilar=1))
+    cuadro(e, [tecla(pygame.K_RIGHT)])                       # la cruceta cambia de pilar
+    assert e['crece_pilar'] == 2
+    assert enter(e) == 'finanzas_screen', 'A lleva a donde se arregla'
+    assert esc(e) == HUB
+    print("  test_tamano_del_club_con_control: OK")
+
+
 def test_todas_cubiertas():
     """Va al final: toda pantalla registrada se ha abierto en alguna prueba de arriba."""
     faltan = sorted(set(juego.MODULOS_PANTALLA) - ABIERTAS)

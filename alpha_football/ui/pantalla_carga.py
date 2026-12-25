@@ -43,6 +43,7 @@ _ultimo: Optional[tuple] = None        # (titulo, paso, avance) del último cuad
 MS_PAGINA = 3000
 PAGINAS_ACTIVAS = os.environ.get('SDL_VIDEODRIVER') != 'dummy'
 _hilo: Optional[threading.Thread] = None
+_tamano: Optional[dict] = None            # y el tamaño definitivo del club
 _movimientos: Optional[dict] = None       # lo deja el hilo en cuanto se conocen los ascensos
 
 
@@ -177,6 +178,12 @@ def anotar_movimientos(promo: Optional[dict]) -> None:
     _movimientos = PT.movimientos(promo)
 
 
+def anotar_tamano(hecho: Optional[dict]) -> None:
+    """El tamaño con el que quedó el club (crecimiento.cerrar_temporada): la página 5 cambia la proyección por lo definitivo."""
+    global _tamano
+    _tamano = hecho
+
+
 def _leer_eventos(estado: dict, aparte: list) -> list:
     """Las pulsaciones del cuadro: 'pasar' o 'saltar'. Lo demás (cerrar la ventana, la música) queda en `aparte`.
     Se lee con poll: main.py reemplaza pygame.event.get por los eventos ya leídos de su propio cuadro."""
@@ -233,10 +240,10 @@ class Paso:
 def con_paginas(tarea: Callable, estado: dict, datos: dict) -> None:
     """Corre `tarea` en un hilo mientras pasan las páginas de manga. Vuelve cuando la tarea terminó y las páginas se
     vieron o se saltaron. Si las páginas fallan, espera a la tarea igual."""
-    global _hilo, _ultimo, _movimientos, _inicio
+    global _hilo, _ultimo, _movimientos, _tamano, _inicio
     from alpha_football.ui import manga as M
     from alpha_football.ui import paginas_temporada as PT
-    _movimientos, _ultimo = None, None
+    _movimientos = _tamano = _ultimo = None
     aparte, animada, fallo = [], bool(estado.get('animaciones', True)), []
 
     def cierre():
@@ -261,6 +268,9 @@ def con_paginas(tarea: Callable, estado: dict, datos: dict) -> None:
             if _movimientos is not None and datos.get('movimientos') is None:
                 datos['movimientos'] = _movimientos
                 piezas.pop(PT.PAGINAS.index('movimientos'), None)
+            if _tamano is not None and (datos.get('tamano') or {}).get('proyeccion', True):
+                datos['tamano'] = PT.tamano_cerrado(_tamano, datos.get('tamano'))
+                piezas.pop(PT.PAGINAS.index('tamano'), None)
             if paso.i not in piezas:
                 piezas[paso.i] = PT.crear(PT.PAGINAS[paso.i], datos)
             ms = ahora - paso.t0
