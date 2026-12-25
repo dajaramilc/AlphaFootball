@@ -285,11 +285,45 @@ def _union(rects) -> pygame.Rect:
 
 
 # ---------------------------------------------------------------- menú principal (por paso)
+def _ayuda_crear_club(paso: str) -> list:
+    from alpha_football.ui import crear_club_screen as C
+    partes = {
+        'club_historia': [(_union(C.rects_historias()), "Historias",
+                           "Cada una fija plata, plantilla, cantera, hinchada, paciencia y patrocinadores."),
+                          (C.R_HISTORIA, "La historia elegida", "Lo que trae y en qué división puede empezar.")],
+        'club_nombre': [(_union(C.rect_campo(i) for i in range(4)), "Datos del club",
+                         "Clic o Enter para escribir. Tab pasa de campo."),
+                        (C.R_PREVIA, "Así se ve", "El escudo y el nombre, en vivo.")],
+        'club_escudo': [(_union(C.rects_siluetas() + C.rects_repartos() + C.rects_motivos()), "Escudo",
+                         "Silueta, reparto de colores y motivo."),
+                        (_union(C.rects_colores() + C.rects_disenos()), "Uniforme",
+                         "Elige qué color cambias y el diseño de la camiseta."),
+                        (C.R_VISTA, "Vista previa", "Escudo, camiseta titular y alterna, en vivo.")],
+        'club_plaza': [(_union(C.rects_divisiones()), "División",
+                        "Un club pobre solo puede empezar en la última división."),
+                       (_union(C.rects_plazas()), "La plaza", "El club que eliges desaparece y entra el tuyo.")],
+        'club_rivales': [(_union(C.rects_rivales(k, 12, 2)[i] for k in (0, 1) for i in range(12)), "Candidatos",
+                          "Hasta tres rivales de tu país."),
+                         (_union(C.rects_elegidos()), "Tus enemigos", "El primero es el clásico. Pulsa otro y sube.")],
+        'club_numeros': [(_union(r for i in range(6) for r in C.rect_control(i)), "Controles",
+                          "Se ajustan dentro de lo que permite la historia."),
+                         (_union(C.rects_metas(5)), "La meta", "Lo que te va a exigir la directiva en liga.")],
+        'club_resumen': [(C.R_SIGUIENTE, "Fundar el club", "Arma la liga con tu club y pasa a crear tu DT.")],
+    }
+    fin = [] if paso == 'club_resumen' else [
+        (C.R_YA, "Fundar ya", "Salta al resumen: todo trae un valor puesto (tecla F)."),
+        (C.R_SIGUIENTE, "Siguiente", "Sigue al próximo paso.")]
+    return [(_union(C.rects_migas()), "Los pasos", "Clic en cualquiera para ir: nada de lo elegido se pierde.")] \
+        + partes.get(paso, []) + [(C.R_VOLVER, "Volver", "Al paso anterior (también ESC).")] + fin
+
+
 def _ayuda_menu(estado: dict) -> list:
     from alpha_football.ui import menu as M
     paso = estado.get('menu_step', 'main')
     camino = (_union(M.menu_pasos.rects_migas(3 if paso.startswith('amistoso') else 4)), "El camino",
               "Los pasos ya hechos: clic para volver a cambiar lo elegido.")
+    if paso.startswith('club_'):
+        return _ayuda_crear_club(paso)
     if paso in ('select_country', 'amistoso_country'):
         amis = paso == 'amistoso_country'
         return [
@@ -310,7 +344,8 @@ def _ayuda_menu(estado: dict) -> list:
         ] + ([(d2, "2ª División", "Categoría de ascenso: plantillas más modestas; el objetivo es subir a 1ª.")]
              if tiene_2a(elegido) else []) + [
             (M.R_VOLVER_ABAJO, "Volver", "Regresa a la elección de país (también ESC)."),
-        ]
+        ] + ([] if paso == 'amistoso_division' else
+             [(M.menu_pasos.R_CREAR_DIVISION, "Crea tu propio club", "Un club nuevo, a tu gusto, toma la plaza de uno.")])
     if paso == 'select_team':
         liga = estado.get('selected_liga_obj')
         n = len(getattr(liga, 'equipos', []) or []) or 2
@@ -319,6 +354,7 @@ def _ayuda_menu(estado: dict) -> list:
             (M.R_INFO_CLUB, "Ficha del club", "Camiseta, figura, presupuesto, prestigio y lo que pide la directiva."),
             camino, (M.R_ACCION, "Dirigir este club", "Elige el club señalado y pasa a crear tu DT."),
             (M.R_EQUIPO_VOLVER, "Volver", "Regresa a la elección de división."),
+            (M.menu_pasos.R_EQUIPO_CREAR, "Crear mi club", "Funda un club nuevo en lugar de uno de estos (tecla C)."),
         ]
     if paso == 'dt_setup':
         return [

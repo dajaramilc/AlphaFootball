@@ -850,6 +850,11 @@ def _cierre_equipo_del_anio(estado: dict, liga, kw: dict) -> int:
     return 1
 
 
+def _cierre_club_propio(estado: dict, liga, movimientos, kw: dict) -> int:
+    from alpha_football import club_propio
+    return club_propio.noticia_ascenso(estado, movimientos, kw)
+
+
 def _pasos_cierre(estado: dict, temporada, pasos) -> int:
     """Corre cada paso del cierre en su propio try, con la temporada que se cierra (no la que ya subió)."""
     liga = estado.get('liga')
@@ -878,10 +883,12 @@ def generar_cierre_temporada(estado: dict, temporada, campeon_liga, campeones_co
     pasos = [(_cierre_campeones, (campeon_liga, campeones_copas)), (_cierre_equipo_del_anio, ())]
     if movimientos is not None:
         pasos.insert(1, (_cierre_movimientos, (movimientos,)))
+        pasos.append((_cierre_club_propio, (movimientos,)))
     return _pasos_cierre(estado, temporada, pasos)
 
 
 def generar_cierre_movimientos(estado: dict, temporada, movimientos) -> int:
     """Ascensos y descensos de la temporada que se cierra (`movimientos` = lo que devuelve
     temporadas.ascensos_descensos). Se llama cuando el intercambio de clubes ya se hizo."""
-    return _pasos_cierre(estado, temporada, [(_cierre_movimientos, (movimientos,))]) if movimientos else 0
+    return _pasos_cierre(estado, temporada, [(_cierre_movimientos, (movimientos,)),
+                                             (_cierre_club_propio, (movimientos,))]) if movimientos else 0

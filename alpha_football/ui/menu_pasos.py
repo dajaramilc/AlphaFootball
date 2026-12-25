@@ -25,6 +25,8 @@ R_EQUIPO_VOLVER = pygame.Rect(20, 652, 190, 46)
 R_AMIS_VOLVER = pygame.Rect(20, 652, 190, 46)
 R_AMIS_OTRO_PAIS = pygame.Rect(222, 652, 190, 46)
 R_ACCION = pygame.Rect(960, 652, 300, 46)             # la acción principal (el único rojo)
+R_CREAR_DIVISION = pygame.Rect(20, 564, 1240, 78)     # crear tu propio club (Nueva partida)
+R_EQUIPO_CREAR = pygame.Rect(222, 652, 250, 46)
 R_INFO_PAIS = pygame.Rect(848, 92, 412, 550)
 R_INFO_CLUB = pygame.Rect(660, 92, 600, 550)
 R_DT_NOMBRE = pygame.Rect(20, 120, 600, 52)
@@ -48,10 +50,12 @@ def rects_paises() -> list:
 
 
 def rects_division(amistoso: bool = False, n: int = 2) -> tuple:
-    """Las dos viñetas: 1ª y 2ª división (una sola, centrada, si el país no tiene 2ª)."""
+    """Las dos viñetas: 1ª y 2ª división (una sola, centrada, si el país no tiene 2ª).
+    En Nueva partida son más bajas: debajo va «crea tu propio club»."""
+    alto = 550 if amistoso else 460
     if n == 1:
-        return (pygame.Rect(335, 92, 610, 550),)
-    return pygame.Rect(20, 92, 610, 550), pygame.Rect(650, 92, 610, 550)
+        return (pygame.Rect(335, 92, 610, alto),)
+    return pygame.Rect(20, 92, 610, alto), pygame.Rect(650, 92, 610, alto)
 
 
 def rects_equipos(n: int, amistoso: bool = False) -> list:
@@ -167,6 +171,9 @@ def ficha_club(estado: dict, liga: Any, equipo: Any) -> dict:
                                                  exigente=True)[2]
     except Exception as e:
         logger.error(f"No se pudo calcular el objetivo de {equipo.nombre}: {e}")
+    fundado = estado.get('club_fundado')
+    if fundado and fundado['club'] is equipo:          # tu club: el dinero y la meta que pactaste
+        ficha.update(presupuesto=int(equipo.balance), objetivo=fundado['borrador']['meta']['texto'])
     cache[1][equipo.id] = ficha
     return ficha
 
@@ -270,12 +277,13 @@ _TEXTO_DIVISION = {
 }
 
 
-def pintar_division(screen, tipo: str, foco: int) -> None:
+def pintar_division(screen, tipo: str, foco: int, crear: bool = False) -> None:
     textos = dict(_TEXTO_DIVISION)
     if not _paises.tiene_2a(tipo):
         textos[1] = ("Aquí nadie baja: no hay a dónde.", "Sin 2ª división ni copa internacional. Pura vitrina.")
     n_div = 2 if _paises.tiene_2a(tipo) else 1
-    for division, r in zip((1, 2), rects_division(n=n_div)):
+    paso, lado = (44, 40) if crear else (58, 44)
+    for division, r in zip((1, 2), rects_division(not crear, n_div)):
         elegida = division - 1 == foco
         M.vineta(screen, r, con_trama=False)
         _franja(screen, r, 66, f"{division}ª DIVISIÓN", _paises.nombre_liga(tipo, division) if tipo else '',
@@ -294,9 +302,29 @@ def pintar_division(screen, tipo: str, foco: int) -> None:
             M.texto(screen, "Todavía sin clubes en esta división.", (r.x + 20, r.y + 200), 17, color=M.GRIS,
                     ancla='midleft')
         for k, club in enumerate(lista):
-            x, y = r.x + 20 + (k % 2) * 290, r.y + 186 + (k // 2) * 58
-            camiseta.dibujar(screen, club, (x + 24, y + 24), 'chica')
-            M.texto(screen, nombre_de(club), (x + 56, y + 24), 18, ancla='midleft', ancho=224, minimo=14)
+            x, y = r.x + 20 + (k % 2) * 290, r.y + 182 + (k // 2) * paso
+            camiseta.dibujar(screen, club, (x + 24, y + lado // 2 + 2), lado)
+            M.texto(screen, nombre_de(club), (x + 56, y + lado // 2 + 2), 18, ancla='midleft', ancho=224, minimo=14)
+    if crear:
+        _pintar_crear(screen, foco == n_div)
+
+
+def _pintar_crear(screen, elegido: bool) -> None:
+    """La banda de «crea tu propio club», debajo de las divisiones."""
+    r = R_CREAR_DIVISION
+    navegacion.registrar(r, "Crear mi club")
+    M.vineta(screen, r, M.TINTA if elegido else M.PAPEL, con_trama=False)
+    color, segundo = (M.PAPEL, M.GRIS_CLARO) if elegido else (M.TINTA, M.GRIS)
+    from alpha_football.ui import escudos
+    nuevo = {'nombre': "Tu club", 'identidad': {'principal': '#C8102E', 'secundario': '#FFFFFF',
+                                                 'escudo': ['moderno', 'banda', 'estrella', 'corona']}}
+    img = escudos.insignia(nuevo, 60)
+    screen.blit(img, img.get_rect(center=(r.x + 58, r.centery)))
+    M.texto(screen, "CREA TU PROPIO CLUB", (r.x + 108, r.centery + 2), 46, 'titulo', color, 'midleft', 420)
+    M.texto(screen, "Escudo, ciudad, rivales, plata y una historia.", (r.x + 560, r.centery - 13), 19, 'negrita',
+            color, 'midleft', 660)
+    M.texto(screen, "Tu club nace y toma la plaza de uno de la liga.  (tecla C)", (r.x + 560, r.centery + 16), 17,
+            color=segundo, ancla='midleft', ancho=660)
 
 
 # ════════════════════════════════════════════════════════════ equipo

@@ -90,7 +90,8 @@ def completar_financieros(estado: dict, obj: dict) -> dict:
     liga, mi = estado.get('liga'), estado.get('mi_equipo')
     if 'tope_salarial' not in obj and liga is not None and mi is not None:
         from alpha_football.finanzas import ingresos_esperados, masa_salarial
-        obj['tope_salarial'] = int(max(TOPE_SALARIAL_PCT * ingresos_esperados(
+        from alpha_football import club_propio as CPR
+        obj['tope_salarial'] = int(max(CPR.factor_tope(estado, TOPE_SALARIAL_PCT) * ingresos_esperados(
             mi, getattr(liga, 'tipo', ''), getattr(liga, 'division', 1) or 1),
             MARGEN_MASA_INICIAL * masa_salarial(mi, estado)))
     if 'saldo_minimo' not in obj:
@@ -177,6 +178,10 @@ def definir_objetivo(estado: dict) -> Optional[dict]:
                                                     hay_descenso=tiene_2a(getattr(liga, 'tipo', '')))
         if division == 1 and (dc.get('ascendidos') or {}).get(mi.nombre) == temporada:     # recién ascendido
             tipo, pos_max, texto = 'salvarse', max(1, len(ranking) - 1), "No terminar último"
+        else:      # club creado por el user: la meta pactada al fundarlo y, después, según su historia
+            from alpha_football import club_propio as CPR
+            tipo, pos_max, texto = CPR.meta_liga(estado, temporada, pos_max, division, len(ranking), cupo) \
+                or (tipo, pos_max, texto)
         obj = dc['objetivo'] = {'temporada': temporada, 'tipo': tipo, 'pos_max': pos_max, 'texto': texto,
                                 'ranking_inicial': r, 'presupuesto_ref': int(getattr(mi, 'balance', 0) or 0)}
         dc.setdefault('confianza', CONFIANZA_INICIAL)
@@ -309,13 +314,18 @@ def evaluar_temporada(estado: dict, posicion: int) -> dict:
                 perdon = 'credito'
             elif not previo and confianza_cierre >= CONFIANZA_PERDON:
                 perdon = 'confianza'
+            if not perdon:
+                from alpha_football import club_propio as CPR
+                if CPR.perdona(estado, fallos_fin):
+                    perdon = 'historia'
         if echar and not perdon:
             despido = True
             ajustar_calif(estado, CALIF['despido'])
         else:
             # v3.2.0: la advertencia ya no va en un correo aparte: va en el de rendimiento
             dc['advertencia_dt'] = True
-            dc['confianza'] = CONFIANZA_TRAS_AVISO
+            from alpha_football import club_propio as CPR
+            dc['confianza'] = CPR.confianza_tras_aviso(estado, CONFIANZA_TRAS_AVISO)
     else:
         dc['advertencia_dt'] = False
         dc['confianza'] = min(100, confianza(estado) + (15 if resultado == 'superado' else 8))
@@ -865,6 +875,10 @@ def definir_objetivo_marca(estado: dict, rng: Optional[random.Random] = None) ->
     if not posibles:
         return None                                     # sin meta de marca esta temporada
     tipo = posibles[min(int(azar * len(posibles)), len(posibles) - 1)]
+    from alpha_football import club_propio as CPR
+    forzado = CPR.objetivo_marca_forzado(estado)        # el laboratorio: valorizar la plantilla cada año
+    if forzado in posibles:
+        tipo = forzado
     if tipo == 'valor':
         meta = int(valor_club(mi, estado) * 1.10)       # v0.4.26.0: el valor incluye las camisetas
         oc.update(tipo='valor', meta=meta, texto=f"Llegar a ${meta / 1_000_000:.1f}M de valor del club")
@@ -888,7 +902,11 @@ def definir_objetivo_juveniles(estado: dict, rng: Optional[random.Random] = None
         return None
     oc = _base_secundario(estado, mi)
     edad = _edad_media(mi)
-    if edad >= EDAD_ALTA:
+    from alpha_football import club_propio as CPR
+    if CPR.objetivo_juveniles_forzado(estado):          # la fábrica de pelados: que jueguen los de la casa
+        meta = max(40, int(getattr(liga, 'num_jornadas', 22) or 22) * 2)
+        oc.update(tipo='partidos_u21', meta=meta, texto=f"Que los menores de 21 sumen {meta} partidos")
+    elif edad >= EDAD_ALTA:
         meta = round(edad - 1.0, 1)
         oc.update(tipo='edad', meta=meta, edad_inicio=edad, texto=f"Bajar la edad media a {meta} años")
     elif (rng or random.Random()).random() < 0.5:
@@ -1210,6 +1228,8 @@ def texto_evaluacion(info: dict) -> str:
                       "que ya está gastado.")
     elif v == 'regano' and info.get('perdon') == 'confianza':
         partes.append("No lo despedimos porque todavía confiábamos en usted al cerrar la temporada.")
+    elif v == 'regano' and info.get('perdon') == 'historia':
+        partes.append("No lo despedimos porque las cuentas dan, y en este club eso pesa más que la tabla.")
     if v == 'regano':
         partes.append("Es su advertencia: si la próxima temporada vuelve a fallar un objetivo principal, "
                       "prescindiremos de sus servicios.")

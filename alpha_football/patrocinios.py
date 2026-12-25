@@ -227,6 +227,10 @@ def _nuevo(estado: dict, rng: Optional[random.Random] = None) -> dict:
     con marcas de su región en rubros distintos. Años restantes al azar."""
     rng = rng or random.Random()
     mi = estado['mi_equipo']
+    from alpha_football import club_propio as CPR      # club creado por el user: las marcas que le tocan
+    propios = CPR.patrocinios_iniciales(estado, rng)
+    if propios:
+        return propios
     disponibles = {m[0]: m for m in marcas_para(estado)}
     originales = {m[0] for m in marcas_base(region_de(estado))}     # el editor guarda el nombre del catálogo
     iniciales = {esp: nombre_marca(inicial_de(mi.nombre, getattr(mi, 'patrocinios', None), esp, originales))
@@ -307,8 +311,13 @@ def generar_ofertas(estado: dict, espacio: str, rng: Optional[random.Random] = N
         nuevas.append(o)
         ocupados.add(anterior['rubro'])
     # v4.9.1: solo marcas de su región
+    from alpha_football import club_propio as CPR
     candidatas = [m for m in marcas_para(estado) if m[1] not in ocupados and (not anterior or m[0] != anterior.get('marca'))]
     azar.shuffle(candidatas)
+    locales = [m for m in CPR.marcas_locales(estado) if m[1] not in ocupados
+               and (not anterior or m[0] != anterior.get('marca'))]
+    if locales:                              # la marca de casa siempre escribe
+        candidatas.insert(0, azar.choice(locales))
     elegidas = []
     for m in candidatas:
         if m[1] not in {x[1] for x in elegidas}:

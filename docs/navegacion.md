@@ -35,6 +35,7 @@ ya entra; uno dibujado a mano necesita `navegacion.registrar(rect)`. Una pantall
 | Pantalla | Foco | A qué se llega | Qué falta |
 |---|---|---|---|
 | menu | Propio; alta del DT por dirección | Menú, país, división, club, amistoso, Copa Alpha, cargar, DT; O / Start abre Opciones | — |
+| menu (crear mi club) | Dirección | Desde división (flecha abajo o C) y desde elegir club: historia, nombre (Tab pasa de campo), escudo y uniforme, plaza, rivales, números y fundar; S sorprende, F funda ya, LB RB cambian de paso | El nombre pide teclado (en pantalla con el control) |
 | torneo_libre_screen | Dirección | Lista, crear (nombre, trofeo, formato, equipos, reglas, sorteo), jugar y simular, tabla, cuadro, resultados, goleadores, palmarés | Buscar o escribir el nombre pide teclado (en pantalla con el control) |
 | league_screen | Dirección | Barra, correo, pestañas y tarjetas de noticias, VER COPA, historial, jugar, +1 día, jornadas, salir. Tab / LB RB cambian de pestaña | — |
 | match_screen | Dirección | Pausa (P), velocidad (V), táctica (T), rival (R), mentalidad, charla del descanso, tanda de penales, cambio por lesión, postpartido | El volumen |

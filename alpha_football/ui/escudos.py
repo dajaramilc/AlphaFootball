@@ -676,8 +676,24 @@ _SIMBOLO = {_plano(n): s for n, s in SIN_LETRAS.items()}
 _SIMBOLO.update({_plano(a): SIN_LETRAS[n] for a, n in ALIAS.items() if n in SIN_LETRAS})
 
 
+def _propio(equipo: Any):
+    """El escudo que armaste al crear tu club (identidad['escudo']), o None."""
+    if isinstance(equipo, str):
+        datos = identidad._PROPIAS.get(equipo)
+    else:
+        datos = identidad._dato(equipo, 'identidad')
+    esc = datos.get('escudo') if isinstance(datos, dict) else None
+    if (isinstance(esc, (list, tuple)) and len(esc) == 4 and esc[0] in SILUETAS and esc[1] in DIVISIONES
+            and (esc[2] in MOTIVOS or esc[2] in ('iniciales', 'ninguno'))):
+        return esc[0], esc[1], esc[2], str(esc[3])
+    return None
+
+
 def ficha(equipo: Any) -> tuple:
     """(silueta, división, motivo, detalles) del club; la de un club nuevo sale de su nombre."""
+    propio = _propio(equipo)
+    if propio:
+        return propio
     nombre = _plano(_nombre(equipo))
     if nombre in _POR_PLANO:
         silueta, division, motivo, *detalles = _POR_PLANO[nombre]

@@ -376,6 +376,7 @@ class Equipo:
     # de promoción/relegación. Default 1 (1ª división) para retrocompatibilidad.
     division: int = 1
     rival: str = ""          # v3.1.0: nombre del club clásico
+    rivales_extra: list = field(default_factory=list)   # otros clásicos (club creado por el user)
     dt_nombre: str = ""      # v3.4.0: DT puesto a mano en el editor
     dt_estilo: str = ""      # v4.6.0: estilo del DT puesto en el editor ("" = el real / el del club)
     dt_calif: int = 0        # v4.6.0: calificación del DT puesta en el editor (0 = según estrellas)
@@ -509,6 +510,7 @@ class Equipo:
                 sin_fichajes_hasta=int(datos.get("sin_fichajes_hasta", 0) or 0),
                 sancion_puntos=int(datos.get("sancion_puntos", 0) or 0),
                 rival=str(datos.get("rival", "") or ""),
+                rivales_extra=[str(r) for r in datos.get("rivales_extra") or []],
                 dt_nombre=str(datos.get("dt_nombre", "") or ""),  # v3.4.0
                 dt_estilo=_normalizar_estilo(datos["dt_estilo"]) if datos.get("dt_estilo") else "",  # v4.6.0
                 dt_calif=int(datos.get("dt_calif", 0) or 0),

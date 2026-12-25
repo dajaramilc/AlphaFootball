@@ -6,7 +6,7 @@ Implementa una interfaz alineada a la izquierda, efectos de fútbol alegre en el
 sistema de partículas animadas y soporte para el nuevo logotipo.
 """
 
-from alpha_football.ui import inicio, manga, menu_pasos, navegacion
+from alpha_football.ui import crear_club_screen, inicio, manga, menu_pasos, navegacion
 from alpha_football.ui.menu_pasos import (   # los rects viven con su dibujo; la ayuda y las pruebas los leen aquí
     R_ACCION, R_AMIS_OTRO_PAIS, R_AMIS_VOLVER, R_CARGA_VOLVER, R_DT_CONFIRMAR, R_DT_NAC_LIBRE, R_DT_NOMBRE,
     R_DT_VOLVER, R_EQUIPO_VOLVER, R_INFO_CLUB, R_INFO_PAIS, R_VOLVER_ABAJO, rects_division, rects_equipos,
@@ -24,7 +24,7 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - [%
 logger = logging.getLogger(__name__)
 
 # v3.7.0: países y ligas salen del registro central (alpha_football/paises.py).
-from alpha_football import paises as _paises, posiciones as PST
+from alpha_football import club_propio, paises as _paises, posiciones as PST
 
 R_BORRAR_VENTANA = pygame.Rect(380, 250, 520, 220)
 R_BORRAR_SI = pygame.Rect(410, 390, 220, 52)
@@ -574,8 +574,10 @@ def _migas(estado: dict, actual: int, amistoso: bool) -> list:
     codigo = estado.get('amistoso_country_id' if amistoso else 'selected_country_id')
     pais = next((p['nombre'] for p in PAISES_DISPONIBLES if p['codigo'] == codigo), '')
     division = estado.get('amistoso_division' if amistoso else 'selected_division')
+    equipo = estado.get('pending_equipo')
+    propio = not amistoso and crear_club_screen.fundado(estado)     # el tuyo: con el corto cabe siempre
     valores = [pais, f"{division}ª División" if division else '',
-               getattr(estado.get('pending_equipo'), 'nombre', ''), '']
+               getattr(equipo, 'nombre_corto' if propio else 'nombre', ''), '']
     rotulos = ("País", "División", "Equipo", "DT")[:3 if amistoso else 4]
     return [(t, v if i < actual else '', 'hecho' if i < actual else 'aqui' if i == actual else 'falta')
             for i, (t, v) in enumerate(zip(rotulos, valores))]
@@ -670,15 +672,22 @@ def _paso_elegir_division(screen, estado, key_events, mouse_pos, click_pos, amis
     pais = next((p for p in PAISES_DISPONIBLES if p['codigo'] == codigo), None)
     atras = 'amistoso_country' if amistoso else 'select_country'
     n_div = 2 if _paises.tiene_2a(pais['liga_id'] if pais else '') else 1     # Arabia y EE. UU. solo tienen 1ª
-    idx = int(estado.get(clave, 0) or 0) % n_div
-    rects = list(rects_division(amistoso, n_div))
+    n = n_div if amistoso else n_div + 1            # en Nueva partida, además, «crea tu propio club»
+    idx = int(estado.get(clave, 0) or 0) % n
+    rects = list(rects_division(amistoso, n_div)) + ([] if amistoso else [menu_pasos.R_CREAR_DIVISION])
     encima = _raton_movido(estado, rects, mouse_pos)
     if encima is not None:
         idx = encima
     elegido = None
     for ev in key_events:
-        if ev.key in (pygame.K_UP, pygame.K_DOWN, pygame.K_LEFT, pygame.K_RIGHT):
-            idx = (idx + 1) % n_div
+        if ev.key in (pygame.K_LEFT, pygame.K_RIGHT) or (amistoso and ev.key in (pygame.K_UP, pygame.K_DOWN)):
+            idx = (idx + 1) % n_div if idx < n_div else idx
+        elif ev.key == pygame.K_DOWN:
+            idx = n_div
+        elif ev.key == pygame.K_UP:
+            idx = 0 if idx == n_div else idx
+        elif ev.key == pygame.K_c and not amistoso:
+            idx = elegido = n_div
         elif ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
             elegido = idx
         elif ev.key == pygame.K_ESCAPE:
@@ -697,10 +706,13 @@ def _paso_elegir_division(screen, estado, key_events, mouse_pos, click_pos, amis
 
     menu_pasos.cabecera(screen, _titulo_amistoso(estado) if amistoso else "NUEVA PARTIDA",
                         _migas(estado, 1, amistoso), mouse_pos)
-    menu_pasos.pintar_division(screen, pais['liga_id'] if pais else '', idx)
-    menu_pasos.pie(screen, mouse_pos, R_VOLVER_ABAJO, f"IR A {idx + 1}ª DIVISIÓN",
+    menu_pasos.pintar_division(screen, pais['liga_id'] if pais else '', idx, crear=not amistoso)
+    menu_pasos.pie(screen, mouse_pos, R_VOLVER_ABAJO,
+                   f"IR A {idx + 1}ª DIVISIÓN" if idx < n_div else "CREAR MI CLUB",
                    pista=_pista_local(estado) if amistoso else "Flechas cambian · Enter elige · Esc vuelve")
-    if elegido is not None and estado.get('menu_step') != atras:
+    if elegido == n_div and not amistoso and estado.get('menu_step') != atras:
+        crear_club_screen.entrar(estado)
+    elif elegido is not None and estado.get('menu_step') != atras:
         liga_obj = load_division_teams(codigo, elegido + 1)
         if liga_obj:
             estado['amistoso_division' if amistoso else 'selected_division'] = elegido + 1
@@ -719,25 +731,35 @@ def _paso_elegir_equipo(screen, estado, key_events, mouse_pos, click_pos) -> Non
     encima = _raton_movido(estado, rects, mouse_pos)
     if encima is not None:
         estado['menu_foco_equipo'] = encima
-    foco, clic_tec = teclado_a_clic(estado, 'menu_foco_equipo', rects, key_events, columnas=2,
-                                    esc_rect=R_EQUIPO_VOLVER)
+    n = len(rects)
+    foco, clic_tec = teclado_a_clic(estado, 'menu_foco_equipo', rects + [menu_pasos.R_EQUIPO_CREAR], key_events,
+                                    columnas=2, esc_rect=R_EQUIPO_VOLVER)
     click_pos = clic_tec or click_pos
+    if any(ev.key == pygame.K_c for ev in key_events):
+        click_pos = menu_pasos.R_EQUIPO_CREAR.center
+    visto = foco if foco < n else int(estado.get('menu_equipo_visto', 0) or 0)     # el club que se enseña
+    estado['menu_equipo_visto'] = visto
     elegido = None
     if click_pos:
         elegido = next((i for i, r in enumerate(rects) if r.collidepoint(click_pos)), None)
         if elegido is not None:
             foco = estado['menu_foco_equipo'] = elegido
         elif menu_pasos.R_ACCION.collidepoint(click_pos) and equipos:
-            elegido = foco
+            elegido = visto
+        elif menu_pasos.R_EQUIPO_CREAR.collidepoint(click_pos):
+            crear_club_screen.entrar(estado, estado.get('selected_division'))
+            return
         elif R_EQUIPO_VOLVER.collidepoint(click_pos):
             estado['menu_step'] = 'select_division'
         else:
             _miga_pulsada(estado, 2, click_pos)
 
     menu_pasos.cabecera(screen, "ELIGE TU CLUB", _migas(estado, 2, False), mouse_pos)
-    menu_pasos.pintar_equipos(screen, estado, liga, foco)
+    menu_pasos.pintar_equipos(screen, estado, liga, visto if foco >= n else foco)
     menu_pasos.pie(screen, mouse_pos, R_EQUIPO_VOLVER, "DIRIGIR ESTE CLUB" if equipos else '',
-                   pista="Flechas mueven · Enter elige · Esc vuelve")
+                   pista="Enter elige · C crea tu club · Esc vuelve", hasta=menu_pasos.R_EQUIPO_CREAR.right + 16)
+    r = menu_pasos.R_EQUIPO_CREAR
+    manga.boton(screen, r, "CREAR MI CLUB", r.collidepoint(mouse_pos) or foco == n)
     _aviso_error(screen, estado)
 
     if elegido is not None:
@@ -995,7 +1017,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
     Dibuja la pantalla del menú y gestiona los clics e interacciones del usuario.
     Retorna la acción elegida (por ejemplo, 'league_screen') o None si permanece en el menú.
     """
-    if estado.get('menu_step', 'main') != 'dt_setup':
+    if estado.get('menu_step', 'main') != 'dt_setup' and not str(estado.get('menu_step', '')).startswith('club_'):
         navegacion.propio()  # el menú y sus grillas mueven su propio foco
     # 1. Inicialización y validación del paso actual del menú
     if 'menu_step' not in estado:
@@ -1087,6 +1109,8 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
 
     elif paso in ('select_country', 'amistoso_country'):
         _paso_elegir_pais(screen, estado, key_events, mouse_pos, click_pos, paso == 'amistoso_country')
+    elif paso.startswith('club_'):       # crear tu propio club (ui/crear_club_screen.py)
+        crear_club_screen.render(screen, estado, key_events, mouse_pos, click_pos)
     elif paso in ('select_division', 'amistoso_division'):
         _paso_elegir_division(screen, estado, key_events, mouse_pos, click_pos, paso == 'amistoso_division')
     elif paso == 'select_team':
@@ -1138,7 +1162,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
         if empezar:
             click_pos = R_DT_CONFIRMAR.center
 
-        nombre_club = getattr(equipo, 'nombre', '')
+        nuevo = crear_club_screen.fundado(estado)       # ¿es el club que acabas de crear?
         menu_pasos.cabecera(screen, "CREA TU DIRECTOR TÉCNICO", _migas(estado, 3, False), mouse_pos)
         menu_pasos.pintar_dt(screen, estado, liga, equipo, NACIONALIDADES, mouse_pos)
         menu_pasos.pie(screen, mouse_pos, R_DT_VOLVER, "SIGUIENTE: SU CARA" if listo else "FALTAN DATOS", listo,
@@ -1152,8 +1176,14 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                 estado['dt_focus'] = 'nac'
             elif R_DT_VOLVER.collidepoint(click_pos):
                 estado['menu_step'] = 'select_team'
+                if nuevo:
+                    crear_club_screen.deshacer(estado)
+                    estado['menu_step'] = 'club_resumen'
             elif _miga_pulsada(estado, 3, click_pos):
-                pass
+                if nuevo:
+                    crear_club_screen.deshacer(estado)
+                    if estado['menu_step'] == 'select_team':
+                        estado['menu_step'] = 'club_resumen'
             elif R_DT_CONFIRMAR.collidepoint(click_pos) and listo and not empezar:
                 estado['tecnico_retorno'] = 'menu'
                 return 'tecnico_screen'
@@ -1175,6 +1205,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                     # un Real Madrid). Ahora se garantiza aislamiento por partida.
                     ajustes = {k: estado[k] for k in AJUSTES_SESION if k in estado}
                     cara_dt = estado.get('tecnico_borrador')
+                    nuevo = crear_club_screen.fundado(estado)
                     estado.clear()
                     estado.update(ajustes)
                     # Re-inicializar claves esenciales (defaults vacíos para evitar KeyError)
@@ -1202,6 +1233,8 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                     from alpha_football.ui import pantalla_carga
                     pantalla_carga.mostrar("INICIANDO CARRERA", "Cargando las 22 ligas", 0.1)
                     estado['primera_division'], estado['segunda_division'] = _ligas_por_division(liga_obj, {}, {})
+                    if nuevo:       # tu club: reparte la plantilla del que sale y deja su historia en la carrera
+                        club_propio.fundar(estado, nuevo['borrador'], nuevo['viejo'])
                     from alpha_football.nombres import desduplicar, quitar_copias   # v4.4.0: sin nombres repetidos
                     quitar_copias(estado)
                     desduplicar(estado)
@@ -1217,6 +1250,8 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                         asignar_nacionalidades(estado)
                     except Exception as e_eco:
                         logger.error(f"No se pudieron asignar presupuestos realistas: {e_eco}")
+                    if nuevo:
+                        club_propio.fijar_dinero(estado)        # tu caja es la que elegiste
                     # El equipo del user está en la división que eligió
                     equipo.division = _div_sel
                     estado['current_screen'] = "league_screen"
@@ -1286,6 +1321,8 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                     # NOTA: 'selected_country_id' y 'selected_division' NO se popean aqui;
                     # los seteamos antes del clear() y los conservamos para el save.
                     logger.info(f"Nueva carrera iniciada: liga={estado['liga'].tipo} equipo={equipo.nombre}")
+                    if nuevo:
+                        club_propio.anunciar(estado)            # la fundación, el rival y el correo del presidente
                     estado['contrato_modo'] = 'alta'      # v3.2.0: firma estilo FIFA antes del hub
                     pantalla_carga.mostrar("INICIANDO CARRERA", "Listo", 1.0)
                     return "contrato_dt_screen"
