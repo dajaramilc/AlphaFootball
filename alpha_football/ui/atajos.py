@@ -30,7 +30,7 @@ ATAJOS = {
     'league_screen': "Ctrl+K Saltar · Enter Elegir · Tab Pestaña · J Jugar · D +1 Día · C Cerrar · N Noticias · R Resultados · M Correo · O Opciones · H Ayuda · ESC Salir",
     'copa_screen': "1-4 Pestañas · ← → Fecha/Pestaña · C Copa · H Ayuda · ESC Volver",   # v3.8.0; v0.4.26.0: sin "R Simular resto"
     'copa_nacional_screen': "← → País · M Mi país · H Ayuda · ESC Volver",
-    'momento_screen': "Enter Siguiente · ESC Saltar",
+    'momento_screen': "Enter Siguiente · ESC Saltar · H Ayuda",
     'momentos_screen': "Flechas Elegir · Enter Volver a ver · RePág AvPág Página · H Ayuda · ESC Volver",
     'rivales_screen': "↑ ↓ RePág AvPág Rival · H Ayuda · ESC Volver",
     'career_screen': "↑ ↓ Desplazar · L Logros · R Rivales · B Libro · H Ayuda · ESC Volver",
