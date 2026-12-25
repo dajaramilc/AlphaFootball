@@ -111,7 +111,7 @@ def test_primer_dia_con_noticias():
 
 def _todos(e):
     j = e['mi_equipo'].jugadores[5]
-    for t in MS.LLEGADAS:
+    for t in MO.PRIMER_DIA:
         MO.anotar(e, 'inicio', t, j, talla=t, media=80, caja=10 ** 7, division=1)
     for h in MS.FUNDACIONES:
         MO.anotar(e, 'fundacion', h, j, talla='humilde', media=60, caja=10 ** 6, division=2, historia=h, plaza='Un Club De Nombre Larguísimo')
@@ -139,7 +139,129 @@ def test_todas_las_escenas_se_pintan():
         for a, (ms, _x, _y) in enumerate(esc.actos):
             for t in (0, ms * .3, ms * .6, ms * 3):
                 MS.pintar(T.screen, esc, a, t)
-    assert tipos == set(MO.TIPOS) == set(MS.ACTOS)
+        assert 1 <= len(esc.actos) <= 4
+    assert tipos == set(MO.TIPOS)
+
+
+def test_el_catalogo_y_las_escenas_cuadran():
+    """Todo lo que momentos.py puede elegir existe, no sobra ninguna escena y hay al menos dos maneras de contar cada cosa."""
+    posibles = set(MO.CELEBRACIONES)
+    for t in MO.PRIMER_DIA:
+        ops = MO.escenas_posibles({'tipo': 'inicio', 'talla': t})
+        assert len(ops) >= 2
+        posibles |= {n for o in ops for n in o}
+    for h in MS.FUNDACIONES:
+        posibles |= {n for o in MO.escenas_posibles({'tipo': 'fundacion', 'historia': h}) for n in o}
+    for tipo, ops in MO.VERSIONES.items():
+        assert len(ops) >= 2 and not set(ops[0]) & set(ops[1]), tipo
+        posibles |= {n for o in ops for n in o}
+    assert len(MO.CELEBRACIONES) >= 10
+    assert posibles == set(MS.ESCENAS), posibles ^ set(MS.ESCENAS)
+
+
+def test_los_titulos_no_se_repiten_hasta_agotar():
+    e = _limpia()
+    vistas = []
+    for i in range(6):
+        e['temporada'] = i + 1
+        MO.titulo(e, 'liga')
+        m = MO.lista(e)[0]
+        assert 2 <= len(m['escenas']) <= 3 and len(set(m['escenas'])) == len(m['escenas'])
+        vistas.append(m['escenas'])
+    for parte in range(3):
+        fila = [v[parte] for v in vistas]
+        assert all(a != b for a, b in zip(fila, fila[1:])), fila
+    abren = [v[0] for v in vistas]
+    assert len(set(abren)) >= 5, abren                      # seis títulos seguidos: casi todos abren distinto
+    e = _limpia()
+    por_copa = {}
+    for cod in ('liga', 'copa_nacional', 'champions'):
+        MO.titulo(e, cod)
+        por_copa[cod] = MO.lista(e)[0]['escenas']
+    todas = [n for v in por_copa.values() for n in v]
+    assert len(set(todas)) == len(todas), por_copa          # tres copas el mismo año, ninguna fiesta repetida
+
+
+def test_las_otras_versiones_se_turnan():
+    e = _limpia()
+    salen = []
+    for i in range(4):
+        e['temporada'] = i + 1
+        MO.descenso(e, i + 1)
+        salen.append(tuple(MO.lista(e)[0]['escenas']))
+    assert salen[0] != salen[1] and salen[1] != salen[2] and set(salen) == set(MO.VERSIONES['descenso'])
+
+
+def test_sobrevive_guardar_y_cargar():
+    e = _limpia()
+    MO.titulo(e, 'liga')
+    antes = MO.lista(e)[0]['escenas']
+    e['datos_carrera'] = json.loads(json.dumps(e['datos_carrera']))
+    assert MO.escenas_de(MO.lista(e)[0]) == antes
+    e['temporada'] = 2
+    MO.titulo(e, 'liga')
+    assert not set(MO.lista(e)[0]['escenas']) & set(antes)  # la memoria también viaja
+
+
+def test_partidas_viejas():
+    """Los momentos guardados antes no traen escenas ni memoria: se cuentan igual, y siempre de la misma manera."""
+    e = _limpia()
+    _todos(e)
+    libro = e['datos_carrera']['momentos']
+    libro.pop('usadas')
+    for m in libro['lista']:
+        m.pop('escenas')
+        for k in ('talla', 'primero', 'codigo') if m['tipo'] == 'titulo' else ():
+            m.pop(k, None)
+        esc = MS.Escena(e, m)
+        assert esc.actos and esc.escenas == MS.Escena(e, m).escenas, m['tipo']
+        MS.pintar(T.screen, esc, 0, 900)
+    libro['lista'][0]['escenas'] = ['una_que_ya_no_existe']
+    assert MS.Escena(e, libro['lista'][0]).actos
+    e['temporada'] = 9
+    MO.descenso(e, 9)
+    assert MO.lista(e)[0]['escenas']
+
+
+def test_en_vivo_de_principio_a_fin():
+    """La función completa con reloj de verdad simulado: cortina, escenas encadenadas solas y la última esperando."""
+    e = _limpia()
+    e['animaciones'] = True
+    MO.anotar(e, 'inicio', 'x', e['mi_equipo'].jugadores[5], talla='humilde', media=60, caja=10 ** 6, division=2)
+    e['current_screen'] = 'momento_screen'
+    T.NAV.reiniciar()
+    real, reloj, gritos = pygame.time.get_ticks, [1000], []
+    gol, MS.sonidos.gol = MS.sonidos.gol, lambda *a, **k: gritos.append(reloj[0])
+    pygame.time.get_ticks = lambda: reloj[0]
+    try:
+        actos = []
+        for _ in range(3000):
+            reloj[0] += 17
+            assert T.cuadro(e) is None
+            f = MS._v['f']
+            if not actos or actos[-1] != f.acto:
+                actos.append(f.acto)
+        assert actos == [0, 1, 2], actos
+        assert T.cuadro(e, [T.tecla(pygame.K_RETURN)]) == 'league_screen'
+    finally:
+        pygame.time.get_ticks, MS.sonidos.gol = real, gol
+
+
+def test_dos_temporadas_simuladas():
+    """Los avisos de siempre (títulos, ascenso, descenso, fichajes) durante dos años no se estorban."""
+    e = _limpia()
+    js = sorted(e['mi_equipo'].jugadores, key=lambda j: -j.overall)
+    for i in (1, 2):
+        e['temporada'] = i
+        MO.fichaje(e, js[i - 1])
+        for cod in ('liga', 'copa_nacional'):
+            MO.titulo(e, cod)
+        MO.descenso(e, i)
+    ms = MO.lista(e)
+    assert len(ms) == 8 and all(m['escenas'] for m in ms) and len(e['datos_carrera']['momentos']['cola']) <= MO.MAX_COLA
+    for a, b in zip(ms[:4], ms[4:]):
+        assert a['tipo'] == b['tipo'] and a['escenas'] != b['escenas']
+    json.dumps(e['datos_carrera'])
 
 
 def test_pantalla_con_teclado():
@@ -151,7 +273,7 @@ def test_pantalla_con_teclado():
         e['current_screen'] = 'momento_screen'
         T.NAV.reiniciar()
         assert T.cuadro(e) is None
-        for _ in range(2):                                  # tres actos: dos Enter pasan, el tercero cierra
+        for _ in range(len(MO.pendiente(e)['escenas']) - 1):         # cada Enter pasa una escena; el último cierra
             assert T.cuadro(e, [T.tecla(pygame.K_RETURN)]) is None
         assert T.cuadro(e, [T.tecla(pygame.K_RETURN)]) == 'momento_screen'         # sigue el otro de la cola
         assert T.cuadro(e) is None

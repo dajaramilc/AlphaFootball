@@ -661,7 +661,7 @@ def plantel_grande_a(e, c, t):
     c.publico(790, 1.4, 1.3, 26, desde=A)
     c.tono()
     for i, n in enumerate(("¡Uno!", "¡Dos!", "¡Tres!")):
-        c.globo(700 + i * 830, n, (720 + i * 20, 34, 170 + i * 30, 76 + i * 8), (690, 176), 700 + i * 830 + 640)
+        c.globo(700 + i * 830, n, (690 + i * 14, 34, 170 + i * 30, 76 + i * 8), (690, 176), 700 + i * 830 + 640)
     nombre_grande(e, c, A + 300, 4900)
     ficha_del_dia(e, c, 5000)
 
@@ -721,7 +721,7 @@ def plantel_modesto_a(e, c, t):
     c.publico(790, 1.4, 1.2, 20)
     c.tono((255, 250, 240))
     c.titular(300, "Primer entrenamiento. El freno se trabaja mañana.", hasta=P - 200)
-    c.estampa("¡PRRRI!", (1010, 130), P - 100, 100, 6, hasta=P + 900)
+    c.estampa("¡PRRRI!", (1010, 165), P - 100, 100, 6, hasta=P + 900)
     nombre_grande(e, c, 4000, 4950)
     ficha_del_dia(e, c, 5050)
 

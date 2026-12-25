@@ -539,7 +539,7 @@ def _ayuda_momentos(estado):
 
 AYUDA['momentos_screen'] = _ayuda_momentos
 AYUDA['momento_screen'] = lambda estado: [
-    (pygame.Rect(40, 40, 1200, 420), "La escena", "Un momento grande de tu carrera, contado en dos a cuatro viñetas."),
+    (pygame.Rect(40, 40, 1200, 420), "La escena", "Un momento grande de tu carrera, contado en una a cuatro escenas. Cada título se celebra distinto."),
     (pygame.Rect(40, 480, 800, 180), "Pasar", "Enter, espacio o clic completa la viñeta y sigue con la otra."),
     (pygame.Rect(880, 480, 360, 180), "Saltar", "ESC la cierra. Queda guardada en Oficina, Momentos, para verla cuando quieras."),
 ]

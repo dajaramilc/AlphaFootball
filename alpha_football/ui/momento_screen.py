@@ -142,8 +142,11 @@ class Funcion:
         """Adelanta lo que falta de `acto` durante `ms` milisegundos. True si ya está."""
         fin = time.perf_counter() + ms / 1000
         while self.capas is not None and time.perf_counter() < fin:
-            if next(self.capas, self) is self:
+            r = next(self.capas, self)
+            if r is self:
                 self.capas = None
+            elif r == 'espera':                             # un fondo a medias en el otro hilo: que siga la función
+                break
         while acto not in self.listas and self.capas is None and time.perf_counter() < fin:
             if next(self.taller[acto], self) is self:
                 self.listas.add(acto)

@@ -560,7 +560,7 @@ def deb_consejo(e, c, t):
     c.golpe(760, 300, t - VA + 120, 110)
     c.tono((240, 240, 255), 1.1)
     c.globo(800, CONSEJOS[int(e.m.get('id', 0) or 0) % len(CONSEJOS)], (60, 34, 520, 104), (440, 164), VA - 100)
-    c.globo(2500, "Sí, profe.", (800, 40, 220, 80), (800, 166), VA - 100)
+    c.globo(2500, "Sí, profe.", (720, 40, 220, 80), (800, 166), VA - 100)
 
 
 def deb_entra(e, c, t):

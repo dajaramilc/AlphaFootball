@@ -14,7 +14,10 @@ Una escena es una función `escena(e, c, t)`: `e` es quién sale (Elenco), `c` l
 from __future__ import annotations
 
 import math
+import threading
+import time
 from collections import OrderedDict
+from functools import partial
 from typing import Any, Callable, Optional
 
 import pygame
@@ -279,7 +282,7 @@ class Toma(VV.Cuadro):
     def fondo(self, nombre: str, luz: str = 'noche', prof: float = .35, z0: float = .8, x0: float = 640, sube: float = 0, zoom: float = 1.0, suave: bool = False) -> None:
         colores = (self.uno, self.dos)
         if self.s is None:
-            self.pedidos.append(lambda: C.fondo(nombre, luz, colores, suave))
+            self.pedidos.append(partial(C.fondo, nombre, luz, colores, suave))
             return
         img = C.fondo(nombre, luz, colores, suave)
         k = max(1.0, 1.05 * zoom * (self.z / z0) ** prof)
@@ -789,6 +792,19 @@ def _bocanada(color: tuple) -> pygame.Surface:
 
 
 # ════════════════════════════════════════════════════════════ preparar de a poco
+def una_capa(p: Callable):
+    """Generador: hace una lámina. Los fondos tardan varios cuadros y no usan letras: van en un hilo y mientras tanto devuelve 'espera'."""
+    if getattr(p, 'func', None) is not C.fondo or C.hecho(*p.args):
+        p()
+        yield
+        return
+    h = threading.Thread(target=p, daemon=True)
+    h.start()
+    while h.is_alive():
+        h.join(.002)
+        yield 'espera'
+
+
 def preparar_capas(e: Any, escenas: list):
     """Generador: los fondos, rótulos y decorados de todas las escenas (lo que tarda), con la pantalla tapada."""
     for escena, ms in escenas:
@@ -797,8 +813,7 @@ def preparar_capas(e: Any, escenas: list):
             escena(e, c, t)
             for p in c.pedidos:
                 if callable(p):
-                    p()
-                    yield
+                    yield from una_capa(p)
 
 
 def preparar(e: Any, escena: Callable, hasta: float):

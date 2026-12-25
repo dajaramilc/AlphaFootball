@@ -154,6 +154,10 @@ def _mapa(nombre: str, colores: tuple, cielo: tuple) -> pygame.Surface:
     return pygame.transform.smoothscale(chico, (ANCHO, ALTO))
 
 
+def hecho(nombre: str, luz: str, colores: tuple, suave: bool) -> bool:
+    return (nombre, luz, tuple(map(tuple, colores)), suave) in _hechos
+
+
 def fondo(nombre: str, luz: str = 'noche', colores: tuple = ((200, 40, 50), (255, 255, 255)), suave: bool = False) -> pygame.Surface:
     """El fondo a color. `suave`: desenfocado, para los planos cortos. Se pinta una vez; puede llamarse desde un hilo."""
     clave = (nombre, luz, tuple(map(tuple, colores)), suave)
