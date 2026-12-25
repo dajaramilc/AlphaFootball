@@ -195,9 +195,10 @@ def _estreno(estado: dict) -> Optional[dict]:
         return None
     e = estado.get('_ciu_estreno')
     if not e or (e['k'], e['a']) != (c['estrenos'][0]['k'], c['estrenos'][0]['a']):
-        antes = 0 if estado.get('animaciones', True) else E.MS_ESTRENO
         estado['ciudad_sel'], estado['ciudad_foco'] = c['estrenos'][0]['k'], None
-        e = estado['_ciu_estreno'] = {**c['estrenos'][0], 'ini': pygame.time.get_ticks() - antes}
+        e = estado['_ciu_estreno'] = {**c['estrenos'][0], 'ini': pygame.time.get_ticks()}
+    if not estado.get('animaciones', True):             # sin animaciones, directo al final
+        e['ini'] = pygame.time.get_ticks() - E.MS_ESTRENO
     return e
 
 

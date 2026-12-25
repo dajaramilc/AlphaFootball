@@ -671,8 +671,9 @@ def crear_objetivo(estado: dict, rng: Optional[random.Random] = None) -> Optiona
             opciones.append((16, {'tipo': 'medio', 'meta': meta,
                                   'texto': f"Llegar a {meta:.1f} de nivel medio".replace('.', ',')}))
         for p in PAREJAS:
-            faltan = {k: NIVEL_PAREJA - c['nivel'][k] for k in (p['a'], p['b'])}
-            if sorted(faltan.values())[-1] == 1 and all(k in pagables for k, f in faltan.items() if f > 0) and                     sum(costo(estado, k) for k, f in faltan.items() if f > 0) <= bolsillo and not tarde:
+            faltan = [k for k in (p['a'], p['b']) if c['nivel'][k] < NIVEL_PAREJA]
+            if (faltan and not tarde and all(k in pagables and c['nivel'][k] == NIVEL_PAREJA - 1 for k in faltan)
+                    and sum(costo(estado, k) for k in faltan) <= bolsillo):
                 opciones.append((16, {'tipo': 'pareja', 'meta': NIVEL_PAREJA, 'pareja': p['id'],
                                       'texto': f"Completar la pareja «{p['nombre']}»"}))
                 break

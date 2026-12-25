@@ -680,7 +680,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             from alpha_football import ciudad, directiva
             oc = directiva.definir_objetivo_ciudad(estado)
             if oc:                                        # lo que pidieron en la ciudad deportiva
-                hecho = ciudad.avance_objetivo(estado, oc, al_cierre=True)[0] >= 1
+                hecho = oc.get('cumplido') or ciudad.avance_objetivo(estado, oc, al_cierre=True)[0] >= 1
                 M.texto(screen, f"Ciudad: {oc['texto']} ({'cumplido' if hecho else 'fallado'})", (r.x + 370, r.y + 51), 17, 'negrita',
                         M.TINTA if hecho else M.ROJO, ancho=410)
         except Exception as e_bono:
