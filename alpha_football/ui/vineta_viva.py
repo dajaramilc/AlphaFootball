@@ -241,6 +241,13 @@ def _poses(t: float, *claves) -> dict:
     return _entre_poses(list(claves), t)
 
 
+def _une(t: float, corte: float, antes, luego, ms: float = 190) -> dict:
+    """`antes(t)` hasta `corte` y después `luego(t)`, pasando de una pose a la otra sin salto."""
+    if t <= corte:
+        return antes(t)
+    return luego(t) if t >= corte + ms else E.intermedia(antes(t), luego(t), _suave((t - corte) / ms))
+
+
 def _patea(t: float, corre: float, pega: float, luego: dict) -> dict:
     """Corre hasta `corre`, le pega en `pega` y después se queda en `luego`."""
     if t < corre:
@@ -270,10 +277,10 @@ def _g_ataque(c, a, b, t, n):
         u = t % 2600
         x = 1500 - 1.15 * u
         c.sombra(x)
-        c.muneco(b, POSES['barrida'] if 420 < u < 1900 else _corre(t), x, espejo=True)
+        c.muneco(b, E.intermedia(_corre(t), POSES['barrida'], _suave((u - 330) / 190)), x, espejo=True)
         salta = math.sin(math.pi * _01((u - 520) / 620))
         c.sombra(600)
-        c.muneco(a, E.intermedia(_corre(t), POSES['salto'], salta * .8) if salta > 0 else _corre(t), 600, 70 * salta)
+        c.muneco(a, E.intermedia(_corre(t), POSES['salto'], salta * .8) if salta > 0 else _corre(t), 600, 60 * salta)
         c.balon(770 + 60 * salta, 650 - 210 * salta, t * .5)
         return
     x = 640 + 70 * math.sin(t / 900)
@@ -516,7 +523,7 @@ def _g_humo(c, a, b, t, n):
 
 def _g_viento(c, a, b, t, n):
     c.rapidas(t * 1.5, 1.6)
-    x = 700 - 90 * _suave((t % 2600) / 2600)
+    x = 655 + 45 * math.cos(t / 2600 * math.tau)
     c.sombra(x)
     c.muneco(a, _corre(t, .7, to=40, ca=30), x)
     for i, cosa in enumerate(('papel', 'gota', 'papel', 'nube', 'papel')):
@@ -579,9 +586,11 @@ def _g_hincha(c, a, b, t, n):
     h, sale = _otro(n % 4), t > 2700
     x = _llega(t, 1000, 1560, 800) if not sale else 800 + (t - 2700) * .75
     c.sombra(520)
-    c.muneco(a, _vaiven(PROTESTA, LAMENTO, t, 600) if t < 950 or sale else _salta(t, 760, POSES['euforia'], G.ESPERA), 520)
+    c.muneco(a, _une(t, 2700, lambda q: _une(q, 900, lambda w: _vaiven(PROTESTA, LAMENTO, w, 600), lambda w: _salta(w - 900, 760, POSES['euforia'], G.ESPERA)),
+                    lambda q: _vaiven(PROTESTA, LAMENTO, q, 600)), 520)
     c.sombra(x)
-    c.muneco(h, _corre(t, 1.2, bo=1) if t < 800 or sale else _salta(t + 200, 760, POSES['brazos'], G.ESPERA), x, espejo=not sale)
+    c.muneco(h, _une(t, 2700, lambda q: _une(q, 800, lambda w: _corre(w, 1.2, bo=1), lambda w: _salta(w - 800, 760, POSES['brazos'], G.ESPERA)),
+                    lambda q: _corre(q, 1.2, bo=1)), x, espejo=not sale)
     if 900 < t < 2700:
         for i in range(3):
             u = ((t - 900) / 1100 + i / 3) % 1
@@ -717,7 +726,7 @@ def _g_voltereta(c, a, b, t, n):
 
 
 def _g_piscinazo(c, a, b, t, n):
-    c.muneco(b, _corre(t, .9) if t < 700 else _vaiven(POSES['brazos'], PROTESTA, t - 700, 600), _llega(t, 900, -420, 240))
+    c.muneco(b, _une(t, 700, lambda q: _corre(q, .9), lambda q: _vaiven(POSES['brazos'], PROTESTA, q - 700, 600)), _llega(t, 900, -420, 240))
     x = _tramos(t, [(0, -60, 0), (560, 480, 0), (1300, 930, 0)])[0]
     if t < 1300:
         pose = _corre(t) if t < 560 else _poses(t, (560, _corre(560), _suave), (800, G.PALOMITA, _frena), (1300, {**G.PALOMITA, 'altura': 24, 'to': 86}, _acelera))
@@ -752,7 +761,7 @@ def _g_silbidos(c, a, b, t, n):
     para = t > 850
     x = _llega(t, 1100, -260, 520)
     c.sombra(x)
-    c.muneco(a, _corre(t) if not para else _vaiven(G.ESPERA, PROTESTA, t - 850, 520), x, espejo=para and int((t - 850) / 900) % 2 == 1)
+    c.muneco(a, _une(t, 850, _corre, lambda q: _vaiven(G.ESPERA, PROTESTA, q - 850, 520)), x, espejo=para and int((t - 850) / 900) % 2 == 1)
     c.balon(_llega(t, 1700, -80, 1080), 652, t * .4 if t < 1700 else 0)
     if para and c.s is not None:                              # el pitido, en ondas
         for k in range(3):
@@ -788,7 +797,7 @@ def _g_empanada(c, a, b, t, n):
 
 
 def _g_empacho(c, a, b, t, n):
-    x = -260 + (t * .28) % 1900
+    x = _mix(-120, 640, _frena(t / 1500)) + 70 * math.sin(max(0, t - 1500) / 800)
     c.sombra(x)
     c.muneco(a, _corre(t, .9, to=34, ca=26), x)
     c.gotas(x + 40, 210, t, 5)
@@ -797,8 +806,8 @@ def _g_empacho(c, a, b, t, n):
 def _g_papelito(c, a, b, t, n):
     u = _01(t / 1300)
     c.sombra(520)
-    c.muneco(a, _vaiven(POSES['parado'], G.ESPERA, t, 600) if t < 1100 else _poses(t, (1100, G.ESPERA, _suave), (1350, POSES['muestra'], _frena)) if t < 2300
-             else _vaiven(G.ALZA_PUNO, G.BAJA_PUNO, t - 2300, 300), 520)
+    c.muneco(a, _une(t, 2300, lambda q: _une(q, 1100, lambda w: _vaiven(POSES['parado'], G.ESPERA, w, 600), lambda w: POSES['muestra'], 260),
+                    lambda q: _vaiven(G.ALZA_PUNO, G.BAJA_PUNO, q - 2300, 300)), 520)
     if t < 2300:
         c.cosa('papel', _mix(1200, 535, u) + 80 * math.sin(u * 14) * (1 - u), _mix(-60, 345, u), .95, 30 * math.sin(u * 14) * (1 - u))
     else:
@@ -814,12 +823,12 @@ def _g_joyas(c, a, b, t, n):
 
 
 def _g_arenga(c, a, b, t, n):
-    if t < 1900:
-        c.estrella(620, 330, 420 + 30 * math.sin(t / 90), PAPEL, 17, t / 2000)
-        c.muneco(a, _vaiven(G.ALZA_PUNO, POSES['senala'], t, 330), 600)
-    else:
-        c.rapidas(t, 1.4)
-        c.muneco(a, _corre(t, 1.4, bo=1, to=20), 600 + 90 * math.sin((t - 1900) / 700))
+    if t < 2100:
+        c.estrella(620, 330, (420 + 30 * math.sin(t / 90)) * (1 - _acelera((t - 1850) / 250)), PAPEL, 17, t / 2000)
+    if t > 1900:
+        c.rapidas(t, 1.4 * _01((t - 1900) / 300))
+    c.muneco(a, _une(t, 1900, lambda q: _vaiven(G.ALZA_PUNO, POSES['senala'], q, 330), lambda q: _corre(q, 1.4, bo=1, to=20)),
+             600 + 90 * math.sin(max(0, t - 1900) / 700))
 
 
 def _g_calambre(c, a, b, t, n):
@@ -831,7 +840,7 @@ def _g_calambre(c, a, b, t, n):
 
 
 def _g_mordisco(c, a, b, t, n):
-    c.muneco(b or _otro(2), _corre(t) if t < 800 else _salta(t - 800, 620, LAMENTO, PROTESTA), _llega(t, 1000, 100, 820))
+    c.muneco(b or _otro(2), _une(t, 800, _corre, lambda q: _salta(q - 800, 620, LAMENTO, PROTESTA), 120), _llega(t, 1000, 100, 820))
     c.muneco(a, _corre(t, 1.2, to=24, bo=1) if t < 640 else _poses(t, (640, _corre(640, 1.2), _suave), (850, G.PALOMITA0, _frena), (1400, PROTESTA, _suave)) if t < 1400
              else _vaiven(PROTESTA, POSES['brazos'], t - 1400, 600), _llega(t, 1000, -500, 480))
     c.golpe(760, 200, t - 820, 300, ROJO)
@@ -853,6 +862,10 @@ MS_GUION = 4200                                                  # hasta dónde 
 
 
 # el dibujo quieto se acerca a los del piso; aquí antes van de pie y hay que verles la cabeza
+# las que saltan alto o se tiran largo necesitan más aire arriba para que no se les corte la cabeza
+AIRE = (650, 306, .375)
+CAMARA_GUION = {g: AIRE for g in ('dron', 'masaje', 'musica', 'susto', 'hincha', 'abejas', 'voltereta', 'mordisco', 'piscinazo', 'arenga')}
+CAMARA_GUION.update(ataque=(690, 306, .385), defensa=(690, 322, .4))
 CAMARAS = {'falta': V.CAMARA_NORMAL, 'defensa': V.CAMARA_NORMAL, 'lesion': V.CAMARA_NORMAL, 'amarilla': (690, 95, .4), 'roja': (690, 95, .4)}
 
 
@@ -862,7 +875,7 @@ def guion(v: dict) -> Optional[str]:
 
 
 def _camara(v: dict) -> tuple:
-    return CAMARAS.get(v['escena']) or V.CAMARA.get(v['escena'], V.CAMARA_NORMAL)
+    return CAMARA_GUION.get(guion(v)) or CAMARAS.get(v['escena']) or V.CAMARA.get(v['escena'], V.CAMARA_NORMAL)
 
 
 def preparar(v: dict, personas: tuple) -> None:

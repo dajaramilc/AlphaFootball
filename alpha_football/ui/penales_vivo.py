@@ -33,15 +33,16 @@ ALTO_L, CX, Z = 660, 423, .6
 VER = 660 - 420
 MEDIO, ALTO = 520 * Z, 560 * Z
 ZP = .43                                                    # el portero, a escala del arco
-CORRE, PEGA, VUELO, SELLO = 520, 980, 360, 1500
-MS_TIRO = 3100
-CAMARA = (540, 330, .54)
+CORRE, PEGA, VUELO, SELLO = 640, 1080, 360, 1600           # 640: la zancada termina con el pie de apoyo plantado
+MS_TIRO = 3200
+CAMARA = (532, 296, .5)
 CAE = {'gol': "¡GOL!", 'ataja': "¡ATAJADA!", 'palo': "¡AL PALO!", 'fuera': "¡AFUERA!"}
 SIGNO = {'izq': -1, 'centro': 0, 'der': 1}
 
 
 def abrir(estado: dict, t: dict, local, visitante, mio: str, reparto) -> dict:
     """`mio`: tu lado en el partido ('l' o 'v')."""
+    M.capa(('arco de penales',), _fondo_arco)                 # lo pesado, antes del primer cuadro
     return {'t': t, 'fase': 'elige', 'desde': pygame.time.get_ticks(), 'lado': 1, 'equipos': (local, visitante), 'mio': mio, 'su': 'v' if mio == 'l' else 'l',
             'reparto': reparto, 'x': None, 'plan': None}
 
@@ -66,7 +67,7 @@ def _pose_pateador(t: float, bien: bool) -> dict:
 
 
 def _x_pateador(t: float) -> float:
-    return _mix(330, 560, _suave(t / PEGA)) + 40 * _frena((t - PEGA) / 500)
+    return _mix(345, 560, _suave(t / PEGA)) + 40 * _frena((t - PEGA) / 500)
 
 
 def _pose_portero(t: float, vuela: str, listo: bool) -> dict:
@@ -152,6 +153,11 @@ def _arco(screen, d: dict, portero, ms: float) -> None:
     if portero is not None:
         gx = _sitio_portero(ms, vuela) if x else CX + 26 * math.sin(ms / 380)
         pose = _pose_portero(ms, vuela, x['res'] != 'gol') if x else VV._vaiven(G.ESPERA, G.AGACHADO, ms, 300)
+        if not x:
+            d['venia'] = (gx, pose)
+        elif ms < 220 and d.get('venia'):                         # sigue desde donde estaba cuando elegiste
+            u = _suave(ms / 220)
+            gx, pose = _mix(d['venia'][0], gx, u), VV.E.intermedia(d['venia'][1], pose, u)
         pygame.draw.ellipse(s, (120, 120, 120), (gx - 60, G.PISO - 8, 120, 16))
         marioneta.de(portero, vuela == 'izq').dibujar(s, pose, gx, G.PISO, ZP)
     if x and v > 0:
@@ -204,11 +210,12 @@ def _pateador(screen, d: dict, p, ms: float) -> None:
         c.rapidas(ms, .8)
     pygame.draw.rect(screen, M.PAPEL, (R_PATEA.x, suelo, R_PATEA.width, 200))
     pygame.draw.line(screen, M.TINTA, (R_PATEA.x, suelo), (R_PATEA.right, suelo), 3)
-    x = _x_pateador(ms) if tiro else 330
+    x = _x_pateador(ms) if tiro else 345
     c.sombra(x, 120)
     if tiro and PEGA - 60 < ms < PEGA + 240:
         c.golpe(690, 650, ms - PEGA + 60, 210)
-    pose = _pose_pateador(ms, d['x']['res'] == 'gol') if tiro else VV._vaiven(POSES['pose'], POSES['parado'], ms, 1200)
+    quieto = VV._vaiven(POSES['pose'], POSES['parado'], ms, 1200)
+    pose = VV.E.intermedia(quieto, _pose_pateador(ms, d['x']['res'] == 'gol'), _suave(ms / 200)) if tiro else quieto
     c.muneco(p, pose, x)
     if not tiro or ms < PEGA:
         c.balon(690, 655)
@@ -285,10 +292,11 @@ def _relato(screen, d: dict, ms: float) -> None:
     M.texto(screen, frase, R_ABAJO.center, 30, 'negrita', M.PAPEL, 'center', 1180, 18)
     bueno = (x['res'] == 'gol') is x['mio']
     s = M.capa(('sello penal', x['res'], bueno), lambda: _sello(CAE[x['res']], M.ROJO if bueno else M.TINTA))
-    k = _mix(2.2, 1, _acelera(_01((ms - SELLO) / 200)))
+    k = _mix(1.9, .74, _acelera(_01((ms - SELLO) / 200)))
+    corre = 190 if x['vuela'] == 'izq' else -190                      # al otro lado del portero: no le tapa la cara
     q = pygame.transform.rotozoom(s, 5, k)
     screen.set_clip(R_ARCO)
-    screen.blit(q, q.get_rect(center=(R_ARCO.centerx, R_ARCO.y + 92)))
+    screen.blit(q, q.get_rect(center=(R_ARCO.centerx + corre, R_ARCO.y + 96)))
     screen.set_clip(None)
 
 

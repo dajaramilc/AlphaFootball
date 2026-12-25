@@ -581,6 +581,7 @@ def _jugada(s, p: dict, personas: tuple, reparto, ms: float) -> tuple:
 
     def ver(x, y):                                                      # del mundo a la pantalla, con el suelo quieto
         return W / 2 + (x - cam - W / 2) * z, PISO + (y - PISO) * z
+    fuera = 640 * _suave((v - .3) / .6)                                 # el que ya remató sale del todo del cuadro: nadie queda a medias
     px, py = ver(bx, by)
     infla = 0.0
     if dentro:
@@ -601,16 +602,19 @@ def _jugada(s, p: dict, personas: tuple, reparto, ms: float) -> tuple:
             du = _01((v - (.05 if clase in ('penal', 'panenka') else .3)) / .7) * .86 + .14 * asienta
             tira = {'penal': -60, 'panenka': -230, 'rincon': 150}.get(clase, -40)            # hacia dónde se juega el arquero
             gx, gy = ver(X_ARCO + tira - 200 * _frena(du), PISO)
+        gx -= fuera if clase == 'regate' else 0
         marioneta.de(g, True).dibujar(s, _pose_vuelo(clase, du), gx + 30, gy, z * .95)
     if p.get('rival'):
         r = _01(ms / (antes + vuelo * .6))
         x = _mix(DESDE[clase] - 330, DESDE[clase] - 60, _frena(r / .55)) if clase == 'cruzado' else xr - _mix(210, 380, _suave(r))
         x, y = ver(x, PISO)
+        x -= fuera
         if -500 < x < W + 500:
             _sombra(s, x, 110 * z)
             marioneta.de(reparto.de(*p['rival'])).dibujar(s, _pose_rival(clase, r), x, y - 14 * z, z * .94)
     if fig is not None:
         fx, fy = ver(xr, PISO)
+        fx -= fuera
         if -500 < fx < W + 500:
             _sombra(s, fx, 120 * z)
             fig.dibujar(s, pose, fx, fy, z)

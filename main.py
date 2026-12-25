@@ -488,8 +488,12 @@ def main():
         except Exception as e_icono:
             logger.warning(f"No se pudo poner el icono de la ventana: {e_icono}")
         try:
-            screen = pygame.display.set_mode((SCREEN_W, SCREEN_H),
-                                             pygame.SCALED | (pygame.FULLSCREEN if pantalla_completa else 0))
+            modo = pygame.SCALED | (pygame.FULLSCREEN if pantalla_completa else 0)
+            try:        # al ritmo del monitor: sin esto, en los movimientos rápidos la imagen se ve partida en dos
+                screen = pygame.display.set_mode((SCREEN_W, SCREEN_H), modo, vsync=1)
+            except pygame.error as e_vsync:
+                logger.info(f"Sin sincronía vertical: {e_vsync}")
+                screen = pygame.display.set_mode((SCREEN_W, SCREEN_H), modo)
         except Exception as e_modo:
             logger.warning(f"Modo SCALED no disponible, se usa ventana normal: {e_modo}")
             screen = pygame.display.set_mode((SCREEN_W, SCREEN_H))
