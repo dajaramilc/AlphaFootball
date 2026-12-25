@@ -126,7 +126,9 @@ def test_colombianos_en_su_club():
     for j in d['_otros']:
         donde.setdefault(f"{j['nombre']} {j['apellido']}", []).append('Otros')
     for nombre, club in (('James Rodriguez-vidrio', 'Narconal'), ('Juanfer Quintero Panza', 'Poderoso de la Montaña Rusa'),
-                         ('Jackson Chachachá', 'Poderoso de la Montaña Rusa'), ('Alvaro Montero Montaña', 'Boca Grande')):
+                         ('Jackson Chachachá', 'Poderoso de la Montaña Rusa'), ('Alvaro Montero Montaña', 'Boca Grande'),
+                         ('Juan Guillermo Cuadradito', 'Pobres Vagos'), ('Brayan Rovin', 'Junior daddy'),
+                         ('Francisco Calvo-calvete', 'Junior daddy'), ('Daniel Ruido', 'Pobres Vagos')):
         assert donde.get(nombre) == [club], (nombre, donde.get(nombre))
         assert tuple(nombre.split(' ', 1)) not in NOMBRES_LIBRES, nombre
     assert 'Alvaro Montonero' not in donde
@@ -136,6 +138,22 @@ def test_colombianos_en_su_club():
            for e in v for j in e.get('jugadores', [])] + [j['id'] for j in d['_otros']]
     nuevos = [j['id'] for e in d['betplay'] for j in e['jugadores'] if j['apellido'] in ('Rodriguez-vidrio', 'Chachachá', 'Burradas', 'Hoguera')]
     assert len(nuevos) == 4 and all(ids.count(i) == 1 for i in nuevos), nuevos
+
+
+def test_liga_colombiana_completa():
+    """Plantillas 2027-I: cada club con gente en todas las líneas, sin ids ni nombres repetidos en la liga."""
+    d = json.load(open(os.path.join(RAIZ, 'alpha_football_edited_db.json'), encoding='utf-8'))
+    ids, nombres = [], []
+    for e in d['betplay']:
+        js = e['jugadores']
+        assert 20 <= len(js) <= 27, (e['nombre'], len(js))
+        for pos, minimo in (('POR', 2), ('DEF', 6), ('MED', 5), ('DEL', 3)):
+            assert sum(j['posicion'] == pos for j in js) >= minimo, (e['nombre'], pos)
+        assert all(j['nacionalidad'] for j in js), e['nombre']
+        ids += [j['id'] for j in js]
+        nombres += [f"{j['nombre']} {j['apellido']}" for j in js]
+    assert len(set(ids)) == len(ids) and len(set(nombres)) == len(nombres)
+    assert not set(nombres) & {f"{j['nombre']} {j['apellido']}" for j in d['_otros']}
 
 
 if __name__ == '__main__':
