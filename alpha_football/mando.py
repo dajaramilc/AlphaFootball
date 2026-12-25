@@ -59,6 +59,7 @@ ACCION_X = {
     'negociacion_screen': (pygame.K_f, "Favorito"),
     'contrato_dt_screen': (pygame.K_r, "Rechazar"),
     'otras_ligas_screen': (pygame.K_c, "Copas"),
+    'tecnico_screen': (pygame.K_a, "Al azar"),
     'edit_screen': (pygame.K_TAB, "Sección"),
 }
 

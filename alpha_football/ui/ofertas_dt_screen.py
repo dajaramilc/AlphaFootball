@@ -124,7 +124,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             M.texto(screen, "Clubes sin DT que preguntaron por ti", (R_VOLVER.x - 24, R_CABECERA.centery), 18, 'texto', M.PAPEL, 'midright', 420)
         M.boton(screen, R_VOLVER, "Volver", R_VOLVER.collidepoint(mouse_pos))
         if not ofertas:
-            L.en_pantalla(screen, R_VACIO, ('sin_ofertas', estado.get('dt_nombre')), lambda c: L.telefono_mudo(c, L.dt_de(estado), None, 1))
+            L.en_pantalla(screen, R_VACIO, ('sin_ofertas', L.dt_de(estado).clave), lambda c: L.telefono_mudo(c, L.dt_de(estado), None, 1))
             t = pygame.Rect(R_VACIO.x + 24, R_VACIO.bottom - 128, 860, 104)
             pygame.draw.rect(screen, M.TINTA, t)
             M.texto(screen, "El teléfono no suena", (t.x + 18, t.y + 8), 44, 'titulo', M.PAPEL)

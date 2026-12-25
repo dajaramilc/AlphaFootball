@@ -102,7 +102,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         mi = getattr(estado.get('mi_equipo'), 'nombre', '')
         if paso == 0:
             escena = L.telefono_mudo
-        L.en_pantalla(screen, R_ESCENA, ('veredicto', escena.__name__, mi, estado.get('dt_nombre')),
+        L.en_pantalla(screen, R_ESCENA, ('veredicto', escena.__name__, mi, L.dt_de(estado).clave),
                       lambda c: escena(c, L.dt_de(estado), L.presidente(estado), 3))
         if paso == 0:
             _dibujar_correo(screen, msg or {}, mi)

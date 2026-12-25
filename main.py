@@ -180,6 +180,7 @@ MODULOS_PANTALLA = {
     'veredicto_screen': 'alpha_football.ui.veredicto_screen',
     'gala_balon_screen': 'alpha_football.ui.gala_balon_screen',        # v0.4.17.0
     'ofertas_dt_screen': 'alpha_football.ui.ofertas_dt_screen',        # v3.4.0
+    'tecnico_screen': 'alpha_football.ui.tecnico_screen',
     'album_screen': 'alpha_football.ui.album_screen',
 }
 
@@ -356,7 +357,7 @@ def filtrar_eventos_ayuda(estado: dict, eventos_frame: list) -> list:
 SIN_ATAJOS_GLOBALES = {'menu', 'match_screen', 'prepartido_screen', 'options_screen', 'edit_screen',
                        'buscador_screen', 'despido_screen', 'veredicto_screen', 'contrato_dt_screen',
                        'resumen_temporada_screen', 'promo_releg_screen', 'save_slots_screen',
-                       'negociacion_screen', 'gala_balon_screen'}
+                       'negociacion_screen', 'gala_balon_screen', 'tecnico_screen'}
 
 
 def procesar_atajos_globales(estado: dict, eventos_frame: list) -> list:
@@ -567,7 +568,7 @@ def main():
             logger.error(f"No se pudo cargar la barra de atajos: {e_atajos}")
             _atajos = None
 
-        from alpha_football.ui import capas, manga, navegacion, teclado_virtual
+        from alpha_football.ui import capas, laminas, manga, navegacion, teclado_virtual
         from alpha_football import sonidos
         pantalla_vista = None
 
@@ -635,6 +636,10 @@ def main():
                 pantalla_vista = current_screen
             next_screen = None
             navegacion.empezar()
+            try:
+                laminas.poner_mi_tecnico(estado)
+            except Exception as e_dt:
+                logger.error(f"No se pudo preparar la cara del técnico: {e_dt}")
             try:
                 render_fn = PANTALLAS.get(current_screen)
                 screen = pygame.display.get_surface() or screen     # v4.7.0: tras alternar pantalla completa

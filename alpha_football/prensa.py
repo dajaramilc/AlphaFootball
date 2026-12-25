@@ -411,6 +411,78 @@ def _fusionar_banco() -> None:
 
 _fusionar_banco()
 
+# Cuando a la sala va un jugador, le preguntan a él y contesta como jugador. Solo en los motivos donde estas preguntas valen:
+# un título, un descenso o una eliminatoria los explica siempre el técnico.
+MOTIVOS_DE_JUGADOR = ('clasico', 'debut', 'racha_buena', 'racha_mala', 'rival_directo', 'favorito', 'david', 'lider', 'goleada_favor',
+                      'goleada_contra')
+BANCO_JUGADOR = {
+    'pre': [
+        _q("¿Cómo se vive el vestuario antes de enfrentar a {rival}?",
+           "Con ganas. Entrenamos toda la semana pensando en esto y el grupo está convencido.",
+           "Tranquilos. Los que deberían dormir mal son los de {rival}.",
+           "Con respeto. {rival} tiene muy buenos jugadores y nos va a exigir.",
+           "Con los dientes apretados. Mañana no se regala ni un saque de banda."),
+        _q("¿Qué le dice a la gente que va a ir a la cancha?",
+           "Que nos empujen, que nosotros corremos por ellos hasta el último minuto.",
+           "Que lleguen temprano: puede que lo bueno pase rápido.",
+           "Que gracias. Ellos pagan la entrada y nosotros les debemos el esfuerzo.",
+           "Que hagan ruido. Que {rival} no se escuche ni pensar."),
+        _q("¿Le quita el sueño algún jugador de {rival}?",
+           "Me quita el sueño ganar. Confío en cada compañero que tengo al lado.",
+           "El sueño me lo quita mi vecino. De {rival} no me sé ni los nombres.",
+           "Varios. Hay que estar atentos y ayudarnos entre todos.",
+           "Ninguno. Y al que venga a encarar le va a quedar claro en la primera."),
+        _q("¿Qué les pidió el técnico para este partido?",
+           "Que creamos en lo que hacemos. Y le creemos.",
+           "Eso me lo guardo. No le voy a hacer el trabajo a {rival}.",
+           "Orden, paciencia y mucho sacrificio. Lo de siempre, pero mejor.",
+           "Que ganemos cada choque. Con eso nos alcanza."),
+    ],
+    'gana': [
+        _q("¿Dónde estuvo la clave de la victoria?",
+           "En el grupo. Cuando uno se cansa, aparece otro. Así da gusto jugar.",
+           "En que somos mejores. {rival} lo va a entender cuando vea la repetición.",
+           "En el trabajo de la semana. Y un poco de fortuna también ayudó.",
+           "En las divididas. Las ganamos todas y se les acabaron las ganas."),
+        _q("¿A quién le dedica el triunfo?",
+           "A mis compañeros y a la gente. Vamos por más.",
+           "A los que nos daban por perdidos. Les mando un abrazo y el resultado.",
+           "A mi familia, que me aguanta. Y a {rival}, que hizo un gran partido.",
+           "A los que trabajan en silencio. Los demás que sigan hablando."),
+        _q("¿Hasta dónde puede llegar este equipo?",
+           "Hasta donde queramos. Hoy se vio de qué estamos hechos.",
+           "Más lejos de lo que a muchos les gustaría.",
+           "Hasta el próximo partido. Después hablamos del siguiente.",
+           "Hasta que alguien nos pare. Y hoy {rival} no pudo."),
+    ],
+    'empata': [
+        _q("¿El empate les sabe a poco?",
+           "Nos deja con hambre, y eso es bueno. El equipo no bajó los brazos.",
+           "A {rival} le sabe a gloria, mírelos celebrar.",
+           "Fue lo justo. Los dos hicimos cosas bien y cosas mal.",
+           "Sabe a bronca. Ese partido había que ganarlo como fuera."),
+        _q("¿Qué les faltó para ganar?",
+           "Un detalle. Seguimos por este camino y los goles van a llegar.",
+           "Que {rival} saliera a jugar. Vinieron a cuidar el punto.",
+           "Precisión en los últimos metros. Tenemos que entrenarlo más.",
+           "Maldad. La próxima no los dejamos levantarse."),
+    ],
+    'pierde': [
+        _q("¿Cómo quedó el vestuario después de la derrota?",
+           "Dolido, pero junto. De esta salimos todos.",
+           "Pensando en la revancha. {rival} que disfrute mientras pueda.",
+           "Callado. Toca reconocer que {rival} fue mejor y trabajar.",
+           "Con rabia. Y esa rabia la va a pagar el próximo rival."),
+        _q("¿Qué le dice a la gente que se fue triste?",
+           "Que no nos suelten. Este equipo se va a levantar.",
+           "Que guarden la cara de {rival} de hoy. Nos volveremos a ver.",
+           "Que perdón. Hoy no estuvimos a la altura.",
+           "Que nosotros estamos peor que ellos. Esto no se repite."),
+    ],
+}
+_REPARTO_SALA = (('dt', 45), ('jugador', 33), ('dos', 22))          # quién se sienta en la mesa, de cada cien ruedas
+
+
 # Lo que dice el DT rival en la previa (se muestra en el overlay; su costo es -1 de moral si respondes).
 # v0.4.27.0: más variaciones y, según el motivo del partido, declaraciones que encajan con lo que se juega.
 DECLARACIONES_RIVAL = (
@@ -994,6 +1066,52 @@ def _declaracion_rival(clave: str, motivo: str) -> str:
     return rng.choice(DECLARACIONES_RIVAL)
 
 
+def _candidatos_a_hablar(estado: dict, fase: str) -> list:
+    """Los tuyos que pueden ir a la sala: en la previa, tus mejores disponibles; después, los que más hicieron en la cancha."""
+    jugadores = list(getattr(estado.get('mi_equipo'), 'jugadores', None) or [])
+    if fase == 'post':
+        pp = estado.get('postpartido') or {}
+        filas = {f.get('nombre'): f for f in list(pp.get('filas_l') or []) + list(pp.get('filas_v') or [])}
+        jugaron = [(filas[j.nombre_completo], j) for j in jugadores if getattr(j, 'nombre_completo', None) in filas]
+        if jugaron:
+            jugaron.sort(key=lambda x: (-int(x[0].get('g', 0) or 0), -float(x[0].get('nota', 0) or 0)))
+            return [j for _f, j in jugaron[:3]]
+    listos = [j for j in jugadores if getattr(j, 'disponible', True)]
+    return sorted(listos, key=lambda j: -int(getattr(j, 'overall', 0) or 0))[:6]
+
+
+def _sentar(estado: dict, conf: dict, resultado: Optional[str]) -> dict:
+    """Decide quién da la conferencia y lo anota en `conf`: `habla` = 'dt', 'jugador' o 'dos' (el técnico contesta con un
+    jugador al lado). Siempre lo mismo para el mismo partido, y no dos veces seguidas un jugador."""
+    conf.update(habla='dt', orador='', orador_id='')
+    try:
+        rng = random.Random(f"{conf['clave']}:{conf['fase']}:sala")
+        habla = rng.choices([x for x, _p in _REPARTO_SALA], [p for _x, p in _REPARTO_SALA])[0]
+        candidatos = _candidatos_a_hablar(estado, conf['fase'])
+        pr = _prensa(estado)
+        if not candidatos or habla == 'dt' or (habla == 'jugador' and (conf['motivo'] not in MOTIVOS_DE_JUGADOR
+                                                                       or pr.get('ultimo_en_hablar') == 'jugador')):
+            return conf
+        j = next((x for x in candidatos if str(x.id) == str(conf.get('jugador_id') or '')), None) or rng.choice(candidatos)
+        conf.update(habla=habla, orador=str(getattr(j, 'nombre_completo', '') or getattr(j, 'apellido', '')), orador_id=str(j.id))
+        if habla == 'jugador':
+            q = copy.deepcopy(rng.choice(BANCO_JUGADOR[resultado or 'pre']))
+            marcas = {'{rival}': conf['rival'], '{club}': conf['club']}
+            for marca, valor in marcas.items():
+                q['texto'] = q['texto'].replace(marca, valor)
+                q['respuestas'] = {t: x.replace(marca, valor) for t, x in q['respuestas'].items()}
+            conf.update(pregunta=dict(q, usa_jugador=False), jugador='', jugador_id='')
+    except Exception as e:
+        logger.error(f"prensa: no se pudo elegir quién habla: {e}", exc_info=True)
+        conf.update(habla='dt', orador='', orador_id='')
+    return conf
+
+
+def orador(estado: dict, conf: dict):
+    """El jugador que está en la sala (None si fue solo el técnico o ya no está en el plantel)."""
+    return _jugador_de(estado, {'jugador_id': conf.get('orador_id')})
+
+
 def evaluar_pre(estado: dict, local, visitante, modo: str) -> Optional[dict]:
     """Arma (y deja en estado['prensa_overlay']) la conferencia previa si el partido la merece y no se hizo ya.
     Es barata de llamar en cada cuadro: el resultado de la evaluación se recuerda por partido."""
@@ -1028,7 +1146,7 @@ def evaluar_pre(estado: dict, local, visitante, modo: str) -> Optional[dict]:
             'rival': nombre_rival, 'rival_id': str(getattr(rival, 'id', '')), 'club': club,
             'dt_rival': dt or f"El entrenador de {nombre_rival}", 'declaracion': frase,
             'resultado': None, 'marcador': None, 'respuesta': None}
-        return estado['prensa_overlay']
+        return _sentar(estado, estado['prensa_overlay'], None)
     except Exception as e:
         logger.error(f"prensa: no se pudo armar la conferencia previa: {e}", exc_info=True)
         return None
@@ -1117,7 +1235,7 @@ def evaluar_post(estado: dict, local, visitante, gl: int, gv: int, modo: str,
             'dt_rival': None, 'declaracion': None,
             'resultado': resultado, 'marcador': f"{gf}-{gc}", 'nota': _nota_cierre(cs, motivo),
             'respuesta': None}
-        return estado['prensa_overlay']
+        return _sentar(estado, estado['prensa_overlay'], resultado)
     except Exception as e:
         logger.error(f"prensa: no se pudo armar la conferencia posterior: {e}", exc_info=True)
         return None
@@ -1153,10 +1271,20 @@ def _castigar(estado: dict, equipo, delta: int) -> None:
             devolver[clave_j] = int(devolver.get(clave_j, 0)) + cambio
 
 
-def _publicar(estado: dict, titular: str, cuerpo: str, importancia: int, clave: str, equipos) -> None:
+def _publicar(estado: dict, titular: str, cuerpo: str, importancia: int, clave: str, equipos, jugadores=(), **extra) -> None:
     from alpha_football import noticias as _n
     _n.publicar(estado, 'declaracion', titular, cuerpo, importancia=importancia, categoria='prensa',
-                equipos=equipos, clave=clave)
+                equipos=equipos, clave=clave, jugadores=jugadores, **extra)
+
+
+def _titular_de_jugador(tono: str, club: str, objetivo: str, quien: str) -> str:
+    from alpha_football import noticias as _n
+    return _n.titular(*{
+        'motivador': (f"{quien} levanta la moral de {club}", f"{quien} levanta la moral"),
+        'provocador': (f"{quien} provoca a {objetivo}", f"{quien} provoca al rival"),
+        'humilde': (f"{quien} pide humildad en {club}", f"{quien} pide humildad"),
+        'agresivo': (f"{quien} promete pelear cada pelota", f"{quien} promete pelea"),
+    }[tono])
 
 
 def _titular_de(tono: str, club: str, objetivo: str, jugador: str = '') -> str:
@@ -1244,9 +1372,16 @@ def responder(estado: dict, conferencia: Optional[dict] = None, tono: str = 'hum
             cuando = f"Tras {verbo} {conf['marcador']} ante {rival}"
             if conf.get('nota'):                           # v0.4.27.0: cómo se definió la eliminatoria (penales / global)
                 cuando += f" {conf['nota']}"
-        _publicar(estado, _titular_de(tono, club, objetivo_nombre, conf.get('jugador') if tono == 'elogioso' else ''),
-                  f"{cuando}, el DT de {club} dijo: «{texto}»", _IMPORTANCIA[tono],
-                  f"prensa:{conf['clave']}:{conf['fase']}", [mi, conf.get('rival_id')])
+        en_sala, habla = orador(estado, conf), conf.get('habla') or 'dt'
+        if habla == 'jugador' and conf.get('orador'):
+            titular, quien = _titular_de_jugador(tono, club, objetivo_nombre, conf['orador']), f"{conf['orador']}, jugador de {club},"
+        else:
+            titular = _titular_de(tono, club, objetivo_nombre, conf.get('jugador') if tono == 'elogioso' else '')
+            quien = f"el DT de {club}"
+        _publicar(estado, titular, f"{cuando}, {quien} dijo: «{texto}»", _IMPORTANCIA[tono],
+                  f"prensa:{conf['clave']}:{conf['fase']}", [mi, conf.get('rival_id')], [en_sala] if en_sala is not None else (),
+                  lamina='rueda_prensa', habla=habla if en_sala is not None else 'dt')
+        _prensa(estado)['ultimo_en_hablar'] = habla
         conf['respuesta'] = {'tono': tono, 'texto': texto, 'efectos': efectos}
         _marcar_hecha(estado, conf['clave'], conf['fase'])
         return conf['respuesta']

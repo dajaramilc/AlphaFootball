@@ -31,6 +31,7 @@ R_DT_NOMBRE = pygame.Rect(20, 120, 600, 52)
 R_DT_NAC_LIBRE = pygame.Rect(20, 488, 600, 48)
 R_DT_CONFIRMAR = pygame.Rect(960, 652, 300, 46)
 R_DT_VOLVER = pygame.Rect(20, 652, 190, 46)
+R_DT_CARA = pygame.Rect(20, 560, 600, 60)
 R_DT_FICHA = pygame.Rect(660, 92, 600, 550)
 R_CARGA_VOLVER = pygame.Rect(20, 652, 190, 46)
 
@@ -388,6 +389,7 @@ def pintar_dt(screen, estado: dict, liga, equipo, nacionalidades: list, mouse) -
     M.texto(screen, "Otra nacionalidad", (20, 470), 18, 'negrita', ancla='midleft')
     M.campo(screen, R_DT_NAC_LIBRE, estado.get('dt_nac_custom', ''), estado.get('dt_focus') == 'nac',
             "Escribe otra…")
+    M.boton(screen, R_DT_CARA, "Cambiar la cara de tu técnico (si quieres)", R_DT_CARA.collidepoint(mouse), px=22)
 
     r = R_DT_FICHA
     M.vineta(screen, r)
@@ -397,7 +399,13 @@ def pintar_dt(screen, estado: dict, liga, equipo, nacionalidades: list, mouse) -
     f = ficha_club(estado, liga, equipo)
     zona = pygame.Rect(r.x + 3, r.y + 62, r.width - 6, 236)
     M.velocidad(screen, zona, (zona.width // 2, 118), 9, 28)
-    camiseta.dibujar(screen, equipo, zona.center, 'grande')
+    camiseta.dibujar(screen, equipo, (zona.centerx - 110, zona.centery), 'grande')
+    from alpha_football import tecnico
+    from alpha_football.ui import tecnico_screen
+    cara = estado.get('tecnico_borrador') or tecnico.de_fabrica(estado.get('dt_nombre', '').strip())
+    q = pygame.Rect(zona.right - 214, zona.y + 12, 190, 212)
+    screen.blit(tecnico_screen.cara(cara, *q.size), q)
+    pygame.draw.rect(screen, M.TINTA, q, M.BORDE)
     screen.blit(camiseta.insignia(equipo, 64), (r.x + 18, r.y + 72))
     pygame.draw.line(screen, M.TINTA, (r.x, r.y + 298), (r.right - 1, r.y + 298), M.BORDE)
     nombre = estado.get('dt_nombre', '').strip() or "El Profe sin nombre"

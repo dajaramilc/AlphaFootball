@@ -233,7 +233,7 @@ def _banca(c, a, b, n, d):
     for i, (x, y, pose, e) in enumerate(((150, 330, 'festejo', .95), (820, 320, 'salto', .95), (330, 300, 'puno', 1.0))):
         _sombra(c, x, 500, 80)
         F.cuerpo(c, x, y, e, F.comparsa(a, n + i), pose, espejo=i == 1)
-    dt = F.persona({'id': n + 77, 'nombre': 'dt'}, a.club, traje=True)
+    dt = _dt(d, a, n)
     _sombra(c, 580, 540, 100)
     F.cuerpo(c, 580, 345, 1.2, dt, 'salto')
     return 580, 170
@@ -422,7 +422,7 @@ def _dt_en_hombros(c, a, b, n, d):
     _cielo(c, PAPEL)
     _publico(c, 20, 330, n, True)
     _rayos(c, 500, 180, PAPEL, 26, 170, n, 2.4)
-    dt = F.persona({'id': n + 77, 'nombre': 'dt'}, a.club, traje=True)
+    dt = _dt(d, a, n)
     F.cuerpo(c, 500, 265, 1.15, dt, 'a_hombros')
     for i, x in enumerate((180, 800, 380, 610)):
         F.cuerpo(c, x, 480, 1.1, a if i == 2 else F.comparsa(a, n + i), 'festejo' if i < 2 else 'alza', espejo=i in (1, 3))
@@ -536,7 +536,26 @@ def _bus_campeon(c, a, b, n, d):
 
 
 # ════════════════════════════════════════════════════════════ entrenador
+# Tu técnico: (nombre de tu club, su Persona). Las láminas de noticias no conocen la partida; main lo pone al día.
+_MIO: dict = {'club': None, 'dt': None, 'firma': None}
+
+
+def poner_mi_tecnico(estado: dict) -> None:
+    """Deja a mano la cara de tu técnico. Es barato llamarlo en cada cuadro; si cambió, se olvida lo ya dibujado."""
+    mi, dc = estado.get('mi_equipo'), estado.get('datos_carrera') or {}
+    firma = (getattr(mi, 'nombre', None), estado.get('dt_nombre'), repr(dc.get('tecnico')), estado.get('temporada'))
+    if firma == _MIO['firma']:
+        return
+    antes = _MIO['dt'].clave if _MIO['dt'] else None, _MIO['club']
+    _MIO.update(firma=firma, club=firma[0], dt=dt_de(estado) if mi is not None else None)
+    if antes != (_MIO['dt'].clave if _MIO['dt'] else None, _MIO['club']):
+        from alpha_football.ui import noticias_visual
+        noticias_visual.vaciar_cache()
+
+
 def _dt(d, a, n):
+    if _MIO['dt'] is not None and d.get('mi_dt', a.club == _MIO['club']):          # las noticias viejas no traen la marca
+        return _MIO['dt']
     return F.persona({'id': d.get('dt') or n + 77, 'nombre': d.get('dt') or 'dt'}, a.club, traje=True)
 
 
@@ -824,6 +843,34 @@ def _afiche(c, a, b, n, d):
     return 520, 220
 
 
+# ════════════════════════════════════════════════════════════ rueda de prensa
+def sala_de_prensa(c, quienes: list, club: str) -> tuple:
+    """Uno o dos en la mesa, con el panel del club detrás. `quienes`: [(Persona, boca), …]."""
+    ficha = identidad.de(club)
+    _cielo(c, PAPEL)
+    for i in range(7):
+        for k in range(4):
+            F.escudo(c, 30 + i * 150, 60 + k * 120, 50, tuple(ficha['principal']), tuple(ficha['secundario']), club=club)
+    for i, (p, boca) in enumerate(quienes[:2]):
+        solo = len(quienes) == 1
+        F.busto(c, 480 if solo else 300 + i * 360, 255 if solo else 275, 1.3 if solo else 1.08, p, espejo=i == 1, boca=boca)
+    c.caja(-10, 480, 980, 140, NOCHE)
+    c.caja(-10, 494, 980, 6, PAPEL)
+    for x, alto in ((330, 56), (405, 88), (480, 72), (555, 94), (630, 62)):
+        c.linea((x, 492), (x, 492 - alto), 11, NOCHE)
+        c.elipse(x, 492 - alto, 19, 27, PAPEL)
+        c.elipse(x, 492 - alto, 14, 22, NOCHE)
+    return 480, 270
+
+
+@_escena
+def _rueda_prensa(c, a, b, n, d):
+    """`d['habla']`: 'dt', 'jugador' o 'dos'; el que contesta lleva la boca abierta."""
+    dt, habla = _dt(d, a, n), d.get('habla')
+    quienes = {'jugador': [(a, 1)], 'dos': [(dt, 1), (a, 0)]}.get(habla, [(dt, 1)])
+    return sala_de_prensa(c, quienes, a.club)
+
+
 # ════════════════════════════════════════════════════════════ dibujar
 def _protagonistas(d: dict) -> tuple:
     clubes = [x for x in d.get('clubes') or [] if isinstance(x, dict) and x.get('nombre')]
@@ -900,9 +947,13 @@ def en_pantalla(screen, rect, clave: tuple, pintar: Callable, borde: int = M.BOR
 
 
 def dt_de(estado: dict) -> F.Persona:
-    """Tú: siempre la misma cara, la que sale de tu nombre."""
-    return F.persona({'id': f"dt-{estado.get('dt_nombre') or 'DT'}", 'nombre': estado.get('dt_nombre') or 'DT'},
-                     getattr(estado.get('mi_equipo'), 'nombre', ''), traje=True)
+    """Tú: la cara que elegiste en MI TÉCNICO o, sin editar, la que sale de tu nombre."""
+    from alpha_football import tecnico
+    return tecnico_como(tecnico.rasgos(estado), str(estado.get('dt_nombre') or 'DT'), getattr(estado.get('mi_equipo'), 'nombre', ''))
+
+
+def tecnico_como(r: dict, nombre: str = '', club: str = '') -> F.Persona:
+    return F.Persona(r, dict(F.ROPA_DT), '', nombre, club, ('dt', tuple(r.values())))
 
 
 def presidente(estado: dict) -> F.Persona:

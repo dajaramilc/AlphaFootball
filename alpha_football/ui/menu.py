@@ -1144,6 +1144,9 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                 estado['menu_step'] = 'select_team'
             elif _miga_pulsada(estado, 3, click_pos):
                 pass
+            elif menu_pasos.R_DT_CARA.collidepoint(click_pos):
+                estado['tecnico_retorno'] = 'menu'
+                return 'tecnico_screen'
             elif R_DT_CONFIRMAR.collidepoint(click_pos) and listo:
                 try:
                     equipo = estado.get('pending_equipo')
@@ -1161,6 +1164,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                     # se filtraban a la nueva (ej. ofertas de un BetPlay aparecian en
                     # un Real Madrid). Ahora se garantiza aislamiento por partida.
                     ajustes = {k: estado[k] for k in AJUSTES_SESION if k in estado}
+                    cara_dt = estado.get('tecnico_borrador')
                     estado.clear()
                     estado.update(ajustes)
                     # Re-inicializar claves esenciales (defaults vacíos para evitar KeyError)
@@ -1175,6 +1179,9 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                     estado['dt_nombre'] = dt_nombre_final
                     estado['dt_nacionalidad'] = nac_final
                     estado['datos_carrera'] = {'puestos_reales': PST.VERSION_REALES}  # v2.3.6: ranking de copas + Balón de Oro
+                    if cara_dt:
+                        from alpha_football import tecnico
+                        tecnico.guardar(estado, cara_dt)
                     # v2.3 (Fase 9): persistir país + división elegidos
                     estado['selected_country_id'] = _pais_sel
                     estado['selected_division'] = _div_sel

@@ -357,6 +357,13 @@ def _entrenamiento(estado, mi):
     return (E.SEMANAS[clave][0] if clave else "A tu gusto"), ("semana con sobrecarga" if aviso else "semana de trabajo"), filas, bool(aviso)
 
 
+def _tecnico(estado, mi):
+    from alpha_football import tecnico as T
+    f, editado = T.ficha(estado), T.guardado(estado) is not None
+    filas = [("Edad", f"{f['edad']} años"), ("Peinado", T.nombre_opcion('pelo', f['pelo'])), ("Barba", T.nombre_opcion('barba', f['barba']))]
+    return ("A tu gusto" if editado else "Sin editar"), str(estado.get('dt_nombre') or "tu técnico"), filas, False
+
+
 DATOS = {
     'entrenamiento': _entrenamiento,
     'team_screen': _formacion, 'plantilla_screen': _plantilla, 'cantera_screen': _cantera,
@@ -366,6 +373,7 @@ DATOS = {
     'notificaciones_screen': _notificaciones, 'noticias_screen': _noticias, 'stats_screen': _estadisticas,
     'copa_screen': _copa, 'copa_nacional_screen': _copa_nacional, 'career_screen': _carrera, 'album_screen': _album, 'otras_ligas_screen': _otras_ligas,
     'objetivos_screen': _objetivos, 'contrato_dt_screen': _contrato, 'ofertas_dt_screen': _ofertas_dt,
+    'tecnico_screen': _tecnico,
     'finanzas_screen': _resumen, 'contratos': _contratos, 'patrocinios_screen': _patrocinios,
 }
 

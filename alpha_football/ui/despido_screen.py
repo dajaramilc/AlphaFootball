@@ -87,7 +87,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         cab = R_CABECERA
         pygame.draw.rect(screen, M.TINTA, cab)
         escena = L.despedida if fin else L.se_va_con_caja
-        L.en_pantalla(screen, R_ESCENA, ('despido', fin, estado.get('dt_nombre')), lambda c: escena(c, L.dt_de(estado), None, 5))
+        L.en_pantalla(screen, R_ESCENA, ('despido', fin, L.dt_de(estado).clave), lambda c: escena(c, L.dt_de(estado), None, 5))
         x, w = R_ESCENA.right + 24, cab.right - R_ESCENA.right - 48
         titulo = str(pend.get('titulo', "¡DESPEDIDO!"))
         M.texto(screen, titulo.capitalize() if titulo[:1].isalpha() else titulo[:1] + titulo[1:].capitalize(), (x, cab.y + 8), 64, 'titulo',
@@ -97,7 +97,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             M.texto(screen, ln, (x, cab.y + 86 + k * 26), px, 'texto', M.PAPEL)
         if not opciones:
             r = pygame.Rect(20, 180, 1240, 506)
-            L.en_pantalla(screen, r, ('nadie', estado.get('dt_nombre')), lambda c: L.telefono_mudo(c, L.dt_de(estado), None, 1))
+            L.en_pantalla(screen, r, ('nadie', L.dt_de(estado).clave), lambda c: L.telefono_mudo(c, L.dt_de(estado), None, 1))
             t = pygame.Rect(r.x + 24, r.bottom - 120, 800, 96)
             pygame.draw.rect(screen, M.TINTA, t)
             M.texto(screen, "Nadie más llama", (t.x + 18, t.y + 8), 42, 'titulo', M.PAPEL)

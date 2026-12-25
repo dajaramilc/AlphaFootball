@@ -325,6 +325,7 @@ def _ayuda_menu(estado: dict) -> list:
             (M.R_DT_NOMBRE, "Nombre del DT", "Clic y escribe tu nombre. Mientras escribes, H escribe la letra."),
             (_union(M.rects_nacionalidades()), "Nacionalidad", "Elige una nacionalidad sugerida con un clic."),
             (M.R_DT_NAC_LIBRE, "Otra nacionalidad", "Clic y escribe cualquier otra nacionalidad."),
+            (M.menu_pasos.R_DT_CARA, "La cara de tu técnico", "Opcional: también se cambia luego en Oficina, en MI TÉCNICO."),
             camino,
             (M.R_DT_CONFIRMAR, "Empezar carrera", "Con nombre y nacionalidad listos, pasa a firmar tu contrato."),
             (M.R_DT_VOLVER, "Volver", "Regresa a la elección de club."),
@@ -385,6 +386,7 @@ _TEXTO_TARJETA = {
     'otras_ligas_screen': "Tablas y resultados de las demás ligas y sus copas, en vivo.",
     'objetivos_screen': "Lo que exige la directiva esta temporada y su confianza en ti.",
     'contrato_dt_screen': "Tu sueldo, años de contrato, patrimonio y la renovación con el club.",
+    'tecnico_screen': "La cara de tu técnico: tez, forma, peinado, barba, edad y más.",
     'ofertas_dt_screen': "Clubes que te quieren como DT. El número rojo son las ofertas vigentes.",
     'finanzas_screen': "Ingresos, gastos, masa salarial y saldo del club.",
     'patrocinios_screen': "Tus 3 patrocinadores, sus objetivos y las ofertas para firmar, negociar o rechazar.",
@@ -1202,6 +1204,21 @@ AYUDA['negociacion_screen'] = _ayuda_negociacion
 AYUDA['contrato_dt_screen'] = _ayuda_contrato_dt
 AYUDA['veredicto_screen'] = _ayuda_veredicto
 AYUDA['ofertas_dt_screen'] = _ayuda_ofertas_dt
+
+
+def _ayuda_tecnico(estado: dict) -> list:
+    from alpha_football.ui import tecnico_screen as T
+    return [
+        (T.R_RETRATO, "Tu técnico", "Cómo va quedando. Es quien sale en las noticias de tu club y en las ruedas de prensa."),
+        (T.R_CAMPOS, "Qué cambiar", "Elige una parte: a la derecha salen todas sus opciones."),
+        (T.R_OPCIONES, "Opciones", "Cada una dibujada sobre la cara de tu técnico. Pulsa la que quieras."),
+        (_union((T.R_AZAR, T.R_ORIGINAL)), "Al azar y original", "Una cara cualquiera, o la que tenía antes de editarla."),
+        (T.R_GUARDAR, "Guardar", "Sin guardar no cambia nada."),
+        (T.R_VOLVER, "Volver", "Sale; si hay cambios sin guardar, avisa primero (también ESC)."),
+    ]
+
+
+AYUDA['tecnico_screen'] = _ayuda_tecnico
 
 
 # ---------------------------------------------------------------- gala de premios (v0.4.17.0)

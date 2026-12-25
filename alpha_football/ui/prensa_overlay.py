@@ -14,7 +14,7 @@ from typing import Optional
 
 import pygame
 
-from alpha_football import prensa
+from alpha_football import identidad, prensa
 from alpha_football.ui import manga as M
 from alpha_football.ui import navegacion
 
@@ -79,37 +79,60 @@ def manejar(estado: dict, teclas: list, click_pos) -> None:
         estado.pop('prensa_overlay', None)                # un overlay roto no debe dejar al usuario atrapado
 
 
+def quienes(estado: dict, ov: dict) -> list:
+    """[(Persona, boca)] de la mesa: tu técnico, uno de tus jugadores o los dos. Contesta siempre el primero."""
+    from alpha_football.ui import figuras_tinta as F, laminas as L
+    from alpha_football.aspecto import salto_guardado
+    boca = 1 if ov.get('respuesta') is not None else 0
+    j = prensa.orador(estado, ov)
+    jugador = F.persona(j, estado.get('mi_equipo'), salto_guardado(estado, j)) if j is not None else None
+    if jugador is not None and ov.get('habla') == 'jugador':
+        return [(jugador, boca)]
+    dt = L.dt_de(estado)
+    return [(dt, boca), (jugador, 0)] if jugador is not None and ov.get('habla') == 'dos' else [(dt, boca)]
+
+
 def _sala(screen, estado: dict, ov: dict) -> None:
-    """El DT de tinta ante los micrófonos (la misma cara toda la carrera)."""
-    from alpha_football import identidad
-    from alpha_football.ui import vinetas as V
-    r = R_DT
-    M.vineta(screen, r, M.TONO)
-    M.velocidad(screen, r.inflate(-6, -6), (r.width // 2, 170), 6, 24, M.PAPEL, .4)
-    mio = estado.get('mi_equipo')
-    dt = type('DT', (), {'id': 0, 'nombre_completo': str((estado.get('datos_carrera') or {}).get('dt_nombre') or 'el DT'), 'posicion': 'DT'})()
-    ficha = {**identidad.de(mio or ov.get('club') or ''), 'pantalon': (26, 26, 26), 'medias': (26, 26, 26)}
-    img = V.figura(V.persona(dt, ficha), 'pose' if ov.get('respuesta') is None else 'protesta', 620)
-    antes = screen.get_clip()
-    screen.set_clip(r.inflate(-6, -6))
-    screen.blit(img, img.get_rect(midtop=(r.centerx + 6, r.y + 20)))
-    mesa = pygame.Rect(r.x, r.bottom - 150, r.width, 150)
-    pygame.draw.rect(screen, M.TINTA, mesa)
-    pygame.draw.rect(screen, M.PAPEL, (mesa.x, mesa.y + 8, mesa.width, 3))
-    for dx, alto in ((-74, 74), (-26, 98), (24, 88), (72, 68)):               # micrófonos
-        x = r.centerx + dx
-        pygame.draw.line(screen, M.TINTA, (x, mesa.y + 4), (x, mesa.y - alto + 40), 9)
-        q = pygame.Rect(x - 15, mesa.y - alto, 30, 46)
-        pygame.draw.rect(screen, M.PAPEL, q.inflate(6, 6), border_radius=17)
-        pygame.draw.rect(screen, M.TINTA, q, border_radius=15)
-        pygame.draw.line(screen, M.GRIS_CLARO, (q.x + 4, q.centery + 8), (q.right - 5, q.centery + 8), 3)
-    screen.set_clip(antes)
+    """La mesa con los micrófonos y, debajo, quién contesta."""
+    from alpha_football.ui import figuras_tinta as F, laminas as L
+    r, mio = R_DT, estado.get('mi_equipo')
+    club, gente = str(getattr(mio, 'nombre', '') or ov.get('club', '')), quienes(estado, ov)
+
+    def pintar(c):
+        ficha = identidad.de(mio or club)
+        c.caja(0, 0, 300, 700, M.PAPEL)
+        for i in range(4):
+            for k in range(6):
+                F.escudo(c, 20 + i * 76 + (k % 2) * 38 - 19, 46 + k * 76, 34, tuple(ficha['principal']), tuple(ficha['secundario']), club=club)
+        if len(gente) == 1:
+            F.busto(c, 136, 210, .92, gente[0][0], boca=gente[0][1])
+        else:                                     # el que acompaña, un paso atrás
+            F.busto(c, 206, 176, .76, gente[1][0], espejo=True, boca=gente[1][1])
+            F.busto(c, 92, 270, .76, gente[0][0], boca=gente[0][1])
+        c.caja(-10, 418, 320, 300, M.TINTA)
+        c.caja(-10, 428, 320, 4, M.PAPEL)
+        for x, alto in ((62, 40), (108, 62), (156, 50), (204, 66)):
+            c.linea((x, 426), (x, 426 - alto), 8, M.TINTA)
+            c.elipse(x, 426 - alto, 14, 20, M.PAPEL)
+            c.elipse(x, 426 - alto, 10, 16, M.TINTA)
+
+    def crear():
+        c = F.Lienzo((r.width * 2, r.height * 2), (2, 0, 0, 2, 0, 0), 10)
+        c.s.fill((*M.PAPEL, 255))
+        pintar(c)
+        s = pygame.Surface(r.size)
+        s.blit(pygame.transform.smoothscale(c.s, r.size), (0, 0))
+        return s
+    screen.blit(M.capa(('sala', club, r.size) + tuple((p.clave, b) for p, b in gente), crear), r)
     pygame.draw.rect(screen, M.TINTA, r, M.BORDE)
-    ls, px = M.lineas_que_caben(str(getattr(mio, 'nombre', '') or ov.get('club', '')), mesa.width - 90, 24, 'negrita', 3, 16)
-    if mio is not None:
-        screen.blit(V.insignia(mio, 60), (mesa.x + 16, mesa.y + 50))
+    x, y = r.x + 16, r.y + 446
+    es_jugador = ov.get('habla') == 'jugador' and ov.get('orador')
+    nombre = ov['orador'] if es_jugador else str(estado.get('dt_nombre') or "Tu técnico")
+    M.texto(screen, "Contesta", (x, y + 8), 15, 'texto', M.GRIS_CLARO, 'midleft')
+    ls, px = M.lineas_que_caben(nombre, r.width - 32, 26, 'negrita', 2, 17)
     for i, ln in enumerate(ls):
-        M.texto(screen, ln, (mesa.x + 80, mesa.y + 80 + round((i - (len(ls) - 1) / 2) * px * 1.15)), px, 'negrita', M.PAPEL, 'midleft')
+        M.texto(screen, ln, (x, y + 34 + i * round(px * 1.1)), px, 'negrita', M.PAPEL, 'midleft')
+    M.texto(screen, ("Jugador" if es_jugador else "Técnico") + f" de {club}", (x, r.bottom - 24), 15, 'texto', M.GRIS_CLARO, 'midleft', r.width - 32, 12)
 
 
 def _parrafo(screen, t: str, y: int, ancho: int, px: int, estilo: str, maximo: int, color=M.TINTA, x: int = _X) -> int:
@@ -157,7 +180,7 @@ def dibujar(screen, estado: dict, mouse_pos=(0, 0)) -> None:
         else:
             y = max(y + 14, R_PANEL.y + 200)
             pygame.draw.line(screen, M.TINTA, (_X, y), (_X + ancho, y), 2)
-            M.texto(screen, f"Tu respuesta, en tono {_ETIQUETA_TONO.get(resp.get('tono'), '').lower()}", (_X, y + 12), 17, 'texto', M.GRIS)
+            M.texto(screen, ("Su respuesta" if ov.get('habla') == 'jugador' else "Tu respuesta") + f", en tono {_ETIQUETA_TONO.get(resp.get('tono'), '').lower()}", (_X, y + 12), 17, 'texto', M.GRIS)
             y = _parrafo(screen, f"«{resp.get('texto', '')}»", y + 38, ancho, 25, 'negrita', 4)
             M.texto(screen, "Lo que provoca", (_X, y + 18), 17, 'texto', M.GRIS)
             y += 44

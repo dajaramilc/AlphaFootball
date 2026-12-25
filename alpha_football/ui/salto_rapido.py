@@ -56,6 +56,7 @@ PANTALLAS = (
     ("Otras ligas", "Tablas y resultados", 'otras_ligas_screen', {}),
     ("Objetivos", "Lo que pide la directiva", 'objetivos_screen', {}),
     ("Ofertas para el DT", "Clubes que te quieren", 'ofertas_dt_screen', {}),
+    ("Mi técnico", "La cara de tu DT", 'tecnico_screen', {}),
     ("Resumen de finanzas", "Ingresos y gastos", 'finanzas_screen', {}),
     ("Patrocinios", "Marcas y ofertas", 'patrocinios_screen', {}),
     ("Opciones", "Volumen, música y pantalla", 'options_screen', {}),

@@ -431,7 +431,7 @@ def _reparto(estado: dict, n: dict, equipos, jugadores) -> dict:
         fuera.append({'id': j.id, 'nombre': j.nombre_completo, 'dorsal': j.dorsal, 'pos': j.posicion,
                       'pais': getattr(j, 'nacionalidad', '') or '', 'edad': getattr(j, 'edad', 0) or 0, 'cara': getattr(j, 'cara', '') or '',
                       'salto': salto_guardado(estado, j)})
-    d = {'clubes': [_color_ficha(e) for e in clubes], 'jugadores': fuera}
+    d = {'clubes': [_color_ficha(e) for e in clubes], 'jugadores': fuera, 'mi_dt': bool(clubes) and clubes[0] is mi}
     return dict(d, goles=goles) if goles else d
 
 
@@ -439,6 +439,9 @@ def _elegir_lamina(estado: dict, n: dict, equipos, jugadores) -> None:
     """Pone en `n['lamina']` la imagen de su categoría que hace más tiempo no sale (primero, las que nunca han salido):
     el nombre de una escena de ui/laminas.py o el de un archivo. El último uso se guarda en la partida."""
     try:
+        if n.get('lamina'):                  # quien la publica ya sabe cuál va (la rueda de prensa)
+            n['lamina_datos'] = dict(_reparto(estado, n, equipos, jugadores), habla=n.pop('habla', 'dt'))
+            return
         dibujadas = LAMINAS.get(n['categoria'], ())
         if (n['categoria'], len(n.get('jugadores_ids') or ()) == 1) == ('premio', False):
             dibujadas = tuple(x for x in dibujadas if x != 'sobre')          # el sobre nombra a un solo ganador
