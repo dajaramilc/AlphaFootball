@@ -673,7 +673,7 @@ def _vender(estado: dict, j: Any, club: str, monto: int) -> bool:
 
 # ════════════════════════════════════════════════════════════ préstamo directo desde la cantera
 def destinos_prestamo(estado: dict, j: Any) -> list:
-    """Tres clubes donde jugaría: [(equipo, nivel, 'Titular'|'Rota'|'Banca')], de más a menos minutos."""
+    """Tres clubes que lo recibirían: [(equipo, nivel, 'Titular'|'Rota'|'Banca')], de más a menos minutos."""
     from alpha_football import prestamos as PR
     from alpha_football.market import PLANTILLA_MAXIMA, nivel_club
     mi, pool = estado['mi_equipo'], []
@@ -681,11 +681,13 @@ def destinos_prestamo(estado: dict, j: Any) -> list:
         if eq is mi or len(eq.jugadores) >= PLANTILLA_MAXIMA - 1 or PR._es_internacional(eq):
             continue
         pool.append((int(nivel_club(eq)), eq))
-    pool.sort(key=lambda x: (abs(x[0] - j.overall - 1), x[1].nombre))
     elegidos = []
-    for nivel, eq in pool[:12:4]:
-        d = nivel - j.overall
-        elegidos.append((eq, nivel, "Titular" if d <= 1 else "Rota" if d <= 6 else "Banca"))
+    for meta in (-1, 4, 9):                                 # uno a su medida, uno que le exige y uno que le queda grande
+        libres = [x for x in pool if x[1] not in [e[0] for e in elegidos]]
+        if libres:
+            nivel, eq = min(libres, key=lambda x: (abs(x[0] - j.overall - meta), x[1].nombre))
+            d = nivel - j.overall
+            elegidos.append((eq, nivel, "Titular" if d <= 1 else "Rota" if d <= 6 else "Banca"))
     return sorted(elegidos, key=lambda x: x[1])
 
 

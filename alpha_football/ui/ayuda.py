@@ -405,7 +405,7 @@ AYUDA['menu'] = _ayuda_menu
 _TEXTO_TARJETA = {
     'team_screen': "Elige el once, el banco, la formación, el estilo, la mentalidad y las órdenes.",
     'plantilla_screen': "Tus jugadores con su ficha, y las pestañas de entrenamiento, contratos y préstamos.",
-    'cantera_screen': "Juveniles del club: se renuevan cada 6 meses. Súbelos al primer equipo o libéralos.",
+    'cantera_screen': "Juveniles del club: planes, mentores, liga juvenil, captación y los que salieron de la casa.",
     'ciudad_screen': "Estadio, clínica, academia y más: construye y mejora las instalaciones de tu club.",
     'calendario_screen': "Tus partidos de liga y copa con su fecha real. Van con 3 días entre sí: si chocan, uno se reprograma.",   # v0.4.11.0
     'buscador_screen': "Busca jugadores de todas las ligas por nombre, posición y rangos, y negocia su fichaje.",
@@ -977,13 +977,28 @@ def _ayuda_historial_pases(estado: dict) -> list:
 # ---------------------------------------------------------------- cantera (v4.8.0)
 def _ayuda_cantera(estado: dict) -> list:
     from alpha_football.ui import cantera_screen as CS
-    r = CS._rects()
+    r, tab = CS._rects(), estado.get('cantera_tab', 'chicos')
+    volver = (r['volver'], "Volver", "Regresa al hub (también ESC).")
+    pestanas = (_union([CS.rect_pestana(i) for i in range(4)]), "Pestañas", "Tab, LB / RB o clic: chicos, equipo juvenil, captación y los que ya salieron.")
+    if tab == 'equipo':
+        return [pestanas, (pygame.Rect(24, 104, 600, 592), "Liga Juvenil", "Juega sola, 14 fechas por temporada. Los minutos y las notas mueven el desarrollo."),
+                (pygame.Rect(634, 360, 622, 336), "Copa de los Pelados", "A mitad de temporada. Tu último partido se ve en viñetas con V."), volver]
+    if tab == 'captacion':
+        return [pestanas, (pygame.Rect(24, 104, 1232, 466), "Captación", "Una salida por temporada: eliges zona y puesto, llegan seis a los 21 días y te quedas con uno o dos."),
+                (pygame.Rect(24, 580, 1232, 60), "Puesto y envío", "El resultado es incierto: el ojeador acierta más con mejores Ojeadores en la ciudad deportiva."), volver]
+    if tab == 'casa':
+        return [pestanas, (pygame.Rect(24, 104, 792, 592), "Los que salieron", "Dónde andan y cómo les va. ↑ ↓ para recorrerlos."),
+                (pygame.Rect(826, 104, 430, 592), "Su historia", "Con V vuelves a ver el debut, si ya debutó."), volver]
     return [
-        (CS.R_LISTA, "Canteranos", "Cada 6 meses llegan nuevos, algunos se van y el resto mejora. En negrita, la joya."),
-        (CS.R_FICHA, "Ficha", "Datos del canterano elegido: media, potencial y atributos."),
+        pestanas,
+        (CS.R_LISTA, "Canteranos", "Cada 6 meses llegan nuevos, algunos se van y el resto mejora. Su potencial es un rango: se afina jugando."),
+        (CS.R_FICHA, "Ficha", "Quién es, cómo va y qué tanto se sabe de su techo (la franja de la gráfica)."),
         (r['subir'], "Subir", "Lo pasa al primer equipo con contrato nuevo (tecla S). Necesita cupo en la plantilla."),
+        (r['plan'], "Plan y mentor", "En qué trabaja y qué veterano lo apadrina, hasta 3 parejas (tecla P). Un mal ejemplo le quita."),
+        (r['prestar'], "Prestar", "Firma y se va cedido al club que elijas (tecla T)."),
+        (r['contrato'], "Contrato", "Hasta 3 contratos juveniles: es más difícil que se vaya en una renovación (tecla C)."),
         (r['liberar'], "Liberar", "Lo saca de la cantera; pide confirmación (tecla L, Enter confirma)."),
-        (r['volver'], "Volver", "Regresa al hub (también ESC)."),
+        volver,
     ]
 
 

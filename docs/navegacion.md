@@ -58,7 +58,7 @@ ya entra; uno dibujado a mano necesita `navegacion.registrar(rect)`. Una pantall
 | promo_releg_screen | Propio | Continuar | — |
 | otras_ligas_screen | Propio | País, división, copas (C / X), volver | — |
 | plantilla_screen | Dirección | Lista, columnas, orden, ficha, préstamos, liberar, dorsal (N) | — |
-| cantera_screen | Dirección | Lista, subir, liberar, volver | — |
+| cantera_screen | Dirección | Pestañas (Tab / LB RB), cartas, subir, plan (P), prestar (T), contrato (C), liberar, decidir (D, y 1 2 3 adentro), partido en viñetas (V), volver | — |
 | ciudad_screen | Propio | Las 7 instalaciones (flechas, Tab / LB RB), construir (Enter / C) y confirmar (← →, Enter), volver | — |
 | calendario_screen | Dirección | Días (simular hasta ahí), meses, volver | — |
 | buscador_screen | Dirección | Nombre, filtros, orden, resultados, fichar, préstamo, favorito | — |

@@ -79,7 +79,7 @@ def cruces(n: int, ronda: int) -> list:
     r = ronda % (m - 1)
     fila = [ids[0]] + ids[1:][-r:] + ids[1:][:-r] if r else ids
     pares = [(fila[i], fila[m - 1 - i]) for i in range(m // 2)]
-    voltea = (ronda % 2 == 1) != (ronda >= m - 1)
+    voltea = (r % 2 == 1) != (ronda >= m - 1)
     return [(b, a) if voltea else (a, b) for a, b in pares if -1 not in (a, b)]
 
 

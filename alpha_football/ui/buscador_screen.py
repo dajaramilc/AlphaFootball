@@ -27,6 +27,7 @@ except Exception:
 
 from alpha_football import negociacion as N
 
+from alpha_football.cantera_vida import pot_texto  # noqa: E402
 from alpha_football.posiciones import PUESTOS, puesto_de, secundarios_de  # noqa: E402
 
 logger = logging.getLogger(__name__)
@@ -410,7 +411,7 @@ def _dibujar_ficha(screen, estado, item, mouse_pos, nota: tuple = None) -> None:
     M.texto(screen, etiqueta, (x1 + (36 if club else 0), y + 144), 15, 'texto', M.GRIS, 'midleft', w1 - 36)
     M.texto(screen, "Clic o V: ficha completa", (x1, y + 168), 14, 'texto', M.GRIS, 'midleft', w1)
     y = foto.bottom + 8
-    for k, (rotulo, valor) in enumerate((("MEDIA", j.overall), ("TECHO", getattr(j, 'potencial', 0) or '?'))):
+    for k, (rotulo, valor) in enumerate((("MEDIA", j.overall), ("TECHO", pot_texto(j)))):
         c = pygame.Rect(x + k * (ancho // 2 + 4), y, ancho // 2 - 4, 58)
         pygame.draw.rect(screen, M.TINTA if k == 0 else M.TONO, c)
         tinta = M.PAPEL if k == 0 else M.TINTA
@@ -480,12 +481,12 @@ def dibujar_tabla(screen, estado: dict, res: list, sel: int, scroll: int, mouse_
         M.texto(screen, getattr(j, 'nacionalidad', '') or "—", (COLUMNAS[2][1], yc), 16, 'texto', color, 'midleft',
                 ANCHOS[2] if extra is None else ANCHOS[2])
         M.texto(screen, j.edad, (COLUMNAS[3][1], yc), 17, 'texto', color, 'center')
-        for col, valor, relleno in ((4, j.overall, True), (5, getattr(j, 'potencial', 0) or '?', False)):
+        for col, valor, relleno in ((4, j.overall, True), (5, pot_texto(j), False)):
             c = pygame.Rect(COLUMNAS[col][1] - 23, yc - 16, 46, 32)
             pygame.draw.rect(screen, (M.PAPEL if k == sel else M.TINTA) if relleno else M.PAPEL, c)
             pygame.draw.rect(screen, M.TINTA, c, 2)
             M.texto(screen, valor, (c.centerx, c.centery + 1), 28, 'titulo',
-                    (M.TINTA if k == sel else M.PAPEL) if relleno else M.TINTA, 'center', 42)
+                    (M.TINTA if k == sel else M.PAPEL) if relleno else M.TINTA, 'center', 42, 15)
         if extra is None:
             M.texto(screen, etiqueta, (COLUMNAS[6][1], yc), 15, 'texto', color, 'midleft', ANCHOS[6])
         else:
