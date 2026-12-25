@@ -157,27 +157,6 @@ def _ojeador(estado, mi):
             [(r.get('jugador', '?'), r.get('posicion', '')) for r in recs], False)
 
 
-def caja_mercado(screen, rect: pygame.Rect, estado: dict) -> None:
-    """El hueco que sobra en la portada de Negociaciones: con qué cuentas. No se pulsa."""
-    from alpha_football.market import PLANTILLA_MAXIMA
-    from alpha_football.ui import mercado_comun as MC
-    mi = estado.get('mi_equipo')
-    r = pygame.Rect(rect)
-    pygame.draw.rect(screen, M.TINTA, r)
-    M.insignia(screen, mi, (r.right - 46, r.y + 46), 56)
-    M.texto(screen, "Para gastar", (r.x + 18, r.y + 24), 18, 'negrita', M.GRIS_CLARO, 'midleft')
-    M.texto(screen, _m(mi.balance), (r.x + 18, r.y + 68), 62, 'titulo', M.PAPEL, 'midleft', r.width - 110)
-    plazas = len(mi.jugadores)
-    for i, (rotulo, valor) in enumerate((("Plantilla", f"{plazas} de {PLANTILLA_MAXIMA}"),
-                                         ("Mercado", MC.mercado(estado)[1]))):
-        y = r.y + 124 + i * 34
-        M.texto(screen, rotulo, (r.x + 18, y), 17, 'texto', M.GRIS_CLARO, 'midleft')
-        M.texto(screen, valor, (r.right - 18, y), 20, 'negrita', M.PAPEL, 'midright', r.width - 130)
-    M.barra(screen, (r.x + 18, r.y + 186, r.width - 36, 10), plazas, PLANTILLA_MAXIMA, M.PAPEL, M.GRIS)
-    M.texto(screen, "Gasta con cariño: la directiva cuenta las monedas.", (r.x + 18, r.bottom - 20), 15, 'texto',
-            M.GRIS_CLARO, 'midleft', r.width - 36)
-
-
 # ════════════════════════════════════════════════════════════ Oficina
 def _notificaciones(estado, mi):
     from alpha_football.correo import bandeja, no_leidos
@@ -329,32 +308,6 @@ def _resumen(estado, mi):
             mi.balance < 0 or bool(c['tope'] and c['masa'] > c['tope']))
 
 
-def resumen_finanzas(screen, rect: pygame.Rect, estado: dict) -> None:
-    """La portada de Finanzas: ¿voy bien?, ¿me echan?, ¿cuánto puedo gastar? y qué hacer ahora."""
-    try:
-        c = FC.cuentas(estado)
-        nivel, titular, porque = FC.veredicto(estado, c)
-        que = FC.alertas(estado, c)[0][0]
-    except Exception as e:
-        logger.error(f"No se pudo resumir la plata del club: {e}")
-        return
-    r = pygame.Rect(rect)
-    pygame.draw.rect(screen, M.TINTA, r)
-    x, ancho = r.x + 22, 720
-    M.texto(screen, titular, (x, r.y + 30), 40, 'titulo', M.PAPEL if nivel == 'bien' else M.ROJO_CLARO, 'midleft',
-            ancho, 26)
-    M.texto(screen, porque, (x, r.y + 66), 19, 'negrita', M.PAPEL, 'midleft', ancho, 14)
-    M.texto(screen, f"Ahora: {que}", (x, r.y + 100), 18, 'texto', M.GRIS_CLARO, 'midleft', ancho, 14)
-    for i, (rotulo, v, malo) in enumerate((("Puedes gastar hoy", FC.dinero(c['gastable']), not c['gastable']),
-                                           ("En caja", FC.dinero(c['saldo']), c['saldo'] < 0),
-                                           ("Al cierre", FC.dinero(c['proyeccion']), c['proyeccion'] < c['minimo']))):
-        caja = pygame.Rect(r.x + 764 + i * 156, r.y + 14, 148, r.height - 28)
-        pygame.draw.rect(screen, M.PAPEL, caja)
-        M.texto(screen, rotulo, (caja.centerx, caja.y + 22), 16, 'negrita', ancla='center', ancho=caja.width - 10)
-        M.texto(screen, v, (caja.centerx, caja.y + 62), 44, 'titulo', M.ROJO if malo else M.TINTA, 'center',
-                caja.width - 12, 24)
-
-
 def _contratos(estado, mi):
     def quedan(j):
         return int(getattr(j, 'contrato_anios', 2) or 2)
@@ -428,38 +381,3 @@ def datos(estado: dict, destinos: list) -> dict:
             logger.error(f"No se pudo leer el dato de la tarjeta {destino}: {e}")
     estado['_hub_datos'] = (clave, ahora, r)
     return r
-
-
-# ════════════════════════════════════════════════════════════ dibujo
-def dibujar(screen, rect: pygame.Rect, titulo: str, sub: str, dato: Optional[tuple], fuerte: bool,
-            pendientes: int = 0) -> None:
-    """Una tarjeta: título, la cifra que importa, sus filas y, si hay sitio, para qué sirve."""
-    r = pygame.Rect(rect)
-    M.vineta(screen, r, M.PAPEL, borde=6 if fuerte else M.BORDE)
-    cab = pygame.Rect(r.x, r.y, r.width, 40)
-    pygame.draw.rect(screen, M.TINTA if fuerte else M.TONO, cab)
-    pygame.draw.line(screen, M.TINTA, (r.x, cab.bottom), (r.right - 1, cab.bottom), M.BORDE)
-    M.texto(screen, titulo, (r.x + 14, cab.centery + 2), 30, 'titulo', M.PAPEL if fuerte else M.TINTA, 'midleft',
-            r.width - 64, 20)
-    if pendientes:
-        M.punto(screen, (r.right - 24, cab.centery), pendientes)
-    alta = r.height >= 220
-    y = r.y + 72
-    if dato is None:
-        M.parrafo(screen, sub, (r.x + 14, r.y + 56, r.width - 28, r.height - 68), 18, color=M.GRIS)
-        return
-    cifra, que, filas, alerta = dato
-    d = M.texto(screen, cifra, (r.x + 14, y), 48 if alta else 40, 'titulo', M.ROJO if alerta else M.TINTA, 'midleft',
-                r.width // 2, 24)
-    M.texto(screen, que, (d.right + 12, y + 2), 18, 'negrita', ancla='midleft', ancho=r.right - d.right - 26, minimo=14)
-    fondo = r.bottom - (36 if alta else 4)
-    y = r.y + 100
-    for texto, valor in filas[:max(0, (fondo - y) // 24)]:
-        pygame.draw.line(screen, M.PISTA, (r.x + 14, y), (r.right - 14, y))
-        w = M.texto(screen, valor, (r.right - 14, y + 13), 16, 'negrita', ancla='midright', ancho=r.width // 3,
-                    minimo=14).width if valor else 0
-        M.texto(screen, texto, (r.x + 14, y + 13), 16, ancla='midleft', ancho=r.width - w - 40, minimo=14)
-        y += 24
-    if alta:
-        M.texto(screen, sub, (r.x + 14, r.bottom - 18), 15, color=M.GRIS, ancla='midleft', ancho=r.width - 28,
-                minimo=14)

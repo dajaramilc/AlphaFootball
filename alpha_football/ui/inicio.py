@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 ALPHA FOOTBALL — Pantalla de inicio «Noche de estadio».
-Panel negro en diagonal con el logo y las opciones; a la derecha, doce jugadores que se turnan. Los clips salen de
+Panel negro en diagonal con el logo y las opciones, cada una con su color; a la derecha, el dibujo de la señalada
+(escenas_menu.py) y, en la primera, doce jugadores que se turnan. Los clips salen de
 assets/inicio (los hace herramientas/exportar_inicio.py) y los leen dos hilos: si un cuadro no está listo se ve el
 anterior, y si falta un clip se ve el estadio quieto. El menú nunca espera por ellos.
 
@@ -23,7 +24,7 @@ from pathlib import Path
 import pygame
 
 from alpha_football import audio, rutas, save
-from alpha_football.ui import intro
+from alpha_football.ui import escenas_menu, intro
 from alpha_football.ui.foco import mover_foco
 
 logger = logging.getLogger(__name__)
@@ -38,6 +39,7 @@ QUIETO = 1.7                 # el momento de la jugada que se ve con las animaci
 ENTRADA_CORTA = 0.45         # al volver de otra pantalla la entrada empieza aquí: solo deslizan las opciones
 FIN_ENTRADA = 2.0
 MARGEN_LOGO = 20             # aire alrededor del logo en sus archivos
+CAMBIO = 0.34                # lo que tarda en entrar el dibujo de otra opción
 ADELANTO = 8                 # cuadros que se leen por adelantado
 CANTIDADES = ("No hay partidas guardadas", "Una partida guardada", "Dos partidas guardadas", "Tres partidas guardadas",
               "Cuatro partidas guardadas", "Cinco partidas guardadas")
@@ -266,14 +268,15 @@ def _fuente(archivo: str, tam: int) -> pygame.font.Font:
         return pygame.font.Font(None, tam)
 
 
-@lru_cache(maxsize=64)
-def _letras(texto: str, archivo: str, tam: int) -> pygame.Surface:
-    return _fuente(archivo, tam).render(texto, True, PAPEL)
+@lru_cache(maxsize=160)
+def _letras(texto: str, archivo: str, tam: int, color: tuple = PAPEL) -> pygame.Surface:
+    return _fuente(archivo, tam).render(texto, True, color)
 
 
-def _texto(screen: pygame.Surface, texto: str, x: float, base: float, tam: int, archivo: str = 'Teko-Bold.ttf') -> None:
+def _texto(screen: pygame.Surface, texto: str, x: float, base: float, tam: int, archivo: str = 'Teko-Bold.ttf',
+           color: tuple = PAPEL) -> None:
     """`base` es la línea donde se apoyan las letras."""
-    screen.blit(_letras(texto, archivo, tam), (round(x), round(base - _fuente(archivo, tam).get_ascent())))
+    screen.blit(_letras(texto, archivo, tam, color), (round(x), round(base - _fuente(archivo, tam).get_ascent())))
 
 
 @lru_cache(maxsize=4)
@@ -300,22 +303,86 @@ def _logo_en_camino(t: float, nombre: str) -> tuple:
 def _pintar_panel(screen: pygame.Surface, estado: dict, vista: dict) -> None:
     t, foco = vista['t'], vista['foco']
     _poligono(screen, [(0, 0), (640, 0), (470, H), (0, H)], TINTA)
-    _poligono(screen, [(653, 0), (663, 0), (493, H), (483, H)], PAPEL)
-    for i, (texto, _ayuda, _accion) in enumerate(vista['opciones']):
+    _poligono(screen, [(646, 0), (663, 0), (493, H), (476, H)], color_modo(vista['opciones'][estado['menu_foco']][2])[0])
+    for i, (texto, _ayuda, accion) in enumerate(vista['opciones']):
         dx = -560 * (1 - _frena(t, 0.45 + i * 0.05, 0.8 + i * 0.05))
         elegida, y = _entre(1 - abs(foco - i)), rect_opcion(i).y
-        if elegida > 0.01:
-            x, ancho = dx - 30, 30 + (520 - i * 10) * elegida
-            _poligono(screen, [(x + 13, y), (x + ancho + 13, y), (x + ancho, y + 45), (x, y + 45)], ROJO)
-        _texto(screen, texto, 72 + dx + elegida * 12, y + 36, 42 if elegida > 0.5 else 36)
+        fondo, letra = color_modo(accion)
+        if elegida > 0.01:                                 # la elegida se sale de la fila: más alta, más ancha y de su color
+            x, ancho, sobra = dx - 30, 30 + (536 - i * 11) * elegida, 6 * elegida
+            _poligono(screen, [(x + 13, y - sobra), (x + ancho + 13, y - sobra), (x + ancho, y + 45 + sobra), (x, y + 45 + sobra)], fondo)
+        tam = 32 + 4 * round(5 * elegida)
+        _texto(screen, texto, 72 + dx - elegida * 8, y + 23 + tam * .37, tam, color=letra if elegida > 0.5 else (176, 176, 176))
     if t > 0.6:
-        _texto(screen, vista['opciones'][estado['menu_foco']][1], 72, 690, 20, 'ArchivoNarrow-Bold.ttf')
+        _texto(screen, vista['opciones'][estado['menu_foco']][1], 72, 700, 20, 'ArchivoNarrow-Bold.ttf')
         if estado.get('menu_error'):
             ancho = _letras(estado['menu_error'], 'ArchivoNarrow-Bold.ttf', 20).get_width()
             _poligono(screen, [(0, 200), (85 + ancho + 13, 200), (85 + ancho, 236), (0, 236)], ROJO)
             _texto(screen, estado['menu_error'], 72, 225, 20, 'ArchivoNarrow-Bold.ttf')
         elif estado.get('aviso_version'):
             _texto(screen, str(estado['aviso_version'])[:60], 72, 225, 20, 'ArchivoNarrow-Bold.ttf')
+
+
+def color_modo(accion: str) -> tuple:
+    """(color de la franja, color de su letra) de una opción."""
+    return escenas_menu.MODOS.get(accion, escenas_menu.MODOS['continuar'])[:2]
+
+
+def _pintar_lado(screen: pygame.Surface, vista: dict, accion: str, dt: float) -> None:
+    """A la derecha, el dibujo de la opción señalada; la primera de la lista enseña a los jugadores en movimiento."""
+    x0, quieto = _turnos.clips.x, vista['quieto']
+    tam = (W - x0, H)
+
+    def escena(modo):
+        pintar = escenas_menu.MODOS.get(modo, (None, None, None))[2]
+        return None if modo == vista['opciones'][0][2] else pintar
+
+    def lista(modo):
+        return escena(modo) is None or escenas_menu.lista(('modo', modo), tam)
+    if vista['modo'] is None:
+        vista['modo'] = accion
+    if accion != vista['modo'] and vista['cambio'] is None:
+        if not lista(accion):
+            if quieto:
+                escenas_menu.imagen(('modo', accion), tam, escena(accion), True)
+            else:
+                escenas_menu.preparar(('modo', accion), tam, escena(accion), 0)
+        if lista(accion):
+            vista['cambio'] = None if quieto else [vista['modo'], 0.0]
+            vista['modo'] = accion
+
+    def imagen(modo):
+        img = escenas_menu.imagen(('modo', modo), tam, escena(modo), True)[0]
+        if img is not None:
+            img.set_alpha(None)
+        return img or _turnos.clips.estadio
+
+    def pintar(modo):
+        if escena(modo) is None:
+            _turnos.pintar(screen, vista['jugada'], quieto)
+        else:
+            screen.blit(imagen(modo), (x0, 0))
+    cambio = vista['cambio']
+    if cambio is None:
+        pintar(vista['modo'])
+    else:                                                  # el dibujo nuevo entra en diagonal, con su color por delante
+        cambio[1] += dt
+        k = intro.suave(cambio[1] / CAMBIO)
+        entran_jugadores = escena(vista['modo']) is None
+        fuera = cambio[0] if not entran_jugadores else vista['modo']
+        pintar(fuera)
+        x = _mezcla(1500, 460, k) if not entran_jugadores else _mezcla(460, 1500, k)
+        otra = imagen(cambio[0] if entran_jugadores else vista['modo'])
+        _pegar_en_diagonal(screen, otra, (x0, 0), x, 170)
+        _poligono(screen, [(x - 60, 0), (x, 0), (x - 170, H), (x - 230, H)], color_modo(vista['modo'])[0])
+        if cambio[1] >= CAMBIO:
+            vista['cambio'] = None
+    if escena(vista['modo']) is not None and vista['cambio'] is None:
+        _turnos.clips.pedir([])                            # nadie los ve: que no lean cuadros
+    if not quieto and vista['t'] > FIN_ENTRADA and vista['cambio'] is None:      # los demás dibujos, uno a uno y sin prisa
+        falta = next((m for _t, _a, m in vista['opciones'] if not lista(m)), None)
+        if falta:
+            escenas_menu.preparar(('modo', falta), tam, escena(falta), 5)
 
 
 def _pintar_corte(screen: pygame.Surface, t: float) -> None:
@@ -341,7 +408,7 @@ def _abrir(estado: dict) -> dict:
     larga = intro.pendiente()
     return {'opciones': opciones(), 'quieto': quieto, 'antes': None,
             't': FIN_ENTRADA if quieto else 0.0 if larga else ENTRADA_CORTA, 'corta': not larga,
-            'jugada': 0.0, 'foco': float(estado.get('menu_foco', 0) or 0)}
+            'jugada': 0.0, 'modo': None, 'cambio': None, 'foco': float(estado.get('menu_foco', 0) or 0)}
 
 
 def mostrar(screen: pygame.Surface, estado: dict, teclas: list, mouse: tuple, clic: tuple | None,
@@ -355,7 +422,8 @@ def mostrar(screen: pygame.Surface, estado: dict, teclas: list, mouse: tuple, cl
     vista['antes'] = ahora
     if not intro.tapando():            # la intro se desvanece sobre el primer cuadro del menú, que la espera
         vista['t'] += dt
-        vista['jugada'] += dt
+        if vista['modo'] in (None, vista['opciones'][0][2]) or vista['cambio']:
+            vista['jugada'] += dt
 
     lista = vista['opciones']
     n = len(lista)
@@ -380,7 +448,7 @@ def mostrar(screen: pygame.Surface, estado: dict, teclas: list, mouse: tuple, cl
         vista['foco'] + falta * (1 - math.exp(-dt * 16))
 
     screen.fill(TINTA)
-    _turnos.pintar(screen, vista['jugada'], vista['quieto'])
+    _pintar_lado(screen, vista, lista[foco][2], dt)
     _pintar_panel(screen, estado, vista)
     logo, esquina = _logo_en_camino(FIN_ENTRADA if vista['corta'] else vista['t'], 'logo_blanco.png')
     if logo is not None:
