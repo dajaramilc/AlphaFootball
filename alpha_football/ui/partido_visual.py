@@ -79,20 +79,12 @@ def fila_penal(i: int) -> pygame.Rect:
 _actual: dict = {'ctx': None}
 
 
-def _neutral(estado: dict) -> bool:
-    """Una final de copa: se juega en un estadio grande que no es de ninguno."""
-    p = estado.get('partido_copa_dict') if estado.get('match_mode') == 'copa' else None
-    return isinstance(p, dict) and 'Final' in (p.get('fase'), p.get('ronda'))
-
-
 def _partido(estado: dict, local: Any, visitante: Any) -> dict:
     """Lo que se guarda mientras dura el partido: el reparto vestido y la última viñeta lista."""
     ctx = estado.get('sim_ctx')
     if _actual.get('ctx') is not ctx or ctx is None or _actual.get('equipos') != (id(local), id(visitante)):
         _actual.clear()
         _actual.update(ctx=ctx, equipos=(id(local), id(visitante)), reparto=V.Reparto(local, visitante, estado), capas=None, goles_pedidos=set(), goles_hechos=set(), vivas_pedidas=set(), vivas_hechas=set())
-        if _neutral(estado):
-            _actual['reparto'].talla = ''
     return _actual
 
 

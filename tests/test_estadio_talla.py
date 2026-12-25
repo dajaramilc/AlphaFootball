@@ -15,7 +15,7 @@ pygame.display.set_mode((1280, 720))
 from alpha_football import ciudad, momentos as MO, noticias as N
 from alpha_football.paises import nombre_copa
 from alpha_football.ui import figuras_tinta as F, fondos, gol_animado as GA, laminas as L, momento_screen as MS, momentos_campeon as MC
-from alpha_football.ui import momentos_color as C, momentos_motor as MM, momentos_utileria as U, partido_visual as PV, vinetas as V
+from alpha_football.ui import momentos_color as C, momentos_motor as MM, momentos_utileria as U, vinetas as V
 from test_momentos_escenas import momento
 from test_revision_v291 import estado_carrera
 
@@ -67,9 +67,13 @@ def test_la_final_es_neutral():
     e['match_mode'] = 'copa'
     for p, neutral in (({'fase': 'Final'}, True), ({'fase': 'Semifinal'}, False), ({}, False)):
         e['partido_copa_dict'] = p
-        assert PV._neutral(e) is neutral
+        assert V.cancha_neutral(e) is neutral
+        assert V.Reparto(e['mi_equipo'], e['liga'].equipos[1], e).talla == ('' if neutral else 'p')
     e['match_mode'], e['partido_copa_dict'] = 'liga', {'fase': 'Final'}
-    assert not PV._neutral(e)
+    assert not V.cancha_neutral(e)
+    for k in ('torneo_libre', 'reto_partido'):
+        for neutral in (True, False):
+            assert V.cancha_neutral({k: {'t': {'reglas': {'neutral': neutral}}}}) is neutral
 
 
 def test_la_noticia_sabe_que_copa_es():

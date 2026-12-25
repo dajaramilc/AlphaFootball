@@ -85,6 +85,16 @@ def _de_traje(r: dict) -> Y.Persona:
     return Y.Persona(r, dict(ROPA_DT), None, ('dt', tuple(r.values())))
 
 
+def cancha_neutral(estado: Optional[dict]) -> bool:
+    """Una final de copa, o un torneo o reto en cancha neutral: el estadio es grande y no es de ninguno."""
+    estado = estado or {}
+    otro = estado.get('torneo_libre') or estado.get('reto_partido')
+    if otro:
+        return bool(((otro.get('t') or {}).get('reglas') or {}).get('neutral'))
+    p = estado.get('partido_copa_dict') if estado.get('match_mode') == 'copa' else None
+    return isinstance(p, dict) and p.get('fase') == 'Final'
+
+
 class Reparto:
     """Los dos equipos de un partido ya vestidos: reparto.de(jugador, lado) da a cualquiera con su número."""
 
@@ -92,7 +102,7 @@ class Reparto:
         self.fichas = dict(zip('lv', Y.fichas_partido(local, visitante)))
         self.dorsales = {'l': identidad.dorsales(local), 'v': identidad.dorsales(visitante)}
         self.equipos, self.estado, self._hechos = {'l': local, 'v': visitante}, estado, {}
-        self.talla = talla_estadio(estado, local)                # se juega en la casa del local
+        self.talla = '' if cancha_neutral(estado) else talla_estadio(estado, local)      # si no, en la casa del local
 
     def de(self, j: Any, lado: str, portero: Optional[bool] = None) -> Optional[Y.Persona]:
         if j is None:
