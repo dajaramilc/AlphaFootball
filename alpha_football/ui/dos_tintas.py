@@ -4,6 +4,7 @@ ALPHA FOOTBALL — DOS TINTAS
 Color para las láminas en blanco y negro (Retos y Copa Alpha): la tinta sigue negra, el papel sigue blanco y los grises
 toman un color. Lo que ya traía color (camisetas, banderas, tarjetas) queda como estaba.
 
+    with con_piel(): ...        dibujar la lámina con la gente a color, antes de teñirla
     duotono(lamina, color)      la escena a color            metal(copa, 'oro')     una pieza gris vuelta metal
     rayos(...), papelitos(...)  fondo de impacto y confeti   sobre(color)           tinta o papel, lo que se lea mejor
 """
@@ -77,6 +78,14 @@ def duotono(s: pygame.Surface, color, luz: float = .3) -> pygame.Surface:
     propio = mascara.to_surface(pygame.Surface(s.get_size(), pygame.SRCALPHA), setsurface=base.convert_alpha(), unsetcolor=(0, 0, 0, 0))
     listo.blit(propio, (0, 0))
     return listo
+
+
+def con_piel():
+    """Lo que se dibuje dentro lleva la piel y el pelo en su color: así `duotono` los respeta y nadie queda verde ni azul."""
+    from alpha_football.ui import momentos_color as C
+    from alpha_football.ui import personajes as PJ
+    pelo = {gris: tono for n in ('castano', 'castano_claro', 'rubio') for gris, tono in zip(PJ.COLORES[n], C.PELO[n])}
+    return PJ.con_paleta({**pelo, **dict(zip(PJ.PIELES[1:], C.PIEL[1:]))})
 
 
 def metal(s: pygame.Surface, tono='oro') -> pygame.Surface:

@@ -1069,7 +1069,9 @@ def _fondo_final(escena: str, datos: dict, rid: str) -> pygame.Surface:
     color, arriba = A.COLOR[rid], 226
     s = pygame.Surface((M.ANCHO, M.ALTO))
     s.blit(D.rayos((M.ANCHO, M.ALTO), (860, 420), color, D.oscuro(color, .16), 20), (0, 0))
-    lamina = D.duotono(L.dibujar(escena, datos, 520, M.ALTO - arriba - 22, ORDEN.index(rid)), color, .3)
+    with D.con_piel():
+        lamina = L.dibujar(escena, datos, 520, M.ALTO - arriba - 22, ORDEN.index(rid))
+    lamina = D.duotono(lamina, color, .3)
     h = lamina.get_height()
     s.blit(D.recortada(lamina, [(0, 0), (508, 0), (440, h), (0, h)], 0), (0, arriba))
     pygame.draw.line(s, M.TINTA, (511, arriba), (441, arriba + h), 9)

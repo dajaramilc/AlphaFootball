@@ -133,6 +133,20 @@ def test_color_y_mi_club():
     print("  test_color_y_mi_club: OK")
 
 
+def test_piel_natural():
+    """Al teñir una escena, la piel se queda en su color: nadie sale verde."""
+    from alpha_football.ui import dos_tintas as D
+    from alpha_football.ui import personajes as PJ
+    for gris in PJ.PIELES[1:]:
+        with D.con_piel():
+            tono = PJ._gris(gris)
+        s = pygame.Surface((8, 8))
+        s.fill(tono)
+        assert max(tono) - min(tono) > 20 and D.duotono(s, (54, 150, 84)).get_at((4, 4))[:3] == tuple(tono), gris
+    assert PJ._gris(108) == (108, 108, 108)                 # fuera del bloque todo sigue en tinta
+    print("  test_piel_natural: OK")
+
+
 def test_previa():
     """Todos los tamaños caben en su panel, con o sin clubes elegidos."""
     nombres = list(CLUBES)

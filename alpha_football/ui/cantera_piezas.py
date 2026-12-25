@@ -245,8 +245,12 @@ TINTAS = {'telefono': NARANJA, 'entreno': VERDE, 'pelea': TEJA, 'banca': AZUL, '
 
 def escena(screen, rect, nombre: str, a: F.Persona, b: F.Persona, n: int = 0, quieto: bool = False, turno: int = 0) -> bool:
     r = pygame.Rect(rect)
-    return poner(screen, r, ('escena', nombre, a.clave, b.clave, n), lambda: D.duotono(L.encuadrar(lambda c: ESCENAS[nombre](c, a, b, n), *r.size), TINTAS.get(nombre, VERDE)),
-                 quieto, (40, 40, 40), turno)
+
+    def crear():
+        with D.con_piel():
+            s = L.encuadrar(lambda c: ESCENAS[nombre](c, a, b, n), *r.size)
+        return D.duotono(s, TINTAS.get(nombre, VERDE))
+    return poner(screen, r, ('escena', nombre, a.clave, b.clave, n), crear, quieto, (40, 40, 40), turno)
 
 
 # ════════════════════════════════════════════════════════════ datos dibujados

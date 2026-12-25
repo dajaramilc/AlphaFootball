@@ -56,7 +56,9 @@ def escena(nombre: str, datos: dict, tam: tuple, rid: str, luz: float = .3) -> p
     """Una lámina con el color del reto (guardada)."""
     def crear():
         try:
-            return D.duotono(L.dibujar(nombre, datos, *tam, ORDEN.index(rid)), COLOR[rid], luz)
+            with D.con_piel():
+                s = L.dibujar(nombre, datos, *tam, ORDEN.index(rid))
+            return D.duotono(s, COLOR[rid], luz)
         except Exception as e:
             logger.error(f"retos: no se pudo pintar {nombre}: {e}", exc_info=True)
             s = pygame.Surface(tam)

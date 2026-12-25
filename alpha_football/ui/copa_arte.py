@@ -276,7 +276,9 @@ def lamina_campeon(nombre: str, tam: tuple, color: tuple, escena: str = 'copa_ar
         if len(_LAMINAS) > 12:
             _LAMINAS.clear()
         try:
-            _LAMINAS[clave] = D.duotono(L.dibujar(escena, {'clubes': [{'nombre': nombre}, {'nombre': nombre}], 'goles': (2, 0)}, *tam, 3), color, .3)
+            with D.con_piel():
+                s = L.dibujar(escena, {'clubes': [{'nombre': nombre}, {'nombre': nombre}], 'goles': (2, 0)}, *tam, 3)
+            _LAMINAS[clave] = D.duotono(s, color, .3)
         except Exception as e:
             logger.error(f"copa: no se pudo pintar al campeón: {e}", exc_info=True)
             s = pygame.Surface(tam)
