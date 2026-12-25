@@ -73,10 +73,9 @@ def manejar(estado: dict, teclas: list, click) -> Optional[str]:
 def aporta(estado: dict, j: Any) -> str:
     r = K.rango(j)
     if r:
-        sube = {1: "sube", 2: "sube", 3: "se nota", 4: "se nota", K.ALPHA: "se dispara"}[r]
-        t = f"{K.RANGO[r]}: con él en la cancha, sus compañeros rinden un {K.porciento(r)} más. Al ganar, la moral {sube} (+{K.GANAR[r]}); al perder llega el {round(K.PERDER[r] * 100)} % del golpe."
+        t = f"{K.RANGO[r]}: con él en la cancha, sus compañeros rinden un {K.porciento(r)} más. Ganar sube la moral {K.GANAR[r]} más; de una derrota llega al plantel el {round(K.PERDER[r] * 100)} %."
         if r == 4:
-            t += f" A ALPHA llega con {K.ALPHA_CINTA} partidos de cinta."
+            t += f" Será ALPHA con {K.ALPHA_CINTA} partidos de capitán."
         return t
     if getattr(j, 'rasgo', None) and j.personalidad in ('polemico', 'mercenario'):
         return "No es líder y con ese carácter no lo será: la cinta le queda de adorno. No suma nada en la cancha."

@@ -784,9 +784,9 @@ def _ayuda_capitan(estado: dict) -> list:
     from alpha_football.ui import capitan_ventana as V
     n = len(V.lista(estado))
     return [(_union(V.rect_carta(i, n) for i in range(n)), "Candidatos",
-             "Los que más mandan: de Líder 1 a Líder ALPHA. El liderazgo sale del rasgo, el carácter, la edad, lo mental y los partidos con la cinta."),
+             "De Líder 1 a ALPHA. Cuentan el rasgo, el carácter, la edad, lo mental y los partidos con la cinta."),
             (R(V.R_VENTANA.x + 18, V.R_CERRAR.y - 142, V.R_VENTANA.width - 36, 134), "Qué cambia",
-             "Lo que da según su rango y a quién le sube o le baja la moral. Si queda corto para el tamaño del club, el plantel se desanima."),
+             "Lo que da según su rango y a quién le mueve la moral. Si queda corto para el club, el plantel se desanima."),
             (V.R_CONFIRMAR, "Darle la cinta", "Lo nombra capitán (Enter)."), (V.R_CERRAR, "Cerrar", "Todo queda como estaba (Esc).")]
 
 
@@ -1489,7 +1489,7 @@ def _items_direccion(estado: dict, en_partido: bool) -> list:
          "Elige un jugador: FICHA abre todos sus datos (tecla V) y COMPARAR lo pone al lado de otro (tecla X)."),
         (_union([T.R_COBRA_LIBRES, T.R_COBRA_CORNERS]), "Balón parado",
          "Elige un jugador y márcalo para que cobre tiros libres o córners; sin marca, cobra el de mejor técnica."),
-        (T.R_CAPITAN, "Capitán", "La cinta (tecla C). Cuanto más alto su rango de líder, más rinde el resto. En rojo: le queda grande a este club."),
+        (T.R_CAPITAN, "Capitán", "La cinta (tecla C). A más rango de líder, más rinde el resto. En rojo: le queda grande la cinta."),
         (T._FICHA, "Ficha", "Atributos y estado del jugador."),
         (T._FICHA, "Energía", "Negra bien; menos de 70 rinde menos; roja (<55) se cansa el doble."),
         (T._FICHA, "Forma", "Pésima, mala, normal, buena o imparable (últimas 5 notas). El imparable titila en rojo en el campo."),   # v0.4.26.0

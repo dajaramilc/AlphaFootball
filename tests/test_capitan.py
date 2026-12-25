@@ -231,7 +231,9 @@ def test_la_cinta_le_queda_grande():
 
 
 def test_nombrar_y_que_cueste():
+    from alpha_football import crecimiento
     e, mi = _nueva()
+    crecimiento._poner(mi, 10)                              # club de barrio: cualquiera da la talla
     js = mi.jugadores
     K.revisar(e)
     assert mi.capitan == js[4].id and K.capitania(e)['interino']

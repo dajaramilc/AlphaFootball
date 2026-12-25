@@ -195,7 +195,7 @@ def previsto(estado: dict, j: Any) -> dict:
     pronto = not gratis and _pronto(estado)
     manda = liderazgo(j)
     plantel = MORAL_PLANTEL_FLOJO if manda < FLOJO else 0
-    if not gratis and manda >= MANDA and manda > liderazgo(viejo):
+    if not gratis and not falta(estado, j) and manda >= MANDA and manda > liderazgo(viejo):
         plantel = MORAL_PLANTEL
     if viejo is not None and falta(estado, viejo) and not falta(estado, j):
         plantel += MORAL_ARREGLO             # por fin uno a la altura
@@ -236,6 +236,8 @@ def _noticia(estado: dict, j: Any, r: dict) -> None:
         cuerpo = f"El técnico de {club} le puso la cinta a {_nombre(j)}. "
         if r['pronto']:
             cuerpo += "Es el segundo cambio en pocas semanas: en el vestuario piden que la próxima vez la cinta venga con velcro. "
+        elif falta(estado, j):
+            cuerpo += f"Hubo aplausos, pero cortos: un club {_que_club(estado)} esperaba a alguien con más mando. "
         elif liderazgo(j) >= MANDA:
             cuerpo += "El plantel aplaudió. Hasta el utilero, que nunca opina, dijo que sí con la cabeza. "
         elif liderazgo(j) < FLOJO:
@@ -435,7 +437,9 @@ def _reclama_plantel(estado: dict, cap: Any, mejor: Any) -> None:
                "eso pesa.")
     cierre = ("No lo digo por mí. Bueno, un poco sí." if mejor is not None else
               "El problema es que ninguno de nosotros da la talla. Traiga a alguien que mande, míster.")
-    C.enviar(estado, 'jugador', "La cinta le queda grande", f"Míster, hablo por el vestuario. {que} El ánimo está bajando. {cierre}",
+    otra = capitania(estado)['corto'] > AVISO_PLANTEL
+    C.enviar(estado, 'jugador', "Seguimos igual con la cinta" if otra else "La cinta le queda grande",
+             f"Míster, {'otra vez yo' if otra else 'hablo por el vestuario'}. {que} El ánimo está bajando. {cierre}",
              C.accion('team_screen', "ELEGIR CAPITÁN", ventana='capitan'), jugador=habla)
 
 
@@ -444,9 +448,9 @@ def _reclama_presidente(estado: dict, cap: Any, mejor: Any, primera: bool) -> No
     mi, dc = estado['mi_equipo'], estado['datos_carrera']
     dc['confianza'] = max(0, min(100, D.confianza(estado) + CONFIANZA_CORTO))
     salida = (f"En el plantel está {C.negrita(_nombre(mejor))}, que es {RANGO[rango(mejor)]}. Yo solo digo." if mejor is not None else
-              f"Si no hay a quién dársela, busque en el mercado un {RANGO[pedido(estado)]}. O forme uno, pero que no sea para mi nieto.")
+              f"Si no hay a quién dársela, busque en el mercado un {RANGO[pedido(estado)]}. O forme uno, pero rápido: no quiero verlo por televisión desde el asilo.")
     C.enviar(estado, 'presidente', "Tenemos que hablar de la cinta" if primera else "Otra vez la cinta, míster",
-             f"Míster, esto es un club {_que_club(estado)} y {C.negrita(_nombre(cap))} es {RANGO[rango(cap)].lower() if rango(cap) else 'cualquier cosa menos un líder'}. "
+             f"Míster, esto es un club {_que_club(estado)} y {C.negrita(_nombre(cap))} es {RANGO[rango(cap)] if rango(cap) else 'cualquier cosa menos un líder'}. "
              f"El plantel está desanimado y en el palco ya lo comentan: la directiva confía un poco menos en usted. {salida}",
              C.accion('team_screen', "ELEGIR CAPITÁN", ventana='capitan'), jugador=cap)
     if primera:
