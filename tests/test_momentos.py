@@ -89,6 +89,26 @@ def test_tallas():
     assert vistos == {'dormido', 'humilde'}, vistos
 
 
+def test_primer_dia_con_noticias():
+    from alpha_football import noticias as N
+    vistos = set()
+    for clase in MO.PRIMER_DIA:
+        e = _limpia()
+        e['datos_carrera'].pop('noticias', None)
+        e['dt_nombre'] = "Bartolomé Rodríguez de la Santísima Trinidad"
+        real, MO.talla = MO.talla, lambda _e, c=clase: c
+        try:
+            MO.inicio(e)
+        finally:
+            MO.talla = real
+        ns = N.lista(e)
+        assert len(ns) == 3 and ns[0]['tipo'] == 'dt_cambio' and MO.pendiente(e)['talla'] == clase
+        assert not any('{' in n['titular'] + n['cuerpo'] or n['titular'].endswith('…') for n in ns), ns
+        vistos.add(ns[0]['cuerpo'])
+        json.dumps(ns)
+    assert len(vistos) == len(MO.PRIMER_DIA)
+
+
 def _todos(e):
     j = e['mi_equipo'].jugadores[5]
     for t in MS.LLEGADAS:

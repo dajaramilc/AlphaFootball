@@ -116,6 +116,40 @@ def talla(estado: dict) -> str:
     return 'gigante' if puesto < 2 or _once(mi) >= 84 else 'grande' if puesto < n * .4 else 'modesto'
 
 
+PRIMER_DIA = {   # talla -> (titular, cuerpo, qué dice la figura, su titular)
+    'gigante': ("{dt} toma el mando de {club}", "Hubo más cámaras que preguntas. En {club} se gana o se explica, y las explicaciones aquí duran poco.",
+                "El míster ya sabe dónde llegó. La vitrina está ahí para que la mire todos los días.", "{j} le muestra la vitrina al técnico"),
+    'grande': ("{club} le entrega el equipo a {dt}", "La hinchada llenó la tribuna del entrenamiento. Quiere pelear arriba, y que nadie le pida paciencia.",
+               "Hay plantel para dar pelea. Ahora falta que la pelota se entere.", "{j}: «Hay plantel para dar pelea»"),
+    'modesto': ("{dt} llega a {club} con más ganas que plata", "La presentación fue en la sala de siempre, con tinto y galletas. La meta es sumar temprano y dormir tranquilos.",
+                "Aquí nadie promete copas. Prometemos correr.", "{j}: «Prometemos correr»"),
+    'dormido': ("{dt} quiere despertar a {club}", "Segunda división y vitrina con polvo. En {club} todos hablan del ascenso, aunque algunos solo en voz baja.",
+                "Este equipo no es para esta división. Que se note en la tabla.", "{j}: «Este equipo no es de segunda»"),
+    'humilde': ("{club} presenta a {dt} en la cancha auxiliar", "La nómina cabe en una servilleta y el perro del estadio salió en todas las fotos. Desde ahí, todo es ganancia.",
+                "Somos pocos y nos conocemos. Eso ya es media táctica.", "{j}: «Somos pocos y nos conocemos»"),
+}
+
+
+def _noticias_del_primer_dia(estado: dict, clase: str, figura: Any) -> None:
+    """Para que la carrera no arranque con el periódico en blanco."""
+    from alpha_football import noticias as N
+    mi, liga = estado['mi_equipo'], estado.get('liga')
+    dt = estado.get('dt_nombre') or "El nuevo técnico"
+    titular, cuerpo, dice, corto = PRIMER_DIA[clase]
+    rivales = [e for e in getattr(liga, 'equipos', None) or [] if e is not mi]
+    if rivales:
+        top = sorted(rivales, key=_once, reverse=True)[:2]
+        N.publicar(estado, 'otro', N.titular(f"Arranca {liga.nombre}: {top[0].nombre}, el rival a vencer", f"{top[0].nombre}, el rival a vencer"),
+                   f"{N.negrita(top[0].nombre)} sale de favorito" + (f", con {top[1].nombre} respirándole en la nuca" if len(top) > 1 else "")
+                   + f". {mi.nombre} empieza con cero puntos, igual que todos. Por ahora.", importancia=3, categoria='previa', equipos=top)
+    if figura is not None:
+        N.publicar(estado, 'declaracion', N.titular(corto.format(j=figura.nombre_completo), corto.format(j=figura.apellido), f"Habló {figura.apellido}"),
+                   f"{N.negrita(figura.nombre_completo)}, la figura del plantel, recibió a {dt} con una frase: «{dice}»", importancia=4, equipos=[mi], jugadores=[figura])
+    N.publicar(estado, 'dt_cambio', N.titular(titular.format(dt=dt, club=mi.nombre), titular.format(dt=dt, club=getattr(mi, 'nombre_corto', '') or mi.nombre),
+                                              f"{mi.nombre} tiene técnico nuevo"),
+               cuerpo.format(dt=dt, club=mi.nombre), importancia=5, equipos=[mi])
+
+
 def inicio(estado: dict) -> None:
     """Empieza la carrera: tu llegada, distinta según el club, o la fundación si el club lo creaste tú."""
     try:
@@ -128,6 +162,7 @@ def inicio(estado: dict) -> None:
                    plaza=str(propio.get('reemplaza') or propio.get('reemplazado') or ''), ciudad=str(propio.get('ciudad') or ''), **datos)
         else:
             anotar(estado, 'inicio', mi.nombre, figura, **datos)
+            _noticias_del_primer_dia(estado, datos['talla'], figura)
     except Exception as e:
         logger.error(f"momentos: inicio: {e}", exc_info=True)
 
