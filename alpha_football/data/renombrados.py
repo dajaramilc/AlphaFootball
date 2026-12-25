@@ -6,7 +6,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
-CLUBES = {"Manchester Desunido": "City Rojo", "Man Desunido": "City Rojo", "Santos Dumont B": "Santos Dumont"}
+CLUBES = {"Manchester Desunido": "City Rojo", "Man Desunido": "City Rojo", "Santos Dumont B": "Santos Dumont",
+          "Real Madriz": "Real Vardrid", "Real Vadrid": "Real Vardrid", "R. Madriz": "R. Vardrid"}
 
 
 def _codigo(nombre: str) -> str:

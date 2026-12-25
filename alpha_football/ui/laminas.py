@@ -1220,14 +1220,14 @@ def retrato(p: F.Persona, w: int, h: int, fondo=M.TONO, espejo: bool = False, bo
     return M.capa(('retrato', p.clave, w, h, fondo, espejo, boca), crear)
 
 
-def en_pantalla(screen, rect, clave: tuple, pintar: Callable, borde: int = M.BORDE, estadio: str = '') -> None:
-    """Una escena dentro de `rect`, dibujada una sola vez por `clave`. `estadio`: la talla del de ese club (fondos.py)."""
+def en_pantalla(screen, rect, clave: tuple, pintar: Callable, borde: int = M.BORDE, estadio: str = '', copa: str = '') -> None:
+    """Una escena dentro de `rect`, dibujada una sola vez por `clave`. `estadio`: la talla del de ese club (fondos.py); `copa`: la que se ve (copas.py)."""
     r = pygame.Rect(rect)
 
     def crear():
-        with fondos.estadio(estadio):
+        with fondos.estadio(estadio), F.trofeo_de(copa):
             return encuadrar(pintar, *r.size)
-    screen.blit(M.capa(('escena', r.size, estadio) + clave, crear), r.topleft)
+    screen.blit(M.capa(('escena', r.size, estadio, copa) + clave, crear), r.topleft)
     if borde:
         pygame.draw.rect(screen, M.TINTA, r, borde)
 

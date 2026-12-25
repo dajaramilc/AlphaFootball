@@ -71,7 +71,7 @@ LIGAS_COPA = {'Champions': _EUROPA, 'Libertadores': _SUDAMERICA}
 
 # Identidad del club real detrás de cada parodia (tests de clasificados sin parodias repetidas).
 _IDENTIDAD_CLUB = {
-    'real_madrid': ('real madriz', 'real vadrid', 'real madrid'),
+    'real_madrid': ('real vardrid', 'real madrid'),
     'barcelona': ('farcelona',),
     'atletico': ('patetico',),
     'boca': ('boca',),

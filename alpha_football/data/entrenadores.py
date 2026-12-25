@@ -15,8 +15,7 @@ DT_REALES: dict[str, tuple[str, str]] = {
     "Chelsea Guarderia": ("Xabi Alonzo", "fullbackismo"),
     "Spurs sin Copas": ("Roberto De Zerbido", "dezerbismo"),
     # ── LaLiga ──
-    "Real Vadrid": ("José Mouriño", "haramball"),
-    "Real Madriz": ("José Mouriño", "haramball"),
+    "Real Vardrid": ("José Mouriño", "haramball"),
     "FC Farcelona": ("Hansi Flink", "flickismo"),
     "Patetico de Madriz": ("Diego Cimeone", "choloismo"),
     "Gordona": ("Michelín Sánchez", "dezerbismo"),

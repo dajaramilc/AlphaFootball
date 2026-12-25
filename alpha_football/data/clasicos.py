@@ -10,7 +10,7 @@ from __future__ import annotations
 from functools import lru_cache
 
 CLASICOS = [
-    ('real vadrid', 'farcelona'), ('patetico', 'real vadrid'), ('flaco de bilbao', 'suciedad'),
+    ('real vardrid', 'farcelona'), ('patetico', 'real vardrid'), ('flaco de bilbao', 'suciedad'),
     ('gordona', 'farcelona'),
     ('city rojo', 'billete'), ('higado', 'city rojo'), ('pechofrio', 'spurs'), ('chelsea', 'pechofrio'),
     ('flamenguito', 'flumando'), ('palmerinha', 'don pablo'), ('botaagua', 'flamenguito'),
@@ -18,7 +18,7 @@ CLASICOS = [
     ('talleres', 'belgrano'),
     ('pobres vagos', 'chanda fe'), ('aberica', 'deportivo casi'), ('narconal', 'junior daddy'),
     # v3.7.0 Europa: ligas de 12 (Premier, LaLiga, Serie A y sus 2ª).
-    ('real madriz', 'farcelona'), ('athletic de bilbao', 'suciedad'),
+    ('athletic de bilbao', 'suciedad'),
     ('manque pierda', 'sin monchi'), ('oxidado', 'sin estadio'), ('celta de viejo', 'depor tivo'),
     ('caramelo', 'higado'), ('petrodolar', 'sunderland'), ('algoritmo', 'palacete'),
     ('inter de milan', 'milan abuelo'), ('piamonte', 'inter de milan'), ('granate triste', 'piamonte'),
@@ -52,7 +52,7 @@ CLASICOS = [
     ('leeds', 'sheffield united'), ('leeds', 'burnley'), ('sunderland', 'middlesbrough'), ('petrodolar', 'middlesbrough'),
     ('bromista', 'hollywood'), ('towner', 'tractorista'), ('santitos', 'algoritmo'),
     # España
-    ('patetico', 'farcelona'), ('flaco de bilbao', 'real vadrid'), ('vallecansado', 'patetico'),
+    ('patetico', 'farcelona'), ('flaco de bilbao', 'real vardrid'), ('vallecansado', 'patetico'),
     ('pepinero', 'vallecansado'), ('acelerado', 'fabada'), ('depor tivo', 'fabada'), ('graná cf', 'almeríaso'),
     ('boqueron', 'graná cf'), ('boqueron', 'almeríaso'), ('chirigota', 'boqueron'), ('eibar', 'suciedad'),
     ('eibar', 'acelerado'), ('zaragozo', 'fenomeno'), ('pepinero', 'fenomeno'), ('palma-hand', 'chirigota'),

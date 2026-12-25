@@ -171,6 +171,14 @@ def ficha_club(estado: dict, liga: Any, equipo: Any) -> dict:
                                                  exigente=True)[2]
     except Exception as e:
         logger.error(f"No se pudo calcular el objetivo de {equipo.nombre}: {e}")
+    try:
+        from alpha_football import ciudad
+        niveles = ciudad.niveles_de_club(equipo, tipo, division)
+        ficha['ciudad'] = ciudad.nivel_general(niveles)
+        mejor = max(niveles, key=lambda k: niveles[k])
+        ficha['ciudad_mejor'] = ciudad.INSTALACIONES[mejor]['nombre'] if niveles[mejor] > ficha['ciudad'] else ''
+    except Exception as e:
+        logger.error(f"No se pudo leer la ciudad de {equipo.nombre}: {e}")
     fundado = estado.get('club_fundado')
     if fundado and fundado['club'] is equipo:          # tu club: el dinero y la meta que pactaste
         ficha.update(presupuesto=int(equipo.balance), objetivo=fundado['borrador']['meta']['texto'])

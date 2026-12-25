@@ -504,17 +504,17 @@ def _copa(screen, r, dato, estado, fuerte) -> None:
 
 
 def _copa_nacional(screen, r, dato, estado, fuerte) -> None:
-    from alpha_football.ui import trofeos
+    from alpha_football.ui import copas, trofeos
     _ficha(screen, r, "Copa nacional", dato, fuerte)
-    trofeos.trofeo(screen, 'liga', (r.right - 36, r.y + 74), 58)
+    trofeos.trofeo(screen, copas.codigo('nac', getattr(estado.get('liga'), 'tipo', '')), (r.right - 36, r.y + 74), 58)
 
 
 def _carrera(screen, r, dato, estado, fuerte) -> None:
     """Tus títulos, en negro y con el trofeo."""
-    from alpha_football.ui import trofeos
+    from alpha_football.ui import copas, trofeos
     _hoja(screen, r, TINTA, _SOMBRA, fuerte)
     titulos = sum(int(v) for k, v in dato[2][:3])
-    trofeos.trofeo(screen, 'liga', (r.right - 74, r.centery), 124, 3)
+    trofeos.trofeo(screen, copas.codigo('liga', getattr(estado.get('liga'), 'tipo', '')), (r.right - 74, r.centery), 124, 3)
     _titulo(screen, "Historial de carrera", (r.x + 18, r.y + 30), 226, PAPEL, 34)
     d = M.texto(screen, titulos, (r.x + 18, r.y + 86), 80, 'titulo', PAPEL, 'midleft')
     M.texto(screen, "título" if titulos == 1 else "títulos", (d.right + 12, r.y + 94), 22, 'negrita', PAPEL, 'midleft')

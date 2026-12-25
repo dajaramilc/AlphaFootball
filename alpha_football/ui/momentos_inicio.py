@@ -11,10 +11,10 @@ from typing import Any
 
 import pygame
 
-from alpha_football.ui import gol_animado as G, manga as M, momentos_color as C, momentos_utileria as U, vinetas as V
+from alpha_football.ui import copas, gol_animado as G, manga as M, momentos_color as C, momentos_utileria as U, vinetas as V
 from alpha_football.ui.esqueleto import POSES, corriendo
 from alpha_football.ui.gol_animado import _01, _acelera, _frena, _mix, _rebote, _suave
-from alpha_football.ui.momentos_campeon import AGACHA, OFRECE, TIRADO, _arco, _hincha
+from alpha_football.ui.momentos_campeon import AGACHA, OFRECE, TIRADO, _arco, _hincha, pais_de
 from alpha_football.ui.momentos_motor import CALIDO, ORO, PAPEL, SUELO, TINTA, H, Toma, W, anda, cambia, fiesta, habla, respira, ruido, serie, tramo
 
 # talla -> versión -> (lo que se lee al llegar, lo que dice el presidente, lo que respondes)
@@ -262,7 +262,7 @@ def llegada_dormido_b(e, c, t):
     c.fondo('sala_trofeos', 'alba', z0=.72)
     U.pedestal(c, 980, 230)
     limpia = tramo(t, SOPLO, 900)
-    U.copa(c, 'liga', 980, SUELO - 226, 1.05, 5 * math.sin((t - ACHIS) / 50) * math.exp(-(t - ACHIS) / 500) if t > ACHIS else 0, limpia)
+    U.copa(c, copas.codigo('liga', pais_de(e)), 980, SUELO - 226, 1.05, 5 * math.sin((t - ACHIS) / 50) * math.exp(-(t - ACHIS) / 500) if t > ACHIS else 0, limpia)
     if limpia < 1:
         c.humo(900, 480, (176, 168, 160), -3000, 5, 150, 80)
     pose, x = anda(0, 1900, -160, 640, serie((1900, 'parado'), (SOPLO - 300, {**POSES['parado'], 'to': -8, 'ca': -10}), (SOPLO, SOPLA, _frena), (SOPLO + 500, SOPLA), (ACHIS - 350, {**POSES['parado'], 'to': -12, 'ca': -34, 'bo': .8}),
@@ -367,7 +367,7 @@ def oficina_gigante_b(e, c, t):
     for i, cod in enumerate(('copa_nacional', 'champions', 'liga', 'intercontinental')):
         x = -420 + i * 330
         U.pedestal(c, x, 190)
-        U.copa(c, cod, x, SUELO - 186, .85, 0, .6)
+        U.copa(c, copas.codigo(cod, pais_de(e)), x, SUELO - 186, .85, 0, .6)
     hueco = 1180                                                         # el sitio vacío de la vitrina
     U.pedestal(c, hueco, 190)
     c.luz(hueco, 380, 280, (120, 96, 40), .5 + .4 * math.sin(t / 300))
@@ -966,7 +966,7 @@ def idea_gigante(e, c, t):
     c.fondo('sala_trofeos', 'alba', z0=.78)
     _goteras(c, t, (120, 560))
     U.pedestal(c, 1010, 220)
-    U.copa(c, 'liga', 1010, SUELO - 216, 1.1, 0, tramo(t, 2600, 1000))
+    U.copa(c, copas.codigo('liga', pais_de(e)), 1010, SUELO - 216, 1.1, 0, tramo(t, 2600, 1000))
     for i in range(3):
         c.humo(960 + i * 40, 420, (190, 182, 170), 2500 + i * 120, 3, 280, 80)
     pose, x = anda(300, 2500, 60, 780, serie((2500, {**POSES['parado'], 'b2': 70, 'ca': 6}), (2700, {**POSES['parado'], 'b2': 96, 'c2': 10, 'a2': 1}), (2950, {**POSES['parado'], 'b2': 70}), (3200, {**POSES['parado'], 'b2': 96, 'c2': 10, 'a2': 1}),

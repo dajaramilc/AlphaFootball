@@ -471,8 +471,7 @@ def _reparto(estado: dict, n: dict, equipos, jugadores) -> dict:
     from alpha_football.paises import nombre_copa
     texto = f"{n['titular']} {n['cuerpo']}"
     cual = next((t for t in ('intercontinental', 'champions', 'libertadores') if nombre_copa(t) in texto), None)
-    if cual:
-        d['copa'] = cual
+    d['copa'] = cual or _copa_de_casa(estado, texto, clubes[0] if clubes else None)
     talla = '' if cual and n['categoria'] == 'logro' else talla_estadio(estado, clubes[0]) if clubes else ''      # el título internacional se gana en campo neutral
     if talla:
         d['estadio'] = talla
@@ -482,6 +481,22 @@ def _reparto(estado: dict, n: dict, equipos, jugadores) -> dict:
         if dt:
             d.update(dt=str(dt.get('nombre') or ''), dt_edad=int(dt.get('edad') or 0), dt_pais=str(dt.get('nacionalidad') or ''))
     return dict(d, goles=goles) if goles else d
+
+
+def _copa_de_casa(estado: dict, texto: str, club) -> str:
+    """La copa que sale en la imagen cuando no es internacional (códigos de ui/copas.py): la que nombra la noticia o la de la liga del club."""
+    from alpha_football.ciudad import _liga_de
+    from alpha_football.paises import TIPOS_LIGA, nombre_copa, nombre_liga, tiene_2a
+    nombres = {nombre_copa(f'nac_{t}'): f'nac:{t}' for t in TIPOS_LIGA}
+    for t in TIPOS_LIGA:
+        nombres.setdefault(nombre_liga(t, 1), f'liga:{t}')
+        if tiene_2a(t):
+            nombres.setdefault(nombre_liga(t, 2), f'liga2:{t}')
+    cual = max((x for x in nombres if x and x in texto), key=len, default=None)      # el más largo: la 2ª puede llevar el nombre de la 1ª
+    if cual:
+        return nombres[cual]
+    tipo, division = _liga_de(estado, club)
+    return f"liga{'2' if division == 2 else ''}:{tipo}" if tipo else ''
 
 
 def _elegir_lamina(estado: dict, n: dict, equipos, jugadores) -> None:

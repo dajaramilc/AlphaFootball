@@ -20,7 +20,7 @@ LIGAS = {
         'Everton Caramelo': 'Everton F.C.',
     },
     'laliga': {
-        'Real Madriz': 'Real Madrid CF',
+        'Real Vardrid': 'Real Madrid CF',
         'FC Farcelona': 'FC Barcelona',
         'Patetico de Madriz': 'Atlético Madrid',
         'Girona Sorpresa': 'Girona FC',

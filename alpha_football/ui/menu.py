@@ -73,7 +73,7 @@ def _completar_con_datos(equipos: list, tipo: str, division: int, excluir=()) ->
     ni en `excluir`, los necesarios para llegar a 12. Devuelve solo los agregados (crudos).
     Posicional: el editor guarda la liga en el orden de los datos y no agrega ni quita clubes,
     así que los n editados son los n primeros de los datos (aunque se hayan renombrado:
-    'Real Vadrid' editado = 'Real Madriz' de los datos). Se agregan desde el índice n.
+    'Gordona' editado = 'Girona Sorpresa' de los datos). Se agregan desde el índice n.
     """
     faltan = _paises.EQUIPOS_POR_LIGA - len(equipos)
     if faltan <= 0:

@@ -189,6 +189,10 @@ _DIBUJOS = {'champions': _champions, 'libertadores': _libertadores, 'intercontin
 
 def imagen(cual: str, alto: int, halo: int = 0) -> pygame.Surface:
     """El trofeo a `alto` px; con `halo`, un filo de papel alrededor (sobre fondos oscuros)."""
+    if ':' in cual:                                          # la de una liga o una copa nacional: está en copas.py
+        from alpha_football.ui import copas
+        return copas.imagen(cual, alto, False, halo)
+
     def crear():
         k = alto / CAJA_H * DETALLE
         c = _Pluma(CAJA_W, CAJA_H, k)

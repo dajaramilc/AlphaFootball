@@ -30,7 +30,7 @@ def test_un_crack_rechaza_a_un_club_chico_aunque_pagues_la_clausula():
 
 
 def test_un_grande_lo_convence_y_pedir_mas_sueldo_se_nota():
-    e = _con_club('Real Vadrid')
+    e = _con_club('Real Vardrid')
     j, (club, _t, _d) = _crack(e, 'Bukayo Sacachispas')
     assert V.opinion(e, j, club)['quiere']
     j.exigencia = 1.0
@@ -41,7 +41,7 @@ def test_un_grande_lo_convence_y_pedir_mas_sueldo_se_nota():
 
 
 def test_el_ojeador_solo_trae_a_quien_vendria():
-    for nombre in ('Real Vadrid', 'Everton Caramelo', 'Once Faldas'):
+    for nombre in ('Real Vardrid', 'Everton Caramelo', 'Once Faldas'):
         e = _con_club(nombre)
         recs = N.recomendar_fichajes(e)
         print("   ", nombre, [(j.nombre_completo, j.overall, V.opinion(e, j, c)['texto']) for j, c, *_ in recs])

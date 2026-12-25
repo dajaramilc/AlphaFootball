@@ -39,7 +39,7 @@ def test_todos_con_ficha_y_colores():
 def test_renombrado_editado_y_nuevo():
     base = I.de('FC Farcelona')
     assert I.de(Equipo('Otro Nombre', 'x', 3, 'cruyffismo', 0, nombre_original='FC Farcelona')) == base
-    assert I.de('Real Madriz') == I.de('Real Vadrid')
+    assert I.de('Girona Sorpresa') == I.de('Gordona')
     propio = I.de({'nombre': 'FC Farcelona', 'identidad': {'principal': '#00FF00', 'dorsal': 7, 'medias': 'mal'}})
     assert propio['principal'] == (0, 255, 0) and propio['dorsal'] == 7 and propio['medias'] == base['medias']
     nuevo = I.de('Atlético Inventado')
@@ -115,7 +115,7 @@ def test_regiones_de_patrocinio():
         for club in orden[ini:fin + 1]:
             for marca in PATROCINIOS_REALES[club].values():
                 assert marca is None or marca in validas, (club, marca, region)
-    assert len(orden) - orden.index('Bayerna de Munich') == 72 + 3   # los 3 alias de LaLiga van al final
+    assert len(orden) - orden.index('Bayerna de Munich') == 72 + 2   # los 2 alias de LaLiga van al final
     print("  regiones de patrocinio: OK")
 
 

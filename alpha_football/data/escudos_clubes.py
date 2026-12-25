@@ -39,7 +39,7 @@ ESCUDOS = {
     'Wrexham Hollywood': ('moderno', 'mitades', 'dragon'),
 
     # ── España
-    'Real Madriz': ('redondo', 'banda', 'iniciales', 'corona'),              # círculo, banda y corona
+    'Real Vardrid': ('redondo', 'banda', 'iniciales', 'corona'),              # círculo, banda y corona
     'FC Farcelona': ('moderno', 'bastones', 'balon'),                        # la olla con rayas y balón
     'Patetico de Madriz': ('triangulo', 'bastones', 'oso'),                  # el oso sobre rayas
     'Girona Sorpresa': ('rombo', 'bastones', 'iniciales'),
@@ -325,7 +325,7 @@ ESCUDOS = {
 }
 
 # cómo se llaman algunos en la base de fábrica o en fichas viejas -> nombre en ESCUDOS
-ALIAS = {'Real Vadrid': 'Real Madriz', 'Gordona': 'Girona Sorpresa', 'Flaco de bilbao': 'Athletic de Bilbao',
+ALIAS = {'Gordona': 'Girona Sorpresa', 'Flaco de bilbao': 'Athletic de Bilbao',
          'Peñaroloso': 'Penarol Roto', 'Boca Amargo': 'Boca Grande', 'Palmeirras': 'Palmerinha'}
 
 SIN_LETRAS = {

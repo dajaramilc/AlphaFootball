@@ -12,6 +12,7 @@ import pygame
 from typing import Optional
 
 from alpha_football.ciudad import talla_estadio
+from alpha_football.ui import copas
 from alpha_football.ui import figuras_tinta as F
 from alpha_football.ui import laminas as L
 from alpha_football.ui import manga as M
@@ -613,7 +614,7 @@ def _bono(estado: dict, liga, puesto: int) -> tuple:
 def _dibujar_campeon(screen, estado: dict, campeon, soy: bool, puesto: int, liga) -> None:
     temporada = estado.get('temporada', 1)
     p = persona_de(estado, campeon, None, liga.equipos)
-    L.en_pantalla(screen, R_BANNER, ('resumen', temporada, campeon.nombre), lambda c: L.ESCENAS['copa_arriba'](c, p, p, temporada, {}), estadio=talla_estadio(estado, campeon))
+    L.en_pantalla(screen, R_BANNER, ('resumen', temporada, campeon.nombre), lambda c: L.ESCENAS['copa_arriba'](c, p, p, temporada, {}), estadio=talla_estadio(estado, campeon), copa=copas.de_liga(liga))
     r = R_BANNER
     M.etiqueta(screen, f"Temporada {temporada}: {liga.nombre}", (r.x, r.y), 17, ancho=r.width - 40)
     ls, px = M.lineas_que_caben("¡Campeones!" if soy else campeon.nombre, 440, 56, 'titulo', 2, 30)

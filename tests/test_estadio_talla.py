@@ -15,7 +15,7 @@ pygame.display.set_mode((1280, 720))
 from alpha_football import ciudad, momentos as MO, noticias as N
 from alpha_football.paises import nombre_copa
 from alpha_football.ui import figuras_tinta as F, fondos, gol_animado as GA, laminas as L, momento_screen as MS, momentos_campeon as MC
-from alpha_football.ui import momentos_color as C, momentos_motor as MM, momentos_utileria as U, vinetas as V
+from alpha_football.ui import momentos_color as C, momentos_motor as MM, momentos_utileria as U, copas, vinetas as V
 from test_momentos_escenas import momento
 from test_revision_v291 import estado_carrera
 
@@ -84,14 +84,14 @@ def test_la_noticia_sabe_que_copa_es():
         n = N.publicar(e, 'logro', f"¡{mi.nombre} gana la {nombre_copa(cual)}!", "x", equipos=[mi])
         assert n['lamina_datos'].get('copa') == cual and not n['lamina_datos'].get('estadio')
     n = N.publicar(e, 'resultado', "Prueba 2-1", "x", equipos=[mi])
-    assert 'copa' not in n['lamina_datos'] and n['lamina_datos']['estadio'] == 'p'
+    assert n['lamina_datos']['copa'] == f"liga:{e['liga'].tipo}" and n['lamina_datos']['estadio'] == 'p'       # la de su liga
     d = {'clubes': [{'nombre': 'Alpha'}], 'jugadores': [], 'n': 3}
     assert len({pygame.image.tobytes(L.dibujar('copa_arriba', dict(d, copa=c), 384, 240, 3), 'RGB') for c in (None, 'champions', 'libertadores', 'intercontinental')}) == 4
     assert getattr(F._trofeo, 'cual', None) is None
 
 
 def test_la_copa_es_la_suya_y_no_se_sale():
-    assert U.COPAS['libertadores'] is not U.COPAS.get('champions')
+    assert copas.de_quien('libertadores') is not copas.de_quien('champions')
     e = estado_carrera()
     mi, tops = e['mi_equipo'], []
     pone(e, 1)
@@ -99,7 +99,7 @@ def test_la_copa_es_la_suya_y_no_se_sale():
     real = U.copa
 
     def copa(c, codigo, x, y, s=1.0, giro=0, brillo=1.0):
-        px, py = c.m(x, y - U.ALTO_COPA.get(codigo, 302) * s)
+        px, py = c.m(x, y - U.alto_copa(codigo) * s)
         if 0 < px < MS.W:
             tops.append(py)
     U.copa = copa

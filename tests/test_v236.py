@@ -125,7 +125,7 @@ def test_copa_clasificados_reales_sin_parodias():
     assert len(equipos) == 36 and len(set(equipos)) == 36
     idents = [C.identidad_club(n) for n in equipos if C.identidad_club(n)]
     assert len(idents) == len(set(idents)), f"parodias duplicadas: {idents}"
-    assert 'Real Madriz' not in equipos or 'Real Vadrid' not in equipos
+    assert equipos.count('Real Vardrid') <= 1
     nombres_liga = {e.nombre for e in estado['primera_division']['laliga'].equipos}
     nombres_prem = {e.nombre for e in estado['primera_division']['premier'].equipos}
     assert len([n for n in equipos if n in nombres_liga]) == 5

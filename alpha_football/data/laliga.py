@@ -70,7 +70,7 @@ from alpha_football.estilos import ESTILOS_DT as ESTILOS_TACTICOS  # noqa: E402
 RASGOS_DISPONIBLES = ["regateador", "lider", "rustico", "pulmon_de_hierro"]
 
 NOMBRES_CORTOS = {
-    "Real Madriz": "R. Madriz", "FC Farcelona": "Farcelona", "Patetico de Madriz": "Patetico",
+    "Real Vardrid": "R. Vardrid", "FC Farcelona": "Farcelona", "Patetico de Madriz": "Patetico",
     "Girona Sorpresa": "Girona", "Real Suciedad": "R. Suciedad", "Athletic de Bilbao": "Athletic",
     # v3.7.0: 6 clubes más (liga de 12)
     "Submarino Oxidado": "Submarino", "Betis Manque Pierda": "Betis", "Sevilla Sin Monchi": "Sevilla",
@@ -84,7 +84,7 @@ ESTILO_FIJO = {
     "Valencia Sin Estadio": "haramball",
     "Celta de Viejo": "fullbackismo",
     "Rayo Vallecansado": "kloppismo",
-    "Real Madriz": "anchelottismo",
+    "Real Vardrid": "anchelottismo",
     "FC Farcelona": "cruyffismo",
     "Patetico de Madriz": "haramball",
     "Girona Sorpresa": "cruyffismo",
@@ -154,7 +154,7 @@ def generar_atributos_por_posicion(ovr_sugerido: int, posicion: str) -> tuple[in
 
 # 20 Jugadores base parodiados por club (con OVR sugerido hasta 93 máximo, rasgo y edad reales de Transfermarkt)
 DATOS_LALIGA = {
-    "Real Madriz": {
+    "Real Vardrid": {
         "ciudad": "Madrid",
         "estrellas": 4.8,
         "jugadores": [

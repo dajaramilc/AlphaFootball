@@ -477,7 +477,7 @@ def _armar_colista(clubes, semilla):
 
 
 def _armar_remontada(clubes, semilla):
-    yo, rival = buscar_varios(clubes, (("Real Vadrid", 86.6), ("Manchester Billete", 85.5)))
+    yo, rival = buscar_varios(clubes, (("Real Vardrid", 86.6), ("Manchester Billete", 85.5)))
     t = _corrida('remontada', [_copia(yo), _copia(rival)], yo.nombre, semilla)
     _fecha(t, "Semifinal · vuelta", [_p(yo.nombre, rival.nombre, previo=[0, 3], desempate=True)])
     return t
@@ -537,7 +537,7 @@ def _armar_nacionalidad(clubes, semilla):
 
 def _armar_gigantes(clubes, semilla):
     yo = buscar(clubes, "Flaco de bilbao", 80.6)
-    rivales = buscar_varios(clubes, fuera=(yo.nombre,), pedidos=(("Pool de Higado", 84.5), ("FC Farcelona", 86.5), ("Real Vadrid", 86.6)))
+    rivales = buscar_varios(clubes, fuera=(yo.nombre,), pedidos=(("Pool de Higado", 84.5), ("FC Farcelona", 86.5), ("Real Vardrid", 86.6)))
     t = _corrida('gigantes', [_copia(yo)] + [_copia(e) for e in rivales], yo.nombre, semilla, reglas={'neutral': True})
     for rotulo, r in zip(("Cuartos de final", "Semifinal", "Final"), rivales):
         _fecha(t, rotulo, [_p(yo.nombre, r.nombre, desempate=True)])
@@ -547,14 +547,14 @@ def _armar_gigantes(clubes, semilla):
 def _armar_cerrojo(clubes, semilla):
     yo = buscar(clubes, "Patetico de Madriz", 82.7)
     rivales = buscar_varios(clubes, fuera=(yo.nombre,), pedidos=(("Flaco de bilbao", 80.6), ("FC Farcelona", 86.5),
-                                                               ("Real Vadrid", 86.6)))
+                                                               ("Real Vardrid", 86.6)))
     t = _corrida('cerrojo', [_copia(yo)] + [_copia(e) for e in rivales], yo.nombre, semilla, mentalidad='autobus')
     _liga_contra(t, [e.nombre for e in rivales], rotulo="Cerrojo")
     return t
 
 
 def _armar_clasico(clubes, semilla):
-    yo, rival = buscar_varios(clubes, (("FC Farcelona", 86.5), ("Real Vadrid", 86.6)))
+    yo, rival = buscar_varios(clubes, (("FC Farcelona", 86.5), ("Real Vardrid", 86.6)))
     t = _corrida('clasico', [_copia(yo), _copia(rival)], yo.nombre, semilla)
     plantel = _ids(t['equipos'][yo.nombre])
     crack = max(plantel, key=lambda j: (j.overall, j.ataque))
@@ -726,7 +726,7 @@ RETOS = {
         4, ["Un partido: la vuelta", "La ida quedó 0-3", "Si empata el global, hay penales"],
         [("Gana la vuelta", lambda t: _r(t) is not None and _r(t)[0] > _r(t)[1]),
          ("Iguala el global", lambda t: _global_dif(t) >= 0),
-         ("Clasifica", _gana)], _armar_remontada, 'chilena', clubes=('Real Vadrid', 'Manchester Billete')),
+         ("Clasifica", _gana)], _armar_remontada, 'chilena', clubes=('Real Vardrid', 'Manchester Billete')),
     'minuto60': _reto(
         "Treinta minutos para Estambul", "Perdiendo 0-2 al 60",
         "Pool de Higado está sentado, deprimido y abajo por dos. El Milan Abuelo ya pidió champaña. Alguien en la banca dice «fe», y le tiran una botella.",
@@ -766,20 +766,20 @@ RETOS = {
         "El Flaco de bilbao, con su bus del colegio, contra tres señores con yate propio. Lo bueno: nadie espera nada de ti.",
         5, ["Tres rondas contra las mejores plantillas", "Cancha neutral; empate: penales", "Si caes, se acaba"],
         [("Gana los cuartos", lambda t: _ganadas(t) >= 1), ("Llega a la final", lambda t: _ganadas(t) >= 2),
-         ("Campeón contra todos", lambda t: _ganadas(t) >= 3)], _armar_gigantes, 'chico_y_gigante', clubes=('Flaco de bilbao', 'Real Vadrid'),
+         ("Campeón contra todos", lambda t: _ganadas(t) >= 3)], _armar_gigantes, 'chico_y_gigante', clubes=('Flaco de bilbao', 'Real Vardrid'),
         eliminado=lambda t: _ganadas(t) < len(mis_partidos(t))),
     'cerrojo': _reto(
         "Nadie puede marcarte", "Tres arcos en cero",
         "El Patetico de Madriz juega como siempre: once detrás de la pelota y la mirada de quien cobra por hora. Tres partidos. Ni un gol en contra.",
         3, ["Tres partidos; arrancas con mentalidad de autobús", "Cuenta las vallas invictas", "Los goles que hagas suman orgullo"],
         [("1 valla invicta", lambda t: _sin_goles(t) >= 1), ("2 vallas invictas", lambda t: _sin_goles(t) >= 2),
-         ("3 vallas invictas", lambda t: _sin_goles(t) >= 3)], _armar_cerrojo, 'muro', clubes=('Patetico de Madriz', 'Real Vadrid')),
+         ("3 vallas invictas", lambda t: _sin_goles(t) >= 3)], _armar_cerrojo, 'muro', clubes=('Patetico de Madriz', 'Real Vardrid')),
     'clasico': _reto(
         "El clásico con todo en contra", "De visita y sin la figura",
-        "Vadrid, noche de lluvia, árbitro que ve doble y tu mejor hombre en la tribuna comiendo maní. Si ganas, te ponen estatua.",
+        "Vardrid, noche de lluvia, árbitro que ve doble y tu mejor hombre en la tribuna comiendo maní. Si ganas, te ponen estatua.",
         3, ["Juegas de visitante", "Tu figura está suspendida", "El equipo llega con la energía justa"],
         [("No pierdas", lambda t: _r(t) is not None and _dif(t) >= 0), ("Gana", lambda t: _dif(t) >= 1),
-         ("Gana por dos o más", lambda t: _dif(t) >= 2)], _armar_clasico, 'cartel_grande', clubes=('FC Farcelona', 'Real Vadrid')),
+         ("Gana por dos o más", lambda t: _dif(t) >= 2)], _armar_clasico, 'cartel_grande', clubes=('FC Farcelona', 'Real Vardrid')),
     'penales': _reto(
         "La tanda eterna", "Cinco tandas seguidas",
         "Noventa minutos no existen: solo doce pasos. Cinco porteros en fila, cada uno más alto, más largo y más antipático que el anterior.",

@@ -21,7 +21,7 @@ from alpha_football.ui import figuras_tinta as F
 from alpha_football.ui import muneco as Y
 from alpha_football.ui import vinetas as V
 
-FICHA = dict(identidad.de('Real Vadrid'), principal=(200, 30, 40), secundario=(255, 255, 255), diseno='liso')
+FICHA = dict(identidad.de('Real Vardrid'), principal=(200, 30, 40), secundario=(255, 255, 255), diseno='liso')
 JUGADOR = SimpleNamespace(id=11, nombre_completo='Prueba Gómez', posicion='DEL', dorsal=10)
 
 
@@ -147,7 +147,7 @@ def test_complexion_y_talla():
     assert _hecho(cuerpo='delgado').w < normal.w < _hecho(cuerpo='fuerte').w
     baja, alta = _hecho(talla='baja'), _hecho(talla='alta')
     assert baja.h < normal.h < alta.h and abs(baja.bottom - alta.bottom) <= 1
-    p = F.persona({'id': 3, 'nombre': 'Ana Gil', 'dorsal': 8}, 'Real Vadrid')
+    p = F.persona({'id': 3, 'nombre': 'Ana Gil', 'dorsal': 8}, 'Real Vardrid')
     p.rasgos = dict(p.rasgos, cuerpo='fuerte', talla='alta')
     c = F.Lienzo((500, 500), (1, 0, 0, 1, 0, 0))
     F.cuerpo(c, 250, 250, 1, p, 'parado')
@@ -162,7 +162,7 @@ def test_dorsal_pequeno_de_frente():
 
 
 def test_todas_se_dibujan():
-    p, q = V.persona(JUGADOR, FICHA, 10), F.persona({'id': 3, 'nombre': 'Ana Gil', 'dorsal': 8}, 'Real Vadrid')
+    p, q = V.persona(JUGADOR, FICHA, 10), F.persona({'id': 3, 'nombre': 'Ana Gil', 'dorsal': 8}, 'Real Vardrid')
     for n in E.POSES:
         for espejo in (False, True):
             assert V.figura(p, n, 120, espejo).get_height() == 120, n

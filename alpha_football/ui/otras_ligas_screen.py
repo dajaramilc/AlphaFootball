@@ -9,7 +9,7 @@ goleadores y la última jornada. La tecla C pasa a las copas: Europa, Sudaméric
 from __future__ import annotations
 
 from alpha_football.paises import COPAS_DEFECTO, nombre_copa, titulo_copa
-from alpha_football.ui import manga as M, navegacion, personajes, torneo as T, trofeos
+from alpha_football.ui import copas, manga as M, navegacion, personajes, torneo as T, trofeos
 import logging
 from typing import Optional
 
@@ -266,7 +266,7 @@ def _render_tabla(screen, estado: dict, liga, r: pygame.Rect) -> None:
     tipo, division = getattr(liga, 'tipo', ''), getattr(liga, 'division', 1) or 1
     cab = pygame.Rect(r.x, r.y, r.width, 62)
     T.fondo_torneo(screen, cab, 'liga')
-    trofeos.trofeo(screen, 'liga', (cab.x + 34, cab.centery), 56, 1)
+    trofeos.trofeo(screen, copas.de_liga(liga), (cab.x + 34, cab.centery), 56, 1)
     j, n = T.ultima_jornada(liga), getattr(liga, 'num_jornadas', '?')
     d = T.halo_texto(screen, "Terminada" if T.liga_cerrada(liga) else f"Jornada {j} de {n}", (cab.right - 14, cab.centery), 18,
                      'negrita', 'midright', 170)
@@ -293,7 +293,7 @@ def _render_lider(screen, estado: dict, liga, r: pygame.Rect) -> None:
     M.velocidad(screen, r, (r.width - 96, 90), 7, 15)
     T.busto(screen, estado, personajes.figura(eq), eq, r.height - 8, (r.right - 98, r.bottom), equipos=liga.equipos)
     if cerrada:
-        trofeos.trofeo(screen, 'liga', (r.right - 40, r.bottom - 58), 100, 3)
+        trofeos.trofeo(screen, copas.de_liga(liga), (r.right - 46, r.bottom - 58), 100, 3)
     screen.set_clip(antes)
     empezo = T.ultima_jornada(liga) > 0
     M.etiqueta(screen, "Campeón" if cerrada else "Líder" if empezo else "Primero por orden de lista", (r.x + 12, r.y + 12), 17, ancho=200)

@@ -18,6 +18,7 @@ import pygame
 
 from alpha_football import identidad
 from alpha_football.ciudad import talla_estadio
+from alpha_football.ui import copas
 from alpha_football.ui import figuras_tinta as F
 from alpha_football.ui import fondos
 from alpha_football.ui import laminas as L
@@ -65,7 +66,7 @@ def resumen(estado: dict) -> dict:
     temporada = int(estado.get('temporada', 1) or 1)
     tabla = _tabla(liga)
     campeon = tabla[0]
-    d = {'temporada': temporada, 'liga': liga.nombre, 'n': zlib.crc32(f"{temporada}|{mi.nombre}|{campeon.nombre}".encode()) % 9973,
+    d = {'temporada': temporada, 'liga': liga.nombre, 'copa': copas.de_liga(liga), 'n': zlib.crc32(f"{temporada}|{mi.nombre}|{campeon.nombre}".encode()) % 9973,
          'mi': mi.nombre, 'yo': persona_de(estado, mi, None, liga.equipos),
          'campeon': {'nombre': campeon.nombre, 'pts': campeon.puntos, 'dg': campeon.gf - campeon.gc, 'gf': campeon.gf,
                      'soy': campeon.id == mi.id, 'p': persona_de(estado, campeon, None, liga.equipos)},
@@ -304,7 +305,7 @@ CREAR = {'campeon': _campeon, 'partido': _partido, 'goleador': _goleador, 'movim
 def crear(nombre: str, d: dict) -> list:
     """Las piezas ya dibujadas de una página. Si algo falla, un letrero: la carga nunca se detiene."""
     try:
-        with fondos.estadio((d.get('tallas') or {}).get(nombre, (d.get('tallas') or {}).get('mia'))):
+        with fondos.estadio((d.get('tallas') or {}).get(nombre, (d.get('tallas') or {}).get('mia'))), F.trofeo_de(d.get('copa')):
             return CREAR[nombre](d)
     except Exception as e:
         logger.error(f"No se pudo dibujar la página '{nombre}': {e}", exc_info=True)

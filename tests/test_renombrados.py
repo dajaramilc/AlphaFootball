@@ -58,6 +58,14 @@ def test_santos_en_primera():
     assert mejor.nombre == 'Neymar' and mejor.overall == 85
 
 
+def test_real_vardrid():
+    for viejo in ('Real Madriz', 'Real Vadrid'):
+        assert R.texto(f'{viejo} golea') == 'Real Vardrid golea'
+    assert R.texto('R. Madriz') == 'R. Vardrid' and R.texto('Patetico de Madriz') == 'Patetico de Madriz'
+    from alpha_football.data import laliga
+    assert [q.nombre for q in laliga.get_liga().equipos].count('Real Vardrid') == 1
+
+
 def test_base_editada():
     carpeta = Path(tempfile.mkdtemp())
     base = carpeta / rutas.BASE_EDITADA

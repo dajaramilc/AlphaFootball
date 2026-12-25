@@ -664,7 +664,7 @@ def _nombre(equipo: Any) -> str:
 
 
 def iniciales(nombre: str) -> str:
-    """La inicial de las dos palabras con peso del nombre («Real Vadrid» → RV)."""
+    """La inicial de las dos palabras con peso del nombre («Real Vardrid» → RV)."""
     limpio = unicodedata.normalize('NFKD', str(nombre or '?')).encode('ascii', 'ignore').decode()
     p = [w for w in limpio.replace('-', ' ').split() if w.lower() not in ('de', 'del', 'la', 'el', 'los', 'fc', 'cf', 'cd', 'ac', 'club')]
     return ''.join(w[0] for w in p[:2]).upper() or '?'

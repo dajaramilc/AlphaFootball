@@ -196,6 +196,9 @@ def _boca(quien: str, mirada: str, labios: str) -> str:
     return BOCAS[mirada][(_hash(quien) >> 17) % len(BOCAS[mirada])]
 
 
+SIN_BARBA = 20                  # la edad en que se sale de la cantera (cantera.EDAD_SALIDA)
+
+
 def _anos(jugador: Any) -> int:
     """Cuánto se le nota la edad: 0, 1 (desde 33) o 2 (desde 37)."""
     try:
@@ -222,9 +225,9 @@ def de(jugador: Any, n: int = 0) -> dict:
     r['anos'] = _anos(jugador)
     if not f:                                       # a un pelado todavía no le sale: ya le crecerá
         edad = _entero(getattr(jugador, 'edad', 0))
-        if 0 < edad <= 17:
+        if 0 < edad < SIN_BARBA:
             r['barba'] = 'no'
-        elif edad == 18 and r['barba'] != 'no':
+        elif SIN_BARBA <= edad < SIN_BARBA + 2 and r['barba'] != 'no':
             r['barba'] = 'dias'
     return r
 

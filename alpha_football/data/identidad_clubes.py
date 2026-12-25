@@ -25,7 +25,7 @@ FICHAS = {
     'Crystal Palacete': ('#1B458F', '#C4122E', 'rayas', '#1B458F', '#1B458F', 20),  # Crystal Palace: Wharton
     'Everton Caramelo': ('#0033A0', '#FFFFFF', 'liso', '#FFFFFF', '#FFFFFF', 10),  # Everton: Grealish
     # LaLiga
-    'Real Vadrid': ('#FFFFFF', '#2B2B6F', 'liso', '#FFFFFF', '#FFFFFF', 10),  # Real Madrid: Mbappé
+    'Real Vardrid': ('#FFFFFF', '#2B2B6F', 'liso', '#FFFFFF', '#FFFFFF', 10),  # Real Madrid: Mbappé
     'FC Farcelona': ('#A50044', '#004D98', 'rayas', '#004D98', '#004D98', 10),  # Barcelona: Lamine Yamal
     'Patetico de Madriz': ('#D0142C', '#FFFFFF', 'rayas', '#1B3A8C', '#D0142C', 19),  # Atlético de Madrid: Julián Álvarez
     'Gordona': ('#D0142C', '#FFFFFF', 'rayas', '#0042B0', '#FFFFFF', 8),  # Girona: Beltrán
@@ -328,7 +328,7 @@ FICHAS = {
 }
 
 # Nombres del código original que la base editada cambió (y viceversa).
-ALIAS = {'Real Madriz': 'Real Vadrid', 'Girona Sorpresa': 'Gordona', 'Athletic de Bilbao': 'Flaco de bilbao'}
+ALIAS = {'Girona Sorpresa': 'Gordona', 'Athletic de Bilbao': 'Flaco de bilbao'}
 
 
 # Club -> cómo se llama en el juego su figura real: es quien lleva el dorsal principal (identidad.dorsales)
@@ -398,7 +398,7 @@ FIGURAS = {
     'Brighton Algoritmo': ('Kaoru Mitomate',),
     'Crystal Palacete': ('Adam Cuartón', 'Adam Whartonazo'),
     'Everton Caramelo': ('Jack Grealishampu', 'Jack Gringo'),
-    'Real Vadrid': ('Kylian Mbappenal', 'Ethan Mbapapilla'),
+    'Real Vardrid': ('Kylian Mbappenal', 'Ethan Mbapapilla'),
     'FC Farcelona': ('Lamine Yabien',),
     'Patetico de Madriz': ('Julian Spider',),
     'Gordona': ('Santiago Beltrompo', 'Lucas Beltranquilo', 'Fran Beltranca'),

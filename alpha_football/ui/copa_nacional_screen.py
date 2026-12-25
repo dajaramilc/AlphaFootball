@@ -212,7 +212,11 @@ def _festejo(screen, estado: dict, mouse_pos, equipos: dict) -> None:
             screen.blit(busto, busto.get_rect(midbottom=(centro[0] - 90, R_FESTEJO.y + 322)))
     except Exception as e:
         logger.error(f"copa_nacional_screen: no se pudo dibujar la figura: {e}")
-    M.dibujo(screen, 'copa', (centro[0] + 130, centro[1]), 180)
+    from alpha_football import identidad
+    from alpha_football.ui import copas
+    ropa = identidad.de(mi)
+    copa = copas.imagen(copas.codigo('nac', datos['pais']), 236, True, 5, ropa['principal'], ropa['secundario'])
+    screen.blit(copa, copa.get_rect(center=(centro[0] + 130, centro[1] + 6)))
     M.tira(screen, (R_FESTEJO.x + 40, R_FESTEJO.y + 322, R_FESTEJO.width - 80, 56), M.TINTA, 18)
     M.texto(screen, "¡CAMPEONES!", (R_FESTEJO.centerx, R_FESTEJO.y + 352), 52, 'titulo', M.PAPEL, 'center')
     M.texto(screen, datos['marcador'], (R_FESTEJO.centerx, R_FESTEJO.y + 392), 19, 'negrita', M.TINTA, 'center',

@@ -66,7 +66,7 @@ print("OK: sin letras")
 # club nuevo o renombrado: estable por su nombre, también con colores del editor
 nuevo = {'nombre': 'Atlético Empanada', 'identidad': {'principal': '#00AA00'}}
 assert escudos.ficha(nuevo) == escudos.ficha('atletico empanada')
-assert escudos.ficha('Real Vadrid') == escudos.ficha('Real Madriz')
+assert escudos.ficha('Gordona') == escudos.ficha('Girona Sorpresa')
 a = pygame.image.tobytes(escudos.insignia(nuevo, 64), 'RGBA')
 b = pygame.image.tobytes(escudos.insignia('Atlético Empanada', 64, (0, 0, 200), (255, 255, 255)), 'RGBA')
 assert a != b, "los colores editados no llegan al escudo"

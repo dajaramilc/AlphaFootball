@@ -156,15 +156,31 @@ def nivel_de_prestigio(equipo, tipo: str, division: int) -> int:
     return max(1, min(NIVEL_MAX - 1, n))
 
 
+def niveles_de_club(equipo, tipo: str, division: int) -> dict:
+    """La ciudad con la que arranca ese club, siempre la misma: la suya (data/ciudades_clubes.py) o, si no tiene, la de su
+    prestigio con una instalación mejor que las demás y otra descuidada. Nunca llega al nivel máximo: siempre queda por construir."""
+    nombre = str(getattr(equipo, 'nombre', '') or '')
+    from alpha_football.data.ciudades_clubes import ALIAS, CIUDADES
+    propia = CIUDADES.get(ALIAS.get(nombre, nombre))
+    if propia:
+        base, *cambios = propia.split()
+    else:
+        base = nivel_de_prestigio(equipo, tipo, division)
+        buena, mala = random.Random(f"ciudad|{nombre}").sample(ORDEN_VIEJO, 2)       # las tres nuevas, siempre en el nivel de su prestigio
+        cambios = ['+' + buena, '-' + mala]
+    out = {k: int(base) for k in ORDEN}
+    for c in cambios:
+        out[c[1:]] += 1 if c[0] == '+' else -1
+    return {k: max(NIVEL_MIN, min(NIVEL_MAX - 1, v)) for k, v in out.items()}
+
+
+def nivel_general(niveles: dict) -> int:
+    """El nivel de la ciudad entera, de 1 a 5: el promedio de sus instalaciones."""
+    return int(sum(niveles.values()) / max(1, len(niveles)) + .5)
+
+
 def _niveles_iniciales(estado: dict) -> dict:
-    """Cada club hereda una ciudad con carácter: una instalación mejor que las demás y otra descuidada."""
-    base = nivel_de_prestigio(estado.get('mi_equipo'), *_division(estado))
-    azar = random.Random(f"ciudad|{nombre_club(estado)}")
-    buena, mala = azar.sample(ORDEN_VIEJO, 2)       # las tres nuevas, siempre en el nivel de su prestigio
-    out = {k: base for k in ORDEN}
-    out[buena] = min(NIVEL_MAX - 1, base + 1)
-    out[mala] = max(NIVEL_MIN, base - 1)
-    return out
+    return niveles_de_club(estado.get('mi_equipo'), *_division(estado))
 
 
 def _nivel_valido(v, defecto: int) -> int:
@@ -248,7 +264,7 @@ def _liga_de(estado: dict, equipo) -> tuple:
 
 def talla_estadio(estado: Optional[dict], equipo) -> str:
     """Cómo se dibuja la casa de ese club: 'p' (cancha de barrio), 'm' (una sola grada) o '' (el estadio grande).
-    El tuyo sale del nivel que tenga en la ciudad deportiva; el de los demás, de su prestigio. Nunca falla."""
+    El tuyo sale del nivel que tenga en la ciudad deportiva; el de los demás, del nivel con que arranca su ciudad. Nunca falla."""
     try:
         estado = estado or {}
         if equipo is None:
@@ -263,7 +279,7 @@ def talla_estadio(estado: Optional[dict], equipo) -> str:
             if not tipo:                            # invitado de copa o amistoso: solo se le conocen las estrellas
                 n = int(float(getattr(equipo, 'estrellas', 3.0) or 3.0) + 0.5) - 1
             else:
-                n = nivel_de_prestigio(equipo, tipo, division)
+                n = niveles_de_club(equipo, tipo, division)['estadio']
         return {1: 'p', 2: 'm'}.get(max(1, int(n)), '')
     except Exception as e:
         logger.error(f"ciudad: no se pudo medir el estadio: {e}")

@@ -270,7 +270,7 @@ def titulo(estado: dict, codigo: str, temporada: Optional[int] = None) -> bool:
         if codigo == 'ascenso':
             return anotar(estado, 'ascenso', f"{t}", temporada_de=t)
         nombre = getattr(liga, 'nombre', '') if codigo in ('liga', 'liga2') else NOMBRE_TITULO.get(codigo, "Copa")
-        datos = {'talla': talla(estado), 'primero': not any(x['tipo'] == 'titulo' and x['club'] == mi.nombre for x in lista(estado))}
+        datos = {'talla': talla(estado), 'pais': str(getattr(liga, 'tipo', '') or ''), 'primero': not any(x['tipo'] == 'titulo' and x['club'] == mi.nombre for x in lista(estado))}
         if codigo in ('liga', 'liga2'):
             datos |= {'puntos': int(mi.puntos), 'gf': int(mi.gf), 'gc': int(mi.gc), 'pj': int(mi.pj)}
         return anotar(estado, 'titulo', f"{t}:{codigo}", max(mi.jugadores, key=lambda j: (j.posicion != 'POR', j.overall), default=None),

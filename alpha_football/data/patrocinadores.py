@@ -157,7 +157,7 @@ PATROCINIOS_REALES = {
     "Crystal Palacete": {'camiseta': "Temporario", 'manga': "Makron", 'estadio': None},
     "Everton Caramelo": {'camiseta': "CMC Mercados", 'manga': "Castor", 'estadio': "Hil Dikinson Abogados"},
     # LaLiga 2026-27 (Girona: 2025-26, ya descendió)
-    "Real Madriz": {'camiseta': "Fly Emirados", 'manga': "Adibas", 'estadio': None},
+    "Real Vardrid": {'camiseta': "Fly Emirados", 'manga': "Adibas", 'estadio': None},
     "FC Farcelona": {'camiseta': "Spotifai", 'manga': "Naik", 'estadio': "Spotifai"},
     "Patetico de Madriz": {'camiseta': "Riad Air", 'manga': "Naik", 'estadio': "Riad Air"},
     "Girona Sorpresa": {'camiseta': "Etihat", 'manga': "Pumba", 'estadio': None},
@@ -307,6 +307,6 @@ PATROCINIOS_REALES = {
 }
 
 # La base editada (alpha_football_edited_db.json) renombra 3 clubes de LaLiga: mismos patrocinios.
-ALIAS_BD_EDITADA = {"Real Vadrid": "Real Madriz", "Gordona": "Girona Sorpresa", "Flaco de bilbao": "Athletic de Bilbao"}
+ALIAS_BD_EDITADA = {"Gordona": "Girona Sorpresa", "Flaco de bilbao": "Athletic de Bilbao"}
 for _alias, _orig in ALIAS_BD_EDITADA.items():
     PATROCINIOS_REALES[_alias] = PATROCINIOS_REALES[_orig]

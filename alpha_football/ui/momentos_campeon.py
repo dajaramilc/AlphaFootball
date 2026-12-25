@@ -10,7 +10,7 @@ from typing import Any
 
 import pygame
 
-from alpha_football.ui import esqueleto as E, gol_animado as G, momentos_utileria as U, porteria
+from alpha_football.ui import copas, esqueleto as E, gol_animado as G, momentos_utileria as U, porteria
 from alpha_football.ui.esqueleto import POSES, corriendo
 from alpha_football.ui.gol_animado import _01, _acelera, _frena, _mix, _rebote, _suave
 from alpha_football.ui.momentos_color import gente
@@ -33,7 +33,14 @@ def nombre_copa(e: Any) -> str:
 
 
 def _codigo(e: Any) -> str:
-    return str(e.m.get('codigo') or 'liga')
+    """La copa que se levanta: la de esa liga o esa copa nacional."""
+    return copas.codigo(str(e.m.get('codigo') or 'liga'), pais_de(e))
+
+
+def pais_de(e: Any) -> str:
+    """El país del título; los momentos viejos no lo traen y se toma el de la liga que juega el club."""
+    liga = e.estado.get('liga') if e.estado and getattr(e.estado.get('mi_equipo'), 'nombre', '') == e.m.get('club') else None
+    return str(e.m.get('pais') or getattr(liga, 'tipo', '') or '')
 
 
 def remate(e: Any, c: Toma, desde: float, broma: str) -> None:
@@ -56,7 +63,7 @@ def _alza(c: Toma, e: Any, p: Any, pose: dict, x: float, sube: float = 0, s: flo
 def _cabe(c: Toma, e: Any, p: Any, x: float, sube: float = 0, copa: float = 1.0, desde: float = -999, hasta: float = 9e9, s: float = 1.0) -> tuple:
     """Para `Toma.cam`: hasta dónde llega la copa de `e` cuando `p` la levanta; las internacionales son mucho más altas."""
     y = c.manos(p, POSES['alza'], x, False, sube, s)[1] + 26 * copa
-    return desde, hasta, SUELO - y + U.ALTO_COPA.get(_codigo(e), 302) * copa
+    return desde, hasta, SUELO - y + U.alto_copa(_codigo(e)) * copa
 
 
 # ════════════════════════════════════════════════════════════ en la cancha
@@ -813,7 +820,7 @@ def asado(e, c, t):
     c.actor(e.p_joven, respira({**POSES['da_la_mano'], 'ca': 12}, 6), 1010, 0, True)
     U.mesa(c, 800, .92)
     U.copa(c, _codigo(e), 800, 690 - 138, 1.05, 2 * math.sin(t / 210), .7)
-    alto = U.ALTO_COPA.get(_codigo(e), 302) * 1.05
+    alto = U.alto_copa(_codigo(e)) * 1.05
     for i in range(9):                                                   # hojas y tomates que saltan al revolver
         u = (t / 620 + i / 9) % 1
         x, y = 800 + math.sin(i * 2.4) * 56 + (ruido(i) - .5) * 40 * u, 690 - 138 - alto + 14 - (90 + ruido(i + 5) * 60) * 4 * u * (1 - u)
