@@ -455,11 +455,12 @@ class Toma(VV.Cuadro):
             a = math.sin(self.t / 1500 * ritmo + i * 2.1) * abre
             for ancho, k in ((.16, .35), (.09, .35), (.04, .3)):
                 pts = [(x - 3, y0 * 180), (x + 3, y0 * 180), (x + math.tan(a + ancho) * 230, 210), (x + math.tan(a - ancho) * 230, 210)]
-                pygame.draw.polygon(s, [min(255, round(v * fuerza * (.45 + k * (1 if ancho < .1 else .5)))) for v in color], pts)
+                tono = [min(255, round(v * fuerza * (.45 + k * (1 if ancho < .1 else .5)))) for v in color]
+                pygame.draw.polygon(s, tono, pts)
         if junto:
             self.lienzo = s
             return
-        g = pygame.transform.smoothscale(s, (W, H))
+        g = pygame.transform.smoothscale(pygame.transform.box_blur(s, 2), (W, H))      # desenfocado, para que no salgan escalones al agrandarlo
         self.s.blit(g, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
 
     def rayos(self, x: float, y: float, color: tuple = CALIDO, n: int = 16, fuerza: float = .3, gira: float = 9000) -> None:
@@ -476,8 +477,7 @@ class Toma(VV.Cuadro):
             a, g = i * math.tau / n + self.t / gira * math.tau / 4, math.tau / n * (.18 + ruido(i + 3) * .2)
             pts = [(px, py), (px + math.cos(a - g) * 420, py + math.sin(a - g) * 420), (px + math.cos(a + g) * 420, py + math.sin(a + g) * 420)]
             pygame.draw.polygon(s, tono, pts)
-            pygame.draw.aalines(s, tono, True, pts)                    # sin escalones al agrandarlo
-        self.s.blit(pygame.transform.smoothscale(s, (W, H)), (0, 0), special_flags=pygame.BLEND_RGB_ADD)
+        self.s.blit(pygame.transform.smoothscale(pygame.transform.box_blur(s, 2), (W, H)), (0, 0), special_flags=pygame.BLEND_RGB_ADD)
 
     def flashes(self, n: int = 10, y0: float = 60, y1: float = 380, ritmo: float = 900, x0: float = 0, x1: float = W, r: float = 74) -> None:
         """Las cámaras de la tribuna."""
