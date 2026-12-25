@@ -22,7 +22,7 @@ audio.cargar_preferencias = lambda: {**audio._PREFS_DEFECTO, **prefs}
 _cargar, _listar = save.cargar_slot, save.listar_slots
 save.cargar_slot = lambda n: _cargar(n, save.CARPETA_SLOTS)
 save.listar_slots = lambda: _listar(save.CARPETA_SLOTS)
-TODAS = ['nueva', 'cargar', 'amistoso', 'editor', 'opciones', 'salir']
+TODAS = ['nueva', 'cargar', 'amistoso', 'torneo', 'editor', 'opciones', 'salir']
 
 
 class Reloj:
@@ -115,6 +115,7 @@ def test_cada_opcion_lleva_a_su_pantalla():
     carpeta_partidas()
     destinos = {'nueva': (None, 'select_country'), 'cargar': (None, 'load_slots'),
                 'amistoso': (None, 'amistoso_country'), 'editor': ('edit_screen', 'main'),
+                'torneo': ('torneo_libre_screen', 'main'),
                 'opciones': ('options_screen', 'main'), 'salir': (None, 'main')}
     for i, accion in enumerate(TODAS):
         for modo in ('teclado', 'clic'):
@@ -135,10 +136,10 @@ def test_teclado_y_mouse():
     e = nuevo()
     cuadro(e)
     cuadro(e, pygame.K_UP)
-    assert e['menu_foco'] == 5                       # da la vuelta
+    assert e['menu_foco'] == 6                       # da la vuelta
     cuadro(e, pygame.K_DOWN)
     assert e['menu_foco'] == 0
-    assert cuadro(e, pygame.K_ESCAPE) is None and e['menu_foco'] == 5 and not pygame.event.get(pygame.QUIT)
+    assert cuadro(e, pygame.K_ESCAPE) is None and e['menu_foco'] == 6 and not pygame.event.get(pygame.QUIT)
     real = pygame.mouse.get_pos
     try:
         pygame.mouse.get_pos = lambda: N.rect_opcion(2).center
@@ -267,7 +268,7 @@ def test_ayuda_sigue_a_las_opciones():
     assert [n for _r, n, _t in ayuda._ayuda_menu({'menu_step': 'main'})][0] == "Nueva partida"
     guardar(c, 1, '2026-12-01T10:00:00+00:00')
     items = ayuda._ayuda_menu({'menu_step': 'main'})
-    assert items[0][1] == "Continuar" and len(items) == 7
+    assert items[0][1] == "Continuar" and len(items) == 8
     print("  test_ayuda_sigue_a_las_opciones: OK")
 
 

@@ -1039,6 +1039,9 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
     except Exception as e_events:
         logger.error(f"Error al procesar eventos en render de menú: {e_events}")
 
+    if estado.get('torneo_libre'):      # se salió de un partido de torneo por un camino de error: vuelve la carrera
+        from alpha_football.ui.torneo_libre_screen import salir_de_partido
+        salir_de_partido(estado)
     paso = estado['menu_step']
     # 3. Fondo (la pantalla principal trae el suyo)
     if paso != 'main':
@@ -1063,6 +1066,10 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
             estado['amis_visitante'] = None
             estado['amis_phase'] = 'local'
             estado['menu_step'] = 'amistoso_country'
+        elif accion == 'torneo':
+            estado.pop('tl', None)
+            estado['current_screen'] = 'torneo_libre_screen'
+            return 'torneo_libre_screen'
         elif accion == 'editor':
             estado['current_screen'] = 'edit_screen'
             return 'edit_screen'

@@ -976,7 +976,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         modo_prepartido = bool(estado.get('team_modo_prepartido'))
         ret_screen = "prepartido_screen" if (modo_prepartido or es_amistoso) else "league_screen"
         if es_amistoso:
-            mi_equipo = estado.get('amis_local') or mi_equipo
+            mi_equipo = estado.get('amis_mio') or estado.get('amis_local') or mi_equipo
 
         if not mi_equipo or (not es_amistoso and not liga):
             # v0.8.7.4: si estamos en modo visor (viendo al rival), NUNCA devolver "menu".

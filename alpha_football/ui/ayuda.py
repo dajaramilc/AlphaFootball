@@ -353,6 +353,7 @@ def _ayuda_menu(estado: dict) -> list:
         'nueva': "Empieza una carrera: país, división, club y tu DT.",
         'cargar': "Continúa una partida guardada en uno de los 5 slots.",
         'amistoso': "Juega un partido suelto entre dos equipos cualesquiera.",
+        'torneo': "Arma tu propia copa o liga, con los clubes y las reglas que quieras.",
         'editor': "Edita equipos, jugadores y nombres de ligas de la base de datos.",
         'opciones': "Volumen, música y descargas de canciones.",
         'salir': "Cierra el juego.",
@@ -1237,6 +1238,34 @@ def _ayuda_tecnico(estado: dict) -> list:
 AYUDA['tecnico_screen'] = _ayuda_tecnico
 
 
+# ---------------------------------------------------------------- modo torneo
+def _ayuda_torneo_libre(estado: dict) -> list:
+    from alpha_football.ui import torneo_libre_screen as T
+    ui = estado.get('tl') or {}
+    vista = ui.get('vista', 'lista')
+    volver = (manga.R_VOLVER, "Volver", "Un paso atrás sin perder lo elegido (también Esc).")
+    seguir = (T.R_CONTINUAR, "Continuar", "Pasa al siguiente paso o empieza el torneo.")
+    if vista == 'lista':
+        return [(T.R_LISTA, "Tus torneos", "Clic para seguirlo donde quedó. BORRAR lo quita (pregunta antes)."),
+                (T.R_CREAR, "Crear torneo", "Nombre, trofeo, formato, equipos y reglas."),
+                (T.R_PALMARES, "Palmarés", "Los campeones de los torneos que terminaste."), volver]
+    if vista == 'equipos':
+        return [(T.R_ORIGEN, "Clubes", "Elige país y división o escribe un nombre. El número es la media de su once."),
+                (T.R_ELEGIDOS, "Los invitados", "Toca uno para manejarlo (★); otra vez y solo miras. La X lo saca."),
+                seguir, volver]
+    if vista == 'torneo':
+        return [(R(24, 60, 1232, 92), "Próximo partido",
+                 "JUGAR o VER EN VIVO el que toca, o simular el partido, la fecha o todo lo que falta."),
+                (R(24, 158, 880, 34), "Pestañas", "Tabla o grupos, cuadro, resultados por fecha y goleadores."),
+                (T.R_CONTENIDO, "El torneo", "Tu club va marcado. Todo se guarda solo después de cada partido."), volver]
+    if vista == 'palmares':
+        return [volver]
+    return [seguir, volver]
+
+
+AYUDA['torneo_libre_screen'] = _ayuda_torneo_libre
+
+
 # ---------------------------------------------------------------- gala de premios (v0.4.17.0)
 def _ayuda_gala(estado: dict) -> list:
     from alpha_football.ui import gala_balon_screen as G
@@ -1305,7 +1334,7 @@ def _items_direccion(estado: dict, en_partido: bool) -> list:
 def _ayuda_team(estado: dict) -> list:
     from alpha_football.ui import team_screen as T
     obj = estado.get('team_equipo_objetivo')
-    mi = estado.get('amis_local') if estado.get('team_contexto') == 'amistoso' else estado.get('mi_equipo')
+    mi = (estado.get('amis_mio') or estado.get('amis_local')) if estado.get('team_contexto') == 'amistoso' else estado.get('mi_equipo')
     if obj is not None and obj is not mi:
         return [
             (T.R_VISOR_LISTA, "Plantilla rival", "Todos los jugadores del rival con posición y media (solo lectura)."),
