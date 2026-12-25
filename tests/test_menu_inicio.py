@@ -254,7 +254,7 @@ def test_entrada_larga_y_corta():
     for _ in range(60):
         reloj.t += 0.05
         N.mostrar(screen, e, [], (0, 0), None, reloj)
-    assert screen.get_at((20, 280))[:3] == N.ROJO                         # la franja de la primera opción
+    assert screen.get_at((20, 280))[:3] == N.color_modo('nueva')[0]                        # la franja de la primera opción
     cuadro(e, pygame.K_RETURN)
     assert e['menu_step'] == 'select_country' and '_inicio' not in e and not N._turnos.clips._pedidos
     cuadro(e, pygame.K_ESCAPE)

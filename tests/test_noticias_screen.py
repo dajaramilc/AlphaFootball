@@ -162,15 +162,12 @@ def test_tarjeta_noticias_en_oficina():
     assert L.TARJETAS['oficina'][1][2] == 'noticias_screen' and len(L.TARJETAS['oficina']) == 14
 
 
-def test_oficina_de_9_cabe_en_pantalla():
-    for n in (9, 10, 12):
-        rs = L._rects_tarjetas(n)
-        assert len(rs) == n
-        for i, r in enumerate(rs):
-            assert r.x >= 0 and r.right <= 1280 and r.bottom <= 696, (n, i, r)
-            assert all(not r.colliderect(o) for o in rs[i + 1:]), (n, i)
-    assert len({r.width for r in L._rects_tarjetas(8)}) == 1         # todas iguales
-    assert len({r.x for r in L._rects_tarjetas(4)}) == 2             # 4 → 2 × 2
+def test_oficina_cabe_en_pantalla():
+    rs = L.rects_de_pestana('oficina')
+    assert len(rs) == len(L.TARJETAS['oficina'])
+    for i, r in enumerate(rs):
+        assert r.x >= 0 and r.right <= 1280 and r.bottom <= 696, (i, r)
+        assert all(not r.colliderect(o) for o in rs[i + 1:]), i
 
 
 def test_hub_oficina_dibuja_y_cuenta_no_leidas():
@@ -185,7 +182,7 @@ def test_hub_abre_noticias_con_enter_y_clic():
     e = _estado(3)
     e['hub_tab'] = 'oficina'
     L.render(screen, e)
-    rect = L._rects_tarjetas(len(L.TARJETAS['oficina']))[1]
+    rect = L.rects_de_pestana('oficina')[1]
     _clic(rect.center)
     assert L.render(screen, e) == 'noticias_screen'
 

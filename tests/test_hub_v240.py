@@ -184,7 +184,7 @@ def test_pestanas_y_tarjetas_llevan_a_cada_pantalla():
             e = estado_carrera()
             click(rects[i].center)
             assert league_screen.render(screen, e) is None and e['hub_tab'] == tab
-            click(league_screen._rects_tarjetas(len(esperado[tab]))[k].center)
+            click(league_screen.rects_de_pestana(tab)[k].center)
             assert league_screen.render(screen, e) == destino, (tab, destino)
             pygame.event.clear()
             assert league_screen.render(screen, e) is None and e['hub_tab'] == tab, "vuelve a la misma pestaña"
