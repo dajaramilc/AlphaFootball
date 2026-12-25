@@ -14,6 +14,7 @@ from typing import Optional
 import pygame
 
 from alpha_football import desarrollo as DES, entrenamiento as E, posiciones as PS
+from alpha_football.cantera_vida import pot_texto
 from alpha_football.ui import manga as M, navegacion
 from alpha_football.ui.ficha_jugador import EFECTO_RASGO, chip_puesto
 
@@ -460,7 +461,7 @@ def _dibujar_ventana(screen, estado, mouse_pos) -> None:
         if c:
             M.texto(screen, "ya estudia", (r.x + 222, r.centery), 15, color=segundo, ancla='midleft')
         M.texto(screen, f"{jug.edad} años", (r.x + 344, r.centery), 16, color=segundo, ancla='midright')
-        M.texto(screen, f"{jug.overall} / {getattr(jug, 'potencial', 0) or '?'}", (r.right - 8, r.centery), 18, 'negrita', color, 'midright')
+        M.texto(screen, f"{jug.overall} / {pot_texto(jug)}", (r.right - 8, r.centery), 18, 'negrita', color, 'midright')
     f0 = rect_fila_curso(0)
     M.deslizador(screen, (f0.right + 6, f0.y, 8, 44 * FILAS_CURSO), v['scroll'], FILAS_CURSO, len(js),
                  pygame.Rect(f0.x, f0.y, f0.width, 44 * FILAS_CURSO), lambda n: v.__setitem__('scroll', n))

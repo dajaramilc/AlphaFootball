@@ -155,6 +155,7 @@ def _crecer(j: Any, rng: random.Random) -> int:
 def renovar(estado: dict, rng: Optional[random.Random] = None) -> dict:
     """Renovación semestral de la cantera del user: crecen, cumplen años (solo al inicio de
     temporada), algunos se van y llegan nuevos. Retorna el resumen para el correo."""
+    from alpha_football import cantera_vida as VIDA
     azar = rng or random.Random()
     mi = estado.get('mi_equipo')
     inicio = _hito(estado).endswith('inicio')
@@ -165,7 +166,7 @@ def renovar(estado: dict, rng: Optional[random.Random] = None) -> dict:
             j.edad += 1
         if j.edad >= EDAD_SALIDA:
             se_van.append((j, 'edad'))
-        elif not j.joya and azar.random() < _prob_salida(j):
+        elif not j.joya and azar.random() < VIDA.prob_salida(estado, j, _prob_salida(j)):
             se_van.append((j, 'no_renovo'))
         else:
             quedan.append(j)
@@ -190,7 +191,12 @@ def renovar(estado: dict, rng: Optional[random.Random] = None) -> dict:
         quedan.append(nuevo)
         llegan.append(nuevo)
     _guardar(estado, quedan)
-    return {'llegan': llegan, 'se_van': se_van, 'mejoran': mejoran, 'joya': llegan[0] if hay_joya else None}
+    res = {'llegan': llegan, 'se_van': se_van, 'mejoran': mejoran, 'joya': llegan[0] if hay_joya else None}
+    try:
+        VIDA.tras_renovar(estado, res)
+    except Exception as e:
+        logger.error(f"No se pudo poner al día el cuaderno de la cantera: {e}", exc_info=True)
+    return res
 
 
 _MOTIVO = {'edad': "cumplió la edad límite", 'no_renovo': "no siguió en el club"}
@@ -225,8 +231,19 @@ def _correo_informe(estado: dict, res: dict) -> None:
 
 
 def revisar_jornada(estado: dict, rng: Optional[random.Random] = None) -> Optional[dict]:
-    """Tras cada jornada: renueva la cantera al entrar en un hito nuevo (inicio o mitad de
-    temporada) y avisa por correo. None si no tocaba."""
+    """Cada día y tras cada jornada: la renovación, si toca, y la vida de la cantera (partidos, sucesos, captación)."""
+    res = _revisar_hito(estado, rng)
+    try:
+        from alpha_football import cantera_vida
+        cantera_vida.revisar(estado)
+    except Exception as e:
+        logger.error(f"Error en el día a día de la cantera: {e}", exc_info=True)
+    return res
+
+
+def _revisar_hito(estado: dict, rng: Optional[random.Random] = None) -> Optional[dict]:
+    """Renueva la cantera al entrar en un hito nuevo (inicio o mitad de temporada) y avisa por correo.
+    None si no tocaba."""
     try:
         if estado.get('mi_equipo') is None:
             return None
@@ -265,6 +282,11 @@ def subir(estado: dict, jugador_id: int) -> tuple:
             return False, "Ese canterano ya no está en la cantera."
         if len(mi.jugadores) >= market.PLANTILLA_MAXIMA:
             return False, f"Plantilla llena ({market.PLANTILLA_MAXIMA}). Libera un cupo antes de subirlo."
+        try:
+            from alpha_football import cantera_vida
+            cantera_vida.al_subir(estado, j)
+        except Exception as e:
+            logger.error(f"No se pudo cerrar la ficha juvenil de {j.apellido}: {e}", exc_info=True)
         j.joya = False                       # en el primer equipo es un jugador normal
         j.canterano = getattr(mi, 'nombre', '') or ''     # v0.4.11.0: progresa más rápido en su club
         tipo = _tipo_liga(estado, mi)
@@ -290,6 +312,11 @@ def liberar(estado: dict, jugador_id: int) -> bool:
         if len(quedan) == len(lista):
             return False
         _guardar(estado, quedan)
+        try:
+            from alpha_football import cantera_vida
+            cantera_vida.al_salir(estado, next(x for x in lista if x.id == jugador_id), 'liberado')
+        except Exception as e:
+            logger.error(f"No se pudo anotar la salida del canterano {jugador_id}: {e}", exc_info=True)
         return True
     except Exception as e:
         logger.error(f"No se pudo liberar al canterano {jugador_id}: {e}", exc_info=True)

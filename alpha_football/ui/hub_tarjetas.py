@@ -78,9 +78,12 @@ def _cantera(estado, mi):
     chicos = _dc(estado).get('cantera')
     if not isinstance(chicos, list):
         return "?", "sin informe todavía", [("Pasa a conocer a los pelados", "")], False
-    mejores = sorted(chicos, key=lambda c: -int(c.get('potencial', 0) or 0))
-    filas = [(f"{c.get('nombre', '')} {c.get('apellido', '')}".strip(), f"potencial {c.get('potencial', '?')}")
-             for c in mejores]
+    from alpha_football import cantera as K, cantera_vida as VIDA
+    esperan = VIDA.sucesos(estado)
+    mejores = sorted(((*VIDA.rango(estado, j), j) for j in K.cantera(estado)), key=lambda x: (-x[0] - x[1], x[2].id))
+    filas = [(j.nombre_completo, f"potencial {a} a {b}" if a != b else f"potencial {b}") for a, b, j in mejores]
+    if esperan:
+        filas.insert(0, ("Decisiones por tomar", str(len(esperan))))
     return str(len(chicos)), _plural(len(chicos), "canterano", "canteranos"), filas, False
 
 

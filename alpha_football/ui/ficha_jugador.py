@@ -15,6 +15,7 @@ from typing import Optional
 import pygame
 
 from alpha_football import posiciones as PS
+from alpha_football.cantera_vida import pot_texto
 from alpha_football.ui import explicaciones as EXP, manga as M, navegacion, personajes
 from alpha_football.ui.theme import draw_text, get_font
 
@@ -315,7 +316,7 @@ def _tarjeta(screen, rect, j, estado_txt, extra, equipo, club, libre) -> int:
         y += 26
     w = (ancho - 18) // 4
     nivel = FO.nivel(j)
-    for i, (v, t) in enumerate(((j.overall, "Media"), (getattr(j, 'potencial', 0) or '?', "Potencial"),
+    for i, (v, t) in enumerate(((j.overall, "Media"), (pot_texto(j), "Potencial"),
                                 (dinero_corto(_valor(j)), "Valor"), (FO.TEXTO[nivel].capitalize(), "Forma"))):
         caja = pygame.Rect(x + i * (w + 6), y, w, 52)
         _casilla(screen, caja, v, t, tinta=i == 0)
@@ -392,7 +393,7 @@ def _grande(screen, rect, j, estado_txt, extra, equipo, club, libre, hueco_cab: 
         M.texto(screen, dorsal, (r.centerx, r.centery + 2), 70, 'titulo', M.PAPEL, 'center')
     nivel = FO.nivel(j)
     quedan = FO.partidos_restantes(j)
-    casillas = ((j.overall, "Media"), (getattr(j, 'potencial', 0) or '?', "Potencial"),
+    casillas = ((j.overall, "Media"), (pot_texto(j), "Potencial"),
                 (FO.TEXTO[nivel].capitalize(), f"Forma, le quedan {quedan}" if quedan else "Forma"),
                 (dinero_corto(_valor(j)), "Valor"))
     for i, (v, t) in enumerate(casillas):
