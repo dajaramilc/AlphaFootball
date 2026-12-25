@@ -149,6 +149,8 @@ def test_iniciar_carrera_con_pasos():
          'dt_nombre': 'DT Prueba', 'dt_nac_sel': 'Colombia', 'dt_focus': None}
     pygame.event.clear()
     pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN, mod=0, unicode='\r'))
+    assert M.render(screen, e) == 'tecnico_screen', "primero se elige la cara del técnico"
+    e['dt_empezar'] = True                                     # lo que deja esa pantalla al pulsar Empezar carrera
     with _Espia() as es:
         res = M.render(screen, e)
     assert res == 'contrato_dt_screen', res

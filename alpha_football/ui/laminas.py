@@ -175,8 +175,8 @@ def _gol(c, a, b, n, d):
     _palo(c, 470, 20, 470, 600)
     F.balon(c, 800, 205, 62, 20)
     _pasto(c, 500)
-    _sombra(c, 230, 512)
-    F.cuerpo(c, 220, 330, 1.12, a, 'remate')
+    _sombra(c, 260, 512)
+    F.cuerpo(c, 250, 335, 1.08, a, 'remate')
     return 500, 210
 
 
@@ -267,7 +267,7 @@ def _lluvia_heroica(c, a, b, n, d):
     _publico(c, 260, 430, n)
     _pasto(c, 470, (120, 120, 120), False)
     c.elipse(560, 560, 330, 26, PAPEL, 4)
-    F.cuerpo(c, 570, 345, 1.3, a, 'puno')
+    F.cuerpo(c, 570, 376, 1.12, a, 'puno')
     _lluvia(c, n)
     return 590, 190
 
@@ -355,9 +355,9 @@ def _copa_en_mano(c, q):
 def _copa_arriba(c, a, b, n, d):
     _cielo(c)
     _rayos(c, 560, 150, PAPEL, 40, 160, n, 1.5)
-    for i, x in enumerate((230, 380, 760, 890)):
-        F.cuerpo(c, x, 440 + i % 2 * 20, 1.0, F.comparsa(a, n + i), 'festejo', espejo=i > 1)
-    F.cuerpo(c, 570, 440, 1.25, a, 'alza', sostiene=_copa_en_mano)
+    for i, x in enumerate((220, 380, 750, 860)):
+        F.cuerpo(c, x, 460 + i % 2 * 20, .86, F.comparsa(a, n + i), 'festejo', espejo=i > 1)
+    F.cuerpo(c, 570, 450, 1.0, a, 'alza', sostiene=_copa_en_mano)
     _confeti(c, n)
     return 570, 210
 
@@ -423,7 +423,7 @@ def _dt_en_hombros(c, a, b, n, d):
     _publico(c, 20, 330, n, True)
     _rayos(c, 500, 180, PAPEL, 26, 170, n, 2.4)
     dt = _dt(d, a, n)
-    F.cuerpo(c, 500, 265, 1.15, dt, 'a_hombros')
+    F.cuerpo(c, 500, 275, 1.0, dt, 'a_hombros')
     for i, x in enumerate((180, 800, 380, 610)):
         F.cuerpo(c, x, 480, 1.1, a if i == 2 else F.comparsa(a, n + i), 'festejo' if i < 2 else 'alza', espejo=i in (1, 3))
     _confeti(c, n, 40, (255, 0, 120))
@@ -436,7 +436,7 @@ def _beso_copa(c, a, b, n, d):
     _publico(c, 40, 560, n)
     c.mancha([(300, -10), (760, -10), (900, 610), (200, 610)], (60, 60, 60), 0)
     F.busto(c, 430, 250, 1.5, a, boca=2)
-    F.copa(c, 740, 520, 2.5, 8)
+    F.copa(c, 725, 520, 2.3, 8)
     _confeti(c, n, 34)
     return 560, 230
 
@@ -449,7 +449,7 @@ def _reverencia(c, a, b, n, d):
     _publico(c, 170, 420, n)
     _pasto(c, 430, PAPEL)
     _sombra(c, 560, 560)
-    F.cuerpo(c, 560, 355, 1.3, a, 'festejo', de_espaldas=True)
+    F.cuerpo(c, 560, 372, 1.2, a, 'festejo', de_espaldas=True)
     F.bandera(c, 180, 440, 260, uno, dos, -10)
     F.bandera(c, 780, 440, 260, uno, dos, 8)
     return 560, 210
@@ -488,7 +488,7 @@ def _primera(c, a, b, n, d):
     _cielo(c)
     _rayos(c, 480, 260, PAPEL, 44, 230, n, 1.6)
     c.texto("1ª", 270, 280, 420, PAPEL, 330)
-    F.cuerpo(c, 650, 370, 1.4, a, 'puno')
+    F.cuerpo(c, 650, 355, 1.16, a, 'puno')
     return 560, 210
 
 
@@ -523,7 +523,7 @@ def _bus_campeon(c, a, b, n, d):
         h = 150 + (i * 97 + n * 31) % 160
         c.caja(i * 145 - 10, 400 - h, 130, h, TRAMA, 4)
     for i in range(4):
-        F.cuerpo(c, 220 + i * 170, 292, .85, a if i == 1 else F.comparsa(a, n + i), ('puno', 'alza', 'festejo', 'salto')[i],
+        F.cuerpo(c, 220 + i * 170, 304, .74, a if i == 1 else F.comparsa(a, n + i), ('puno', 'alza', 'festejo', 'salto')[i],
                  sostiene=_copa_en_mano if i == 1 else None)
     c.caja(90, 300, 780, 180, uno, 9)
     c.caja(90, 368, 780, 30, dos, 4)
@@ -596,7 +596,7 @@ def _pizarra(c, a, b, n, d):
         c.linea((x - 12, y - 12), (x + 12, y + 12), 6, PAPEL)
         c.linea((x + 12, y - 12), (x - 12, y + 12), 6, PAPEL)
         c.pincel([(x + 20, y), (x + 90, y - 34 + i * 12), (x + 170 + i * 26, y + 6)], 7, PAPEL, 1)
-    F.cuerpo(c, 740, 370, 1.35, _dt(d, a, n), 'senala', espejo=True, boca=0)
+    F.cuerpo(c, 740, 355, 1.28, _dt(d, a, n), 'senala', espejo=True, boca=0)
     return 640, 190
 
 
@@ -777,7 +777,7 @@ def _sombra_grande(c, a, b, n, d):
     gigante = F.Persona(a.rasgos, {'uno': NOCHE, 'dos': NOCHE, 'diseno': 'liso', 'pantalon': NOCHE, 'medias': NOCHE, 'guantes': False,
                                    'traje': False}, '', '', a.club)
     with c._capa(c.s.get_rect()) as s:
-        F.cuerpo(c, 650, 378, 1.18, gigante, 'alza', filo=0, sostiene=_copa_en_mano)
+        F.cuerpo(c, 650, 402, .98, gigante, 'alza', filo=0, sostiene=_copa_en_mano)
         sil = pygame.mask.from_surface(s, 60).to_surface(setcolor=(*NOCHE, 255), unsetcolor=(0, 0, 0, 0))
     c.s.blit(sil, (0, 0))
     F.cuerpo(c, 330, 420, .72, a, 'jarra')
@@ -803,9 +803,9 @@ def _domina_balon(c, a, b, n, d):
 @_escena
 def _estrella_nace(c, a, b, n, d):
     _cielo(c)
-    F.estrella(c, 560, 280, 330, PAPEL, 0, -8)
-    F.estrella(c, 560, 280, 290, NOCHE, 0, -8)
-    F.estrella(c, 560, 280, 264, PAPEL, 0, -8)
+    F.estrella(c, 560, 300, 290, PAPEL, 0, -8)
+    F.estrella(c, 560, 300, 255, NOCHE, 0, -8)
+    F.estrella(c, 560, 300, 232, PAPEL, 0, -8)
     F.busto(c, 560, 235, 1.3, a, boca=2)
     for x, y, r in ((110, 120, 40), (190, 320, 26), (90, 470, 34), (890, 90, 26), (880, 500, 40)):
         F.estrella(c, x, y, r, PAPEL, 0, x)

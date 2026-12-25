@@ -325,9 +325,8 @@ def _ayuda_menu(estado: dict) -> list:
             (M.R_DT_NOMBRE, "Nombre del DT", "Clic y escribe tu nombre. Mientras escribes, H escribe la letra."),
             (_union(M.rects_nacionalidades()), "Nacionalidad", "Elige una nacionalidad sugerida con un clic."),
             (M.R_DT_NAC_LIBRE, "Otra nacionalidad", "Clic y escribe cualquier otra nacionalidad."),
-            (M.menu_pasos.R_DT_CARA, "La cara de tu técnico", "Opcional: también se cambia luego en Oficina, en MI TÉCNICO."),
             camino,
-            (M.R_DT_CONFIRMAR, "Empezar carrera", "Con nombre y nacionalidad listos, pasa a firmar tu contrato."),
+            (M.R_DT_CONFIRMAR, "Siguiente", "Con nombre y nacionalidad listos, eliges la cara de tu técnico y empiezas."),
             (M.R_DT_VOLVER, "Volver", "Regresa a la elección de club."),
         ]
     if paso == 'load_slots':
@@ -1213,7 +1212,8 @@ def _ayuda_tecnico(estado: dict) -> list:
         (T.R_CAMPOS, "Qué cambiar", "Elige una parte: a la derecha salen todas sus opciones."),
         (T.R_OPCIONES, "Opciones", "Cada una dibujada sobre la cara de tu técnico. Pulsa la que quieras."),
         (_union((T.R_AZAR, T.R_ORIGINAL)), "Al azar y original", "Una cara cualquiera, o la que tenía antes de editarla."),
-        (T.R_GUARDAR, "Guardar", "Sin guardar no cambia nada."),
+        (T.R_GUARDAR, "Empezar carrera" if T._al_crear(estado) else "Guardar",
+         "Luego la cambias cuando quieras en Oficina." if T._al_crear(estado) else "Sin guardar no cambia nada."),
         (T.R_VOLVER, "Volver", "Sale; si hay cambios sin guardar, avisa primero (también ESC)."),
     ]
 

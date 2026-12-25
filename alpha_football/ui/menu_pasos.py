@@ -31,7 +31,6 @@ R_DT_NOMBRE = pygame.Rect(20, 120, 600, 52)
 R_DT_NAC_LIBRE = pygame.Rect(20, 488, 600, 48)
 R_DT_CONFIRMAR = pygame.Rect(960, 652, 300, 46)
 R_DT_VOLVER = pygame.Rect(20, 652, 190, 46)
-R_DT_CARA = pygame.Rect(20, 560, 600, 60)
 R_DT_FICHA = pygame.Rect(660, 92, 600, 550)
 R_CARGA_VOLVER = pygame.Rect(20, 652, 190, 46)
 
@@ -389,7 +388,6 @@ def pintar_dt(screen, estado: dict, liga, equipo, nacionalidades: list, mouse) -
     M.texto(screen, "Otra nacionalidad", (20, 470), 18, 'negrita', ancla='midleft')
     M.campo(screen, R_DT_NAC_LIBRE, estado.get('dt_nac_custom', ''), estado.get('dt_focus') == 'nac',
             "Escribe otra…")
-    M.boton(screen, R_DT_CARA, "Cambiar la cara de tu técnico (si quieres)", R_DT_CARA.collidepoint(mouse), px=22)
 
     r = R_DT_FICHA
     M.vineta(screen, r)

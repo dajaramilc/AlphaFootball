@@ -80,7 +80,7 @@ def _salir(estado: dict) -> str:
 
 def _guardar(estado: dict, f: dict) -> None:
     if _al_crear(estado):
-        estado['tecnico_borrador'] = dict(f)
+        estado['tecnico_borrador'], estado['dt_empezar'] = dict(f), True        # el menú crea la carrera con esta cara
     else:
         T.guardar(estado, f)
 
@@ -133,6 +133,9 @@ def render(screen, estado: dict):
         if f != antes:
             estado.pop('tecnico_salir', None)
     cambios = f != estado.get('tecnico_antes')
+    if volver and _al_crear(estado):                 # vuelve al nombre sin perder lo que llevaba
+        estado['tecnico_borrador'] = dict(f)
+        return _salir(estado)
     if volver:
         if not cambios or estado.get('tecnico_salir'):
             return _salir(estado)
@@ -141,7 +144,7 @@ def render(screen, estado: dict):
     # ---- dibujo
     screen.fill(M.PAPEL)
     detalle = "Tienes cambios sin guardar: vuelve a pulsar para salir sin ellos" if estado.get('tecnico_salir') else nombre
-    M.cabecera(screen, "MI TÉCNICO", mouse, detalle, None if _al_crear(estado) else estado.get('mi_equipo'))
+    M.cabecera(screen, "LA CARA DE TU TÉCNICO" if _al_crear(estado) else "MI TÉCNICO", mouse, detalle, None if _al_crear(estado) else estado.get('mi_equipo'))
     screen.blit(cara(f, *R_RETRATO.size), R_RETRATO)
     M.tira(screen, (R_RETRATO.x + 10, R_RETRATO.bottom - 54, R_RETRATO.width - 20, 44), M.TINTA, 12)
     M.texto(screen, nombre, (R_RETRATO.x + 30, R_RETRATO.bottom - 32), 23, 'negrita', M.PAPEL, 'midleft', R_RETRATO.width - 130, 14)
@@ -149,8 +152,8 @@ def render(screen, estado: dict):
     pygame.draw.rect(screen, M.TINTA, R_RETRATO, M.BORDE)
     M.boton(screen, R_AZAR, "Al azar", R_AZAR.collidepoint(mouse))
     M.boton(screen, R_ORIGINAL, "Volver al original", R_ORIGINAL.collidepoint(mouse))
-    M.boton(screen, R_GUARDAR, "Guardar", R_GUARDAR.collidepoint(mouse), principal=True, px=26)
-    M.texto(screen, "Sale en las noticias y en las ruedas de prensa.", (R_GUARDAR.centerx, R_GUARDAR.bottom + 20), 15, 'texto', M.GRIS, 'center',
+    M.boton(screen, R_GUARDAR, "Empezar carrera" if _al_crear(estado) else "Guardar", R_GUARDAR.collidepoint(mouse), principal=True, px=26)
+    M.texto(screen, "Luego la cambias en Oficina." if _al_crear(estado) else "Sale en las noticias y en las ruedas de prensa.", (R_GUARDAR.centerx, R_GUARDAR.bottom + 20), 15, 'texto', M.GRIS, 'center',
             R_GUARDAR.width, 12)
 
     for i, (c, r_campo, _v) in enumerate(T.CAMPOS):

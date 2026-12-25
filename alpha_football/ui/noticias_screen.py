@@ -37,7 +37,7 @@ logger = logging.getLogger(__name__)
 
 R_DETALLE = pygame.Rect(20, 64, 820, 626)
 R_LISTA = pygame.Rect(856, 64, 404, 626)
-ALTO_FOTO = (150, 400)                                 # la foto de portada: mínimo y máximo
+ALTO_FOTO = (150, 330)                                 # la foto de portada, siempre entera: mínimo y máximo
 R_TEXTO = pygame.Rect(42, 64 + ALTO_FOTO[0] + 12, 570, 626 - ALTO_FOTO[0] - 24)     # fecha y cuerpo, con la foto mínima
 ALTO_FECHA = 28
 RENGLONES_PROSA = 2                 # hasta aquí el cuerpo es prosa, no una tabla
@@ -46,7 +46,7 @@ R_OVERLAY_FICHA = pygame.Rect(30, 24, 1220, 664)       # la ficha grande de un j
 ALTO_CABECERA = 42
 ALTO_FILA = 89
 FILAS_VISIBLES = 6
-ANCHO_MINI = 118                                       # la foto de cada fila
+ANCHO_MINI = 142                                       # la foto de cada fila: entera, sin recortar
 AVISO_MS = 3000
 
 
@@ -290,17 +290,11 @@ def _dibujar_detalle(screen, n: Optional[dict], mouse_pos) -> None:
     sobra = R_TEXTO.height - ALTO_FECHA - alto_cuerpo
     alto = max(ALTO_FOTO[0], min(ALTO_FOTO[1], ALTO_FOTO[0] + sobra))
     marco = pygame.Rect(R_DETALLE.x + 3, R_DETALLE.y + 3, R_DETALLE.width - 6, alto)
-    screen.blit(V.foto(n, marco.width, marco.height), marco.topleft)
+    lado = V.ancho_foto(alto)
+    screen.blit(V.foto(n, lado, alto), marco.topleft)
+    pygame.draw.rect(screen, M.TINTA, (marco.x + lado, marco.y, marco.width - lado, alto))          # el titular, al lado de la foto
+    V.titular_en(screen, n, pygame.Rect(marco.x + lado + 22, marco.y + 14, marco.width - lado - 40, alto - 28), 52, 7, M.PAPEL)
     pygame.draw.line(screen, M.TINTA, (marco.x, marco.bottom), (marco.right - 1, marco.bottom), 3)
-    # el titular, en un corte de papel sobre la foto
-    ls, px = M.lineas_que_caben(N.sin_marcas(n.get('titular')), 640, 46 if alto > 230 else 34, 'titulo', 2, 22)
-    renglon = M.fuente(px, 'titulo').get_linesize()
-    ancho_t = max(M.fuente(px, 'titulo').size(x)[0] for x in ls) if ls else 0
-    hoja = pygame.Rect(marco.x, marco.bottom - renglon * len(ls) - 12, ancho_t + 64, renglon * len(ls) + 12)
-    M.poligono(screen, [hoja.topleft, (hoja.right, hoja.y), (hoja.right - 26, hoja.bottom - 1), (hoja.x, hoja.bottom - 1)],
-               M.PAPEL)
-    for i, ln in enumerate(ls):
-        M.texto(screen, ln, (R_TEXTO.x, hoja.y + 8 + i * renglon), px, 'titulo')
     M.etiqueta(screen, N.etiqueta(n), marco.topleft, 16)
     x, y = R_TEXTO.x, marco.bottom + 12
     draw_text(screen, N.fecha_texto(n), (x, y), size='sm', color='azul')

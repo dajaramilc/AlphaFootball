@@ -368,7 +368,7 @@ def cuerpo(c, x: float, y: float, escala: float, p: Persona, pose: Any = 'parado
     puntos = {'m1': 'mano1', 'm2': 'mano2', 'p1': 'pie1', 'p2': 'pie2', 'cabeza': 'cara'}
     sitio = {k: (h[n][0] * z, h[n][1] * z) for k, n in puntos.items()}
     with c.en(x, y, giro, escala, espejo):
-        caja = c._caja(c._px([(sx, sy) for sx in (-300, 300) for sy in (-340, 250)]))
+        caja = c._caja(c._px([(sx, sy) for sx in (-300, 300) for sy in (-440 if sostiene else -340, 250)]))
         fuera = dict(zip(sitio, _afuera([(u, w + alto) for u, w in sitio.values()], x, y, giro, escala, espejo)))
         if caja.w < 2 or caja.h < 2:
             return {}

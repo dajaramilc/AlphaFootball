@@ -1127,12 +1127,15 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                 click_pos = R_DT_CONFIRMAR.center
             elif ev.key == pygame.K_ESCAPE:
                 click_pos = R_DT_VOLVER.center
+        empezar = bool(estado.pop('dt_empezar', False)) and listo      # ya eligió la cara de su técnico
+        if empezar:
+            click_pos = R_DT_CONFIRMAR.center
 
         nombre_club = getattr(equipo, 'nombre', '')
         menu_pasos.cabecera(screen, "CREA TU DIRECTOR TÉCNICO", _migas(estado, 3, False), mouse_pos)
         menu_pasos.pintar_dt(screen, estado, liga, equipo, NACIONALIDADES, mouse_pos)
-        menu_pasos.pie(screen, mouse_pos, R_DT_VOLVER, "EMPEZAR CARRERA" if listo else "FALTAN DATOS", listo,
-                       "Tab cambia de campo · Enter empieza · Esc vuelve", R_DT_CONFIRMAR)
+        menu_pasos.pie(screen, mouse_pos, R_DT_VOLVER, "SIGUIENTE: SU CARA" if listo else "FALTAN DATOS", listo,
+                       "Tab cambia de campo · Enter sigue · Esc vuelve", R_DT_CONFIRMAR)
         _aviso_error(screen, estado)
 
         if click_pos:
@@ -1144,7 +1147,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                 estado['menu_step'] = 'select_team'
             elif _miga_pulsada(estado, 3, click_pos):
                 pass
-            elif menu_pasos.R_DT_CARA.collidepoint(click_pos):
+            elif R_DT_CONFIRMAR.collidepoint(click_pos) and listo and not empezar:
                 estado['tecnico_retorno'] = 'menu'
                 return 'tecnico_screen'
             elif R_DT_CONFIRMAR.collidepoint(click_pos) and listo:

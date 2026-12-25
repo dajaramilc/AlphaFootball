@@ -230,6 +230,15 @@ def _guardar(clave, s: pygame.Surface) -> pygame.Surface:
     return s
 
 
+def alto_foto(w: int) -> int:
+    """El alto con que una foto de `w` de ancho se ve entera (todas son de 960 × 600)."""
+    return round(w * 600 / 960)
+
+
+def ancho_foto(h: int) -> int:
+    return round(h * 960 / 600)
+
+
 def foto(noticia: dict, w: int, h: int) -> pygame.Surface:
     """Solo la imagen de la noticia a w × h (cacheada)."""
     clave = ('foto', noticia.get('id'), w, h)
@@ -243,16 +252,13 @@ def tarjeta(noticia: dict, w: int, h: int, titular: bool = True, dim: bool = Fal
     s = _CACHE.get(clave)
     if s is not None:
         return s
-    s = _fondo(noticia, w, h)
+    s = pygame.Surface((w, h))
+    s.fill(M.TINTA)
+    alto = min(h, alto_foto(w))
+    s.blit(foto(noticia, w, alto), (0, 0))
     try:
-        if titular:
-            lineas, px = M.lineas_que_caben(N.sin_marcas(noticia.get('titular')), w - 24, 26, 'titulo', max_lineas, 17)
-            alto_l = M.fuente(px, 'titulo').get_linesize()
-            y = h - 10 - alto_l * len(lineas)
-            pygame.draw.rect(s, M.TINTA, (0, y - 10, w, h - y + 10))
-            for ln in lineas:
-                M.texto(s, ln, (12, y), px, 'titulo', M.PAPEL)
-                y += alto_l
+        if titular and h - alto > 40:
+            titular_en(s, noticia, pygame.Rect(12, alto + 8, w - 24, h - alto - 16), 34, max_lineas + 2, M.PAPEL)
         M.etiqueta(s, N.etiqueta(noticia), (0, 0), 14, ancho=w)
         if dim:
             velo = pygame.Surface((w, h), pygame.SRCALPHA)
@@ -263,37 +269,45 @@ def tarjeta(noticia: dict, w: int, h: int, titular: bool = True, dim: bool = Fal
     return _guardar(clave, s)
 
 
+def titular_en(s, noticia: dict, r: pygame.Rect, px: int, maximo: int, color=M.TINTA) -> None:
+    """El titular centrado en alto dentro de `r`, con la letra más grande que quepa."""
+    for tam in range(px, 13, -1):
+        paso = round(tam * 1.02)
+        ls, tam = M.lineas_que_caben(N.sin_marcas(noticia.get('titular')), r.width, tam, 'titulo', max(1, min(maximo, r.height // paso)), 14)
+        if tam * 1.02 * len(ls) <= r.height:
+            break
+    paso = round(tam * 1.02)
+    y = r.y + (r.height - paso * len(ls)) // 2
+    for k, ln in enumerate(ls):
+        M.texto(s, ln, (r.x, y + paso * k + paso // 2), tam, 'titulo', color, 'midleft')
+
+
 def destacada(noticia: dict, w: int, h: int) -> pygame.Surface:
-    """La noticia grande de Inicio: la foto a lo ancho y el titular sobre una tira de papel (cacheada)."""
+    """La noticia grande de Inicio: la foto entera a la izquierda y el titular al lado (cacheada)."""
     clave = ('destacada', noticia.get('id'), w, h)
     if clave in _CACHE:
         return _CACHE[clave]
-    s = foto(noticia, w, h).copy()
-    ls, px = M.lineas_que_caben(N.sin_marcas(noticia.get('titular')), w - 130, 34, 'titulo', 2, 22)
-    paso = int(px * .98)
-    alto = paso * len(ls) + 14
-    y, ancho = h - alto, max(M.fuente(px, 'titulo').size(ln)[0] for ln in ls) + 56
-    M.poligono(s, [(0, y), (ancho, y), (ancho - 24, h), (0, h)], M.PAPEL)
-    for k, ln in enumerate(ls):
-        M.texto(s, ln, (14, y + 8 + paso * k + paso // 2), px, 'titulo', ancla='midleft')
-    M.etiqueta(s, N.etiqueta(noticia), (0, 0), 16, ancho=w)
+    s = pygame.Surface((w, h))
+    s.fill(M.TINTA)
+    lado = min(ancho_foto(h), w - 180)
+    s.blit(foto(noticia, lado, h), (0, 0))
+    titular_en(s, noticia, pygame.Rect(lado + 16, 12, w - lado - 30, h - 24), 40, 6, M.PAPEL)
+    M.etiqueta(s, N.etiqueta(noticia), (0, 0), 16, ancho=lado)
     pygame.draw.rect(s, M.TINTA, s.get_rect(), M.BORDE)
     return _guardar(clave, s)
 
 
 def breve(noticia: dict, w: int, h: int) -> pygame.Surface:
-    """La noticia pequeña de Inicio: foto a la izquierda, etiqueta y titular a la derecha (cacheada)."""
+    """La noticia pequeña de Inicio: la foto entera con su etiqueta y el titular a la derecha (cacheada)."""
     clave = ('breve', noticia.get('id'), w, h)
     if clave in _CACHE:
         return _CACHE[clave]
     s = pygame.Surface((w, h))
     s.fill(M.PAPEL)
-    lado = min(h + 6, w // 2)
+    lado = min(ancho_foto(h), round(w * .58))
     s.blit(foto(noticia, lado, h), (0, 0))
     pygame.draw.line(s, M.TINTA, (lado, 0), (lado, h), 2)
-    M.etiqueta(s, N.etiqueta(noticia), (lado + 9, 8), 14, ancho=w - lado - 16)
-    ls, px = M.lineas_que_caben(N.sin_marcas(noticia.get('titular')), w - lado - 18, 22, 'titulo', 3, 16)
-    for k, ln in enumerate(ls):
-        M.texto(s, ln, (lado + 10, 32 + int(px * 1.02) * k), px, 'titulo')
+    M.etiqueta(s, N.etiqueta(noticia), (0, 0), 13, ancho=lado)
+    titular_en(s, noticia, pygame.Rect(lado + 10, 6, w - lado - 18, h - 12), 24, 5)
     pygame.draw.rect(s, M.TINTA, s.get_rect(), M.BORDE_FINO)
     return _guardar(clave, s)

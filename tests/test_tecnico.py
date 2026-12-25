@@ -141,12 +141,14 @@ def test_al_crear_la_carrera():
     base = _carrera(); equipo = base['mi_equipo']
     e = {'menu_step': 'dt_setup', 'pending_equipo': equipo, 'selected_liga_obj': base['liga'], 'dt_nombre': 'Nuevo Profe', 'dt_nac_sel': 'Colombia',
          'dt_focus': 'name', 'current_screen': 'menu'}
-    pygame.event.clear(); pygame.event.post(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=menu_pasos.R_DT_CARA.center))
+    pygame.event.clear(); pygame.event.post(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=menu_pasos.R_DT_CONFIRMAR.center))
     assert menu.render(screen, e) == 'tecnico_screen'
     S.render(screen, e); _clic(e, S.rect_campo(0).center); _clic(e, S.rects_opciones(8)[7].center)
+    assert _tecla(e, pygame.K_ESCAPE) == 'menu' and not e.get('dt_empezar'), 'volver no empieza la carrera'
+    pygame.event.clear(); menu.render(screen, e); assert e['menu_step'] == 'dt_setup' and e.get('mi_equipo') is None
+    e['tecnico_retorno'] = 'menu'; S.render(screen, e); assert e['tecnico_ficha']['piel'] == 7
     assert _clic(e, S.R_GUARDAR.center) == 'menu' and e['tecnico_borrador']['piel'] == 7 and e['menu_step'] == 'dt_setup'
-    pygame.event.clear(); assert menu.render(screen, e) in (None, 'menu') and e['menu_step'] == 'dt_setup'
-    pygame.event.post(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=menu_pasos.R_DT_CONFIRMAR.center)); menu.render(screen, e)
+    pygame.event.clear(); assert menu.render(screen, e) == 'contrato_dt_screen'
     assert e['mi_equipo'] is equipo and T.ficha(e)['piel'] == 7 and 'tecnico_borrador' not in e
 
 
