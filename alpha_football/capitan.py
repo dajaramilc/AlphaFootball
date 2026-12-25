@@ -322,19 +322,19 @@ def _correo(estado: dict, j: Any, motivo: str, antes: str) -> None:
         asunto, cuerpo = {
             'estreno': (f"Falta capitán: por ahora, {j.nombre_corto}",
                         f"Míster, la cinta andaba en el fondo de una maleta. Se la puse a {C.negrita(_nombre(j))} por ser el que más "
-                        f"manda del vestuario (liderazgo {liderazgo(j)}). Confírmelo o elija a otro: esta primera vez nadie se enoja."),
+                        f"manda del vestuario ({RANGO[rango(j)] if rango(j) else 'no es líder, pero es lo que hay'}). Confírmelo o elija a otro: esta primera vez nadie se enoja."),
             'venta': (f"Se fue {antes} con la cinta puesta",
                       f"{C.negrita(antes)} se fue y el plantel lo sintió: la moral bajó. Mientras usted decide, la lleva "
-                      f"{C.negrita(_nombre(j))} (liderazgo {liderazgo(j)}). Elija al nuevo capitán."),
+                      f"{C.negrita(_nombre(j))} ({RANGO[rango(j)] if rango(j) else 'no es líder, pero es lo que hay'}). Elija al nuevo capitán."),
             'cesion': (f"Cedimos al capitán: {antes}",
                        f"Prestar al capitán es como prestar las llaves de la casa: la moral del plantel bajó. Mientras usted decide, la "
-                       f"lleva {C.negrita(_nombre(j))} (liderazgo {liderazgo(j)}). Elija al nuevo capitán."),
+                       f"lleva {C.negrita(_nombre(j))} ({RANGO[rango(j)] if rango(j) else 'no es líder, pero es lo que hay'}). Elija al nuevo capitán."),
             'retiro': (f"{antes} se retira y deja la cinta",
                        f"{C.negrita(antes)} colgó los botines y dejó la cinta en la percha. La toma {C.negrita(_nombre(j))} "
-                       f"(liderazgo {liderazgo(j)}). Si prefiere a otro, está a tiempo."),
+                       f"({RANGO[rango(j)] if rango(j) else 'no es líder, pero es lo que hay'}). Si prefiere a otro, está a tiempo."),
         }.get(motivo) or (f"{antes} ya no está: la cinta pasa a {j.nombre_corto}",
                           f"{C.negrita(antes)} dejó el club y la cinta no se manda por correo. La toma {C.negrita(_nombre(j))} "
-                          f"(liderazgo {liderazgo(j)}). Si prefiere a otro, está a tiempo.")
+                          f"({RANGO[rango(j)] if rango(j) else 'no es líder, pero es lo que hay'}). Si prefiere a otro, está a tiempo.")
         C.enviar(estado, 'club', asunto, cuerpo, C.accion('team_screen', "ELEGIR CAPITÁN", ventana='capitan'), jugador=j)
     except Exception as e:
         logger.error(f"capitán: no se pudo avisar ({motivo}): {e}", exc_info=True)
