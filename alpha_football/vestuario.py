@@ -294,7 +294,7 @@ def post_partido_user(estado: dict, user_eq, rival, gf: int, gc: int, reporte: l
                          C.accion('team_screen', "VER DIRECCIÓN DE EQUIPO"))
             else:
                 C.enviar(estado, 'club', f"Suspensión: {j.nombre} {j.apellido}",
-                         f"Tras su expulsión, el jugador se perderá {inc['partidos']} partido(s) {de_comp}.",
+                         f"Tras su expulsión, el jugador se perderá {'el próximo partido' if inc['partidos'] == 1 else str(inc['partidos']) + ' partidos'} {de_comp}.",
                          C.accion('team_screen', "VER DIRECCIÓN DE EQUIPO"))
         _adaptaciones(estado, user_eq, minutos, puestos)
         from alpha_football import rivalidades as RV
