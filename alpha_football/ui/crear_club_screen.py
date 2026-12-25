@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 ALPHA FOOTBALL — CREAR MI CLUB (los pasos de Nueva partida)
-Historia › Nombre › Escudo › Plaza › Rivales › Números › Fundar, y de ahí al DT como siempre.
+Historia › Nombre › Escudo › Plaza › Rivales › Números › Fundar, y de ahí al DT como siempre. La mesa toma el color de la
+historia elegida y, desde el nombre, el del club; encima van hojas de papel con lo que se elige y la vista previa.
 La lógica vive en alpha_football/club_propio.py; aquí se dibuja y se atienden clics y teclas. menu.py llama a
 `render` cuando menu_step empieza por 'club_'. El foco por flechas y control es el de ui/navegacion.py.
 """
@@ -15,9 +16,10 @@ from typing import Any
 
 import pygame
 
-from alpha_football import club_propio as CP, identidad
+from alpha_football import club_propio as CP, identidad, rutas
 from alpha_football.data.identidad_clubes import DISENOS
-from alpha_football.ui import camiseta, escudos, manga as M, menu_pasos, navegacion
+from alpha_football.ui import camiseta, dos_tintas as D, escudos, figuras_tinta as F, historia_piezas as Z
+from alpha_football.ui import manga as M, menu_pasos, navegacion
 
 logger = logging.getLogger(__name__)
 
@@ -31,11 +33,11 @@ R_VOLVER = pygame.Rect(20, 652, 170, 46)
 R_SORPRESA = pygame.Rect(200, 652, 220, 46)
 R_YA = pygame.Rect(740, 652, 210, 46)
 R_SIGUIENTE = pygame.Rect(960, 652, 300, 46)
-R_HISTORIA = pygame.Rect(640, 92, 620, 550)
+R_HISTORIA = pygame.Rect(640, 86, 620, 554)
 CAMPOS = (('nombre', "Nombre del club", CP.MAX_NOMBRE), ('corto', "Nombre corto (tabla y marcador)", CP.MAX_CORTO),
           ('ciudad', "Ciudad", CP.MAX_CIUDAD), ('estadio', "Estadio", CP.MAX_ESTADIO))
-R_PREVIA = pygame.Rect(660, 92, 600, 550)
-R_VISTA = pygame.Rect(832, 92, 428, 550)
+R_PREVIA = pygame.Rect(668, 84, 592, 558)
+R_VISTA = pygame.Rect(836, 82, 424, 564)
 MOTIVOS = ('ninguno', 'iniciales') + tuple(sorted(escudos.MOTIVOS))
 MOTIVOS_POR_PAGINA = 26
 DETALLES = (('borde', "Borde"), ('corona', "Corona"), ('estrellas1', "1 estrella"), ('estrellas3', "3 estrellas"),
@@ -47,11 +49,11 @@ QUE_COLOR = (('principal', "Principal"), ('secundario', "Secundario"), ('alterna
 
 
 def rects_migas() -> list:
-    return [pygame.Rect(178 + i * 155, 14, 150, 44) for i in range(len(PASOS))]
+    return [pygame.Rect(182 + i * 154, 13, 150, 44) for i in range(len(PASOS))]
 
 
 def rects_historias() -> list:
-    return [pygame.Rect(20, 92 + i * 79, 604, 73) for i in range(len(CP.ORDEN_HISTORIAS))]
+    return [pygame.Rect(20, 86 + i * 80, 604, 72) for i in range(len(CP.ORDEN_HISTORIAS))]
 
 
 def rect_campo(i: int) -> pygame.Rect:
@@ -125,7 +127,7 @@ def rect_control(i: int) -> tuple:
 
 
 def rects_metas(n: int) -> list:
-    return [pygame.Rect(792, 160 + i * 54, 448, 46) for i in range(n)]
+    return [pygame.Rect(800, 156 + i * 54, 444, 46) for i in range(n)]
 
 
 # ════════════════════════════════════════════════════════════ entrada y datos
@@ -478,18 +480,99 @@ def _parrafo(screen, texto, x, y, ancho, px=18, estilo='texto', color=M.TINTA, m
     return y
 
 
-def _cabecera(screen, paso: str, mouse) -> None:
+COLOR_HISTORIA = {'magnate': (196, 36, 78), 'cantera': (112, 150, 34), 'tacano': (110, 74, 168), 'gigante': (200, 124, 40),
+                  'barrio': (226, 88, 56), 'laboratorio': (14, 146, 164), 'personalizada': (36, 88, 196)}
+CREMA, AMARILLO = (252, 246, 230), (255, 206, 58)
+
+
+def _rgb(b: dict, clave: str) -> tuple:
+    return identidad._rgb(b['identidad'][clave])
+
+
+def tono_club(b: dict) -> tuple:
+    """El color que viste estas pantallas: el principal del club; si es casi blanco o casi gris, el otro."""
+    uno, dos = _rgb(b, 'principal'), _rgb(b, 'secundario')
+    for c in (uno, dos):
+        if max(c) - min(c) > 40:
+            return c
+    return (72, 78, 92)
+
+
+def _tono(estado: dict, paso: str) -> tuple:
+    b = estado['club_nuevo']
+    return COLOR_HISTORIA[b['historia']] if paso == 'club_historia' else tono_club(b)
+
+
+def _papel(screen, r, fondo=M.PAPEL) -> None:
+    """Una hoja sobre la mesa de color: sombra dura y borde."""
+    r = pygame.Rect(r)
+    pygame.draw.rect(screen, M.TINTA, r.move(5, 6))
+    pygame.draw.rect(screen, fondo, r)
+    pygame.draw.rect(screen, M.TINTA, r, M.BORDE)
+
+
+def _rayos(screen, r, b: dict, foco: tuple, cuantos: int = 22) -> None:
+    """Rayos con los dos colores del club."""
+    uno, dos = _rgb(b, 'principal'), _rgb(b, 'secundario')
+    otro = D.mezcla(uno, dos, .38) if identidad.contraste(uno, dos) > 1.35 else D.oscuro(uno, .2)
+    screen.blit(D.rayos(r.size, foco, uno, otro, cuantos), r)
+
+
+def jugador_de(b: dict, ficha: dict, alto: int, n: int, pose: str, espejo: bool = False) -> pygame.Surface:
+    """Un jugador de cuerpo entero con ese uniforme."""
+    def crear():
+        z = 2
+        q = alto * z / 400
+        c = F.Lienzo((round(320 * q), alto * z), (q, 0, 0, q, 160 * q, 246 * q))
+        with D.con_piel():
+            p = F.persona({'id': 7000 + n, 'nombre': f"Pelado {n}", 'dorsal': identidad.de(ficha)['dorsal'] if n % 2 else 7, 'pos': 'DEL'}, ficha)
+            F.cuerpo(c, 0, 0, 1, p, pose, espejo=espejo, boca=2)
+        return pygame.transform.smoothscale(c.s, (round(320 * alto / 400), alto))
+    return M.capa(('figura del club', repr(sorted(ficha['identidad'].items(), key=str)), alto, n, pose, espejo), crear)
+
+
+# Dónde están las caras en cada escena (x, y de 0 a 1), para las miniaturas
+CARAS = {'magnate': (.48, .3), 'cantera': (.4, .42), 'tacano': (.46, .28), 'gigante': (.64, .34), 'barrio': (.5, .34),
+         'laboratorio': (.42, .3), 'personalizada': (.5, .42)}
+
+
+def imagen_historia(clave: str, w: int, h: int, foco: float = .5, cerca: float = 0) -> pygame.Surface:
+    """La escena a color de esa historia en w × h. `foco`: qué alto queda a la vista (0 a 1); `cerca`: cuánto se acerca a las caras."""
+    def crear():
+        s = pygame.Surface((w, h))
+        s.fill(COLOR_HISTORIA[clave])
+        ruta = rutas.raiz_juego() / 'alpha_football' / 'assets' / 'fundaciones' / f'{clave}.jpg'
+        try:
+            img = pygame.image.load(str(ruta))
+        except (pygame.error, OSError) as e:
+            logger.warning(f"crear club: falta la imagen de {clave}: {e}")
+            d = ilustracion(clave, min(w, h * 4 // 3))
+            s.blit(d, d.get_rect(center=(w // 2, h // 2)))
+            return s
+        k = max(w / img.get_width(), h / img.get_height()) * (cerca or 1)
+        g = pygame.transform.smoothscale(img, (math.ceil(img.get_width() * k), math.ceil(img.get_height() * k)))
+        x, y = (w - g.get_width()) // 2, round((h - g.get_height()) * foco)
+        if cerca:
+            cx, cy = CARAS[clave]
+            x, y = max(w - g.get_width(), min(0, round(w / 2 - cx * g.get_width()))), max(h - g.get_height(), min(0, round(h / 2 - cy * g.get_height())))
+        s.blit(g, (x, y))
+        return s
+    return M.capa(('fundacion', clave, w, h, foco, cerca), crear)
+
+
+def _cabecera(screen, estado: dict, paso: str, mouse) -> None:
+    b, tono = estado['club_nuevo'], _tono(estado, paso)
     pygame.draw.rect(screen, M.TINTA, menu_pasos.R_CABECERA)
+    pygame.draw.rect(screen, tono, (0, menu_pasos.R_CABECERA.bottom - 5, M.ANCHO, 5))
     i = PASOS.index(paso)
-    _t(screen, "TU CLUB", (22, 38), 40, 'titulo', M.PAPEL, ancho=146)
+    _escudo(screen, b, (36, 34), 54, 2)
+    _t(screen, "Tu club", (68, 36), 34, 'titulo', M.PAPEL, ancho=108)
     for k, (rotulo, r) in enumerate(zip(ROTULOS, rects_migas())):
         navegacion.registrar(r, rotulo, pestana='club', activa=k == i)      # LB / RB cambian de paso
-        if k == i:
-            M.tira(screen, r, M.PAPEL, 10)
-        else:
-            M.tira(screen, r, M.GRIS if r.collidepoint(mouse) else M.TINTA, 10, M.PAPEL if k < i else M.GRIS)
-        _t(screen, f"{k + 1}. {rotulo}", r.center, 18, 'negrita', M.TINTA if k == i else M.PAPEL, 'center',
-           r.width - 26)
+        hecho = k < i
+        fondo = M.PAPEL if k == i else D.oscuro(tono, .3) if hecho else M.GRIS if r.collidepoint(mouse) else M.TINTA
+        M.tira(screen, r, fondo, 10, M.PAPEL if k <= i else M.GRIS)
+        _t(screen, f"{k + 1}. {rotulo}", r.center, 18, 'negrita', M.TINTA if k == i else D.sobre(fondo), 'center', r.width - 26)
 
 
 def _pie(screen, estado: dict, paso: str, mouse) -> None:
@@ -507,7 +590,8 @@ def _pie(screen, estado: dict, paso: str, mouse) -> None:
 
 def _pintar(screen, estado: dict, paso: str, mouse) -> None:
     liga_plaza(estado)
-    _cabecera(screen, paso, mouse)
+    Z.mesa(screen, '', _tono(estado, paso))
+    _cabecera(screen, estado, paso, mouse)
     _PINTORES[paso](screen, estado, mouse)
     _pie(screen, estado, paso, mouse)
     if 'menu_error' in estado:
@@ -517,9 +601,10 @@ def _pintar(screen, estado: dict, paso: str, mouse) -> None:
             M.aviso(screen, estado['menu_error'], (640, 626), malo=True)
 
 
-def _franja(screen, r, titulo: str, alto: int = 54, px: int = 36) -> None:
-    pygame.draw.rect(screen, M.TINTA, (r.x, r.y, r.width, alto))
-    _t(screen, titulo, (r.x + 16, r.y + alto // 2 + 2), px, 'titulo', M.PAPEL, ancho=r.width - 32)
+def _franja(screen, r, titulo: str, alto: int = 54, px: int = 36, tono=M.TINTA) -> None:
+    pygame.draw.rect(screen, tono, (r.x, r.y, r.width, alto))
+    pygame.draw.rect(screen, M.TINTA, (r.x, r.y, r.width, alto), M.BORDE)
+    _t(screen, titulo, (r.x + 16, r.y + alto // 2 + 2), px, 'titulo', D.sobre(tono), ancho=r.width - 32)
 
 
 def _casilla(screen, r, elegida: bool, mouse) -> None:
@@ -536,8 +621,14 @@ def _pips(screen, x: int, y: int, valor: int, total: int = 5, ancho: int = 26, c
         M.tira(screen, r, color if k < valor else M.PISTA if fuera else hueco, 6, color)
 
 
-def _escudo(screen, b: dict, centro: tuple, alto: int) -> None:
+def _escudo(screen, b: dict, centro: tuple, alto: int, halo: int = 0) -> None:
+    """El escudo del club; `halo`: filo de papel, para que se despegue de un fondo de color."""
     img = escudos.insignia(club_de_muestra(b), alto)
+    if halo:
+        filo = pygame.mask.from_surface(img, 90).to_surface(setcolor=M.PAPEL, unsetcolor=(0, 0, 0, 0))
+        for i in range(16):
+            a = i * math.pi / 8
+            screen.blit(filo, filo.get_rect(center=(centro[0] + round(math.cos(a) * halo), centro[1] + round(math.sin(a) * halo))))
     screen.blit(img, img.get_rect(center=centro))
 
 
@@ -682,39 +773,43 @@ def ilustracion(clave: str, ancho: int) -> pygame.Surface:
 def _pintar_historia(screen, estado: dict, mouse) -> None:
     b = estado['club_nuevo']
     for clave, r in zip(CP.ORDEN_HISTORIAS, rects_historias()):
-        h, elegida = CP.HISTORIAS[clave], clave == b['historia']
+        h, elegida, tono = CP.HISTORIAS[clave], clave == b['historia'], COLOR_HISTORIA[clave]
         navegacion.registrar(r, h['nombre'], principal=elegida)
-        _casilla(screen, r, elegida, mouse)
-        mini = pygame.Rect(r.x + 8, r.y + 8, 76, 57)
-        pygame.draw.rect(screen, M.PAPEL, mini)
-        screen.blit(ilustracion(clave, 76), mini)
-        color, segundo = (M.PAPEL, M.GRIS_CLARO) if elegida else (M.TINTA, M.GRIS)
-        _t(screen, h['nombre'].upper(), (r.x + 98, r.y + 27), 32, 'titulo', color, ancho=r.width - 110)
-        _t(screen, h['lema'], (r.x + 98, r.y + 55), 17, 'texto', segundo, ancho=r.width - 110)
+        fondo = tono if elegida else D.claro(tono, .86) if r.collidepoint(mouse) else M.PAPEL
+        pygame.draw.rect(screen, M.TINTA, r.move(4, 5))
+        pygame.draw.rect(screen, fondo, r)
+        screen.blit(D.recortada(imagen_historia(clave, 176, r.height, cerca=1.7), [(0, 0), (175, 0), (152, r.height - 1), (0, r.height - 1)], 0), r)
+        pygame.draw.line(screen, M.TINTA, (r.x + 175, r.y), (r.x + 152, r.bottom - 1), 4)
+        pygame.draw.rect(screen, M.TINTA, r, M.BORDE)
+        if elegida:
+            pygame.draw.rect(screen, M.PAPEL, r.inflate(-6, -6), 3)
+        letra = D.sobre(fondo)
+        _t(screen, h['nombre'], (r.x + 190, r.y + 26), 32, 'titulo', letra, ancho=r.width - 202)
+        _t(screen, h['lema'], (r.x + 190, r.y + 53), 18, 'texto', letra, ancho=r.width - 202)
 
-    h, r = CP.HISTORIAS[b['historia']], R_HISTORIA
-    M.vineta(screen, r)
-    _franja(screen, r, h['nombre'].upper(), 66, 52)
-    zona = pygame.Rect(r.x + 3, r.y + 66, r.width - 6, 210)
-    M.velocidad(screen, zona, (zona.width // 2, zona.height // 2), 5, 30)
-    dibujo = ilustracion(b['historia'], 264)
-    marco = dibujo.get_rect(center=zona.center)
-    pygame.draw.ellipse(screen, M.PAPEL, marco.inflate(60, 16))
-    screen.blit(dibujo, marco)
-    pygame.draw.line(screen, M.TINTA, (r.x, zona.bottom), (r.right - 1, zona.bottom), M.BORDE)
-    y = _parrafo(screen, h['texto'], r.x + 18, zona.bottom + 22, r.width - 36, 20, maximo=2) + 4
+    h, r, tono = CP.HISTORIAS[b['historia']], R_HISTORIA, COLOR_HISTORIA[b['historia']]
+    _papel(screen, r)
+    zona = pygame.Rect(r.x + 3, r.y + 3, r.width - 6, 268)
+    screen.blit(imagen_historia(b['historia'], *zona.size, .35), zona)
+    pygame.draw.line(screen, M.TINTA, (r.x, zona.bottom), (r.right - 1, zona.bottom), 4)
+    ancho = min(r.width - 40, M.fuente(46, 'titulo').size(h['nombre'])[0] + 56)
+    banda = pygame.Rect(r.x + 14, zona.bottom - 50, ancho, 58)
+    M.tira(screen, banda.move(4, 5), M.TINTA, 16)
+    M.tira(screen, banda, tono, 16, M.TINTA)
+    _t(screen, h['nombre'], banda.center, 46, 'titulo', D.sobre(tono), 'center', ancho - 40)
+    y = _parrafo(screen, h['texto'], r.x + 18, zona.bottom + 28, r.width - 36, 20, maximo=2) + 2
     for punto in h['puntos']:
-        pygame.draw.polygon(screen, M.ROJO, [(r.x + 18, y - 6), (r.x + 30, y), (r.x + 18, y + 6)])
+        pygame.draw.polygon(screen, tono, [(r.x + 18, y - 6), (r.x + 30, y), (r.x + 18, y + 6)])
         _t(screen, punto, (r.x + 40, y), 18, 'negrita', ancho=r.width - 58)
-        y += 27
+        y += 26
     pygame.draw.line(screen, M.TINTA, (r.x + 18, y - 4), (r.right - 18, y - 4), 2)
     for k, parametro in enumerate(('dinero', 'calidad', 'cantera', 'hinchada')):
         x, yy = r.x + 18 + (k % 2) * 300, y + 14 + (k // 2) * 28
         _t(screen, CP.NOMBRE_PARAMETRO[parametro], (x, yy), 17, 'negrita')
-        _pips(screen, x + 90, yy - 9, b['params'][parametro])
+        _pips(screen, x + 90, yy - 9, b['params'][parametro], color=D.legible(tono))
     plaza = "en 1ª o en 2ª" if len(CP.divisiones_de(CP.tipo_de(b), b['params'])) == 2 else \
         ("solo en la última división" if CP.es_pobre(b['params']) else "en la única división")
-    _t(screen, f"Empieza {plaza}.", (r.x + 18, r.bottom - 42), 18, 'negrita', M.ROJO, ancho=r.width - 36)
+    _t(screen, f"Empieza {plaza}.", (r.x + 18, r.bottom - 42), 18, 'negrita', D.legible(tono), ancho=r.width - 36)
     _t(screen, f"Patrocinan: {CP.PATROCINIO_TXT[h['patrocinio']]}.", (r.x + 18, r.bottom - 18), 17, color=M.GRIS,
        ancho=r.width - 36)
 
@@ -722,10 +817,11 @@ def _pintar_historia(screen, estado: dict, mouse) -> None:
 # ════════════════════════════════════════════════════════════ paso 2: nombre
 def _pintar_nombre(screen, estado: dict, mouse) -> None:
     b = estado['club_nuevo']
+    _papel(screen, (8, 84, 640, 558))
     for i, (clave, rotulo, maximo) in enumerate(CAMPOS):
         r = rect_campo(i)
         _t(screen, rotulo, (r.x, r.y - 18), 19, 'negrita')
-        _t(screen, f"{len(str(b.get(clave, '')))}/{maximo}", (640, r.y - 18), 15, color=M.GRIS, ancla='midright')
+        _t(screen, f"{len(str(b.get(clave, '')))}/{maximo}", (rect_campo(0).right, r.y - 18), 15, color=M.GRIS, ancla='midright')
         activo = estado.get('club_campo') == clave
         M.campo(screen, r, b.get(clave, ''), activo, f"Escribe: {rotulo.lower()}…")
         navegacion.registrar(r, al_enfocar=lambda: estado.update(club_campo=None))    # al irse con las flechas
@@ -734,27 +830,30 @@ def _pintar_nombre(screen, estado: dict, mouse) -> None:
             M.boton(screen, s, "Sortear", s.collidepoint(mouse))
     _t(screen, "Clic o Enter para escribir · Tab pasa al siguiente campo.", (20, 530), 17, color=M.GRIS, ancho=620)
     motivo = CP.validar(b)
-    _t(screen, motivo or "Nombre libre: nadie más se llama así.", (20, 560), 18, 'negrita',
-       M.ROJO if motivo else M.TINTA, ancho=620)
+    aviso = pygame.Rect(20, 556, 612, 40)
+    pygame.draw.rect(screen, Z.BAJA if motivo else Z.SUBE, aviso)
+    pygame.draw.rect(screen, M.TINTA, aviso, M.BORDE)
+    _t(screen, motivo or "Nombre libre: nadie más se llama así.", (aviso.x + 14, aviso.centery + 1), 19, 'negrita', M.PAPEL, ancho=584)
 
-    r = R_PREVIA
-    M.vineta(screen, r)
-    zona = pygame.Rect(r.x + 3, r.y + 3, r.width - 6, 300)
-    M.velocidad(screen, zona, (zona.width // 2, 152), 11, 34)
-    _escudo(screen, b, (zona.centerx, zona.y + 152), 250)
-    y = zona.bottom + 8
-    pygame.draw.rect(screen, M.TINTA, (r.x, y, r.width, 84))
-    _t(screen, b['nombre'].upper() or "SIN NOMBRE", (r.centerx, y + 44), 58, 'titulo', M.PAPEL, 'center',
-       r.width - 32)
-    _t(screen, f"{b['ciudad']} · {b['estadio']}", (r.centerx, y + 112), 20, 'negrita', ancla='center',
-       ancho=r.width - 32)
-    fila = pygame.Rect(r.x + 90, y + 144, r.width - 180, 48)
-    M.vineta(screen, fila, M.TONO, borde=M.BORDE_FINO)
-    img = camiseta.insignia(club_de_muestra(b), 34)
-    screen.blit(img, (fila.x + 44, fila.y + 7))
-    _t(screen, "1", (fila.x + 18, fila.centery), 26, 'titulo')
-    _t(screen, b['corto'] or "—", (fila.x + 88, fila.centery), 22, 'negrita', ancho=fila.width - 150)
-    _t(screen, "0 pts", (fila.right - 14, fila.centery), 20, ancla='midright')
+    r, tono = R_PREVIA, tono_club(b)
+    _papel(screen, r)
+    zona = pygame.Rect(r.x + 3, r.y + 3, r.width - 6, 318)
+    _rayos(screen, zona, b, (zona.width // 2, 160))
+    _escudo(screen, b, (zona.centerx, zona.y + 156), 256, 7)
+    banda = pygame.Rect(r.x, zona.bottom - 4, r.width, 84)
+    pygame.draw.rect(screen, M.TINTA, banda)
+    _t(screen, b['nombre'] or "Sin nombre", (r.centerx, banda.centery + 3), 58, 'titulo', M.PAPEL, 'center', r.width - 32)
+    letrero = pygame.Rect(r.x + 60, banda.bottom + 16, r.width - 120, 44)       # el letrero del estadio
+    M.tira(screen, letrero, tono, 12, M.TINTA)
+    _t(screen, f"{b['estadio']}, {b['ciudad']}", letrero.center, 22, 'negrita', D.sobre(tono), 'center', letrero.width - 44)
+    fila = pygame.Rect(r.x + 60, letrero.bottom + 14, r.width - 120, 56)        # y su primera fila en la tabla
+    pygame.draw.rect(screen, M.TINTA, fila)
+    pygame.draw.rect(screen, tono, (fila.x, fila.y, 48, fila.height))
+    _t(screen, "1", (fila.x + 24, fila.centery + 1), 32, 'titulo', D.sobre(tono), 'center')
+    img = camiseta.insignia(club_de_muestra(b), 40)
+    screen.blit(img, img.get_rect(center=(fila.x + 80, fila.centery)))
+    _t(screen, b['corto'] or "—", (fila.x + 112, fila.centery + 1), 26, 'titulo', M.PAPEL, ancho=fila.width - 210)
+    _t(screen, "0 pts", (fila.right - 16, fila.centery + 1), 24, 'titulo', AMARILLO, 'midright')
 
 
 # ════════════════════════════════════════════════════════════ paso 3: escudo y uniforme
@@ -765,6 +864,7 @@ def _muestra(b: dict, escudo: list) -> dict:
 def _pintar_escudo(screen, estado: dict, mouse) -> None:
     b = estado['club_nuevo']
     silueta, reparto, motivo, detalles = b['identidad']['escudo']
+    _papel(screen, (8, 82, 816, 564))
 
     def celda(r, elegida, escudo, nombre, alto=40):
         navegacion.registrar(r, nombre)
@@ -815,26 +915,33 @@ def _pintar_escudo(screen, estado: dict, mouse) -> None:
         camiseta.dibujar(screen, {'nombre': b['nombre'], 'identidad': dict(b['identidad'], diseno=diseno)},
                          r.center, 60)
 
-    r = R_VISTA
-    M.vineta(screen, r)
-    zona = pygame.Rect(r.x + 3, r.y + 3, r.width - 6, 300)
-    M.velocidad(screen, zona, (zona.width // 2, 150), 9, 30)
-    _escudo(screen, b, (zona.centerx, zona.y + 150), 262)
-    pygame.draw.rect(screen, M.TINTA, (r.x, zona.bottom, r.width, 48))
-    _t(screen, b['nombre'].upper(), (r.centerx, zona.bottom + 26), 34, 'titulo', M.PAPEL, 'center', r.width - 24)
-    ficha = identidad.de(club_de_muestra(b))
+    r, tono = R_VISTA, tono_club(b)
+    _papel(screen, r)
+    zona = pygame.Rect(r.x + 3, r.y + 3, r.width - 6, 252)
+    _rayos(screen, zona, b, (zona.width // 2, 124))
+    _escudo(screen, b, (zona.centerx, zona.y + 122), 214, 6)
+    pygame.draw.rect(screen, M.TINTA, (r.x, zona.bottom, r.width, 46))
+    _t(screen, b['nombre'], (r.centerx, zona.bottom + 25), 34, 'titulo', M.PAPEL, 'center', r.width - 24)
+    piso = pygame.Rect(r.x + 3, zona.bottom + 46, r.width - 6, r.bottom - zona.bottom - 49)
+    pygame.draw.rect(screen, D.claro(tono, .72), piso)
+    M.trama(screen, piso, paso=12, radio=2, color=(*D.claro(tono, .4), 255))
+    pygame.draw.rect(screen, (92, 168, 92), (piso.x, piso.bottom - 46, piso.width, 46))
+    pygame.draw.line(screen, M.TINTA, (piso.x, piso.bottom - 46), (piso.right - 1, piso.bottom - 46), 3)
     alterna = dict(club_de_muestra(b)['identidad'], principal=b['identidad']['alterna'][0],
                    secundario=b['identidad']['alterna'][1], diseno='liso')
-    for x, nombre, club in ((r.x + r.width // 4, "Titular", club_de_muestra(b)),
-                            (r.right - r.width // 4, "Alterna", {'nombre': b['nombre'], 'identidad': alterna})):
-        camiseta.dibujar(screen, club, (x, zona.bottom + 134), 156, ficha['dorsal'])
-        _t(screen, nombre, (x, r.bottom - 20), 18, 'negrita', ancla='center')
+    for x, nombre, club, n, pose in ((r.x + r.width // 4 + 6, "Titular", club_de_muestra(b), 1, 'jarra'),
+                                     (r.right - r.width // 4 - 6, "Alterna", {'nombre': b['nombre'], 'identidad': alterna}, 3, 'cruzado')):
+        img = jugador_de(b, club, piso.height - 6, n, pose, n == 3)
+        screen.blit(img, img.get_rect(midbottom=(x, piso.bottom - 4)))
+        M.etiqueta(screen, nombre, (x, r.bottom - 8), 17, M.TINTA, 'midbottom')
 
 
 # ════════════════════════════════════════════════════════════ paso 4: plaza
 def _pintar_plaza(screen, estado: dict, mouse) -> None:
     b = estado['club_nuevo']
     ligas, liga = ligas_pais(estado), liga_plaza(estado)
+    _papel(screen, (8, 82, 448, 564))
+    _papel(screen, (464, 82, 808, 564))
     permitidas = CP.divisiones_de(CP.tipo_de(b), b['params'])
     textos = {1: "La élite: más plata, más cámaras y menos paciencia.",
               2: "Canchas feas, sueños grandes y dos plazas para subir."}
@@ -842,43 +949,63 @@ def _pintar_plaza(screen, estado: dict, mouse) -> None:
         d = l.division
         abierta, elegida = d in permitidas, d == b['division']
         navegacion.registrar(r, f"{d}ª división")
-        M.vineta(screen, r, M.TINTA if elegida else M.PAPEL if abierta else M.TONO)
-        color = M.PAPEL if elegida else M.TINTA if abierta else M.APAGADO
-        _t(screen, f"{d}ª DIVISIÓN", (r.x + 16, r.y + 34), 46, 'titulo', color)
+        metal = (232, 172, 30) if d == 1 else (74, 128, 178)
+        fondo = metal if elegida else M.PAPEL if abierta else M.TONO
+        pygame.draw.rect(screen, fondo, r)
+        if elegida:
+            M.trama(screen, (r.right - 140, r.y, 140, r.height), paso=10, radio=2, color=(*D.oscuro(metal, .3), 200))
+        else:
+            pygame.draw.rect(screen, metal if abierta else M.GRIS_CLARO, (r.x, r.y, 10, r.height))
+        pygame.draw.rect(screen, M.TINTA, r, 5 if elegida else M.BORDE)
+        color = D.sobre(fondo) if abierta else M.APAGADO
+        _t(screen, f"{d}ª división", (r.x + 24, r.y + 36), 46, 'titulo', color)
         if not abierta:
-            M.etiqueta(screen, "CERRADA", (r.right - 14, r.y + 18), 16, M.ROJO, 'topright')
-        _t(screen, l.nombre, (r.x + 16, r.y + 76), 18, 'negrita', color, ancho=r.width - 32)
-        _t(screen, textos[d] if len(ligas) > 1 else "La única división del país.", (r.x + 16, r.y + 106), 16,
-           color=M.GRIS_CLARO if elegida else color if not abierta else M.GRIS, ancho=r.width - 32)
+            M.etiqueta(screen, "Cerrada", (r.right - 14, r.y + 18), 17, M.ROJO, 'topright')
+        elif elegida:
+            M.etiqueta(screen, "Aquí empiezas", (r.right - 14, r.y + 18), 17, M.TINTA, 'topright')
+        _t(screen, l.nombre, (r.x + 24, r.y + 78), 19, 'negrita', color, ancho=r.width - 40)
+        _t(screen, textos[d] if len(ligas) > 1 else "La única división del país.", (r.x + 24, r.y + 106), 16,
+           color=color, ancho=r.width - 40)
     y = 392 if len(ligas) > 1 else 252
     if CP.es_pobre(b['params']):
         y = _parrafo(screen, CP.motivo_pobre(CP.tipo_de(b)), 20, y, 430, 19, 'negrita', M.ROJO, 3) + 10
-    pygame.draw.line(screen, M.TINTA, (20, y), (450, y), 2)
-    _t(screen, "Se va del mapa", (20, y + 22), 17, color=M.GRIS)
-    _t(screen, b['reemplaza'], (20, y + 56), 36, 'titulo', ancho=430)
+    pygame.draw.line(screen, M.TINTA, (20, y), (444, y), 2)
+    _t(screen, "Se va del mapa", (20, y + 22), 18, 'negrita', M.ROJO)
+    _t(screen, b['reemplaza'], (20, y + 54), 34, 'titulo', ancho=274)
+    viejo = next((e for e in liga.equipos if e.nombre == b['reemplaza']), None)
+    if viejo is not None:                                    # sale uno, entra el tuyo
+        img = pygame.transform.grayscale(camiseta.insignia(viejo, 52))
+        screen.blit(img, img.get_rect(center=(330, y + 42)))
+        pygame.draw.line(screen, M.ROJO, (308, y + 64), (352, y + 20), 6)
+        pygame.draw.polygon(screen, M.TINTA, [(362, y + 34), (376, y + 34), (376, y + 26), (390, y + 42), (376, y + 58), (376, y + 50), (362, y + 50)])
+        _escudo(screen, b, (420, y + 42), 56)
     y = _parrafo(screen, "Sus jugadores se reparten entre los clubes del país, cada uno al de su nivel. "
-                         "Tú entras con tu propia plantilla.", 20, y + 92, 430, 17, color=M.GRIS, maximo=3)
+                         "Tú entras con tu propia plantilla.", 20, y + 92, 424, 17, color=M.GRIS, maximo=3)
     media = CP.media_objetivo(liga.equipos, b['params']['calidad'], liga.tipo)
     _t(screen, f"Tu plantel: media {media}, el {CP.puesto_previsto(b, liga)}º de {len(liga.equipos)}.", (20, y + 12),
        20, 'negrita', ancho=430)
 
-    _t(screen, "¿A quién le quitas la plaza?", (470, 106), 22, 'negrita')
+    _t(screen, "¿A quién le quitas la plaza?", (476, 106), 24, 'titulo')
     for eq, r in zip(liga.equipos, rects_plazas(len(liga.equipos))):
         elegido = eq.nombre == b['reemplaza']
         navegacion.registrar(r, eq.nombre)
         _casilla(screen, r, elegido, mouse)
-        screen.blit(camiseta.insignia(eq, 52), (r.x + 10, r.y + 13))
+        pygame.draw.rect(screen, identidad.de(eq)['principal'], (r.x + 3, r.y + 3, 12, r.height - 6))
+        screen.blit(camiseta.insignia(eq, 52), (r.x + 22, r.y + 13))
         color, segundo = (M.PAPEL, M.GRIS_CLARO) if elegido else (M.TINTA, M.GRIS)
-        _t(screen, eq.nombre, (r.x + 72, r.y + 27), 28, 'titulo', color, ancho=r.width - 82)
-        _t(screen, f"Media {eq.ovr_promedio} · {eq.ciudad}", (r.x + 72, r.y + 56), 16, color=segundo,
-           ancho=r.width - 82)
+        hueco = 78 if elegido else 0
+        _t(screen, eq.nombre, (r.x + 84, r.y + 27), 28, 'titulo', color, ancho=r.width - 94 - hueco)
+        _t(screen, f"Media {eq.ovr_promedio} · {eq.ciudad}", (r.x + 84, r.y + 56), 17, color=segundo, ancho=r.width - 94 - hueco)
+        if elegido:
+            M.etiqueta(screen, "Se va", (r.right - 12, r.centery), 18, M.ROJO, 'midright')
 
 
 # ════════════════════════════════════════════════════════════ paso 5: rivales
 def _pintar_rivales(screen, estado: dict, mouse) -> None:
     b = estado['club_nuevo']
     ligas = ligas_pais(estado)
-    rivales = b['rivales']
+    rivales, tono = b['rivales'], tono_club(b)
+    _papel(screen, (8, 82, 832, 564))
     for k, liga in enumerate(ligas):
         _t(screen, f"{liga.division}ª división" if len(ligas) > 1 else "Los de tu liga", (20 + k * 410, 106), 20,
            'negrita')
@@ -887,36 +1014,54 @@ def _pintar_rivales(screen, estado: dict, mouse) -> None:
         elegido = nombre in rivales
         navegacion.registrar(r, nombre)
         _casilla(screen, r, elegido, mouse)
-        screen.blit(camiseta.insignia(eq, 52 if una else 32), (r.x + 8, r.centery - (26 if una else 16)))
-        x = r.x + (72 if una else 48)
+        pygame.draw.rect(screen, identidad.de(eq)['principal'], (r.x + 3, r.y + 3, 8, r.height - 6))
+        screen.blit(camiseta.insignia(eq, 52 if una else 32), (r.x + 16, r.centery - (26 if una else 16)))
+        x = r.x + (80 if una else 56)
         marca = ("CLÁSICO" if rivales.index(nombre) == 0 else "RIVAL") if elegido else ''
         if marca:
             M.etiqueta(screen, marca, (r.right - 8, r.centery), 15, M.ROJO, 'midright')
         _t(screen, nombre, (x, r.centery), 26 if una else 19, 'titulo' if una else 'negrita',
            M.PAPEL if elegido else M.TINTA, ancho=r.right - x - (86 if marca else 10))
 
-    _t(screen, f"Tus enemigos (hasta {CP.MAX_RIVALES})", (856, 106), 20, 'negrita')
+    M.tira(screen, (852, 88, 412, 34), M.TINTA, 10, M.PAPEL)
+    _t(screen, f"Tus enemigos (hasta {CP.MAX_RIVALES})", (1058, 106), 22, 'titulo', M.PAPEL, 'center')
     equipos = {e.nombre: e for l in ligas for e in l.equipos}
     rotulos = ("El clásico", "Rival número dos", "Rival número tres")
     for i, r in enumerate(rects_elegidos()):
+        pygame.draw.rect(screen, M.TINTA, r.move(5, 6))
+        lado = [(r.x, r.y), (r.x + 124, r.y), (r.x + 92, r.bottom - 1), (r.x, r.bottom - 1)]     # tu mitad del cartel
         if i < len(rivales):
             navegacion.registrar(r, f"Hacer clásico: {rivales[i]}")
-            M.vineta(screen, r, M.PAPEL, con_trama=False, borde=4 if i == 0 else 2)
-            M.etiqueta(screen, rotulos[i], (r.x + 12, r.y + 10), 16, M.ROJO if i == 0 else M.TINTA)
-            screen.blit(camiseta.insignia(equipos[rivales[i]], 56), (r.x + 14, r.y + 52))
-            _parrafo(screen, rivales[i], r.x + 82, r.y + 56, r.width - 96, 28, 'titulo', maximo=1)
+            rival = equipos[rivales[i]]
+            suyo = identidad.de(rival)['principal']
+            letra = D.sobre(suyo)
+            pygame.draw.rect(screen, suyo, r)
+            M.trama(screen, (r.x + 124, r.y, r.width - 124, r.height), paso=11, radio=1.8, color=(*D.oscuro(suyo, .22), 255))
+            pygame.draw.polygon(screen, tono, lado)
+            pygame.draw.line(screen, M.PAPEL, lado[1], lado[2], 6)
+            pygame.draw.rect(screen, M.TINTA, r, 6 if i == 0 else M.BORDE)
+            _escudo(screen, b, (r.x + 44, r.centery), 66, 3)
+            M.etiqueta(screen, rotulos[i], (r.right - 10, r.y + 10), 17, M.ROJO if i == 0 else M.TINTA, 'topright')
+            img = camiseta.insignia(rival, 58)
+            screen.blit(img, img.get_rect(center=(r.x + 170, r.y + 58)))
+            medio = (r.x + 107, r.centery)
+            pygame.draw.polygon(screen, M.TINTA, [(medio[0], medio[1] - 27), (medio[0] + 27, medio[1]), (medio[0], medio[1] + 27), (medio[0] - 27, medio[1])])
+            _t(screen, "VS", (medio[0], medio[1] + 1), 25, 'titulo', AMARILLO, 'center')
+            _t(screen, rivales[i], (r.x + 204, r.y + 58), 28, 'titulo', letra, ancho=r.width - 216)
             q = rect_quitar(i)
             M.boton(screen, q, "Quitar", q.collidepoint(mouse), px=17)
             if i:
-                _t(screen, "Pulsa: que sea el clásico", (r.x + 82, q.centery), 15, color=M.GRIS,
-                   ancho=q.x - r.x - 92)
+                _t(screen, "Pulsa: que sea el clásico", (r.x + 122, q.centery + 2), 16, 'negrita', color=letra, ancho=q.x - r.x - 130)
         else:
             pygame.draw.rect(screen, M.TONO, r)
-            pygame.draw.rect(screen, M.GRIS, r, 2)
-            _t(screen, rotulos[i], (r.centerx, r.centery - 14), 24, 'titulo', M.GRIS, 'center')
-            _t(screen, "Elige un club de la lista.", (r.centerx, r.centery + 18), 16, color=M.GRIS, ancla='center')
-    _parrafo(screen, "Contra ellos el partido es clásico: entrada propia, más patadas y la prensa encima.", 856,
-             562, 404, 18, color=M.GRIS, maximo=3)
+            pygame.draw.polygon(screen, D.mezcla(tono, M.TONO, .5), lado)
+            pygame.draw.rect(screen, M.TINTA, r, M.BORDE)
+            _t(screen, rotulos[i], (r.x + 256, r.centery - 14), 26, 'titulo', M.GRIS, 'center', r.width - 160)
+            _t(screen, "Elige un club de la lista.", (r.x + 256, r.centery + 18), 17, color=M.GRIS, ancla='center')
+    nota = pygame.Rect(856, 554, 404, 88)
+    pygame.draw.rect(screen, M.TINTA, nota)
+    _parrafo(screen, "Contra ellos el partido es clásico: entrada propia, más patadas y la prensa encima.", nota.x + 14,
+             nota.y + 22, nota.width - 28, 18, color=M.PAPEL, maximo=3)
 
 
 # ════════════════════════════════════════════════════════════ paso 6: números
@@ -926,9 +1071,12 @@ def _dinero(v: int) -> str:
 
 def _pintar_numeros(screen, estado: dict, mouse) -> None:
     b = estado['club_nuevo']
-    liga = liga_plaza(estado)
+    liga, tono = liga_plaza(estado), tono_club(b)
+    _papel(screen, (8, 82, 764, 456))
     for i, parametro in enumerate(CP.PARAMETROS):
         antes, despues = rect_control(i)
+        if i % 2:
+            pygame.draw.rect(screen, D.claro(tono, .88), (11, antes.y - 12, 758, 72))
         valor, (lo, hi) = b['params'][parametro], CP.limites(b, parametro)
         total = len(CP.NIVELES[parametro])
         _t(screen, CP.NOMBRE_PARAMETRO[parametro], (20, antes.y + 16), 32, 'titulo')
@@ -937,27 +1085,27 @@ def _pintar_numeros(screen, estado: dict, mouse) -> None:
         M.boton(screen, antes, "◀", antes.collidepoint(mouse), activo=valor > lo)
         M.boton(screen, despues, "▶", despues.collidepoint(mouse), activo=valor < hi)
         ancho = (232 - (total - 1) * 5) // total
-        _pips(screen, antes.right + 8, antes.centery - 9, valor, total, ancho, rango=(lo, hi))
+        _pips(screen, antes.right + 8, antes.centery - 9, valor, total, ancho, D.legible(tono), rango=(lo, hi))
         _t(screen, CP.NIVELES[parametro][valor - 1], (556, antes.centery), 20, 'negrita', ancho=216)
 
-    caja = pygame.Rect(20, 546, 752, 96)
-    M.vineta(screen, caja, M.TONO, borde=M.BORDE_FINO)
+    caja = pygame.Rect(8, 548, 764, 96)
+    pygame.draw.rect(screen, M.TINTA, caja)
     media = CP.media_objetivo(liga.equipos, b['params']['calidad'], liga.tipo)
     datos = (("Caja de arranque", _dinero(CP.saldo_inicial(liga.tipo, b['division'], b['params']['dinero']))),
              ("Media del plantel", f"{media} ({CP.puesto_previsto(b, liga)}º)"),
              ("Juega en", f"{b['division']}ª división"))
     for k, (rotulo, valor) in enumerate(datos):
         x = caja.x + 16 + k * 250
-        _t(screen, rotulo, (x, caja.y + 18), 16, color=M.GRIS)
-        _t(screen, valor, (x, caja.y + 50), 34, 'titulo', ancho=230)
+        _t(screen, rotulo, (x, caja.y + 18), 17, color=M.PAPEL)
+        _t(screen, valor, (x, caja.y + 48), 36, 'titulo', AMARILLO, ancho=230)
     nivel = CP.nivel_patrocinio({'historia': b['historia'], 'params': b['params']})
     pie = CP.motivo_pobre(CP.tipo_de(b)) if CP.es_pobre(b['params']) else f"Patrocinan: {CP.PATROCINIO_TXT[nivel]}."
-    _t(screen, pie, (caja.x + 16, caja.y + 80), 16, 'negrita', M.ROJO if CP.es_pobre(b['params']) else M.TINTA,
+    _t(screen, pie, (caja.x + 16, caja.y + 80), 16, 'negrita', M.ROJO_CLARO if CP.es_pobre(b['params']) else M.PAPEL,
        ancho=caja.width - 32)
 
-    r = pygame.Rect(780, 92, 472 + 8, 550)
-    M.vineta(screen, r)
-    _franja(screen, r, "LA DIRECTIVA PIDE")
+    r = pygame.Rect(784, 82, 476, 562)
+    _papel(screen, r)
+    _franja(screen, r, "La directiva pide", tono=tono)
     opciones = CP.opciones_objetivo(liga.tipo, b['division'], len(liga.equipos))
     meta, propuesta = CP.objetivo_de(b, liga), CP.objetivo_sugerido(b, liga)
     for (puesto, texto), q in zip(opciones, rects_metas(len(opciones))):
@@ -981,24 +1129,31 @@ def _pintar_resumen(screen, estado: dict, mouse) -> None:
     liga = liga_plaza(estado)
     h = CP.HISTORIAS[b['historia']]
 
-    cartel = pygame.Rect(20, 92, 520, 550)
-    M.vineta(screen, cartel)
-    zona = pygame.Rect(cartel.x + 3, cartel.y + 3, cartel.width - 6, 318)
-    M.velocidad(screen, zona, (zona.width // 2, 160), 13, 36)
-    _escudo(screen, b, (zona.centerx, zona.y + 160), 280)
-    y = zona.bottom
-    pygame.draw.rect(screen, M.TINTA, (cartel.x, y, cartel.width, 92))
-    _t(screen, b['nombre'].upper(), (cartel.centerx, y + 26), 48, 'titulo', M.PAPEL, 'center', cartel.width - 28)
-    _t(screen, b['ciudad'], (cartel.centerx, y + 62), 18, 'negrita', M.PAPEL, 'center', cartel.width - 28)
-    _t(screen, b['estadio'], (cartel.centerx, y + 81), 16, 'texto', M.GRIS_CLARO, 'center', cartel.width - 28)
-    camiseta.dibujar(screen, club_de_muestra(b), (cartel.x + 100, y + 160), 118)
-    screen.blit(ilustracion(b['historia'], 128), (cartel.x + 190, y + 112))
-    _t(screen, h['nombre'].upper(), (cartel.x + 334, y + 146), 30, 'titulo', ancho=170)
-    _parrafo(screen, h['lema'], cartel.x + 334, y + 176, 170, 17, color=M.GRIS, maximo=3)
+    tono = tono_club(b)
+    cartel = pygame.Rect(20, 84, 524, 560)
+    _papel(screen, cartel)
+    zona = pygame.Rect(cartel.x + 3, cartel.y + 3, cartel.width - 6, 334)
+    _rayos(screen, zona, b, (zona.width // 2, 140), 26)
+    screen.set_clip(zona)
+    for x, n, pose in ((zona.x + 88, 1, 'jarra'), (zona.right - 88, 5, 'cruzado')):
+        img = jugador_de(b, club_de_muestra(b), 410, n, pose, n == 5)
+        screen.blit(img, img.get_rect(midtop=(x, zona.y + 30)))
+    screen.set_clip(None)
+    _escudo(screen, b, (zona.centerx, zona.y + 156), 226, 7)
+    y = zona.bottom - 8
+    pygame.draw.rect(screen, M.TINTA, (cartel.x, y, cartel.width, 96))
+    _t(screen, b['nombre'], (cartel.centerx, y + 34), 54, 'titulo', M.PAPEL, 'center', cartel.width - 28)
+    _t(screen, f"{b['ciudad']} · {b['estadio']}", (cartel.centerx, y + 74), 20, 'negrita', AMARILLO, 'center', cartel.width - 28)
+    foto = pygame.Rect(cartel.x + 3, y + 96, 214, cartel.bottom - y - 99)
+    pygame.draw.rect(screen, M.PAPEL, (cartel.x + 3, foto.y, cartel.width - 6, foto.height))
+    screen.blit(imagen_historia(b['historia'], *foto.size), foto)
+    pygame.draw.line(screen, M.TINTA, (foto.right, foto.y), (foto.right, foto.bottom), 4)
+    _t(screen, h['nombre'], (foto.right + 20, foto.y + 34), 32, 'titulo', D.legible(COLOR_HISTORIA[b['historia']]), ancho=274)
+    _parrafo(screen, h['lema'], foto.right + 20, foto.y + 68, 270, 19, maximo=3)
 
-    r = pygame.Rect(560, 92, 700, 550)
-    M.vineta(screen, r)
-    _franja(screen, r, "ACTA DE FUNDACIÓN")
+    r = pygame.Rect(564, 84, 696, 560)
+    _papel(screen, r, CREMA)
+    _franja(screen, r, "Acta de fundación", tono=tono)
     plantilla = plantilla_de_muestra(estado)
     figura = max(plantilla, key=lambda j: j.overall)
     media = sum(j.overall for j in plantilla) // len(plantilla)
@@ -1019,13 +1174,23 @@ def _pintar_resumen(screen, estado: dict, mouse) -> None:
              ("La meta", meta),
              ("Patrocinan", CP.PATROCINIO_TXT[nivel]))
     for k, (rotulo, valor) in enumerate(filas):
-        fila = pygame.Rect(r.x + 3, r.y + 62 + k * 40, r.width - 6, 40)
+        fila = pygame.Rect(r.x + 3, r.y + 62 + k * 41, r.width - 6, 41)
         if k % 2:
-            pygame.draw.rect(screen, M.TONO, fila)
-        _t(screen, rotulo, (fila.x + 16, fila.centery), 18, color=M.GRIS)
-        _t(screen, valor, (fila.x + 140, fila.centery), 21, 'negrita', ancho=fila.width - 156)
+            pygame.draw.rect(screen, (240, 231, 208), fila)
+        _t(screen, rotulo, (fila.x + 16, fila.centery), 18, 'negrita', D.legible(D.oscuro(tono, .2)))
+        _t(screen, valor, (fila.x + 140, fila.centery), 21, 'negrita', ancho=fila.width - (250 if k < 2 else 156))
+    sello = (r.right - 62, r.y + 62)                         # el sello de oro, con sus cintas
+    for dx in (-24, 6):
+        pygame.draw.polygon(screen, M.ROJO, [(sello[0] + dx, sello[1] + 30), (sello[0] + dx + 20, sello[1] + 30), (sello[0] + dx + 24, sello[1] + 84),
+                                             (sello[0] + dx + 9, sello[1] + 72), (sello[0] + dx - 4, sello[1] + 84)])
+    puntas = [(sello[0] + math.cos(i * math.pi / 16) * (52 if i % 2 else 46), sello[1] + math.sin(i * math.pi / 16) * (52 if i % 2 else 46)) for i in range(32)]
+    pygame.draw.polygon(screen, D.METAL['oro'], puntas)
+    pygame.draw.polygon(screen, M.TINTA, puntas, 3)
+    pygame.draw.circle(screen, CREMA, sello, 38)
+    pygame.draw.circle(screen, M.TINTA, sello, 38, 2)
+    _escudo(screen, b, sello, 58)
     aviso = CP.validar(b) or CP.aviso_objetivo(b, liga)
-    _t(screen, aviso or "Todo listo. Falta el técnico: ese eres tú.", (r.x + 18, r.bottom - 26), 17, 'negrita',
+    _t(screen, aviso or "Todo listo. Falta el técnico: ese eres tú.", (r.x + 18, r.bottom - 24), 18, 'negrita',
        M.ROJO if aviso else M.TINTA, ancho=r.width - 36)
 
 

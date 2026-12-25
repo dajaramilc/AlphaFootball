@@ -9,7 +9,9 @@ from __future__ import annotations
 import pygame
 
 from alpha_football.ciudad import talla_estadio
+from alpha_football.ui import dos_tintas as D
 from alpha_football.ui import figuras_tinta as F
+from alpha_football.ui import fondos
 from alpha_football.ui import laminas as L
 from alpha_football.ui import manga as M
 from alpha_football.ui.laminas import NOCHE, PAPEL, TINTA, TRAMA, _aura, _cielo, _escenario, _estadio, _haz, _orla, _rayos, _sombra
@@ -178,8 +180,10 @@ COMPUESTAS = {'duo': _duo, 'cara': _cara, 'bustos': _cara, 'solo': _solo}
 
 
 def poner(screen, estado: dict, rect, escena: str, quienes: list, elenco: dict, club: str, n: int = 0,
-          borde: int = M.BORDE) -> None:
-    """Pinta la viñeta `escena` en `rect` con los personajes `quienes` (guardada: se dibuja una vez)."""
+          borde: int = M.BORDE, color=None, forma: list = None, ms: float = None) -> None:
+    """Pinta la viñeta `escena` en `rect` con los personajes `quienes` (guardada: se dibuja una vez). Con `color`, los grises
+    toman el de la historia y la gente sale a color; `forma`: el corte de la viñeta, en puntos de `rect`; `ms`: lo que lleva
+    en pantalla (entra corriéndose)."""
     L.poner_mi_tecnico(estado)
     personas = [persona(estado, elenco, r, club) for r in quienes] or [L.dt_de(estado)]
     a, b = personas[0], personas[1] if len(personas) > 1 else personas[0]
@@ -194,8 +198,40 @@ def poner(screen, estado: dict, rect, escena: str, quienes: list, elenco: dict, 
         return L.ESCENAS.get(tipo, L.ESCENAS['centro'])(c, a, b, n, datos)
 
     dentro, enmarcada = marco(rect, tipo)
-    if enmarcada:
-        screen.fill(M.TINTA, rect)
-    L.en_pantalla(screen, dentro, ('historia', escena, a.clave, b.clave, n), pintar, 0 if enmarcada else borde, talla_estadio(estado, estado.get('mi_equipo')))
-    if enmarcada:
-        pygame.draw.rect(screen, M.PAPEL, dentro, 3)
+    talla = talla_estadio(estado, estado.get('mi_equipo'))
+    clave = ('historia', escena, a.clave, b.clave, n)
+    if color is None:
+        if enmarcada:
+            screen.fill(M.TINTA, rect)
+        L.en_pantalla(screen, dentro, clave, pintar, 0 if enmarcada else borde, talla)
+        if enmarcada:
+            pygame.draw.rect(screen, M.PAPEL, dentro, 3)
+        return
+
+    r, color = pygame.Rect(rect), tuple(color)
+    corte = tuple(forma or ())
+
+    def crear():
+        with D.con_piel(), fondos.estadio(talla):
+            s = D.duotono(L.encuadrar(pintar, *dentro.size), color)
+        if enmarcada:                                        # sobre rayos del color, con su marco de papel
+            hoja = D.rayos(r.size, (r.width // 2, r.height // 2), D.oscuro(color, .1), D.oscuro(color, .3), 22).copy()
+            foto = dentro.move(-r.x, -r.y)
+            pygame.draw.rect(hoja, M.TINTA, foto.move(8, 10))
+            hoja.blit(s, foto)
+            pygame.draw.rect(hoja, M.PAPEL, foto, 5)
+            pygame.draw.rect(hoja, M.TINTA, foto.inflate(4, 4), 3)
+            s = hoja
+        if corte:
+            return D.recortada(s, list(corte), borde + 1)
+        if borde:
+            pygame.draw.rect(s, M.TINTA, s.get_rect(), borde)
+        return s
+    s = M.capa(('a color', r.size, talla, color, corte, borde) + clave, crear)
+    if ms is None or ms >= 260:
+        screen.blit(s, r)
+        return
+    k = D.frena(max(0.0, ms) / 260)
+    s.set_alpha(round(255 * k))
+    screen.blit(s, (r.x + round((1 - k) * 46), r.y))
+    s.set_alpha(255)

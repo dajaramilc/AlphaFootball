@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 ALPHA FOOTBALL — UN CAPÍTULO DE TU HISTORIA
-Página de manga: viñetas con globos que aparecen uno a uno y, abajo, las decisiones. Al decidir, una viñeta con lo
-que pasó. Las reglas están en historias.py. Teclado: Enter sigue · ← → o 1 2 3 elegir · Esc salta el diálogo (con
+Página de manga a dos tintas (cada historia tiene su color y su emblema, historia_piezas.py): viñetas con globos que
+aparecen uno a uno y, abajo, las decisiones boca abajo hasta que se acaba de hablar. Al decidir, una viñeta con lo que pasó. Las reglas están en historias.py. Teclado: Enter sigue · ← → o 1 2 3 elegir · Esc salta el diálogo (con
 las tarjetas a la vista, deja la decisión para luego).
 """
 from __future__ import annotations
@@ -13,18 +13,21 @@ from typing import Optional
 import pygame
 
 from alpha_football import historias as H
+from alpha_football.ui import dos_tintas as D
 from alpha_football.ui import historia_escenas as E
+from alpha_football.ui import historia_piezas as Z
 from alpha_football.ui import manga as M, navegacion
 
 logger = logging.getLogger(__name__)
 
-R_PAGINA = pygame.Rect(20, 62, 1240, 408)
-R_CARTAS = pygame.Rect(20, 480, 1240, 210)
-R_RESULTADO = pygame.Rect(20, 62, 760, 628)
-R_TEXTO = pygame.Rect(792, 62, 468, 538)
+R_PAGINA = pygame.Rect(20, 70, 1240, 404)
+R_CARTAS = pygame.Rect(20, 494, 1240, 198)
+R_RESULTADO = pygame.Rect(20, 74, 748, 616)
+R_TEXTO = pygame.Rect(784, 74, 476, 526)
 R_CONTINUAR = pygame.Rect(886, 610, 374, 76)
-R_LIBRO = pygame.Rect(440, 420, 400, 64)
+R_LIBRO = pygame.Rect(440, 398, 400, 64)
 ANCHOS = {1: (1240,), 2: (664, 564), 3: (444, 384, 388)}
+SESGO = 16                                       # lo que se inclina el corte entre viñetas
 AL = (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE)
 
 
@@ -37,13 +40,23 @@ def paneles(n: int) -> list:
     return out
 
 
+def corte(i: int, n: int) -> tuple[pygame.Rect, list]:
+    """La viñeta `i` con sus lados de adentro inclinados: (rect donde se pinta, puntos del corte dentro de él)."""
+    r = paneles(n)[i]
+    iz, de = SESGO if i else 0, SESGO if i < n - 1 else 0
+    q = pygame.Rect(r.x - iz, r.y, r.width + iz + de, r.height)
+    w, h = q.width - 1, q.height - 1
+    return q, [(iz * 2, 0), (w, 0), (w - de * 2, h), (0, h)]
+
+
 def rect_carta(i: int, n: int) -> pygame.Rect:
     w = (R_CARTAS.width - (n - 1) * 12) // n
     return pygame.Rect(R_CARTAS.x + i * (w + 12), R_CARTAS.y, w, R_CARTAS.height)
 
 
 def _nombre_de(elenco: dict, rol: str) -> str:
-    return {'yo': "Tú", 'presi': "El presidente"}.get(rol) or str((elenco.get(rol) or {}).get('nombre') or '')
+    n = {'yo': "Tú", 'presi': "El presidente"}.get(rol) or str((elenco.get(rol) or {}).get('nombre') or '')
+    return n[:1].upper() + n[1:]
 
 
 def globos(r: pygame.Rect, lineas: list, quienes: list, elenco: dict) -> list:
@@ -63,35 +76,37 @@ def globos(r: pygame.Rect, lineas: list, quienes: list, elenco: dict) -> list:
     return out
 
 
-def _dibujar_globo(screen, g, crece: float) -> None:
+def _dibujar_globo(screen, g, crece: float, tono=M.ROJO) -> None:
     rect, nombre, partes, px, cola = g
     r = rect.inflate(-int(rect.width * (1 - crece) * .25), -int(rect.height * (1 - crece) * .5))
     if cola is not None:
         pico = [(cola - 14, r.y + 2), (cola + 14, r.y + 2), (cola, r.y - 14)]
         pygame.draw.polygon(screen, M.PAPEL, pico)
         pygame.draw.lines(screen, M.TINTA, False, [pico[0], pico[2], pico[1]], 3)
+    pygame.draw.rect(screen, M.TINTA, r.move(4, 5), border_radius=16)
     pygame.draw.rect(screen, M.PAPEL, r, border_radius=16)
     pygame.draw.rect(screen, M.TINTA, r, 3, border_radius=16)
     if cola is not None:
         pygame.draw.line(screen, M.PAPEL, (cola - 11, r.y + 1), (cola + 11, r.y + 1), 4)
     if crece < 1:
         return
-    M.texto(screen, nombre.upper(), (rect.x + 13, rect.y + 6), 15, 'negrita', M.ROJO, ancho=rect.width - 26)
+    M.texto(screen, nombre, (rect.x + 13, rect.y + 5), 17, 'negrita', tono, ancho=rect.width - 26)
     for i, ln in enumerate(partes):
         M.texto(screen, ln, (rect.x + 13, rect.y + 27 + i * (px + 3)), px, ancho=rect.width - 24)
 
 
-def _cartel(screen, r: pygame.Rect, texto: str) -> None:
+def _cartel(screen, r: pygame.Rect, texto: str, tono=M.TINTA) -> None:
     """La voz del narrador: caja de tinta arriba de la viñeta."""
     if not texto:
         return
-    partes, px = M.lineas_que_caben(texto, r.width - 40, 18, 'negrita', 3, 14)
+    partes, px = M.lineas_que_caben(texto, r.width - 64, 18, 'negrita', 3, 14)
     ancho = max(M.fuente(px, 'negrita').size(p)[0] for p in partes) + 24
-    caja = pygame.Rect(r.x + 8, r.y + 8, min(r.width - 16, ancho), len(partes) * (px + 3) + 14)
-    pygame.draw.rect(screen, M.TINTA, caja)
-    pygame.draw.rect(screen, M.PAPEL, caja.inflate(-4, -4), 1)
+    caja = pygame.Rect(r.x + 24, r.y - 6, min(r.width - 40, ancho), len(partes) * (px + 3) + 14)
+    pygame.draw.rect(screen, M.TINTA, caja.move(4, 5))
+    pygame.draw.rect(screen, tono, caja)
+    pygame.draw.rect(screen, M.TINTA, caja, 3)
     for i, ln in enumerate(partes):
-        M.texto(screen, ln, (caja.x + 12, caja.y + 7 + i * (px + 3)), px, 'negrita', M.PAPEL, ancho=caja.width - 18)
+        M.texto(screen, ln, (caja.x + 12, caja.y + 7 + i * (px + 3)), px, 'negrita', D.sobre(tono), ancho=caja.width - 18)
 
 
 # ════════════════════════════════════════════════════════════ las pistas de cada decisión
@@ -99,8 +114,8 @@ NOMBRES_EFECTO = {'confianza': "Directiva", 'plata': "Caja", 'hinchada': "Hincha
                   'energia': "Piernas", 'progreso': "Desarrollo", 'forma': "Forma", 'lesion': "Lesión"}
 
 
-def pistas(estado: dict, inst: dict, efectos: list) -> str:
-    """«Vestuario ▲ · Caja ▼»: hacia dónde mueve las cosas una decisión."""
+def pistas(estado: dict, inst: dict, efectos: list) -> list:
+    """[("Vestuario", '▲'), ("Caja", '▼')]: hacia dónde mueve las cosas una decisión."""
     out: dict = {}
     for ef in efectos:
         clave = ef[0]
@@ -123,32 +138,52 @@ def pistas(estado: dict, inst: dict, efectos: list) -> str:
         else:
             nombre = NOMBRES_EFECTO.get(clave, clave)
         out[nombre] = '▲' if valor > 0 else '▼'
-    return " · ".join(f"{k} {v}".strip() for k, v in out.items())
+    return list(out.items())
 
 
-def _dibujar_carta(screen, rect, i: int, op: dict, pista: str, elegida: bool) -> None:
-    fondo, letra, suave = (M.TINTA, M.PAPEL, M.GRIS_CLARO) if elegida else (M.PAPEL, M.TINTA, M.GRIS)
-    pygame.draw.rect(screen, fondo, rect)
-    pygame.draw.rect(screen, M.ROJO if elegida else M.TINTA, rect, 4 if elegida else M.BORDE)
-    sello = pygame.Rect(rect.x + 12, rect.y + 12, 34, 34)
-    pygame.draw.rect(screen, M.ROJO, sello)
-    M.texto(screen, str(i + 1), sello.center, 30, 'titulo', M.PAPEL, 'center')
-    partes, px = M.lineas_que_caben(op['texto'], rect.width - 74, 32, 'titulo', 2, 20)
-    y = rect.y + 14
+def _dibujar_carta(screen, rect, i: int, op: dict, pista: list, elegida: bool, tono, vuelta: float = 1.0) -> None:
+    """La decisión `i`. La elegida se levanta y toma el color de la historia; `vuelta`: de canto (0) a de frente (1)."""
+    if vuelta < 1:
+        ancho = max(6, round(rect.width * vuelta))
+        r = pygame.Rect(rect.centerx - ancho // 2, rect.y, ancho, rect.height)
+        pygame.draw.rect(screen, M.PAPEL, r)
+        pygame.draw.rect(screen, M.TINTA, r, 4)
+        return
+    r = rect.move(0, -8) if elegida else rect
+    fondo = tono if elegida else M.PAPEL
+    letra = D.sobre(tono) if elegida else M.TINTA
+    pygame.draw.rect(screen, M.TINTA, rect.move(5, 6))
+    pygame.draw.rect(screen, fondo, r)
+    if elegida:
+        M.trama(screen, (r.right - 190, r.bottom - 76, 182, 68), paso=9, radio=1.8, color=(*D.oscuro(tono, .35), 170))
+    pygame.draw.rect(screen, M.TINTA, r, 4)
+    if elegida:
+        pygame.draw.rect(screen, M.PAPEL, r.inflate(-8, -8), 2)
+    M.tira(screen, (r.x + 12, r.y + 14, 46, 42), M.TINTA if elegida else tono, 10, M.TINTA)
+    M.texto(screen, str(i + 1), (r.x + 35, r.y + 36), 34, 'titulo', M.PAPEL if elegida else D.sobre(tono), 'center')
+    partes, px = M.lineas_que_caben(op['texto'], r.width - 86, 32, 'titulo', 2, 20)
+    y = r.y + (20 if len(partes) == 1 else 12)
     for ln in partes:
-        M.texto(screen, ln, (rect.x + 58, y), px, 'titulo', letra, ancho=rect.width - 68)
+        M.texto(screen, ln, (r.x + 70, y), px, 'titulo', letra, ancho=r.width - 80)
         y += px - 2
-    y = max(y + 8, rect.y + 62)
-    partes, px = M.lineas_que_caben(op['detalle'], rect.width - 28, 18, 'texto', 3, 15)
+    y = max(y + 6, r.y + 66)
+    partes, px = M.lineas_que_caben(op['detalle'], r.width - 32, 19, 'texto', 3, 15)
     for ln in partes:
-        M.texto(screen, ln, (rect.x + 14, y), px, 'texto', suave, ancho=rect.width - 26)
+        M.texto(screen, ln, (r.x + 16, y), px, 'texto', letra, ancho=r.width - 30)
         y += px + 4
     if pista:
-        partes, px = M.lineas_que_caben(pista, rect.width - 28, 16, 'negrita', 2, 14)
-        y = rect.bottom - 10 - len(partes) * (px + 3)
-        for ln in partes:
-            M.texto(screen, ln, (rect.x + 14, y), px, 'negrita', letra, ancho=rect.width - 24)
-            y += px + 3
+        Z.fichas(screen, pista, r.x + 14, r.bottom - 14, r.width - 28)
+
+
+def _reverso(screen, rect, hid: str) -> None:
+    """La carta boca abajo, mientras hablan."""
+    tono = Z.color(hid)
+    pygame.draw.rect(screen, M.TINTA, rect.move(5, 6))
+    pygame.draw.rect(screen, D.oscuro(tono, .45), rect)
+    M.trama(screen, rect.inflate(-20, -20), paso=12, radio=2.4, color=(*D.oscuro(tono, .1), 220))
+    pygame.draw.rect(screen, M.TINTA, rect, 4)
+    pygame.draw.rect(screen, D.claro(tono, .35), rect.inflate(-14, -14), 3)
+    Z.poner_emblema(screen, hid, (rect.centerx, rect.centery - 16), 118)
 
 
 # ════════════════════════════════════════════════════════════ estado de la pantalla
@@ -162,7 +197,7 @@ def abrir(estado: dict, inst: dict) -> dict:
     inst['avisado'] = True
     ui = estado['historia_ui'] = {'id': inst['id'], 'cap': inst['cap'], 'capitulo': cap, 'total': total, 'foco': 0,
                                   'vistas': min(1, total) if _animado(estado) else total,
-                                  'ms': pygame.time.get_ticks(), 'res': None}
+                                  'ms': pygame.time.get_ticks(), 'res': None, 'ms_cartas': None, 'entran': {}}
     return ui
 
 
@@ -261,38 +296,51 @@ def _capitulo(screen, estado, ui, mouse, clic, teclas) -> Optional[str]:
                     return None
     listo = ui['vistas'] >= ui['total']
 
-    M.papel(screen)
-    M.cabecera(screen, cap['historia'], mouse, f"Capítulo {cap['numero']}: {cap['titulo']}")
-    crece = 1.0 if not _animado(estado) else min(1.0, .4 + (pygame.time.get_ticks() - ui['ms']) / 200)
-    club, n, contadas = inst.get('club', ''), 0, 0
-    for i, (v, r) in enumerate(zip(cap['vinetas'], paneles(len(cap['vinetas'])))):
-        empezada = contadas < ui['vistas']
-        E.poner(screen, estado, r, v['escena'], v['quienes'], inst['elenco'], club, len(inst['log']) + i)
-        if not empezada:
-            sombra = pygame.Surface(r.size, pygame.SRCALPHA)
-            sombra.fill((255, 255, 255, 215))
-            screen.blit(sombra, r.topleft)
-            pygame.draw.rect(screen, M.TINTA, r, M.BORDE)
+    hid, tono, ahora = ui['id'], Z.color(ui['id']), pygame.time.get_ticks()
+    vivo = _animado(estado)
+    if listo and ui.get('ms_cartas') is None:
+        ui['ms_cartas'] = ahora if vivo and ui['total'] > 1 else -9999
+    Z.mesa(screen, hid)
+    Z.cabecera(screen, hid, cap['historia'], f"Capítulo {cap['numero']}: {cap['titulo']}", mouse, cap['numero'], max(cap['numero'], Z.largo(hid)))
+    pygame.draw.rect(screen, M.TINTA, R_PAGINA.inflate(16, 14).move(5, 6))
+    pygame.draw.rect(screen, M.PAPEL, R_PAGINA.inflate(16, 14))
+    crece = min(1.0, .4 + (ahora - ui['ms']) / 200) if vivo else 1.0
+    club, contadas, encima = inst.get('club', ''), 0, []
+    n = len(cap['vinetas'])
+    for i, (v, r) in enumerate(zip(cap['vinetas'], paneles(n))):
+        q, forma = corte(i, n)
+        if contadas < ui['vistas']:
+            entra = ui['entran'].setdefault(i, ahora) if vivo else None
+            E.poner(screen, estado, q, v['escena'], v['quienes'], inst['elenco'], club, len(inst['log']) + i, color=tono, forma=forma,
+                    ms=None if entra is None else ahora - entra)
+            encima.append((r, v, contadas))
         else:
-            _cartel(screen, r, v['cartel'])
-            for g in globos(r, v['lineas'], v['quienes'], inst['elenco']):
-                if contadas + n >= ui['vistas']:
-                    break
-                _dibujar_globo(screen, g, crece if contadas + n == ui['vistas'] - 1 else 1.0)
-                n += 1
+            pygame.draw.polygon(screen, D.claro(tono, .82), [(q.x + x, q.y + y) for x, y in forma])
+            pygame.draw.polygon(screen, D.claro(tono, .5), [(q.x + x, q.y + y) for x, y in forma], 3)
         contadas += len(v['lineas'])
-        n = 0
+    letra = D.legible(tono)
+    for r, v, desde in encima:                               # carteles y globos van encima de todas las viñetas
+        _cartel(screen, r, v['cartel'], tono)
+        for k, g in enumerate(globos(r, v['lineas'], v['quienes'], inst['elenco'])):
+            if desde + k < ui['vistas']:
+                _dibujar_globo(screen, g, crece if desde + k == ui['vistas'] - 1 else 1.0, letra)
     if listo:
         for i, op in enumerate(ops):
             r = rect_carta(i, len(ops))
-            encima = r.collidepoint(mouse) and estado.get('nav_raton')
-            if encima:
+            if r.collidepoint(mouse) and estado.get('nav_raton'):
                 ui['foco'] = i
-            _dibujar_carta(screen, r, i, op, pistas(estado, inst, op['efectos']), ui['foco'] == i)
+            t = D.entre(ahora, ui['ms_cartas'] + i * 70, 240)
+            if t < .5:
+                _reverso(screen, pygame.Rect(r.centerx - round(r.width * (.5 - t)), r.y, max(6, round(r.width * (1 - 2 * t))), r.height), hid)
+            else:
+                _dibujar_carta(screen, r, i, op, pistas(estado, inst, op['efectos']), ui['foco'] == i, tono, t * 2 - 1)
     else:
-        M.tira(screen, (R_CARTAS.x, R_CARTAS.y + 70, R_CARTAS.width, 70), M.TINTA, 24)
-        M.texto(screen, "Enter: seguir leyendo   ·   Esc: saltar el diálogo", R_CARTAS.center, 24, 'negrita',
-                M.PAPEL, 'center', R_CARTAS.width - 60)
+        for i in range(len(ops)):
+            _reverso(screen, rect_carta(i, len(ops)), hid)
+        aviso = pygame.Rect(0, 0, 560, 42)
+        aviso.midbottom = (R_CARTAS.centerx, R_CARTAS.bottom + 2)
+        M.tira(screen, aviso, M.TINTA, 14, M.PAPEL)
+        M.texto(screen, "Enter: seguir leyendo   ·   Esc: ir a la decisión", aviso.center, 20, 'negrita', M.PAPEL, 'center', aviso.width - 40)
     return None
 
 
@@ -301,44 +349,76 @@ def _resultado(screen, estado, ui, mouse, clic, teclas) -> Optional[str]:
     if (clic and R_CONTINUAR.collidepoint(clic)) or any(k in AL or k == pygame.K_ESCAPE for k in teclas):
         estado.pop('historia_ui', None)
         return None if H.pendiente(estado) is not None and not estado.get('volver_notif') else 'league_screen'
-    cap, final = ui['capitulo'], res['final']
-    M.papel(screen)
-    M.cabecera(screen, cap['historia'], mouse, "Lo que pasó", r_volver=None)
-    E.poner(screen, estado, R_RESULTADO, res['escena'], res['quienes'], res['elenco'], res['club'], 7)
-    r = M.vineta(screen, R_TEXTO)
-    y = r.y + 18
+    cap, final, hid = ui['capitulo'], res['final'], ui['id']
+    tono, ahora = Z.color(hid), pygame.time.get_ticks()
+    total = max(cap['numero'], Z.largo(hid))
+    Z.mesa(screen, hid)
+    Z.cabecera(screen, hid, cap['historia'], "El final" if final else "Lo que pasó", mouse, total if final else cap['numero'], total, False)
+    pygame.draw.rect(screen, M.TINTA, R_RESULTADO.move(6, 7))
+    E.poner(screen, estado, R_RESULTADO, res['escena'], res['quienes'], res['elenco'], res['club'], 7, 4, color=tono,
+            ms=ahora - ui['ms'] if _animado(estado) else None)
+    r = R_TEXTO
+    pygame.draw.rect(screen, M.TINTA, r.move(6, 7))
+    pygame.draw.rect(screen, M.PAPEL, r)
     partes, px = M.lineas_que_caben(res['eleccion'], r.width - 40, 36, 'titulo', 2, 22)
+    alto = 24 + len(partes) * (px - 2)
+    pygame.draw.rect(screen, tono, (r.x, r.y, r.width, alto))
+    pygame.draw.line(screen, M.TINTA, (r.x, r.y + alto), (r.right - 1, r.y + alto), 4)
+    y = r.y + 12
     for ln in partes:
-        M.texto(screen, ln, (r.x + 20, y), px, 'titulo', ancho=r.width - 36)
+        M.texto(screen, ln, (r.x + 20, y), px, 'titulo', D.sobre(tono), ancho=r.width - 36)
         y += px - 2
-    y += 14
-    partes, px = M.lineas_que_caben(res['texto'], r.width - 40, 22, 'texto', 5, 16)
-    for ln in partes:
+    pygame.draw.rect(screen, M.TINTA, r, 4)
+    y0, fin = r.y + alto + 18, (r.bottom - 212 if final else r.bottom - 14)
+    for baja in range(0, 9):                                 # la letra más grande con la que cabe todo
+        px, pe = max(15, 27 - baja), max(14, 21 - baja)
+        cuerpo = M.lineas(res['texto'], r.width - 40, px)
+        filas = [M.lineas(t, r.width - 72, pe, 'negrita') for t in res['efectos'][:5 if final else 9]]
+        if y0 + len(cuerpo) * (px + 6) + 10 + sum(len(f) * (pe + 5) + 5 for f in filas) <= fin:
+            break
+    y = y0
+    for ln in cuerpo:
         M.texto(screen, ln, (r.x + 20, y), px, ancho=r.width - 36)
         y += px + 6
-    y += 8
-    for linea in res['efectos'][:5 if final else 9]:
-        partes, px = M.lineas_que_caben(linea, r.width - 58, 17, 'negrita', 3, 14)
-        pygame.draw.rect(screen, M.ROJO, (r.x + 20, y + 4, 8, 14))
+    y += 10
+    for partes, linea in zip(filas, res['efectos']):
+        signo = Z.signo_de(linea)
+        sello = pygame.Rect(r.x + 18, y - 1, 24, 23)
+        pygame.draw.rect(screen, {'▲': Z.SUBE, '▼': Z.BAJA}.get(signo, Z.NEUTRO), sello)
+        if signo:
+            Z.flecha(screen, sello.x + 7, sello.y + 6, 10, signo == '▲', M.PAPEL)
+        else:
+            pygame.draw.circle(screen, M.PAPEL, sello.center, 4)
         for ln in partes:
-            M.texto(screen, ln, (r.x + 38, y), px, 'negrita', ancho=r.width - 52)
-            y += px + 6
+            M.texto(screen, ln, (r.x + 52, y), pe, 'negrita', ancho=r.width - 66)
+            y += pe + 5
+        y += 5
     if final:
-        caja = pygame.Rect(r.x + 10, r.bottom - 190, r.width - 20, 180)
-        pygame.draw.rect(screen, M.TINTA, caja)
-        M.texto(screen, "FIN DE LA HISTORIA", (caja.x + 16, caja.y + 10), 16, 'negrita', M.ROJO_CLARO)
-        partes, px = M.lineas_que_caben(final['textos']['titulo'], caja.width - 32, 34, 'titulo', 2, 22)
-        y = caja.y + 30
-        for ln in partes:
-            M.texto(screen, ln, (caja.x + 16, y), px, 'titulo', M.PAPEL, ancho=caja.width - 28)
-            y += px - 4
-        partes, px = M.lineas_que_caben(final['textos']['texto'], caja.width - 32, 17, 'texto', 4, 14)
-        y += 8
-        for ln in partes:
-            M.texto(screen, ln, (caja.x + 16, y), px, 'texto', M.GRIS_CLARO, ancho=caja.width - 28)
-            y += px + 3
+        _final(screen, r, hid, final)
+        if final['tono'] == 'bueno' and _animado(estado):
+            D.papelitos(screen, ahora - ui['ms'], (tono, D.claro(tono, .5), M.PAPEL, Z.ORO), 70)
     M.boton(screen, R_CONTINUAR, "Continuar", R_CONTINUAR.collidepoint(mouse), principal=True, px=38, estilo='titulo')
     return None
+
+
+def _final(screen, r, hid: str, final: dict) -> None:
+    """El cierre: en qué quedó la historia, con el color de cómo acabó."""
+    rotulo, tono = Z.TONOS.get(final['tono'], Z.TONOS['agridulce'])
+    caja = pygame.Rect(r.x + 10, r.bottom - 190, r.width - 20, 180)
+    pygame.draw.rect(screen, M.TINTA, caja)
+    d = M.etiqueta(screen, rotulo, (caja.x + 14, caja.y - 12), 18, tono)
+    pygame.draw.rect(screen, M.PAPEL, d.inflate(4, 4), 2)
+    Z.poner_emblema(screen, hid, (caja.right - 50, caja.y + 44), 84)
+    partes, px = M.lineas_que_caben(final['textos']['titulo'], caja.width - 124, 34, 'titulo', 2, 22)
+    y = caja.y + 24
+    for ln in partes:
+        M.texto(screen, ln, (caja.x + 16, y), px, 'titulo', M.PAPEL, ancho=caja.width - 118)
+        y += px - 4
+    y = max(y + 8, caja.y + 92)
+    partes, px = M.lineas_que_caben(final['textos']['texto'], caja.width - 32, 18, 'texto', 3, 14)
+    for ln in partes:
+        M.texto(screen, ln, (caja.x + 16, y), px, 'texto', M.PAPEL, ancho=caja.width - 28)
+        y += px + 4
 
 
 def _vacia(screen, estado, mouse, clic, teclas) -> Optional[str]:
@@ -350,11 +430,16 @@ def _vacia(screen, estado, mouse, clic, teclas) -> Optional[str]:
         return 'libro_screen'
     M.papel(screen)
     M.cabecera(screen, "Historias", mouse)
-    r = M.vineta(screen, pygame.Rect(240, 120, 800, 480))
-    M.dibujo(screen, 'sobre', (r.centerx, r.y + 110), 120)
-    M.texto(screen, "Ninguna historia espera por ti", (r.centerx, r.y + 210), 44, 'titulo', ancla='center',
-            ancho=r.width - 60)
-    M.texto(screen, "Juega partidos: la próxima llega sola y te avisa por el Correo.", (r.centerx, r.y + 254), 20,
-            ancla='center', ancho=r.width - 60)
+    entradas = H.libro(estado)
+    for i, e in enumerate(entradas):                          # las doce, como cromos: las que faltan, en sombra
+        hid, vista = e['historia']['id'], e['estado'] != 'oculta'
+        c = pygame.Rect(20 + i % 6 * 208, 70 if i < 6 else 512, 200, 176)
+        pygame.draw.rect(screen, Z.color(hid) if vista else D.mezcla(Z.color(hid), (128, 128, 128), .55), c)
+        Z.poner_emblema(screen, hid, c.center, 132, not vista)
+        pygame.draw.rect(screen, M.TINTA, c, 4)
+    M.texto(screen, "Ninguna historia espera por ti", (640, 296), 52, 'titulo', ancla='center', ancho=1100)
+    vistas = sum(e['estado'] != 'oculta' for e in entradas)
+    M.texto(screen, f"Has vivido {vistas} de {len(entradas)}. Juega partidos: la próxima llega sola y te avisa por el Correo.", (640, 348), 21,
+            ancla='center', ancho=1100)
     M.boton(screen, R_LIBRO, "Abrir el libro de tu carrera", R_LIBRO.collidepoint(mouse), principal=True, px=24)
     return None
