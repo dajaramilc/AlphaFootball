@@ -82,7 +82,9 @@ def duotono(s: pygame.Surface, color, luz: float = .3) -> pygame.Surface:
 def metal(s: pygame.Surface, tono='oro') -> pygame.Surface:
     """Una pieza gris con transparencia (una copa) vuelta oro, plata, bronce o el color que se pida."""
     color = METAL.get(tono, tono) if isinstance(tono, str) else tono
-    listo = _degradado(pygame.transform.grayscale(s), color, .12)
+    gris = pygame.transform.grayscale(s)
+    gris.fill((172, 172, 172), special_flags=pygame.BLEND_RGB_MULT)      # las copas son casi blancas: así agarran color
+    listo = _degradado(gris, color, 0)
     alfa = pygame.Surface(s.get_size(), pygame.SRCALPHA)
     alfa.fill((255, 255, 255, 0))
     alfa.blit(s, (0, 0), special_flags=pygame.BLEND_RGBA_ADD)          # blanco, con la transparencia de la pieza

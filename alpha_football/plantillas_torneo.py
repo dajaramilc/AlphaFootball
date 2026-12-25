@@ -43,6 +43,10 @@ def _completar(clubes: dict, elegidos: list, n: int) -> list:
     return elegidos + [x for x in _mejores(clubes) if x not in elegidos][:n - len(elegidos)]
 
 
+def _unos(rng, lista: list, cuantos: int) -> list:
+    return rng.sample(lista, min(cuantos, len(lista)))
+
+
 def _mundialito(clubes, rng):
     paises = list(range(len(P.PAISES)))
     rng.shuffle(paises)
@@ -55,28 +59,28 @@ def _liga_clasicos(clubes, rng):
 
 
 def _relampago(clubes, rng):
-    return rng.sample(_mejores(clubes)[:30], 4)
+    return _unos(rng, _mejores(clubes)[:30], 4)
 
 
 def _dieciseis(clubes, rng):
-    return rng.sample(_mejores(clubes)[:48], 16)
+    return _unos(rng, _mejores(clubes)[:48], 16)
 
 
 def _suramericanos(clubes, rng):
     sur = [n for n, x in clubes.items() if P.PAISES[x[1]]['region'] == 'sudamerica']
-    return rng.sample(_mejores(clubes, sur)[:24], min(8, len(sur)))
+    return _unos(rng, _mejores(clubes, sur)[:24], 8)
 
 
 def _gigantes(clubes, rng):
     """Un gigante contra un chico en cada llave (el sorteo es a mano: van de dos en dos)."""
     orden = _mejores(clubes)
-    grandes, chicos = rng.sample(orden[:10], 4), rng.sample(orden[len(orden) // 2:len(orden) // 2 + 40], 4)
+    grandes, chicos = _unos(rng, orden[:10], 4), _unos(rng, orden[len(orden) // 2:len(orden) // 2 + 40], 4)
     return [n for par in zip(grandes, chicos) for n in par]
 
 
 def _parejos(clubes, rng):
-    centro = clubes[rng.choice(_mejores(clubes)[20:120])][3]
-    return rng.sample(sorted(clubes, key=lambda n: abs(clubes[n][3] - centro))[:20], 8)
+    centro = clubes[rng.choice(_mejores(clubes)[20:120] or list(clubes))][3]
+    return _unos(rng, sorted(clubes, key=lambda n: abs(clubes[n][3] - centro))[:20], 8)
 
 
 def _final(clubes, rng):
@@ -92,7 +96,7 @@ PLANTILLAS = {
                   'color': 'dorado', 'reglas': {'neutral': True}, 'armar': _relampago},
     'dieciseis': {'titulo': "La de dieciséis", 'gancho': "Octavos: aquí se llora", 'n': 16, 'formato': 'eliminacion', 'trofeo': 'champions',
                   'color': 'morado', 'reglas': {'sorteo': 'cabezas', 'tercero': True}, 'armar': _dieciseis},
-    'suramericanos': {'titulo': "Solo suramericanos", 'gancho': "Con papelitos y con mañas", 'n': 8, 'formato': 'grupos', 'trofeo': 'libertadores',
+    'suramericanos': {'titulo': "Suramericanos", 'gancho': "Solo del sur: con mañas", 'n': 8, 'formato': 'grupos', 'trofeo': 'libertadores',
                       'color': 'verde', 'reglas': {'grupos': 2, 'final_doble': True}, 'armar': _suramericanos},
     'gigantes': {'titulo': "Gigantes y chicos", 'gancho': "El bus contra el avión privado", 'n': 8, 'formato': 'eliminacion', 'trofeo': 'champions',
                  'color': 'naranja', 'reglas': {'sorteo': 'mano'}, 'armar': _gigantes, 'mio': 1},

@@ -104,13 +104,13 @@ def tarjeta(m: dict, tam: tuple, encima: bool) -> pygame.Surface:
         s = pygame.Surface(tam)
         s.blit(fondo(tam, (w - 48, h // 2 - 8), color, 14), (0, 0))
         M.poligono(s, [(0, 0), (w * .66, 0), (w * .5, h), (0, h)], D.oscuro(color, .32 if not encima else .75))
-        copa = D.trofeo(m['trofeo'], h - 40, 'oro', 3)
-        s.blit(copa, copa.get_rect(center=(w - 44, h // 2 - 12)))
-        lineas, px = M.lineas_que_caben(m['titulo'].upper(), 122, 29, 'titulo', 2, 20)
+        copa = D.trofeo(m['trofeo'], h - 48, 'oro', 3)
+        s.blit(copa, copa.get_rect(center=(w - 40, h // 2 - 12)))
+        lineas, px = M.lineas_que_caben(m['titulo'].upper(), 112, 29, 'titulo', 2, 16)
         for i, x in enumerate(lineas):
             M.texto(s, x, (10, 19 + i * round(px * .92)), px, 'titulo', M.PAPEL, 'midleft')
         y = 19 + len(lineas) * round(px * .92) + 3
-        for i, x in enumerate(M.lineas(m['gancho'], 112, 15, 'negrita', 3)):
+        for i, x in enumerate(M.lineas(m['gancho'], 108, 15, 'negrita', 3)):
             M.texto(s, x, (10, y + i * 17), 15, 'negrita', M.PAPEL, 'midleft', 118, 14)
         c = TL.cuentas(m['formato'], m['n'], m['reglas'])
         pygame.draw.rect(s, M.TINTA, (0, h - 24, w, 24))
@@ -159,9 +159,9 @@ def plano(formato: str, n: int, reglas: dict, nombres: list, medias: dict, r: py
             caja = pygame.Rect(r.x + (k % cols) * w + 3, r.y + (k // cols) * h + 3, w - 6, h - 6)
             d['grupos'].append((k, caja))
             dentro = pygame.Rect(caja.x + 4, caja.y + 24, caja.width - 8, caja.height - 28)
-            por_fila = max(1, min(len(quienes), max(2, round(math.sqrt(len(quienes) * dentro.width / max(1, dentro.height))))))
+            lado, por_fila = max((min(56, dentro.width / q - 4, dentro.height / -(-len(quienes) // q) - 4), -q) for q in range(1, len(quienes) + 1))
+            lado, por_fila = int(lado), -por_fila
             renglones = -(-len(quienes) // por_fila)
-            lado = int(min(56, dentro.width / por_fila - 4, dentro.height / renglones - 4))
             for i, x in enumerate(quienes):
                 d['puestos'].append((x, dentro.x + (i % por_fila + .5) * dentro.width / por_fila,
                                      dentro.y + (i // por_fila + .5) * dentro.height / renglones, lado))
@@ -283,6 +283,10 @@ def lamina_campeon(nombre: str, tam: tuple, color: tuple, escena: str = 'copa_ar
             s.fill(color)
             _LAMINAS[clave] = s
     return _LAMINAS[clave]
+
+
+def pintada(nombre: str, tam: tuple, color: tuple, escena: str = 'copa_arriba') -> bool:
+    return (nombre, tam, tuple(color), escena) in _LAMINAS
 
 
 CELEBRA_MS = 1900

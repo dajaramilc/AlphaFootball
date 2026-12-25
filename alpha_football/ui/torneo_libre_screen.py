@@ -269,7 +269,7 @@ def rect_plantilla(k: int) -> pygame.Rect:
 
 
 def rect_cartel(k: int) -> pygame.Rect:
-    return pygame.Rect(R_LISTA.x + k * 209, R_LISTA.y, 201, 226)
+    return pygame.Rect(R_LISTA.x + k * 209, R_LISTA.y, 201, 250)
 
 
 def _senalado(c: dict, r: pygame.Rect) -> bool:
@@ -407,7 +407,7 @@ def _vista_palmares(screen, c: dict, estado: dict) -> None:
     ui = c['ui']
     lista = TL.palmares()
     mias = sum(1 for x in lista if x.get('mio') and x.get('campeon') == x.get('mio'))
-    M.cabecera(screen, "PALMARÉS", c['mouse'], f"{len(lista)} torneos terminados · {mias} ganados por ti" if lista else "Los que ya levantaron algo")
+    M.cabecera(screen, "PALMARÉS", c['mouse'], ("Un torneo terminado" if len(lista) == 1 else f"{len(lista)} torneos terminados") + f" · {mias} {'ganado' if mias == 1 else 'ganados'} por ti" if lista else "Los que ya levantaron algo")
     caja = pygame.Rect(24, 62, 1232, 628)
     if not lista:
         M.vineta(screen, caja)
@@ -439,6 +439,8 @@ def _vista_palmares(screen, c: dict, estado: dict) -> None:
             pygame.draw.rect(s, M.TINTA, s.get_rect(), 4)
             return s
         screen.blit(M.capa(('vitrina copa', x.get('id'), x.get('campeon')), crear), r)
+    for k in range(len(lista), visibles):
+        screen.blit(A.cartel_vacio((296, 306), "Aquí cabe otro"), (24 + (k % por_fila) * 304, 64 + (k // por_fila) * 314))
     M.deslizador(screen, (1244, 64, 10, 620), ui['desde'], 2, filas, caja, lambda n: ui.__setitem__('desde', n))
 
 
@@ -611,7 +613,7 @@ def _vista_equipos(screen, c: dict, estado: dict) -> None:
         encima = r.collidepoint(c['mouse'])
         pygame.draw.rect(screen, tono if ya else M.TONO if encima else M.PAPEL, r)
         pygame.draw.rect(screen, M.TINTA, r, 3 if ya or encima else 1)
-        A.medallon(screen, eq, (r.centerx, r.y + 39), 34) if ya else M.insignia(screen, eq, (r.centerx, r.y + 39), 56)
+        A.medallon(screen, eq, (r.centerx, r.y + 37), 32) if ya else M.insignia(screen, eq, (r.centerx, r.y + 39), 56)
         letra = D.sobre(tono) if ya else M.APAGADO if lleno else M.TINTA
         lineas, px = M.lineas_que_caben(nombre, 122, 15, 'negrita', 2, 14)
         for i, x in enumerate(lineas):
@@ -726,7 +728,7 @@ def _vista_sorteo(screen, c: dict, estado: dict) -> None:
         nombre = orden[i]
         eq = ui['clubes'][nombre][0]
         color, _s, pulsado = _fila(screen, c, r, nombre, ui['marcado'] == i)
-        lado = min(28, r.height - 4)
+        lado = min(56, r.height - 4)
         _escudo(screen, eq, (r.x + 4, r.centery - lado // 2), lado)
         libre = r.width - lado - 14
         M.texto(screen, A.corto(eq, nombre, 16, libre), (r.x + lado + 10, r.centery), 16, 'negrita', color, 'midleft', libre, 14)
@@ -767,12 +769,12 @@ def _vista_sorteo(screen, c: dict, estado: dict) -> None:
         pares = len(orden) // 2
         columnas = 1 if pares <= 10 else 2
         por_col = -(-pares // columnas)
-        alto = min(52, (630 - y) // max(1, por_col))
+        alto = min(96, (630 - y) // max(1, por_col))
         ancho = 800 // columnas
         for k in range(pares):
             x, yy = 24 + (k // por_col) * ancho, y + (k % por_col) * alto
             lado = (ancho - 48) // 2
-            h = min(44, alto - 3)
+            h = min(72, alto - 4)
             casilla(2 * k, pygame.Rect(x, yy + 2, lado, h))
             M.texto(screen, "vs", (x + lado + 19, yy + 2 + h // 2), 18, 'negrita', D.legible(tono), 'center')
             casilla(2 * k + 1, pygame.Rect(x + lado + 38, yy + 2, lado, h))
@@ -938,7 +940,7 @@ def _vista_club(screen, c: dict, estado: dict) -> None:
             pygame.draw.rect(screen, M.PAPEL, r)
         pygame.draw.rect(screen, M.TINTA, r, 4 if mio or encima else 2)
         radio = min(r.height - 50, r.width - 30) // 2
-        A.medallon(screen, club, (r.centerx, r.y + 10 + radio), radio)
+        A.medallon(screen, club, (r.centerx, r.y + (r.height - 32) // 2), radio)
         pie = pygame.Rect(r.x, r.bottom - 32, r.width, 32)
         pygame.draw.rect(screen, M.TINTA, pie)
         px = 19 if columnas == 4 else 15
@@ -1004,9 +1006,9 @@ def _tab_tabla(screen, c: dict, t: dict) -> None:
     ui['pagina_grupos'] = max(0, min(ui.get('pagina_grupos', 0), paginas - 1))
     desde = ui['pagina_grupos'] * 4
     for k, g in enumerate(range(desde, min(desde + 4, len(t['grupos'])))):
-        r = pygame.Rect(24 + (k % 2) * 620, R_CONTENIDO.y + (k // 2) * 228, 612, 224)
+        r = pygame.Rect(24 + (k % 2) * 620, R_CONTENIDO.y + (k // 2) * 228, 612, 224 if len(t['grupos']) > 2 else R_CONTENIDO.height)
         M.vineta(screen, r, con_trama=False)
-        _tabla(screen, c, t, g, r.inflate(-8, -8), min(38, (r.height - 32) // max(map(len, t['grupos']))))
+        _tabla(screen, c, t, g, r.inflate(-8, -8), min(38 if len(t['grupos']) > 2 else 52, (r.height - 32) // max(map(len, t['grupos']))))
 
 
 def _marcador_llave(t: dict, k: int, i: int) -> tuple:
@@ -1024,10 +1026,11 @@ def _marcador_llave(t: dict, k: int, i: int) -> tuple:
     return ta, tb
 
 
-def _caja_llave(screen, c: dict, t: dict, r: pygame.Rect, k: Optional[int], i: int, en_vuelo: set = frozenset(), toca: bool = False) -> dict:
+def _caja_llave(screen, c: dict, t: dict, r: pygame.Rect, k: Optional[int], i: int, en_vuelo: set = frozenset(), toca: bool = False,
+                previsto: Optional[dict] = None) -> dict:
     """Un cruce: el que ganó en tinta, el tuyo con el color del torneo. Devuelve {nombre: su fila}."""
     color = TL.color_de(t)
-    cruce = t['llaves'][k]['cruces'][i] if k is not None else {'a': None, 'b': None, 'gana': None}
+    cruce = t['llaves'][k]['cruces'][i] if k is not None else previsto or {'a': None, 'b': None, 'gana': None}
     pygame.draw.rect(screen, M.PAPEL, r)
     marcas = _marcador_llave(t, k, i) if k is not None and cruce['b'] else ("", "")
     descansa = k == 0 and cruce['a'] and cruce['b'] is None
@@ -1038,7 +1041,7 @@ def _caja_llave(screen, c: dict, t: dict, r: pygame.Rect, k: Optional[int], i: i
             M.texto(screen, "Descansa" if descansa else "Por definir", (fila.x + 8, fila.centery), 14, color=M.APAGADO, ancla='midleft')
             continue
         filas[nombre] = fila
-        if (k, nombre) in en_vuelo:                         # todavía viene volando desde la ronda anterior
+        if (1 if previsto else k, nombre) in en_vuelo:                         # todavía viene volando desde la ronda anterior
             continue
         gana = cruce['gana'] == nombre and not descansa
         cayo = cruce['gana'] is not None and not gana and not descansa
@@ -1058,11 +1061,21 @@ def _caja_llave(screen, c: dict, t: dict, r: pygame.Rect, k: Optional[int], i: i
     return filas
 
 
+def _adelantados(t: dict) -> dict:
+    """Los que descansan ya tienen casilla en la segunda ronda, aunque todavía no se haya armado: {cruce: {'a', 'b', 'gana'}}."""
+    if len(t['llaves']) != 1:
+        return {}
+    cruces = t['llaves'][0]['cruces']
+    pasa = [x['a'] if x['b'] is None else None for x in cruces]
+    return {i // 2: {'a': pasa[i], 'b': pasa[i + 1], 'gana': None} for i in range(0, len(cruces) - 1, 2)}
+
+
 def _nuevos_vuelos(ui: dict, t: dict, animada: bool) -> None:
     """Los que acaban de pasar de ronda desde la última vez que se vio el cuadro salen volando a su casilla nueva."""
     ahora = {(k, x) for k, ronda in enumerate(t['llaves']) for cr in ronda['cruces'] for x in (cr['a'], cr['b']) if x and k}
+    ahora |= {(1, x) for cr in _adelantados(t).values() for x in (cr['a'], cr['b']) if x}
     visto = ui.get('visto')
-    if visto is None or visto[0] != t['id'] or not animada:
+    if visto is None or visto[0] != t['id'] or not animada or TL.terminado(t):
         ui.update(visto=(t['id'], ahora), vuelos=[])
         return
     nuevos = sorted(ahora - visto[1])
@@ -1084,8 +1097,9 @@ def _volar(screen, c: dict, t: dict, cajas: dict) -> None:
         q = q * q * (3 - 2 * q)
         x0, y0, x1, y1 = a.right - 14, a.centery, b.x + 16, b.centery
         x, y = x0 + (x1 - x0) * q, y0 + (y1 - y0) * q - math.sin(q * math.pi) * 34
-        if q > 0:
-            pygame.draw.line(screen, TL.color_de(t), (x0, y0), (x, y), 5)
+        if q <= 0:
+            continue
+        pygame.draw.line(screen, TL.color_de(t), (x0, y0), (x, y), 5)
         A.medallon(screen, _club(c, t, v['nombre']), (round(x), round(y)), 17 + round(math.sin(q * math.pi) * 9))
     ui['vuelos'] = [v for v in ui['vuelos'] if v['fin'] > ahora]
 
@@ -1135,10 +1149,12 @@ def _tab_cuadro(screen, c: dict, t: dict) -> None:
         hecho = k is not None and t['llaves'][k]['cruces'][i]['gana'] is not None
         medio = (r.right + s.x) // 2
         pygame.draw.lines(screen, color if hecho else M.APAGADO, False, [(r.right, r.centery), (medio, r.centery), (medio, s.centery), (s.x, s.centery)], 5 if hecho else 3)
+    previstos = _adelantados(t)
     en_vuelo, cajas = {(v['k'], v['nombre']) for v in ui.get('vuelos', [])}, {}
     for (col, i), (r, k) in rects.items():
         toca = k is not None and ahora.get('ronda') == k and ahora.get('cruce') == i
-        cajas.update({(k, nombre): fila for nombre, fila in _caja_llave(screen, c, t, r, k, i, en_vuelo, toca).items()})
+        cajas.update({(k, nombre): fila for nombre, fila in _caja_llave(
+            screen, c, t, r, k, i, en_vuelo, toca, previstos.get(i) if col == 1 else None).items()})
     final = rects[(rondas - 1, 0)][0]
     if rondas >= 2:
         libre = final.y - arriba - 8
@@ -1265,6 +1281,17 @@ def _vista_celebra(screen, c: dict, estado: dict) -> None:
         ui['vista'] = 'torneo'
 
 
+def _adelantar_fiesta(t: dict) -> None:
+    """Con la final armada, el taller pinta la foto de los dos finalistas: la celebración entra sin tirón."""
+    ronda = t['llaves'][-1]
+    if ronda.get('tercero') or len(ronda['cruces']) != 1:
+        return
+    from alpha_football.ui import vinetas
+    for nombre in (ronda['cruces'][0]['a'], ronda['cruces'][0]['b']):
+        if not A.pintada(nombre, (640, 520), TL.color_de(t)):
+            vinetas.encargar(('copa', t['id'], nombre), lambda n=nombre: A.lamina_campeon(n, (640, 520), TL.color_de(t)))
+
+
 def _vista_torneo(screen, c: dict, estado: dict) -> Optional[str]:
     ui, t = c['ui'], c['ui']['t']
     M.cabecera(screen, t['nombre'].upper(), c['mouse'],
@@ -1279,6 +1306,8 @@ def _vista_torneo(screen, c: dict, estado: dict) -> Optional[str]:
             return None
     if destino or ui['vista'] != 'torneo':
         return destino
+    if c['animada'] and t['llaves'] and not TL.terminado(t):
+        _adelantar_fiesta(t)
     pestanas = [('campeon', "El campeón")] if TL.terminado(t) else []
     if t['formato'] != 'eliminacion':
         pestanas.append(('tabla', "Tabla" if t['formato'] == 'liga' else "Grupos"))

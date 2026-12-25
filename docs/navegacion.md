@@ -36,8 +36,8 @@ ya entra; uno dibujado a mano necesita `navegacion.registrar(rect)`. Una pantall
 |---|---|---|---|
 | menu | Propio; alta del DT por dirección | Menú, país, división, club, amistoso, Copa Alpha, Retos, cargar, DT; O / Start abre Opciones | — |
 | menu (crear mi club) | Dirección | Desde división (flecha abajo o C) y desde elegir club: historia, nombre (Tab pasa de campo), escudo y uniforme, plaza, rivales, números y fundar; S sorprende, F funda ya, LB RB cambian de paso | El nombre pide teclado (en pantalla con el control) |
-| torneo_libre_screen | Dirección | Lista, crear (nombre, trofeo, formato, equipos, reglas, sorteo), jugar y simular, tabla, cuadro, resultados, goleadores, palmarés | Buscar o escribir el nombre pide teclado (en pantalla con el control) |
-| retos_screen | Dirección (la tanda, propio) | Galería de 14 retos, página del reto, once de oferta, tanda de penales, final con medallas; el partido usa prepartido y en vivo | ESC en la tanda la abandona sin anotarla |
+| torneo_libre_screen | Dirección | Portada (plantillas listas, tus torneos en carteles; la rueda los pasa), crear (nombre, color, trofeo, formato, equipos, reglas, sorteo; las migas vuelven a un paso hecho), elegir tu club, jugar y simular, celebración (Enter la adelanta), tabla, cuadro, resultados, goleadores, palmarés | Buscar o escribir el nombre pide teclado (en pantalla con el control) |
+| retos_screen | Dirección (la tanda, propio) | Portada con el protagonista (el foco o la rueda sobre los 14 tomos lo cambia; Enter en el elegido abre su página), JUGAR directo, filtros, página del reto, once de oferta, tanda de penales, final con medallas; el partido usa prepartido y en vivo | ESC en la tanda la abandona sin anotarla |
 | league_screen | Dirección | Barra, correo, pestañas y tarjetas de noticias, VER COPA, historial, jugar, +1 día, jornadas, salir. Tab / LB RB cambian de pestaña | — |
 | match_screen | Dirección | Pausa (P), velocidad (V), táctica (T), rival (R), mentalidad, charla del descanso, tanda de penales, cambio por lesión, postpartido | El volumen |
 | copa_screen | Propio | Pestañas, fechas, selector de copa (C / X) | — |

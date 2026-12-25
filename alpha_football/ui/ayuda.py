@@ -1344,20 +1344,27 @@ def _ayuda_torneo_libre(estado: dict) -> list:
     volver = (manga.R_VOLVER, "Volver", "Un paso atrás sin perder lo elegido (también Esc).")
     seguir = (T.R_CONTINUAR, "Continuar", "Pasa al siguiente paso o empieza el torneo.")
     if vista == 'lista':
-        return [(T.R_LISTA, "Tus torneos", "Clic para seguirlo donde quedó. BORRAR lo quita (pregunta antes)."),
-                (T.R_CREAR, "Crear torneo", "Nombre, trofeo, formato, equipos y reglas."),
+        return [(T.R_PLANTILLAS, "Listos para jugar", "Un botón y ya estás jugando: clubes sorteados, uno para ti y las reglas puestas."),
+                (T.R_LISTA, "Tus torneos", "Pulsa el cartel para seguirlo donde quedó. «Borrar» lo quita (pregunta antes)."),
+                (T.R_CREAR, "Crear torneo", "Nombre, color, trofeo, formato, equipos y reglas."),
                 (T.R_PALMARES, "Palmarés", "Los campeones de los torneos que terminaste."), volver]
     if vista == 'equipos':
-        return [(T.R_ORIGEN, "Clubes", "Elige país y división o escribe un nombre. El número es la media de su once."),
+        return [(T.R_ORIGEN, "Clubes", "Toca un escudo para invitarlo o sacarlo. Elige país y división, o escribe un nombre. El número es la media de su once."),
                 (T.R_ELEGIDOS, "Los invitados", "Toca uno para manejarlo (★); otra vez y solo miras. La X lo saca."),
+                (T.R_PREVIA_CHICA, "Así va quedando", "El cuadro, los grupos o la liga con lo que llevas elegido."),
+                (R(24, 640, 640, 48), "Que decidan otros", "Completa al azar o con los mejores. «Equilibrar» trae rivales de tu nivel."),
                 seguir, volver]
     if vista == 'torneo':
-        return [(R(24, 60, 1232, 92), "Próximo partido",
-                 "JUGAR o VER EN VIVO el que toca, o simular el partido, la fecha o todo lo que falta."),
-                (R(24, 158, 880, 34), "Pestañas", "Tabla o grupos, cuadro, resultados por fecha y goleadores."),
+        return [(T.R_FRANJA, "Próximo partido",
+                 "JUGAR o VER EN VIVO el que toca, o simular el partido, la fecha o todo lo que falta. Antes del primero puedes cambiar de club."),
+                (R(24, T.Y_TABS, 880, 36), "Pestañas", "Tabla o grupos, cuadro, resultados por fecha y goleadores."),
                 (T.R_CONTENIDO, "El torneo", "Tu club va marcado. Todo se guarda solo después de cada partido."), volver]
-    if vista == 'palmares':
+    if vista in ('palmares', 'club'):
         return [volver]
+    if vista == 'celebra':
+        return [(T.R_CONTINUAR, "Continuar", "Enter adelanta la fiesta; otra vez, y vuelves al torneo.")]
+    if vista in ('formato', 'reglas'):
+        return [(T.R_PREVIA, "Así va quedando", "Cambia con cada opción que tocas."), seguir, volver]
     return [seguir, volver]
 
 
