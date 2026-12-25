@@ -84,6 +84,22 @@ def _cantera(estado, mi):
     return str(len(chicos)), _plural(len(chicos), "canterano", "canteranos"), filas, False
 
 
+def _ciudad(estado, mi):
+    from alpha_football import ciudad
+    ciudad.asegurar(estado)
+    niveles = [ciudad.nivel(estado, k) for k in ciudad.ORDEN]
+    filas = []
+    for k in ciudad.ORDEN:
+        o = ciudad.obra_de(estado, k)
+        if o:
+            filas.append((f"Obra: {ciudad.INSTALACIONES[k]['nombre']}", f"{ciudad.dias_restantes(o)} días"))
+    p = ciudad.pedido(estado)
+    if p:
+        filas.append(("La directiva pide", ciudad.INSTALACIONES[p['k']]['nombre']))
+    filas += [(ciudad.INSTALACIONES[k]['nombre'], f"nivel {ciudad.nivel(estado, k)}") for k in ciudad.ORDEN]
+    return f"{sum(niveles) / len(niveles):.1f}", "nivel medio de 5", filas, False
+
+
 def _calendario(estado, mi):
     from alpha_football import calendario as CAL
     evs = CAL.eventos_user(estado)
@@ -284,8 +300,8 @@ def _resumen(estado, mi):
     from alpha_football import finanzas as F
     c = FC.cuentas(estado)
     libro = _dc(estado).get('finanzas') or {}
-    gastos = sum(int(libro.get(k, 0) or 0) for k in ('salarios', 'fichajes'))
-    entradas = sum(int(libro.get(k, 0) or 0) for k in F.CLAVES_LIBRO if k not in ('salarios', 'fichajes'))
+    gastos = sum(int(libro.get(k, 0) or 0) for k in F.GASTOS_LIBRO)
+    entradas = sum(int(libro.get(k, 0) or 0) for k in F.CLAVES_LIBRO if k not in F.GASTOS_LIBRO)
     filas = [("Sueldos al año", FC.dinero(c['masa']))]
     if c['tope']:
         filas.append(("Tope de la directiva", FC.dinero(c['tope'])))
@@ -367,7 +383,7 @@ def _tecnico(estado, mi):
 DATOS = {
     'entrenamiento': _entrenamiento,
     'team_screen': _formacion, 'plantilla_screen': _plantilla, 'cantera_screen': _cantera,
-    'calendario_screen': _calendario,
+    'calendario_screen': _calendario, 'ciudad_screen': _ciudad,
     'buscador_screen': _buscador, 'favoritos_screen': _favoritos, 'ofertas_screen': _ofertas,
     'historial_pases_screen': _historial, 'ojeador_screen': _ojeador,
     'notificaciones_screen': _notificaciones, 'noticias_screen': _noticias, 'stats_screen': _estadisticas,

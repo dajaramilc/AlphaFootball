@@ -35,7 +35,8 @@ EDAD_LIBRE_IA = 28              # v0.4.21.0: al vencer su contrato, el suplente 
 PROB_LIBRE_IA = 0.30            # ...queda libre con esta probabilidad (más o menos uno por club y temporada)
 PLANTILLA_MIN_LIBRE_IA = 20     # el club no suelta a nadie si se queda con menos (mercado_ia.PLANTILLA_MIN_VENDEDOR)
 CLAVES_LIBRO = ['taquilla', 'patrocinio', 'salarios', 'fichajes', 'ventas', 'premios', 'directiva',
-                'camisetas']  # v3.2.0: + espaldarazo; v0.4.26.0: + venta de camisetas
+                'camisetas',  # v3.2.0: + espaldarazo; v0.4.26.0: + venta de camisetas
+                'obras', 'mantenimiento']   # ciudad deportiva (ciudad.py)
 
 
 def _valor(j, sano: bool = False) -> int:
@@ -161,7 +162,8 @@ def ingreso_anual_camisetas(estado: dict) -> int:
     if mi is None or liga is None:
         return 0
     base = base_ingresos(mi, getattr(liga, 'tipo', ''), getattr(liga, 'division', 1) or 1)
-    return int(base * CAMISETAS_FRAC * popularidad(estado) / 50.0)
+    from alpha_football import ciudad      # la tienda y museo (1.0 sin obras)
+    return int(base * CAMISETAS_FRAC * popularidad(estado) / 50.0 * ciudad.factor(estado, 'camisetas'))
 
 
 def valor_camisetas(estado: dict) -> int:
@@ -336,10 +338,10 @@ def libro_de(estado: dict, temporada: int) -> dict:
 
 # --- v0.4.27.0: historial de transacciones del club del user (FINANZAS › HISTORIAL DE TRANSACCIONES) ----------
 HISTORIAL_MAX = 600                       # movimientos guardados en datos_carrera['transacciones'] (salen los más viejos)
-GASTOS_LIBRO = ('salarios', 'fichajes')   # en estas claves del libro un monto positivo es un gasto (resta)
+GASTOS_LIBRO = ('salarios', 'fichajes', 'obras', 'mantenimiento')   # un monto positivo en estas claves resta
 CONCEPTO_LIBRO = {'taquilla': "Taquilla", 'patrocinio': "Patrocinio", 'salarios': "Salarios", 'fichajes': "Fichaje",
                   'ventas': "Venta de jugador", 'premios': "Premio", 'directiva': "Directiva",
-                  'camisetas': "Venta de camisetas"}
+                  'camisetas': "Venta de camisetas", 'obras': "Obra", 'mantenimiento': "Mantenimiento"}
 
 
 def anotar_movimiento(estado: dict, concepto: str, importe: int, clave: str = '') -> None:
@@ -510,6 +512,12 @@ def procesar_jornada(estado: dict, es_local: bool, gf: int, gc: int) -> dict:
         logger.error(f"Error cobrando los patrocinios: {e_pat}")
         patrocinio = int(medio * PATROCINIO_FRAC / n)
     taquilla = int(medio * TAQUILLA_FRAC / max(1, n / 2) * FACTOR_TAQUILLA[resultado]) if es_local else 0
+    try:   # ciudad deportiva: estadio (taquilla) y tienda (patrocinios); 1.0 sin obras
+        from alpha_football import ciudad
+        taquilla = int(taquilla * ciudad.factor(estado, 'taquilla'))
+        patrocinio = int(patrocinio * ciudad.factor(estado, 'patrocinio'))
+    except Exception as e_ciu:
+        logger.error(f"Error aplicando la ciudad deportiva a los ingresos: {e_ciu}")
     salarios = masa_salarial(mi, estado) // n
     camisetas = 0
     try:   # v0.4.26.0: se cobra con la popularidad de antes del partido; después el resultado la mueve
@@ -523,6 +531,13 @@ def procesar_jornada(estado: dict, es_local: bool, gf: int, gc: int) -> dict:
     registrar(estado, 'taquilla', taquilla, concepto=f"Taquilla · jornada {jornada} (local, {resultado})")
     registrar(estado, 'camisetas', camisetas, concepto=f"Venta de camisetas · jornada {jornada}")
     registrar(estado, 'salarios', salarios, concepto=f"Salarios · jornada {jornada}")
+    mantenimiento = 0
+    try:   # va antes del control de saldo rojo: mantener también cuesta
+        from alpha_football import ciudad
+        mantenimiento = ciudad.cobrar_mantenimiento(estado, n)
+        ciudad.revisar_jornada(estado)
+    except Exception as e_obra:
+        logger.error(f"Error en el mantenimiento de la ciudad: {e_obra}")
     dc = estado.setdefault('datos_carrera', {})
     estado.pop('aviso_finanzas', None)
     from alpha_football import correo as C
@@ -549,7 +564,8 @@ def procesar_jornada(estado: dict, es_local: bool, gf: int, gc: int) -> dict:
             C.enviar(estado, 'directiva', "Saldo recuperado",
                      "El club ha vuelto a números positivos, por lo que se cancela la venta forzada.", ir)
         dc['jornadas_en_rojo'] = 0
-    return {'patrocinio': patrocinio, 'taquilla': taquilla, 'salarios': salarios, 'camisetas': camisetas}
+    return {'patrocinio': patrocinio, 'taquilla': taquilla, 'salarios': salarios, 'camisetas': camisetas,
+            'mantenimiento': mantenimiento}
 
 
 # v0.4.11.0: presupuesto por temporada. Del saldo solo se arrastra el ahorro del user (AHORRO_PCT): al cerrar, el club se queda con

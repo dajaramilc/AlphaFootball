@@ -351,7 +351,7 @@ def _revalorar(j) -> None:
 
 def _entrenar(j, intensidad: str, azar: random.Random) -> int:
     """Efectos de un día en un jugador sano. Devuelve los días de baja si se lesionó (0 si no)."""
-    from alpha_football.energia import duracion_lesion, factor_lesion
+    from alpha_football.energia import dias_con_clinica, duracion_lesion, factor_lesion
     ritmo = float(j.forma_datos.get('ritmo', 0.0) or 0.0)
     ritmo += ALFA_RITMO * ((intensidad == _F) - ritmo)
     j.forma_datos['ritmo'] = round(ritmo, 4)
@@ -364,6 +364,8 @@ def _entrenar(j, intensidad: str, azar: random.Random) -> int:
     avance = PROGRESO_DIA[intensidad] * DES._factor_progreso_edad(j.edad)
     if intensidad != _D and j.edad <= EDAD_JUVENIL:
         avance += PLUS_JUVENIL
+    if avance > 0:
+        avance *= getattr(j, 'f_campo', 1.0)          # ciudad deportiva: el campo de entrenamiento
     if avance:
         techo = DES._potencial_perezoso(j, azar)
         if avance < 0 or j.overall < techo:
@@ -379,12 +381,12 @@ def _entrenar(j, intensidad: str, azar: random.Random) -> int:
 
     if intensidad != _F:
         return 0
-    prob = PROB_LESION_FUERTE * factor_lesion(j.energia)
+    prob = PROB_LESION_FUERTE * factor_lesion(j.energia) * getattr(j, 'f_clinica_prob', 1.0)
     if ritmo >= FO.RITMO_FUERTE:
         prob *= MULT_SOBRECARGA
     if azar.random() >= prob:
         return 0
-    j.lesion_dias = min(MAX_DIAS_LESION, duracion_lesion(azar))
+    j.lesion_dias = dias_con_clinica(j, min(MAX_DIAS_LESION, duracion_lesion(azar)))
     return j.lesion_dias
 
 

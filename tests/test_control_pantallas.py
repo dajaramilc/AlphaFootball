@@ -413,6 +413,19 @@ def test_partido_en_vivo():
     print("  test_partido_en_vivo: OK")
 
 
+def test_ciudad_con_control():
+    e = abrir('ciudad_screen', carrera(ciudad_hora=14))
+    e['mi_equipo'].balance = 900_000_000
+    cuadro(e, [tecla(pygame.K_RIGHT)])                       # la cruceta cambia de edificio
+    assert e['ciudad_sel'] != 'estadio'
+    assert enter(e) is None and e['ciudad_confirma']['si'], 'A pide confirmación'
+    assert esc(e) is None and 'ciudad_confirma' not in e, 'B la cierra'
+    enter(e); enter(e)
+    assert e['datos_carrera']['ciudad'][e['mi_equipo'].nombre]['obras'], 'A confirma la obra'
+    assert esc(e) == HUB
+    print("  test_ciudad_con_control: OK")
+
+
 def test_todas_cubiertas():
     """Va al final: toda pantalla registrada se ha abierto en alguna prueba de arriba."""
     faltan = sorted(set(juego.MODULOS_PANTALLA) - ABIERTAS)

@@ -64,12 +64,18 @@ def generar_canterano(estado: dict, equipo: Any, rng: random.Random, joya: bool 
     from alpha_football.nombres import nombre_unico
     from alpha_football.retiros import PAIS_POR_LIGA, _atributos_para
     nivel = int(nivel_club(equipo))
+    plus = 0                                  # la academia de tu ciudad deportiva
+    if equipo is estado.get('mi_equipo'):
+        from alpha_football import ciudad
+        plus = ciudad.extra(estado, 'academia')
     if joya:
         ovr = min(TOPE_MEDIA, max(40, nivel - rng.randint(0, 4)))
         potencial, edad = ovr + rng.randint(BRECHA_MIN, 14), rng.randint(16, 18)       # v0.4.18.0: antes +5 a +12
     else:
         ovr = min(TOPE_MEDIA, max(40, nivel - rng.randint(18, 28)))
         potencial, edad = ovr + rng.randint(BRECHA_MIN, 20), rng.randint(15, 18)       # v0.4.18.0: antes +8 a +20
+    ovr = min(TOPE_MEDIA, ovr + plus)
+    potencial += plus
     if posicion is None:
         posicion = rng.choices([p for p, _ in PESOS_POSICION], weights=[w for _, w in PESOS_POSICION])[0]
     pais = PAIS_POR_LIGA.get(_tipo_liga(estado, equipo), '')
@@ -163,7 +169,8 @@ def renovar(estado: dict, rng: Optional[random.Random] = None) -> dict:
             quedan.append(j)
             if sube:
                 mejoran.append((j, sube))
-    hay_joya = azar.random() < PROB_JOYA_USER
+    from alpha_football import ciudad
+    hay_joya = azar.random() < PROB_JOYA_USER * (1.0 + ciudad.PASO_JOYA * ciudad.extra(estado, 'academia'))
     llegan = [generar_canterano(estado, mi, azar, joya=(hay_joya and i == 0)) for i in range(azar.randint(2, 4))]
     ids_nuevos = {j.id for j in llegan}
     quedan += llegan

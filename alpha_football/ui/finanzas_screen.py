@@ -198,25 +198,35 @@ def _libro(screen, estado, mi, c) -> None:
                 ("Jugadores vendidos", lib['ventas']), ("Premios", lib['premios']),
                 ("Ayuda de la directiva", lib.get('directiva', 0))]      # v3.2.0: espaldarazo
     salidas = [("Sueldos pagados", lib['salarios']), ("Fichajes", lib['fichajes'])]
+    mant = c.get('mantenimiento', 0)      # ciudad deportiva: las filas solo salen si hay algo que contar
+    if lib.get('obras', 0):
+        salidas.append(("Obras de la ciudad", lib['obras']))
+    if mant or lib.get('mantenimiento', 0):
+        rotulo = f"Mantenimiento ({FC.dinero(mant)}/año)" if mant else "Mantenimiento"
+        salidas.append((rotulo, lib.get('mantenimiento', 0)))
     mayor = max(1, max(abs(v) for _t, v in entradas + salidas))
     col = (r.width - 52) // 2
     x1 = r.x + 36 + col
     neto = sum(v for _t, v in entradas) - sum(v for _t, v in salidas)
     for x0, titulo, filas, color in ((r.x + 16, "Entra", entradas, M.TINTA), (x1, "Sale", salidas, M.ROJO)):
         M.texto(screen, titulo, (x0, r.y + 50), 24, 'titulo', ancla='midleft')
+        paso = 28 if len(filas) != len(salidas) or len(salidas) < 3 else 23
         for i, (t, v) in enumerate(filas):
-            y = r.y + 72 + i * 28
+            y = r.y + 72 + i * paso
             M.texto(screen, t, (x0, y), 16, ancla='midleft', ancho=col - 80)
             M.texto(screen, FC.dinero(v), (x0 + col, y), 18, 'negrita', ancla='midright')
             M.barra(screen, (x0, y + 10, col, 5), abs(v), mayor, color, M.TONO)
     deuda = c['deuda']      # v4.6.0: deuda del espaldarazo financiero
+    bajo = max(r.y + 138, r.y + 72 + len(salidas) * 23 + 6)      # debajo de la última salida
     if deuda:
-        M.texto(screen, f"Deuda con la directiva: {FC.dinero(deuda)} (al cierre)", (x1, r.y + 138), 16, 'negrita',
+        M.texto(screen, f"Deuda con la directiva: {FC.dinero(deuda)} (al cierre)", (x1, bajo), 16, 'negrita',
                 M.ROJO, 'midleft', col)
     if c['sancion']:   # v0.4.17.0: la sanción de la liga a la vista toda la temporada sancionada
         try:
             from alpha_football import sancion_liga as _SL
-            M.parrafo(screen, _SL.texto_corto(c['sancion']), (x1, r.y + 156, col, 76), 16, 'negrita', M.ROJO)
+            alto = r.y + 236 - (bajo + 12)
+            M.parrafo(screen, _SL.texto_corto(c['sancion']), (x1, bajo + (12 if deuda else -8), col,
+                      alto + (0 if deuda else 20)), 16 if alto >= 76 else 14, 'negrita', M.ROJO)
         except Exception as e_san:
             logger.error(f"No se pudo mostrar la sanción de la liga: {e_san}")
     r_neto = pygame.Rect(r.x + 16, r.y + 240, r.width - 32, 34 if mi.balance < 0 else 52)

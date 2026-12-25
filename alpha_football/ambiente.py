@@ -180,6 +180,9 @@ def para_partido(estado: dict, local, visitante, match_mode: str = "liga") -> Am
         from alpha_football.data.clasicos import es_clasico
         amb = Ambiente(arbitro, tipo, clima, enemigo, dt, es_clasico(local, visitante))
         amb.clave = f"{estado.get('temporada', 1)}|{match_mode}|{fecha}|{local.nombre}|{visitante.nombre}"
+        if mi is not None and getattr(local, "id", None) == getattr(mi, "id", -1):
+            from alpha_football import ciudad      # tu estadio empuja cuando juegas en casa (1.0 sin obras)
+            amb.rinde["l"] *= ciudad.factor(estado, "empuje")
         for lado, (_n, calif) in dt.items():
             capaz = 0.5 if calif is None else max(0.0, min(1.0, calif / 100))
             sorteo = random.Random(f"vispera|{amb.clave}|{lado}").random()

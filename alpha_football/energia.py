@@ -115,7 +115,9 @@ def factor_energia(e: float) -> float:
 
 def factor_lesion(e: float, j=None) -> float:
     base = 1.0 + max(0.0, UMBRAL - float(e)) / 30.0
-    return base if j is None else base * (1.0 + PESADAS_LESION * max(0.0, piernas(j)))
+    if j is None:
+        return base
+    return base * (1.0 + PESADAS_LESION * max(0.0, piernas(j))) * getattr(j, 'f_clinica_prob', 1.0)   # clínica
 
 
 def factor_moral(m: float) -> float:
@@ -132,7 +134,8 @@ def recuperacion(j) -> float:
     Antes era lo de una jornada repartido en `dias_por_jornada` (13-17 días con el calendario real): en 17 días
     un jugador recuperaba solo 26-34 y llegaba cansado al siguiente partido. Ahora ≈ 28-38 por semana."""
     r = RECUP_BASE_DIA + RECUP_RES_DIA * _res(j)
-    return r - RECUP_VETERANO_DIA if _edad(j) > 30 else r
+    r = r - RECUP_VETERANO_DIA if _edad(j) > 30 else r
+    return r * getattr(j, 'f_gimnasio', 1.0)          # ciudad deportiva: el gimnasio
 
 
 def recuperar(j, dias: float = DIAS_SIN_CALENDARIO) -> None:
@@ -224,7 +227,7 @@ def cerrar_partido(equipo, minutos: dict, rng: Optional[random.Random] = None,
             if incidencias is not None:
                 continue
             if azar.random() < PROB_LESION_90 * m / 90 * factor_lesion(media, j):
-                j.lesion_dias = duracion_lesion(azar)
+                j.lesion_dias = dias_con_clinica(j, duracion_lesion(azar))
                 lista.append({'tipo': 'lesion', 'jugador': j, 'dias': j.lesion_dias})
             elif azar.random() < PROB_ROJA_90 * m / 90:
                 S.sumar_sancion(j, 2 if azar.random() < 0.2 else 1)
@@ -242,6 +245,11 @@ def cerrar_partido(equipo, minutos: dict, rng: Optional[random.Random] = None,
     if incidencias is not None:
         return aplicar_incidencias([i for i in incidencias if id(i.get('jugador')) in propios])
     return lista
+
+
+def dias_con_clinica(j, dias: int) -> int:
+    """Los días de baja de una lesión nueva con la clínica del club (ciudad.marcar); sin clínica, los mismos."""
+    return max(1, int(round(int(dias) * getattr(j, 'f_clinica_dias', 1.0))))
 
 
 def aplicar_incidencias(incidencias: list) -> list:
@@ -262,7 +270,7 @@ def aplicar_incidencias(incidencias: list) -> list:
                 j.moral = max(0, min(100, int(j.moral) + int(inc['valor'])))
                 continue
             if inc.get('tipo') == 'lesion':      # v0.4.19.0: las lesiones van en días
-                n = int(inc.get('dias', 1) or 1)
+                n = dias_con_clinica(j, int(inc.get('dias', 1) or 1))
                 j.lesion_dias = max(int(getattr(j, 'lesion_dias', 0) or 0), n)
                 out.append({'tipo': 'lesion', 'jugador': j, 'dias': n, 'competicion': comp})
                 continue

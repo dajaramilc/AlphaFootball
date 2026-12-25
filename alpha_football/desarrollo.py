@@ -220,7 +220,8 @@ def desarrollar_plantilla_post_partido(
         # v0.4.26.0: forma (pésima ×0.5 … imparable ×2) y moral >= 85 (×1.25) multiplican el progreso; el tope
         # ×3 incluye al canterano. Reemplaza al +15 % de v3.1.0 (moral >= 75 y promedio >= 6.5).
         mult_total = min(FO.TOPE_MULT, mult_forma * factor_canterano(j, equipo))
-        j.progreso_desarrollo += inc * _factor_progreso_edad(edad_j) * mult_total
+        j.progreso_desarrollo += (inc * _factor_progreso_edad(edad_j) * mult_total
+                                  * getattr(j, 'f_campo', 1.0))     # ciudad deportiva: el campo de entrenamiento
 
         # Subidas de OVR: cada 1.0 de progreso -> +1 a 3 atributos base al azar.
         # v0.8.x: respetar el techo de potencial. Si el jugador ya está en su techo,

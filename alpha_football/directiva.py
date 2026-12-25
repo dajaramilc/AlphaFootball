@@ -477,6 +477,11 @@ def cambiar_de_club(estado: dict, nuevo) -> None:
             logger.error(f"cambiar_de_club: no se pudieron resolver las salidas del club viejo: {e_sal}")
     nuevo.alineacion_activa = alineacion_por_defecto(nuevo)
     estado['alineacion_activa'] = nuevo.alineacion_activa
+    try:    # la ciudad del club viejo se queda allá (con sus obras); la del nuevo se crea al mirarla
+        from alpha_football import ciudad
+        ciudad.desmarcar(viejo)
+    except Exception as e_ciu:
+        logger.error(f"cambiar_de_club: no se pudo soltar la ciudad del club viejo: {e_ciu}")
     _temporadas.al_cambiar_de_club(estado, _cont_antes, _hoy_antes)      # v0.4.16.0: sigues en la jornada de esa liga
     # v3.8.0: la copa sale del motor: si el club nuevo está en una copa de esta temporada, la
     # sigue jugando el user desde su próxima fecha (lo ya jugado lo simuló la IA).
