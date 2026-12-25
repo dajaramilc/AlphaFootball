@@ -100,7 +100,7 @@ def test_calibrado_igual_que_antes_en_promedio():
     nuevo = dict(PC.MULT_HUECO)
     viejo = {k: (0.90, 0.85, 0.85) for k in nuevo}
 
-    def goles(tabla, pos, n=200):
+    def goles(tabla, pos, n=300):
         PC.MULT_HUECO.update(tabla); random.seed(3); gf = gc = 0
         try:
             for _ in range(n):
@@ -115,11 +115,13 @@ def test_calibrado_igual_que_antes_en_promedio():
         return gf, gc
 
     pesos = {'DEF': 2 * 4, 'MED': 2 * 3, 'DEL': 1 * 3}
-    prom = [sum(w * goles(nuevo, p)[k] for p, w in pesos.items()) / 17 for k in (0, 1)]
-    antes = goles(viejo, 'MED')
+    def promedio(tabla):                                    # los mismos expulsados con las dos tablas: solo cambia el castigo
+        por_linea = {p: goles(tabla, p) for p in pesos}
+        return [sum(w * por_linea[p][k] for p, w in pesos.items()) / 17 for k in (0, 1)]
+    prom, antes = promedio(nuevo), promedio(viejo)
     for real, ref in zip(prom, antes):
         assert abs(real - ref) < ref * 0.15, (prom, antes)
-    print(f"  test_calibrado_igual_que_antes_en_promedio: OK nuevo {[round(x) for x in prom]} vs antes {antes}")
+    print(f"  test_calibrado_igual_que_antes_en_promedio: OK nuevo {[round(x) for x in prom]} vs antes {[round(x) for x in antes]}")
 
 
 def test_formacion_desconocida_usa_433():
