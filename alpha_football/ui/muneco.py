@@ -314,7 +314,7 @@ class Tubo:
                      (v[0] + k * 6 - s * v[3] * .5, v[1] + s * 6 + k * v[3] * .5)]
         else:
             punta = tapa(m, 1)
-        self.q = ida + punta + vuelta + tapa(0, -1)
+        self.q, self.ida = ida + punta + vuelta + tapa(0, -1), len(ida)
         if tela:
             self.abierto = (len(ida) * .1, len(self.q) - 5 - len(vuelta) * .1)
         elif sigue:
@@ -479,9 +479,12 @@ def _pierna(c, p: Persona, h: dict, v: dict, i: int, g: float, solo: str = '') -
     pan = ropa['pantalon']
     if traje:
         muslo = Tubo([nodo(o, 46, 50), nodo(_hacia(o, r, .5), 42, 42), nodo(r, 32, 31)])
-        baja = Tubo([nodo(r, 32, 31), nodo(_hacia(r, m, .4), 28, 33), nodo(_hacia(r, m, .96), 25, 28)], True)
-        baja.abierto = (0, len(baja.q) - 7)
-        for t in (muslo, baja):
+        baja = Tubo([nodo(r, 33, 33) if solo else nodo(r, 32, 31), nodo(_hacia(r, m, .4), 28, 33), nodo(_hacia(r, m, .96), 25, 28)], True)
+        if solo:                                        # por piezas: la canilla redondea la rodilla y el muslo se le monta sin raya
+            muslo.abierto = set(range(muslo.ida - 1, muslo.ida + 6))
+        else:
+            baja.abierto = (0, len(baja.q) - 7)
+        for t in {'alta': (muslo,), 'baja': (baja,)}.get(solo, (muslo, baja)):
             t.pinta(c, pan, w, lambda t=t: (t.lado(c, 1, .3, _sombra(pan)), t.lado(c, 1, .74, TINTA),
                                             _arrugas(c, t, pan, (.3, .86))))
         return
