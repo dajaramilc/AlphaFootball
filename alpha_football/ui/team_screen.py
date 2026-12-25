@@ -19,6 +19,7 @@ from alpha_football import duelos as D
 from alpha_football import forma as FORMA            # v0.4.26.0
 from alpha_football import ordenes as O
 from alpha_football import posiciones as PS          # los 15 puestos
+from alpha_football.cantera_vida import pot_texto
 from alpha_football.energia import texto_lesion      # v0.4.19.0
 from alpha_football.vestuario import PERSONALIDAD_TXT
 
@@ -372,7 +373,7 @@ def _dibujar_ficha(screen, estado, mi_equipo, alin, jsel, sel, en_partido: bool,
         M.barra(screen, (bx, by + 17, 118, 4), max(0, min(99, v)), 99)
         if nombre in ("Moral", "Energía"):
             EXP.registrar((bx, by, 118, 22), 'moral' if nombre == "Moral" else 'energia')
-    lados = [("Edad", getattr(jsel, 'edad', '?')), ("Potencial", getattr(jsel, 'potencial', 0) or '?'),
+    lados = [("Edad", getattr(jsel, 'edad', '?')), ("Potencial", pot_texto(jsel)),
              ("Goles", _goles_totales(estado, jsel)), ("Amarillas", _amarillas_ficha(jsel))]     # acumuladas en la temporada
     bx = x + 266
     pygame.draw.line(screen, M.TINTA, (bx - 12, r.y + 62), (bx - 12, r.y + 152))

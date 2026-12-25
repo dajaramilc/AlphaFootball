@@ -13,6 +13,7 @@ from typing import Optional
 import pygame
 
 from alpha_football import posiciones as PS
+from alpha_football.cantera_vida import pot_orden, pot_texto
 from alpha_football.ui import ficha_jugador as FJ, manga as M, navegacion
 
 logger = logging.getLogger(__name__)
@@ -136,6 +137,12 @@ def _clic(estado: dict, v: dict, pos) -> None:
 
 # ════════════════════════════════════════════════════════════ datos de la comparación
 
+def _potencial(a, b, fila) -> tuple:
+    """El potencial va con niebla si uno de los dos acaba de subir de la cantera."""
+    f = fila("Potencial", pot_orden(a), pot_orden(b), tope=99)
+    return (f[0], pot_texto(a), pot_texto(b), *f[3:])
+
+
 def filas(a, b) -> list:
     """[(nombre, texto de a, texto de b, ganador 0/1/None, fracción de a, fracción de b)]."""
     from alpha_football.negociacion import dinero_exacto
@@ -148,7 +155,7 @@ def filas(a, b) -> list:
     out = [("Puesto", PS.puesto_de(a), PS.puesto_de(b), None, None, None),
            fila("Edad", a.edad, b.edad, tope=40, menos=True),
            fila("Media", a.overall, b.overall, tope=99),
-           fila("Potencial", getattr(a, 'potencial', 0), getattr(b, 'potencial', 0), lambda v: str(v or '?'), 99)]
+           _potencial(a, b, fila)]
     out += [fila(nombre, getattr(a, attr, 0), getattr(b, attr, 0), tope=99) for attr, nombre in FJ.NOMBRE_ATRIBUTO]
     out += [fila("Valor", FJ._valor(a), FJ._valor(b), FJ.dinero_corto),
             fila("Sueldo al año", getattr(a, 'salario', 0), getattr(b, 'salario', 0), dinero_exacto, menos=True),

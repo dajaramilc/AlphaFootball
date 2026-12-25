@@ -220,6 +220,12 @@ def de(jugador: Any, n: int = 0) -> dict:
         r.update((k, f[k]) for k in GESTOS if k in f)
     r['boca'] = _boca(quien, r['mirada'], r['labios'])
     r['anos'] = _anos(jugador)
+    if not f:                                       # a un pelado todavía no le sale: ya le crecerá
+        edad = _entero(getattr(jugador, 'edad', 0))
+        if 0 < edad <= 17:
+            r['barba'] = 'no'
+        elif edad == 18 and r['barba'] != 'no':
+            r['barba'] = 'dias'
     return r
 
 

@@ -278,6 +278,8 @@ def _cantera(screen, r, dato, estado, fuerte) -> None:
     ls, px = M.lineas_que_caben(dato[1], 108, 17, 'negrita', 2, 14)
     for i, ln in enumerate(ls):
         M.texto(screen, ln, (r.x + 16, r.y + 132 + i * 20), px, 'negrita', TINTA, 'midleft')
+    if dato[2] and dato[2][0][0] == "Decisiones por tomar":
+        M.etiqueta(screen, f"{dato[2][0][1]} por decidir", (r.x + 12, r.bottom - 34), 16, M.ROJO)
 
 
 def _ciudad(screen, r, dato, estado, fuerte) -> None:

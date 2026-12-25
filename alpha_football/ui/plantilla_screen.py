@@ -14,6 +14,7 @@ import pygame
 
 from alpha_football.ui import finanzas_comun as FC
 from alpha_football import forma as FO, posiciones as PS, sanciones as S
+from alpha_football.cantera_vida import pot_orden, pot_texto
 from alpha_football.energia import texto_lesion
 from alpha_football.ui import comparar, entrenamiento_screen as ENT, explicaciones as EXP, ficha_jugador as FJ
 from alpha_football.ui import manga as M, navegacion
@@ -273,7 +274,7 @@ def ordenar_plantilla(jugadores: list, orden, desc: bool = False) -> list:
         'forma': lambda j: FO.NIVELES.index(FO.nivel(j)),
         'nombre': lambda j: (str(getattr(j, 'apellido', '') or '').lower(), str(getattr(j, 'nombre', '') or '').lower()),
         'media': lambda j: _num(getattr(j, 'overall', 0)),
-        'pot': lambda j: _num(getattr(j, 'potencial', 0)),
+        'pot': pot_orden,
         'edad': lambda j: _num(getattr(j, 'edad', 0)),
         'valor': lambda j: _valor(j),
         'contrato': lambda j: (_num(getattr(j, 'contrato_anios', 0)), _num(getattr(j, 'salario', 0))),
@@ -519,7 +520,7 @@ def _dibujar_lista(screen, estado, jugadores: list, orden: list, sel: int, scrol
             M.texto(screen, t, (xs['nombre'], yc + 14), 16, 'texto', segundo, 'midleft', 198)
         M.texto(screen, j.edad, (xs['edad'], yc), 20, 'texto', color, 'midleft')
         M.texto(screen, j.overall, (xs['media'], yc + 1), 34, 'titulo', color, 'midleft')
-        M.texto(screen, getattr(j, 'potencial', 0) or '?', (xs['pot'], yc + 1), 26, 'titulo', segundo, 'midleft')
+        M.texto(screen, pot_texto(j), (xs['pot'], yc + 1), 26, 'titulo', segundo, 'midleft', 62, 16)
         nivel = FO.nivel(j)
         mala = nivel in ('pesima', 'mala')
         M.texto(screen, FO.TEXTO[nivel].capitalize(), (xs['forma'], yc), 17, 'texto' if nivel == 'normal' else 'negrita',
@@ -636,7 +637,7 @@ def _dibujar_contratos(screen, estado, jugadores, orden, sel, scroll, mouse_pos)
     prestado = getattr(j, 'prestamo', None)
     for nombre, v, malo in (("Le quedan", f"{anios} año{'s' if anios != 1 else ''}", anios <= 1), ("Cobra al año", FC.dinero(sueldo), False),
                             ("Lo que vale su sueldo", FC.dinero(mercado), False), ("Cláusula", FC.dinero(getattr(j, 'clausula', 0)), False),
-                            ("Media y techo", f"{j.overall} / {getattr(j, 'potencial', 0) or '?'}", False)):
+                            ("Media y techo", f"{j.overall} / {pot_texto(j)}", False)):
         M.texto(screen, nombre, (x, y), 18, ancla='midleft')
         M.texto(screen, v, (derecha, y), 19, 'negrita', M.ROJO if malo else M.TINTA, 'midright')
         pygame.draw.line(screen, M.PISTA, (x, y + 15), (derecha, y + 15))

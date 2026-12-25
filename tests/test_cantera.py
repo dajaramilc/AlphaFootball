@@ -116,21 +116,26 @@ def test_joya_forzada_y_no_se_va_por_azar():
     print("  test_joya_forzada_y_no_se_va_por_azar: OK")
 
 
+def _informes(e):
+    """Los correos de las renovaciones (los de la vida diaria de la cantera van aparte)."""
+    return [m for m in C.bandeja(e) if m['remitente'] == 'cantera' and m['asunto'].startswith(("Informe de cantera", "Una joya"))]
+
+
 def test_revisar_jornada_hitos():
     e = estado_carrera(); e['liga'].jornada_actual = 1
     assert K.revisar_jornada(e) is None                                # partida nueva/vieja: crea, no renueva
-    assert not [m for m in C.bandeja(e) if m['remitente'] == 'cantera']
+    assert not _informes(e)
     e['liga'].jornada_actual = _mitad(e)
     res = K.revisar_jornada(e, random.Random(6))
     assert res is not None and e['datos_carrera']['cantera_ultima'] == "1-mitad"
-    correos = [m for m in C.bandeja(e) if m['remitente'] == 'cantera']
+    correos = _informes(e)
     assert len(correos) == 1 and correos[0]['accion']['pantalla'] == 'cantera_screen'
     assert "Coordinación de cantera" in C.formatear(e, correos[0])
     e['liga'].jornada_actual += 1
     assert K.revisar_jornada(e) is None                                # no repite en la misma mitad
     e['temporada'], e['liga'].jornada_actual = 2, 1
     assert K.revisar_jornada(e, random.Random(7)) is not None          # inicio de la temporada siguiente
-    assert len([m for m in C.bandeja(e) if m['remitente'] == 'cantera']) == 2
+    assert len(_informes(e)) == 2
     print("  test_revisar_jornada_hitos: OK")
 
 
@@ -143,7 +148,7 @@ def test_correo_de_joya():
         res = K.revisar_jornada(e, random.Random(8))
     finally:
         K.PROB_JOYA_USER = prob
-    msg = next(m for m in C.bandeja(e) if m['remitente'] == 'cantera')
+    msg = _informes(e)[0]
     assert msg['asunto'].startswith("Una joya en la cantera") and res['joya'].apellido in msg['cuerpo']
     assert K.proximo_informe(e) == "inicio de la próxima temporada"
     e['liga'].jornada_actual = 1

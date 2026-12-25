@@ -30,6 +30,7 @@ from alpha_football import negociacion as N
 from alpha_football import finanzas as F
 from alpha_football.ui.entrada_monto import editar_valor   # v3.5.0
 from alpha_football.posiciones import texto_puestos  # noqa: E402
+from alpha_football.cantera_vida import pot_texto  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -305,7 +306,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         if modo != 'renovar':
             comparado = MC.comparacion(estado, j)[0]
             M.texto(screen, comparado, (x, y), 19, 'negrita', ancla='midleft', ancho=ancho)
-        M.texto(screen, f"Techo {getattr(j, 'potencial', 0) or '?'}", (x, y + 24), 17, ancla='midleft')
+        M.texto(screen, f"Techo {pot_texto(j)}", (x, y + 24), 17, ancla='midleft')
 
         def dato(rotulo, valor, y):
             M.texto(screen, rotulo, (x, y), 17, 'texto', M.GRIS, 'midleft', 130)
