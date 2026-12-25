@@ -45,6 +45,8 @@ R_DESCANSO_DATOS = pygame.Rect(792, 176, 468, 440)
 R_DESCANSO_SEGUIR = pygame.Rect(792, 632, 468, 56)
 R_DESCANSO_EQUIPO = pygame.Rect(20, 632, 370, 56)
 R_DESCANSO_RIVAL = pygame.Rect(410, 632, 370, 56)
+R_PAUSA = pygame.Rect(0, 0, 380, 140)                     # el cartel de la pausa, sobre la jugada
+R_PAUSA.center = R_VINETA.center
 VELOCIDADES = (1, 2, 5)
 FILAS_RELATO = 4
 
@@ -346,7 +348,8 @@ def vineta(screen, estado: dict, local, visitante, v: dict, animada: bool) -> No
         if p.get('nueva') is not capas:
             p.update(nueva=capas, espera=ahora)
         if viva or not animada or ahora - p['espera'] > MS_ESPERA_VIVA:
-            p.update(capas=capas, vista=v, desde=ahora, viva=viva)
+            # en pausa la jugada nueva sale ya asentada, no congelada en el golpe de cámara
+            p.update(capas=capas, vista=v, desde=ahora - (2000 if estado.get('sim_pausado') else 0), viva=viva)
     if p.get('capas') is None:
         p['vista'] = v
     w = p.get('vista') or v
@@ -358,7 +361,8 @@ def vineta(screen, estado: dict, local, visitante, v: dict, animada: bool) -> No
         else:
             V.dibujar(screen, p['capas'], R_ESCENA, p.get('desde', 0), animada)
         if llueve(estado) and (VV.guion(w) or w.get('escena')) not in ('lluvia', 'charco'):       # esos dos ya traen la suya
-            G.lluvia(screen, R_ESCENA, pygame.time.get_ticks() if animada else 0, 60, R_ESCENA.bottom - 34)
+            t = estado.get('sim_pausado_desde') if estado.get('sim_pausado') else pygame.time.get_ticks()
+            G.lluvia(screen, R_ESCENA, t if animada else 0, 60, R_ESCENA.bottom - 34)
     r = R_VINETA
     M.poligono(screen, [(r.x, r.y), (r.x + 372, r.y), (r.x + 284, r.bottom - 1), (r.x, r.bottom - 1)], M.PAPEL)
     M.poligono(screen, [(r.x, r.y), (r.x + 364, r.y), (r.x + 276, r.bottom - 1), (r.x, r.bottom - 1)], M.TINTA)
@@ -391,6 +395,22 @@ def vineta(screen, estado: dict, local, visitante, v: dict, animada: bool) -> No
         for ln in ls2:
             M.texto(screen, ln, (r.x + 24, y), px2, 'negrita', M.PAPEL)
             y += round(px2 * 1.15)
+
+
+def correr(estado: dict, local, visitante, ms: int) -> None:
+    """Pausa manual: corre el comienzo de la viñeta para que sus muñecos no se muevan."""
+    p = _partido(estado, local, visitante)
+    if 'desde' in p:
+        p['desde'] += ms
+
+
+def cartel_pausa(screen) -> None:
+    """«PAUSA» sobre la jugada: tira de tinta con su sombra roja."""
+    r = R_PAUSA
+    M.tira(screen, r.move(10, 10), M.ROJO, 28)
+    M.tira(screen, r, M.TINTA, 28, borde=M.PAPEL)
+    M.texto(screen, "PAUSA", (r.centerx, r.y + 56), 82, 'titulo', M.PAPEL, 'center')
+    M.texto(screen, "P para seguir", (r.centerx, r.bottom - 30), 22, 'negrita', M.PAPEL, 'center')
 
 
 _MIN = re.compile(r"^Min (\d+)(?::| »)\s*(.*)$", re.S)

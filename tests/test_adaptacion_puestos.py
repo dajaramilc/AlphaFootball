@@ -52,7 +52,8 @@ def test_una_partida_vieja_pasa_a_los_puestos_reales_una_sola_vez():
     import gzip, json
     from alpha_football.rutas import raiz_juego
     base = json.loads(gzip.decompress((raiz_juego() / 'alpha_football/data/base_de_fabrica.json.gz').read_bytes()))
-    real = next(j for v in base.values() if isinstance(v, list) for e in v for j in e.get('jugadores', []) if j.get('puesto') == 'DFC')
+    real = next(j for v in base.values() if isinstance(v, list) for e in v for j in e.get('jugadores', [])
+                if j.get('puesto') == 'DFC' and P._sec_estimados(Jugador.from_dict(j), 'LI'))
     viejo = dict(copy.deepcopy(real), puesto='LI', overall=77, goles=9)
     viejo['puestos_sec'] = P._sec_estimados(Jugador.from_dict(viejo), 'LI') + ['MCO']      # MCO lo aprendió en un curso
     otro = dict(copy.deepcopy(viejo), nombre='Otro')        # mismo id, otra persona

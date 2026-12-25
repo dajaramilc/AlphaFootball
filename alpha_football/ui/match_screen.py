@@ -745,10 +745,29 @@ _CLAVES_SIM = ('sim_resultado', 'sim_eventos', 'sim_desarrollo', 'sim_desarrollo
                'sim_penales_resuelto', 'sim_penales_marcador', 'sim_penales_gana_user', 'sim_penales_sel',
                'sim_penales_secuencia', 'sim_penales_cobradores_l', 'sim_penales_cobradores_v',
                'sim_ment', 'sim_rival_abierto', 'sim_filas', 'sim_vineta', 'sim_gol_desde', 'sim_gol_vineta', 'sim_gol_espera', 'sim_banca', 'sim_cambiaron', 'sim_descanso_equipo',
-               'sim_penales_cursor', 'sim_charla', 'sim_entrada', 'sim_tanda')   # la mentalidad de la IA no pasa al marcador del próximo partido
+               'sim_penales_cursor', 'sim_charla', 'sim_entrada', 'sim_tanda', 'sim_pausado', 'sim_pausado_desde',
+               'sim_pausado_visto')   # la mentalidad de la IA no pasa al marcador del próximo partido
 
 
 # ════════════════════════════════════════════════════════════ charla, clásico y tanda jugada
+def _alternar_pausa(estado: dict) -> None:
+    """Pausa manual (P). No es sim_pausa_hasta, que es la pausa corta de los avisos."""
+    estado['sim_pausado'] = not estado.get('sim_pausado')
+    estado['sim_pausado_desde'] = estado['sim_pausado_visto'] = pygame.time.get_ticks()
+
+
+def _correr_relojes(estado: dict, local: Any, visitante: Any) -> None:
+    """En pausa, cada cuadro corre las marcas de tiempo lo que acaba de pasar: nada avanza y al seguir
+    todo continúa donde iba (reloj, aviso, página del gol y viñeta)."""
+    ahora = pygame.time.get_ticks()
+    ms = ahora - estado.get('sim_pausado_visto', ahora)
+    estado['sim_pausado_visto'] = ahora
+    for k in ('sim_last_tick', 'sim_pausa_hasta', 'sim_gol_desde', 'sim_gol_espera'):
+        if estado.get(k):
+            estado[k] += ms
+    PV.correr(estado, local, visitante, ms)
+
+
 def _abrir_entrada(estado: dict, local: Any, visitante: Any, match_mode: str) -> None:
     """Clásicos y enemigos entran distinto. Nunca lanza: sin entrada el partido arranca como siempre."""
     try:
@@ -1124,14 +1143,17 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         sim_state = estado['sim_estado']
         
         # 2. Lógica del Ticker del Reloj
+        if estado.get('sim_pausado'):
+            _correr_relojes(estado, local, visitante)
         now = pygame.time.get_ticks()
         if (now >= estado.get('sim_pausa_hasta', 0) and estado['sim_flash_goles'] == 0
-                and estado.get('sim_cambio_forzado') is None):
+                and estado.get('sim_cambio_forzado') is None and not estado.get('sim_pausado')):
             _siguiente_aviso(estado)          # venció el aviso: si hay otro en cola, se muestra
             now = pygame.time.get_ticks()
         if (sim_state in ('jugando', 'segundo_tiempo') and estado['sim_flash_goles'] == 0
                 and now >= estado.get('sim_pausa_hasta', 0)                # v4.1.0
                 and estado.get('sim_cambio_forzado') is None
+                and not estado.get('sim_pausado')                          # pausa manual (P)
                 and not estado.get('sim_tactico_abierto')
                 and not estado.get('sim_rival_abierto')                    # visor del rival: pausa
                 and not estado.get('ayuda_abierta')):          # v3.9.0: con la ayuda H abierta el reloj se pausa
@@ -1268,7 +1290,9 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             if (pasados < 0 or not en_pausa or not estado.get('sim_gol_vineta')
                     or pasados >= GA.duracion(estado['sim_gol_vineta'], animado)):
                 estado['sim_flash_goles'] = 0
-        tapado = estado['sim_flash_goles'] > 0 and GA.tapa(estado['sim_gol_vineta'], pasados, animado)
+        # en pausa, la dirección y el rival se abren por encima de un gol congelado
+        gol_aparte = estado.get('sim_pausado') and (estado.get('sim_tactico_abierto') or estado.get('sim_rival_abierto'))
+        tapado = estado['sim_flash_goles'] > 0 and not gol_aparte and GA.tapa(estado['sim_gol_vineta'], pasados, animado)
         en_descanso = (sim_state == 'medio_tiempo' and user_eq is not None and not en_pausa and estado['sim_flash_goles'] == 0
                        and estado.get('sim_cambio_forzado') is None)
         a_pantalla = en_descanso or sim_state == 'finalizado' or estado.get('sim_tactico_abierto')   # la tapa otra vista
@@ -1327,12 +1351,26 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 teclas_ev.append(event)
 
         salta_clic = saltado = False
-        if click_pos and estado['sim_flash_goles'] > 0:      # sobre la página del gol, el clic es para saltarla
+        # Pausa manual: P la pone y la quita; en pausa, Enter o un clic en el cartel también siguen.
+        if (sim_state in ('jugando', 'segundo_tiempo') and not estado.get('sim_tactico_abierto')
+                and not estado.get('sim_rival_abierto') and estado.get('sim_cambio_forzado') is None):
+            pausado = estado.get('sim_pausado')
+            en_cartel = bool(pausado and click_pos and PV.R_PAUSA.collidepoint(click_pos))
+            if pygame.K_p in teclas or en_cartel or (
+                    pausado and any(k in (pygame.K_RETURN, pygame.K_KP_ENTER) for k in teclas)):
+                _alternar_pausa(estado)
+            if pausado or estado.get('sim_pausado'):      # en pausa nada salta el aviso ni el gol
+                teclas = [k for k in teclas if k not in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE)]
+                teclas_ev = [ev for ev in teclas_ev if ev.key not in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE)]
+                if en_cartel or estado['sim_flash_goles'] > 0:
+                    click_pos = None
+        if click_pos and estado['sim_flash_goles'] > 0 and not estado.get('sim_pausado'):      # sobre la página del gol, el clic es para saltarla
             salta_clic, click_pos = pasados >= MS_SIN_SALTAR, None
         # v4.1.0: Enter/Espacio salta la pausa del aviso (con el selector abierto, las teclas son suyas)
         if estado.get('sim_cambio_forzado') is not None:
             estado['sim_pausa_hasta'] = 0
-        elif ((any(k in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE) for k in teclas) or salta_clic)
+        elif (not estado.get('sim_pausado')
+              and (any(k in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE) for k in teclas) or salta_clic)
               and (pygame.time.get_ticks() < estado.get('sim_pausa_hasta', 0) or estado['sim_flash_goles'] > 0)):
             estado['sim_pausa_hasta'] = 0
             estado['sim_flash_goles'], saltado = 0, True
@@ -1396,7 +1434,8 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             click_pos = None
 
         # A. La página del gol
-        if estado['sim_flash_goles'] > 0:
+        if estado['sim_flash_goles'] > 0 and not (estado.get('sim_pausado') and (
+                estado.get('sim_tactico_abierto') or estado.get('sim_rival_abierto'))):
             navegacion.modal()
             navegacion.enter_libre()
             if not estado.get('sim_gol_espera'):
@@ -1516,6 +1555,10 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             if _pp.render(screen, estado, mouse_pos, click_pos, teclas) == 'continuar':
                 return _salir_partido(estado, match_mode)
             return None
+
+        if (estado.get('sim_pausado') and sim_state in ('jugando', 'segundo_tiempo')
+                and not estado.get('sim_tactico_abierto') and not estado.get('sim_rival_abierto')):
+            PV.cartel_pausa(screen)
 
         # v4.1.0: selector de cambio por lesión (encima de todo; el aviso ya lo cuentan la viñeta y el relato)
         if estado.get('sim_cambio_forzado') is not None and user_eq is not None and estado['sim_flash_goles'] == 0:
