@@ -404,6 +404,10 @@ def test_la_popularidad_no_pasa_de_100_ni_baja_de_10():
     e = estado_carrera()
     F._cambiar_popularidad(e, 500)
     assert F.popularidad(e) == F.POPULARIDAD_MAX
+    from alpha_football import crecimiento as CR
+    F._cambiar_popularidad(e, -500)                      # una hinchada grande no se va del todo
+    assert F.popularidad(e) == CR.piso_popularidad(e) > F.POPULARIDAD_MIN
+    CR.asegurar(e)['pilares']['hinchada'] = 5.0
     F._cambiar_popularidad(e, -500)
     assert F.popularidad(e) == F.POPULARIDAD_MIN
 

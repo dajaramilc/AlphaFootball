@@ -34,7 +34,7 @@ ATAJOS = {
     'momentos_screen': "Flechas Elegir · Enter Volver a ver · RePág AvPág Página · H Ayuda · ESC Volver",
     'rivales_screen': "↑ ↓ RePág AvPág Rival · H Ayuda · ESC Volver",
     'career_screen': "↑ ↓ Desplazar · L Logros · R Rivales · B Libro · H Ayuda · ESC Volver",
-    'team_screen': "Espacio Cambiar · Enter OK · V Ficha · X Comparar · A Auto · R Reservas · T Tácticas · C Capitán · P Órdenes · [ ] Dibujo · - = Estilo · H Ayuda · ESC Atrás",
+    'team_screen': "Espacio Cambiar · Enter OK · V Ficha · X Comparar · A Auto · R Reservas · T Táctica · C Cinta · P Órdenes · [ ] Dibujo · - = Estilo · H Ayuda · ESC Atrás",
     'options_screen': "Flechas Mover · Enter Elegir · - = Volumen · H Ayuda · ESC Volver",
     'prepartido_screen': "1-4 Opción · 5-7 Táctica · ↑ ↓ Mover · Enter Elegir · H Ayuda · ESC Volver",
     'ofertas_screen': "Tab Sección · ↑ ↓ ← → Mover · A Aceptar · R Rechazar · Enter Elegir · H Ayuda · ESC Volver",
