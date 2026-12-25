@@ -109,11 +109,12 @@ def test_el_mensaje_de_un_jugador_muestra_su_posicion_y_su_media():
     e = _e(); j = e['mi_equipo'].jugadores[3]
     C.enviar(e, 'jugador', "Estoy molesto", "Míster…", C.accion('plantilla_screen', "VER PLANTILLA"), jugador=j)
     e['correo_canal'], e['correo_sel'] = 'mensaje', 0
-    ficha = f"{j.posicion} · {j.overall}"
+    from alpha_football.posiciones import texto_puestos                    # el puesto exacto: "LD/CAD"
+    ficha = f"{texto_puestos(j)} · {j.overall}"
     assert ficha in _dibujado(CS, e)
     antes = j.overall
     j.ataque = j.defensa = j.fisico = j.tecnica = j.mental = 99            # la media es la de hoy, no la del envío
-    assert j.overall != antes and f"{j.posicion} · {j.overall}" in _dibujado(CS, e)
+    assert j.overall != antes and f"{texto_puestos(j)} · {j.overall}" in _dibujado(CS, e)
     _traspasar(e, j)
     assert not [t for t in _dibujado(CS, e) if t.startswith(f"{j.posicion} · ")]     # ya no está: sin ficha
 
