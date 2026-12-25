@@ -76,6 +76,38 @@ def test_textos_y_dibujo():
     print("  test_textos_y_dibujo: OK")
 
 
+def test_cara_de_cada_historia():
+    """Cada una con su color y su emblema, y en el capítulo ni las cartas ni las fichas cortan texto (con nombres largos)."""
+    from alpha_football.ui import historia_piezas as Z
+    ids = [h['id'] for h in HISTORIAS]
+    assert set(Z.COLORES) == set(ids) == set(Z.DIBUJOS) and len(set(Z.COLORES.values())) == 12
+    dibujos = {pygame.image.tobytes(Z.emblema(i, 60), 'RGBA') for i in ids}
+    assert len(dibujos) == 12
+    for h in HISTORIAS:
+        assert Z.largo(h['id']) == max(n for n, _f in caminos(h, h['inicio'])), h['id']
+    assert [Z.signo_de(t) for t in ("moral +9", "Caja -$2.0M", "Brayan entra a la cantera")] == ['▲', '▼', '']
+    dibujados, original = [], M.imagen_texto
+    M.imagen_texto = lambda t, *a, **k: (dibujados.append(str(t)), original(t, *a, **k))[1]
+    try:
+        for h in HISTORIAS:
+            e = nueva(animaciones=False)
+            for j in e['mi_equipo'].jugadores:
+                j.nombre, j.apellido = "Bartolomeo", f"Christensen-Villarroel{j.id}"
+            inst = H.empezar(e, h['id'], random.Random(5))
+            for k in h['capitulos']:
+                inst.update(cap=k, listo=True, hecho=True)
+                e.pop('historia_ui', None)
+                e['current_screen'] = 'historia_screen'
+                dibujados.clear()
+                assert cuadro(e) is None
+                cortados = [t for t in dibujados if t.endswith('…') and len(t) > 2]
+                propios = str([v['lineas'] for v in h['capitulos'][k]['vinetas']]) + str(h['capitulos'][k])
+                assert all(t.rstrip('…')[-12:] in propios for t in cortados), (h['id'], k, cortados)
+    finally:
+        M.imagen_texto = original
+    print("  test_cara_de_cada_historia: OK")
+
+
 def test_decidir_ramas_y_efectos():
     e = nueva()
     inst = H.empezar(e, 'cancha_de_tierra', random.Random(1))

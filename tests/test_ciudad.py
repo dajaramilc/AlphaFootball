@@ -476,6 +476,34 @@ def test_pantalla():
     print("  pantalla: teclado, ratón, confirmación, niveles, noche, quieto, ayuda y salto: OK")
 
 
+def test_perspectiva():
+    """Todo fuga al estadio: el bulevar se angosta, ningún edificio lo tapa y los de los lados enseñan su costado."""
+    import pygame
+    from alpha_football.ui import ciudad_dibujo as D, ciudad_escena as E
+    assert E.borde(600) > E.borde(420) * 1.4 > E.borde(260) * 2
+    for k, (cx, b, plano) in E.SITIOS.items():
+        if k == 'estadio':
+            continue
+        for nivel in range(1, 6):
+            sp = D.sprite(k, nivel, None, (200, 40, 60), (255, 255, 255), E.ESCALA[plano])
+            iz, de = cx + sp['dx'], cx + sp['dx'] + sp['img'].get_width()
+            medio = E.borde(b) * .8
+            assert de <= E.FUGA[0] - medio or iz >= E.FUGA[0] + medio, (k, nivel, iz, de, medio)
+            if k in E.PLANOS:
+                continue
+            lado = E._costado(sp, k, nivel)
+            assert (lado is None) == (nivel == 1 or (k, nivel) in E.SIN_COSTADO), (k, nivel)
+            if lado:
+                usado = lado[0].get_bounding_rect()
+                assert usado.w > 40 and usado.h > 30, (k, nivel, usado)
+    s = pygame.Surface((D.ANCHO, E.PISO))
+    for hora in D.HORAS:
+        E.panorama(s, s.get_rect(), dict(equipo=None, uno=(200, 40, 60), dos=(255, 255, 255), niveles=dict.fromkeys(E.SITIOS, 4),
+                                         ramas=dict.fromkeys(E.SITIOS, ''), obras=[], adornos=tuple(E.ADORNOS), hora=hora,
+                                         estacion='verano', clima='sol', sel='clinica'), 3.0, 14)
+    print("  test_perspectiva: OK")
+
+
 def test_equilibrio():
     """Ni regalado ni imposible: las obras cuestan una tajada seria y el retorno no paga todo en una temporada."""
     for tipo, idx in (('premier', 0), ('premier', 11), ('betplay', 0)):
@@ -517,5 +545,6 @@ elif __name__ == '__main__':
     test_sucesos()
     test_guardado_y_dos_temporadas()
     test_pantalla()
+    test_perspectiva()
     test_equilibrio()
     print("TODO OK")

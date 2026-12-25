@@ -274,7 +274,7 @@ def _bruma(hora: str, clima: str) -> pygame.Surface:
         color = mezcla(CIELOS[hora][1], (255, 255, 255), 0 if hora == 'noche' else .25)
         s = pygame.Surface((1, 170), pygame.SRCALPHA)
         for y in range(170):
-            s.set_at((0, y), (*color, round((104 if clima in ('lluvia', 'nieve') else 74) * math.sin(math.pi * min(1, (y + 14) / 170)) ** 1.2)))
+            s.set_at((0, y), (*color, round((72 if clima in ('lluvia', 'nieve') else 62) * math.sin(math.pi * min(1, (y + 14) / 170)) ** 1.2)))
         return pygame.transform.scale(s, (ANCHO, 170))
     return capa(('ciu_bruma', hora, clima), crear)
 
