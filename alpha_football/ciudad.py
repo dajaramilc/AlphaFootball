@@ -1,11 +1,16 @@
 # -*- coding: utf-8 -*-
 """
 ALPHA FOOTBALL — Ciudad deportiva (lógica, sin pygame)
-Siete instalaciones de nivel 1 a 5 en el club del user. Se guardan en datos_carrera['ciudad'][club] (solo JSON):
+Diez instalaciones de nivel 1 a 5 en el club del user. Se guardan en datos_carrera['ciudad'][club] (solo JSON):
   ref    nivel con el que el club ya contaba: lo que daban sus cifras de siempre (depende de prestigio y tamaño)
   nivel  nivel actual (solo sube, con obras)
   obras  hasta MAX_OBRAS a la vez; avanzan con los días del calendario
-  pedido la obra que la directiva pide esta temporada
+  ramas  especialidad elegida en el nivel 3 y en el 5: {k: {'3': 'a', '5': 'b'}}
+  encargados  quién manda en cada una: {k: persona}; sin encargado todo funciona igual
+  estrenos    obras terminadas que la pantalla aún no inauguró
+  sucesos, adornos  ver ciudad_sucesos.py
+
+Lo que pide la directiva vive en datos_carrera['objetivo_ciudad'] (directiva.py); aquí se elige y se mide.
 
 Todos los efectos se miden contra `ref`: un club sin obras juega y cobra exactamente como antes. El
 mantenimiento también: solo se paga por los niveles construidos encima de `ref`.
@@ -19,11 +24,15 @@ import random
 from datetime import date
 from typing import Optional
 
+from alpha_football.ciudad_datos import (APELLIDOS_ENCARGADO, BUENOS, MALOS, NIVEL_PAREJA, NOMBRES_ENCARGADO, PAREJAS,
+                                         RAMAS)
+
 logger = logging.getLogger(__name__)
 
 NIVEL_MIN, NIVEL_MAX = 1, 5
 MAX_OBRAS = 2
-ORDEN = ('estadio', 'entrenamiento', 'academia', 'clinica', 'gimnasio', 'tienda', 'ojeadores')
+ORDEN_VIEJO = ('estadio', 'entrenamiento', 'academia', 'clinica', 'gimnasio', 'tienda', 'ojeadores')
+ORDEN = ORDEN_VIEJO + ('residencia', 'analisis', 'plaza')
 
 # nombre, corto, qué hace, peso del costo y del mantenimiento, peso de los días, nombre de cada nivel
 INSTALACIONES = {
@@ -55,6 +64,18 @@ INSTALACIONES = {
                   'hace': "El ojeador informa más seguido y afina mejor el talento joven.",
                   'niveles': ("Un señor con binóculos", "Torre de observación", "Oficina con mapa",
                               "Central con antena", "Radar mundial")},
+    'residencia': {'nombre': "Residencia y comedor", 'peso': 0.7, 'dias': 0.9,
+                   'hace': "Cada semana le sube la moral al que anda bajoneado.",
+                   'niveles': ("Carpa y olla común", "Casa de huéspedes", "Residencia con comedor", "Hotel del club",
+                               "Hotel con chef propio")},
+    'analisis': {'nombre': "Sala de análisis", 'peso': 0.6, 'dias': 0.8,
+                 'hace': "Estudia al próximo rival y da una pequeña ventaja en cada partido.",
+                 'niveles': ("Un televisor prestado", "Cuarto de videos", "Sala con pizarra", "Centro de datos",
+                             "Cerebro del club")},
+    'plaza': {'nombre': "Plaza del hincha", 'peso': 0.6, 'dias': 0.8,
+              'hace': "La previa deja plata y la gente contenta calma a la directiva.",
+              'niveles': ("Esquina con empanadas", "Parquecito", "Plaza con tarima", "Bulevar del hincha",
+                          "Gran plaza con fuente")},
 }
 AFORO = (1_500, 9_000, 22_000, 42_000, 75_000)
 
@@ -72,11 +93,27 @@ PASO_CAMISETAS = 0.10
 PASO_PATROCINIO = 0.04
 PASO_JOYA = 0.20
 PASO_POTENCIAL_OJEADOR = 0.25
+PASO_RINDE = 0.004              # sala de análisis: en casa y fuera
+PASO_PLAZA = 0.03               # taquilla de la previa
+MORAL_OBJETIVO = 70             # la residencia levanta hasta aquí, no más
+CONFIANZA_OBJETIVO = 70         # y la plaza, la confianza hasta aquí
 DIAS_INFORME_OJEADOR = (None, 75, 60, 45, 30)           # por nivel extra: cada cuántos días rehace la lista
 
+# efecto: de qué instalaciones sale y cuánto da cada nivel extra
+PASOS = {
+    'taquilla': (('estadio', PASO_TAQUILLA), ('plaza', PASO_PLAZA)), 'empuje': (('estadio', PASO_EMPUJE),),
+    'rinde': (('analisis', PASO_RINDE),), 'desarrollo': (('entrenamiento', PASO_DESARROLLO),),
+    'recuperacion': (('gimnasio', PASO_RECUPERACION),), 'lesion_dias': (('clinica', -PASO_LESION_DIAS),),
+    'lesion_prob': (('clinica', -PASO_LESION_PROB),), 'camisetas': (('tienda', PASO_CAMISETAS),),
+    'patrocinio': (('tienda', PASO_PATROCINIO),), 'ojo': (('ojeadores', PASO_POTENCIAL_OJEADOR),),
+    'moral': (('residencia', 1),), 'confianza': (('plaza', 1),), 'desarrollo_u21': (),
+}
+CORTES_RAMA = (3, 5)
+RAMA_FRAC = 0.25                                        # cambiar de especialidad: 1/4 de lo que costó ese nivel
+SUELDO_ENCARGADO = 0.0015                               # al año, × ingresos base × peso de la instalación
+FINIQUITO = 0.25
+
 CONFIANZA_AYUDA, AYUDA_FRAC = 75, 0.25                  # directiva contenta: paga 1/4 de una obra al año
-PROB_PEDIDO = 0.55
-PEDIDO_CONFIANZA, PEDIDO_CALIF, PEDIDO_CASTIGO = 8, 3, -4
 PROB_RETRASO = 0.12
 CAPATAZ = "Don Ramiro, el capataz"
 EXCUSAS = (
@@ -123,7 +160,7 @@ def _niveles_iniciales(estado: dict) -> dict:
     """Cada club hereda una ciudad con carácter: una instalación mejor que las demás y otra descuidada."""
     base = nivel_de_prestigio(estado.get('mi_equipo'), *_division(estado))
     azar = random.Random(f"ciudad|{nombre_club(estado)}")
-    buena, mala = azar.sample(ORDEN, 2)
+    buena, mala = azar.sample(ORDEN_VIEJO, 2)       # las tres nuevas, siempre en el nivel de su prestigio
     out = {k: base for k in ORDEN}
     out[buena] = min(NIVEL_MAX - 1, base + 1)
     out[mala] = max(NIVEL_MIN, base - 1)
@@ -158,6 +195,9 @@ def asegurar(estado: dict) -> Optional[dict]:
     obras = c.get('obras')
     if not isinstance(obras, list) or any(not _obra_valida(o) for o in obras):
         c['obras'] = [o for o in (obras if isinstance(obras, list) else []) if _obra_valida(o)]
+    for clave, tipo in (('ramas', dict), ('encargados', dict), ('estrenos', list), ('adornos', list)):
+        if not isinstance(c.get(clave), tipo):
+            c[clave] = tipo()
     return c
 
 
@@ -188,25 +228,38 @@ def extra(estado: dict, k: str) -> int:
         return 0
 
 
+def _datos(estado: dict) -> dict:
+    """La ciudad tal como está guardada, sin crearla."""
+    c = ((estado.get('datos_carrera') or {}).get('ciudad') or {}).get(nombre_club(estado))
+    return c if isinstance(c, dict) else {}
+
+
+def suma(estado: dict, efecto: str) -> float:
+    """Todo lo que la ciudad le agrega a un efecto: niveles construidos, especialidades, encargados y parejas.
+    0 sin nada de eso."""
+    try:
+        c = _datos(estado)
+        if not c:
+            return 0.0
+        total = sum(paso * (extra(estado, k) + _rasgo(c, k, 'nivel', 0.0)) for k, paso in PASOS.get(efecto, ()))
+        for k, elegidas in (c.get('ramas') or {}).items():
+            for corte, letra in elegidas.items():
+                if int(c['nivel'].get(k, 1)) >= int(corte):
+                    total += RAMAS[k][letra]['da'].get(efecto, 0)
+        for e in (c.get('encargados') or {}).values():
+            total += BUENOS.get(e.get('bueno'), {}).get('da', {}).get(efecto, 0)
+        for p in PAREJAS:
+            if efecto in p['da'] and estado_pareja(estado, p) == 'activa':
+                total += p['da'][efecto]
+        return total
+    except Exception as e:
+        logger.error(f"ciudad: no se pudo sumar {efecto}: {e}")
+        return 0.0
+
+
 def factor(estado: dict, efecto: str) -> float:
-    """Multiplicador de un efecto para el club del user (1.0 sin obras)."""
-    if efecto == 'taquilla':
-        return 1.0 + PASO_TAQUILLA * extra(estado, 'estadio')
-    if efecto == 'empuje':
-        return 1.0 + PASO_EMPUJE * extra(estado, 'estadio')
-    if efecto == 'desarrollo':
-        return 1.0 + PASO_DESARROLLO * extra(estado, 'entrenamiento')
-    if efecto == 'recuperacion':
-        return 1.0 + PASO_RECUPERACION * extra(estado, 'gimnasio')
-    if efecto == 'lesion_dias':
-        return 1.0 - PASO_LESION_DIAS * extra(estado, 'clinica')
-    if efecto == 'lesion_prob':
-        return 1.0 - PASO_LESION_PROB * extra(estado, 'clinica')
-    if efecto == 'camisetas':
-        return 1.0 + PASO_CAMISETAS * extra(estado, 'tienda')
-    if efecto == 'patrocinio':
-        return 1.0 + PASO_PATROCINIO * extra(estado, 'tienda')
-    return 1.0
+    """Multiplicador de un efecto para el club del user (1.0 sin obras). El empuje en casa ya trae el análisis."""
+    return 1.0 + suma(estado, efecto) + (suma(estado, 'rinde') if efecto == 'empuje' else 0.0)
 
 
 ATRIBUTOS_JUGADOR = (('f_campo', 'desarrollo'), ('f_gimnasio', 'recuperacion'),
@@ -230,11 +283,14 @@ def marcar(estado: dict) -> None:
             return
         desmarcar(mi)
         valores = [(a, factor(estado, e)) for a, e in ATRIBUTOS_JUGADOR]
-        if all(v == 1.0 for _a, v in valores):
+        joven = factor(estado, 'desarrollo_u21')
+        if joven == 1.0 and all(v == 1.0 for _a, v in valores):
             return
         for j in mi.jugadores:
             for a, v in valores:
                 setattr(j, a, v)
+            if int(getattr(j, 'edad', 25) or 25) < 21:
+                j.f_campo *= joven
         mi._ciudad_marcados = list(mi.jugadores)
     except Exception as e:
         logger.error(f"ciudad: no se pudieron aplicar las instalaciones a la plantilla: {e}")
@@ -256,26 +312,31 @@ def costo(estado: dict, k: str) -> int:
     n = nivel(estado, k) + 1
     if n > NIVEL_MAX:
         return 0
-    return _redondo(_base(estado) * COSTO_NIVEL[n] * INSTALACIONES[k]['peso'])
+    return _redondo(_base(estado) * COSTO_NIVEL[n] * INSTALACIONES[k]['peso'] * _rasgo(_datos(estado), k, 'costo', 1.0))
 
 
 def dias(estado: dict, k: str) -> int:
     n = nivel(estado, k) + 1
     if n > NIVEL_MAX:
         return 0
-    return int(round(DIAS_NIVEL[n] * INSTALACIONES[k]['dias']))
+    return int(round(DIAS_NIVEL[n] * INSTALACIONES[k]['dias'] * _rasgo(_datos(estado), k, 'dias', 1.0)))
 
 
 def mantenimiento_de(estado: dict, k: str, niveles_extra: int) -> int:
     if niveles_extra <= 0:
         return 0
-    return _redondo(_base(estado) * MANTENIMIENTO * INSTALACIONES[k]['peso'] * niveles_extra)
+    return _redondo(_base(estado) * MANTENIMIENTO * INSTALACIONES[k]['peso'] * niveles_extra
+                    * _rasgo(_datos(estado), k, 'mant', 1.0))
+
+
+def sueldos_encargados(estado: dict) -> int:
+    return sum(int(e.get('sueldo', 0) or 0) for e in (_datos(estado).get('encargados') or {}).values())
 
 
 def mantenimiento_anual(estado: dict) -> int:
-    """Lo que cuesta al año mantener lo construido (lo heredado ya va en los gastos de siempre)."""
+    """Lo que cuesta al año mantener lo construido (lo heredado ya va en los gastos de siempre) y los encargados."""
     try:
-        return sum(mantenimiento_de(estado, k, extra(estado, k)) for k in ORDEN)
+        return sum(mantenimiento_de(estado, k, extra(estado, k)) for k in ORDEN) + sueldos_encargados(estado)
     except Exception as e:
         logger.error(f"ciudad: no se pudo calcular el mantenimiento: {e}")
         return 0
@@ -361,7 +422,8 @@ def construir(estado: dict, k: str) -> tuple:
         a = c['nivel'][k] + 1
         nombre = INSTALACIONES[k]['nombre']
         azar = random.Random(f"obra|{nombre_club(estado)}|{_temporada(estado)}|{k}|{a}")
-        retraso = int(round(total * azar.uniform(0.15, 0.30))) if azar.random() < PROB_RETRASO else 0
+        prob = PROB_RETRASO * _rasgo(c, k, 'retraso', 1.0)
+        retraso = int(round(total * azar.uniform(0.15, 0.30))) if azar.random() < prob else 0
         mi.balance = int(mi.balance) - precio + ayuda
         F.registrar(estado, 'obras', precio, concepto=f"Obra: {nombre} nivel {a}")
         if ayuda:
@@ -369,6 +431,7 @@ def construir(estado: dict, k: str) -> tuple:
             c['ayuda_temporada'] = _temporada(estado)
         c['obras'].append({'k': k, 'a': a, 'total': total, 'hechos': 0, 'ultimo': hoy(estado).isoformat(),
                            'costo': precio, 'retraso': retraso, 'avisado': False})
+        c['empezadas'] = int(c.get('empezadas', 0) or 0) + 1
         extra_txt = f" La directiva puso {dinero(ayuda)}." if ayuda else ""
         return True, f"¡Obra en marcha! {nombre} nivel {a}: {total} días.{extra_txt}"
     except Exception as e:
@@ -385,10 +448,12 @@ def _terminar(estado: dict, c: dict, obra: dict) -> None:
     k, a = obra['k'], obra['a']
     c['nivel'][k] = _nivel_valido(a, c['nivel'][k])
     c['obras'] = [o for o in c['obras'] if o is not obra]
+    c['estrenos'] = [x for x in c['estrenos'] if x.get('k') != k][-3:] + [{'k': k, 'a': c['nivel'][k]}]
     info = INSTALACIONES[k]
     como = info['niveles'][c['nivel'][k] - 1]
     _correo(estado, 'club', f"Obra terminada: {info['nombre']}",
-            f"Se cortó la cinta: {info['nombre']} ya es nivel {a} («{como}»). {info['hace']}", CAPATAZ)
+            f"Se cortó la cinta: {info['nombre']} ya es nivel {a} («{como}»). {info['hace']}"
+            + (" Ya puede elegir su especialidad." if a in CORTES_RAMA else ""), CAPATAZ)
     if a >= 4 or k == 'estadio':       # las obras grandes salen en el periódico
         try:
             from alpha_football import noticias
@@ -401,9 +466,6 @@ def _terminar(estado: dict, c: dict, obra: dict) -> None:
                               importancia=4 if a >= NIVEL_MAX else 3, equipos=[mi])
         except Exception as e:
             logger.error(f"ciudad: no se pudo publicar la noticia de la obra: {e}")
-    p = c.get('pedido')
-    if isinstance(p, dict) and p.get('estado') == 'activo' and p.get('k') == k and a >= int(p.get('a', 9)):
-        _cerrar_pedido(estado, p, True)
 
 
 def _avanzar_obras(estado: dict, c: dict) -> None:
@@ -428,65 +490,287 @@ def _avanzar_obras(estado: dict, c: dict) -> None:
             _terminar(estado, c, obra)
 
 
-# --- el pedido de la directiva ────────────────────────────────────────────────
+# --- especialidades ───────────────────────────────────────────────────────────
+
+def rama_de(estado: dict, k: str, corte: int) -> Optional[str]:
+    """La letra elegida ('a' / 'b') en ese corte, o None."""
+    v = ((_datos(estado).get('ramas') or {}).get(k) or {}).get(str(corte))
+    return v if v in ('a', 'b') else None
+
+
+def ramas_dibujo(estado: dict, k: str) -> str:
+    """Las letras elegidas, en orden de corte: '', 'a', 'ab'…"""
+    return ''.join(rama_de(estado, k, n) or '' for n in CORTES_RAMA if nivel(estado, k) >= n)
+
+
+def corte_libre(estado: dict, k: str) -> Optional[int]:
+    """El corte alcanzado con obras propias que espera especialidad (la primera vez es gratis)."""
+    return next((n for n in CORTES_RAMA if nivel_ref(estado, k) < n <= nivel(estado, k)
+                 and rama_de(estado, k, n) is None), None)
+
+
+def corte_actual(estado: dict, k: str) -> Optional[int]:
+    """El corte que se elige o se cambia hoy: el que espera o, si no hay, el más alto alcanzado."""
+    return corte_libre(estado, k) or next((n for n in reversed(CORTES_RAMA) if n <= nivel(estado, k)), None)
+
+
+def costo_rama(estado: dict, k: str, corte: int) -> int:
+    """Gratis al estrenar el nivel; cambiarla, o montarla en un nivel heredado, se paga."""
+    if rama_de(estado, k, corte) is None and nivel_ref(estado, k) < corte:
+        return 0
+    return _redondo(_base(estado) * COSTO_NIVEL[corte] * INSTALACIONES[k]['peso'] * RAMA_FRAC)
+
+
+def elegir_rama(estado: dict, k: str, corte: int, letra: str) -> tuple:
+    c = asegurar(estado)
+    if c is None or k not in RAMAS or letra not in RAMAS[k] or corte not in CORTES_RAMA or c['nivel'][k] < corte:
+        return False, "Todavía no se puede elegir."
+    if rama_de(estado, k, corte) == letra:
+        return False, "Ya tiene esa especialidad."
+    precio, mi = costo_rama(estado, k, corte), estado['mi_equipo']
+    if precio > int(mi.balance):
+        return False, f"No alcanza: cuesta {dinero(precio)}."
+    nombre = RAMAS[k][letra]['nombre']
+    if precio:
+        from alpha_football import finanzas as F
+        mi.balance = int(mi.balance) - precio
+        F.registrar(estado, 'obras', precio, concepto=f"Especialidad: {nombre}")
+    c['ramas'].setdefault(k, {})[str(corte)] = letra
+    marcar(estado)
+    return True, f"{INSTALACIONES[k]['nombre']}: {nombre}. {RAMAS[k][letra]['dice']}."
+
+
+# --- parejas ──────────────────────────────────────────────────────────────────
+
+def estado_pareja(estado: dict, p: dict) -> str:
+    """'activa', 'heredada' (el club ya las traía así: va en sus cifras de siempre) o 'falta'."""
+    c = _datos(estado)
+    n, r = c.get('nivel') or {}, c.get('ref') or {}
+    if min(int(n.get(p['a'], 1)), int(n.get(p['b'], 1))) < NIVEL_PAREJA:
+        return 'falta'
+    return 'heredada' if min(int(r.get(p['a'], 1)), int(r.get(p['b'], 1))) >= NIVEL_PAREJA else 'activa'
+
+
+def pareja_de(k: str) -> dict:
+    return next(p for p in PAREJAS if k in (p['a'], p['b']))
+
+
+# --- encargados ───────────────────────────────────────────────────────────────
+
+def _rasgo(c: dict, k: str, clave: str, defecto: float) -> float:
+    """Lo que el encargado de `k` le hace a `clave` (multiplica; 'nivel' se suma)."""
+    e = (c.get('encargados') or {}).get(k)
+    if not isinstance(e, dict):
+        return defecto
+    v = defecto
+    for tabla, cual in ((BUENOS, 'bueno'), (MALOS, 'malo')):
+        x = tabla.get(e.get(cual), {}).get(clave)
+        if x is not None:
+            v = v + x if clave == 'nivel' else v * x
+    return v
+
+
+def encargado(estado: dict, k: str) -> Optional[dict]:
+    c = asegurar(estado)
+    e = c['encargados'].get(k) if c else None
+    return e if isinstance(e, dict) else None
+
+
+def candidatos(estado: dict, k: str) -> list:
+    """Tres aspirantes al puesto; cambian cada mitad de temporada. No repiten a los ya contratados."""
+    liga = estado.get('liga')
+    mitad = int(getattr(liga, 'jornada_actual', 1) or 1) * 2 > int(getattr(liga, 'num_jornadas', 22) or 22)
+    azar = random.Random(f"encargado|{nombre_club(estado)}|{_temporada(estado)}|{mitad}|{k}")
+    usados = {e.get('nombre') for e in (_datos(estado).get('encargados') or {}).values()}
+    buenos = azar.sample(sorted(BUENOS), 3)
+    out = []
+    while len(out) < 3:
+        nombre = f"{azar.choice(NOMBRES_ENCARGADO)} {azar.choice(APELLIDOS_ENCARGADO)}"
+        malo = azar.choice(sorted(MALOS)) if azar.random() < .55 else None
+        # nada de rasgos que se anulan: el rápido lento o el tacaño botaratas
+        if (buenos[len(out)], malo) in (('rapido', 'lento'), ('ahorrador', 'gastador'), ('ahorrador', 'caro'),
+                                        ('ordenado', 'despistado')):
+            malo = None
+        sueldo = _redondo(_base(estado) * SUELDO_ENCARGADO * INSTALACIONES[k]['peso'] * (.8 if malo else 1.25))
+        if nombre in usados:
+            continue
+        usados.add(nombre)
+        out.append({'id': azar.randrange(10 ** 6), 'nombre': nombre, 'bueno': buenos[len(out)], 'malo': malo,
+                    'sueldo': sueldo, 'desde': _temporada(estado)})
+    return out
+
+
+def finiquito(estado: dict, k: str) -> int:
+    e = encargado(estado, k)
+    return int(int(e.get('sueldo', 0)) * FINIQUITO) if e else 0
+
+
+def contratar(estado: dict, k: str, persona: dict) -> tuple:
+    c = asegurar(estado)
+    if c is None or k not in ORDEN:
+        return False, "No hay club."
+    adios, mi = finiquito(estado, k), estado['mi_equipo']
+    if adios > int(mi.balance):
+        return False, f"Despedir al de ahora cuesta {dinero(adios)}. No alcanza."
+    if adios:
+        from alpha_football import finanzas as F
+        mi.balance = int(mi.balance) - adios
+        F.registrar(estado, 'mantenimiento', adios, concepto=f"Finiquito de {encargado(estado, k)['nombre']}")
+    c['encargados'][k] = dict(persona)
+    marcar(estado)
+    return True, f"{persona['nombre']} toma las llaves: {INSTALACIONES[k]['nombre']}."
+
+
+# --- lo que pide la directiva (directiva.definir_objetivo_ciudad) ─────────────
+
+def nivel_medio(estado: dict) -> float:
+    return sum(nivel(estado, k) for k in ORDEN) / len(ORDEN)
+
 
 def pedido(estado: dict) -> Optional[dict]:
-    """La obra que la directiva tiene pedida y sin cumplir, o None."""
+    """La instalación concreta que la directiva quiere ver subir y sin cumplir ({'k', 'a'}), o None."""
+    oc = _dc(estado).get('objetivo_ciudad')
+    if (isinstance(oc, dict) and oc.get('k') in ORDEN and not oc.get('cumplido')
+            and oc.get('temporada') == _temporada(estado) and oc.get('club') == nombre_club(estado)):
+        return {'k': oc['k'], 'a': int(oc.get('meta', 0) or 0)}
+    return None
+
+
+def _de_nivel(k: str, a: int) -> dict:
+    return {'tipo': 'nivel', 'k': k, 'meta': a, 'texto': f"{INSTALACIONES[k]['nombre']} en nivel {a}"}
+
+
+def crear_objetivo(estado: dict, rng: Optional[random.Random] = None) -> Optional[dict]:
+    """Lo que la directiva pide esta temporada: siempre algo, y siempre pagable con la mitad de lo que hoy sobra
+    en caja. Un pedido activo de una partida vieja se convierte en este objetivo."""
     c = asegurar(estado)
-    p = c.get('pedido') if c else None
-    return p if isinstance(p, dict) and p.get('estado') == 'activo' and p.get('k') in ORDEN else None
-
-
-def _cerrar_pedido(estado: dict, p: dict, cumplido: bool) -> None:
-    from alpha_football import directiva as D
-    p['estado'] = 'cumplido' if cumplido else 'fallado'
-    dc = _dc(estado)
-    dc['confianza'] = max(0, min(100, D.confianza(estado) + (PEDIDO_CONFIANZA if cumplido else PEDIDO_CASTIGO)))
-    nombre = INSTALACIONES[p['k']]['nombre']
-    if cumplido:
-        D.ajustar_calif(estado, PEDIDO_CALIF)
-        _correo(estado, 'directiva', "Obra pedida, obra entregada",
-                f"Pidió la directiva y usted cumplió: {nombre} quedó en nivel {p['a']}. Su crédito sube.")
-    else:
-        _correo(estado, 'directiva', "La obra que pedimos no se hizo",
-                f"Cerró la temporada y {nombre} sigue sin llegar al nivel {p['a']}. La directiva toma nota.")
-
-
-def _revisar_pedido(estado: dict, c: dict, rng: Optional[random.Random]) -> None:
-    t = _temporada(estado)
-    p = c.get('pedido')
-    if isinstance(p, dict) and p.get('estado') == 'activo' and int(p.get('temporada', t)) < t:
-        o = next((o for o in c['obras'] if o['k'] == p.get('k') and o['a'] >= int(p.get('a', 9))), None)
-        if o is None:                       # con la obra andando se le da tiempo
-            _cerrar_pedido(estado, p, False)
-        return
-    jornada = int(getattr(estado.get('liga'), 'jornada_actual', 1) or 1)
-    if c.get('pedido_temporada') == t or jornada < 3 or estado.get('despido_pendiente'):
-        return
-    c['pedido_temporada'] = t
-    azar = rng or random.Random(f"pedido-obra|{nombre_club(estado)}|{t}")
+    if c is None:
+        return None
+    viejo = c.pop('pedido', None)
+    c.pop('pedido_temporada', None)
+    if isinstance(viejo, dict) and viejo.get('estado') == 'activo' and viejo.get('k') in ORDEN:
+        return _de_nivel(viejo['k'], _nivel_valido(viejo.get('a'), c['nivel'][viejo['k']] + 1))
+    azar = rng or random.Random(f"objetivo-ciudad|{nombre_club(estado)}|{_temporada(estado)}")
     saldo = int(getattr(estado.get('mi_equipo'), 'balance', 0) or 0)
-    posibles = [k for k in ORDEN if c['nivel'][k] < NIVEL_MAX and not obra_de(estado, k)
-                and 0 < costo(estado, k) <= saldo * 0.6]
-    if not posibles or azar.random() >= PROB_PEDIDO:
+    obj = _dc(estado).get('objetivo')
+    bolsillo = 0.5 * max(0, saldo - int((obj or {}).get('saldo_minimo', 0) or 0))
+    liga = estado.get('liga')
+    tarde = int(getattr(liga, 'jornada_actual', 1) or 1) > 0.6 * int(getattr(liga, 'num_jornadas', 22) or 22)
+    libres = [k for k in ORDEN if c['nivel'][k] < NIVEL_MAX and not obra_de(estado, k)]
+    pagables = sorted((k for k in libres if costo(estado, k) <= bolsillo), key=lambda k: (c['nivel'][k], costo(estado, k)))
+    hay_cupo = len(c['obras']) < MAX_OBRAS
+    opciones = []                                       # (peso, objetivo)
+    if pagables and hay_cupo:
+        k = azar.choice(pagables[:3])                   # lo más descuidado
+        opciones.append((40, _de_nivel(k, c['nivel'][k] + 1)))
+        opciones.append((12, {'tipo': 'obra', 'meta': 1, 'texto': "Poner en marcha una obra nueva",
+                              'hechas': int(c.get('empezadas', 0) or 0)}))
+        baratas = sorted(costo(estado, k) for k in pagables)
+        if len(baratas) > 1 and sum(baratas[:2]) <= bolsillo and not c['obras'] and not tarde:
+            meta = round(nivel_medio(estado) + 0.2, 1)
+            opciones.append((16, {'tipo': 'medio', 'meta': meta,
+                                  'texto': f"Llegar a {meta:.1f} de nivel medio".replace('.', ',')}))
+        for p in PAREJAS:
+            faltan = {k: NIVEL_PAREJA - c['nivel'][k] for k in (p['a'], p['b'])}
+            if sorted(faltan.values())[-1] == 1 and all(k in pagables for k, f in faltan.items() if f > 0) and                     sum(costo(estado, k) for k, f in faltan.items() if f > 0) <= bolsillo and not tarde:
+                opciones.append((16, {'tipo': 'pareja', 'meta': NIVEL_PAREJA, 'pareja': p['id'],
+                                      'texto': f"Completar la pareja «{p['nombre']}»"}))
+                break
+    n = len(c['encargados'])
+    if n < len(ORDEN):
+        meta = min(len(ORDEN), n + 2)
+        opciones.append((20, {'tipo': 'encargados', 'meta': meta, 'desde': n, 'texto': f"Tener {meta} encargados en la ciudad"}))
+    if not opciones:
+        return {'tipo': 'conservar', 'meta': n, 'texto': f"Conservar a los {n} encargados"}
+    return azar.choices([o for _p, o in opciones], [p for p, _o in opciones])[0]
+
+
+def avance_objetivo(estado: dict, oc: dict, al_cierre: bool = False) -> tuple:
+    """(fracción 0..1, cómo vas). Al cierre, una obra pedida que ya está en marcha cuenta como hecha."""
+    c = asegurar(estado)
+    if c is None:
+        return 0.0, ""
+    en_obra = {o['k']: o for o in c['obras']}
+
+    def lleva(k, a):                                    # 0..1 hacia el nivel a
+        if c['nivel'][k] >= a:
+            return 1.0
+        o = en_obra.get(k)
+        if o and o['a'] >= a:
+            return 1.0 if al_cierre else min(.99, o['hechos'] / max(1, o['total']))
+        return 0.0
+    t, meta = oc.get('tipo'), oc.get('meta') or 0
+    if t == 'nivel':
+        k = oc['k']
+        f = lleva(k, int(meta))
+        if f >= 1 and c['nivel'][k] >= meta:
+            return 1.0, "¡Hecho!"
+        if k in en_obra:
+            return f, f"En obra: faltan {dias_restantes(en_obra[k])} días."
+        return f, f"Va en nivel {c['nivel'][k]}. Cuesta {dinero(costo(estado, k))}."
+    if t == 'obra':
+        hecho = int(c.get('empezadas', 0) or 0) > int(oc.get('hechas', 0) or 0)
+        return (1.0, "¡Hecho!") if hecho else (0.0, "Ninguna empezada todavía.")
+    if t == 'medio':
+        hoy_ = nivel_medio(estado)
+        con = hoy_ + (len(en_obra) / len(ORDEN) if al_cierre else 0)
+        ini = float(meta) - 0.2
+        f = 1.0 if con >= float(meta) - 1e-6 else max(0.0, (con - ini) / 0.2)
+        return f, "¡Hecho!" if f >= 1 else (f"Va en {hoy_:.1f}".replace('.', ',')
+                                            + (f", con {len(en_obra)} en obra." if en_obra else "."))
+    if t == 'pareja':
+        p = next(x for x in PAREJAS if x['id'] == oc['pareja'])
+        fs = [lleva(k, NIVEL_PAREJA) for k in (p['a'], p['b'])]
+        return sum(fs) / 2, "¡Hecho!" if min(fs) >= 1 else " y ".join(
+            f"{INSTALACIONES[k]['nombre']} {c['nivel'][k]}/{NIVEL_PAREJA}" for k in (p['a'], p['b'])) + "."
+    n = len(c['encargados'])
+    if t == 'conservar':                                # se juzga solo al cierre
+        return (1.0 if al_cierre else .99) if n >= int(meta) else 0.0, f"Tienes {n}. No sueltes a nadie."
+    return min(1.0, n / max(1, int(meta))), "¡Hecho!" if n >= int(meta) else f"Tienes {n} de {meta}."
+
+
+# --- la semana: moral y confianza ─────────────────────────────────────────────
+
+def _semana(estado: dict, c: dict) -> None:
+    """Cada siete días la residencia levanta a los bajoneados; cada cuatro semanas la plaza calma a la directiva."""
+    h = hoy(estado)
+    try:
+        antes = date.fromisoformat(str(c.get('semana')))
+    except ValueError:
+        antes = None
+    if antes is None or antes > h:
+        c['semana'] = h.isoformat()
         return
-    posibles.sort(key=lambda k: (c['nivel'][k], costo(estado, k)))     # primero lo más descuidado
-    k = azar.choice(posibles[:3])
-    c['pedido'] = {'k': k, 'a': c['nivel'][k] + 1, 'temporada': t, 'estado': 'activo'}
-    _correo(estado, 'directiva', f"Queremos una obra: {INSTALACIONES[k]['nombre']}",
-            f"La directiva quiere ver {INSTALACIONES[k]['nombre']} en nivel {c['nivel'][k] + 1} antes de que termine "
-            "la temporada (basta con tener la obra en marcha al cierre). Si lo logra, sube su crédito; si no, baja.")
+    semanas = (h - antes).days // 7
+    if semanas < 1:
+        return
+    c['semana'] = h.isoformat()
+    semanas = min(4, semanas)
+    sube = int(round(suma(estado, 'moral') * semanas))
+    if sube > 0:
+        for j in estado['mi_equipo'].jugadores:
+            if int(getattr(j, 'moral', 70)) < MORAL_OBJETIVO:
+                j.moral = min(MORAL_OBJETIVO, int(j.moral) + sube)
+    c['semanas'] = int(c.get('semanas', 0) or 0) + semanas
+    if c['semanas'] >= 4:
+        c['semanas'] = 0
+        from alpha_football import directiva as D
+        conf, sube = D.confianza(estado), int(round(suma(estado, 'confianza')))
+        if sube > 0 and conf < CONFIANZA_OBJETIVO:
+            _dc(estado)['confianza'] = min(CONFIANZA_OBJETIVO, conf + sube)
 
 
 def revisar_jornada(estado: dict, rng: Optional[random.Random] = None) -> None:
-    """Cada día y cada jornada: avanzan las obras, la directiva pide o juzga y se aplican los efectos.
+    """Cada día y cada jornada: avanzan las obras, pasa la semana, llegan los sucesos y se aplican los efectos.
     Nunca tumba el juego."""
     try:
         c = asegurar(estado)
         if c is None:
             return
         _avanzar_obras(estado, c)
-        _revisar_pedido(estado, c, rng)
+        _semana(estado, c)
+        from alpha_football import ciudad_sucesos
+        ciudad_sucesos.revisar(estado, c, rng)
         marcar(estado)
     except Exception as e:
         logger.error(f"ciudad: error al revisar las obras: {e}", exc_info=True)
@@ -498,10 +782,46 @@ def _pct(v: float) -> str:
     return f"{round(v * 100)}%"
 
 
+def _coma(v: float) -> str:
+    return f"{v:.1f}".rstrip('0').rstrip('.').replace('.', ',') or '0'
+
+
+
+def informe_rival(estado: dict) -> list:
+    """Lo que la sala de análisis sabe del próximo rival, según su nivel: [(rótulo, dato)]. Todo sale de lo que el
+    juego ya tiene calculado para ese partido."""
+    try:
+        liga, mi = estado.get('liga'), estado.get('mi_equipo')
+        p = next((p for p in sorted(liga.calendario, key=lambda p: p.jornada)
+                  if not p.jugado and mi.id in (p.local_id, p.visitante_id)), None)
+        if p is None:
+            return []
+        casa = p.local_id == mi.id
+        rival = next(e for e in liga.equipos if e.id == (p.visitante_id if casa else p.local_id))
+        from alpha_football import ambiente as A
+        local, visitante = (mi, rival) if casa else (rival, mi)
+        amb = A.para_partido({**estado, 'partido_actual': p}, local, visitante, 'liga')
+        crack = max(rival.jugadores, key=lambda j: j.overall)
+        bajas = sum(1 for j in rival.jugadores if getattr(j, 'lesion_dias', 0) or getattr(j, 'partidos_sancion', 0))
+        filas = [("Figura", f"{crack.nombre_completo} ({crack.overall})"), ("Media", str(rival.ovr_promedio)),
+                 ("Pita", amb.arbitro or "—"), ("Clima", A.NOMBRE_CLIMA.get(amb.clima, "Normal")),
+                 ("Bajas", str(bajas) if bajas else "ninguna")]
+        return [("Rival", rival.nombre)] + filas[:nivel(estado, 'analisis')]
+    except Exception as e:
+        logger.error(f"ciudad: no se pudo armar el informe del rival: {e}")
+        return []
+
+
 def efectos(estado: dict, k: str, n: int) -> list:
     """[(rótulo, valor)] de lo que da `k` en el nivel `n` en este club. Los porcentajes son sobre lo que el club
     ya tenía al llegar (nivel heredado)."""
-    x = max(0, n - nivel_ref(estado, k))
+    x = max(0, n - nivel_ref(estado, k)) + _rasgo(_datos(estado), k, 'nivel', 0.0)
+    if k == 'residencia':
+        return [("Moral por semana", f"+{_coma(x)}"), ("Hasta llegar a", str(MORAL_OBJETIVO))]
+    if k == 'analisis':
+        return [("Ventaja en cada partido", f"+{_coma(PASO_RINDE * x * 100)}%"), ("Informe del rival", f"{n} dato{'s' if n > 1 else ''}")]
+    if k == 'plaza':
+        return [("Taquilla", f"+{_pct(PASO_PLAZA * x)}"), ("Confianza al mes", f"+{_coma(x)}")]
     if k == 'estadio':
         from alpha_football import finanzas as F
         liga = estado.get('liga')
@@ -512,7 +832,7 @@ def efectos(estado: dict, k: str, n: int) -> list:
     if k == 'entrenamiento':
         return [("Progreso de jugadores", f"+{_pct(PASO_DESARROLLO * x)}")]
     if k == 'academia':
-        return [("Media y techo de juveniles", f"+{x}"), ("Suerte de sacar una joya", f"+{_pct(PASO_JOYA * x)}")]
+        return [("Media y techo de juveniles", f"+{int(x)}"), ("Suerte de sacar una joya", f"+{_pct(PASO_JOYA * int(x))}")]
     if k == 'clinica':
         return [("Días de baja", f"−{_pct(PASO_LESION_DIAS * x)}" if x else "Normal"),
                 ("Riesgo de lesión", f"−{_pct(PASO_LESION_PROB * x)}" if x else "Normal")]
@@ -521,6 +841,6 @@ def efectos(estado: dict, k: str, n: int) -> list:
     if k == 'tienda':
         return [("Venta de camisetas", f"+{_pct(PASO_CAMISETAS * x)}"),
                 ("Cobro de patrocinios", f"+{_pct(PASO_PATROCINIO * x)}")]
-    cada = DIAS_INFORME_OJEADOR[min(x, len(DIAS_INFORME_OJEADOR) - 1)]
-    return [("Informe del ojeador", f"cada {cada} días" if cada else "por ventana"),
+    cada = DIAS_INFORME_OJEADOR[min(int(x), len(DIAS_INFORME_OJEADOR) - 1)]
+    return [("Informe", f"cada {cada} días" if cada else "por ventana"),
             ("Ojo para el talento joven", f"+{_pct(PASO_POTENCIAL_OJEADOR * x)}")]

@@ -1,62 +1,76 @@
 # -*- coding: utf-8 -*-
 """
 ALPHA FOOTBALL — Ciudad deportiva (Pygame)
-El panorama con las siete instalaciones a la izquierda y la ficha de la elegida a la derecha.
-Flechas o ratón eligen; CONSTRUIR pide confirmación. La lógica vive en ciudad.py y el dibujo en ciudad_dibujo.py.
+El panorama con las diez instalaciones a la izquierda y la ficha de la elegida a la derecha.
+Flechas o ratón eligen; a la derecha del todo se pasa a los botones de la ficha. Encima van las ventanas (obra,
+especialidad, encargado, suceso, informe) y la inauguración. La lógica vive en ciudad.py y ciudad_sucesos.py; el
+dibujo, en ciudad_escena.py, ciudad_dibujo.py y ciudad_edificios.py.
 """
 from __future__ import annotations
 
 import logging
+import math
 from datetime import datetime, timedelta
 from typing import Optional
 
 import pygame
 
-from alpha_football import calendario as CAL, ciudad as C, identidad
-from alpha_football.ui import ciudad_dibujo as D, manga as M, navegacion
+from alpha_football import calendario as CAL, ciudad as C, ciudad_sucesos as CS, identidad
+from alpha_football.ciudad_datos import BUENOS, MALOS, NIVEL_PAREJA, RAMAS, SUCESOS
+from alpha_football.ui import ciudad_dibujo as D, ciudad_escena as E, manga as M, navegacion
 from alpha_football.ui.theme import draw_gradient_bg
 
 logger = logging.getLogger(__name__)
 
 R_PANO = pygame.Rect(16, 60, D.ANCHO, D.ALTO)          # termina en y=696 (barra de atajos)
+R_VISTA = pygame.Rect(R_PANO.x, R_PANO.y, R_PANO.w, E.PISO)
 R_FICHA = pygame.Rect(944, 60, 320, 636)
-R_FOTO = pygame.Rect(R_FICHA.x, R_FICHA.y, R_FICHA.w, 144)
+R_RAMA = pygame.Rect(R_FICHA.x + 14, 350, R_FICHA.w - 28, 34)
+R_ENCARGADO = pygame.Rect(R_FICHA.x + 14, 390, R_FICHA.w - 28, 50)
+R_PAREJA = pygame.Rect(R_FICHA.x + 14, 446, R_FICHA.w - 28, 42)
 R_CONSTRUIR = pygame.Rect(R_FICHA.x + 14, R_FICHA.bottom - 58, R_FICHA.w - 28, 46)
+R_SUCESO = pygame.Rect(R_PANO.right - 176, R_VISTA.bottom + 2, 174, 26)
 R_VENTANA = pygame.Rect(250, 62, 780, 620)
 R_SI = pygame.Rect(R_VENTANA.right - 320, R_VENTANA.bottom - 62, 300, 46)
 R_NO = pygame.Rect(R_VENTANA.x + 20, R_VENTANA.bottom - 62, 300, 46)
 MS_AVISO = 4000
+CAMARA = 9                                              # cuánto se corre la vista hacia el edificio elegido
+BIEN = (28, 122, 72)
+AMARILLO = (255, 214, 60)
+DELANTE = tuple(reversed(E.PINTAR))                     # para el ratón: primero los de delante
 
 
 def rect_edificio(k: str) -> pygame.Rect:
     """El edificio y su rótulo, en coordenadas de pantalla."""
-    cx, b, mw, alto = D.SITIOS[k]
-    arriba = 12 if k == 'estadio' else max(12, b - alto) if b < 400 else b - alto + 8
-    return pygame.Rect(R_PANO.x + cx - mw, R_PANO.y + arriba, 2 * mw, b + 42 - arriba)
+    cx, b, plano = E.SITIOS[k]
+    mw, alto = (v * E.ESCALA[plano] for v in D.TAMANOS[k])
+    r = pygame.Rect(R_PANO.x + round(cx - mw), R_PANO.y + round(b - alto), round(2 * mw), round(alto) + 36)
+    return r.clip(R_VISTA)
 
 
 def _rects() -> dict:
     return {'volver': pygame.Rect(M.R_VOLVER), 'construir': R_CONSTRUIR, 'pano': R_PANO, 'ficha': R_FICHA,
+            'rama': R_RAMA, 'encargado': R_ENCARGADO, 'suceso': R_SUCESO,
             'edificios': {k: rect_edificio(k) for k in C.ORDEN}}
 
 
 def _salir(estado: dict) -> str:
-    for k in ('ciudad_confirma', 'ciudad_msg'):
+    for k in ('ciudad_confirma', 'ciudad_msg', 'ciudad_vent', 'ciudad_foco', '_ciu_cam', '_ciu_estreno'):
         estado.pop(k, None)
     return 'league_screen'
 
 
-def es_de_noche(estado: dict) -> bool:
+def _hora(estado: dict) -> str:
     hora = estado.get('ciudad_hora')
-    hora = datetime.now().hour if hora is None else int(hora)
-    return hora >= 19 or hora < 6
+    return E.hora_de(datetime.now().hour if hora is None else int(hora))
 
 
-def _vecino(sel: str, dx: int, dy: int) -> str:
-    blancos = [{'rect': pygame.Rect(R_PANO.x + D.SITIOS[k][0] - 40, R_PANO.y + D.SITIOS[k][1] - 60, 80, 60)}
-               for k in C.ORDEN]
+def _vecino(sel: str, dx: int, dy: int) -> Optional[str]:
+    blancos = [{'rect': pygame.Rect(E.SITIOS[k][0] - 40, E.SITIOS[k][1] - 60, 80, 60)} for k in C.ORDEN]
     i = navegacion.vecino(blancos, blancos[C.ORDEN.index(sel)]['rect'], dx, dy)
-    return sel if i is None else C.ORDEN[i]
+    if i is None or (dx and E.SITIOS[C.ORDEN[i]][2] != E.SITIOS[sel][2]):      # de lado, sin saltar de fila
+        return None
+    return C.ORDEN[i]
 
 
 def _avisar(estado: dict, texto: str, malo: bool = False) -> None:
@@ -78,229 +92,426 @@ def _resolver(estado: dict, si: bool) -> None:
         _avisar(estado, texto, not ok)
 
 
-def _eventos(estado: dict, sel: str) -> Optional[str]:
-    """Atiende teclado y ratón. Devuelve la pantalla a la que se va, o None."""
+# ════════════════════════════════════════════════════════════ ventanas: especialidad, encargado, suceso e informe
+
+def _abrir(estado: dict, tipo: str, sel: str) -> None:
+    if tipo == 'construir':
+        _pedir(estado, sel)
+    elif tipo == 'rama':
+        corte = C.corte_actual(estado, sel)
+        if corte is None:
+            _avisar(estado, "Las especialidades empiezan en el nivel 3.", True)
+        else:
+            estado['ciudad_vent'] = {'tipo': 'rama', 'k': sel, 'i': 0, 'corte': corte}
+    elif tipo == 'suceso':
+        if CS.activo(estado):
+            estado['ciudad_vent'] = {'tipo': 'suceso', 'i': 0}
+    elif tipo == 'informe':
+        if sel == 'analisis':
+            estado['ciudad_vent'] = {'tipo': 'informe', 'i': 0}
+    else:
+        estado['ciudad_vent'] = {'tipo': 'encargado', 'k': sel, 'i': 0}
+
+
+def _cortes(estado: dict, k: str) -> list:
+    return [n for n in C.CORTES_RAMA if n <= C.nivel(estado, k)]
+
+
+def rects_opciones(estado: dict, v: dict) -> list:
+    """Las cajas que se eligen en la ventana abierta."""
+    x, y, w = R_VENTANA.x + 20, R_VENTANA.y, R_VENTANA.w - 40
+    if v['tipo'] == 'rama':
+        return [pygame.Rect(x + i * (w // 2 + 8), y + 116, w // 2 - 8, 410) for i in range(2)]
+    if v['tipo'] == 'encargado':
+        return [pygame.Rect(x + i * (w // 3 + 4), y + 128, w // 3 - 8, 412) for i in range(3)]
+    if v['tipo'] == 'suceso' and 'dice' not in v:
+        return [pygame.Rect(x, y + 398 + i * 70, w, 62) for i in range(3)]
+    return [pygame.Rect(R_VENTANA.centerx - 150, R_VENTANA.bottom - 62, 300, 46)]
+
+
+def rects_cortes(estado: dict, k: str) -> dict:
+    return {n: pygame.Rect(R_VENTANA.x + 20 + i * 170, R_VENTANA.y + 66, 160, 36) for i, n in enumerate(_cortes(estado, k))}
+
+
+def _elegir(estado: dict, v: dict) -> None:
+    """Enter o clic sobre la caja `v['i']`."""
+    if v['tipo'] == 'rama':
+        ok, texto = C.elegir_rama(estado, v['k'], v['corte'], 'ab'[v['i']])
+    elif v['tipo'] == 'encargado':
+        ok, texto = C.contratar(estado, v['k'], C.candidatos(estado, v['k'])[v['i']])
+    elif v['tipo'] == 'suceso' and 'dice' not in v:
+        cual = (CS.activo(estado) or {}).get('id')
+        ok, texto = CS.resolver(estado, v['i'])
+        if ok:
+            v.update(dice=texto, id=cual, i=0)
+            return
+    else:
+        estado.pop('ciudad_vent', None)
+        return
+    if ok:
+        estado.pop('ciudad_vent', None)
+    _avisar(estado, texto, not ok)
+
+
+def _evento_ventana(estado: dict, v: dict, ev) -> None:
+    opciones = rects_opciones(estado, v)
+    if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
+        for i, r in enumerate(opciones):
+            if r.collidepoint(ev.pos):
+                v['i'] = i
+                _elegir(estado, v)
+                return
+        if v['tipo'] == 'rama':
+            for n, r in rects_cortes(estado, v['k']).items():
+                if r.collidepoint(ev.pos):
+                    v['corte'] = n
+                    return
+        if not R_VENTANA.collidepoint(ev.pos):
+            estado.pop('ciudad_vent', None)
+    elif ev.type == pygame.MOUSEMOTION:
+        v['i'] = next((i for i, r in enumerate(opciones) if r.collidepoint(ev.pos)), v['i'])
+    elif ev.type == pygame.KEYDOWN:
+        if ev.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE):
+            estado.pop('ciudad_vent', None)
+        elif ev.key in navegacion.ACEPTAR:
+            _elegir(estado, v)
+        elif v['tipo'] == 'rama' and ev.key in (pygame.K_UP, pygame.K_DOWN, pygame.K_TAB):
+            cortes = _cortes(estado, v['k'])
+            v['corte'] = cortes[(cortes.index(v['corte']) + 1) % len(cortes)]
+        elif ev.key in navegacion.FLECHAS or ev.key == pygame.K_TAB:
+            paso = sum(navegacion.FLECHAS.get(ev.key, (1, 0)))
+            v['i'] = max(0, min(len(opciones) - 1, v['i'] + paso))
+
+
+# ════════════════════════════════════════════════════════════ inauguración
+
+def _estreno(estado: dict) -> Optional[dict]:
+    """El estreno que toca mostrar (y su reloj), o None."""
+    c = C.asegurar(estado)
+    if not c['estrenos']:
+        estado.pop('_ciu_estreno', None)
+        return None
+    e = estado.get('_ciu_estreno')
+    if not e or (e['k'], e['a']) != (c['estrenos'][0]['k'], c['estrenos'][0]['a']):
+        antes = 0 if estado.get('animaciones', True) else E.MS_ESTRENO
+        e = estado['_ciu_estreno'] = {**c['estrenos'][0], 'ini': pygame.time.get_ticks() - antes}
+    return e
+
+
+def _pasar_estreno(estado: dict, e: dict) -> None:
+    """La primera pulsación salta al final; la segunda cierra (y si toca, abre la especialidad)."""
+    if pygame.time.get_ticks() - e['ini'] < E.MS_ESTRENO:
+        e['ini'] = pygame.time.get_ticks() - E.MS_ESTRENO
+        return
+    C.asegurar(estado)['estrenos'].pop(0)
+    estado.pop('_ciu_estreno', None)
+    estado['ciudad_sel'] = e['k']
+    if C.corte_libre(estado, e['k']):
+        _abrir(estado, 'rama', e['k'])
+
+
+# ════════════════════════════════════════════════════════════ eventos
+
+def _botones(estado: dict, sel: str) -> list:
+    """Los botones de la ficha, de arriba abajo, y el del suceso si lo hay."""
+    return (['rama', 'encargado'] + (['informe'] if sel == 'analisis' else []) + ['construir']
+            + (['suceso'] if CS.activo(estado) else []))
+
+
+def _eventos(estado: dict) -> Optional[str]:
+    """Atiende teclado, ratón y control. Devuelve la pantalla a la que se va, o None."""
     for ev in pygame.event.get():
-        conf = estado.get('ciudad_confirma')
+        sel, foco = estado['ciudad_sel'], estado.get('ciudad_foco')
+        conf, vent = estado.get('ciudad_confirma'), estado.get('ciudad_vent')
         if ev.type == pygame.QUIT:
             return 'menu'
-        if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
+        clic = ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1
+        estreno = _estreno(estado)
+        if estreno and not vent and not conf:
+            if clic or ev.type == pygame.KEYDOWN:
+                _pasar_estreno(estado, estreno)
+            continue
+        if vent:
+            _evento_ventana(estado, vent, ev)
+            continue
+        if clic:
             if conf:
                 if R_SI.collidepoint(ev.pos):
                     _resolver(estado, True)
                 elif R_NO.collidepoint(ev.pos) or not R_VENTANA.collidepoint(ev.pos):
                     _resolver(estado, False)
-            elif pygame.Rect(M.R_VOLVER).collidepoint(ev.pos):
+                continue
+            if pygame.Rect(M.R_VOLVER).collidepoint(ev.pos):
                 return _salir(estado)
-            elif R_CONSTRUIR.collidepoint(ev.pos):
-                _pedir(estado, sel)
-            else:
-                # primero los de delante: tapan el pie de los de atrás
-                for k in ('academia', 'entrenamiento', 'gimnasio', 'clinica', 'ojeadores', 'tienda', 'estadio'):
-                    if rect_edificio(k).collidepoint(ev.pos):
-                        sel = estado['ciudad_sel'] = k
-                        break
+            estado['ciudad_foco'] = None
+            rects = {'construir': R_CONSTRUIR, 'rama': R_RAMA, 'encargado': R_ENCARGADO, 'informe': R_PAREJA, 'suceso': R_SUCESO}
+            boton = next((b for b in _botones(estado, sel) if rects[b].collidepoint(ev.pos)), None)
+            if boton:
+                _abrir(estado, boton, sel)
+                continue
+            k = next((k for k in DELANTE if rect_edificio(k).collidepoint(ev.pos)), None)
+            if k:
+                estado['ciudad_sel'] = k
         elif ev.type == pygame.KEYDOWN:
             if ev.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE):
                 if conf:
                     _resolver(estado, False)
+                elif foco:
+                    estado['ciudad_foco'] = None
                 else:
                     return _salir(estado)
             elif conf:
                 if ev.key in (pygame.K_LEFT, pygame.K_RIGHT, pygame.K_TAB):
                     conf['si'] = not conf['si'] if ev.key == pygame.K_TAB else ev.key == pygame.K_RIGHT
-                elif ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
+                elif ev.key in navegacion.ACEPTAR:
                     _resolver(estado, conf['si'])
             elif ev.key in navegacion.FLECHAS:
-                sel = estado['ciudad_sel'] = _vecino(sel, *navegacion.FLECHAS[ev.key])
+                dx, dy = navegacion.FLECHAS[ev.key]
+                botones = _botones(estado, sel)
+                if foco in botones:
+                    if dx < 0:
+                        estado['ciudad_foco'] = None
+                    elif dy:
+                        estado['ciudad_foco'] = botones[(botones.index(foco) + dy) % len(botones)]
+                else:
+                    k = _vecino(sel, dx, dy)
+                    if k:
+                        estado['ciudad_sel'] = k
+                    elif dx > 0:                        # más a la derecha está la ficha
+                        estado['ciudad_foco'] = 'construir'
             elif ev.key == pygame.K_TAB:
                 paso = -1 if getattr(ev, 'mod', 0) & pygame.KMOD_SHIFT else 1
-                sel = estado['ciudad_sel'] = C.ORDEN[(C.ORDEN.index(sel) + paso) % len(C.ORDEN)]
-            elif ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE, pygame.K_c):
-                _pedir(estado, sel)
+                estado['ciudad_sel'] = C.ORDEN[(C.ORDEN.index(sel) + paso) % len(C.ORDEN)]
+            elif ev.key in navegacion.ACEPTAR:
+                _abrir(estado, foco or 'construir', sel)
+            elif ev.key in ATAJOS:
+                _abrir(estado, ATAJOS[ev.key], sel)
     return None
+
+
+ATAJOS = {pygame.K_c: 'construir', pygame.K_x: 'rama', pygame.K_e: 'encargado', pygame.K_s: 'suceso', pygame.K_i: 'informe'}
 
 
 # ════════════════════════════════════════════════════════════ panorama
 
-def _niveles_dibujo(estado: dict) -> dict:
-    return {k: C.nivel(estado, k) for k in C.ORDEN}
+def _colores(estado: dict) -> tuple:
+    ficha = identidad.de(estado.get('mi_equipo'))
+    return tuple(ficha['principal']), tuple(ficha['secundario'])
 
 
-def _pips(screen, cx: int, y: int, n: int, color=M.TINTA, lado: int = 9, obra: bool = False) -> None:
+def _pips(screen, cx: int, y: int, n: int, lado: int = 9, obra: bool = False) -> None:
     x = cx - (5 * (lado + 3) - 3) // 2
     for i in range(5):
         r = pygame.Rect(x + i * (lado + 3), y, lado, lado)
-        pygame.draw.rect(screen, color if i < n else M.PAPEL, r)
-        if obra and i == n:
-            pygame.draw.rect(screen, M.ROJO, r)
-        pygame.draw.rect(screen, color, r, 2)
+        pygame.draw.rect(screen, AMARILLO if i < n else M.ROJO if obra and i == n else M.PAPEL, r)
+        pygame.draw.rect(screen, M.TINTA, r, 2)
 
 
-def _rotulo(screen, estado: dict, k: str, elegido: bool, pedido: Optional[dict]) -> None:
-    cx, b, mw, _alto = D.SITIOS[k]
-    cx, b = R_PANO.x + cx, R_PANO.y + b
-    info = C.INSTALACIONES[k]
-    ancho = min(210, max(100, M.fuente(15, 'negrita').size(info['nombre'])[0] + 24))
-    r = pygame.Rect(cx - ancho // 2, b + 3, ancho, 39)
-    pygame.draw.rect(screen, M.ROJO if elegido else M.PAPEL, r)
-    pygame.draw.rect(screen, M.TINTA, r, 3 if elegido else 2)
-    M.texto(screen, info['nombre'], (cx, r.y + 12), 15, 'negrita', M.PAPEL if elegido else M.TINTA, 'center',
-            ancho - 8, 14)
-    n, en_obra = C.nivel(estado, k), C.obra_de(estado, k) is not None
-    fondo = pygame.Rect(0, 0, 66, 13)
-    fondo.center = (cx, r.bottom - 9)
-    pygame.draw.rect(screen, M.PAPEL, fondo)
-    _pips(screen, cx, r.bottom - 14, n, obra=en_obra)
+def _camara(estado: dict, sel: str, quieto: bool) -> float:
+    """La vista se corre suave hacia el edificio elegido (de ahí sale la profundidad)."""
+    if quieto:
+        return 0.0
+    ahora, meta = pygame.time.get_ticks(), (D.ANCHO / 2 - E.SITIOS[sel][0]) / (D.ANCHO / 2) * CAMARA
+    cam, antes = estado.get('_ciu_cam') or (meta, ahora)
+    cam += (meta - cam) * (1 - math.exp(-min(100, ahora - antes) / 260))
+    estado['_ciu_cam'] = (cam, ahora)
+    return cam
+
+
+def _rotulo(screen, estado: dict, k: str, elegido: bool, pedido: Optional[dict], cam: float) -> None:
+    cx, b, plano = E.SITIOS[k]
+    cx, b = R_PANO.x + cx + E.corrimiento(cam, plano), R_PANO.y + b
+    nombre = C.INSTALACIONES[k]['nombre']
+    ancho = M.fuente(14, 'negrita').size(nombre)[0] + 18
+    r = pygame.Rect(cx - ancho // 2, b + 3, ancho, 32)
+    pygame.draw.rect(screen, AMARILLO if elegido else M.PAPEL, r, border_radius=4)
+    pygame.draw.rect(screen, M.TINTA, r, 3 if elegido else 2, border_radius=4)
+    M.texto(screen, nombre, (cx, r.y + 11), 14, 'negrita', M.TINTA, 'center')
+    _pips(screen, cx, r.bottom - 12, C.nivel(estado, k), 8, C.obra_de(estado, k) is not None)
     if pedido and pedido['k'] == k:
-        M.etiqueta(screen, "LA PIDEN", (r.right + 4, r.centery), 14, M.ROJO, 'midleft')
+        M.etiqueta(screen, "LA PIDEN", (cx, r.y - 8), 14, M.ROJO, 'center')
+    elif C.corte_libre(estado, k):
+        M.etiqueta(screen, "ELIGE ESPECIALIDAD", (cx, r.y - 8), 14, BIEN, 'center')
 
 
-def _corchetes(screen, r: pygame.Rect, t: float) -> None:
-    largo = 22
-    for x, y, sx, sy in ((r.left, r.top, 1, 1), (r.right, r.top, -1, 1), (r.left, r.bottom, 1, -1),
-                         (r.right, r.bottom, -1, -1)):
-        for grueso, color in ((8, M.PAPEL), (4, M.ROJO)):
-            pygame.draw.lines(screen, color, False, [(x, y + sy * largo), (x, y), (x + sx * largo, y)], grueso)
-
-
-def _panorama(screen, estado: dict, sel: str, t: float, noche: bool) -> None:
-    mi = estado.get('mi_equipo')
-    ficha = identidad.de(mi)
-    uno, dos = tuple(ficha['principal']), tuple(ficha['secundario'])
-    niveles = _niveles_dibujo(estado)
+def _panorama(screen, estado: dict, sel: str, t: float, quieto: bool) -> None:
+    mi, (uno, dos), c = estado.get('mi_equipo'), _colores(estado), C.asegurar(estado)
+    fecha = C.hoy(estado)
+    est = estado.get('ciudad_estacion') or E.estacion_de(fecha, getattr(estado.get('liga'), 'tipo', ''))
+    datos = {'equipo': mi, 'uno': uno, 'dos': dos, 'niveles': c['nivel'], 'ramas': {k: C.ramas_dibujo(estado, k) for k in C.ORDEN},
+             'obras': c['obras'], 'adornos': c['adornos'], 'hora': _hora(estado), 'estacion': est,
+             'clima': estado.get('ciudad_clima') or E.clima_de(fecha, C.nombre_club(estado), est),
+             'sel': sel if not estado.get('ciudad_foco') else None}
     antes = screen.get_clip()
-    screen.set_clip(R_PANO)
-    screen.blit(D.cielo(noche), R_PANO.topleft)
-    for i, (y, vel) in enumerate(((22, 7.0), (78, 4.0), (48, 5.5))):
-        x = (i * 340 + 80 + t * vel) % (D.ANCHO + 260) - 220
-        screen.blit(D.nube(noche, i), (R_PANO.x + x, R_PANO.y + y))
-    tierra, vivos = D.tierra(mi, niveles, uno, dos, noche)
-    screen.blit(tierra, R_PANO.topleft)
-    D.vida(screen, R_PANO.topleft, vivos, t, uno, dos, noche)
-    for o in (C.asegurar(estado) or {}).get('obras', []):
-        D.obra(screen, R_PANO.topleft, o['k'], C.dias_restantes(o), o['hechos'] / o['total'], t)
+    screen.set_clip(R_VISTA)
+    cam = _camara(estado, sel, quieto)
+    E.panorama(screen, R_PANO, datos, t, cam)
     pedido = C.pedido(estado)
     for k in C.ORDEN:
-        _rotulo(screen, estado, k, k == sel, pedido)
-    _corchetes(screen, rect_edificio(sel).clip(R_PANO.inflate(-12, -12)), t)
-    # la franja de abajo: obras y lo que pide la directiva
-    obras = (C.asegurar(estado) or {}).get('obras', [])
-    partes = [f"{C.INSTALACIONES[o['k']]['nombre']}: faltan {C.dias_restantes(o)} d" for o in obras]
-    linea = "En obra · " + "  ·  ".join(partes) if partes else "Sin obras. El capataz está jugando dominó."
-    y = R_PANO.y + 619
-    ancho = 560 if pedido else 890
-    M.texto(screen, linea, (R_PANO.x + 14, y), 16, 'negrita', M.TINTA, 'midleft', ancho, 14)
-    if pedido:
-        M.texto(screen, f"La directiva pide: {C.INSTALACIONES[pedido['k']]['nombre']} nivel {pedido['a']}",
-                (R_PANO.right - 14, y), 16, 'negrita', M.ROJO, 'midright', 310, 14)
+        _rotulo(screen, estado, k, k == sel, pedido, cam)
+    suceso = CS.activo(estado)
+    if suceso:                                          # el globo sobre donde pasa algo
+        cx, b, plano = E.SITIOS[SUCESOS[suceso['id']]['donde']]
+        x, y = R_PANO.x + cx + E.corrimiento(cam, plano) + 46, R_PANO.y + b - 70 + math.sin(t * 4) * 4
+        pygame.draw.polygon(screen, M.TINTA, [(x - 12, y + 10), (x + 6, y + 14), (x - 14, y + 30)])
+        pygame.draw.circle(screen, M.TINTA, (round(x), round(y)), 21)
+        pygame.draw.circle(screen, AMARILLO, (round(x), round(y)), 18)
+        M.texto(screen, "!", (round(x), round(y) + 1), 28, 'titulo', M.TINTA, 'center')
     screen.set_clip(antes)
+    # la franja de abajo: obras, lo que pide la directiva y el suceso
+    franja = pygame.Rect(R_PANO.x, R_VISTA.bottom, R_PANO.w, R_PANO.bottom - R_VISTA.bottom)
+    pygame.draw.rect(screen, M.TINTA, franja)
+    y, fin = franja.centery, (R_SUCESO.x if suceso else franja.right) - 14
+    from alpha_football import directiva as DI
+    oc = DI.definir_objetivo_ciudad(estado)
+    izq = franja.x + 14
+    if c['obras']:
+        linea = "En obra: " + ", ".join(f"{C.INSTALACIONES[o['k']]['nombre']} ({C.dias_restantes(o)} d)" for o in c['obras'])
+    else:
+        linea = "Sin obras. El capataz juega dominó."
+    mitad = izq + (fin - izq) * (.52 if c['obras'] else .42)
+    M.texto(screen, linea, (izq, y), 15, 'negrita', M.PAPEL, 'midleft', mitad - izq - 12, 14)
+    if oc:
+        hecho = DI.cumplido_secundario(estado, oc)
+        M.texto(screen, ("Cumplido: " if hecho else "Te piden: ") + oc['texto'], (fin, y), 15, 'negrita',
+                (150, 232, 170) if hecho else AMARILLO, 'midright', fin - mitad, 14)
+    if suceso:
+        M.boton(screen, R_SUCESO, "¡PASÓ ALGO! (S)", R_SUCESO.collidepoint(pygame.mouse.get_pos()), principal=True, px=16, registrar=False)
     pygame.draw.rect(screen, M.TINTA, R_PANO, 3)
 
 
 # ════════════════════════════════════════════════════════════ ficha
 
-def _figurantes(estado: dict):
+def _cara(screen, r: pygame.Rect, e: dict, borde: int = 2) -> None:
+    """El retrato del encargado, sobre un fondo de su color."""
     from alpha_football.ui import figuras_tinta as F, laminas as L
-    mi = estado.get('mi_equipo')
-    mejores = sorted(mi.jugadores, key=lambda j: -j.overall)
-    a = F.persona(mejores[0], mi) if mejores else F.persona(None, mi)
-    b = F.persona(mejores[1], mi) if len(mejores) > 1 else F.comparsa(a, 1)
-    return a, b, L.dt_de(estado)
-
-
-def _escena(k: str, a, b, dt, noche: bool):
-    """La viñeta de cada instalación: un fondo pintado con gente del club."""
-    from alpha_football.ui import figuras_tinta as F, laminas as L
+    fondo = ((250, 200, 110), (150, 206, 220), (240, 164, 138), (176, 210, 150))[int(e['id']) % 4]
 
     def pintar(c):
-        fondo, zoom, cx, cy = {
-            'estadio': ('tribuna_noche' if noche else 'tribuna_dia', 1.0, .5, .5),
-            'entrenamiento': ('entrenamiento', 1.15, .5, .7), 'academia': ('entrenamiento', 1.5, .1, .5),
-            'clinica': ('vestuario', 1.2, .5, .7), 'gimnasio': ('vestuario', 1.4, .9, .7),
-            'tienda': ('sala_trofeos', 1.1, .5, .6), 'ojeadores': ('oficina', 1.15, .4, .6)}[k]
-        if not L._escenario(c, fondo, (), zoom, cx, cy):
-            L._escenario(c, 'tribuna_dia') or c.caja(0, 0, 960, 600, M.TONO)
-        if k == 'estadio':
-            F.cuerpo(c, 300, 372, 1.08, a, 'puno', boca=1)
-            F.cuerpo(c, 660, 372, 1.08, b, 'festejo', boca=1)
-        elif k == 'entrenamiento':
-            F.cuerpo(c, 340, 350, 1.3, a, 'domina')
-            F.balon(c, 438, 452, 26, 12)
-            F.cuerpo(c, 700, 360, 1.2, dt, 'senala', espejo=True, boca=1)
-        elif k == 'academia':
-            F.cuerpo(c, 290, 410, .82, F.comparsa(a, 3), 'corre', boca=2)
-            F.cuerpo(c, 500, 410, .78, F.comparsa(a, 5), 'festejo', boca=1)
-            F.balon(c, 390, 510, 18, 30)
-            F.cuerpo(c, 720, 360, 1.2, dt, 'cruzado', espejo=True)
-        elif k == 'clinica':
-            F.cuerpo(c, 380, 370, 1.3, a, 'sentado')
-            F.cuerpo(c, 650, 350, 1.3, F.persona({'id': 'medico', 'nombre': 'Doctora Curita'}, '', traje=True),
-                     'muestra', espejo=True, boca=2)
-        elif k == 'gimnasio':
-            F.cuerpo(c, 360, 372, 1.08, a, 'alza', boca=1)
-            F.cuerpo(c, 640, 360, 1.18, b, 'jarra')
-        elif k == 'tienda':
-            F.cuerpo(c, 320, 350, 1.3, a, 'muestra', boca=2)
-            F.copa(c, 600, 410, 1.3)
-            F.cuerpo(c, 780, 370, 1.05, F.comparsa(a, 7), 'festejo', espejo=True, boca=2)
-        else:
-            F.cuerpo(c, 340, 355, 1.3, dt, 'senala')
-            F.cuerpo(c, 660, 355, 1.2, F.persona({'id': 'ojeador', 'nombre': 'El ojeador'}, '', traje=True),
-                     'muestra', espejo=True)
-        L._orla(c, 110)
-        return 480, 252
-    return pintar
-
-
-def _foto(screen, estado: dict, k: str, noche: bool) -> None:
-    from alpha_football.ui import laminas as L
+        c.caja(0, 0, 960, 600, fondo)
+        F.busto(c, 480, 250, 1.35, F.persona({'id': e['id'], 'nombre': e['nombre']}, '', traje=True), boca=1)
+        return 480, 270
     try:
-        a, b, dt = _figurantes(estado)
-        clave = ('ciudad', k, noche, a.clave, b.clave, dt.clave)
-        L.en_pantalla(screen, R_FOTO, clave, _escena(k, a, b, dt, noche))
-        M.insignia(screen, estado.get('mi_equipo'), (R_FOTO.right - 30, R_FOTO.y + 32), 44)
-    except Exception as e:
-        logger.error(f"ciudad: no se pudo dibujar la viñeta de {k}: {e}", exc_info=True)
-        pygame.draw.rect(screen, M.TONO, R_FOTO)
+        L.en_pantalla(screen, r, ('encargado', e['id'], e['nombre']), pintar, borde)
+    except Exception as ex:
+        logger.error(f"ciudad: sin cara de {e.get('nombre')}: {ex}", exc_info=True)
+        pygame.draw.rect(screen, fondo, r)
 
 
-def _ficha(screen, estado: dict, sel: str, noche: bool, mouse_pos) -> None:
-    info, n = C.INSTALACIONES[sel], C.nivel(estado, sel)
+def _comparacion(screen, estado: dict, k: str, n: int, r: pygame.Rect) -> None:
+    """Hoy a la izquierda y el nivel que sigue a la derecha, dibujados."""
+    mi, (uno, dos) = estado.get('mi_equipo'), _colores(estado)
+    ramas = C.ramas_dibujo(estado, k)
+    niveles = [(n, "HOY", M.TINTA)] + ([(n + 1, f"NIVEL {n + 1}", M.ROJO)] if n < C.NIVEL_MAX else [])
+    ancho = (r.w - 12 * (len(niveles) - 1)) // len(niveles)
+    for i, (nivel, titulo, color) in enumerate(niveles):
+        caja = pygame.Rect(r.x + i * (ancho + 12), r.y, ancho, r.h)
+        screen.blit(M.capa(('ciu_caja', caja.size), lambda: _fondo_caja(caja.size)), caja.topleft)
+        dibujo = D.miniatura(k, nivel, mi, uno, dos, (ancho - 12, r.h - 34), ramas)
+        screen.blit(dibujo, dibujo.get_rect(midbottom=(caja.centerx, caja.bottom - 8)))
+        pygame.draw.rect(screen, color, caja, 3)
+        M.etiqueta(screen, titulo, (caja.x + 5, caja.y + 13), 14, color, 'midleft')
+
+
+def _fondo_caja(tam: tuple) -> pygame.Surface:
+    s = pygame.Surface(tam)
+    s.fill((168, 218, 242))
+    pygame.draw.rect(s, (128, 192, 104), (0, round(tam[1] * .7), tam[0], tam[1]))
+    pygame.draw.line(s, M.TINTA, (0, round(tam[1] * .7)), (tam[0], round(tam[1] * .7)), 2)
+    return s
+
+
+def _boton_fila(screen, r: pygame.Rect, foco: bool, encima: bool, llama: bool = False) -> None:
+    pygame.draw.rect(screen, AMARILLO if llama else M.TONO if encima or foco else M.PAPEL, r)
+    pygame.draw.rect(screen, M.TINTA, r, 2)
+    if foco:
+        pygame.draw.rect(screen, M.ROJO, r.inflate(8, 8), 3)
+
+
+def _fila_rama(screen, estado: dict, sel: str, foco: bool, mouse_pos) -> None:
+    r, corte = R_RAMA, C.corte_actual(estado, sel)
+    _boton_fila(screen, r, foco, bool(corte) and r.collidepoint(mouse_pos), bool(C.corte_libre(estado, sel)))
+    if corte is None:
+        t, color = "Especialidad: desde el nivel 3", M.GRIS
+    elif C.corte_libre(estado, sel):
+        t, color = f"¡Elige especialidad del nivel {corte}! (X)", M.TINTA
+    else:
+        nombres = [RAMAS[sel][x]['nombre'] for x in C.ramas_dibujo(estado, sel)]
+        if len(nombres) == 2 and nombres[0] == nombres[1]:
+            nombres = [f"{nombres[0]} ×2"]
+        t, color = (" + ".join(nombres) + " (X)") if nombres else "Montar una especialidad (X)", M.TINTA
+    M.texto(screen, t, (r.x + 10, r.centery), 15, 'negrita', color, 'midleft', r.w - 20, 14)
+
+
+def _fila_encargado(screen, estado: dict, sel: str, foco: bool, mouse_pos) -> None:
+    r, e = R_ENCARGADO, C.encargado(estado, sel)
+    _boton_fila(screen, r, foco, r.collidepoint(mouse_pos))
+    if e is None:
+        M.texto(screen, "Sin encargado", (r.x + 10, r.y + 16), 15, 'negrita', M.TINTA, 'midleft')
+        M.texto(screen, "Contratar uno entre tres (E)", (r.x + 10, r.y + 35), 14, 'texto', M.GRIS, 'midleft', r.w - 20)
+        return
+    _cara(screen, pygame.Rect(r.x, r.y, 66, r.h), e)
+    x, w = r.x + 76, r.w - 84
+    M.texto(screen, e['nombre'], (x, r.y + 15), 15, 'negrita', M.TINTA, 'midleft', w, 14)
+    d = M.texto(screen, BUENOS[e['bueno']]['nombre'], (x, r.y + 35), 14, 'negrita', BIEN, 'midleft')
+    if e.get('malo') in MALOS:
+        M.texto(screen, f"pero {MALOS[e['malo']]['nombre'].lower()}", (d.right + 5, r.y + 35), 14, 'negrita', M.ROJO, 'midleft',
+                r.right - d.right - 10)
+
+
+def _fila_pareja(screen, estado: dict, sel: str, foco: bool, mouse_pos) -> None:
+    r = R_PAREJA
+    if sel == 'analisis':                               # aquí manda el informe del rival; la pareja va en la ventana
+        _boton_fila(screen, r, foco, r.collidepoint(mouse_pos))
+        M.texto(screen, "Informe del próximo rival (I)", (r.x + 10, r.centery), 15, 'negrita', M.TINTA, 'midleft', r.w - 20, 14)
+        return
+    p = C.pareja_de(sel)
+    otra, como = p['b'] if p['a'] == sel else p['a'], C.estado_pareja(estado, p)
+    color = BIEN if como == 'activa' else M.TINTA
+    t = {'activa': f"«{p['nombre']}» en marcha", 'heredada': f"«{p['nombre']}»: ya venía con el club",
+         'falta': f"Pareja: {C.INSTALACIONES[otra]['nombre']}"}[como]
+    M.texto(screen, t, (r.x, r.y + 10), 14, 'negrita', color, 'midleft', r.w, 14)
+    dice = p['dice'] if como != 'falta' else f"Las dos en {NIVEL_PAREJA}: {p['dice']}"
+    M.texto(screen, dice, (r.x, r.y + 30), 14, 'texto', color if como == 'activa' else M.GRIS, 'midleft', r.w, 14)
+
+
+def _ficha(screen, estado: dict, sel: str, mouse_pos) -> None:
+    info, n, foco = C.INSTALACIONES[sel], C.nivel(estado, sel), estado.get('ciudad_foco')
     r = R_FICHA
     M.vineta(screen, r)
-    _foto(screen, estado, sel, noche)
     x, ancho = r.x + 14, r.w - 28
-    pygame.draw.rect(screen, M.TINTA, (r.x, R_FOTO.bottom, r.w, 40))
-    M.texto(screen, info['nombre'], (x, R_FOTO.bottom + 21), 30, 'titulo', M.PAPEL, 'midleft', ancho)
-    y = R_FOTO.bottom + 54
-    M.texto(screen, f"Nivel {n} de 5 · {info['niveles'][n - 1]}", (x, y), 16, 'negrita', M.TINTA, 'midleft', ancho, 14)
-    y += 14
-    for ln in M.lineas(info['hace'], ancho, 14, 'texto', 3):
-        M.texto(screen, ln, (x, y), 14, 'texto', M.GRIS)
-        y += 18
-    y = 340
-    pygame.draw.line(screen, M.TINTA, (x, y - 6), (r.right - 14, y - 6), 2)
-    hoy = C.efectos(estado, sel, n)
+    pygame.draw.rect(screen, M.TINTA, (r.x, r.y, r.w, 42))
+    M.texto(screen, info['nombre'], (x, r.y + 22), 28, 'titulo', M.PAPEL, 'midleft', 212, 18)
+    _pips(screen, r.right - 46, r.y + 15, n, 11, C.obra_de(estado, sel) is not None)
+    _comparacion(screen, estado, sel, n, pygame.Rect(x, r.y + 50, ancho, 118))
+    lados = [(n, x, M.TINTA)] + ([(n + 1, x + ancho // 2 + 6, M.ROJO)] if n < C.NIVEL_MAX else [])
+    for nivel, lx, color in lados:
+        w = ancho // 2 - 6 if len(lados) == 2 else ancho
+        for i, ln in enumerate(M.lineas(info['niveles'][nivel - 1], w, 14, 'negrita', 2)):
+            M.texto(screen, ln, (lx + w // 2, r.y + 180 + i * 16), 14, 'negrita', color, 'center')
+    y = r.y + 212
+    pygame.draw.line(screen, M.TINTA, (x, y), (r.right - 14, y), 2)
     despues = C.efectos(estado, sel, n + 1) if n < C.NIVEL_MAX else None
-    col = x + 70 if despues else r.centerx
-    M.texto(screen, "HOY", (col, y + 8), 14, 'negrita', M.GRIS, 'center')
-    if despues:
-        M.texto(screen, f"CON NIVEL {n + 1}", (r.right - 84, y + 8), 14, 'negrita', M.ROJO, 'center')
-    y += 22
-    for i, (rotulo, valor) in enumerate(hoy):
-        M.texto(screen, rotulo, (r.centerx, y + 7), 14, 'texto', M.GRIS, 'center', ancho)
-        M.texto(screen, valor, (col, y + 27), 20, 'negrita', M.TINTA, 'center', 130, 14)
-        if despues:
-            M.texto(screen, "›", (r.centerx - 6, y + 25), 26, 'negrita', M.ROJO, 'center')
-            M.texto(screen, despues[i][1], (r.right - 84, y + 27), 20, 'negrita', M.ROJO, 'center', 130, 14)
-        y += 42
+    for i, (rotulo, valor) in enumerate(C.efectos(estado, sel, n)):
+        yy = y + 16 + i * 23
+        x1 = r.right - 14
+        if despues and despues[i][1] != valor:
+            d = M.texto(screen, despues[i][1], (x1, yy), 16, 'negrita', M.ROJO, 'midright')
+            d = M.texto(screen, "›", (d.left - 5, yy - 1), 20, 'negrita', M.GRIS, 'midright')
+            x1 = d.left - 5
+        d = M.texto(screen, valor, (x1, yy), 16, 'negrita', M.TINTA, 'midright')
+        M.texto(screen, rotulo, (x, yy), 14, 'texto', M.GRIS, 'midleft', d.left - x - 6)
+    _fila_rama(screen, estado, sel, foco == 'rama', mouse_pos)
+    _fila_encargado(screen, estado, sel, foco == 'encargado', mouse_pos)
+    _fila_pareja(screen, estado, sel, foco == 'informe', mouse_pos)
     _pie_ficha(screen, estado, sel, n, mouse_pos)
+    if foco in ('construir', 'suceso'):
+        pygame.draw.rect(screen, M.ROJO, (R_CONSTRUIR if foco == 'construir' else R_SUCESO).inflate(8, 8), 3)
 
 
 def _pie_ficha(screen, estado: dict, sel: str, n: int, mouse_pos) -> None:
     r, x, ancho = R_FICHA, R_FICHA.x + 14, R_FICHA.w - 28
-    y = 510
+    y = 504
     pygame.draw.line(screen, M.TINTA, (x, y - 8), (r.right - 14, y - 8), 2)
     obra = C.obra_de(estado, sel)
     if obra:
@@ -332,26 +543,11 @@ def _pie_ficha(screen, estado: dict, sel: str, n: int, mouse_pos) -> None:
     ok, motivo = C.puede_construir(estado, sel)
     if not ok:
         M.texto(screen, motivo, (x, y + 68 + (8 if ayuda else 0)), 14, 'negrita', M.ROJO, 'midleft', ancho, 14)
+    elif not ayuda:
+        for i, ln in enumerate(M.lineas(C.INSTALACIONES[sel]['hace'], ancho, 14, 'texto', 3)):
+            M.texto(screen, ln, (x, y + 64 + i * 18), 14, 'texto', M.TINTA, 'midleft')
     M.boton(screen, R_CONSTRUIR, "CONSTRUIR (C)", R_CONSTRUIR.collidepoint(mouse_pos), activo=ok, principal=ok,
             registrar=False)
-
-
-def _antes_despues(screen, estado: dict, k: str, n: int, r: pygame.Rect) -> None:
-    mi = estado.get('mi_equipo')
-    ficha = identidad.de(mi)
-    uno, dos = tuple(ficha['principal']), tuple(ficha['secundario'])
-    ancho = (r.w - 44) // 2
-    for i, (nivel, titulo, color) in enumerate(((n, "HOY", M.TINTA), (n + 1, "ASÍ QUEDA", M.ROJO))):
-        caja = pygame.Rect(r.x + i * (ancho + 44), r.y, ancho, r.h)
-        pygame.draw.rect(screen, M.TONO, caja)
-        try:
-            dibujo = D.miniatura(k, nivel, mi, uno, dos, (ancho - 16, r.h - 34))
-            screen.blit(dibujo, dibujo.get_rect(midbottom=(caja.centerx, caja.bottom - 6)))
-        except Exception as e:
-            logger.error(f"ciudad: sin miniatura de {k}: {e}", exc_info=True)
-        pygame.draw.rect(screen, color, caja, 3)
-        M.etiqueta(screen, titulo, (caja.x + 8, caja.y + 14), 15, color, 'midleft')
-    M.texto(screen, "›", (r.centerx, r.centery), 52, 'negrita', M.ROJO, 'center')
 
 
 def _confirmacion(screen, estado: dict, conf: dict, mouse_pos) -> None:
@@ -362,7 +558,7 @@ def _confirmacion(screen, estado: dict, conf: dict, mouse_pos) -> None:
     x, w = cuerpo.x, cuerpo.w
     M.texto(screen, f"Nivel {n} › nivel {n + 1}: «{info['niveles'][n]}»", (x, cuerpo.y + 8), 24, 'negrita',
             M.TINTA, 'midleft', w, 16)
-    _antes_despues(screen, estado, k, n, pygame.Rect(x, cuerpo.y + 28, w, 188))
+    _comparacion(screen, estado, k, n, pygame.Rect(x, cuerpo.y + 28, w, 188))
     y = cuerpo.y + 232
     for (rotulo, antes), (_r, despues) in zip(C.efectos(estado, k, n), C.efectos(estado, k, n + 1)):
         M.texto(screen, rotulo, (x, y), 17, 'texto', M.GRIS, 'midleft', 300)
@@ -389,38 +585,186 @@ def _confirmacion(screen, estado: dict, conf: dict, mouse_pos) -> None:
     pygame.draw.rect(screen, M.TINTA, foco.inflate(12, 12), 4)
 
 
+def _marco(screen, titulo: str) -> pygame.Rect:
+    cuerpo = M.ventana(screen, R_VENTANA, titulo)
+    navegacion.propio()
+    return cuerpo
+
+
+def _tarjeta(screen, r: pygame.Rect, elegida: bool) -> None:
+    pygame.draw.rect(screen, (255, 246, 206) if elegida else M.PAPEL, r)
+    pygame.draw.rect(screen, M.ROJO if elegida else M.TINTA, r, 5 if elegida else 2)
+
+
+def _pie_tarjeta(screen, r: pygame.Rect, t: str, elegida: bool) -> None:
+    b = pygame.Rect(r.x + 14, r.bottom - 52, r.w - 28, 40)
+    pygame.draw.rect(screen, M.ROJO if elegida else M.TINTA, b)
+    M.texto(screen, t, b.center, 17, 'negrita', M.PAPEL, 'center', b.w - 12, 14)
+
+
+def _ventana_rama(screen, estado: dict, v: dict) -> None:
+    k, corte = v['k'], v['corte']
+    _marco(screen, f"Especialidad: {C.INSTALACIONES[k]['nombre']}")
+    for n, r in rects_cortes(estado, k).items():
+        pygame.draw.rect(screen, M.TINTA if n == corte else M.PAPEL, r)
+        pygame.draw.rect(screen, M.TINTA, r, 2)
+        M.texto(screen, f"Del nivel {n}", r.center, 17, 'negrita', M.PAPEL if n == corte else M.TINTA, 'center')
+    precio, actual = C.costo_rama(estado, k, corte), C.rama_de(estado, k, corte)
+    M.texto(screen, "La primera es gratis." if not precio else f"Montar o cambiar cuesta {C.dinero(precio)}.",
+            (R_VENTANA.right - 24, R_VENTANA.y + 84), 17, 'negrita', BIEN if not precio else M.TINTA, 'midright', 380)
+    mi, (uno, dos) = estado['mi_equipo'], _colores(estado)
+    for i, (r, letra) in enumerate(zip(rects_opciones(estado, v), 'ab')):
+        x, elegida = RAMAS[k][letra], v['i'] == i
+        _tarjeta(screen, r, elegida)
+        foto = pygame.Rect(r.x + 14, r.y + 14, r.w - 28, 206)
+        screen.blit(M.capa(('ciu_caja', foto.size), lambda: _fondo_caja(foto.size)), foto.topleft)
+        ramas = ''.join(letra if n == corte else (C.rama_de(estado, k, n) or '') for n in _cortes(estado, k))
+        dibujo = D.miniatura(k, C.nivel(estado, k), mi, uno, dos, (foto.w - 20, foto.h - 22), ramas)
+        screen.blit(dibujo, dibujo.get_rect(midbottom=(foto.centerx, foto.bottom - 10)))
+        pygame.draw.rect(screen, M.TINTA, foto, 3)
+        M.texto(screen, x['nombre'], (r.centerx, r.y + 250), 26, 'titulo', M.TINTA, 'center', r.w - 28, 18)
+        for j, ln in enumerate(M.lineas(x['dice'], r.w - 40, 18, 'negrita', 2)):
+            M.texto(screen, ln, (r.centerx, r.y + 284 + j * 22), 18, 'negrita', BIEN, 'center')
+        _pie_tarjeta(screen, r, "ES LA DE HOY" if actual == letra else f"ELEGIR · {C.dinero(precio)}" if precio else "ELEGIR", elegida)
+    M.texto(screen, "La misma en los dos niveles cuenta doble. Se puede cambiar pagando.", (R_VENTANA.centerx, R_VENTANA.bottom - 54),
+            16, 'texto', M.TINTA, 'center')
+    M.texto(screen, "← → elige  ·  ↑ ↓ cambia de nivel  ·  Enter confirma  ·  Esc cierra", (R_VENTANA.centerx, R_VENTANA.bottom - 28), 15,
+            'texto', M.GRIS, 'center')
+
+
+def _ventana_encargado(screen, estado: dict, v: dict) -> None:
+    k = v['k']
+    _marco(screen, f"Encargado: {C.INSTALACIONES[k]['nombre']}")
+    actual, y = C.encargado(estado, k), R_VENTANA.y + 90
+    if actual:
+        _cara(screen, pygame.Rect(R_VENTANA.x + 20, y - 26, 72, 54), actual)
+        t = f"Hoy manda {actual['nombre']} ({BUENOS[actual['bueno']]['nombre'].lower()}). Cambiarlo cuesta {C.dinero(C.finiquito(estado, k))}."
+        M.texto(screen, t, (R_VENTANA.x + 106, y), 17, 'negrita', M.TINTA, 'midleft', R_VENTANA.w - 130, 14)
+    else:
+        M.texto(screen, "Tres aspirantes hicieron fila desde las cinco. Uno trajo empanadas.", (R_VENTANA.x + 20, y), 18, 'texto', M.TINTA,
+                'midleft', R_VENTANA.w - 40)
+    for i, (r, e) in enumerate(zip(rects_opciones(estado, v), C.candidatos(estado, k))):
+        elegida = v['i'] == i
+        _tarjeta(screen, r, elegida)
+        _cara(screen, pygame.Rect(r.x + 14, r.y + 14, r.w - 28, 142), e, 3)
+        M.texto(screen, e['nombre'], (r.centerx, r.y + 176), 21, 'titulo', M.TINTA, 'center', r.w - 20, 15)
+        yy = r.y + 204
+        for x, color in ((BUENOS[e['bueno']], BIEN), (MALOS.get(e['malo']), M.ROJO)):
+            if not x:
+                M.texto(screen, "Sin mañas conocidas.", (r.x + 14, yy), 15, 'texto', M.GRIS, 'midleft')
+                continue
+            M.texto(screen, x['nombre'], (r.x + 14, yy), 17, 'negrita', color, 'midleft')
+            for ln in M.lineas(x['dice'], r.w - 28, 14, 'texto', 2):
+                yy += 18
+                M.texto(screen, ln, (r.x + 14, yy), 14, 'texto', M.TINTA, 'midleft')
+            yy += 26
+        M.texto(screen, f"{C.dinero(e['sueldo'])} al año", (r.centerx, r.bottom - 68), 17, 'negrita', M.TINTA, 'center')
+        _pie_tarjeta(screen, r, "CONTRATAR", elegida)
+    M.texto(screen, "← → elige  ·  Enter contrata  ·  Esc cierra  ·  Hay cara nueva cada media temporada",
+            (R_VENTANA.centerx, R_VENTANA.bottom - 32), 15, 'texto', M.GRIS, 'center')
+
+
+def _ventana_suceso(screen, estado: dict, v: dict) -> None:
+    cual = v.get('id') or (CS.activo(estado) or {}).get('id')
+    if cual not in SUCESOS:
+        estado.pop('ciudad_vent', None)
+        return
+    x = SUCESOS[cual]
+    _marco(screen, x['titulo'])
+    mi, (uno, dos), k = estado['mi_equipo'], _colores(estado), x['donde']
+    foto = pygame.Rect(R_VENTANA.x + 20, R_VENTANA.y + 68, R_VENTANA.w - 40, 200)
+    screen.blit(M.capa(('ciu_caja', foto.size), lambda: _fondo_caja(foto.size)), foto.topleft)
+    dibujo = D.miniatura(k, C.nivel(estado, k), mi, uno, dos, (420, 176), C.ramas_dibujo(estado, k))
+    screen.blit(dibujo, dibujo.get_rect(midbottom=(foto.centerx + 60, foto.bottom - 14)))
+    for i, dx in enumerate((-300, -262, 312)):          # curiosos
+        E._poner(screen, E.persona((uno, dos, (250, 200, 80))[i], i * 3 + 1, 6 if i == 1 else 0, 84), foto.centerx + dx, foto.bottom - 8 - i % 2 * 10)
+    M.etiqueta(screen, C.INSTALACIONES[k]['nombre'], (foto.x + 10, foto.y + 18), 16, M.TINTA, 'midleft')
+    pygame.draw.rect(screen, M.TINTA, foto, 3)
+    if 'dice' in v:
+        for i, ln in enumerate(M.lineas(v['dice'], R_VENTANA.w - 80, 26, 'negrita', 4)):
+            M.texto(screen, ln, (R_VENTANA.centerx, foto.bottom + 70 + i * 34), 26, 'negrita', M.TINTA, 'center')
+        r = rects_opciones(estado, v)[0]
+        M.boton(screen, r, "LISTO", r.collidepoint(pygame.mouse.get_pos()), principal=True, registrar=False)
+        return
+    for i, ln in enumerate(M.lineas(x['texto'], R_VENTANA.w - 40, 18, 'texto', 4)):
+        M.texto(screen, ln, (R_VENTANA.x + 20, foto.bottom + 22 + i * 24), 18, 'texto', M.TINTA, 'midleft')
+    for i, (r, (texto, ef, _d)) in enumerate(zip(rects_opciones(estado, v), x['salidas'])):
+        elegida = v['i'] == i
+        _tarjeta(screen, r, elegida)
+        M.texto(screen, texto, (r.x + 18, r.y + 20), 20, 'negrita', M.TINTA, 'midleft', r.w - 36, 15)
+        M.texto(screen, CS.texto_efectos(estado, ef), (r.x + 18, r.y + 44), 16, 'texto', M.TINTA, 'midleft', r.w - 220, 14)
+        if i == 2:
+            M.texto(screen, f"Corre sola en {CS.dias_para_responder(estado)} días", (r.right - 16, r.y + 44), 14, 'texto', M.GRIS, 'midright')
+
+
+def _ventana_informe(screen, estado: dict, v: dict) -> None:
+    _marco(screen, "Informe del próximo rival")
+    filas = C.informe_rival(estado)
+    x, y = R_VENTANA.x + 40, R_VENTANA.y + 96
+    if not filas:
+        M.texto(screen, "No queda rival de liga por estudiar. Los analistas están viendo telenovelas.", (R_VENTANA.centerx, y + 60), 19, 'negrita',
+                M.TINTA, 'center', R_VENTANA.w - 60)
+    for i, (rotulo, dato) in enumerate(filas):
+        if i % 2 == 0:
+            pygame.draw.rect(screen, M.TONO, (x - 14, y - 20 + i * 44, R_VENTANA.w - 52, 42))
+        M.texto(screen, rotulo, (x, y + i * 44), 19, 'texto', M.TINTA, 'midleft')
+        M.texto(screen, dato, (R_VENTANA.right - 44, y + i * 44), 21, 'negrita', M.TINTA, 'midright', 480, 15)
+    n = C.nivel(estado, 'analisis')
+    y = R_VENTANA.y + 390
+    if n < C.NIVEL_MAX and filas:
+        M.texto(screen, f"Con la sala en nivel {n + 1} sabrás un dato más.", (R_VENTANA.centerx, y), 18, 'negrita', M.ROJO, 'center')
+    p = C.pareja_de('analisis')
+    como = {'activa': "en marcha", 'heredada': "ya venía con el club", 'falta': f"las dos en nivel {NIVEL_PAREJA}"}[C.estado_pareja(estado, p)]
+    M.texto(screen, f"Pareja con {C.INSTALACIONES[p['a']]['nombre']}, «{p['nombre']}» ({como}): {p['dice']}.", (R_VENTANA.centerx, y + 40), 17,
+            'texto', M.TINTA, 'center', R_VENTANA.w - 50, 14)
+    r = rects_opciones(estado, v)[0]
+    M.boton(screen, r, "LISTO", r.collidepoint(pygame.mouse.get_pos()), principal=True, registrar=False)
+
+
+VENTANAS = {'rama': _ventana_rama, 'encargado': _ventana_encargado, 'suceso': _ventana_suceso, 'informe': _ventana_informe}
+
+
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
     """Retorna 'league_screen' al salir o None para seguir aquí."""
     try:
         if C.asegurar(estado) is None:
             return 'league_screen'
         C.revisar_jornada(estado)              # las obras al día antes de mirarlas
-        sel = estado.get('ciudad_sel')
-        if sel not in C.ORDEN:
-            sel = estado['ciudad_sel'] = 'estadio'
-        destino = _eventos(estado, sel)
+        if estado.get('ciudad_sel') not in C.ORDEN:
+            estado['ciudad_sel'] = 'estadio'
+        destino = _eventos(estado)
         if destino:
             return destino
         sel = estado['ciudad_sel']
         navegacion.propio()
         mouse_pos = pygame.mouse.get_pos()
-        noche = es_de_noche(estado)
-        t = pygame.time.get_ticks() / 1000.0 if estado.get('animaciones', True) else 0.0
-        mi = estado['mi_equipo']
+        quieto = not estado.get('animaciones', True)
+        t = 0.0 if quieto else pygame.time.get_ticks() / 1000.0
+        mi, c = estado['mi_equipo'], C.asegurar(estado)
 
         draw_gradient_bg(screen)
-        obras = len(C.asegurar(estado)['obras'])
         mant = C.mantenimiento_anual(estado)
-        detalle = f"{mi.nombre}  ·  Caja {C.dinero(mi.balance)}  ·  Obras {obras} de {C.MAX_OBRAS}"
+        medio = f"{C.nivel_medio(estado):.1f}".replace('.', ',')
+        detalle = f"{mi.nombre}  ·  Caja {C.dinero(mi.balance)}  ·  Obras {len(c['obras'])} de {C.MAX_OBRAS}  ·  Nivel medio {medio}"
         if mant:
-            detalle += f"  ·  Mantenimiento {C.dinero(mant)} al año"
+            detalle += f"  ·  Gastos {C.dinero(mant)} al año"
         M.cabecera(screen, "Ciudad deportiva", mouse_pos, detalle, mi)
-        _panorama(screen, estado, sel, t, noche)
-        _ficha(screen, estado, sel, noche, mouse_pos)
+        _ficha(screen, estado, sel, mouse_pos)
 
-        conf = estado.get('ciudad_confirma')
+        conf, vent, e = estado.get('ciudad_confirma'), estado.get('ciudad_vent'), _estreno(estado)
+        if e and not conf and not vent:
+            uno, dos = _colores(estado)
+            info, ms = C.INSTALACIONES[e['k']], pygame.time.get_ticks() - e['ini']
+            E.estreno(screen, R_PANO, e['k'], e['a'], f"{info['nombre']} · nivel {e['a']}: {info['niveles'][e['a'] - 1]}", mi, uno, dos,
+                      min(ms, E.MS_ESTRENO))
+            if ms >= E.MS_ESTRENO:
+                M.etiqueta(screen, "Enter para seguir", (R_PANO.right - 14, R_PANO.bottom - 20), 16, M.TINTA, 'midright')
+            return None
+        _panorama(screen, estado, sel, t, quieto)
         if conf:
             _confirmacion(screen, estado, conf, mouse_pos)
+        elif vent:
+            VENTANAS[vent['tipo']](screen, estado, vent)
         msg = estado.get('ciudad_msg')
         if msg:
             if pygame.time.get_ticks() > msg[1]:

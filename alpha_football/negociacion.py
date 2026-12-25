@@ -935,7 +935,7 @@ def recomendar_fichajes(estado: dict, n: int = 3) -> list:
     from alpha_football.voluntad import opinion
     peor = necesidades(mi)
     from alpha_football import ciudad      # la red de ojeadores afina el ojo con los jóvenes
-    ojo = 1.0 + ciudad.PASO_POTENCIAL_OJEADOR * ciudad.extra(estado, 'ojeadores')
+    ojo = ciudad.factor(estado, 'ojo')
     try:
         from alpha_football.market import puede_fichar
     except Exception:
