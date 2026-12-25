@@ -34,7 +34,7 @@ ATAJOS = {
     'momentos_screen': "Flechas Elegir · Enter Volver a ver · RePág AvPág Página · H Ayuda · ESC Volver",
     'rivales_screen': "↑ ↓ RePág AvPág Rival · H Ayuda · ESC Volver",
     'career_screen': "↑ ↓ Desplazar · L Logros · R Rivales · B Libro · H Ayuda · ESC Volver",
-    'team_screen': "Espacio Cambiar · Enter OK · V Ficha · X Comparar · A Auto · R Reservas · T Táctica · C Cinta · P Órdenes · [ ] Dibujo · - = Estilo · H Ayuda · ESC Atrás",
+    'team_screen': "Espacio Mover · Enter OK · V Ficha · X Comparar · A Auto · R Banco · T Táctica · C Capitán · P Órdenes · [ ] Dibujo · - = Estilo · H Ayuda · ESC Atrás",
     'options_screen': "Flechas Mover · Enter Elegir · - = Volumen · H Ayuda · ESC Volver",
     'prepartido_screen': "1-4 Opción · 5-7 Táctica · ↑ ↓ Mover · Enter Elegir · H Ayuda · ESC Volver",
     'ofertas_screen': "Tab Sección · ↑ ↓ ← → Mover · A Aceptar · R Rechazar · Enter Elegir · H Ayuda · ESC Volver",
@@ -44,7 +44,7 @@ ATAJOS = {
     'edit_screen': "Tab Pestaña · ↑ ↓ Lista · → Plantilla · ← Clubes · Ctrl+S Guardar · Ctrl+Z Deshacer · Enter Confirmar texto · H Ayuda · ESC Menú",
     'promo_releg_screen': "Enter Continuar · H Ayuda · ESC Continuar",
     'otras_ligas_screen': "↑ ↓ País · ← → División · C Copas · H Ayuda · ESC Volver",   # v3.8.0
-    'plantilla_screen': "Enter Ficha · X Comparar · Tab Pestaña · F Línea · S Orden · C Curso · B Capitán · N Dorsal · T Vender · R Renovar · P Prestar · L Liberar · H Ayuda · ESC Volver",
+    'plantilla_screen': "Enter Ficha · X Comparar · Tab Pestaña · F Línea · C Curso · B Capitán · N Dorsal · T Vender · R Renovar · P Prestar · L Liberar · H Ayuda · ESC Atrás",
     'cantera_screen': "Tab Pestaña · Flechas Mover · S Subir · P Plan · T Prestar · C Contrato · D Decidir · L Liberar · H Ayuda · ESC Volver",
     'ciudad_screen': "← ↑ ↓ → Edificio y ficha · Enter Construir · X Especialidad · E Encargado · S Suceso · H Ayuda · ESC Volver",
     'crecimiento_screen': "Tab Vista · Flechas Elegir · Enter Ir a mejorarlo · H Ayuda · ESC Volver",
