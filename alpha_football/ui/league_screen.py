@@ -1465,7 +1465,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             if estado.get('_momentos_copa') != _hoy:
                 estado['_momentos_copa'] = _hoy
                 momentos.revisar_copa(estado)
-            if momentos.pendiente(estado) and not estado.get('_avanzando_dias'):
+            if momentos.pendiente(estado) and not estado.get('hub_avance'):
                 return 'momento_screen'
         except Exception as e_mom:
             logger.error(f"Error al buscar grandes momentos: {e_mom}")
