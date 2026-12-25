@@ -1372,8 +1372,10 @@ def _ayuda_retos(estado: dict) -> list:
     volver = (manga.R_VOLVER, "Volver", "Un paso atrás (también Esc).")
     if vista == 'galeria':
         return [(T.rect_tomo(0).union(T.rect_tomo(13)), "Los retos",
-                 "Cada tomo es una situación. Los balones son la dificultad; abajo, las medallas que ya ganaste."),
-                (pygame.Rect(185, 14, 420, 36), "Tu vitrina", "Cuántas medallas llevas de las 42."), volver]
+                 "Muévete por los tomos (flechas o rueda) y arriba cambia el protagonista. Enter otra vez abre su página. Debajo, tu vitrina: 42 medallas."),
+                (T.R_SPLASH, "El protagonista", "De qué va, qué tan difícil es (balones) y qué pide cada medalla. El reto del día es el tomo HOY."),
+                (T.R_JUGAR_YA.union(T.R_HISTORIA), "Jugar", "JUGAR va directo al partido; «Ver la historia» abre su página con reglas y camino."),
+                (pygame.Rect(T.R_ESTANTE.x + 6, T.R_ESTANTE.y + 3, 440, 34), "Filtros", "Todos, los que no has jugado o los que te deben el oro."), volver]
     if vista == 'reto':
         a_medias = ui.get('sel') in ((ui.get('datos') or {}).get('curso') or {})
         cero = [(T.R_REINICIAR, "Empezar de cero", "Borra lo que llevas en este reto (pregunta antes).")] if a_medias else []
@@ -1387,7 +1389,8 @@ def _ayuda_retos(estado: dict) -> list:
                 (T.R_LISTO, "Listo", "Se enciende con once jugadores y sin pasarte de plata."), volver]
     if vista == 'final':
         return [(T.R_REPETIR, "Reintentar", "Vuelve a la página del reto para intentarlo otra vez."),
-                (T.R_GALERIA, "Volver a los retos", "A la galería de tomos.")]
+                (T.R_OTRO, "Siguiente reto", "El próximo que todavía te debe medallas."),
+                (T.R_GALERIA, "Volver a los retos", "A la portada, con tu vitrina al día.")]
     return [volver]
 
 

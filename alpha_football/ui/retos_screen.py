@@ -33,21 +33,21 @@ R_JUGAR_YA = pygame.Rect(48, 402, 246, 50)
 R_HISTORIA = pygame.Rect(306, 402, 176, 50)
 R_ESTANTE = pygame.Rect(24, 474, 1232, 220)            # los catorce tomos y las 42 medallas
 R_CAMINO = pygame.Rect(24, 512, 800, 178)
-R_MEDALLAS = pygame.Rect(836, 62, 420, 255)
-R_REGLAS = pygame.Rect(836, 326, 420, 170)
-R_CAMBIAR = pygame.Rect(1052, 580, 204, 44)
-R_REINICIAR = pygame.Rect(836, 580, 204, 44)
+R_MEDALLAS = pygame.Rect(836, 62, 420, 273)
+R_REGLAS = pygame.Rect(836, 344, 420, 186)
+R_CAMBIAR = pygame.Rect(1052, 582, 204, 42)
+R_REINICIAR = pygame.Rect(836, 582, 204, 42)
 R_JUGAR = pygame.Rect(836, 632, 420, 58)
 R_LISTA_OFERTA = pygame.Rect(20, 146, 1240, 470)
 R_ARMAR = pygame.Rect(20, 632, 220, 56)
 R_BORRAR = pygame.Rect(252, 632, 220, 56)
 R_LISTO = pygame.Rect(988, 632, 272, 58)
-R_REPETIR = pygame.Rect(230, 630, 260, 56)
-R_OTRO = pygame.Rect(510, 630, 260, 56)
-R_GALERIA = pygame.Rect(790, 630, 260, 56)
+R_REPETIR = pygame.Rect(496, 630, 238, 56)
+R_OTRO = pygame.Rect(748, 630, 238, 56)
+R_GALERIA = pygame.Rect(1000, 630, 238, 56)
 CAMBIO_MS = 420
 ESPERA_MS, CAIDA_MS, ENTRE_MS = 560, 380, 620
-RADIO_FINAL = 52
+RADIO_FINAL = 48
 
 
 # ════════════════════════════════════════════════════════════ datos
@@ -230,12 +230,14 @@ def _empezar(estado: dict, ui: dict, t: dict) -> Optional[str]:
         ui.update(vista='mercado', elegidos=[])
     elif rid == 'penales':
         _fijar(ui, t)
+        _adelantar(ui, t, True)
         _abrir_tanda(estado, ui, t)
     else:
         ref = R.proximo(t)
         if ref is not None:
             _fijar(ui, t)
             _guardar(ui)
+            _adelantar(ui, t, True)
             return jugar_partido(estado, t, ref)
     return None
 
@@ -243,7 +245,7 @@ def _empezar(estado: dict, ui: dict, t: dict) -> Optional[str]:
 # ════════════════════════════════════════════════════════════ la portada
 
 def rect_tomo(i: int) -> pygame.Rect:
-    return pygame.Rect(26 + i * 88, 522, 84, 110)
+    return pygame.Rect(27 + i * 88, 527, 82, 105)
 
 
 def _precargar(ui: dict) -> None:
@@ -260,7 +262,7 @@ def _precargar(ui: dict) -> None:
 def _lomo(ui: dict, rid: str) -> pygame.Surface:
     """La tapa del tomo en el estante."""
     meta = R.RETOS[rid]
-    return A.escena(meta.get('portada', meta['lamina']), _datos_lamina(ui, rid), (78, 82), rid, .5)
+    return A.escena(meta.get('portada', meta['lamina']), _datos_lamina(ui, rid), (76, 77), rid, .5)
 
 
 def _portada(ui: dict, rid: str) -> pygame.Surface:
@@ -390,7 +392,7 @@ def _tomo(screen, c: dict, i: int, rid: str, ahora: int, animada: bool) -> None:
     if sale:
         navegacion.registrar(r, meta['titulo'], principal=sel, al_enfocar=lambda: _elegir(ui, rid))
     alza = ui.setdefault('alza', {})
-    meta_y = 12 if sel else 5 if sale and r.collidepoint(c['mouse']) else 0
+    meta_y = 8 if sel else 4 if sale and r.collidepoint(c['mouse']) else 0
     v = alza.get(rid, 0)
     alza[rid] = v = meta_y if not animada or abs(meta_y - v) < .4 else v + (meta_y - v) * min(1, c['dt'] / 70)
     d = r.move(0, -round(v))
@@ -402,7 +404,7 @@ def _tomo(screen, c: dict, i: int, rid: str, ahora: int, animada: bool) -> None:
     M.texto(screen, "HOY" if rid == 'diario' else str(i + 1), (d.centerx, d.y + 14), 22, 'titulo', letra, 'center')
     pygame.draw.rect(screen, M.TINTA, d, 3)
     if sel:
-        pygame.draw.rect(screen, M.PAPEL, d.inflate(4, 4), 3)
+        pygame.draw.rect(screen, M.PAPEL, d.inflate(2, 2), 3)
     if rid == 'diario' and sale:                  # el del día brilla aunque no esté elegido
         k = .5 + .5 * math.sin(ahora / 320) if animada else 1
         if not sel:
@@ -458,6 +460,13 @@ def _vista_galeria(screen, c: dict, estado: dict) -> Optional[str]:
 
     rid = ui['hero']                                     # puede haber cambiado en este cuadro
     t = _corrida(ui, rid)
+    if ui.get('cambio') is not None:
+        from alpha_football.ui import vinetas
+        ui['quieto'] = ahora
+        vinetas.descansar()                              # el taller espera a que acabe el cambio
+    elif ahora - ui.get('quieto', 0) > 300 and ui.get('adelantado') != rid:
+        ui['adelantado'] = rid
+        _adelantar(ui, t)
     if rid == 'diario':
         M.etiqueta(screen, _falta_para_mañana(), (R_SPLASH.right - 16, R_SPLASH.y + 16), 17, M.TINTA, 'topright')
     texto = "ARMAR EL ONCE" if not R.listo_para_jugar(t) else "SEGUIR" if _en_curso(ui, rid) else "JUGAR"
@@ -547,28 +556,35 @@ def _duelo(screen, ui: dict, t: dict, pts: list) -> None:
     A.vineta(screen, pts, A.guardada(('duelo', nombres, (w, h)), crear), ('duelo', nombres))
 
 
-def _pagina(screen, ui: dict, t: dict, alto: int) -> None:
-    """La situación en cuatro viñetas: tres con su cartela y la de los escudos."""
+def _escenas_pagina(ui: dict, t: dict) -> list:
+    """Las tres viñetas con dibujo: [(forma, lámina a color, clave)]."""
     rid, x0, y0, w = t['reto'], 24, 62, 800
-    color = A.COLOR[rid]
+    alto = 628 if len(t['fechas']) == 1 else 432
     datos = _datos_lamina(ui, rid, t if rid == 'diario' else None)
     corte = round(alto * .58)
     y1, y2, fin = y0 + corte, y0 + corte + 10, y0 + alto
     formas = ([(x0, y0), (x0 + 520, y0), (x0 + 456, y1), (x0, y1)], [(x0 + 532, y0), (x0 + w, y0), (x0 + w, y1), (x0 + 468, y1)],
               [(x0, y2), (x0 + 340, y2), (x0 + 300, fin), (x0, fin)])
-    textos = A.relatos(t)
+    listas = []
     escenas = ((R.RETOS[rid]['lamina'], False),) + A.VINETAS[rid]
     for k, (pts, (nombre, del_rival)) in enumerate(zip(formas, escenas)):
         tam = (max(p[0] for p in pts) - min(p[0] for p in pts), max(p[1] for p in pts) - min(p[1] for p in pts))
         d = _del_rival(datos) if del_rival else datos
         tono = .3 if k != 1 else .55
         quien = tuple(x['nombre'] for x in d['clubes'])
-        caja = A.vineta(screen, pts, A.escena(nombre, d, tam, rid, tono), (rid, k, quien, rid == 'diario' and _hoy()))
+        listas.append((pts, A.escena(nombre, d, tam, rid, tono), (rid, k, quien, rid == 'diario' and _hoy())))
+    return listas
+
+
+def _pagina(screen, ui: dict, t: dict, alto: int) -> None:
+    """La situación en cuatro viñetas: tres con su cartela y la de los escudos."""
+    rid, x0, w = t['reto'], 24, 800
+    y2, fin, color, textos = 62 + round(alto * .58) + 10, 62 + alto, A.COLOR[rid], A.relatos(t)
+    for k, (pts, lamina, clave) in enumerate(_escenas_pagina(ui, t)):
+        caja = A.vineta(screen, pts, lamina, clave)
         libre = caja.width - (74 if k == 0 else 66 if k == 1 else 52)
         zona = pygame.Rect(caja.right - libre - 2 if k == 1 else caja.x, caja.y, libre + 2, caja.height)
-        c = A.cartela(screen, zona, textos[k], 20 if k == 0 else 17, 3 if k == 0 else 5, True, color if k == 0 else None)
-        if k == 1 and c.right < caja.right:              # la de la derecha se pega a su borde
-            pass
+        A.cartela(screen, zona, textos[k], 20 if k == 0 else 17, 3 if k == 0 else 5, True, color if k == 0 else None)
     _duelo(screen, ui, t, [(x0 + 352, y2), (x0 + w, y2), (x0 + w, fin), (x0 + 312, fin)])
 
 
@@ -668,10 +684,11 @@ def _caja_medallas(screen, ui: dict, t: dict, curso: bool) -> None:
         pygame.draw.rect(screen, D.claro(D.METAL[metal], .62) if ganadas[k] else (246, 246, 246), f)
         pygame.draw.rect(screen, D.METAL[metal], (f.x, f.y, 8, f.height))
         A.poner_medalla(screen, metal, (f.x + 46, f.centery + 14), 21, ganadas[k], color)
+        pygame.draw.rect(screen, M.TINTA, r, 3)
         M.texto(screen, R.NOMBRE_METAL[metal].upper(), (f.x + 86, f.y + 20), 25, 'titulo', M.TINTA, 'midleft')
         M.texto(screen, condicion, (f.x + 86, f.y + 45), 19, 'negrita', ancla='midleft', ancho=f.width - 98, minimo=14)
         if ganadas[k]:
-            M.texto(screen, f"Ganada el {fechas[metal]}", (f.right - 12, f.y + 20), 16, 'negrita', ancla='midright')
+            M.texto(screen, "Ganada el " + "/".join(str(fechas[metal]).split("-")[::-1]), (f.right - 12, f.y + 20), 16, 'negrita', ancla='midright')
         if empezo:
             x = avance[k]
             texto = "Ahora mismo es tuya" if x['va'] else x['falta']
@@ -715,7 +732,7 @@ def _vista_reto(screen, c: dict, estado: dict) -> Optional[str]:
         _camino(screen, c, t)
     _caja_medallas(screen, ui, t, curso)
     _caja_reglas(screen, t)
-    franja = pygame.Rect(R_REGLAS.x, R_REGLAS.bottom + 8, R_REGLAS.width, 34)
+    franja = pygame.Rect(R_REGLAS.x, R_REGLAS.bottom + 8, R_REGLAS.width, 36)
     pygame.draw.rect(screen, color, franja)
     pygame.draw.rect(screen, M.TINTA, franja, 3)
     M.texto(screen, "Dificultad", (franja.x + 16, franja.centery), 19, 'negrita', D.sobre(color), 'midleft')
@@ -772,15 +789,22 @@ def _vista_mercado(screen, c: dict, estado: dict) -> Optional[str]:
     gasto = sum(R.precio(por_clave[k]) for k in elegidos)
     M.cabecera(screen, "ARMA TU ONCE", c['mouse'], f"Once de oferta · {len(elegidos)} de 11")
     barra = pygame.Rect(20, 62, 1240, 74)
+    color = A.COLOR['mercado']
     M.vineta(screen, barra, con_trama=False)
+    pygame.draw.rect(screen, color, (barra.x + 3, barra.y + 3, 8, barra.height - 6))
     queda = R.PRESUPUESTO - gasto
-    M.texto(screen, f"{gasto} de {R.PRESUPUESTO} millones", (barra.x + 16, barra.y + 24), 30, 'titulo', M.ROJO if queda < 0 else M.TINTA, 'midleft')
-    M.barra(screen, (barra.x + 16, barra.y + 46, 560, 16), gasto, R.PRESUPUESTO, M.ROJO if queda < 0 else M.TINTA)
+    M.texto(screen, f"{gasto} de {R.PRESUPUESTO} millones", (barra.x + 20, barra.y + 24), 30, 'titulo', M.ROJO if queda < 0 else M.TINTA, 'midleft')
+    M.barra(screen, (barra.x + 20, barra.y + 46, 460, 16), gasto, R.PRESUPUESTO, M.ROJO if queda < 0 else color)
     media = sum(por_clave[k].overall for k in elegidos) / len(elegidos) if elegidos else 0
-    M.texto(screen, (f"Te quedan {queda}" if queda >= 0 else f"Te pasaste {-queda}: hay que vender a alguien"), (barra.x + 600, barra.y + 24), 22,
-            'negrita', M.ROJO if queda < 0 else M.TINTA, 'midleft', 420)
-    M.texto(screen, f"Media del once: {media:.0f}" if elegidos else "Toca un jugador para ficharlo.", (barra.x + 600, barra.y + 52), 19,
-            color=M.GRIS, ancla='midleft', ancho=420)
+    M.texto(screen, (f"Te quedan {queda}" if queda >= 0 else f"Te pasaste {-queda}: hay que vender a alguien"), (barra.x + 500, barra.y + 24), 22,
+            'negrita', M.ROJO if queda < 0 else M.TINTA, 'midleft', 330)
+    M.texto(screen, f"Media del once: {media:.0f}" if elegidos else "Toca un jugador para ficharlo.", (barra.x + 500, barra.y + 52), 19,
+            color=M.GRIS, ancla='midleft', ancho=330)
+    for k, (metal, (condicion, _f)) in enumerate(zip(R.METALES, R.RETOS['mercado']['medallas'])):      # para qué se arma
+        x = barra.x + 850 + k * 130
+        A.poner_medalla(screen, metal, (x + 14, barra.centery + 8), 13, R.ganadas(ui['datos'], 'mercado')[k], color)
+        for i, linea in enumerate(M.lineas_que_caben(condicion, 90, 16, 'negrita', 2, 14)[0]):
+            M.texto(screen, linea, (x + 36, barra.centery - 9 + i * 19), 16, 'negrita', ancla='midleft')
     nombres = {'POR': "Portero", 'DEF': "Defensas", 'MED': "Medios", 'DEL': "Delanteros"}
     for col, (linea, cupo) in enumerate(R.FORMACION_OFERTA):
         caja = pygame.Rect(R_LISTA_OFERTA.x + col * 312, R_LISTA_OFERTA.y, 304, R_LISTA_OFERTA.height)
@@ -796,12 +820,12 @@ def _vista_mercado(screen, c: dict, estado: dict) -> Optional[str]:
             encima = r.collidepoint(c['mouse'])
             navegacion.registrar(r, j.apellido)
             caro = not sel and gasto + R.precio(j) > R.PRESUPUESTO
-            pygame.draw.rect(screen, M.ROJO if sel else M.TONO if encima else M.PAPEL, r)
+            pygame.draw.rect(screen, color if sel else M.TONO if encima else M.PAPEL, r)
             pygame.draw.rect(screen, M.TINTA, r, 2 if sel or encima else 1)
-            color = M.PAPEL if sel else M.APAGADO if caro else M.TINTA
-            M.texto(screen, f"{j.nombre} {j.apellido}".strip(), (r.x + 8, r.centery), 17, 'negrita', color, 'midleft', 182, 14)
-            M.texto(screen, j.overall, (r.x + 212, r.centery), 18, 'texto', color, 'center')
-            M.texto(screen, f"{R.precio(j)} M", (r.right - 8, r.centery), 20, 'titulo', color, 'midright')
+            letra = D.sobre(color) if sel else M.APAGADO if caro else M.TINTA
+            M.texto(screen, f"{j.nombre} {j.apellido}".strip(), (r.x + 8, r.centery), 17, 'negrita', letra, 'midleft', 182, 14)
+            M.texto(screen, j.overall, (r.x + 212, r.centery), 18, 'texto', letra, 'center')
+            M.texto(screen, f"{R.precio(j)} M", (r.right - 8, r.centery), 20, 'titulo', letra, 'midright')
             if c['clic'] and r.collidepoint(c['clic']):
                 _fichar(ui, por_clave, k, linea, cupo)
     if _boton(screen, c, R_ARMAR, "Armar solo"):
@@ -856,7 +880,10 @@ def _vista_tanda(screen, c: dict, estado: dict) -> Optional[str]:
     if d is None or t is None:
         ui['vista'] = 'reto'
         return None
-    if penales_vivo.paso(screen, d, estado, [e.key for e in c['teclas']], c['clic'], c['mouse']):
+    termino = penales_vivo.paso(screen, d, estado, [e.key for e in c['teclas']], c['clic'], c['mouse'])
+    r = penales_vivo.R_ARCO
+    A.tira_medallas(screen, (r.x, r.bottom - 30, r.width, 30), R.avance(t), 'penales')
+    if termino:
         a, b = TD.marcador(d['t'])
         ui['tanda'] = None
         if R.anotar_tanda(t, a, b):
@@ -900,6 +927,28 @@ def _resultado_final(t: dict) -> str:
     return f"Ganaste {sum(1 for x in xs if R.gano(x))} de {len(xs)} rondas"
 
 
+def _escena_final(n: int) -> str:
+    return 'hundido' if not n else 'copa_arriba' if n == 3 else 'reverencia'
+
+
+def _lamina_final(ui: dict, t: dict, n: int) -> pygame.Surface:
+    rid, escena, datos = t['reto'], _escena_final(n), _datos_lamina(ui, t['reto'], t)
+    return A.guardada(('final reto', rid, escena, tuple(x['nombre'] for x in datos['clubes'])), lambda: _fondo_final(escena, datos, rid))
+
+
+def _adelantar(ui: dict, t: dict, final: bool = False) -> None:
+    """Pinta en el taller lo que viene (la página del reto o su final), para que el primer cuadro no se trabe."""
+    from alpha_football.ui import vinetas
+
+    def pagina():
+        _escenas_pagina(ui, t)
+
+    def cierre():
+        for n in (0, 1, 3):
+            _lamina_final(ui, t, n)
+    vinetas.encargar(('retos', t['reto'], final), cierre if final else pagina)
+
+
 def _siguiente(ui: dict, rid: str) -> Optional[str]:
     """El próximo reto al que le falta algo, empezando por los que nunca se han ganado."""
     i = ORDEN.index(rid)
@@ -908,7 +957,7 @@ def _siguiente(ui: dict, rid: str) -> Optional[str]:
 
 
 def rect_medalla_final(k: int) -> pygame.Rect:
-    return pygame.Rect(250 + k * 270, 262, 240, 290)
+    return pygame.Rect(496 + k * 252, 254, 238, 304)
 
 
 def _estallido(screen, centro: tuple, radio: float, color, giro: float = 0) -> None:
@@ -934,9 +983,7 @@ def _vista_final(screen, c: dict, estado: dict) -> Optional[str]:
         ui['fin_desde'] = ahora - total
         ms, c['clic'] = total, None
     n = sum(t['fin'])
-    escena = 'hundido' if not n else 'copa_arriba' if n == 3 else 'reverencia'
-    datos = _datos_lamina(ui, rid, t)
-    fondo = A.guardada(('final reto', rid, escena, tuple(x['nombre'] for x in datos['clubes'])), lambda: _fondo_final(escena, datos, rid))
+    fondo = _lamina_final(ui, t, n)
     acerca = 1 + .05 * (1 - D.frena(D.entre(ms, 0, 700)))
     if acerca > 1.002:
         w, h = round(M.ANCHO * acerca), round(M.ALTO * acerca)
@@ -964,9 +1011,9 @@ def _vista_final(screen, c: dict, estado: dict) -> Optional[str]:
         cayo = ganada and caida >= 1
         pygame.draw.rect(screen, M.TINTA, r.move(7, 7))
         pygame.draw.rect(screen, D.claro(tono, .35) if cayo else (236, 236, 236), r)
-        cx, disco = r.centerx, (r.centerx, r.y + 142)
+        cx, disco = r.centerx, (r.centerx, r.y + 168)
         if cayo:
-            screen.blit(D.rayos((r.width, 236), (r.width // 2, 142), D.claro(tono, .15), D.claro(tono, .5), 14), r)
+            screen.blit(D.rayos((r.width, 246), (r.width // 2, 168), D.claro(tono, .15), D.claro(tono, .5), 14), r)
         pygame.draw.rect(screen, M.TINTA, r, 4)
         if not cayo:
             A.poner_medalla(screen, metal, disco, RADIO_FINAL, False)
@@ -999,7 +1046,7 @@ def _vista_final(screen, c: dict, estado: dict) -> Optional[str]:
                     sonidos.tocar('entrar' if k < 2 else 'gol_estallido')
         if ganada and k in ui.get('nuevas', []) and cayo:
             M.etiqueta(screen, "¡NUEVA!", (r.right + 8, r.y + 50), 19, M.ROJO, 'topright')
-    pie = pygame.Rect(390, 574, 500, 40)
+    pie = pygame.Rect(617, 576, 500, 40)
     M.tira(screen, pie, M.TINTA, 12)
     M.texto(screen, f"Llevas {R.cuantas(ui['datos'])} de {R.TOTAL_MEDALLAS} medallas", pie.center, 26, 'titulo', M.PAPEL, 'center')
     if temblor and animada:
@@ -1019,8 +1066,14 @@ def _vista_final(screen, c: dict, estado: dict) -> Optional[str]:
 
 
 def _fondo_final(escena: str, datos: dict, rid: str) -> pygame.Surface:
-    s = D.duotono(L.dibujar(escena, datos, M.ANCHO, M.ALTO, ORDEN.index(rid)), A.COLOR[rid], .3)
-    pygame.draw.rect(s, M.TINTA, (0, 0, M.ANCHO, 12))
+    """El protagonista a la izquierda, entero; a la derecha, los rayos donde caen las medallas."""
+    color, arriba = A.COLOR[rid], 226
+    s = pygame.Surface((M.ANCHO, M.ALTO))
+    s.blit(D.rayos((M.ANCHO, M.ALTO), (860, 420), color, D.oscuro(color, .16), 20), (0, 0))
+    lamina = D.duotono(L.dibujar(escena, datos, 520, M.ALTO - arriba - 22, ORDEN.index(rid)), color, .3)
+    h = lamina.get_height()
+    s.blit(D.recortada(lamina, [(0, 0), (508, 0), (440, h), (0, h)], 0), (0, arriba))
+    pygame.draw.line(s, M.TINTA, (511, arriba), (441, arriba + h), 9)
     return s
 
 
