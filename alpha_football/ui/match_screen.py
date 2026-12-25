@@ -1406,6 +1406,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             PV.marcador(screen, local, visitante, goles_l, goles_v, PV.reloj(minuto, fin), tuple(debajo),
                         (PV.goleadores(ctx, procesados, 'l'), PV.goleadores(ctx, procesados, 'v')), minuto / max(1, fin))
             PV.vineta(screen, estado, local, visitante, v, animado)
+            PA.encima(screen, estado)
             PV.relato(screen, estado['sim_comentarios'], estado.get('sim_filas', {}), en_pausa)
             PV.panel(screen, estado, local, visitante, mouse_pos, user_eq is not None,
                      getattr(user_eq, 'mentalidad', 'normal'), int(estado.get('sim_subs_realizadas', 0) or 0),

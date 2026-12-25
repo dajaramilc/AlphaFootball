@@ -45,3 +45,10 @@ def anotar_vivo(estado: dict, gl: int, gv: int, ctx, penales: Optional[str]) -> 
 def salir(estado: dict) -> str:
     """Devuelve la carrera a su sitio y dice a qué pantalla se vuelve."""
     return dueno(estado).salir_de_partido(estado)
+
+
+def encima(screen, estado: dict) -> None:
+    """Lo que el modo dibuja sobre la jugada en vivo: en un reto, qué falta para cada medalla."""
+    if estado.get('reto_partido'):
+        from alpha_football.ui import retos_arte
+        retos_arte.en_vivo(screen, estado)
