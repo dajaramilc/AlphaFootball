@@ -56,8 +56,8 @@ def jugador_de(estado: dict, m: dict) -> Any:
     return SimpleNamespace(**f, nombre_completo=nombre)
 
 
-def anotar(estado: dict, tipo: str, clave: str, jugador: Any = None, club: str = '', **datos) -> bool:
-    """Lo guarda y lo deja en cola. `clave` evita contar dos veces lo mismo. Nunca lanza."""
+def anotar(estado: dict, tipo: str, clave: str, jugador: Any = None, club: str = '', en_cola: bool = True, **datos) -> bool:
+    """Lo guarda y lo deja en cola (con `en_cola=False` queda solo en el libro). `clave` evita contar dos veces lo mismo. Nunca lanza."""
     try:
         if not estado or estado.get('mi_equipo') is None:
             return False
@@ -70,7 +70,8 @@ def anotar(estado: dict, tipo: str, clave: str, jugador: Any = None, club: str =
                                'jornada': int(getattr(estado.get('liga'), 'jornada_actual', 1) or 1),
                                'club': club or estado['mi_equipo'].nombre, 'jugador': _ficha(jugador), **datos})
         libro['lista'] = libro['lista'][-MAX_LISTA:]
-        libro['cola'] = (list(libro.get('cola') or []) + [libro['n']])[-MAX_COLA:]
+        if en_cola:
+            libro['cola'] = (list(libro.get('cola') or []) + [libro['n']])[-MAX_COLA:]
         return True
     except Exception as e:
         logger.error(f"momentos: no se pudo anotar {tipo}: {e}", exc_info=True)
@@ -186,8 +187,9 @@ def leyenda(estado: dict, j: Any) -> None:
         # se lee sin sincronizar: su relevo ya ocupa el puesto y el álbum lo daría por ido sin saber que se retiró
         fichas = ((estado.get('datos_carrera') or {}).get('album') or {}).get('jugadores') or {}
         r = next((album.resumen(f) for f in fichas.values() if f.get('n') == j.nombre_completo), None)
-        if r and (r['pj'] >= PARTIDOS_LEYENDA or r['titulos'] >= 2):
-            anotar(estado, 'leyenda', j.nombre_completo, j, pj=int(r['pj']), g=int(r['g']), titulos=int(r['titulos']))
+        if r and (r['pj'] >= PARTIDOS_LEYENDA or r['titulos'] >= 2 and r['pj'] >= PARTIDOS_LEYENDA // 2):
+            otra = any(m['tipo'] == 'leyenda' and m['temporada'] == estado.get('temporada', 1) for m in lista(estado))
+            anotar(estado, 'leyenda', j.nombre_completo, j, en_cola=not otra, pj=int(r['pj']), g=int(r['g']), titulos=int(r['titulos']))
     except Exception as e:
         logger.error(f"momentos: leyenda: {e}", exc_info=True)
 

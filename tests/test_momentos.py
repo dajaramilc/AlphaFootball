@@ -57,6 +57,21 @@ def test_el_album_cuenta_debuts_y_cifras():
     assert MO.lista(e)[0]['tipo'] == 'goles' and MO.lista(e)[0]['cifra'] == 25
 
 
+def test_leyenda_sin_tocar_el_album():
+    e = _limpia()
+    a = album.sincronizar(e)
+    js = e['mi_equipo'].jugadores[:3]
+    for j, pj in zip(js, (90, 70, 20)):
+        ficha = next(f for f in a['jugadores'].values() if f['n'] == j.nombre_completo)
+        ficha['filas'][f"{e['temporada']}|{e['mi_equipo'].nombre}"] = album._escribir_fila({**album.leer_fila(None), 'pj': pj})
+    for j in js:
+        e['mi_equipo'].jugadores.remove(j)                 # ya lo reemplazó su relevo
+        MO.leyenda(e, j)
+    assert [m['pj'] for m in MO.lista(e)] == [70, 90]       # el de 20 partidos no es leyenda
+    assert len(e['datos_carrera']['momentos']['cola']) == 1     # una despedida en escena por temporada
+    assert all(f['sale'] is None for f in a['jugadores'].values())
+
+
 def test_tallas():
     e = _limpia()
     liga = e['liga']
