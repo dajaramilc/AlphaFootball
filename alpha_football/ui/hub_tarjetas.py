@@ -232,6 +232,14 @@ def _album(estado, mi):
             or [("Las estampas están por pegar", "")], False)
 
 
+def _momentos(estado, mi):
+    from alpha_football import momentos as MO
+    from alpha_football.ui.momentos_screen import frase
+    lista = MO.lista(estado)
+    return (str(len(lista)), _plural(len(lista), "momento guardado", "momentos guardados"),
+            [(frase(m), f"Temp. {m.get('temporada_de', m['temporada'])}") for m in lista[:8]] or [("El primero está por llegar", "")], False)
+
+
 def _otras_ligas(estado, mi):
     from alpha_football.paises import pais_de
     liga_mia = getattr(estado.get('liga'), 'tipo', '')
@@ -371,7 +379,7 @@ DATOS = {
     'buscador_screen': _buscador, 'favoritos_screen': _favoritos, 'ofertas_screen': _ofertas,
     'historial_pases_screen': _historial, 'ojeador_screen': _ojeador,
     'notificaciones_screen': _notificaciones, 'noticias_screen': _noticias, 'stats_screen': _estadisticas,
-    'copa_screen': _copa, 'copa_nacional_screen': _copa_nacional, 'career_screen': _carrera, 'album_screen': _album, 'otras_ligas_screen': _otras_ligas,
+    'copa_screen': _copa, 'copa_nacional_screen': _copa_nacional, 'career_screen': _carrera, 'album_screen': _album, 'momentos_screen': _momentos, 'otras_ligas_screen': _otras_ligas,
     'objetivos_screen': _objetivos, 'contrato_dt_screen': _contrato, 'ofertas_dt_screen': _ofertas_dt,
     'tecnico_screen': _tecnico,
     'finanzas_screen': _resumen, 'contratos': _contratos, 'patrocinios_screen': _patrocinios,

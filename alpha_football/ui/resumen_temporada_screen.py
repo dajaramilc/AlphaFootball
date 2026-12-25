@@ -344,6 +344,9 @@ def _avanzar(estado: dict) -> None:
         movimientos = _promo['movimientos']
         if user_asc:
             _album.anotar_titulo(estado, 'ascenso', temp_anterior)
+        elif user_des:
+            from alpha_football import momentos as _momentos
+            _momentos.descenso(estado, temp_anterior)
         _pc.anotar_movimientos(_promo['payload_user'])
         if _promo['payload_user']:
             estado['promo_releg_data'] = _promo['payload_user']
@@ -630,6 +633,10 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         mi_equipo = estado.get('mi_equipo')
         if not liga or not mi_equipo:
             return "menu"
+        from alpha_football import momentos
+        if momentos.campeon_de_liga(estado):              # primero el festejo, después las cuentas
+            estado['momento_volver'] = 'resumen_temporada_screen'
+            return 'momento_screen'
         tabla = sorted(liga.equipos, key=_clave_tabla, reverse=True)
         campeon = tabla[0]
         puesto = next((i + 1 for i, eq in enumerate(tabla) if eq.id == mi_equipo.id), 1)

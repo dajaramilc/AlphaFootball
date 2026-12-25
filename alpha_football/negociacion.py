@@ -748,6 +748,8 @@ def avisar_llegada(estado: dict, jugador) -> None:
         C.enviar(estado, 'club', f"{nombre} ha llegado",
                  f"{nombre} ya se ha incorporado al club. Puede acomodarlo en su formación.",
                  C.accion('team_screen', "VER FORMACIÓN"))
+        from alpha_football import momentos
+        momentos.fichaje(estado, jugador)
     except Exception as e:
         logger.error(f"No se pudo avisar la llegada del fichaje: {e}")
 

@@ -19,6 +19,8 @@ import logging
 from contextlib import contextmanager
 from typing import Optional
 
+from alpha_football import momentos
+
 logger = logging.getLogger(__name__)
 
 VERSION = 1
@@ -70,7 +72,7 @@ def anotar_partido(equipo, reporte: list, goles_contra: int) -> None:
             ficha = album['jugadores'].get(claves.get(id(j)))
             if ficha is None:
                 continue
-            f = leer_fila(ficha['filas'].get(clave_fila))
+            f, antes = leer_fila(ficha['filas'].get(clave_fila)), resumen(ficha)
             gol, asi = int(r.get('goles', 0) or 0), int(r.get('asistencias', 0) or 0)
             valla = int(j.posicion == 'POR' and goles_contra == 0)
             for campo, val in (('pj', 1), ('g', gol), ('a', asi), ('v', valla)):
@@ -81,6 +83,7 @@ def anotar_partido(equipo, reporte: list, goles_contra: int) -> None:
             f['n'] += 1
             f['media'] = _media(ficha, j)
             ficha['filas'][clave_fila] = _escribir_fila(f)
+            momentos.partido(estado, j, ficha, antes, {'pj': antes['pj'] + 1, 'g': antes['g'] + gol}, gol, r.get('nota', 0))
     except Exception as e:
         logger.error(f"album: no se pudo anotar el partido: {e}", exc_info=True)
 
@@ -124,6 +127,7 @@ def anotar_titulo(estado: dict, codigo: str, temporada: Optional[int] = None) ->
         album = sincronizar(estado)
         for k in _emparejar(album, mi.jugadores):
             _sumar(album['jugadores'][k]['tit'], f"{t}:{codigo}")
+        momentos.titulo(estado, codigo, t)
     except Exception as e:
         logger.error(f"album: no se pudo anotar el título {codigo}: {e}", exc_info=True)
 

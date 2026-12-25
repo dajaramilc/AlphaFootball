@@ -1288,6 +1288,8 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                     logger.info(f"Nueva carrera iniciada: liga={estado['liga'].tipo} equipo={equipo.nombre}")
                     estado['contrato_modo'] = 'alta'      # v3.2.0: firma estilo FIFA antes del hub
                     pantalla_carga.mostrar("INICIANDO CARRERA", "Listo", 1.0)
+                    from alpha_football import momentos
+                    momentos.inicio(estado)             # la llegada del técnico o la fundación del club, antes del primer día
                     return "contrato_dt_screen"
                 except Exception as e_dt:
                     logger.error(f"Error al finalizar alta del DT: {e_dt}")

@@ -54,6 +54,7 @@ PANTALLAS = (
     ("Historial de carrera", "Temporadas y títulos", 'career_screen', {}),
     ("Rivales", "Tu historial contra cada club, clásicos y enemigos", 'rivales_screen', {}),
     ("Álbum del club", "Leyendas y jugadores que has tenido", 'album_screen', {}),
+    ("Momentos", "Títulos, fichajes, debuts y despedidas en escena", 'momentos_screen', {}),
     ("Otras ligas", "Tablas y resultados", 'otras_ligas_screen', {}),
     ("Objetivos", "Lo que pide la directiva", 'objetivos_screen', {}),
     ("Ofertas para el DT", "Clubes que te quieren", 'ofertas_dt_screen', {}),

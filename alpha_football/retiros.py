@@ -166,6 +166,8 @@ def despedida(estado: dict, j: Any, eq: Any) -> None:
         ]
         cuerpo = variantes[sum(map(ord, nombre)) % len(variantes)]
         correo.enviar(estado, 'jugador', f"{nombre}: me retiro, gracias por todo", cuerpo)
+        from alpha_football import momentos
+        momentos.leyenda(estado, j)
     except Exception as e:
         logger.error(f"No se pudo enviar la despedida de {getattr(j, 'nombre', '?')}: {e}")
 

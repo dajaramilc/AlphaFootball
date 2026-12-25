@@ -510,6 +510,8 @@ def cambiar_de_club(estado: dict, nuevo) -> None:
     dc['confianza'] = CONFIANZA_INICIAL
     dc.setdefault('clubes_dirigidos', []).append(
         {'temporada': estado.get('temporada', 1), 'de': getattr(viejo, 'nombre', '?'), 'a': nuevo.nombre})
+    from alpha_football import momentos
+    momentos.llegada(estado, getattr(viejo, 'nombre', ''), nuevo.nombre)
     try:  # v3.4.0: DTs de la IA (tu club viejo contrata, el DT del nuevo queda libre)
         from alpha_football.entrenadores import al_cambiar_club
         al_cambiar_club(estado, viejo, nuevo)

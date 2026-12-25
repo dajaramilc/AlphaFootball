@@ -41,6 +41,8 @@ ya entra; uno dibujado a mano necesita `navegacion.registrar(rect)`. Una pantall
 | copa_screen | Propio | Pestañas, fechas, selector de copa (C / X) | — |
 | career_screen | Propio | Historial, logros (L / X) y rivales (R) | — |
 | rivales_screen | Propio | Lista de rivales y su historial, volver | — |
+| momento_screen | Propio | Enter o clic: siguiente acto; Esc: saltar | — |
+| momentos_screen | Dirección | Las páginas de tus momentos, volver | — |
 | album_screen | Dirección | Leyendas, jugadores, por temporada, años, volver | — |
 | tecnico_screen | Dirección | Rasgos y sus opciones, al azar (A), guardar (G), volver | — |
 | team_screen | Dirección | Jugadores, banco, reservas, ficha (V), comparar (X), formación, estilo, mentalidad, auto, confirmar, cancelar | — |

@@ -231,6 +231,7 @@ TARJETAS = {
         ("COPA NACIONAL", "Tu llave y las de los demás países", 'copa_nacional_screen'),
         ("HISTORIAL DE CARRERA", "Tus temporadas y títulos", 'career_screen'),
         ("ÁLBUM DEL CLUB", "Los jugadores que has tenido y lo que hicieron contigo", 'album_screen'),
+        ("MOMENTOS", "Títulos, debuts y despedidas para volver a ver", 'momentos_screen'),
         ("OTRAS LIGAS", "Las 22 ligas en vivo", 'otras_ligas_screen'),
         ("OBJETIVOS", "Lo que exige la directiva y su confianza", 'objetivos_screen'),
         ("MI CONTRATO", "Sueldo, años, patrimonio y renovación", 'contrato_dt_screen'),   # v3.2.0
@@ -1458,6 +1459,16 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             return 'gala_balon_screen'
         if (estado.get('datos_carrera') or {}).get('copa_nac_festejo'):     # ganaste la copa de tu país
             return 'copa_nacional_screen'
+        try:                                              # un título, un fichaje de cartel, un debut… se cuentan en escena
+            from alpha_football import momentos
+            _hoy = (estado.get('temporada', 1), getattr(liga, 'jornada_actual', 1), len(getattr(liga, 'equipos', ())))
+            if estado.get('_momentos_copa') != _hoy:
+                estado['_momentos_copa'] = _hoy
+                momentos.revisar_copa(estado)
+            if momentos.pendiente(estado) and not estado.get('_avanzando_dias'):
+                return 'momento_screen'
+        except Exception as e_mom:
+            logger.error(f"Error al buscar grandes momentos: {e_mom}")
 
         # v3.8.0: las copas (motor de competiciones) avanzan sin abrir su pantalla. Solo se
         # sincroniza cuando cambia la temporada, la jornada o el club del user.

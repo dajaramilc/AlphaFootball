@@ -381,6 +381,7 @@ _TEXTO_TARJETA = {
     'stats_screen': "Goleadores, asistidores, vallas invictas y mejores notas de la liga y tu equipo.",
     'copa_screen': "Tu copa internacional: fase de liga o grupos, llaves y estadísticas.",
     'copa_nacional_screen': "La llave de la copa de cada país: tu camino va resaltado.",
+    'momentos_screen': "Los grandes momentos de tu carrera, para volver a verlos.",
     'rivales_screen': "Tu historial contra cada club, con los clásicos y los enemigos primero.",
     'career_screen': "Tus temporadas anteriores, títulos y récords como DT.",
     'album_screen': "Todos los jugadores que has tenido y lo que hicieron contigo.",
@@ -487,6 +488,17 @@ def _ayuda_rivales(estado: dict) -> list:
 
 
 AYUDA['rivales_screen'] = _ayuda_rivales
+
+
+def _ayuda_momentos(estado):
+    from alpha_football.ui import manga as M, momentos_screen as MS
+    return [
+        (pygame.Rect(20, 66, MS.COLS * 312 - 12, 608), "Las páginas", "Cada una es un momento: títulos, ascensos, fichajes de cartel, debuts, cifras redondas y despedidas. Enter o clic la vuelve a contar."),
+        (M.R_VOLVER, "Volver", "Regresa a la oficina (también ESC)."),
+    ]
+
+
+AYUDA['momentos_screen'] = _ayuda_momentos
 
 
 # ---------------------------------------------------------------- opciones (principal / playlist)

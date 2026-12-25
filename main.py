@@ -183,6 +183,8 @@ MODULOS_PANTALLA = {
     'tecnico_screen': 'alpha_football.ui.tecnico_screen',
     'album_screen': 'alpha_football.ui.album_screen',
     'rivales_screen': 'alpha_football.ui.rivales_screen',
+    'momento_screen': 'alpha_football.ui.momento_screen',
+    'momentos_screen': 'alpha_football.ui.momentos_screen',
     'torneo_libre_screen': 'alpha_football.ui.torneo_libre_screen',
 }
 
