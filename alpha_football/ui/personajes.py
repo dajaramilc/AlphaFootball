@@ -16,7 +16,9 @@ de la cara, que mide unos 200 de alto.
 from __future__ import annotations
 
 import math
+import threading
 import zlib
+from contextlib import contextmanager
 from typing import Any, Optional
 
 import pygame
@@ -35,8 +37,24 @@ COLORES = {'negro': (22, 130), 'castano': (66, 168), 'castano_claro': (112, 214)
 
 
 # ════════════════════════════════════════════════════════════ pluma
+_tinta = threading.local()
+
+
+@contextmanager
+def con_paleta(paleta: Optional[dict]):
+    """Lo que se pinte dentro (en este hilo) cambia cada gris por el color de `paleta`: así salen a color los grandes momentos."""
+    antes, _tinta.paleta = getattr(_tinta, 'paleta', None), paleta
+    try:
+        yield
+    finally:
+        _tinta.paleta = antes
+
+
 def _gris(c):
-    return (c, c, c) if isinstance(c, int) else c
+    if not isinstance(c, int):
+        return c
+    paleta = getattr(_tinta, 'paleta', None)
+    return paleta.get(c, (c, c, c)) if paleta else (c, c, c)
 
 
 def _ruido(n: float) -> float:

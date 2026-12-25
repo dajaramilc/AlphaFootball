@@ -225,6 +225,7 @@ class Persona:
     dorsal: Optional[pygame.Surface] = None
     clave: tuple = field(default=())
     espalda: Optional[pygame.Surface] = None
+    paleta: Optional[dict] = None       # gris -> color de piel y pelo (personajes.con_paleta); None: en tinta, como siempre
 
 
 def _sombra(color):
