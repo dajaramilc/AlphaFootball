@@ -122,6 +122,27 @@ def test_ficha_y_partida_vieja():
     print("  textos de la ficha, partida vieja y datos rotos: OK")
 
 
+def test_partida_vieja_recibe_la_ciudad_de_su_club():
+    e = _e()
+    nombre = C.nombre_club(e)
+    hoy = C.niveles_de_club(e['mi_equipo'], *C._division(e))
+    todas = e['datos_carrera'].setdefault('ciudad', {})
+    k_obra, k_hecha = [k for k in C.ORDEN if hoy[k] > 1][:2]
+    ref = {k: 1 for k in C.ORDEN_VIEJO}
+    todas[nombre] = {'ref': dict(ref), 'nivel': {**ref, k_hecha: 2}, 'obras': [{'k': k_obra, 'a': 2, 'total': 10, 'hechos': 3}]}
+    c = C.asegurar(e)
+    for k in C.ORDEN:
+        if k in (k_obra, k_hecha):
+            assert c['ref'][k] == 1, k                          # lo tuyo no se toca
+        else:
+            assert c['ref'][k] == c['nivel'][k] == hoy[k], k    # y lo demás, sin ventaja
+    assert C.extra(e, k_hecha) == 1 and C.mantenimiento_anual(e) == C.mantenimiento_de(e, k_hecha, 1)
+    c['ref'] = dict(c['ref'], **{k_hecha: 1})
+    antes = json.dumps(c, sort_keys=True)
+    assert json.dumps(C.asegurar(e), sort_keys=True) == antes   # una sola vez
+    print("  partida vieja: recibe la ciudad de su club sin perder lo construido: OK")
+
+
 def test_cambiar_de_club():
     e = rico()
     parejo(e, 3)
@@ -331,7 +352,7 @@ def test_fallas_de_la_revision():
     e = rico()                                                          # con una obra en marcha no se pide una pareja de dos
     parejo(e, C.NIVEL_PAREJA - 1)
     c = C.asegurar(e)
-    c['obras'] = [{'k': 'estadio', 'a': C.NIVEL_PAREJA}]
+    c['obras'] = [{'k': 'estadio', 'a': C.NIVEL_PAREJA, 'total': 60, 'hechos': 5, 'ultimo': C.hoy(e).isoformat()}]
     for semilla in range(150):
         o = C.crear_objetivo(e, random.Random(semilla))
         if o['tipo'] == 'pareja':
@@ -538,12 +559,14 @@ elif __name__ == '__main__':
     test_nivel_tipico_no_cambia_nada()
     test_construir_reglas_y_efectos()
     test_ficha_y_partida_vieja()
+    test_partida_vieja_recibe_la_ciudad_de_su_club()
     test_cambiar_de_club()
     test_capataz_y_ayuda()
     test_objetivo_de_la_directiva()
     test_especialidades_encargados_y_parejas()
     test_sucesos()
     test_guardado_y_dos_temporadas()
+    test_fallas_de_la_revision()
     test_pantalla()
     test_perspectiva()
     test_equilibrio()
