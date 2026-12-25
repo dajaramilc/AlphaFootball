@@ -37,7 +37,7 @@ AJUSTES = (('pantalla', "PANTALLA COMPLETA", "Ocupa todo el monitor, como los gr
            ('daltonicos', "COLORES PARA DALTÓNICOS", "Lo rojo lleva además trama, puntos o letra."),
            ('animaciones', "MENOS MOVIMIENTO", "Sin temblores, parpadeos ni transiciones."),
            ('explicaciones', "EXPLICACIONES", "Un cartel al quedarte quieto sobre un dato."),
-           ('sonidos', "SONIDOS DEL MENÚ", "Al moverte, elegir, entrar y volver."))
+           ('sonidos', "SONIDOS", "Los del menú y el grito de gol de la hinchada."))
 
 
 def items_opciones(estado: dict) -> list:

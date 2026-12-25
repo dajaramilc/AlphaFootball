@@ -84,6 +84,17 @@ def test_volumen_y_apagado():
         audio.CURRENT_VOLUME = antes
 
 
+def test_el_gol_no_se_repite():
+    limpio()
+    salen = [S.gol() for _ in range(40)]
+    assert set(salen) == set(S.GOLES) and all(a != b for a, b in zip(salen, salen[1:])), salen
+    assert oidos == salen, oidos
+    S.callar_gol()
+    for n in S.GOLES:
+        s = pygame.mixer.Sound(str(rutas.raiz_juego() / 'alpha_football/assets/sonidos' / f'{n}.wav'))
+        assert 4 < s.get_length() < 8, (n, s.get_length())
+
+
 def test_opciones_cabe():
     r = O.rects_opciones(); cajas = [r[c] for c, _t, _d in O.AJUSTES]
     assert 'sonidos' in O.ITEMS_OPCIONES

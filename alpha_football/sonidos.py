@@ -4,10 +4,12 @@ ALPHA FOOTBALL — Efectos de sonido de los menús
 main.py llama a `eventos()` con lo que hizo el jugador en el cuadro y a `pantalla()` con lo que quedó dibujado; ninguna
 pantalla tiene que pedir su sonido. Suenan al volumen del juego y se apagan en OPCIONES (preferencia 'sonidos').
 Los .wav salen de herramientas/generar_sonidos.py.
+El grito de gol lo pide el partido con `gol()`: hay tres, de herramientas/generar_goles.py.
 """
 from __future__ import annotations
 
 import logging
+import random
 
 import pygame
 
@@ -16,13 +18,14 @@ from alpha_football import rutas
 logger = logging.getLogger(__name__)
 
 NOMBRES = ('mover', 'elegir', 'entrar', 'volver', 'pestana')
+GOLES = ('gol_tribuna', 'gol_estallido', 'gol_ronco')
 FLECHAS = (pygame.K_LEFT, pygame.K_RIGHT, pygame.K_UP, pygame.K_DOWN)
 ACEPTAR = (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE)
 ENTRE_PASOS = 55            # ms: con la flecha sostenida no se amontonan
 MAX_CAMINO = 40
 
 _sonidos: dict = {}
-_v = {'activos': None, 'ultimo': -1000, 'encima': None, 'clave': None, 'camino': []}
+_v = {'activos': None, 'ultimo': -1000, 'encima': None, 'clave': None, 'camino': [], 'gol': None, 'canal_gol': None}
 
 
 def activos() -> bool:
@@ -50,10 +53,30 @@ def tocar(nombre: str, fuerza: float = 1.0) -> bool:
             return False
         canal.set_volume(min(1.0, audio.CURRENT_VOLUME * fuerza))
         canal.play(_sonidos[nombre])
+        if nombre in GOLES:
+            _v['canal_gol'] = canal
         return True
     except Exception as e:
         logger.debug(f"No sonó «{nombre}»: {e}")
         return False
+
+
+def gol(mio: bool = True) -> str:
+    """La hinchada grita el gol: uno de los tres gritos, nunca el mismo dos veces seguidas. El del rival se oye más lejos."""
+    callar_gol(150)
+    _v['gol'] = random.choice([g for g in GOLES if g != _v['gol']])
+    tocar(_v['gol'], 1.0 if mio else .5)
+    return _v['gol']
+
+
+def callar_gol(ms: int = 700) -> None:
+    """El grito se apaga de a poco (se saltó la página del gol o el partido sigue)."""
+    canal, _v['canal_gol'] = _v['canal_gol'], None
+    try:
+        if canal is not None and canal.get_sound() in [_sonidos.get(g) for g in GOLES]:
+            canal.fadeout(ms)
+    except Exception as e:
+        logger.debug(f"No se pudo callar el gol: {e}")
 
 
 def _paso(fuerza: float = 1.0) -> None:

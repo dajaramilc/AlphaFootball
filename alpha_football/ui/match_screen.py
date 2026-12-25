@@ -12,6 +12,7 @@ from typing import Any, Optional
 import pygame
 
 from alpha_football import formaciones as F
+from alpha_football import sonidos
 from alpha_football.ui import gol_animado as GA
 from alpha_football.ui import manga, navegacion
 from alpha_football.ui import partido_visual as PV
@@ -1208,6 +1209,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
               and (pygame.time.get_ticks() < estado.get('sim_pausa_hasta', 0) or estado['sim_flash_goles'] > 0)):
             estado['sim_pausa_hasta'] = 0
             estado['sim_flash_goles'], saltado = 0, True
+            sonidos.callar_gol()
             _siguiente_aviso(estado)          # Enter salta solo el aviso actual, no toda la cola
             teclas = [k for k in teclas if k not in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE)]
             teclas_ev = [ev for ev in teclas_ev if ev.key not in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE)]
@@ -1275,7 +1277,12 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             try:
                 if saltado:                       # acaba de abrirse el siguiente de la cola
                     pasados = 0
-                PV.pagina_gol(screen, estado, local, visitante, estado['sim_gol_vineta'], pasados, animado)
+                plan = estado['sim_gol_vineta']
+                if not plan.get('gritado') and not estado.get('sim_gol_espera') and (
+                        not animado or pasados >= sum(plan['tiempos'][:2])):      # cuando la pelota toca la red
+                    plan['gritado'] = True
+                    sonidos.gol(plan['tono'] != 'rival')
+                PV.pagina_gol(screen, estado, local, visitante, plan, pasados, animado)
             except Exception as e_gol:
                 logger.error(f"No se pudo dibujar el gol: {e_gol}", exc_info=True)
                 estado['sim_flash_goles'] = 0
