@@ -135,7 +135,9 @@ def _correo_objetivos(estado: dict, obj: dict) -> None:
         ref = int(obj.get('presupuesto_ref', 0) or 0)
         m = lambda v: f"${v / 1_000_000:.1f}M"
         om, oj = definir_objetivo_marca(estado), definir_objetivo_juveniles(estado)   # v4.7.0
-        extra = (f"Marca: {om['texto']}.\n" if om else "") + (f"Juveniles: {oj['texto']}.\n" if oj else "")
+        oc = definir_objetivo_ciudad(estado)
+        extra = (f"Marca: {om['texto']}.\n" if om else "") + (f"Juveniles: {oj['texto']}.\n" if oj else "") \
+            + (f"Ciudad deportiva: {oc['texto']}.\n" if oc else "")
         C.enviar(estado, 'directiva', f"Objetivos de la temporada {obj.get('temporada', estado.get('temporada', 1))}",
                  "Le comunicamos los objetivos que la directiva fija para esta temporada.\n\n"
                  f"Objetivo deportivo: {obj.get('texto', '')}. Ranking de la plantilla por media: "
@@ -333,6 +335,7 @@ def evaluar_temporada(estado: dict, posicion: int) -> dict:
     nac_ev = evaluar_objetivo_nacional(estado, temporada_fin)
     marca_ev = evaluar_objetivo_secundario(estado, 'objetivo_marca', temporada_fin)          # v4.7.0
     juveniles_ev = evaluar_objetivo_secundario(estado, 'objetivo_juveniles', temporada_fin)
+    ciudad_ev = evaluar_objetivo_secundario(estado, 'objetivo_ciudad', temporada_fin)
     from alpha_football import carrera_dt as CD
     indem = 0
     if despido:
@@ -357,7 +360,7 @@ def evaluar_temporada(estado: dict, posicion: int) -> dict:
         veredicto = 'neutro'
     info = {'temporada': obj.get('temporada'), 'texto': obj.get('texto', ''), 'posicion': posicion,
             'resultado': resultado, 'monto': monto, 'despido': despido, 'veredicto': veredicto,
-            'copa': copa_ev, 'copa_nac': nac_ev, 'marca': marca_ev, 'juveniles': juveniles_ev, 'calif': calif_dt(estado), 'confianza': confianza(estado), 'indemnizacion': indem,
+            'copa': copa_ev, 'copa_nac': nac_ev, 'marca': marca_ev, 'juveniles': juveniles_ev, 'ciudad': ciudad_ev, 'calif': calif_dt(estado), 'confianza': confianza(estado), 'indemnizacion': indem,
             'fallos_financieros': fallos_fin, 'deuda': deuda, 'perdon': perdon,
             'sancion': dict(sancion) if sancion else None}     # v0.4.17.0
     info['motivos'] = motivos_fallo(info)
@@ -510,6 +513,7 @@ def cambiar_de_club(estado: dict, nuevo) -> None:
     dc.pop('objetivo_copa_nac', None)
     dc.pop('objetivo_marca', None)       # v4.7.0: se vuelven a fijar para el club nuevo
     dc.pop('objetivo_juveniles', None)
+    dc.pop('objetivo_ciudad', None)
     dc['advertencia_dt'] = False
     dc.pop('pedido', None)
     dc.pop('credito_titulo', None)       # el título era con el club viejo
@@ -829,7 +833,7 @@ def evaluar_objetivo_nacional(estado: dict, temporada_fin: int) -> Optional[dict
 # --- v4.7.0: objetivos de Marca y Juveniles (solo calificación, como el internacional) ---
 CALIF_SECUNDARIO = {'cumplido': 4, 'fallado': -3}
 EDAD_ALTA = 27.5
-NOMBRE_SECUNDARIO = {'objetivo_marca': 'Marca', 'objetivo_juveniles': 'Juveniles'}
+NOMBRE_SECUNDARIO = {'objetivo_marca': 'Marca', 'objetivo_juveniles': 'Juveniles', 'objetivo_ciudad': 'Ciudad deportiva'}
 
 
 def _edad_media(equipo) -> float:
@@ -927,6 +931,29 @@ def definir_objetivo_juveniles(estado: dict, rng: Optional[random.Random] = None
     return oc
 
 
+def definir_objetivo_ciudad(estado: dict, rng: Optional[random.Random] = None) -> Optional[dict]:
+    """Lo que la directiva pide esta temporada en la ciudad deportiva: siempre algo (ciudad.crear_objetivo)."""
+    oc = _vigente(estado, 'objetivo_ciudad')
+    if oc is not None:
+        return oc
+    try:
+        from alpha_football import ciudad
+        datos = ciudad.crear_objetivo(estado, rng)
+    except Exception as e:
+        logger.error(f"No se pudo fijar el objetivo de la ciudad: {e}", exc_info=True)
+        return None
+    if not datos:
+        return None
+    oc = {'temporada': int(estado.get('temporada', 1) or 1), 'club': estado['mi_equipo'].nombre, 'cumplido': False, **datos}
+    _dc(estado)['objetivo_ciudad'] = oc
+    return oc
+
+
+DEFINIR_SECUNDARIO = {'objetivo_marca': definir_objetivo_marca, 'objetivo_juveniles': definir_objetivo_juveniles,
+                      'objetivo_ciudad': definir_objetivo_ciudad}
+TIPOS_CIUDAD = ('nivel', 'obra', 'medio', 'pareja', 'encargados', 'conservar')
+
+
 def _nuevos(estado: dict, oc: dict) -> list:
     mi = estado.get('mi_equipo')
     ids = set(oc.get('ids_inicio') or [])
@@ -941,6 +968,9 @@ def progreso_secundario(estado: dict, oc: dict) -> float:
     if oc.get('cumplido'):
         return 1.0
     t, meta = oc.get('tipo'), oc.get('meta') or 0
+    if t in TIPOS_CIUDAD:
+        from alpha_football import ciudad
+        return max(0.0, min(1.0, ciudad.avance_objetivo(estado, oc)[0]))
     if t == 'valor':     # el aporte del espaldarazo es deuda: no sube el valor
         from alpha_football.finanzas import valor_club
         f = (valor_club(mi, estado) - deuda_espaldarazo(estado)) / meta if meta > 0 else 0.0
@@ -968,10 +998,10 @@ def cumplido_secundario(estado: dict, oc: dict) -> bool:
 
 
 def revisar_objetivos_secundarios(estado: dict) -> None:
-    """Tras cada jornada: si Marca o Juveniles se cumplen, quedan cumplidos y avisa una vez."""
-    for clave in ('objetivo_marca', 'objetivo_juveniles'):
+    """Tras cada jornada: si Marca, Juveniles o Ciudad se cumplen, quedan cumplidos y avisa una vez."""
+    for clave, definir in DEFINIR_SECUNDARIO.items():
         try:
-            oc = (definir_objetivo_marca if clave == 'objetivo_marca' else definir_objetivo_juveniles)(estado)
+            oc = definir(estado)
             if not oc or oc.get('cumplido') or not cumplido_secundario(estado, oc):
                 continue
             oc['cumplido'] = True
@@ -992,6 +1022,9 @@ def evaluar_objetivo_secundario(estado: dict, clave: str, temporada_fin: int) ->
         return None
     # 'valor' se juzga con lo logrado en las jornadas: los premios de cierre ya entraron al saldo
     hecho = bool(oc.get('cumplido')) if oc.get('tipo') == 'valor' else cumplido_secundario(estado, oc)
+    if not hecho and clave == 'objetivo_ciudad':      # con la obra pedida en marcha al cierre, vale
+        from alpha_football import ciudad
+        hecho = ciudad.avance_objetivo(estado, oc, al_cierre=True)[0] >= 1.0
     resultado = 'cumplido' if hecho else 'fallado'
     ajustar_calif(estado, CALIF_SECUNDARIO[resultado])
     return {'texto': oc.get('texto', ''), 'resultado': resultado}
@@ -1200,7 +1233,7 @@ def _fallos_evaluacion(info: dict) -> tuple:
     nac = info.get('copa_nac')
     if nac and nac.get('resultado') == 'fallado':
         secundarios.append(f"la copa nacional ({nac.get('alcanzada', '?')}; la meta era: {nac.get('texto', '')})")
-    for clave, nombre in (('marca', 'Marca'), ('juveniles', 'Juveniles')):
+    for clave, nombre in (('marca', 'Marca'), ('juveniles', 'Juveniles'), ('ciudad', 'Ciudad deportiva')):
         ev = info.get(clave)
         if ev and ev.get('resultado') == 'fallado':
             secundarios.append(f"el objetivo de {nombre} ({ev.get('texto', '')})")
@@ -1249,7 +1282,7 @@ def texto_evaluacion(info: dict) -> str:
         detalle.append(f"Copa: {info['copa'].get('resultado', '?')}")
     if info.get('copa_nac'):
         detalle.append(f"Copa nacional: {info['copa_nac'].get('resultado', '?')}")
-    for clave, nombre in (('marca', 'Marca'), ('juveniles', 'Juveniles')):     # v4.7.0
+    for clave, nombre in (('marca', 'Marca'), ('juveniles', 'Juveniles'), ('ciudad', 'Ciudad deportiva')):     # v4.7.0
         if info.get(clave):
             detalle.append(f"{nombre}: {info[clave].get('resultado', '?')}")
     partes.append("\n\n" + " · ".join(detalle) + ".")

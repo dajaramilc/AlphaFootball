@@ -183,6 +183,9 @@ def para_partido(estado: dict, local, visitante, match_mode: str = "liga") -> Am
         if mi is not None and getattr(local, "id", None) == getattr(mi, "id", -1):
             from alpha_football import ciudad      # tu estadio empuja cuando juegas en casa (1.0 sin obras)
             amb.rinde["l"] *= ciudad.factor(estado, "empuje")
+        elif mi is not None and getattr(visitante, "id", None) == getattr(mi, "id", -1):
+            from alpha_football import ciudad      # y tu sala de análisis viaja contigo
+            amb.rinde["v"] *= ciudad.factor(estado, "rinde")
         for lado, (_n, calif) in dt.items():
             capaz = 0.5 if calif is None else max(0.0, min(1.0, calif / 100))
             sorteo = random.Random(f"vispera|{amb.clave}|{lado}").random()

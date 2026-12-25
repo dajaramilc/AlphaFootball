@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 """
-ALPHA FOOTBALL — el dibujo de la ciudad deportiva (tinta; color solo en escudos, banderas y camisetas).
+ALPHA FOOTBALL — los edificios de la ciudad deportiva, a todo color y con tinta gruesa.
 
-El panorama mide ANCHO × ALTO. Se compone en tres capas: el cielo (día o noche), lo que se mueve detrás
-(nubes) y la tierra con los edificios, que se dibuja una vez al doble de tamaño y se guarda. Encima van las
-cosas vivas, en cada cuadro. Cada edificio tiene un dibujo distinto en cada nivel (1 a 5).
+Cada edificio tiene un dibujo por nivel (1 a 5) hecho en tonos (G1…G5, P); la paleta de cada uno convierte esos
+tonos en sus colores. `sprite` lo pinta una vez (con su sombra y su luz según la hora) y ciudad_escena.py arma con
+eso el panorama. Aquí están los siete de siempre; los tres nuevos y las especialidades, en ciudad_edificios.py.
 """
 from __future__ import annotations
 
@@ -22,39 +22,67 @@ ANCHO, ALTO = 916, 636
 K = 2                                   # se dibuja al doble y se reduce: bordes suaves
 T, P = M.TINTA, M.PAPEL
 G1, G2, G3, G4, G5 = (236, 236, 236), (210, 210, 210), (170, 170, 170), (120, 120, 120), (72, 72, 72)
-LUZ = (255, 255, 255)
+VIDRIO, REFLEJO, BOMBILLO = (126, 188, 218), (206, 234, 244), (255, 216, 122)
+PASTO, PASTO_CLARO, TIERRA, AGUA = (92, 164, 84), (118, 188, 98), (196, 150, 98), (92, 178, 206)
+PIELES = ((250, 214, 178), (226, 172, 126), (178, 118, 78), (118, 76, 52))
 
-# Dónde va cada uno: (centro, piso, medio ancho, alto máximo)
-SITIOS = {
-    'ojeadores': (104, 330, 88, 225), 'estadio': (456, 330, 250, 275), 'tienda': (812, 330, 92, 205),
-    'academia': (118, 560, 104, 158), 'entrenamiento': (388, 560, 156, 146), 'gimnasio': (634, 560, 84, 152),
-    'clinica': (814, 560, 90, 158),
+# Los colores de cada edificio: pared, pared en sombra, detalle, metal, techo y molduras
+PALETAS = {
+    'estadio': ((234, 224, 204), (212, 196, 170), (184, 166, 142), (112, 126, 148), (62, 74, 100), (252, 247, 234)),
+    'entrenamiento': ((240, 226, 190), (214, 190, 146), (176, 160, 134), (112, 130, 120), (40, 92, 74), (252, 248, 236)),
+    'academia': ((214, 116, 84), (188, 94, 70), (226, 164, 112), (134, 86, 72), (82, 58, 66), (253, 240, 214)),
+    'clinica': ((222, 243, 238), (166, 218, 212), (128, 196, 190), (84, 146, 152), (34, 112, 122), (250, 253, 250)),
+    'gimnasio': ((250, 194, 84), (232, 162, 60), (236, 134, 58), (150, 98, 56), (98, 60, 50), (255, 244, 214)),
+    'tienda': ((198, 160, 214), (170, 128, 192), (222, 178, 208), (128, 92, 146), (88, 52, 110), (252, 242, 250)),
+    'ojeadores': ((140, 178, 216), (108, 146, 192), (172, 200, 224), (82, 106, 142), (40, 62, 104), (244, 249, 253)),
+    'residencia': ((252, 226, 168), (238, 200, 134), (214, 156, 100), (148, 110, 84), (198, 82, 56), (255, 248, 228)),
+    'analisis': ((104, 116, 170), (80, 90, 142), (126, 200, 206), (66, 74, 116), (38, 42, 80), (232, 238, 252)),
+    'plaza': ((238, 214, 174), (218, 186, 142), (198, 160, 118), (140, 112, 88), (116, 74, 58), (255, 248, 230)),
 }
+# medio ancho y alto con que están dibujados
+TAMANOS = {'estadio': (250, 275), 'entrenamiento': (156, 146), 'academia': (104, 158), 'clinica': (90, 158),
+           'gimnasio': (84, 152), 'tienda': (92, 205), 'ojeadores': (88, 236), 'residencia': (98, 150),
+           'analisis': (84, 200), 'plaza': (150, 132)}
+HORAS = ('amanecer', 'dia', 'atardecer', 'noche')
+TINTES = {'amanecer': (255, 226, 216), 'dia': None, 'atardecer': (255, 206, 172), 'noche': (112, 120, 184)}
+
+
+def mezcla(a, b, f: float) -> tuple:
+    """El color `a` con una parte `f` de `b`."""
+    return tuple(round(x + (y - x) * f) for x, y in zip(a[:3], b[:3]))
 
 
 class Pluma:
-    """Dibuja en unidades del panorama sobre una superficie K veces más grande."""
+    """Dibuja en unidades propias del edificio sobre una superficie `k` veces más grande. `escala` es a cuánto se
+    verá al final (para que las letras nunca bajen de 14 px)."""
 
-    def __init__(self, s: pygame.Surface, uno: tuple, dos: tuple, equipo, azar: random.Random):
+    def __init__(self, s: pygame.Surface, uno: tuple, dos: tuple, equipo, azar: random.Random, cual: str = 'plaza',
+                 k: float = K, escala: float = 1.0, hoja: tuple = PASTO):
+        self.k, self.escala, self.hoja = k, escala, hoja
+        self.pal = dict(zip((G1, G2, G3, G4, G5, P), PALETAS[cual]))
         self.s, self.uno, self.dos, self.equipo, self.azar = s, uno, dos, equipo, azar
         self.brillo: pygame.Surface | None = None   # de noche: lo encendido; lo que se dibuja encima lo tapa
         self.vivos: list = []           # (qué, x, y, ...): lo que se anima encima
         self.sin_letras = False         # en las miniaturas: al reducirlas, las letras quedarían ilegibles
 
+    def c(self, color):
+        """El tono, con el color de este edificio."""
+        return self.pal.get(color, color) if isinstance(color, tuple) else color
+
     def _p(self, pts):
-        return [(x * K, y * K) for x, y in pts]
+        return [(x * self.k, y * self.k) for x, y in pts]
 
     def poli(self, pts, relleno=None, borde: float = 2, color=T):
         q = self._p(pts)
         if relleno is not None:
-            pygame.draw.polygon(self.s, relleno, q)
+            pygame.draw.polygon(self.s, self.c(relleno), q)
             if self.brillo is not None:
                 pygame.draw.polygon(self.brillo, (0, 0, 0, 0), q)
         if borde:
             self.linea_q(q, borde, color, True)
 
     def linea_q(self, q, w, color, cerrar=False):
-        g = max(1, round(w * K))
+        g, color = max(1, round(w * self.k)), self.c(color)
         for a, b in zip(q, q[1:] + ([q[0]] if cerrar else [])):
             pygame.draw.line(self.s, color, a, b, g)
         if g > 3:
@@ -67,17 +95,28 @@ class Pluma:
     def trazo(self, pts, w: float = 2, color=T):
         self.linea_q(self._p(pts), w, color)
 
+    def costado(self, x, y, w, h, color, fondo: float = 12):
+        """El lado en sombra y la tapa: lo que vuelve bloque a una fachada."""
+        color, sube = self.c(color), fondo * .5
+        self.poli([(x + w, y), (x + w + fondo, y - sube), (x + w + fondo, y + h - sube), (x + w, y + h)],
+                  mezcla(color, (40, 30, 70), .38), 2)
+        self.poli([(x, y), (x + fondo, y - sube), (x + w + fondo, y - sube), (x + w, y)], mezcla(color, (255, 255, 255), .35), 2)
+
     def caja(self, x, y, w, h, relleno=P, borde: float = 2):
+        if borde >= 2.4 and w >= 60 and h >= 38 and relleno in (G1, G2, P):       # los cuerpos grandes
+            self.costado(x, y, w, h, relleno)
+        elif relleno == G5 and w >= 110 and h <= 12:                              # y sus cornisas
+            self.costado(x, y, w, h, relleno)
         self.poli([(x, y), (x + w, y), (x + w, y + h), (x, y + h)], relleno, borde)
 
     def elipse(self, x, y, rx, ry, relleno=P, borde: float = 2):
-        r = pygame.Rect((x - rx) * K, (y - ry) * K, 2 * rx * K, 2 * ry * K)
+        r = pygame.Rect((x - rx) * self.k, (y - ry) * self.k, 2 * rx * self.k, 2 * ry * self.k)
         if relleno is not None:
-            pygame.draw.ellipse(self.s, relleno, r)
+            pygame.draw.ellipse(self.s, self.c(relleno), r)
             if self.brillo is not None:
                 pygame.draw.ellipse(self.brillo, (0, 0, 0, 0), r)
         if borde:
-            pygame.draw.ellipse(self.s, T, r, max(1, round(borde * K)))
+            pygame.draw.ellipse(self.s, T, r, max(1, round(borde * self.k)))
 
     def trama(self, pts, paso: float = 5, radio: float = 1.0, color=T):
         q = self._p(pts)
@@ -87,7 +126,7 @@ class Pluma:
         if caja.w < 1 or caja.h < 1:
             return
         capa = pygame.Surface(caja.size, pygame.SRCALPHA)
-        d, r = max(2, round(paso * K)), radio * K
+        d, r = max(2, round(paso * self.k)), radio * self.k
         for i, y in enumerate(range(0, caja.h, d)):
             for x in range((i % 2) * d // 2, caja.w, d):
                 pygame.draw.circle(capa, color, (x, y), r)
@@ -96,38 +135,46 @@ class Pluma:
         capa.blit(mascara, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
         self.s.blit(capa, caja.topleft)
 
+    def _cabe(self, t, px: int, ancho: float) -> int:
+        """El tamaño con que `t` se leerá a 14 px o más; 0 si no cabe en `ancho`."""
+        px = math.ceil(max(px, 14 / self.escala) * self.k)
+        return px if M.fuente(px, 'negrita').size(t)[0] <= ancho * self.k else 0
+
     def texto(self, t, x, y, px: int = 14, color=T, ancho: int = 200):
-        if self.sin_letras:
-            return
-        t, px = M.caber(t, ancho * K, px * K, 'negrita', 14 * K)
-        s = M.imagen_texto(t, px, 'negrita', color)
-        self.s.blit(s, s.get_rect(center=(x * K, y * K)))
+        px = 0 if self.sin_letras else self._cabe(t, px, ancho)
+        if px:
+            s = M.imagen_texto(t, px, 'negrita', self.c(color))
+            self.s.blit(s, s.get_rect(center=(x * self.k, y * self.k)))
 
     def letrero(self, t, x, y, ancho: int, alto: int = 18, fondo=T, color=P, px: int = 14):
-        if self.sin_letras:
+        if self.sin_letras or not self._cabe(t, px, ancho * 1.35):
             return
+        px = math.ceil(max(px, 14 / self.escala))
+        ancho = max(ancho, M.fuente(math.ceil(px * self.k), 'negrita').size(t)[0] / self.k + 10)
+        alto = max(alto, px + 5)
         self.caja(x - ancho / 2, y - alto / 2, ancho, alto, fondo, 2)
-        self.texto(t, x, y, px, color, ancho - 6)
+        self.texto(t, x, y, px, color, ancho)
         self.encender(x - ancho / 2, y - alto / 2, ancho, alto)
 
     def luz(self, x, y, w, h):
         if self.brillo is not None:
-            pygame.draw.polygon(self.brillo, (255, 255, 255, 255),
+            pygame.draw.polygon(self.brillo, (*BOMBILLO, 255),
                                 self._p([(x, y), (x + w, y), (x + w, y + h), (x, y + h)]))
 
     def encender(self, x, y, w, h):
         """De noche este pedazo conserva sus colores (letreros y avisos)."""
         if self.brillo is None:
             return
-        r = pygame.Rect(x * K - 2, y * K - 2, w * K + 4, h * K + 4).clip(self.s.get_rect())
+        r = pygame.Rect(x * self.k - 2, y * self.k - 2, w * self.k + 4, h * self.k + 4).clip(self.s.get_rect())
         self.brillo.fill((0, 0, 0, 0), r)
         self.brillo.blit(self.s, r.topleft, r)
 
     def ventana(self, x, y, w, h, cruz: bool = True):
-        self.caja(x, y, w, h, G4, 1.5)
+        self.caja(x, y, w, h, VIDRIO, 1.8)
+        self.poli([(x + 1.5, y + h * .7), (x + w * .55, y + 1.5), (x + w * .8, y + 1.5), (x + 1.5, y + h - 2)], REFLEJO, 0)
         if cruz and w > 7:
-            self.linea((x + w / 2, y), (x + w / 2, y + h), 1, P)
-        self.linea((x + 2, y + h - 3), (x + w / 2 - 1, y + 2), 1, G2)
+            self.linea((x + w / 2, y), (x + w / 2, y + h), 1.4, P)
+        self.linea((x - 1, y + h + 1), (x + w + 1, y + h + 1), 2.2, P)
         self.luz(x + 1.5, y + 1.5, w - 3, h - 3)
 
     def escudo(self, x, y, alto: int):
@@ -135,8 +182,8 @@ class Pluma:
             return
         try:
             from alpha_football.ui import escudos
-            s = escudos.insignia(self.equipo, int(alto * K))
-            r = s.get_rect(center=(x * K, y * K))
+            s = escudos.insignia(self.equipo, int(alto * self.k))
+            r = s.get_rect(center=(x * self.k, y * self.k))
             self.s.blit(s, r)
             if self.brillo is not None:
                 self.brillo.blit(s, r)
@@ -154,10 +201,11 @@ class Pluma:
 
     def monito(self, x, y, k: float = 1.0, camisa=None):
         """Una persona chiquita parada con los pies en (x, y)."""
-        self.linea((x - 2 * k, y - 8 * k), (x - 3 * k, y), 2.2 * k)
-        self.linea((x + 2 * k, y - 8 * k), (x + 3 * k, y), 2.2 * k)
-        self.caja(x - 4 * k, y - 18 * k, 8 * k, 11 * k, camisa or G2, 1.4)
-        self.elipse(x, y - 22 * k, 3.8 * k, 3.8 * k, P, 1.4)
+        for s in (-1, 1):
+            self.linea((x + s * 2 * k, y - 8 * k), (x + s * 3 * k, y), 2.6 * k, mezcla(T, self.dos, .25))
+        self.caja(x - 4.2 * k, y - 18 * k, 8.4 * k, 11 * k, camisa or G2, 1.6)
+        self.elipse(x, y - 22 * k, 4 * k, 4 * k, self.azar.choice(PIELES), 1.4)
+        self.poli([(x - 4 * k, y - 23 * k), (x, y - 27 * k), (x + 4 * k, y - 23 * k)], (52, 34, 28), 0)
 
     def bandera(self, x, y_base, alto):
         self.linea((x, y_base), (x, y_base - alto), 2)
@@ -165,16 +213,27 @@ class Pluma:
         self.vivos.append(('bandera', x, y_base - alto + 2))
 
     def arbol(self, x, y, k: float = 1.0):
-        self.linea((x, y), (x, y - 14 * k), 3 * k)
-        for dx, dy, r in ((-8, -20, 9), (8, -21, 9), (0, -30, 11)):
-            self.elipse(x + dx * k, y + dy * k, r * k, r * k, G3, 1.6)
-        self.trama([(x - 14 * k, y - 26 * k), (x + 14 * k, y - 26 * k), (x + 10 * k, y - 14 * k),
-                    (x - 10 * k, y - 14 * k)], 4, 0.9)
+        arbol(self, x, y, k)
+
+
+def arbol(p, x, y, k: float = 1.0) -> None:
+    """Copa de tres bolas con su luz y su sombra; el color lo pone la estación."""
+    hoja = p.hoja
+    p.elipse(x + 5 * k, y, 14 * k, 3.4 * k, mezcla(PASTO, T, .35), 0)
+    p.linea((x, y), (x, y - 16 * k), 5 * k)
+    p.linea((x, y - 1), (x, y - 16 * k), 2.6 * k, (134, 88, 58))
+    bolas = ((-9, -21, 10), (9, -22, 10), (0, -31, 12))
+    for dx, dy, r in bolas:
+        p.elipse(x + dx * k, y + dy * k, (r + 1.6) * k, (r + 1.6) * k, T, 0)
+    for dx, dy, r in bolas:
+        p.elipse(x + dx * k, y + dy * k, r * k, r * k, mezcla(hoja, (20, 50, 60), .28), 0)
+        p.elipse(x + (dx - 2) * k, y + (dy - 2) * k, r * .78 * k, r * .76 * k, hoja, 0)
+    p.elipse(x - 4 * k, y - 35 * k, 4 * k, 3 * k, mezcla(hoja, (255, 255, 220), .45), 0)
 
 
 # ════════════════════════════════════════════════════════════ piezas compartidas
 
-def _cancha(p: Pluma, cx, b, abajo, arriba, alto, pasto=G2, lineas=True):
+def _cancha(p: Pluma, cx, b, abajo, arriba, alto, pasto=PASTO, lineas=True):
     """Una cancha en perspectiva: `abajo` y `arriba` son los medios anchos; `alto`, su fondo."""
     esquinas = [(cx - abajo, b), (cx + abajo, b), (cx + arriba, b - alto), (cx - arriba, b - alto)]
     p.poli(esquinas, pasto, 2)
@@ -182,14 +241,15 @@ def _cancha(p: Pluma, cx, b, abajo, arriba, alto, pasto=G2, lineas=True):
     for i in range(0, n, 2):
         x0, x1 = -1 + 2 * i / n, -1 + 2 * (i + 1) / n
         p.poli([(cx + abajo * x0, b - 1), (cx + abajo * x1, b - 1), (cx + arriba * x1, b - alto + 1),
-                (cx + arriba * x0, b - alto + 1)], G1, 0)
+                (cx + arriba * x0, b - alto + 1)], PASTO_CLARO, 0)
     if lineas:
         medio = b - alto / 2
         am = (abajo + arriba) / 2
         p.poli([(cx - abajo + 8, b - 5), (cx + abajo - 8, b - 5), (cx + arriba - 5, b - alto + 5),
                 (cx - arriba + 5, b - alto + 5)], None, 1.6, P)
         p.linea((cx, b - 5), (cx, b - alto + 5), 1.6, P)
-        p.elipse(cx, medio, am * .17, alto * .2, None, 1.4)
+        aro = [(cx + am * .17 * math.cos(i * math.pi / 10), medio + alto * .2 * math.sin(i * math.pi / 10)) for i in range(20)]
+        p.poli(aro, None, 1.4, P)
 
 
 def _porteria(p: Pluma, x, y, w: float, h: float, lado: int):
@@ -202,17 +262,19 @@ def _porteria(p: Pluma, x, y, w: float, h: float, lado: int):
 
 
 def _publico(p: Pluma, x, y, w, h, paso: float = 8.0, lleno: float = .85):
-    """Gradería llena: cabecitas, algunas con la camiseta del club."""
+    """Gradería con las sillas del club y gente de todos los colores."""
+    silla = p.uno if sum(p.uno) > 150 else mezcla(p.uno, P, .25)
+    p.poli([(x, y), (x + w, y), (x + w, y + h), (x, y + h)], mezcla(silla, T, .22), 0)
     fila = y + 4
     while fila < y + h - 2:
+        p.linea((x, fila + 4.5), (x + w, fila + 4.5), 3, silla)
         cx = x + 4
         while cx < x + w - 3:
             if p.azar.random() < lleno:
-                camisa = p.azar.choice((p.uno, p.uno, p.dos, G3, P, G5))
-                p.elipse(cx, fila + 2.5, 2.6, 2.2, camisa, 0.8)
-                p.elipse(cx, fila - 1, 1.8, 1.8, P, 0.8)
+                camisa = p.azar.choice((p.uno, p.dos, p.uno, P, (232, 92, 74), (250, 200, 80), (84, 130, 190)))
+                p.elipse(cx, fila + 2.5, 2.8, 2.6, camisa, 0.7)
+                p.elipse(cx, fila - 1, 2, 2, p.azar.choice(PIELES), 0.7)
             cx += paso * .75
-        p.linea((x, fila + 5.5), (x + w, fila + 5.5), 1, G4)
         fila += paso
 
 
@@ -243,8 +305,9 @@ def _techo(p: Pluma, x0, x1, y, caida=10, grueso=9):
 def _estadio_1(p: Pluma, cx, b):
     pts = [(cx - 196, b - 4), (cx - 110, b + 1), (cx + 40, b - 6), (cx + 205, b - 2), (cx + 168, b - 74),
            (cx + 20, b - 82), (cx - 150, b - 76)]
-    p.poli(pts, G2, 2)
-    p.trama(pts, 9, 1.0, G5)
+    p.poli(pts, TIERRA, 2.4)
+    p.poli([(cx + (x - cx) * .7, b - 40 + (y - b + 40) * .6) for x, y in pts], mezcla(TIERRA, PASTO, .55), 0)
+    p.trama(pts, 11, 1.0, mezcla(TIERRA, T, .35))
     p.elipse(cx, b - 40, 34, 12, None, 1.6)
     p.linea((cx - 4, b - 7), (cx + 3, b - 78), 1.6, P)
     _porteria(p, cx - 150, b - 30, 16, 30, -1)
@@ -402,8 +465,9 @@ def _estadio_5(p: Pluma, cx, b):
 def _campo_1(p: Pluma, cx, b):
     pts = [(cx - 140, b - 12), (cx - 60, b - 2), (cx + 50, b - 8), (cx + 142, b - 4), (cx + 118, b - 66),
            (cx + 10, b - 78), (cx - 108, b - 70)]
-    p.poli(pts, G2, 2)
-    p.trama(pts, 8, 1.0, G5)
+    p.poli(pts, TIERRA, 2.4)
+    p.poli([(cx + (x - cx) * .7, b - 38 + (y - b + 38) * .6) for x, y in pts], mezcla(TIERRA, PASTO, .55), 0)
+    p.trama(pts, 10, 1.0, mezcla(TIERRA, T, .35))
     for x, y in ((cx - 96, b - 48), (cx - 92, b - 22), (cx + 100, b - 46), (cx + 104, b - 20)):
         p.elipse(x, y, 9, 6, G3, 2)
         p.linea((x - 4, y - 2), (x + 1, y - 4), 1)
@@ -415,19 +479,17 @@ def _campo_1(p: Pluma, cx, b):
 
 
 def _campo_2(p: Pluma, cx, b):
-    _cancha(p, cx, b - 4, 142, 112, 74, G2, False)
+    _cancha(p, cx, b - 4, 142, 112, 74, PASTO, False)
     p.poli([(cx - 130, b - 10), (cx + 130, b - 10), (cx + 104, b - 72), (cx - 104, b - 72)], None, 1.6, P)
     _porteria(p, cx + 112, b - 30, 18, 36, 1)
     p.trazo([(cx + 108, b - 58), (cx + 56, b - 58), (cx + 64, b - 16), (cx + 122, b - 16)], 1.6, P)
     for i in range(5):
         x = cx - 90 + i * 30
-        p.poli([(x - 6, b - 18), (x + 6, b - 18), (x, b - 34)], P, 2)
-        p.linea((x - 3, b - 25), (x + 3, b - 25), 2.4, G4)
+        p.poli([(x - 6, b - 8), (x + 6, b - 8), (x, b - 24)], (244, 124, 48), 2)
+        p.linea((x - 3, b - 15), (x + 3, b - 15), 2.4, P)
+    p.vivos.append(('juego', cx, b - 4, 142, 112, 74, 4))
     p.caja(cx - 144, b - 100, 20, 28, G1)
     p.caja(cx - 140, b - 108, 12, 8, G4)
-    p.monito(cx - 40, b - 44, 1.3, p.uno)
-    p.monito(cx + 14, b - 56, 1.2, p.uno)
-    p.vivos.append(('balon', cx + 40, b - 32, 34, 18))
 
 
 def _reja(p: Pluma, x0, x1, y, alto):
@@ -444,16 +506,13 @@ def _campo_3(p: Pluma, cx, b):
     _cancha(p, cx, b - 4, 152, 122, 84)
     _porteria(p, cx - 134, b - 33, 14, 32, -1)
     _porteria(p, cx + 134, b - 33, 14, 32, 1)
+    p.vivos.append(('juego', cx, b - 4, 152, 122, 84, 6))
     p.caja(cx - 46, b - 106, 92, 14, G5)                              # el banco techado
     p.poli([(cx - 52, b - 106), (cx + 52, b - 106), (cx + 44, b - 116), (cx - 44, b - 116)], p.uno, 2)
     for x in (-30, -8, 14, 34):
         p.elipse(cx + x, b - 99, 4, 4, P, 1.4)
     for i in range(4):
-        p.poli([(cx - 70 + i * 16, b - 10), (cx - 60 + i * 16, b - 10), (cx - 65 + i * 16, b - 22)], P, 1.6)
-    p.monito(cx - 30, b - 40, 1.25, p.uno)
-    p.monito(cx + 24, b - 54, 1.15, p.dos)
-    p.monito(cx + 66, b - 30, 1.3, p.uno)
-    p.vivos.append(('balon', cx + 4, b - 34, 60, 22))
+        p.poli([(cx - 70 + i * 16, b - 10), (cx - 60 + i * 16, b - 10), (cx - 65 + i * 16, b - 22)], (244, 124, 48), 1.6)
 
 
 def _campo_4(p: Pluma, cx, b):
@@ -465,9 +524,7 @@ def _campo_4(p: Pluma, cx, b):
         _cancha(p, cx + dx, b - 4, ancho, ancho - 18, 76)
         _porteria(p, cx + dx - ancho + 12, b - 28, 10, 25, -1)
         _porteria(p, cx + dx + ancho - 12, b - 28, 10, 25, 1)
-        p.vivos.append(('balon', cx + dx + 6, b - 30, 28, 18))
-    for x, c in ((-112, p.uno), (-64, p.uno), (58, p.dos), (104, p.dos)):
-        p.monito(cx + x, b - 36, 1.15, c)
+        p.vivos.append(('juego', cx + dx, b - 4, ancho, ancho - 18, 76, 4))
     _torre_luz(p, cx, b - 6, 106, 2)
 
 
@@ -486,9 +543,7 @@ def _campo_5(p: Pluma, cx, b):
         _cancha(p, cx + dx, b - 4, 74, 58, 72)
         _porteria(p, cx + dx - 62, b - 28, 10, 25, -1)
         _porteria(p, cx + dx + 62, b - 28, 10, 25, 1)
-        p.vivos.append(('balon', cx + dx + 4, b - 28, 30, 20))
-    for x, c in ((-116, p.uno), (-62, p.dos), (-30, p.uno), (50, p.uno), (112, p.dos)):
-        p.monito(cx + x, b - 30, 1.15, c)
+        p.vivos.append(('juego', cx + dx, b - 4, 74, 58, 72, 4))
     _torre_luz(p, cx - 150, b - 6, 112, 2)
     _torre_luz(p, cx + 150, b - 6, 112, 2)
     p.vivos.append(('dron', cx + 62, b - 142))
@@ -547,7 +602,7 @@ def _academia_3(p: Pluma, cx, b):
     p.caja(cx - 14, b - 46, 28, 44, G5)
     p.linea((cx, b - 46), (cx, b - 2), 1.6, P)
     p.letrero("COLEGIO DE FÚTBOL", cx, b - 132, 148, 20, P, T)
-    p.bandera(x + 4, b - 118, 40)
+    p.bandera(x + 4, b - 118, 62)
     p.monito(cx - 92, b - 4, 1.15, p.uno)
     p.monito(cx + 90, b - 4, 1.15, p.uno)
 
@@ -812,7 +867,7 @@ def _gimnasio_5(p: Pluma, cx, b):
     for i in range(6):
         p.ventana(cx - 76 + i * 26, b - 62, 20, 28)
     p.caja(cx - 84, b - 30, 168, 5, p.uno, 1)
-    p.poli([(cx - 80, b - 2), (cx + 80, b - 2), (cx + 70, b - 22), (cx - 70, b - 22)], G3, 2.4)   # la piscina
+    p.poli([(cx - 80, b - 2), (cx + 80, b - 2), (cx + 70, b - 22), (cx - 70, b - 22)], AGUA, 2.4)   # la piscina
     for y in (b - 16, b - 9):
         p.trazo([(cx - 66 + i * 11, y + (3 if i % 2 else 0)) for i in range(13)], 1.4, P)
     p.monito(cx - 30, b - 8, .8, p.uno)
@@ -1005,7 +1060,7 @@ def _ojeador_3(p: Pluma, cx, b):
     p.caja(x + 96, b - 46, 26, 44, G5)
     p.ventana(x + 96, b - 82, 26, 22)
     p.luz(x + 14, b - 80, 66, 42)
-    p.letrero("OJEADORES", cx, b - 132, 106, 20, P, T)
+    p.letrero("OJEADORES", cx - 22, b - 132, 100, 20, P, T)
     _antena(p, x + 118, b - 116, 48)
 
 
@@ -1068,306 +1123,90 @@ DIBUJOS = {
 }
 
 
-# ════════════════════════════════════════════════════════════ paisaje
-
-def _paisaje(p: Pluma):
-    """Montañas, el pueblo de fondo, el suelo y las calles."""
-    lejos = [(0, 232), (70, 176), (150, 214), (250, 150), (350, 208), (470, 168), (590, 214), (700, 146),
-             (810, 205), (916, 166), (916, 262), (0, 262)]
-    p.poli(lejos, G2, 1.6, G4)
-    p.trama(lejos, 7, .8, G3)
-    cerca = [(0, 250), (120, 218), (230, 252), (400, 226), (560, 254), (690, 214), (820, 250), (916, 228),
-             (916, 280), (0, 280)]
-    p.poli(cerca, G3, 1.6, G5)
-    azar = random.Random(7)
-    x = 0
-    while x < ANCHO:                                                  # las casas del pueblo
-        w, h = azar.randint(18, 42), azar.randint(16, 44)
-        p.caja(x, 272 - h, w, h, azar.choice((G1, P, G2)), 1.2)
-        if azar.random() < .45:
-            p.poli([(x - 2, 272 - h), (x + w / 2, 260 - h), (x + w + 2, 272 - h)], G4, 1.2)
-        for yy in range(int(278 - h), 266, 11):
-            for xx in range(x + 4, x + w - 5, 9):
-                p.caja(xx, yy, 4, 5, G4, 0)
-                if azar.random() < .4:
-                    p.luz(xx, yy, 4, 5)
-        x += w + azar.randint(1, 6)
-    suelo = [(0, 268), (ANCHO, 268), (ANCHO, ALTO), (0, ALTO)]
-    p.poli(suelo, G1, 0)
-    p.linea((0, 268), (ANCHO, 268), 2.4)
-    for _ in range(420):                                              # pasto a plumilla
-        x, y = azar.uniform(4, ANCHO - 4), azar.uniform(280, ALTO - 34)
-        p.trazo([(x - 3, y - 4), (x, y), (x + 1, y - 6), (x + 2, y), (x + 5, y - 3)], .8, G4)
-    p.caja(-4, 374, ANCHO + 8, 28, G3, 2)                             # la calle
-    for x in range(8, ANCHO, 46):
-        p.linea((x, 388), (x + 24, 388), 2.4, P)
-    p.linea((0, 405), (ANCHO, 405), 1.4, G4)
-    p.poli([(440, 330), (472, 330), (494, 374), (418, 374)], G2, 1.4)   # el camino a la entrada
-    for x in (228, 692):
-        p.arbol(x, 372, 1.0)
-    for x in (14, 902, 240, 536):
-        p.arbol(x, 440 if x in (240, 536) else 372, .8)
-    p.caja(0, 602, ANCHO, ALTO - 602, P, 0)                           # la franja de avisos
-    p.linea((0, 602), (ANCHO, 602), 3)
+def _dibujos() -> dict:
+    from alpha_football.ui import ciudad_edificios as E
+    return {**DIBUJOS, **E.DIBUJOS}
 
 
-def cielo(noche: bool) -> pygame.Surface:
-    def crear():
-        s = pygame.Surface((ANCHO, 290))
-        s.fill((20, 20, 24) if noche else P)
-        azar = random.Random(3)
-        if noche:
-            for _ in range(130):
-                x, y = azar.randrange(ANCHO), azar.randrange(230)
-                pygame.draw.circle(s, P, (x, y), azar.choice((1, 1, 1, 2)))
-            pygame.draw.circle(s, P, (612, 46), 24)
-            pygame.draw.circle(s, (20, 20, 24), (623, 39), 21)
-        else:
-            for i, y in enumerate(range(0, 150, 7)):                   # trama que se apaga hacia abajo
-                r = max(0.0, 2.1 * (1 - y / 150))
-                for x in range((i % 2) * 4, ANCHO, 8):
-                    if r >= .6:
-                        pygame.draw.circle(s, G4, (x, y), r)
-            pygame.draw.circle(s, P, (614, 48), 30)
-            pygame.draw.circle(s, T, (614, 48), 21, 3)
-            for i in range(12):
-                a = i * math.pi / 6
-                pygame.draw.line(s, T, (614 + 27 * math.cos(a), 48 + 27 * math.sin(a)),
-                                 (614 + 37 * math.cos(a), 48 + 37 * math.sin(a)), 2)
-        return s
-    return M.capa(('ciudad_cielo', noche), crear)
+def _luz_de_lado(s: pygame.Surface) -> None:
+    """Claro a la izquierda y algo más oscuro a la derecha y abajo: da volumen sin tocar la tinta."""
+    velo = pygame.Surface((8, 2))
+    for x in range(8):
+        v = 255 - max(0, x - 3) * 9
+        velo.set_at((x, 0), (v, v, min(255, v + 6)))
+        velo.set_at((x, 1), (v - 16, v - 16, v - 6))
+    s.blit(pygame.transform.smoothscale(velo, s.get_size()), (0, 0), special_flags=pygame.BLEND_RGB_MULT)
 
 
-def nube(noche: bool, k: int) -> pygame.Surface:
-    def crear():
-        s = pygame.Surface((300, 100), pygame.SRCALPHA)
-        bolas = ((60, 60, 26), (98, 46, 34), (140, 56, 28), (172, 64, 18), (36, 68, 16))
-        borde, lleno = ((80, 80, 86), (52, 52, 58)) if noche else (T, P)
-        for x, y, r in bolas:
-            pygame.draw.circle(s, borde, (x * 1.4, y), r + 2)
-        pygame.draw.rect(s, borde, (46, 62, 205, 26), border_radius=13)
-        for x, y, r in bolas:
-            pygame.draw.circle(s, lleno, (x * 1.4, y), r)
-        pygame.draw.rect(s, lleno, (48, 62, 201, 24), border_radius=12)
-        w = (210, 150, 120)[k % 3]
-        return pygame.transform.smoothscale(s, (w, w // 3))
-    return M.capa(('ciudad_nube', noche, k), crear)
+def _sombra(s: pygame.Surface, base: int, fuerza: int) -> tuple:
+    """La sombra que echa el dibujo en el suelo, hacia atrás y a la derecha: (superficie, dy de su borde de abajo)."""
+    w, h = s.get_size()
+    alto = max(4, int(base * .3))
+    chata = pygame.transform.smoothscale(s.subsurface((0, 0, w, max(1, min(h, base)))), (w, alto))
+    chata = pygame.mask.from_surface(chata, 90).to_surface(setcolor=(18, 22, 54, fuerza), unsetcolor=(0, 0, 0, 0))
+    salida = pygame.Surface((w + alto, alto), pygame.SRCALPHA)
+    for y in range(alto):
+        salida.blit(chata, (int((alto - y) * .8), y), (0, y, w, 1))
+    return salida, alto
 
 
-_TIERRA: dict = {}
-
-
-def tierra(equipo, niveles: dict, uno: tuple, dos: tuple, noche: bool) -> tuple:
-    """(dibujo sin cielo, cosas que se animan) para esos niveles. Se guarda hasta que algo cambie."""
-    clave = (getattr(equipo, 'nombre', ''), tuple(sorted(niveles.items())), uno, dos, noche)
-    hecho = _TIERRA.get(clave)
+def sprite(k: str, nivel: int, equipo, uno: tuple, dos: tuple, escala: float = 1.0, hora: str = 'dia', ramas: str = '',
+           hoja: tuple = PASTO, letras: bool = True) -> dict:
+    """El edificio pintado: {'img', 'sombra', 'dx', 'dy' (esquina respecto a su centro y su piso), 'vivos'}."""
+    clave = ('ciudad_sprite', k, nivel, getattr(equipo, 'nombre', ''), uno, dos, escala, hora, ramas, hoja, letras)
+    hecho = _SPRITES.get(clave)
     if hecho:
         return hecho
-    s = pygame.Surface((ANCHO * K, ALTO * K), pygame.SRCALPHA)
-    p = Pluma(s, uno, dos, equipo, random.Random(f"ciudad|{clave[0]}"))
-    if noche:
+    mw, alto = TAMANOS[k]
+    w, h, piso = 2 * mw + 90, alto + 60, alto + 44
+    s = pygame.Surface((int(w * K * escala), int(h * K * escala)), pygame.SRCALPHA)
+    p = Pluma(s, uno, dos, equipo, random.Random(f"ciudad|{k}|{nivel}"), k, K * escala, escala, hoja)
+    p.sin_letras = not letras
+    if hora in ('noche', 'atardecer'):
         p.brillo = pygame.Surface(s.get_size(), pygame.SRCALPHA)
-    _paisaje(p)
-    for k in ('ojeadores', 'estadio', 'tienda', 'academia', 'entrenamiento', 'gimnasio', 'clinica'):
-        cx, b, _mw, _h = SITIOS[k]
-        try:
-            DIBUJOS[k][max(1, min(5, niveles.get(k, 1))) - 1](p, cx, b)
-        except Exception as e:
-            logger.error(f"ciudad: no se pudo dibujar {k}: {e}", exc_info=True)
-    if noche:
-        s.fill((118, 118, 128, 255), special_flags=pygame.BLEND_RGBA_MULT)
-        p.brillo.fill((0, 0, 0, 0), (0, 602 * K, ANCHO * K, (ALTO - 602) * K))
+    from alpha_football.ui import ciudad_edificios as E
+    try:
+        _dibujos()[k][max(1, min(5, nivel)) - 1](p, w / 2, piso)
+        for letra in sorted(set(ramas)):
+            E.especialidad(p, k, letra, w / 2, piso, ramas.count(letra) > 1)
+    except Exception as e:
+        logger.error(f"ciudad: no se pudo dibujar {k} {nivel}: {e}", exc_info=True)
+    _luz_de_lado(s)
+    if TINTES[hora]:
+        s.fill((*TINTES[hora], 255), special_flags=pygame.BLEND_RGBA_MULT)
+    if p.brillo is not None:
         s.blit(p.brillo, (0, 0))
-        p.brillo = None
-        p.caja(0, 602, ANCHO, ALTO - 602, P, 0)
-        p.linea((0, 602), (ANCHO, 602), 3)
-    s = pygame.transform.smoothscale(s, (ANCHO, ALTO))
-    if len(_TIERRA) > 6:
-        _TIERRA.clear()
-    _TIERRA[clave] = (s, p.vivos)
-    return _TIERRA[clave]
+    s = pygame.transform.smoothscale(s, (int(w * escala), int(h * escala)))
+    usado = s.get_bounding_rect() if s.get_bounding_rect().w else pygame.Rect(0, 0, 2, 2)
+    img = s.subsurface(usado).copy()
+    base = max(4, int(piso * escala) - usado.y)
+    sombra, alto_s = _sombra(img, base, 60 if hora == 'noche' else 88)
+    vivos = [(v[0], (v[1] - w / 2) * escala, (v[2] - piso) * escala, *v[3:]) for v in p.vivos]
+    if len(_SPRITES) > 120:
+        for vieja in list(_SPRITES)[:40]:
+            _SPRITES.pop(vieja, None)
+    _SPRITES[clave] = hecho = {
+        'img': img.convert_alpha() if pygame.display.get_surface() else img,
+        'sombra': sombra.convert_alpha() if pygame.display.get_surface() else sombra,
+        'dx': usado.x - w * escala / 2, 'dy': usado.y - piso * escala, 'alto_sombra': alto_s, 'vivos': vivos, 'escala': escala}
+    return hecho
 
 
-def miniatura(k: str, nivel: int, equipo, uno: tuple, dos: tuple, tam: tuple) -> pygame.Surface:
+_SPRITES: dict = {}
+
+
+def miniatura(k: str, nivel: int, equipo, uno: tuple, dos: tuple, tam: tuple, ramas: str = '') -> pygame.Surface:
     """El edificio solo, a ese nivel, ajustado a `tam` (para comparar antes y después)."""
     def crear():
-        _cx, _b, mw, _alto = SITIOS[k]
-        w, h = 2 * mw + 40, 300      # alto de sobra: luego se recorta a lo dibujado
-        s = pygame.Surface((w * K, h * K), pygame.SRCALPHA)
-        p = Pluma(s, uno, dos, equipo, random.Random(f"mini|{k}|{nivel}"))
-        p.sin_letras = True
-        DIBUJOS[k][max(1, min(5, nivel)) - 1](p, w / 2, h - 8)
-        usado = s.get_bounding_rect()
-        if usado.w < 1 or usado.h < 1:
-            return pygame.Surface(tam, pygame.SRCALPHA)
-        escala = min(tam[0] / usado.w, tam[1] / usado.h, .75)
-        fin = (max(1, int(usado.w * escala)), max(1, int(usado.h * escala)))
-        return pygame.transform.smoothscale(s.subsurface(usado), fin)
-    return M.capa(('ciudad_mini', k, nivel, getattr(equipo, 'nombre', ''), uno, dos, tam), crear)
+        img = sprite(k, nivel, equipo, uno, dos, 1.25 if tam[1] > 200 else 1.0, 'dia', ramas, letras=False)['img']
+        f = min(tam[0] / img.get_width(), tam[1] / img.get_height(), 1.0)
+        return pygame.transform.smoothscale(img, (max(1, int(img.get_width() * f)), max(1, int(img.get_height() * f))))
+    clave = (k, nivel, getattr(equipo, 'nombre', ''), uno, dos, tam, ramas)
+    if clave not in _MINIS:
+        if len(_MINIS) > 120:
+            _MINIS.clear()
+        _MINIS[clave] = crear()
+    return _MINIS[clave]
 
 
-# ════════════════════════════════════════════════════════════ lo que se mueve (cada cuadro, a tamaño real)
-
-def _persona(screen, x, y, camisa, paso: float):
-    abre = math.sin(paso) * 3.5
-    pygame.draw.line(screen, T, (x, y - 8), (x - abre, y), 2)
-    pygame.draw.line(screen, T, (x, y - 8), (x + abre, y), 2)
-    pygame.draw.rect(screen, camisa, (x - 4, y - 18, 8, 11))
-    pygame.draw.rect(screen, T, (x - 4, y - 18, 8, 11), 1)
-    pygame.draw.circle(screen, P, (round(x), round(y - 22)), 4)
-    pygame.draw.circle(screen, T, (round(x), round(y - 22)), 4, 1)
-
-
-def vida(screen, origen: tuple, vivos: list, t: float, uno: tuple, dos: tuple, noche: bool) -> None:
-    """Banderas, balones, focos, gente en la calle y demás. Con t = 0 todo queda quieto."""
-    ox, oy = origen
-    for i, v in enumerate(vivos):
-        que, x, y = v[0], ox + v[1], oy + v[2]
-        if que == 'bandera':
-            onda = math.sin(t * 5 + i) * 3
-            pts = [(x, y), (x + 11, y + onda * .5), (x + 22, y - onda * .5 + 1), (x + 22, y + 11 - onda * .5),
-                   (x + 11, y + 12 + onda * .5), (x, y + 11)]
-            pygame.draw.polygon(screen, uno, pts)
-            pygame.draw.line(screen, dos, (x, y + 6), (x + 22, y + 6 - onda * .5), 4)
-            pygame.draw.polygon(screen, T, pts, 1)
-        elif que == 'balon':
-            ancho, alto = v[3], v[4]
-            x += math.sin(t * 1.3 + i) * ancho
-            sube = abs(math.sin(t * 3.4 + i * 1.7)) * alto
-            pygame.draw.ellipse(screen, G4, (x - 6, y + 2, 12, 4))
-            pygame.draw.circle(screen, P, (round(x), round(y - sube)), 5)
-            pygame.draw.circle(screen, T, (round(x), round(y - sube)), 5, 2)
-            pygame.draw.circle(screen, T, (round(x), round(y - sube)), 1)
-        elif que == 'foco' and noche:
-            w = v[3]
-            haz = M.capa(('ciudad_haz', w), lambda: _haz(w))
-            screen.blit(haz, (x - haz.get_width() / 2, y - 4))
-            for k in range(int(w // 8)):
-                pygame.draw.circle(screen, P, (round(x - w / 2 + 4 + k * 8), round(y - 3)), 3)
-        elif que == 'baliza':
-            if int(t * 2 + i) % 2 == 0:
-                pygame.draw.circle(screen, M.ROJO, (x, y), 4)
-            pygame.draw.circle(screen, T, (x, y), 4, 1)
-        elif que == 'sirena' and t and int(t * 3) % 2 == 0:
-            pygame.draw.circle(screen, M.ROJO, (x, y), 4)
-        elif que == 'rotor':
-            a = 40 * abs(math.cos(t * 14)) + 6
-            pygame.draw.line(screen, T, (x - a, y), (x + a, y), 3)
-        elif que == 'radar':
-            a = t * 1.6
-            rx = 27 * math.cos(a)
-            pygame.draw.ellipse(screen, T, (x - 27, y - 9, 54, 18), 1)
-            pygame.draw.circle(screen, T, (round(x + rx), round(y + 9 * math.sin(a))), 4)
-        elif que == 'vapor':
-            for k in range(3):
-                f = (t * .4 + k / 3) % 1
-                pygame.draw.circle(screen, G4, (round(x + math.sin(f * 6) * 5), round(y - f * 26)), round(3 + f * 4), 2)
-        elif que == 'dron':
-            x += math.sin(t * .9) * 30
-            y += math.sin(t * 2.2) * 4
-            pygame.draw.rect(screen, T, (x - 6, y - 3, 12, 6))
-            for s in (-1, 1):
-                pygame.draw.line(screen, T, (x, y), (x + s * 14, y - 6), 2)
-                a = 7 * abs(math.cos(t * 18 + s))
-                pygame.draw.line(screen, T, (x + s * 14 - a, y - 7), (x + s * 14 + a, y - 7), 2)
-        elif que == 'pantalla':
-            img = M.imagen_texto(("¡VAMOS!", "GOL", "AGUANTE", "DALE")[int(t / 2) % 4], 26, 'titulo', P)
-            screen.blit(img, img.get_rect(center=(x, y)))
-    # la gente por la calle y la que entra al estadio
-    camisas = (uno, dos, uno, G3, uno, G5, dos)
-    for i, camisa in enumerate(camisas):
-        rumbo = 1 if i % 2 else -1
-        x = (i * 141 + rumbo * t * (17 + i * 3)) % (ANCHO + 40) - 20
-        _persona(screen, ox + x, oy + 399 - (i % 3) * 3, camisa, t * 7 + i)
-    for i in range(3):
-        f = (t * .11 + i / 3) % 1
-        x = 456 + (i - 1) * 14 * (1 - f)
-        _persona(screen, ox + x, oy + 374 - f * 44, uno if i != 1 else dos, t * 8 + i * 2)
-    x = (t * 42) % (ANCHO + 260) - 130                                # el bus del club
-    bus = pygame.Rect(ox + x, oy + 378, 58, 18)
-    if bus.right > ox and bus.left < ox + ANCHO:
-        pygame.draw.rect(screen, P, bus, border_radius=4)
-        pygame.draw.rect(screen, uno, (bus.x, bus.y + 11, bus.w, 4))
-        for k in range(4):
-            pygame.draw.rect(screen, G5, (bus.x + 5 + k * 13, bus.y + 3, 9, 6))
-        pygame.draw.rect(screen, T, bus, 2, border_radius=4)
-        for dx in (12, 46):
-            pygame.draw.circle(screen, T, (round(bus.x + dx), bus.bottom), 4)
-
-
-def _haz(w) -> pygame.Surface:
-    s = pygame.Surface((int(w) + 90, 110), pygame.SRCALPHA)
-    cx = s.get_width() / 2
-    for k, alfa in ((1.0, 16), (.65, 20), (.35, 24)):
-        capa = pygame.Surface(s.get_size(), pygame.SRCALPHA)
-        pygame.draw.polygon(capa, (255, 255, 255, alfa), [(cx - w / 2 * k, 0), (cx + w / 2 * k, 0),
-                                                          (cx + (w / 2 + 40) * k, 110), (cx - (w / 2 + 40) * k, 110)])
-        s.blit(capa, (0, 0))
-    return s
-
-
-def obra(screen, origen: tuple, k: str, falta: int, fraccion: float, t: float) -> None:
-    """Andamios, grúa, obreros, cinta y letrero sobre el edificio que está en obra."""
-    ox, oy = origen
-    cx, b, mw, alto = SITIOS[k]
-    cx, b = ox + cx, oy + b
-    mw = min(mw, 130)
-    h = min(alto - 30, 120)
-    for x in range(int(cx - mw + 8), int(cx + mw * .35), 30):         # andamios
-        pygame.draw.line(screen, T, (x, b - 2), (x, b - h * .72), 3)
-    for i, y in enumerate(range(int(b - 26), int(b - h * .75), -26)):
-        x0, x1 = cx - mw + 8, cx + mw * .35 - 6
-        pygame.draw.line(screen, T, (x0, y), (x1, y), 3)
-        pygame.draw.line(screen, G4, (x0, y + 26), (x0 + 30, y), 1)
-        pygame.draw.line(screen, G4, (x1 - 30, y + 26), (x1, y), 1)
-    gx, top = cx + mw - 14, b - alto - (4 if b - oy < 400 else -4)     # la grúa
-    for d in (-6, 6):
-        pygame.draw.line(screen, T, (gx + d, b), (gx + d, top), 3)
-    y = b
-    while y > top + 14:
-        pygame.draw.line(screen, T, (gx - 6, y), (gx + 6, y - 14), 1)
-        pygame.draw.line(screen, T, (gx + 6, y - 14), (gx - 6, y - 28), 1)
-        y -= 28
-    largo = mw * 1.25
-    pygame.draw.line(screen, T, (gx + 24, top), (gx - largo, top), 5)
-    pygame.draw.line(screen, T, (gx, top - 18), (gx - largo * .8, top), 2)
-    pygame.draw.line(screen, T, (gx, top - 18), (gx + 22, top), 2)
-    pygame.draw.line(screen, T, (gx, top - 18), (gx, top), 3)
-    pygame.draw.rect(screen, G5, (gx + 14, top + 1, 14, 12))
-    pygame.draw.rect(screen, P, (gx - 6, top + 4, 12, 12))
-    pygame.draw.rect(screen, T, (gx - 6, top + 4, 12, 12), 2)
-    carro = gx - largo * (.55 + .3 * math.sin(t * .5))
-    cuelga = 38 + 10 * math.sin(t * .8)
-    gancho = (carro + math.sin(t * 1.7) * 6, top + cuelga)
-    pygame.draw.line(screen, T, (carro, top), gancho, 2)
-    carga = pygame.Rect(0, 0, 30, 12)
-    carga.midtop = (round(gancho[0]), round(gancho[1]) + 6)
-    pygame.draw.line(screen, T, gancho, carga.topleft, 1)
-    pygame.draw.line(screen, T, gancho, carga.topright, 1)
-    pygame.draw.rect(screen, G3, carga)
-    pygame.draw.rect(screen, T, carga, 2)
-    for i, dx in enumerate((-mw * .55, mw * .12)):                    # los obreros
-        x, y = cx + dx, b - 2
-        _persona(screen, x, y, G2, 0.9)
-        pygame.draw.circle(screen, M.ROJO if i else P, (round(x), round(y - 24)), 6,
-                           draw_top_left=True, draw_top_right=True)
-        pygame.draw.line(screen, T, (x - 7, y - 24), (x + 7, y - 24), 2)
-        ang = -1.2 + abs(math.sin(t * 5 + i * 1.4)) * 1.3
-        mano = (x + 4 + math.cos(ang) * 12, y - 15 + math.sin(ang) * 12)
-        pygame.draw.line(screen, T, (x + 3, y - 15), mano, 3)
-        pygame.draw.rect(screen, T, (mano[0] - 3, mano[1] - 4, 9, 6))
-    cinta = pygame.Rect(cx - mw, b - 9, mw * 2 - 26, 9)               # la cinta roja y blanca
-    pygame.draw.rect(screen, P, cinta)
-    for x in range(cinta.x, cinta.right - 6, 16):
-        pygame.draw.polygon(screen, M.ROJO, [(x + 4, cinta.y), (x + 12, cinta.y), (x + 8, cinta.bottom - 1),
-                                            (x, cinta.bottom - 1)])
-    pygame.draw.rect(screen, T, cinta, 1)
-    r = pygame.Rect(0, 0, 118, 34)                                    # el letrero con lo que falta
-    r.center = (cx - mw * .2, b - h * .82)
-    pygame.draw.rect(screen, P, r)
-    pygame.draw.rect(screen, T, r, 3)
-    M.texto(screen, f"OBRA · faltan {falta} d", (r.centerx, r.y + 12), 15, 'negrita', T, 'center', r.w - 8, 14)
-    barra = pygame.Rect(r.x + 8, r.bottom - 11, r.w - 16, 6)
-    pygame.draw.rect(screen, G2, barra)
-    pygame.draw.rect(screen, M.ROJO, (barra.x, barra.y, round(barra.w * max(0.02, min(1.0, fraccion))), barra.h))
-    pygame.draw.rect(screen, T, barra, 1)
+_MINIS: dict = {}

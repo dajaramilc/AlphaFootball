@@ -49,6 +49,7 @@ ACCION_X = {
     'save_slots_screen': (pygame.K_DELETE, "Borrar"),
     'plantilla_screen': (pygame.K_t, "Transferible"),
     'cantera_screen': (pygame.K_s, "Subir"),
+    'ciudad_screen': (pygame.K_x, "Especialidad"),
     'favoritos_screen': (pygame.K_DELETE, "Quitar"),
     'ojeador_screen': (pygame.K_f, "Favorito"),
     'objetivos_screen': (pygame.K_i, "Reglas"),

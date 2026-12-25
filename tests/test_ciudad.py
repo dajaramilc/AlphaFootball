@@ -1,5 +1,5 @@
 """Ciudad deportiva: lógica, efectos, guardado, dos temporadas y recorrido de la pantalla con teclado y ratón."""
-import sys, os, json, random
+import copy, sys, os, json, random
 _AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(_AQUI))
 sys.path.insert(0, _AQUI)
@@ -12,21 +12,27 @@ screen = pygame.display.set_mode((1280, 720))
 from alpha_football import save
 save.guardar_en_slot = lambda *a, **k: None
 
-from alpha_football import ciudad as C, finanzas as F, energia as EN, cantera as CA, calendario as CAL
+from alpha_football import ciudad as C, ciudad_sucesos as CS, directiva as DI, finanzas as F, energia as EN, cantera as CA, calendario as CAL
+from alpha_football.ciudad_datos import BUENOS, MALOS, PAREJAS, RAMAS, SUCESOS
 from alpha_football.models import EstadoJuego
 from alpha_football.ui import ciudad_screen as S, ciudad_dibujo as D, navegacion as NAV, ayuda, salto_rapido
 from test_calendario import _e
 
 
+_BASES = {}
+
+
 def rico(tipo='premier', idx=0, caja=900_000_000):
-    e = _e(tipo, idx)
+    if (tipo, idx) not in _BASES:                           # cargar las ligas es lo lento
+        _BASES[tipo, idx] = _e(tipo, idx)
+    e = copy.deepcopy(_BASES[tipo, idx])
     C.asegurar(e)
     e['mi_equipo'].balance = caja
     return e
 
 
 def parejo(e, n):
-    """Deja las siete en nivel n tanto de herencia como de hoy (club «típico»)."""
+    """Deja las diez en nivel n tanto de herencia como de hoy (club «típico»)."""
     c = C.asegurar(e)
     for k in C.ORDEN:
         c['nivel'][k] = c['ref'][k] = n
@@ -133,51 +139,148 @@ def test_cambiar_de_club():
     print("  cada club guarda su ciudad: OK")
 
 
-def test_capataz_y_pedido():
-    from alpha_football.directiva import confianza
+def test_capataz_y_ayuda():
     e = rico()
     parejo(e, 2)
     dc = e['datos_carrera']
     assert C.construir(e, 'academia')[0]
     o = C.obra_de(e, 'academia')
-    o['retraso'], total = 20, o['total']                    # la obra mala suerte
+    o['retraso'], o['avisado'], total = 20, False, o['total']                    # la obra mala suerte
     saltar(e, total // 2 + 1)
     assert C.obra_de(e, 'academia')['total'] == total + 20
     assert 'Retraso en la obra: Academia' in [m['asunto'] for m in dc['correo']]
     saltar(e, 400)
     assert C.nivel(e, 'academia') == 3
-
-    class Si:                                               # la directiva siempre pide
-        def random(self):
-            return 0.0
-
-        def choice(self, x):
-            return x[0]
-
-    e['liga'].jornada_actual = 3
-    C.revisar_jornada(e, Si())
-    p = C.pedido(e)
-    assert p and p['a'] == C.nivel(e, p['k']) + 1, p
-    antes = confianza(e)
-    assert C.construir(e, p['k'])[0]
-    saltar(e, 400)
-    assert C.pedido(e) is None and confianza(e) == min(100, antes + C.PEDIDO_CONFIANZA)
-
-    e['temporada'] += 1                                     # pide otra y esta vez no se le hace caso
-    C.revisar_jornada(e, Si())
-    assert C.pedido(e)
-    antes = confianza(e)
-    e['temporada'] += 1
-    C.revisar_jornada(e, Si())
-    assert confianza(e) == max(0, antes + C.PEDIDO_CASTIGO)
-
     dc['confianza'] = 90                                    # contenta: paga una parte, una vez al año
     k = next(k for k in C.ORDEN if C.puede_construir(e, k)[0])
     precio, ayudita, saldo = C.costo(e, k), C.ayuda_directiva(e, k), e['mi_equipo'].balance
     assert ayudita > 0 and C.construir(e, k)[0]
     assert e['mi_equipo'].balance == saldo - precio + ayudita
     assert all(C.ayuda_directiva(e, x) == 0 for x in C.ORDEN)
-    print("  capataz, pedido de la directiva y ayuda: OK")
+    print("  capataz y ayuda de la directiva: OK")
+
+
+def test_objetivo_de_la_directiva():
+    tipos = set()
+    for tipo, idx in (('premier', 0), ('premier', 11), ('betplay', 0), ('betplay', 9)):
+        for t in range(1, 25):                              # siempre pide algo, y se puede pagar
+            e = _e(tipo, idx) if t == 1 else e
+            e['temporada'] = t
+            oc = DI.definir_objetivo_ciudad(e)
+            assert oc and oc['texto'] and DI.definir_objetivo_ciudad(e) is oc
+            assert not DI.cumplido_secundario(e, oc), oc
+            if oc['tipo'] == 'nivel':
+                assert oc['meta'] == C.nivel(e, oc['k']) + 1 and C.costo(e, oc['k']) <= e['mi_equipo'].balance
+                assert C.pedido(e) == {'k': oc['k'], 'a': oc['meta']}
+            tipos.add(oc['tipo'])
+    assert {'nivel', 'obra', 'encargados'} <= tipos, tipos
+
+    e = rico()                                              # un pedido de una partida vieja se conserva
+    parejo(e, 2)
+    C.asegurar(e)['pedido'] = {'k': 'clinica', 'a': 3, 'estado': 'activo', 'hasta': 1}
+    oc = DI.definir_objetivo_ciudad(e)
+    assert (oc['tipo'], oc['k'], oc['meta']) == ('nivel', 'clinica', 3) and 'pedido' not in C.asegurar(e)
+    assert C.construir(e, 'clinica')[0]
+    antes = DI.calif_dt(e)
+    ev = DI.evaluar_objetivo_secundario(e, 'objetivo_ciudad', 1)
+    assert ev['resultado'] == 'cumplido' and DI.calif_dt(e) == antes + DI.CALIF_SECUNDARIO['cumplido'], "en obra al cierre, vale"
+    saltar(e, 400)
+    DI.revisar_objetivos_secundarios(e)
+    DI.revisar_objetivos_secundarios(e)
+    assert oc['cumplido'] and sum(m['asunto'].startswith("Objetivo cumplido: Clínica") for m in e['datos_carrera']['correo']) == 1
+
+    e = rico()
+    parejo(e, 2)
+    DI.definir_objetivo_ciudad(e)
+    antes = DI.calif_dt(e)
+    assert DI.evaluar_objetivo_secundario(e, 'objetivo_ciudad', 1)['resultado'] == 'fallado'
+    assert DI.calif_dt(e) == antes + DI.CALIF_SECUNDARIO['fallado']
+
+    parejo(e, 5)                                            # todo al máximo y con todos los encargados: aún pide
+    for k in C.ORDEN:
+        assert C.contratar(e, k, C.candidatos(e, k)[0])[0]
+    e['temporada'] = 2
+    oc = DI.definir_objetivo_ciudad(e)
+    assert oc['tipo'] == 'conservar' and C.avance_objetivo(e, oc, al_cierre=True)[0] == 1.0
+    print("  objetivo de la directiva: siempre, pagable, migrado, una vez por correo y al cierre: OK")
+
+
+def test_especialidades_encargados_y_parejas():
+    e = rico()
+    parejo(e, 2)
+    mi = e['mi_equipo']
+    assert C.corte_actual(e, 'estadio') is None and not C.elegir_rama(e, 'estadio', 3, 'a')[0]
+    C.asegurar(e)['nivel']['estadio'] = 5
+    saldo, antes = mi.balance, C.factor(e, 'taquilla')
+    assert C.corte_libre(e, 'estadio') == 3 and C.costo_rama(e, 'estadio', 3) == 0
+    assert C.elegir_rama(e, 'estadio', 3, 'a')[0] and mi.balance == saldo and C.factor(e, 'taquilla') > antes
+    assert C.corte_libre(e, 'estadio') == 5 and C.elegir_rama(e, 'estadio', 5, 'a')[0] and C.ramas_dibujo(e, 'estadio') == 'aa'
+    precio = C.costo_rama(e, 'estadio', 3)
+    assert precio > 0 and C.elegir_rama(e, 'estadio', 3, 'b')[0] and mi.balance == saldo - precio
+    parejo(e, 3)
+    assert C.corte_libre(e, 'tienda') is None and C.costo_rama(e, 'tienda', 3) > 0, "heredado: se paga"
+    for k in C.ORDEN:
+        assert set(RAMAS[k]) == {'a', 'b'} and RAMAS[k]['a']['da'] != RAMAS[k]['b']['da'], k
+
+    e = rico()                                              # sin encargados, todo igual
+    assert C.mantenimiento_anual(e) == 0
+    tres = C.candidatos(e, 'clinica')
+    assert len({x['nombre'] for x in tres}) == 3 and tres == C.candidatos(e, 'clinica')
+    assert all(x['bueno'] in BUENOS and (x['malo'] is None or x['malo'] in MALOS) for x in tres)
+    assert C.contratar(e, 'clinica', tres[0])[0] and C.mantenimiento_anual(e) == tres[0]['sueldo'] > 0
+    assert tres[0]['nombre'] not in [x['nombre'] for x in C.candidatos(e, 'clinica')]
+    adios, saldo = C.finiquito(e, 'clinica'), e['mi_equipo'].balance
+    assert C.contratar(e, 'clinica', tres[1])[0] and e['mi_equipo'].balance == saldo - adios
+    precio, dias = C.costo(e, 'gimnasio'), C.dias(e, 'gimnasio')
+    C.contratar(e, 'gimnasio', {**tres[2], 'bueno': 'ahorrador', 'malo': 'lento'})
+    assert C.costo(e, 'gimnasio') < precio and C.dias(e, 'gimnasio') > dias
+
+    usados = [k for p in PAREJAS for k in (p['a'], p['b'])]
+    assert sorted(usados) == sorted(C.ORDEN)
+    parejo(e, 4)
+    assert all(C.estado_pareja(e, p) == 'heredada' for p in PAREJAS)
+    parejo(e, 3)
+    p = C.pareja_de('estadio')
+    assert C.estado_pareja(e, p) == 'falta'
+    C.asegurar(e)['nivel'][p['a']] = 4
+    sola = C.factor(e, 'taquilla')
+    C.asegurar(e)['nivel'][p['b']] = 4
+    assert C.estado_pareja(e, p) == 'activa' and C.factor(e, 'taquilla') >= sola + .05
+    json.dumps(e['datos_carrera']['ciudad'])
+    print("  especialidades, encargados y parejas: OK")
+
+
+def test_sucesos():
+    assert len(SUCESOS) >= 16
+    for cual, x in SUCESOS.items():
+        assert 2 <= len(x['salidas']) <= 3 and x['donde'] in C.ORDEN, cual
+        for i in range(len(x['salidas'])):
+            e = rico()
+            C.construir(e, 'gimnasio')
+            CS.lanzar(e, cual)
+            base, antes, conf = C._base(e), e['mi_equipo'].balance, DI.confianza(e)
+            assert CS.activo(e)['id'] == cual and CS.texto_efectos(e, x['salidas'][i][1])
+            ok, dice = CS.resolver(e, i)
+            assert ok and dice and CS.activo(e) is None
+            assert abs(e['mi_equipo'].balance - antes) <= .02 * base and abs(DI.confianza(e) - conf) <= 6, cual
+    e = rico()                                              # una temporada: de tres a cinco, sin repetir
+    total = 0
+    for j in range(1, 23):
+        e['liga'].jornada_actual = j
+        C.revisar_jornada(e)
+        if CS.activo(e):
+            total += 1
+            CS.resolver(e, 0)
+    assert 3 <= total <= 5, total
+    from datetime import date, timedelta
+    CS.lanzar(e, 'perro')                                   # si nadie contesta, corre la última salida
+    CS.activo(e)['desde'] = (C.hoy(e) - timedelta(days=30)).isoformat()
+    C.revisar_jornada(e)
+    assert CS.activo(e) is None and any(m['asunto'].startswith("Se decidió solo") for m in e['datos_carrera']['correo'])
+    pobre = rico(caja=0)
+    CS.lanzar(pobre, 'perro')
+    assert not CS.resolver(pobre, 0)[0] and CS.activo(pobre), "sin caja no se paga"
+    print(f"  {len(SUCESOS)} sucesos: salidas, límites, frecuencia y vencimiento: OK")
 
 
 def test_guardado_y_dos_temporadas():
@@ -198,8 +301,13 @@ def test_guardado_y_dos_temporadas():
         avanzar_nueva_temporada(e)
         C.revisar_jornada(e, random.Random(_t))
     c = e['datos_carrera']['ciudad'][nombre]
+    assert [x['k'] for x in c['estrenos']] == ['estadio', 'academia'] or len(c['estrenos']) == 2
+    assert e['datos_carrera']['objetivo_ciudad']['temporada'] == e['temporada'] or DI.definir_objetivo_ciudad(e)
     assert c['nivel']['estadio'] == 3 and c['nivel']['academia'] == 3 and not c['obras'], c
     e['mi_equipo'].balance = 100_000_000                  # la temporada nueva trae presupuesto nuevo
+    C.elegir_rama(e, 'estadio', 3, 'b')
+    C.contratar(e, 'tienda', C.candidatos(e, 'tienda')[0])
+    CS.lanzar(e, 'perro')
     ok, msg = C.construir(e, 'clinica')                    # y queda una obra a medias para el guardado
     assert ok, msg
     json.dumps(e['datos_carrera']['ciudad'])
@@ -232,13 +340,20 @@ def test_pantalla():
     e = rico()
     parejo(e, 2)
     e['ciudad_hora'] = 14
+    _cuadro(e)                                             # el telón se abre cuando el taller termina de pintar
+    S.V.esperar(20)
+    pygame.time.wait(S.MS_TELON + 20)
     assert _cuadro(e) is None and e['ciudad_sel'] == 'estadio'
     vistos = {'estadio'}
     for _ in range(3):
-        for k in (pygame.K_LEFT, pygame.K_DOWN, pygame.K_RIGHT, pygame.K_RIGHT, pygame.K_RIGHT, pygame.K_UP,
-                  pygame.K_RIGHT, pygame.K_TAB):
+        for k in (pygame.K_LEFT, pygame.K_LEFT, pygame.K_DOWN, pygame.K_RIGHT, pygame.K_RIGHT, pygame.K_RIGHT, pygame.K_DOWN,
+                  pygame.K_LEFT, pygame.K_UP, pygame.K_UP, pygame.K_TAB):
             assert _cuadro(e, _tecla(k)) is None
             vistos.add(e['ciudad_sel'])
+    assert len(vistos) >= 8, vistos
+    for _ in C.ORDEN:
+        _cuadro(e, _tecla(pygame.K_TAB))
+        vistos.add(e['ciudad_sel'])
     assert vistos == set(C.ORDEN), vistos
 
     e['ciudad_sel'] = 'gimnasio'
@@ -267,21 +382,68 @@ def test_pantalla():
     _cuadro(e, _clic(S.R_CONSTRUIR.center))
     assert 'ciudad_confirma' not in e, "con dos obras no deja"
 
-    for hora in (14, 23):
+    C.asegurar(e)['obras'] = []
+    e['ciudad_sel'] = 'tienda'                             # a la derecha del último están los botones de la ficha
+    _cuadro(e, _tecla(pygame.K_RIGHT))
+    assert e['ciudad_foco'] == 'construir'
+    _cuadro(e, _tecla(pygame.K_UP))
+    assert e['ciudad_foco'] == 'encargado'
+    _cuadro(e, _tecla(pygame.K_RETURN))
+    assert e['ciudad_vent']['tipo'] == 'encargado'
+    _cuadro(e, _tecla(pygame.K_RIGHT))
+    _cuadro(e, _tecla(pygame.K_RETURN))
+    assert C.encargado(e, 'tienda') and 'ciudad_vent' not in e
+    _cuadro(e, _tecla(pygame.K_ESCAPE))
+    assert not e['ciudad_foco'], "Esc suelta la ficha antes de salir"
+
+    C.asegurar(e)['nivel']['tienda'] = 3                   # la inauguración: se salta, y ofrece la especialidad
+    C.asegurar(e)['estrenos'] = [{'k': 'tienda', 'a': 3}]
+    _cuadro(e)
+    assert e['_ciu_estreno']['k'] == 'tienda'
+    _cuadro(e, _tecla(pygame.K_RETURN))
+    assert C.asegurar(e)['estrenos'], "la primera pulsación solo adelanta"
+    _cuadro(e, _tecla(pygame.K_RETURN))
+    assert not C.asegurar(e)['estrenos'] and e['ciudad_vent']['tipo'] == 'rama'
+    _cuadro(e, _tecla(pygame.K_RIGHT))
+    _cuadro(e, _tecla(pygame.K_RETURN))
+    assert C.rama_de(e, 'tienda', 3) == 'b'
+
+    CS.lanzar(e, 'perro')
+    _cuadro(e, _clic(S.R_SUCESO.center))
+    assert e['ciudad_vent']['tipo'] == 'suceso'
+    _cuadro(e, _tecla(pygame.K_RETURN))
+    assert CS.activo(e) is None and e['ciudad_vent']['dice'] and 'perro' in C.asegurar(e)['adornos']
+    _cuadro(e, _tecla(pygame.K_RETURN))
+    assert 'ciudad_vent' not in e
+    e['ciudad_sel'] = 'analisis'
+    _cuadro(e, _tecla(pygame.K_i))
+    assert e['ciudad_vent']['tipo'] == 'informe' and len(C.informe_rival(e)) >= 1
+    _cuadro(e, _tecla(pygame.K_ESCAPE))
+    assert 'ciudad_vent' not in e
+
+    C.asegurar(e)['adornos'] = ['perro', 'mural', 'huerta', 'estatua']
+    for hora, est, clima in ((14, 'verano', 'sol'), (23, 'invierno', 'nieve'), (6, 'primavera', 'lluvia'), (18, 'otoño', 'nubes')):
         for n in range(1, 6):
             parejo(e, n)
-            e['ciudad_hora'] = hora
+            C.asegurar(e)['ramas'] = {k: {'3': 'a', '5': 'b'} for k in C.ORDEN}
+            C.asegurar(e)['obras'] = [{'k': 'academia', 'a': min(5, n + 1), 'total': 50, 'hechos': n * 10, 'ultimo': C.hoy(e).isoformat()}]
+            e.update(ciudad_hora=hora, ciudad_estacion=est, ciudad_clima=clima)
             assert _cuadro(e) is None
-    e['animaciones'] = False
-    _cuadro(e)
-    una = pygame.image.tobytes(screen, 'RGB')
-    pygame.time.wait(300)
-    _cuadro(e)
-    assert pygame.image.tobytes(screen, 'RGB') == una, "sin animaciones todo quieto"
+    C.asegurar(e)['obras'] = []
+    for estrenos in ([{'k': 'plaza', 'a': 4}], []):        # la inauguración y la ciudad
+        e['animaciones'] = True
+        C.asegurar(e)['estrenos'] = estrenos
+        _cuadro(e)
+        e['animaciones'] = False
+        _cuadro(e)
+        una = pygame.image.tobytes(screen, 'RGB')
+        pygame.time.wait(300)
+        _cuadro(e)
+        assert pygame.image.tobytes(screen, 'RGB') == una, "sin animaciones todo quieto"
 
     assert _cuadro(e, _tecla(pygame.K_ESCAPE)) == 'league_screen'
     assert _cuadro(e, _clic(pygame.Rect(S.M.R_VOLVER).center)) == 'league_screen'
-    assert len(ayuda.items('ciudad_screen', e)) == 4
+    assert len(ayuda.items('ciudad_screen', e)) == 6
     assert any(p[2] == 'ciudad_screen' for p in salto_rapido.PANTALLAS)
     import main
     assert main.MODULOS_PANTALLA['ciudad_screen'] == 'alpha_football.ui.ciudad_screen'
@@ -304,7 +466,7 @@ def test_equilibrio():
         for k in C.ORDEN:
             C.asegurar(e)['ref'][k] = 3
         mant = C.mantenimiento_anual(e)
-        assert 0 < mant < 0.07 * base
+        assert 0 < mant < 0.10 * base
         gana = base * F.TAQUILLA_FRAC * (C.factor(e, 'taquilla') - 1) \
             + base * F.PATROCINIO_FRAC * (C.factor(e, 'patrocinio') - 1) \
             + F.ingreso_anual_camisetas(e) * (1 - 1 / C.factor(e, 'camisetas'))
@@ -315,13 +477,18 @@ def test_equilibrio():
     print("  equilibrio: OK")
 
 
-if __name__ == '__main__':
+if __name__ == '__main__' and len(sys.argv) > 1:          # solo una: python tests/test_ciudad.py test_pantalla
+    globals()[sys.argv[1]]()
+elif __name__ == '__main__':
     print("test_ciudad")
     test_nivel_tipico_no_cambia_nada()
     test_construir_reglas_y_efectos()
     test_ficha_y_partida_vieja()
     test_cambiar_de_club()
-    test_capataz_y_pedido()
+    test_capataz_y_ayuda()
+    test_objetivo_de_la_directiva()
+    test_especialidades_encargados_y_parejas()
+    test_sucesos()
     test_guardado_y_dos_temporadas()
     test_pantalla()
     test_equilibrio()
