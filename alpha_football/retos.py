@@ -819,6 +819,82 @@ def nueva_corrida(reto_id: str, clubes: dict, hoy: Optional[str] = None) -> dict
     return t
 
 
+# ════════════════════════════════════════════════════════════ qué falta para cada medalla
+
+# Lo mismo que las condiciones de RETOS, en números: (tipo, cuánto) de bronce, plata y oro. test_retos.py las compara.
+METAS = {
+    'colista': (('puntos', 5), ('puntos', 8), ('puntos', 11)),
+    'remontada': (('dif', 1), ('dif', 3), ('pasa', 4)),
+    'minuto60': (('goles', 1), ('dif', 0), ('pasa', 1)),
+    'nueve': (('dif', -1), ('dif', 0), ('pasa', 1)),
+    'sin_energia': (('dif', -1), ('dif', 0), ('pasa', 1)),
+    'juveniles': (('puntos', 4), ('puntos', 7), ('puntos', 9)),
+    'nacionalidad': (('rondas', 1), ('rondas', 2), ('rondas', 3)),
+    'gigantes': (('rondas', 1), ('rondas', 2), ('rondas', 3)),
+    'cerrojo': (('vallas', 1), ('vallas', 2), ('vallas', 3)),
+    'clasico': (('dif', 0), ('dif', 1), ('dif', 2)),
+    'penales': (('tandas', 2), ('tandas', 3), ('tandas', 5)),
+    'relampago': (('puesto', 3), ('puesto', 2), ('puesto', 1)),
+    'mercado': (('puntos', 4), ('puntos', 6), ('puntos', 9)),
+    'diario': (('dif', -1), ('dif', 0), ('dif', 1)),
+}
+_COSAS = {'puntos': ("punto", "puntos"), 'rondas': ("victoria", "victorias"), 'vallas': ("arco en cero", "arcos en cero"),
+          'tandas': ("tanda", "tandas"), 'goles': ("gol", "goles")}
+
+
+def _faltan(n: int, cosa: str) -> str:
+    uno, varios = _COSAS[cosa]
+    return f"Falta 1 {uno}" if n == 1 else f"Faltan {n} {varios}"
+
+
+def avance(t: dict, vivo: Optional[tuple] = None) -> list:
+    """Cómo va cada medalla: [{'va', 'posible', 'falta'}] de bronce a oro. `va`: con lo que hay ahora ya es tuya;
+    `vivo`: (tus goles, los del rival) del partido que se está jugando."""
+    if t['fin'] is not None:
+        return [{'va': bool(x), 'posible': bool(x), 'falta': ""} for x in t['fin']]
+    ref = proximo(t)
+    if vivo is not None and ref is not None:                       # como si el partido acabara ya mismo
+        t = {**t, 'fechas': json.loads(json.dumps(t['fechas']))}
+        p = partido(t, ref)
+        p['gl'], p['gv'] = vivo if p['l'] == t['mio'] else vivo[::-1]
+    else:
+        vivo = None
+    xs = mis_partidos(t)
+    total = sum(1 for i in range(len(t['fechas'])) if mi_partido(t, i) is not None)
+    quedan = total - len(xs) + (1 if vivo else 0)                  # el que se juega todavía puede cambiar
+    hechos = xs[:-1] if vivo else xs
+    out = []
+    for tipo, meta in METAS[t['reto']]:
+        va, posible, falta = False, True, ""
+        if tipo in ('dif', 'pasa', 'goles'):
+            a = arranque(partido(t, ref)) if ref is not None and not xs else None
+            if a:
+                gf, gc = (a['gl'], a['gv']) if partido(t, ref)['l'] == t['mio'] else (a['gv'], a['gl'])
+            else:
+                gf, gc = xs[-1][:2] if xs else (0, 0)
+            n = meta - (gf if tipo == 'goles' else gf - gc)
+            va = n <= 0
+            falta = _faltan(n, 'goles') + (" o los penales" if tipo == 'pasa' and n == 1 else "") if n > 0 else ""
+        elif tipo == 'puesto':
+            lugar = puesto(t)
+            va = bool(xs) and lugar <= meta
+            falta = "" if va else f"Vas {lugar}.º: hay que ser {meta}.º" if xs else f"Hay que acabar {meta}.º"
+        else:
+            cuenta = {'puntos': puntos, 'rondas': lambda ys: sum(1 for y in ys if gano(y)), 'vallas': lambda ys: sum(1 for y in ys if y[1] == 0),
+                      'tandas': lambda ys: tandas_ganadas(t)}[tipo]
+            n = meta - cuenta(xs)
+            tope = cuenta(hechos) + quedan * (3 if tipo == 'puntos' else 1)
+            if tipo == 'vallas' and vivo and vivo[1]:
+                tope -= 1                                          # en este ya te marcaron
+            va, posible = n <= 0, tipo == 'tandas' or tope >= meta
+            falta = _faltan(n, tipo) if n > 0 else ""
+        out.append({'va': va, 'posible': posible or va, 'falta': falta if posible or va else "Ya no se puede"})
+    for i in range(2):                                             # la de arriba trae las de abajo
+        if any(x['va'] for x in out[i + 1:]):
+            out[i].update(va=True, posible=True, falta="")
+    return out
+
+
 # ════════════════════════════════════════════════════════════ disco
 
 def ruta() -> str:
