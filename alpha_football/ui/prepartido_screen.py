@@ -75,6 +75,7 @@ def _simular_instantaneo(estado: dict, local: any, visitante: any) -> None:
                 res = simular_partido(local, visitante, aplicar_fisico=False, factor_tarjetas=_prensa.factor_tarjetas(estado),
                                       ambiente=ambiente, ctx=ctx_plan, **_ments(local, visitante, user_eq))
         gl, gv = res.goles_local, res.goles_visitante
+        estado['sim_eventos_procesados'] = list(getattr(res, 'eventos', []) or [])      # el álbum mira aquí por quién entró cada debutante
         # v4.0.0: lo que pasó de verdad (goleadores, notas, minutos, lesiones y rojas del partido)
         from alpha_football.partido_ctx import stats_de_equipo, minutos_por_id, incidencias_de, puestos_por_id
         ctx = res.ctx
@@ -215,6 +216,8 @@ def _simular_instantaneo(estado: dict, local: any, visitante: any) -> None:
             
     except Exception as e:
         logger.error(f"Error en simulación instantánea general: {e}")
+    finally:
+        estado.pop('sim_eventos_procesados', None)      # que no se cuelen en el próximo partido en vivo
 
 
 def botones_menu(dir_hab: bool = True, rival_disponible: bool = True) -> list:

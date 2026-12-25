@@ -123,7 +123,7 @@ def _tarjeta(screen, estado: dict, r: pygame.Rect, eq, en_foco: bool, encima: bo
     foto = pygame.Rect(r.x, r.y, r.width, 196)
     if club is not None and club.jugadores:
         p = persona_de(estado, club)
-        L.en_pantalla(screen, foto, ('oferta', club.nombre, p.clave), lambda c: L.ESCENAS['portada'](c, p, p, 1, {}))
+        L.en_pantalla(screen, foto, ('oferta', club.nombre, p.clave), lambda c: L.ESCENAS['portada'](c, p, p, 1, {}), estadio=talla_estadio(estado, club))
     x, w, y = r.x + 18, r.width - 36, foto.bottom + 10
     ls, px = M.lineas_que_caben(getattr(club, 'nombre', "Tu club"), w, 38, 'titulo', 2 if r.width < 350 else 1, 24)
     for ln in ls:

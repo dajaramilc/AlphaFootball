@@ -786,7 +786,7 @@ _CLAVES_SIM = ('sim_resultado', 'sim_eventos', 'sim_desarrollo', 'sim_desarrollo
                'sim_penales_resuelto', 'sim_penales_marcador', 'sim_penales_gana_user', 'sim_penales_sel',
                'sim_penales_secuencia', 'sim_penales_cobradores_l', 'sim_penales_cobradores_v',
                'sim_ment', 'sim_rival_abierto', 'sim_filas', 'sim_vineta', 'sim_gol_desde', 'sim_gol_vineta', 'sim_gol_espera', 'sim_banca', 'sim_cambio_pedido', 'sim_cambiaron', 'sim_descanso_equipo',
-               'sim_penales_cursor', 'sim_charla', 'sim_entrada', 'sim_tanda', 'sim_pausado', 'sim_pausado_desde',
+               'sim_penales_cursor', 'sim_charla', 'sim_charla_final', 'sim_entrada', 'sim_tanda', 'sim_pausado', 'sim_pausado_desde',
                'sim_pausado_visto')   # la mentalidad de la IA no pasa al marcador del próximo partido
 
 
@@ -886,6 +886,48 @@ def _charla_descanso(screen: pygame.Surface, estado: dict, local: Any, visitante
     if listo:
         estado['sim_charla'] = None             # la clave queda: solo hay una charla por descanso
     return listo
+
+
+def _abrir_charla_final(estado: dict, match_mode: str, partido: Any, local: Any, visitante: Any, user_eq: Any) -> bool:
+    """Con el descenso encima, antes de irse se habla en el vestuario. False si no toca."""
+    try:
+        from alpha_football import charla as CH
+        from alpha_football import partido_ctx as PCX
+        sit = CH.situacion_descenso(estado, partido, match_mode) if user_eq is not None else None
+        if not sit:
+            return False
+        from alpha_football.ui import charla_screen as CS
+        lado = _lado_user(local, user_eq)
+        rival = visitante if lado == 'l' else local
+        ctx = estado.get('sim_ctx')
+        minutos = PCX.minutos_por_id(ctx, lado) if ctx is not None else {}
+        visibles = sorted(user_eq.jugadores, key=lambda j: (-minutos.get(j.id, 0), -int(getattr(j, 'overall', 0) or 0)))[:12]
+        goles = (estado['sim_goles_l'], estado['sim_goles_v'])
+        marcador = goles if lado == 'l' else goles[::-1]
+        d = CS.abrir_final(estado, sit, visibles, rival, marcador, PV._partido(estado, local, visitante)['reparto'], lado)
+        d.update(minutos=minutos, jornada=partido.jornada)
+        estado['sim_charla_final'] = d
+        CH.marcar_descenso(estado, sit, partido.jornada)
+        return True
+    except Exception as e:
+        logger.error(f"No se pudo abrir la charla final: {e}", exc_info=True)
+        return False
+
+
+def _charla_final(screen: pygame.Surface, estado: dict, user_eq: Any, teclas: list, clic, mouse_pos) -> bool:
+    """Un cuadro de la charla final; True cuando toca irse al bus."""
+    from alpha_football import charla as CH
+    from alpha_football.ui import charla_screen as CS
+    d = estado['sim_charla_final']
+
+    def decir(op):
+        gf, gc = d['marcador']
+        return CH.dar_final(estado, d['sit'], op, user_eq.jugadores, d['once'], d['minutos'], 'g' if gf > gc else 'p' if gf < gc else 'e')
+    try:
+        return CS.paso(screen, d, estado, teclas, clic, mouse_pos, decir)
+    except Exception as e:
+        logger.error(f"Error en la charla final: {e}", exc_info=True)
+        return True
 
 
 def _abrir_tanda(estado: dict, local: Any, visitante: Any, user_eq: Any, cobradores: list) -> bool:
@@ -1637,8 +1679,14 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 estado['sim_desarrollo_done'] = True
                 _cerrar_partido_vivo(estado, match_mode, liga, mi_equipo, partido, local, visitante,
                                      user_eq, user_alin, goles_l, goles_v)
+            if estado.get('sim_charla_final'):
+                if _charla_final(screen, estado, user_eq, teclas, click_pos, mouse_pos):
+                    return _salir_partido(estado, match_mode)
+                return None
             from alpha_football.ui import postpartido as _pp
             if _pp.render(screen, estado, mouse_pos, click_pos, teclas) == 'continuar':
+                if _abrir_charla_final(estado, match_mode, partido, local, visitante, user_eq):
+                    return None
                 return _salir_partido(estado, match_mode)
             return None
 

@@ -379,18 +379,27 @@ def escalera(c: Toma, x: float, alto: float = 420) -> None:
     c.imagen(_lamina(c, ('escalera', alto), int(alto + 60), int(alto + 140), pintar, 5, 24), x + alto / 2, SUELO + 8, 1 / _AB, 0, 'midbottom')
 
 
-def tablero(c: Toma, x: float, y: float, n: Any, s: float = 1.0) -> None:
-    """El tablero electrónico del cambio."""
+def tablero(c: Toma, x: float, y: float, n: Any, s: float = 1.0, sale: Any = None) -> None:
+    """El tablero electrónico del cambio: en rojo el número que sale y en verde el que entra (sin `sale`, solo el verde)."""
     def crear():
-        q = pygame.Surface((330, 220), pygame.SRCALPHA)
-        pygame.draw.rect(q, TINTA, (0, 0, 330, 220), border_radius=22)
-        pygame.draw.rect(q, (40, 44, 60), (10, 10, 310, 200), border_radius=16)
-        pygame.draw.rect(q, (6, 20, 10), (28, 28, 274, 164))
-        for d in (3, 0):
-            M.texto(q, n, (165, 116 + d), 150, 'titulo', (30, 110, 50) if d else (90, 255, 120), 'center')
+        w = 330 if sale is None else 470
+        q = pygame.Surface((w, 220), pygame.SRCALPHA)
+        pygame.draw.rect(q, TINTA, (0, 0, w, 220), border_radius=22)
+        pygame.draw.rect(q, (62, 68, 90), (8, 8, w - 16, 204), border_radius=16)
+        celdas = [(n, 1, (90, 255, 120), (6, 24, 12), (30, 110, 50))]
+        if sale is not None:
+            celdas.insert(0, (sale, -1, (255, 92, 78), (32, 8, 10), (128, 30, 30)))
+        ancho = (w - 44 - 12 * (len(celdas) - 1)) // len(celdas)
+        for i, (num, lado, luz, fondo, sombra) in enumerate(celdas):
+            r = pygame.Rect(22 + i * (ancho + 12), 24, ancho, 172)
+            pygame.draw.rect(q, fondo, r, border_radius=8)
+            cx, cy = r.right - 24, r.y + 24                     # la flecha: baja quien sale, sube quien entra
+            pygame.draw.polygon(q, luz, [(cx - 12, cy + 8 * lado), (cx + 12, cy + 8 * lado), (cx, cy - 11 * lado)])
+            for d, color in ((4, sombra), (0, luz)):
+                M.texto(q, num, (r.centerx, r.centery + 8 + d), 142, 'titulo', color, 'center', ancho - 20, 60)
         return q
-    c.luz(x, y, 280 * s, (30, 120, 50), .8)
-    c.imagen(c.capa(('tablero', n), crear), x, y, s)
+    c.luz(x, y, 280 * s, (30, 120, 50) if sale is None else (90, 90, 60), .8)
+    c.imagen(c.capa(('tablero', n, sale), crear), x, y, s)
 
 
 def periodico(c: Toma, foto: Optional[pygame.Surface], titular: str, bajada: str, club: Any) -> Optional[pygame.Surface]:

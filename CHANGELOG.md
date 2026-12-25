@@ -16,7 +16,14 @@
 - Once tipos nuevos de noticia (racha, crisis, nuevo líder, partido de la fecha, muralla, goleador, regreso, sanción, revelación, veterano y club nuevo) y más de cien dibujos nuevos repartidos entre todos. El primer día ya hay noticias.
 - Noticias, porterías y charla de vestuario redibujadas, con fondos, luz y más jugadores.
 - El estadio se dibuja de su tamaño: cancha de barrio, estadio mediano o estadio grande, según el nivel que tenga en la ciudad deportiva. Se ve en el partido, los goles, los penales, las noticias y los grandes momentos, y crece cuando lo amplías. Las finales de copa se juegan en un estadio grande y neutral.
-- La Libertadores tiene su propia copa, con el jugador arriba y el pedestal de placas. Las copas ya no se salen de la pantalla al levantarlas, y las noticias muestran la que se ganó.
+- Cada liga y cada copa nacional tiene su propio trofeo, inspirado en el de verdad: la corona de Inglaterra, el plato de Alemania, el hexágono de Francia, el balón con alas de cóndor de Ecuador… También la segunda división y las internacionales. Es el que se levanta en las animaciones y el que sale, a color, en las noticias, las tablas y el resumen de temporada.
+- Campeón en el aeropuerto, de cero: el avión aterriza de madrugada, se abre la puerta, el plantel baja por la escalera detrás de la copa y los bomberos saludan con arcos de agua.
+- Cada club tiene un nivel de ciudad deportiva predeterminado, y se ve en su ficha al empezar. Las partidas ya empezadas conservan el suyo.
+- La tanda de penales, con ambiente: el estadio a color, las dos hinchadas detrás del arco, los compañeros abrazados en la mitad de la cancha, cámara y tensión en el tiro que define, y un festejo o un silencio distinto según quién la decida.
+- Charla al pitazo final cuando el descenso aprieta: con el agua al cuello, en la última fecha, al salvarte y al descender. Cuatro opciones distintas en cada una, y cada jugador reacciona a su manera.
+- El debut de un canterano muestra en el tablero los números de verdad: en rojo el del que sale y en verde el suyo.
+- La llegada a un club nuevo se rehízo y cambia con su tamaño, la camiseta de la despedida de una leyenda siempre va por delante, y en el grande caído en segunda el técnico espera de pie mientras el plantel entrena al fondo.
+- El vestuario, la oficina, la sala de prensa, la vitrina, la cancha de entrenamiento y la calle también son de barrio, medianos o de lujo según el club.
 - Los dorsales se editan en Plantilla con la tecla N.
 - Santos Dumont juega en la primera de Brasil, con Neymar Duro-en-fiesta (85), Coutinho, Gabigol, Cebollón y Rony. Baja Vasco da Goma, el de menos cartel de la división.
 - La charla de vestuario sale solo en los partidos importantes (clásicos, enemigos, semifinales y finales, vueltas de copa, título, descenso y duelos con el que tienes al lado en la tabla). En los demás, el descanso sigue directo al segundo tiempo.
@@ -26,7 +33,10 @@
 - El Manchester Desunido ahora se llama City Rojo, también en las partidas ya empezadas.
 - Arreglos: el que se retira ya no queda en el álbum como vendido, la despedida de leyenda es solo para quien jugó de verdad contigo, las escenas esperan a que termine el avance de días y el nombre de la espalda ya no lo tapa la manga. El festejo de campeón ya no se pierde en carreras muy largas.
 - Animaciones más fluidas: las jugadas, los goles y los penales ya no saltan de una postura a otra ni salen cortados por el borde, y los dibujos guardados ya no se botan todos de golpe a mitad de una escena.
-- Los menores de 18 creados por el juego ya no salen con barba.
+- En la cantera nadie tiene barba, tampoco en las noticias de juveniles; a los 20 empieza a salir.
+- El Real Madriz ahora se llama Real Vardrid, también en las partidas ya empezadas.
+- Al técnico y a los presidentes ya no se les salen las rodillas del pantalón.
+- La Copa Alpha va aparte: no suma títulos, logros ni trofeos a tu carrera.
 
 ## 0.6.0.2 (24 de diciembre de 2026)
 

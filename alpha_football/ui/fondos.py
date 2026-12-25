@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 Los fondos pintados (assets/fondos/<nombre>.png) que van detrás de los muñecos en noticias y en el partido.
-Los de estadio existen en tres tallas: el grande, el mediano (_m) y la cancha de barrio (_p). La talla sale de
-ciudad.talla_estadio; quien pinta la pone con `with fondos.estadio(talla):`.
+Los de estadio y los sitios del club existen en tres tallas: el grande, el mediano (_m) y el de barrio (_p). La talla sale
+de ciudad.talla_estadio; quien pinta la pone con `with fondos.estadio(talla):`.
 """
 from __future__ import annotations
 
@@ -17,14 +17,15 @@ from alpha_football import rutas
 
 logger = logging.getLogger(__name__)
 RESERVA = {'bengalas': 'tribuna_noche', 'estadio_vacio': 'tribuna_noche'}      # si falta uno, cuál lo reemplaza
-CON_TALLA = {'tribuna_dia', 'tribuna_noche', 'bengalas', 'estadio_vacio', 'arco', 'arco_frente', 'banquillo', 'tunel'}
+SITIOS = {'vestuario', 'oficina', 'sala_prensa', 'sala_trofeos', 'entrenamiento', 'calle'}                 # los del club, juegue donde juegue
+CON_TALLA = {'tribuna_dia', 'tribuna_noche', 'bengalas', 'estadio_vacio', 'arco', 'arco_frente', 'banquillo', 'tunel'} | SITIOS
 _abiertos: dict = {}
 _ahora = threading.local()                                  # cada hilo pinta en su propio estadio
 
 
 @contextmanager
 def estadio(talla: Optional[str]):
-    """Lo que se pinte dentro con `poner` usa los estadios de esa talla ('p', 'm' o '' el grande)."""
+    """Lo que se pinte dentro con `poner` usa los fondos de esa talla ('p', 'm' o '' el grande)."""
     antes = getattr(_ahora, 'talla', '')
     _ahora.talla = talla or ''
     try:

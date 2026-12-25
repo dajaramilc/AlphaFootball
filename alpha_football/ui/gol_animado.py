@@ -444,7 +444,11 @@ def _letras(p: dict) -> list:
 def _personas(p: dict, reparto) -> tuple:
     """(el que marcó, el arquero) ya vestidos."""
     a = reparto.de(*p['a']) if p.get('a') else None
-    return a, reparto.de(p['portero'][0], p['portero'][1], True) if p.get('portero') else None
+    g = reparto.de(p['portero'][0], p['portero'][1], True) if p.get('portero') else None
+    if p.get('fondo') is None:
+        return a, g
+    from alpha_football.ui.momentos_color import persona         # con el fondo a color, la gente también
+    return a and persona(a), g and persona(g)
 
 
 def preparar(p: dict, reparto) -> None:
@@ -576,7 +580,7 @@ def _jugada(s, p: dict, personas: tuple, reparto, ms: float) -> tuple:
     z = alto + .08 * _suave(u / GOLPE) - (alto - .72) * _suave((v - .1) / .5) - .08 * _suave((v - .1) / .5)
     ida = _suave((v - .08) / .84)
     cam = _mix(DESDE.get(clase, X_REMATE) - 560 - 60 * (1 - _suave(u / GOLPE)), X_ARCO - 690, ida)
-    s.blit(_fondo(p.get('talla', '')), (-round(_01(cam / (X_ARCO - 690)) * 900 + 60), 0))
+    s.blit(p.get('fondo') or _fondo(p.get('talla', '')), (-round(_01(cam / (X_ARCO - 690)) * 900 + 60), 0))
     _rafagas(s, max(.25 * _suave(u / GOLPE), math.sin(math.pi * _01(v)) ** .6 if 0 < v < 1 else 0), ms, TINTA)
 
     # de dónde sale el balón: de la parte del cuerpo que le pega

@@ -286,7 +286,7 @@ class Toma(VV.Cuadro):
 
     # ---- fondo y público
     def fondo(self, nombre: str, luz: str = 'noche', prof: float = .35, z0: float = .8, x0: float = 640, sube: float = 0, zoom: float = 1.0, suave: bool = False) -> None:
-        colores, nombre = (self.uno, self.dos), fondos.de_talla(nombre, getattr(self.e, 'talla', ''))
+        colores, nombre = (self.uno, self.dos), fondos.de_talla(nombre, getattr(self.e, 'talla_casa' if nombre in fondos.SITIOS else 'talla', ''))
         if self.s is None:
             self.pedidos.append(partial(C.fondo, nombre, luz, colores, suave))
             return

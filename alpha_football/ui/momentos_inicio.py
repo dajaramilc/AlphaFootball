@@ -11,10 +11,11 @@ from typing import Any
 
 import pygame
 
-from alpha_football.ui import copas, gol_animado as G, manga as M, momentos_color as C, momentos_utileria as U, vinetas as V
+from alpha_football.ui import copas, esqueleto as E, gol_animado as G, manga as M, momentos_color as C, momentos_utileria as U, vinetas as V
 from alpha_football.ui.esqueleto import POSES, corriendo
 from alpha_football.ui.gol_animado import _01, _acelera, _frena, _mix, _rebote, _suave
 from alpha_football.ui.momentos_campeon import AGACHA, OFRECE, TIRADO, _arco, _hincha, pais_de
+from alpha_football.ui.momentos_carrera import _aplaude, _balon, agarra
 from alpha_football.ui.momentos_motor import CALIDO, ORO, PAPEL, SUELO, TINTA, H, Toma, W, anda, cambia, fiesta, habla, respira, ruido, serie, tramo
 
 # talla -> versión -> (lo que se lee al llegar, lo que dice el presidente, lo que respondes)
@@ -41,6 +42,8 @@ FUNDACIONES = {
     'personalizada': ("Nadie creía que hiciera falta otro club. Hacía falta este.", "Las reglas las puso usted. Ahora toca cumplirlas.", "Eso me pasa por escribir."),
 }
 FIRME = {**POSES['cruzado'], 'ca': 0}
+ESPERA = {**POSES['cruzado'], 'ca': -4}
+RELOJ = E._pose(pies=(-52, 54, 2.5), to=3, gi=18, ca=26, a1=1, a2=1, mano1=(-62, -22, 1), mano2=(14, -150, -1), manos=('puño', 'puño'), delante=True)
 SOPLA = {**POSES['pose'], 'to': 22, 'ca': 14, 'bo': .7}
 
 
@@ -245,12 +248,12 @@ def llegada_dormido_a(e, c, t):
     else:
         giro = -26 * _acelera(_01((t - CAE) / 240)) + 9 * math.exp(-max(0, t - CAE - 240) / 400) * math.sin((t - CAE) / 90)
     placa = U.rotulo(c, "CAMPEONES 1987", 58, (214, 184, 96), TINTA, 6)
-    c.imagen(placa, 930, 60 + max(0, -giro) * 2.4, 1, giro)
-    c.poli([(702, 32), (718, 32), (718, 48), (702, 48)], (150, 150, 166), 3)
+    c.imagen(placa, 952, 36 + max(0, -giro) * 2.4, 1, giro)
+    c.poli([(724, 8), (740, 8), (740, 24), (724, 24)], (150, 150, 166), 3)
     pose, x = anda(0, 2000, -160, 560, serie((2000, {**POSES['parado'], 'ca': -22}), (TOCA - 260, {**POSES['parado'], 'ca': -22}), (TOCA, {**POSES['parado'], 'b2': 150, 'a2': 1, 'ca': -18, 'to': 4}, _frena),
                                             (TOCA + 260, 'pose'), (CAE + 200, {**POSES['pose'], 'ca': -10}), (CAE + 500, 'protesta', _rebote), (CAE + 1300, 'cruzado')), to=8)
     c.actor(e.dt, pose, x)
-    c.golpe(720, 60, t - CAE, 110)
+    c.golpe(732, 16, t - CAE, 46)
     c.lluvia(90, 660)
     c.tono((228, 234, 255), 1.1)
     c.titular(400, _textos(e, 'a')[0])
@@ -258,7 +261,7 @@ def llegada_dormido_a(e, c, t):
 
 def llegada_dormido_b(e, c, t):
     SOPLO, ACHIS = 2400, 3500
-    c.cam((0, 300, 680, .7), (1900, 660, 720, .84), (SOPLO + 200, 720, 760, .94), (ACHIS, 700, 740, .9), (ACHIS + 400, 660, 676, .72, _frena), (5200, 660, 676, .71), golpes=((ACHIS + 40, 22),))
+    c.cam((0, 300, 680, .7), (1900, 700, 690, .78), (SOPLO + 200, 760, 696, .84), (ACHIS, 740, 694, .82), (ACHIS + 400, 660, 676, .72, _frena), (5200, 660, 676, .71), golpes=((ACHIS + 40, 22),))
     c.fondo('sala_trofeos', 'alba', z0=.72)
     U.pedestal(c, 980, 230)
     limpia = tramo(t, SOPLO, 900)
@@ -275,7 +278,7 @@ def llegada_dormido_b(e, c, t):
         c.polvo(880, 500, t - ACHIS, 26, 1100)
     c.tono((246, 240, 230), 1.1)
     c.titular(400, _textos(e, 'b')[0], hasta=ACHIS + 1500)
-    c.estampa("¡ACHÍS!", (330, 560), ACHIS + 40, 110, 6, hasta=ACHIS + 1400)
+    c.estampa("¡ACHÍS!", (250, 500), ACHIS + 40, 110, 6, hasta=ACHIS + 1400)
 
 
 def llegada_humilde_a(e, c, t):
@@ -485,14 +488,36 @@ def _balde(color: tuple) -> pygame.Surface:
     return Y.filo(q.s, 5)
 
 
+DA = E._pose(pies=(-52, 54, 3), to=5, gi=26, ca=4, a1=1, a2=1, mano1=(-62, -22, 1), mano2=(186, -150, 1), manos=('puño', 'puño'), delante=True)
+
+EN_ALTO = E._pose(pies=(-52, 54, 3), to=-2, gi=20, ca=-8, bo=1, a1=1, a2=1, mano1=(-62, -22, 1), mano2=(168, -300, 1), manos=('puño', 'puño'))
+
+
+def _entrega_llave(e, c, t, R: float, pa: dict, pb: dict) -> None:
+    """La llave pasa de la mano del presidente a la tuya; nadie la suelta."""
+    if t < R - 200 and c.s is not None:
+        return
+    k = tramo(t, R + 250, 220)
+    a, b = c.parte(presidente(e), pa, 'mano2', 430), c.parte(e.dt, pb, 'mano2', 850, True)
+    x, y, s = _mix(a[0], b[0], k), _mix(a[1], b[1], k), .62 * tramo(t, R - 200, 160)
+    giro = _mix(-62, -80, k)
+    c.luz(x, y, 300, (130, 100, 40), tramo(t, R, 500))
+    g = math.radians(-giro)                                                # el aro queda dentro del puño
+    U.llave(c, x + 110 * s * math.cos(g), y + 110 * s * math.sin(g), max(.02, s), giro)
+    if k < 1:
+        agarra(c, presidente(e), pa, 430, cuales=(2,))
+    if k > 0:
+        agarra(c, e.dt, pb, 850, 0, True, cuales=(2,))
+
+
 def oficina_dormido_a(e, c, t):
     R = 4300
     c.cam((0, 760, 690, .72), (3000, 640, 690, .74), (R, 640, 694, .76), (6600, 640, 696, .77), golpes=((R + 60, 10),))
     c.fondo('oficina', 'gris', z0=.72)
     _goteras(c, t, (150, 1150))
-    c.actor(presidente(e), serie((0, 'abatido'), (900, 'protesta', _rebote), (2600, 'pose'), (R - 200, OFRECE, _frena), (R + 900, OFRECE), (R + 1500, 'puno', _rebote)), 400)
-    c.actor(e.dt, serie((0, 'parado'), (2900, 'pose', _rebote), (R - 100, 'pose'), (R + 300, OFRECE, _frena), (R + 1100, OFRECE), (R + 1500, 'puno', _rebote)), 880, 0, True)
-    _llave_grande(e, c, t, R)
+    pa = c.actor(presidente(e), serie((0, 'abatido'), (900, 'protesta', _rebote), (2600, 'pose'), (R - 200, DA, _frena), (R + 500, DA), (R + 1000, _aplaude(1)), (9e6, _aplaude(1))), 430)
+    pb = c.actor(e.dt, serie((0, 'parado'), (2900, 'pose', _rebote), (R - 100, 'pose'), (R + 250, DA, _frena), (R + 500, DA), (R + 1000, EN_ALTO, _rebote)), 850, 0, True)
+    _entrega_llave(e, c, t, R, pa, pb)
     c.tono((236, 238, 255), 1.05)
     if t < R:
         charla(e, c, 'a', 900, 2800)
@@ -505,9 +530,8 @@ def oficina_dormido_b(e, c, t):
     c.cam((0, 640, 700, .8), (P, 640, 690, .76), (R, 640, 694, .76), (6800, 640, 696, .77), golpes=((R + 60, 10),))
     c.fondo('sala_trofeos', 'gris', z0=.74)
     tiembla = P < t < P + 500 and ruido(int(t / 55)) > .5
-    c.actor(presidente(e), serie((0, 'parado'), (P - 300, {**POSES['parado'], 'b1': -150, 'a1': 1}, _frena), (P + 200, {**POSES['parado'], 'b1': -150, 'a1': 1}), (P + 700, 'pose'), (2300, 'brazos', _rebote), (3400, 'pose'), (R - 200, OFRECE, _frena),
-                                 (R + 1200, 'puno', _rebote)), 400)
-    c.actor(e.dt, serie((0, {**OFRECE, 'to': 4}), (P, {**OFRECE, 'to': 4}), (P + 300, {**POSES['salto'], 'altura': 10, 'bo': 1}, _frena), (P + 700, 'pose'), (R, 'pose'), (R + 300, OFRECE, _frena), (R + 1200, 'puno', _rebote)), 880, 0, True)
+    pa = c.actor(presidente(e), serie((0, 'parado'), (P - 300, {**POSES['parado'], 'b1': -150, 'a1': 1}, _frena), (P + 200, {**POSES['parado'], 'b1': -150, 'a1': 1}), (P + 700, 'pose'), (2300, 'brazos', _rebote), (3400, 'pose'), (R - 200, DA, _frena), (R + 500, DA), (R + 1000, _aplaude(1)), (9e6, _aplaude(1))), 430)
+    pb = c.actor(e.dt, serie((0, {**OFRECE, 'to': 4}), (P, {**OFRECE, 'to': 4}), (P + 300, {**POSES['salto'], 'altura': 10, 'bo': 1}, _frena), (P + 700, 'pose'), (R, 'pose'), (R + 250, DA, _frena), (R + 500, DA), (R + 1000, EN_ALTO, _rebote)), 850, 0, True)
     noche = .9 if t < P or tiembla else .9 * (1 - tramo(t, P + 500, 200))
     c.oscuro(noche)
     c.luz(640, -60, 640, (120, 100, 60), 1 - noche)
@@ -519,7 +543,7 @@ def oficina_dormido_b(e, c, t):
                 pygame.draw.ellipse(c.s, PAPEL, (px + d - 9, py - 11 * abre - 1, 18, 22 * abre + 3))
                 if abre:
                     pygame.draw.circle(c.s, TINTA, (px + d + (3 if x < 640 else -3), py), 5)
-    _llave_grande(e, c, t, R)
+    _entrega_llave(e, c, t, R, pa, pb)
     c.tono((250, 244, 236))
     c.globo(200, "¿Quién apagó la luz?", (720, 66, 330, 84), (850, 226), P - 100)
     if t < R:
@@ -745,15 +769,57 @@ def plantel_modesto_b(e, c, t):
     ficha_del_dia(e, c, 4900)
 
 
+def _entrena(e, c, t, hondo: float = 1.0) -> None:
+    """El plantel, allá al fondo y más chico: tres trotan de lado a lado, dos se pasan el balón y uno hace jueguitos.
+    `hondo`: cuánto sube la cancha en ese fondo, para que todos pisen el pasto."""
+    def lejos(q, pose, x, sube, s, espejo=False):
+        c.sombra(x, 120 * s, 0, sube)
+        c.actor(q, pose, x, sube, espejo, s, sombra=False, principal=False)
+    atras, medio, solo = 262 * hondo, 176 * hondo, 190 * hondo
+    for i, q in enumerate((e.otros[1], e.otros[2], e.p_joven)):           # ida y vuelta, en fila
+        d = (t * .15 + i * 105) % 1500
+        ida = d < 750
+        lejos(q, {**corriendo((t + i * 140) / 620 % 1, to=8), 'altura': 0}, 630 + (d if ida else 1500 - d) * .3, atras, .3, not ida)
+    T, A, B = 1500, 965, 1225
+    u = (t % T) / T
+    for q, x, toca in ((e.otros[0], A, .02), (e.otros[3], B, .52)):
+        cerca = max(0, 1 - abs((u - toca + .5) % 1 - .5) / .09)
+        lejos(q, E.intermedia(POSES['parado'], G.TOQUE, _suave(cerca)), x, medio, .43, x > 1050)
+    v = _01(u / .5) if u < .5 else 1 - _01((u - .5) / .5)
+    _balon(c, _mix(A + 40, B - 40, v), 690 - medio - 12 - 26 * 4 * (u * 2 % 1) * (1 - u * 2 % 1), t * .5, .42)
+    w = (t % 640) / 640
+    lejos(e.p_viejo, E.intermedia(POSES['pose'], POSES['domina'], max(0, math.cos(w * math.tau)) ** 1.5), 150, solo, .4)
+    _balon(c, 196, 690 - solo - 72 - 70 * 4 * w * (1 - w), t * .3, .38)
+
+
+def _espera(desde: float) -> Any:
+    """Cruzado de brazos; de vez en cuando, el reloj."""
+    quieto, mira = respira(ESPERA, 2), respira(RELOJ, 2, .5)
+    return serie((0, quieto), (desde, quieto), (desde + 260, mira, _suave), (desde + 1000, mira), (desde + 1300, quieto), (9e6, quieto))
+
+
+def _gorra(c, p: Any, pose: dict, x: float, sube: float = 0) -> None:
+    """La del club, calada hasta las cejas."""
+    from alpha_football.ui import muneco as Y
+
+    def pintar(t):
+        t.forma([(-66, 6, 1), (-68, -34), (-40, -66), (0, -74), (42, -66), (66, -36), (64, 6, 1), (0, -4)], c.uno, 6,
+                lambda: t.forma([(-80, -80), (-30, -76), (-40, 10), (-80, 10)], Y._oscuro(c.uno, .74), 0))
+        t.forma([(4, -8, 1), (70, -10), (112, 6), (108, 18), (56, 12), (2, 10, 1)], Y._oscuro(c.uno, .82), 6)
+        t.elipse(0, -73, 8, 6, TINTA)
+        t.elipse(20, -36, 13, 13, c.dos if sum(c.dos) != sum(c.uno) else PAPEL)
+    cara, ca = c.parte(p, pose, 'cara', x, sube=sube), math.radians(pose['ca'])
+    c.imagen(U._lamina(c, ('gorra', c.uno, c.dos), 260, 150, pintar, 5, 130, 110), cara[0] + 52 * math.sin(ca) + 2, cara[1] - 50 * math.cos(ca), .92 / U._AB, -pose['ca'])
+
+
 def plantel_dormido_a(e, c, t):
-    """Estadio a oscuras. Una palmada, y las torres despiertan una por una."""
+    """De noche y a oscuras se oyen balones. Las torres despiertan una por una y ahí están todos, entrenando; tú los esperabas de pie."""
     P = 1500
-    c.cam((0, 640, 700, .82), (P, 640, 694, .8), (P + 2200, 640, 650, .64), (7200, 640, 644, .62), golpes=tuple((P + 300 + i * 450, 9) for i in range(4)), sitio=5300)
+    c.cam((0, 460, 680, .8), (P + 300, 500, 674, .78), (P + 2400, 640, 650, .68), (7600, 640, 646, .66), golpes=tuple((P + 300 + i * 450, 7) for i in range(4)), sitio=5300)
     c.fondo('estadio_vacio', 'noche', z0=.7, sube=20)
     c.haces((240, 240, 255), 5, .3 * tramo(t, P + 1700, 500))
     n = sum(t > P + 300 + i * 450 for i in range(4))
-    for i, x in enumerate((235, 440, 840, 1045)):
-        c.actor(e.otros[i], cambia(P + 2300 + i * 80, respira('cruzado', i), fiesta(i, 90)), x, 34, i > 1)
+    _entrena(e, c, t, .62)
     c.oscuro(.72 - .18 * n)
     for i, x in enumerate((150, 1130, 430, 850)):
         ms = P + 300 + i * 450
@@ -761,37 +827,36 @@ def plantel_dormido_a(e, c, t):
             q = 1 - .7 * math.exp(-(t - ms) / 170) * (ruido(int(t / 40) + i) > .5)
             c.luz(x, 60, 330, (150, 150, 190), q, mundo=False)
             c.luz(x, 70, 90, (255, 255, 255), q, mundo=False)
-    palma = {**OFRECE, 'to': 4, 'b1': 76, 'c1': 40, 'b2': 78, 'c2': 38}
-    c.actor(e.dt, serie((0, 'parado'), (P - 350, {**G.ABRE, 'ca': 0}, _suave), (P, palma, _acelera), (P + 300, palma), (P + 900, {**POSES['parado'], 'ca': -18}), (P + 2100, {**POSES['parado'], 'ca': -18}), (P + 2400, G.ALZA_PUNO, _rebote), (P + 3400, 'pose')), 640)
-    c.golpe(670, 330, t - P, 130)
-    c.confeti(P + 2300, 90)
-    c.publico(790, 1.4, 1.3, 22, desde=P + 1900)
+    c.actor(e.dt, cambia(P + 1500, _espera(300), serie((P + 1500, ESPERA), (P + 2300, respira(ESPERA, 1)), (P + 2700, respira('pose', 1)), (9e6, respira('pose', 1)))), 470)
+    c.confeti(P + 2600, 50)
     c.tono((246, 246, 255))
-    c.titular(200, "Nadie prendía estas torres desde la última copa.", hasta=P + 2100)
-    nombre_grande(e, c, P + 2600, 5200)
+    c.titular(200, "Nadie prendía estas torres desde la última copa.", hasta=P + 2300)
+    nombre_grande(e, c, P + 2700, 5200)
     ficha_del_dia(e, c, 5350)
 
 
 def plantel_dormido_b(e, c, t):
-    """Llueve, y empiezas tú solo. Se van sumando."""
-    c.cam((0, 500, 676, .74), (2600, 640, 668, .68), (4200, 640, 650, .62), (7200, 640, 644, .61), golpes=((4200, 14),), sitio=5300)
+    """Seis de la mañana y llueve. Esperas de pie, con la gorra puesta; al fondo ya están entrenando y un balón se les escapa hacia ti."""
+    PARA = 3500
+    c.cam((0, 470, 676, .82), (2600, 540, 664, .74), (4300, 640, 650, .68), (7500, 640, 646, .66), sitio=5300)
     c.fondo('entrenamiento', 'gris', z0=.68, sube=10)
-    trota = lambda i: (lambda q: {**corriendo((q + i * 130) / 1000 % 1, to=5), 'altura': 0})  # noqa: E731
-    for i, x in enumerate((235, 440, 840, 1045)):
-        lado = i > 1
-        pose, xf = anda(900 + i * 480, 2100 + i * 480, 1800 if lado else -520, x, cambia(4200 + i * 60, trota(i), fiesta(i, 100)), True)
-        c.actor(e.otros[i], pose, xf, 30, lado)
-    c.actor(e.dt, cambia(4200, trota(5), serie((4300, AGACHA), (4550, 'alza', _rebote), (5400, 'pose'))), 640)
-    if c.s is not None:                                                  # charcos que salpican
-        for i, x in enumerate((640, 235, 440, 840, 1045)):
-            u = ((t + i * 130) % 500) / 500
-            if i == 0 or t > 2100 + (i - 1) * 480:
-                for lado in (-1, 1):
-                    px, py = c.m(x + lado * (30 + 70 * u), SUELO + 6 - 160 * u * (1 - u))
-                    pygame.draw.circle(c.s, (170, 210, 245), (px, py), 6 * (1 - u) + 1)
+    _entrena(e, c, t)
+    m, r = E._dos_huesos(E._tronco(POSES['pose'])['cadera1'], (128, 222), E.MUSLO, E.CANILLA, -1)
+    pisa = {**POSES['pose'], 'm1': m, 'r1': abs(r), 't1': 4, 'd1': 1, 'ca': 16, 'apoyo': ('pie2',)}      # la suela, encima del balón
+    pose = serie((0, _espera(700)), (PARA - 350, _espera(700)), (PARA, pisa, _suave), (PARA + 900, pisa), (PARA + 1000, {**pisa, 'ca': -6}), (9e6, {**pisa, 'ca': -6}))
+    k = _01((t - PARA + 1300) / 1300)
+    if k > 0:                                                             # crece al acercarse: viene desde allá
+        u = _frena(k)
+        x, sube, s = _mix(1000, 618, u), _mix(190, 34, u), _mix(.38, .9, u)
+        c.sombra(x, 46 * s, 0, sube - 32 * s)
+        atras = lambda: _balon(c, x, 690 - sube - 40 * abs(math.sin(k * 9)) * (1 - k), -900 * u, s)  # noqa: E731
+    p = c.actor(e.dt, pose, 470)
+    _gorra(c, e.dt, p, 470)
+    if k > 0:
+        atras()
     c.lluvia(110, 660)
     c.tono((230, 238, 255), 1.05)
-    c.titular(300, "Citaste a las seis de la mañana. Con lluvia. Y vinieron.", hasta=4100)
+    c.titular(300, "Citaste a las seis de la mañana. Con lluvia. Llegaron a las cinco y media.", hasta=4100)
     nombre_grande(e, c, 4300, 5250)
     ficha_del_dia(e, c, 5350)
 
@@ -1322,7 +1387,7 @@ def pitazo_b(e, c, t):
 
 
 _LLEGADA = {'gigante': ((5400, 1720), (5400, None)), 'grande': ((5400, 2500), (5400, 2900)), 'modesto': ((5200, None), (5200, None)), 'dormido': ((5400, None), (5400, None)), 'humilde': ((5600, None), (5400, None))}
-_PLANTEL = {'gigante': ((7400, 2300), (8000, 4700)), 'grande': ((7200, 3300), (7300, 3800)), 'modesto': ((7300, None), (7200, 3200)), 'dormido': ((7600, 3800), (7500, 4300)), 'humilde': ((7500, None), (7500, 4300))}
+_PLANTEL = {'gigante': ((7400, 2300), (8000, 4700)), 'grande': ((7200, 3300), (7300, 3800)), 'modesto': ((7300, None), (7200, 3200)), 'dormido': ((7600, 3800), (7500, None)), 'humilde': ((7500, None), (7500, 4300))}
 ESCENAS: dict = {}
 for _t in LLEGADAS:
     for _i, _v in enumerate('ab'):

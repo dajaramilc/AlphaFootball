@@ -41,7 +41,8 @@ class Escena:
         self.club = (mi if mi.nombre == m['club'] else self._buscar(estado, m['club'])) or mi
         self.ficha = identidad.de(self.club)
         # las copas con final única se ganan en un estadio grande que no es de nadie; lo demás, en casa
-        self.talla = '' if m.get('codigo') in (*MO.INTERNACIONALES, 'copa_nacional') else talla_estadio(estado, self.club)
+        self.talla_casa = talla_estadio(estado, self.club)
+        self.talla = '' if m.get('codigo') in (*MO.INTERNACIONALES, 'copa_nacional') else self.talla_casa
         reparto = V.Reparto(self.club, self.club, estado)
         plantel = list(self.club.jugadores)
         propios = sorted((x for x in plantel if x.posicion != 'POR'), key=lambda x: -x.overall)

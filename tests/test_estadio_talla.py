@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""El estadio se dibuja del tamaño que tiene el club, y cada copa internacional es la suya y cabe en la pantalla."""
+"""El estadio y los sitios del club se dibujan del tamaño que tiene, y cada copa internacional es la suya y cabe en la pantalla."""
 import os
 import sys
 
@@ -31,7 +31,8 @@ def test_estan_los_tres_tamanos():
         for t in ('m', 'p'):
             assert fondos.abrir(f'{nombre}_{t}').get_size() == (960, 600)
             assert C.MAPAS[f'{nombre}_{t}'], nombre
-    assert fondos.de_talla('vestuario', 'p') == 'vestuario'
+    assert fondos.de_talla('callejon', 'p') == 'callejon' and fondos.de_talla('gala', 'm') == 'gala'      # estos son de cualquiera
+    assert fondos.de_talla('vestuario', 'p') == 'vestuario_p' and fondos.de_talla('oficina', '') == 'oficina'
 
 
 def test_la_talla_sale_del_estadio_y_crece():
@@ -59,6 +60,35 @@ def test_se_nota_en_la_noticia_y_en_el_gol():
     assert len(set(fotos)) == 3
     assert fotos[0] == pygame.image.tobytes(L.dibujar('estadio_lleno', d, 384, 240, 3), 'RGB'), "las noticias guardadas de antes no cambian"
     assert len({pygame.image.tobytes(GA._fondo(t), 'RGB') for t in ('', 'm', 'p')}) == 3
+
+
+def test_los_sitios_del_club_tambien_cambian():
+    c = F.Lienzo((384, 240), (.4, 0, 0, .4, 0, 0))
+    for nombre in ('vestuario', 'oficina', 'sala_prensa', 'sala_trofeos', 'entrenamiento', 'calle'):
+        fotos = []
+        for t in ('', 'm', 'p'):
+            with fondos.estadio(t):
+                assert L._escenario(c, nombre), nombre
+            fotos.append(pygame.image.tobytes(c.s, 'RGB'))
+        assert len(set(fotos)) == 3, nombre
+        assert len({pygame.image.tobytes(C.fondo(fondos.de_talla(nombre, t), 'dia'), 'RGB') for t in ('', 'm', 'p')}) == 3, nombre
+
+
+def test_la_charla_y_la_final_usan_lo_del_club():
+    from alpha_football.ui import charla_screen as CS
+    e = estado_carrera()
+    vistos = set()
+    for nivel, talla in ((1, 'p'), (2, 'm'), (5, '')):
+        pone(e, nivel)
+        d = CS.abrir(e, 'previa', e['mi_equipo'].jugadores[:11], None)
+        assert d['talla'] == talla
+        vistos.add(pygame.image.tobytes(CS._vestuario(d['talla']), 'RGB'))
+    assert len(vistos) == 3
+    pone(e, 1)                                                  # la final se gana en campo neutral, pero la oficina sigue siendo la tuya
+    m = {'id': 1, 'tipo': 'titulo', 'codigo': 'champions', 'club': e['mi_equipo'].nombre, 'nombre': "Champions", 'temporada': 1}
+    from alpha_football.ui import momento_screen as MS
+    x = next(c for c in vars(MS).values() if isinstance(c, type) and c.__module__ == MS.__name__)(e, m)
+    assert (x.talla, x.talla_casa) == ('', 'p')
 
 
 def test_la_final_es_neutral():

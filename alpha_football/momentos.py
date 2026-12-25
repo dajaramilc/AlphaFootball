@@ -18,6 +18,8 @@ import random
 from types import SimpleNamespace
 from typing import Any, Optional
 
+from alpha_football import identidad
+
 logger = logging.getLogger(__name__)
 
 TIPOS = {'inicio': "Primer día", 'fundacion': "Fundación", 'titulo': "Título", 'ascenso': "Ascenso", 'descenso': "Descenso", 'fichaje': "Fichaje", 'debut': "Debut",
@@ -293,12 +295,22 @@ def fichaje(estado: dict, j: Any) -> None:
         logger.error(f"momentos: fichaje: {e}", exc_info=True)
 
 
+def _cambio_de(estado: dict, j: Any) -> dict:
+    """Por quién entró en el partido que se acaba de jugar: {'sale': ficha, 'minuto'}. Vacío si fue titular o no se sabe."""
+    for ev in estado.get('sim_eventos_procesados') or []:
+        sale = ev.get('sale_obj') or ev.get('sale')
+        if ev.get('tipo') == 'cambio' and ev.get('entra') is j and sale is not None:
+            return {'sale': _ficha(sale), 'minuto': int(ev.get('minuto', 0) or 0)}
+    return {}
+
+
 def partido(estado: dict, j: Any, ficha: dict, antes: dict, ahora: dict, goles: int, nota: float) -> None:
     """Lo llama el álbum tras cada partido con los totales del jugador en el club (`pj` y `g`), antes y después."""
     try:
         club = estado['mi_equipo'].nombre
         if antes['pj'] == 0 and ficha.get('como') == 'cantera' and int(getattr(j, 'edad', 99) or 99) <= EDAD_DEBUT:
-            anotar(estado, 'debut', f"{club}:{ficha.get('n')}", j, goles=int(goles), nota=round(float(nota or 0), 1))
+            identidad.dorsales(estado['mi_equipo'])         # el que salga en el tablero es el de la plantilla
+            anotar(estado, 'debut', f"{club}:{ficha.get('n')}", j, goles=int(goles), nota=round(float(nota or 0), 1), **_cambio_de(estado, j))
         for campo, tipo, hitos in (('g', 'goles', HITOS_GOLES), ('pj', 'partidos', HITOS_PARTIDOS)):
             for h in hitos:
                 if antes[campo] < h <= ahora[campo]:
@@ -326,7 +338,12 @@ def descenso(estado: dict, temporada: int) -> None:
 
 
 def llegada(estado: dict, de: str, a: str) -> None:
-    anotar(estado, 'llegada', f"{a}:{estado.get('temporada', 1)}", club=a, de=de)
+    try:
+        clase = talla(estado)
+    except Exception as e:
+        logger.error(f"momentos: talla de {a}: {e}")
+        clase = 'modesto'
+    anotar(estado, 'llegada', f"{a}:{estado.get('temporada', 1)}", club=a, de=de, talla=clase)
 
 
 def campeon_de_liga(estado: dict) -> bool:
