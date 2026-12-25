@@ -89,6 +89,16 @@ FICHAS = {
     'Paris Saint-Gayman': ('#0A1F5C', '#D50032', 'banda', '#0A1F5C', '#0A1F5C', 10),  # PSG: Dembélé
     'Benfica Maldito': ('#E30613', '#FFFFFF', 'liso', '#FFFFFF', '#E30613', 10),  # Benfica: Di María
     'Puerto FC': ('#00428C', '#FFFFFF', 'rayas', '#00428C', '#FFFFFF', 10),  # Porto: la figura del medio
+    'Sporting Sin Gyokeres': ('#00804A', '#FFFFFF', 'franjas', '#111111', '#00804A', 8),  # Sporting CP: Pedro Gonçalves
+    'Ajax de Amsterdamnada': ('#D2122E', '#FFFFFF', 'franja', '#FFFFFF', '#FFFFFF', 10),  # Ajax: Brandt
+    'PSV Eindhofen': ('#E2001A', '#FFFFFF', 'rayas', '#111111', '#FFFFFF', 5),  # PSV: Perišić
+    'Feyenoord de Rottendam': ('#D0021B', '#FFFFFF', 'mitades', '#111111', '#111111', 9),  # Feyenoord: el 9
+    'Club Brujas': ('#0057B8', '#111111', 'rayas', '#111111', '#111111', 20),  # Club Brujas: Vanaken
+    'Celtic de Glasgow Lluvioso': ('#018749', '#FFFFFF', 'franjas', '#FFFFFF', '#FFFFFF', 49),  # Celtic: Forrest
+    'Galatasaray Kebab': ('#A90432', '#FDB912', 'mitades', '#A90432', '#A90432', 45),  # Galatasaray: Osimhen
+    'Lata Bull Salzburgo': ('#D2003C', '#FFFFFF', 'mangas', '#FFFFFF', '#D2003C', 9),  # Salzburgo: el 9
+    'Dinamo de Zagreb Ajedrez': ('#1C3F94', '#FFFFFF', 'liso', '#1C3F94', '#1C3F94', 9),  # Dinamo Zagreb: el 9
+    'Shakhtar Donetsko': ('#F47B20', '#111111', 'rayas', '#111111', '#F47B20', 10),  # Shakhtar: el 10
     # Championship
     'Burnley Express': ('#6C1D45', '#8FC9F0', 'mangas', '#FFFFFF', '#8FC9F0', 24),  # Burnley: Cullen
     'Sheffield United-Aires': ('#EE2737', '#FFFFFF', 'rayas', '#111111', '#111111', 10),  # Sheffield United: Jordan Ayew
@@ -366,9 +376,6 @@ FIGURAS = {
     'Bayerna de Munich': ('Harry Caña',),
     'Borussia Dormund': ('Serhou Girasol',),
     'Paris Saint-Gayman': ('Moussa Dembelesa', 'Ousmane Dembelesión'),
-    'Benfica Maldito': ('Angel Di Maria Fideo',),
-    'Middlesbrough-ugh': ('Jordan Mordisco',),
-    'Leganes Pepinero': ('Felipe Peña Biafore Peñasco', 'Inaki Penas'),
     'Piamonte Calcio': ('Kenan Yildiz-joya',),
     'Inter de Milan Roto': ('Lautaro Martinez-toro',),
     'Milan Abuelo': ('Christian Pulisic-USA',),
@@ -381,38 +388,19 @@ FIGURAS = {
     'Como Lago Rico': ('Nico Paz-y-Amor',),
     'Torino Granate Triste': ('Nikola Vlasicazo',),
     'Genoa Pesto': ('Morten Frendrupazo',),
-    'Monza Pit Stop': ('Massimo Pesebre',),
-    'Sport Sin Arrecife': ('Lucas Lima Limón',),
     'Ceará Sin Cera': ('Lucas Mugre',),
-    'Fortaleza de Naipes': ('Tomás Pochoclo',),
-    'Juventude Jubilada': ('Jádson Jarabe',),
-    'Avaí que Voy': ('Vágner Amorcito',),
     'Godoy Cruz y Raya': ('Martín Pinocho',),
     'Torito de Mataderos': ('Alejo Gonzalón',),
     'Deportivo Morrón': ('Elías Contrataque',),
-    'Coxa Branca Flaca': ('Josué Escarpín',),
-    'Newells Old Boys B': ('Marcos Huevo Acuna',),
-    'Real Cartagenero': ('Alvaro Montero Montaña',),
-    'Chicó Filial Sub-23': ('Kenji Cabra',),
-    'Leones del Valle B': ('Abel Ruiz Ballon', 'Inigo Ruiz de Galarreta', 'Jean Ruido', 'Pablo Ruin'),
-    'Patriotas Sin Patria': ('Juan Pablo Alvarado', 'Agustín Alverja', 'Francisco Alvarez Alvaro', 'Julian Spider'),
-    'Real Santander Sin Real': ('Rodri Mendocino',),
     'Danubio Seco': ('Thaiel Peraltica',),
     'Liverpul Uruguayo': ('Lautaro Laucha Acosta',),
     'Racing Sin Frenos': ('Enzo Dolares', 'Toto Fernanduki', 'Santiago Fernandelas', 'Damián Fernandote'),
     'River Platita': ('Fausto Veranillo', 'Federico Fedelito Vera'),
-    'Fenix Quemado': ('Vicente Pizarrón',),
     'Tacuarembomba': ('Nico Gonzalitro', 'Giovanni Gonzaleta', 'Leandro Gonzalez Pirex', 'Izan Gonzalón'),
     'Rentistas Sin Renta': ('Jose Sosa Principito', 'Borna Sosaso', 'Santiago Sosa Pulmon', 'Ramon Sosa Vendido'),
     'Sud America del Norte': ('Milton Gimenez', 'Matias Gimenez Roto', 'Josema Lesiones', 'Enzo Gimenez Gemelo'),
     'El Nacional Importado': ('Borja Iglesiapanda', 'Miguel Borjita Colibri'),
-    'Deportivo Cuenca Seca': ('Franco Ibarra Barra',),
-    'Universidad Catolica Atea': ('Emiliano Dibu-Bailarin', 'Lisandro El Carnicero', 'Lucas Martínez Cuarterón', 'Adrian Maravilla Martinez'),
     'Mushuc Ruina': ('Juan José Menea',),
-    'Cumbaya Bailongo': ('Gonzalo Tapioca',),
-    'San Antonio Sin Novia': ('Gastón Hernandón', 'Unai Hernandulce', 'Cucho Hernandito'),
-    'Olmedo Con Miedo': ('Juan Pablo Alvarado', 'Agustín Alverja', 'Francisco Alvarez Alvaro', 'Julian Spider'),
-    'Macara Macarena': ('Juan Mirandita',),
     'Leipzig Te Da Alas': ('Willi Órbita',),
     'Bayer Neverkusen': ('Timothy Timbre', 'Malik Timbal'),
     'Stuttgarra': ('Deniz Untado',),

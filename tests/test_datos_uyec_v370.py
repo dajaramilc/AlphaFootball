@@ -17,6 +17,7 @@ def _datos(mod):
 def _validar_plantel(etiqueta, club, js, ovr_max, vistos):
     assert 20 <= len(js) <= 25, (etiqueta, club, len(js))
     for pos, n in POS_MIN.items():
+        n = min(n, 5) if etiqueta == 'internacional' else n      # plantillas reales: el Ajax trae 5 volantes
         assert sum(1 for j in js if j[2] == pos) >= n, (etiqueta, club, pos)
     for nom, ape, pos, ovr, rasgo, edad in js:
         assert pos in POS_MIN and rasgo in RASGOS and 16 <= edad <= 41 and 40 <= ovr <= ovr_max, (etiqueta, club, nom)

@@ -7,6 +7,10 @@
 - Liga colombiana al día con las plantillas 2027-I: James en Narconal; Cuadrado en Pobres Vagos; Juanfer Quintero y Jackson Martínez en el Poderoso de la Montaña Rusa; Bacca en el Deportivo Casi, y más de 30 fichajes. Álvaro Montero ya no sale repetido: queda solo en Boca Grande.
 - Fuera los 22 futbolistas del club «Otros» que ya jugaban en su equipo real.
 - Szoboszlai sube a 88.
+- Plantillas de hoy en las segundas de Inglaterra, España, Italia, Brasil, Argentina, Colombia, Uruguay y Ecuador, en diez clubes de primera de Suramérica y en los 16 clubes que completan las copas (Benfica, Porto, Ajax, Galatasaray, Colo-Colo…). Son más de 1.700 jugadores nuevos. En Europa las medias son las de FC 27; en Suramérica casi todas son estimadas.
+- La Universidad Católica de Ecuador llevaba la plantilla de la chilena: corregido.
+- Más de cien caras nuevas para los que pasan de 75 de media.
+- Nueve clubes pequeños de Uruguay y Ecuador siguen como estaban, porque no hay una plantilla pública reciente.
 
 ## 0.6.0.0 (24 de diciembre de 2026)
 

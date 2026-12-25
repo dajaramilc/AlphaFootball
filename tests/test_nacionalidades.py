@@ -156,6 +156,40 @@ def test_liga_colombiana_completa():
     assert not set(nombres) & {f"{j['nombre']} {j['apellido']}" for j in d['_otros']}
 
 
+
+def test_segundas_y_copas_al_dia():
+    """Segundas de América y Europa y banco de copas: plantillas completas, sin nadie en dos clubes, y la
+    Católica de Ecuador ya no lleva la plantilla de la chilena."""
+    from alpha_football.data.internacional import RELLENO_CHAMPIONS, RELLENO_LIBERTADORES
+    d = json.load(open(os.path.join(RAIZ, 'alpha_football_edited_db.json'), encoding='utf-8'))
+    donde = {}
+    for liga, v in d.items():
+        if not isinstance(v, list) or liga == '_otros':
+            continue
+        banco = {'champions': RELLENO_CHAMPIONS, 'libertadores': RELLENO_LIBERTADORES}.get(liga)
+        for e in v:
+            if banco is not None and e['nombre'] not in banco:
+                continue
+            js = e['jugadores']
+            for j in js:
+                donde.setdefault(f"{j['nombre']} {j['apellido']}", []).append(e['nombre'])
+            if liga.startswith('segunda_') or banco is not None:
+                assert 20 <= len(js) <= 27, (e['nombre'], len(js))
+                for pos, minimo in (('POR', 2), ('DEF', 6), ('MED', 5), ('DEL', 3)):
+                    assert sum(j['posicion'] == pos for j in js) >= minimo, (e['nombre'], pos)
+                assert all(15 <= j['edad'] <= 45 and 40 <= j['overall'] <= 90 for j in js), e['nombre']
+            if liga != '_otros' and len(js) >= 18:       # la resistencia no se copia del primero de la lista
+                r = [j.get('resistencia') or 0 for j in js]
+                assert all(r.count(x) <= len(js) / 3 for x in set(r) if x), (e['nombre'], r)
+    for j in d['_otros']:
+        donde.setdefault(f"{j['nombre']} {j['apellido']}", []).append('Otros')
+    assert not {n: c for n, c in donde.items() if len(c) > 1}
+    for club in RELLENO_CHAMPIONS:
+        assert any(e['nombre'] == club for e in d['champions']), club
+    catolica = next(e for e in d['ecuador'] if e['nombre'] == 'Universidad Catolica Atea')
+    assert sum(j['nacionalidad'] == 'Ecuador' for j in catolica['jugadores']) >= 15
+
+
 if __name__ == '__main__':
     TESTS = [v for k, v in sorted(globals().items()) if k.startswith('test_') and callable(v)]
     fail = 0
