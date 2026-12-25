@@ -167,7 +167,7 @@ def nombrar(estado: dict, j: Any, avisar: bool = True) -> dict:
     r, c = previsto(estado, j), capitania(estado)
     viejo = r['viejo']
     if viejo is j:
-        c['interino'] = False
+        _anotar(estado, j, False)
         return dict(r, texto=f"{j.apellido[:1].upper()}{j.apellido[1:]} sigue con la cinta. Confirmado.")
     for x in mi.jugadores:
         _mover(x, r['nuevo'] if x is j else r['pierde'] if x is viejo else r['plantel'])

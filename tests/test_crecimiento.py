@@ -275,6 +275,17 @@ def test_guardado_y_datos_rotos():
     assert CR.ranking(e)[0][1] >= CR.ranking(e)[-1][1]
 
 
+def test_la_ciudad_de_una_partida_vieja_no_regala_puntos():
+    from alpha_football import ciudad
+    e = _e()
+    unos = dict.fromkeys(ciudad.ORDEN[:7], 1)                   # sin 'propia': de antes de que cada club tuviera la suya
+    e['datos_carrera']['ciudad'] = {e['mi_equipo'].nombre: {'nivel': dict(unos), 'ref': dict(unos)}}
+    e['datos_carrera'].pop('crecimiento', None)
+    antes = CR.asegurar(e)['pilares']['ciudad']
+    ciudad.nivel(e, 'estadio')
+    assert CR.asegurar(e)['pilares']['ciudad'] == antes
+
+
 def test_el_capitan_convence_y_pesa():
     from alpha_football import capitan as K, voluntad as V
     e = _e()

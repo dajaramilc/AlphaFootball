@@ -130,7 +130,8 @@ def total_de(pilares: dict) -> float:
 
 def _nivel_ciudad(estado: dict) -> float:
     from alpha_football import ciudad
-    niveles = ciudad._datos(estado).get('nivel') or ciudad._niveles_iniciales(estado)
+    c = ciudad.asegurar(estado)              # pone al día las de partidas viejas antes de medirlas
+    niveles = c['nivel'] if c else ciudad._niveles_iniciales(estado)
     return sum(int(niveles.get(k, 1)) for k in ciudad.ORDEN) / len(ciudad.ORDEN)
 
 
