@@ -173,6 +173,7 @@ from alpha_football.partido_ctx import (  # noqa: E402  v4.0.0
     aplicar_evento as _aplicar_evento, mult_bajas as _mult_bajas, MAX_CAMBIOS as _MAX_CAMBIOS,
     clave as _clave)
 from alpha_football import ordenes as _O  # noqa: E402
+from alpha_football import carriles as _C  # noqa: E402
 from alpha_football.energia import (  # noqa: E402  v4.0.0
     PROB_LESION_90, factor_lesion, duracion_lesion)
 
@@ -901,6 +902,18 @@ def _evento_jugada(minuto: int, resultado: str, eq_a, eq_d, atacante, defensor, 
     return ev
 
 
+def _contar_carril(ev: dict, carril: int, tac: Optional[dict]) -> None:
+    """Anota por dónde fue la jugada (visto por el que ataca) y, si fue cosa de la pizarra, lo cuenta."""
+    ev["carril"] = carril
+    if tac is None:
+        return
+    if tac["robo"] and random.random() < tac["robo"]:
+        ev["robo"] = True
+        ev["detalle"] = f"¡Robo arriba! {ev['detalle']}"
+    elif carril and carril == tac["ataque"]:
+        ev["detalle"] = f"Por {_C.NOMBRE[carril]}: {ev['detalle']}"
+
+
 def _rend(ctx, j, en_cancha: int) -> float:
     """Rendimiento en el puesto que ocupa. Con menos de 11, quien tapa otra línea no paga además:
     ese hueco ya lo cobra mult_bajas."""
@@ -939,16 +952,17 @@ def _tactica(ctx, lado: str, eq_a, eq_d) -> Optional[dict]:
         ea, ed = _estilo(ctx, lado, eq_a), _estilo(ctx, otro, eq_d)
         pa, pd = _O.plan(eq_a, ea, ctx.planes.get(lado)), _O.plan(eq_d, ed, ctx.planes.get(otro))
         ja, jd = ctx.en_cancha[lado], ctx.en_cancha[otro]
-        oc, ca = _O.ventajas(eq_a, pa, ea, ja, eq_d, pd, ed, jd)
+        oc, ca = _O.ventajas(eq_a, pa, ea, ja, eq_d, pd, ed, jd, ctx.puestos, ctx.puestos)
         victima = _O.marcado(pd, ja)
         mio = _O.perro(ja) if _O.marcado(pa, jd) is not None else None
 
         def peso(j):
             return (_O.peso_ataque(j, pa) * (_O.MARCA_PIDE if j is victima else 1.0)
-                    * (_O.MARCADOR_PIDE if j is mio else 1.0))
+                    * (_O.MARCADOR_PIDE if j is mio else 1.0) * _C.sesgo(pa, ctx.puestos.get(_clave(j), "")))
         ctx.bonos[llave] = {"ocasiones": 1.0 + oc, "calidad": 1.0 + ca, "plan": pa, "victima": victima, "peso": peso,
                             "perro": _O.perro(jd) if victima is not None else None,
-                            "tarjetas": _O.tarjetas(pd, ed)}
+                            "tarjetas": _O.tarjetas(pd, ed),
+                            "ataque": pa["ataque"], "robo": _C.robo(pa, pd) / max(0.5, 1.0 + oc)}
     return ctx.bonos[llave]
 
 
@@ -1111,8 +1125,11 @@ def procesar_minuto(
         # Generar detalles del evento para match_screen.py
         try:
             if eventos_acumulados is not None:
-                eventos_acumulados.append(_evento_jugada(minuto, resultado, eq_a, eq_d, atacante, defensor, por,
-                                                         ja, lado_a, ctx, jugada, quien_cobra, envion))
+                ev = _evento_jugada(minuto, resultado, eq_a, eq_d, atacante, defensor, por,
+                                    ja, lado_a, ctx, jugada, quien_cobra, envion)
+                if not jugada and ctx is not None:
+                    _contar_carril(ev, _C.lado_de(ctx.puestos.get(_clave(atacante), "")), tac)
+                eventos_acumulados.append(ev)
                 # el relato del envión: siempre si empuja la tribuna; si no, de vez en cuando
                 if envion and (envion[0] == ENVION_TRIBUNA or random.random() < PROB_FRASE_ENVION):
                     frases = _TRIBUNA if envion[0] == ENVION_TRIBUNA else _ENVION
@@ -1520,9 +1537,9 @@ def _pizarra_ia(m: int, lado: str, equipo, rival, ventaja: int, ctx, eventos: li
 
 
 def _lado_plan(ctx, lado: str, equipo) -> tuple:
-    """(equipo, plan de hoy, estilo de hoy, los que están en cancha): lo que comparan las funciones de ordenes.py."""
+    """(equipo, plan de hoy, estilo de hoy, los que están en cancha, sus puestos): lo que comparan las funciones de ordenes.py."""
     estilo = _estilo(ctx, lado, equipo)
-    return equipo, _O.plan(equipo, estilo, ctx.planes.get(lado)), estilo, ctx.en_cancha[lado]
+    return equipo, _O.plan(equipo, estilo, ctx.planes.get(lado)), estilo, ctx.en_cancha[lado], ctx.puestos
 
 
 def _simular_minutos(local, visitante, jl, jv, minutos, gl, gv, narrativa, al, dl, av, dv,
@@ -1549,7 +1566,7 @@ def _simular_minutos(local, visitante, jl, jv, minutos, gl, gv, narrativa, al, d
             mult *= ctx.ambiente.gasto[lado_g]
         plan_g = marcador = None
         if ctx is not None and (ctx.planes.get(lado_g) or getattr(eq_j, "ordenes", None)):
-            _e, plan_g, estilo_g, _c = _lado_plan(ctx, lado_g, eq_j)
+            _e, plan_g, estilo_g = _lado_plan(ctx, lado_g, eq_j)[:3]
             mult *= _O.gasto(plan_g, estilo_g)
             if _O.marcado(plan_g, ctx.en_cancha["v" if lado_g == "l" else "l"]) is not None:
                 marcador = _O.perro(lista_j)
@@ -1557,7 +1574,7 @@ def _simular_minutos(local, visitante, jl, jv, minutos, gl, gv, narrativa, al, d
             # un suplente que entró en el partido gasta desde su minuto de entrada, no desde el 1'
             entro = int(ctx.entrada.get(id(j), 0) or 0) if ctx is not None else 0
             prev = (minutos_previos or {}).get(id(j), max(0, primer - 1 - entro))
-            j.energia_vivo = energia_en_minuto(j, prev, mult * _O.gasto_de(j, plan_g, marcador) if plan_g else mult)
+            j.energia_vivo = energia_en_minuto(j, prev, mult * _O.gasto_de(j, plan_g, marcador, ctx.puestos.get(_clave(j))) if plan_g else mult)
             extra = ctx.energia.get(id(j)) if ctx is not None else None
             if extra:
                 j.energia_vivo = max(0.0, min(100.0, j.energia_vivo + extra))

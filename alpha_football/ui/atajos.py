@@ -104,7 +104,7 @@ def texto(nombre_pantalla: str, estado: dict) -> str:
         if estado.get('comparar'):
             return "Clic Elegir · Tab Plantilla o favoritos · ESC Cerrar"
         if estado.get('team_ordenes') is not None and nombre_pantalla == 'team_screen' and estado.get('dispositivo') not in NOMBRES_MANDO:
-            return "1-4 Pestaña · Flechas Mover · Enter Elegir · H Ayuda · ESC Listo"
+            return "1-5 Pestaña · Flechas Mover · Enter Elegir · H Ayuda · ESC Listo"
         if estado.get('team_ficha') is not None and nombre_pantalla == 'team_screen':
             return "X Comparar · H Ayuda · ESC Cerrar"
         if estado.get('team_tacticas') is not None and nombre_pantalla == 'team_screen':

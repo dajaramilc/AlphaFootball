@@ -254,7 +254,7 @@ def test_teclado_llega_a_todo():
     e, mi = en_direccion()
     mi.ordenes = {'linea': -1, 'roles': {O.llave(OP.mi_once(mi, mi.alineacion_activa)[1]): 'sube'}}
     pulsa(e, K.K_p)
-    for tecla, (clave, _t) in zip((K.K_1, K.K_2, K.K_3, K.K_4), OP.PESTANAS):
+    for tecla, (clave, _t) in zip((K.K_1, K.K_2, K.K_3, K.K_4, K.K_5), OP.PESTANAS):
         pulsa(e, tecla)
         assert e['team_ordenes']['tab'] == clave
         C.cuadro(e)
@@ -268,6 +268,31 @@ def test_teclado_llega_a_todo():
     C.ir_a(e, 'ESPERAR')
     C.enter(e)
     assert mi.ordenes['presion'] == -1
+
+
+def test_zonas():
+    e, mi = en_direccion()
+    pulsa(e, K.K_p)
+    pulsa(e, K.K_5)
+    C.cuadro(e)
+    for cual in ('ataque', 'defensa'):
+        for c in (-1, 1):
+            clic(e, OP.r_lado(cual, c))
+            assert mi.ordenes[cual] == c
+        clic(e, OP.r_lado(cual, 0))
+        assert cual not in mi.ordenes
+    for c, h in ((-1, 2), (0, 1), (1, 0), (1, 2)):
+        clic(e, OP.r_zona(c, h))
+    assert mi.ordenes['zonas'] == [[-1, 2], [0, 1], [1, 0]], "tres como mucho"
+    clic(e, OP.r_zona(0, 1))
+    assert mi.ordenes['zonas'] == [[-1, 2], [1, 0]]
+    clic(e, OP._r_bloque(0, 0))                      # tocando la cancha
+    assert [0, 0] in mi.ordenes['zonas']
+    clic(e, OP.r_lado('ataque', 1))
+    C.cuadro(e)
+    assert OP.resumen(mi.ordenes, mi.estilo_dt) == ["ataque por derecha", "3 bloques de presión"]
+    clic(e, OP.R_QUITAR)
+    assert mi.ordenes == {}
 
 
 def test_cancelar_deshace():
@@ -335,7 +360,7 @@ def test_ayuda_y_atajos():
     assert any(t == "Órdenes" for _r, t, _d in ayuda.items('team_screen', e))
     assert 'P Órdenes' in atajos.texto('team_screen', e)
     pulsa(e, K.K_p)
-    for k in (K.K_1, K.K_2, K.K_3, K.K_4):
+    for k in (K.K_1, K.K_2, K.K_3, K.K_4, K.K_5):
         pulsa(e, k)
         for r, _t, _d in ayuda.items('team_screen', e):
             assert K.Rect(0, 0, 1280, 696).contains(r)
@@ -389,7 +414,7 @@ def test_va_a_60_cuadros():
     e, mi = en_direccion()
     mi.ordenes = {}
     pulsa(e, K.K_p)
-    for k in (K.K_1, K.K_2, K.K_3, K.K_4):
+    for k in (K.K_1, K.K_2, K.K_3, K.K_4, K.K_5):
         pulsa(e, k)
         for _ in range(10):
             C.cuadro(e)

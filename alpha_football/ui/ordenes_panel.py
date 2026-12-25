@@ -2,7 +2,7 @@
 """
 ALPHA FOOTBALL — Pantalla de órdenes, encima de Dirección (también en vivo, desde la pausa).
 A la izquierda la cancha muestra lo que hace cada orden; a la derecha se elige: plan, papeles, marca y balón
-parado. Lo que valen las órdenes vive en ordenes.py: aquí solo se ponen con O.aplicar. El estado de la pantalla
+parado; y en «Zonas», por qué banda se ataca, cuál se carga al defender y dónde se presiona. Lo que valen las órdenes vive en ordenes.py: aquí solo se ponen con O.aplicar. El estado de la pantalla
 va en estado['team_ordenes'].
 """
 from __future__ import annotations
@@ -13,7 +13,7 @@ from typing import Any, Optional
 
 import pygame
 
-from alpha_football import duelos as D, formaciones as F, identidad, ordenes as O, posiciones as PS
+from alpha_football import carriles as C, duelos as D, formaciones as F, identidad, ordenes as O, posiciones as PS
 from alpha_football.estilos import NOMBRE_ESTILO
 from alpha_football.ui import camiseta as CAM, manga as M, navegacion
 from alpha_football.ui.postpartido import AMARILLO
@@ -25,7 +25,8 @@ R_MANDO = pygame.Rect(24, 104, 608, 34)            # la fila sobre la cancha
 R_CANCHA = pygame.Rect(24, 146, 608, 548)
 R_LADO = pygame.Rect(648, 104, 608, 590)           # la columna donde se elige
 R_LISTO = M.R_VOLVER
-PESTANAS = (('plan', "1. El plan"), ('papeles', "2. Papeles"), ('marca', "3. Marca al crack"), ('parado', "4. Balón parado"))
+PESTANAS = (('plan', "1. El plan"), ('papeles', "2. Papeles"), ('marca', "3. Marca al crack"), ('parado', "4. Balón parado"),
+            ('zonas', "5. Zonas"))
 R_JUGADA = pygame.Rect(24, 104, 608, 518)           # la cancha de El plan, donde corre la jugada
 R_CUENTA = pygame.Rect(24, 630, 608, 64)           # y la frase que la cuenta
 ALTO_PALANCAS = 330                                # lo que ocupan todas las palancas, sean las que sean
@@ -48,7 +49,9 @@ SIGUE = {'con': 'sin', 'sin': 'robo', 'robo': 'con'}
 _FASE_DE = {'linea': 'sin', 'presion': 'sin', 'entradas': 'sin', 'ritmo': 'con', 'ancho': 'con', 'contra': 'robo'}
 MOMENTO = {'con': "Con el balón", 'sin': "Sin el balón", 'robo': "La robaste"}
 _CORTO = {'sube': "Vuela", 'guarda': "Se queda", 'saca': "Sale jugando", 'patea': "Al que pase", 'ancla': "Ancla",
-          'llega': "Llega al área", 'organiza': "Los hilos", 'baja': "Falso 9", 'espera': "Al borde", 'presiona': "Muerde"}
+          'llega': "Llega al área", 'organiza': "Los hilos", 'baja': "Falso 9", 'espera': "Al borde", 'presiona': "Muerde",
+          'cae': "A la banda", 'tapa': "Tapa banda", 'barre_i': "Barre izq.", 'barre_d': "Barre der.", 'abre': "La raya",
+          'adentro': "Al área", 'ayuda': "Ayuda"}
 RIVAL_ANONIMO = "4-4-2"                             # cómo se paran los grises si no se sabe el rival
 VELOCIDAD = 3.8                                    # qué tan rápido llega cada quien a su sitio
 
@@ -67,7 +70,20 @@ def r_fase(cual: str) -> pygame.Rect:
 
 
 def r_papel(n: int) -> pygame.Rect:
-    return pygame.Rect(R_LADO.x, R_LADO.y + 66 + n * 88, R_LADO.width, 80)
+    return pygame.Rect(R_LADO.x, R_LADO.y + 66 + n * 72, R_LADO.width, 68)
+
+
+R_QUITAR = pygame.Rect(R_LADO.right - 186, R_LADO.bottom - 40, 186, 40)
+R_CUENTA_ZONAS = pygame.Rect(R_LADO.x, R_LADO.y + 276, R_LADO.width, R_LADO.height - 276)
+
+
+def r_lado(cual: str, carril: int) -> pygame.Rect:
+    """Los botones de «atacar por» (cual='ataque') y «cargar la defensa» (cual='defensa')."""
+    return pygame.Rect(R_LADO.x + 138 + (carril + 1) * 158, R_LADO.y + (0 if cual == 'ataque' else 46), 154, 40)
+
+
+def r_zona(carril: int, altura: int) -> pygame.Rect:
+    return pygame.Rect(R_LADO.x + 138 + (carril + 1) * 158, R_LADO.y + 142 + (2 - altura) * 42, 154, 38)
 
 
 def r_marca(n: int) -> pygame.Rect:
@@ -96,6 +112,12 @@ def resumen(ordenes: Any, estilo: str, once: Optional[list] = None) -> list:
     n = sum(1 for k in o.get('roles') or {} if once is None or k in once)
     if n:
         res.append(f"{n} papel{'es' if n > 1 else ''}")
+    if o.get('ataque'):
+        res.append(f"ataque por {'izquierda' if o['ataque'] < 0 else 'derecha'}")
+    if o.get('defensa'):
+        res.append(f"defensa a la {'izquierda' if o['defensa'] < 0 else 'derecha'}")
+    if o.get('zonas'):
+        res.append(f"{len(o['zonas'])} bloque{'s' if len(o['zonas']) > 1 else ''} de presión")
     if o.get('marca'):
         res.append(f"marca a {o['marca'][1].split()[-1]}")
     if o.get('esquina', 'segundo') != 'segundo' or o.get('libre', 'directo') != 'directo' or o.get('suben', 1) != 1:
@@ -120,7 +142,7 @@ def texto_resumen(equipo: Any, alin: Any) -> str:
 # ════════════════════════════════════════════════════════════ abrir, cerrar y el rival
 
 def _rival(estado: dict, equipo: Any, en_partido: bool) -> tuple:
-    """(club rival, su once) del partido en curso o del próximo; (None, []) si no se sabe."""
+    """(club rival, su once, (local, visitante)) del partido en curso o del próximo; (None, [], None) si no se sabe."""
     try:
         from alpha_football.engine import _once_titular
         modo = estado.get('match_mode') or 'liga'
@@ -140,16 +162,43 @@ def _rival(estado: dict, equipo: Any, en_partido: bool) -> tuple:
         lado = 'v' if par[0] is not None and par[0].id == equipo.id else 'l'
         rival = par[1] if lado == 'v' or par[0] is None else par[0]
         if rival is None or rival is equipo:
-            return None, []
+            return None, [], None
         ctx = estado.get('sim_ctx') if en_partido else None
-        return rival, list(ctx.en_cancha[lado]) if ctx is not None else _once_titular(rival)
+        return rival, list(ctx.en_cancha[lado]) if ctx is not None else _once_titular(rival), \
+            (par if par[0] is not None and par[1] is not None else None)
     except Exception as e:
         logger.error(f"No se pudo saber contra quién se juega: {e}")
-        return None, []
+        return None, [], None
+
+
+def _plan_rival(estado: dict, v: dict, equipo: Any, en_partido: bool) -> dict:
+    """Con qué plan juega el rival, hasta donde se sabe: en vivo el de ahora; antes del partido, el que se espera
+    (te está mirando: cambia si cambias tus órdenes)."""
+    rival, par = v['rival'], v['par']
+    ctx = estado.get('sim_ctx') if en_partido else None
+    llave = (repr(getattr(equipo, 'ordenes', None)), repr(ctx.planes) if ctx is not None else '')
+    if v.get('llave_rival') != llave:
+        v['llave_rival'] = llave
+        estilo = getattr(rival, 'estilo_dt', '')
+        plan = O.plan(rival, estilo)
+        try:
+            if ctx is not None and par is not None:
+                lado = 'v' if par[0].id == equipo.id else 'l'
+                plan = O.plan(rival, ctx.estilos.get(lado) or estilo, ctx.planes.get(lado))
+            elif par is not None and estado.get('team_modo_prepartido'):
+                from alpha_football import ambiente as A
+                from alpha_football.ui.prepartido_screen import _ctx_con_plan
+                lado = 'v' if par[0].id == equipo.id else 'l'
+                amb = A.para_partido(estado, par[0], par[1], estado.get('match_mode') or 'liga')
+                plan = O.plan(rival, estilo, _ctx_con_plan(par[0], par[1], equipo, amb).planes.get(lado))
+        except Exception as e:
+            logger.error(f"No se pudo adivinar el plan del rival: {e}")
+        v['plan_rival_hoy'] = plan
+    return v['plan_rival_hoy']
 
 
 def abrir(estado: dict, equipo: Any, alin: Any, en_partido: bool = False) -> None:
-    rival, once = _rival(estado, equipo, en_partido)
+    rival, once, par = _rival(estado, equipo, en_partido)
     fr = getattr(getattr(rival, 'alineacion_activa', None), 'formacion', None) or F.FORMACION_DEFECTO
     detalle, pos = F.puestos_detalle(fr), F.posiciones(fr)
     lugar = F.cubrir(list(enumerate(detalle)), list(range(len(once))), once, lambda j: j.overall) if once else {}
@@ -160,7 +209,7 @@ def abrir(estado: dict, equipo: Any, alin: Any, en_partido: bool = False) -> Non
     p = O.plan(equipo, equipo.estilo_dt)
     estado['team_ordenes'] = {
         'tab': 'plan', 'fase': 'con', 't': 0.0, 'mira': O.PALANCAS[0], 'parado': 'esquina', 'sel': 1, 'desde': pygame.time.get_ticks(), 'tick': None,
-        'rival': rival, 'ropa': ropa,
+        'rival': rival, 'ropa': ropa, 'par': par,
         'formacion_rival': fr if rival is not None else RIVAL_ANONIMO,
         'once_rival': [(once[i], detalle[k], pos[k], dor.get(once[i].id)) for k, i in sorted(lugar.items())],
         'dorsales': identidad.dorsales(equipo), 'nuevo': True, 'gasto': O.gasto(p, equipo.estilo_dt),
@@ -796,12 +845,12 @@ def _lado_papeles(screen, v: dict, equipo: Any, alin: Any, p: dict, mouse_pos, z
         M.boton(screen, r, "", encima, marcado=puesta, registrar=False)
         navegacion.registrar(r, nombre)
         color, suave = (M.PAPEL, M.GRIS_CLARO) if puesta or encima else (M.TINTA, M.GRIS)
-        M.texto(screen, nombre, (r.x + 16, r.y + 27), 26, 'titulo', color, 'midleft')
+        M.texto(screen, nombre, (r.x + 16, r.y + 21), 26, 'titulo', color, 'midleft')
         cansa = "Cansa más" if gasto > 1 else "Cansa menos" if gasto < 1 else ''
         M.texto(screen, ". ".join(t for t in ("De su puesto anterior" if rol and rol == actual and heredado else '',
-                                              _aporta(rol, j) if rol else '', cansa) if t), (r.right - 16, r.y + 27), 16,
+                                              _aporta(rol, j) if rol else '', cansa) if t), (r.right - 16, r.y + 21), 16,
                 color=suave, ancla='midright')
-        M.texto(screen, hace, (r.x + 16, r.y + 56), 18, color=color, ancla='midleft', ancho=r.width - 32)
+        M.texto(screen, hace, (r.x + 16, r.y + 49), 18, color=color, ancla='midleft', ancho=r.width - 32)
         zonas.append((r, lambda rol=rol: _poner_papel(equipo, j, rol)))
     con = [q for q in once if O.llave(q) in p['roles']]
     M.texto(screen, f"Con papel: {len(con)} de {len(once) - 1}" if con else "Todos juegan normal", (R_LADO.x, R_NORMALES.centery), 18,
@@ -901,10 +950,183 @@ def _lado_parado(screen, v: dict, equipo: Any, alin: Any, p: dict, mouse_pos, zo
         M.texto(screen, d, (r.right - 14, yc), 18, 'negrita', ancla='midright', ancho=r.width - 200)
 
 
+# ════════════════════════════════════════════════════════════ zonas: carriles y bloques de presión
+
+_X_CARRIL = {-1: .19, 0: .5, 1: .81}
+
+
+def _r_bloque(carril: int, altura: int) -> pygame.Rect:
+    w, h = (R_CANCHA.width - 24) / 3, (R_CANCHA.height - 24) / 3
+    return pygame.Rect(round(R_CANCHA.x + 12 + (carril + 1) * w), round(R_CANCHA.y + 12 + (2 - altura) * h), round(w), round(h))
+
+
+def _flechota(screen, x: float, y0: float, y1: float, grueso: int) -> None:
+    a, b = _px(x, y0), _px(x, y1)
+    _flecha(screen, (a[0], a[1] + (8 if y1 < y0 else -8)), (b[0], b[1] + (-6 if y1 < y0 else 6)), M.PAPEL, grueso + 8, grueso * 2 + 14)
+    _flecha(screen, a, b, M.TINTA, grueso, grueso * 2)
+
+
+def _trama(screen, r: pygame.Rect) -> None:
+    def crear():
+        s = pygame.Surface(r.size, pygame.SRCALPHA)
+        M.rayas(s, s.get_rect(), (0, 0, 0, 120))
+        return s
+    screen.blit(M.capa(('presion', r.size), crear), r)
+    pygame.draw.rect(screen, M.TINTA, r, 4)
+
+
+def _cancha_zonas(screen, v: dict, equipo: Any, once: list, puestos: list, p: dict, rival: dict, zonas: list) -> None:
+    _cancha(screen)
+    for c, h in p['zonas']:
+        _trama(screen, _r_bloque(c, h).inflate(-8, -8))
+    a = p['ataque']
+    if a:
+        _flechota(screen, _X_CARRIL[a], .80, .14, 22)
+    else:
+        for c in C.CARRILES:
+            _flechota(screen, _X_CARRIL[c], .66, .34, 8)
+    suyo = rival.get('ataque', 0) if v['rival'] is not None else 0
+    if suyo:                                       # por dónde nos vienen (espejo: su derecha es nuestra izquierda)
+        x = _X_CARRIL[-suyo]
+        arriba, abajo = _px(x + .09, .08), _px(x + .09, .62)
+        _punteada(screen, arriba, abajo, M.ROJO, 7, 24)
+        _flecha(screen, (abajo[0], abajo[1] - 20), abajo, M.ROJO, 7, 22)
+    lugar = F.puestos_detalle(equipo.alineacion_activa.formacion)
+    xy = F.posiciones(equipo.alineacion_activa.formacion)
+    libres = list(range(len(lugar)))
+    for j, puesto in zip(once, puestos):
+        k = next((k for k in libres if lugar[k] == puesto), libres[0] if libres else 0)
+        if k in libres:
+            libres.remove(k)
+        _ficha(screen, equipo, _px(*xy[k]), v['dorsales'].get(j.id), 34)
+    for c, h in p['zonas']:
+        r = _r_bloque(c, h)
+        _placa(screen, "PRESIÓN", (r.centerx, r.bottom - 22 if h == 2 else r.y + 22))     # arriba manda el aviso rojo
+    d = p['defensa']
+    if d:
+        r = pygame.Rect(0, 0, 176, 30)
+        r.center = (int(_px(_X_CARRIL[d], .5)[0]), R_CANCHA.bottom - 27)
+        pygame.draw.rect(screen, M.PAPEL, r.inflate(6, 6))
+        pygame.draw.rect(screen, M.TINTA, r)
+        M.texto(screen, "Cargas la defensa", r.center, 17, 'negrita', M.PAPEL, 'center', r.width - 10)
+    if suyo:
+        _placa(screen, "Por aquí te llegan", (_px(_X_CARRIL[-suyo], .5)[0], R_CANCHA.y + 24), M.PAPEL, 170, 16)
+    for c in C.CARRILES:                             # también se puede tocar la cancha
+        for h in (0, 1, 2):
+            zonas.append((_r_bloque(c, h), lambda c=c, h=h: _marcar_zona(equipo, c, h)))
+
+
+def _marcar_zona(equipo: Any, carril: int, altura: int) -> None:
+    puestas = O.limpias(getattr(equipo, 'ordenes', None)).get('zonas') or []
+    z = [carril, altura]
+    if z in puestas:
+        O.aplicar(equipo, {'zonas': [q for q in puestas if q != z]})
+    elif len(puestas) < C.MAX_ZONAS:
+        O.aplicar(equipo, {'zonas': puestas + [z]})
+
+
+def _cuenta_zonas(mio: tuple, el: tuple, p: dict) -> tuple:
+    """(lo que ganas, lo que arriesgas) con el lado, la carga y la presión puestos, contra este rival y con la misma
+    cuenta del motor."""
+    base = (mio[0], {**p, 'ataque': 0, 'defensa': 0, 'zonas': []}, *mio[2:])
+    ventajas = lambda a, b: O.ventajas(*a[:4], *b[:4], a[4], b[4])
+    oc, ca = (x - y for x, y in zip(ventajas(mio, el), ventajas(base, el)))
+    oc_r, ca_r = (x - y for x, y in zip(ventajas(el, mio), ventajas(el, base)))
+    gana, arriesga = [], []
+    for valor, texto, bueno in ((oc, "llegas un {n} % {m}", 1), (oc_r, "ellos llegan un {n} % {m}", -1)):
+        if abs(valor) >= .005:
+            (gana if valor * bueno > 0 else arriesga).append(
+                texto.format(n=max(1, round(abs(valor) * 100)), m="más" if valor > 0 else "menos"))
+    for valor, texto, bueno in ((ca, "tus llegadas son {m} peligrosas", 1), (ca_r, "las de ellos son {m} peligrosas", -1)):
+        if abs(valor) >= .003:
+            (gana if valor * bueno > 0 else arriesga).append(texto.format(m="más" if valor > 0 else "menos"))
+    pct = round(C.gasto_zonas(p) * 100)
+    if pct:
+        arriesga.append(f"tus piernas se gastan un {pct} % más")
+    return gana, arriesga
+
+
+def _lado_zonas(screen, v: dict, equipo: Any, once: list, puestos: list, p: dict, rival: dict, mouse_pos, zonas: list,
+                estado: dict) -> None:
+    nombres = {-1: "Izquierda", 0: "Parejo", 1: "Derecha"}
+    for cual, titulo, nota in (('ataque', "Atacar", "por dónde"), ('defensa', "Defender", "qué banda")):
+        y = r_lado(cual, 0).centery
+        M.texto(screen, titulo, (R_LADO.x, y - 7), 25, 'titulo', ancla='midleft', ancho=132)
+        M.texto(screen, nota, (R_LADO.x, y + 14), 14, color=M.GRIS, ancla='midleft')
+        for c in C.CARRILES:
+            r = r_lado(cual, c)
+            M.boton(screen, r, "", r.collidepoint(mouse_pos), marcado=p[cual] == c, registrar=False)
+            navegacion.registrar(r, f"{titulo} {nombres[c]}")
+            M.texto(screen, nombres[c], r.center, 18, 'negrita',
+                    M.PAPEL if p[cual] == c or r.collidepoint(mouse_pos) else M.TINTA, 'center')
+            zonas.append((r, lambda cual=cual, c=c: O.aplicar(equipo, {cual: c})))
+    y = R_LADO.y + 96
+    M.texto(screen, "Presionar", (R_LADO.x, y + 12), 25, 'titulo', ancla='midleft', ancho=132)
+    M.texto(screen, f"{len(p['zonas'])} de {C.MAX_ZONAS}", (R_LADO.x, y + 34), 14, color=M.GRIS, ancla='midleft')
+    for c in C.CARRILES:
+        M.texto(screen, {-1: "Por la izquierda", 0: "Por el centro", 1: "Por la derecha"}[c], (r_zona(c, 2).centerx, y + 30), 15,
+                'negrita', ancla='center')
+    for h, t in ((2, "Arriba"), (1, "En la mitad"), (0, "Atrás")):
+        M.texto(screen, t, (R_LADO.x + 130, r_zona(0, h).centery), 16, 'negrita', ancla='midright')
+        for c in C.CARRILES:
+            r = r_zona(c, h)
+            puesta = [c, h] in p['zonas']
+            llena = not puesta and len(p['zonas']) >= C.MAX_ZONAS
+            M.boton(screen, r, "", r.collidepoint(mouse_pos) and not llena, marcado=puesta, registrar=False)
+            navegacion.registrar(r, f"Zona {c} {h}")
+            claro = puesta or (r.collidepoint(mouse_pos) and not llena)
+            M.texto(screen, "Presión" if puesta else "—", r.center, 17, 'negrita', M.PAPEL if claro else M.GRIS, 'center')
+            zonas.append((r, lambda c=c, h=h: _marcar_zona(equipo, c, h)))
+
+    caja = M.vineta(screen, R_CUENTA_ZONAS, M.TONO)
+    hay = bool(p['ataque'] or p['defensa'] or p['zonas'])
+    ancho = caja.width - 28
+    y = caja.y + 24
+    rival_nombre = v['rival'].nombre if v['rival'] is not None else None
+    M.texto(screen, f"Contra {rival_nombre}" if rival_nombre else "Sin rival a la vista", (caja.x + 14, y), 26, 'titulo',
+            ancla='midleft', ancho=ancho)
+    y += 30
+
+    def renglones(titulo: str, texto: str, maximo: int = 3):
+        nonlocal y
+        M.texto(screen, titulo, (caja.x + 14, y), 17, 'negrita', ancla='midleft')
+        ls, px = M.lineas_que_caben(texto, ancho - 92, 17, 'texto', maximo, 14)
+        for linea in ls:
+            M.texto(screen, linea, (caja.x + 106, y), px, ancla='midleft')
+            y += 20
+        y += 5
+
+    if rival_nombre is None:
+        renglones("Ojo:", "Cuando haya partido en el calendario, aquí sale lo que ganas y lo que arriesgas.")
+    else:
+        ctx = estado.get('sim_ctx')
+        once_r = [q[0] for q in v['once_rival']]
+        puestos_r = {id(q[0]): (ctx.puestos.get(id(q[0])) if ctx is not None else None) or q[1] for q in v['once_rival']}
+        mio = (equipo, p, equipo.estilo_dt, once, {id(j): q for j, q in zip(once, puestos)})
+        el = (v['rival'], rival, v['rival'].estilo_dt, once_r, puestos_r)
+        gana, arriesga = _cuenta_zonas(mio, el, p)
+        junta = lambda xs, nada: (", ".join(xs)[0].upper() + ", ".join(xs)[1:] + ".") if xs else nada
+        renglones("Ganas:", junta(gana, "Nada todavía: todo está parejo." if not hay else "Con esto, nada."))
+        renglones("Arriesgas:", junta(arriesga, "Nada."))
+        m = C.margenes(once, puestos, None, once_r, list(puestos_r.values()), None)
+        mejor = max((-1, 1), key=m.get)
+        renglones("Tu camino:", "Por las dos bandas estás parecido con ellos." if abs(m[1] - m[-1]) < 2 else
+                  f"Por {C.NOMBRE[mejor]} les sacas más ventaja que por la otra banda.", 2)
+        suyas = [t for t in O.lectura(rival, el[2], once) if t.startswith(("Cargan el", "Refuerzan", "Presionan por"))]
+        renglones("Ellos:", " ".join(suyas[:2]) or "No cargan ninguna banda ni arman bloques.")
+    M.boton(screen, R_QUITAR, "QUITAR TODO", R_QUITAR.collidepoint(mouse_pos), hay, px=17, registrar=hay)
+    if hay:
+        zonas.append((R_QUITAR, lambda: O.aplicar(equipo, {'ataque': 0, 'defensa': 0, 'zonas': []})))
+
+
 # ════════════════════════════════════════════════════════════ la pantalla
 
 def _mando(screen, v: dict, mouse_pos, zonas: list) -> None:
     """La fila sobre la cancha: qué momento del juego se mira."""
+    if v['tab'] == 'zonas':
+        M.texto(screen, "Atacas hacia arriba. Flecha: tu ataque. Rayas: donde presionas.", (R_MANDO.x, R_MANDO.centery), 20,
+                'negrita', ancla='midleft', ancho=R_MANDO.width)
+        return
     if v['tab'] != 'parado':
         t = ("Toca a uno y dale un encargo" if v['tab'] == 'papeles' else
              f"{v['rival'].nombre} ataca hacia abajo" if v['rival'] is not None else "Sin rival a la vista")
@@ -927,7 +1149,7 @@ def render(screen, estado: dict, equipo: Any, alin: Any, en_partido: bool, tecla
     for ev in teclas:
         if ev.key in (pygame.K_ESCAPE, pygame.K_p, pygame.K_RETURN, pygame.K_KP_ENTER):
             cerrar(estado)
-        elif pygame.K_1 <= ev.key <= pygame.K_4:
+        elif pygame.K_1 <= ev.key <= pygame.K_5:
             v['tab'] = PESTANAS[ev.key - pygame.K_1][0]
         elif ev.key == pygame.K_TAB:
             claves = [c for c, _t in PESTANAS]
@@ -966,6 +1188,14 @@ def render(screen, estado: dict, equipo: Any, alin: Any, en_partido: bool, tecla
             _cancha(screen)
             M.vacio(screen, R_LADO, 'lupa', "Todavía no hay a quién perseguir.",
                     "Aquí salen los titulares del próximo rival cuando haya partido en el calendario.")
+    elif v['tab'] == 'zonas':
+        ctx = estado.get('sim_ctx') if en_partido else None
+        de_hoy = ctx.puestos if ctx is not None else {}
+        puestos = [de_hoy.get(id(j)) or q for j, q in zip(mi_once(equipo, alin), F.puestos_detalle(alin.formacion))]
+        puestos = [q for j, q in zip(mi_once(equipo, alin), puestos) if j in once]
+        suyo = _plan_rival(estado, v, equipo, en_partido) if v['rival'] is not None else O.plan(None, '')
+        _cancha_zonas(screen, v, equipo, once, puestos, p, suyo, zonas)
+        _lado_zonas(screen, v, equipo, once, puestos, p, suyo, mouse_pos, zonas, estado)
     else:
         _cancha_parado(screen, v, equipo, alin, p)
         _lado_parado(screen, v, equipo, alin, p, mouse_pos, zonas)
@@ -980,7 +1210,7 @@ def render(screen, estado: dict, equipo: Any, alin: Any, en_partido: bool, tecla
 def ayuda(estado: dict) -> list:
     v = estado['team_ordenes']
     tabs = r_pestana(0).unionall([r_pestana(n) for n in range(1, len(PESTANAS))])
-    its = [(tabs, "Pestañas", "El plan, los papeles, la marca y el balón parado (teclas 1 a 4 o Tab).")]
+    its = [(tabs, "Pestañas", "El plan, los papeles, la marca, el balón parado y las zonas (teclas 1 a 5 o Tab).")]
     if v['tab'] == 'plan':
         its += [
             (R_JUGADA, "La jugada", "Atacas, la pierdes, defiendes y la robas, en bucle. El rival responde a lo que ordenas."),
@@ -993,11 +1223,18 @@ def ayuda(estado: dict) -> list:
             (R_ESTILO, "Volver a lo del estilo", "Borra las palancas y el dibujo sin balón. Papeles, marca y balón parado se quedan.")]
     elif v['tab'] == 'papeles':
         its += [(R_CANCHA, "Tus titulares", "Clic en uno para darle un papel. La etiqueta blanca es el que ya tiene."),
-                (r_papel(0).unionall([r_papel(3)]), "Papeles", "Dependen de su puesto. «Normal» se lo quita."),
+                (r_papel(0).unionall([r_papel(5)]), "Papeles", "Dependen de su puesto. «Normal» se lo quita."),
                 (R_NORMALES, "Todos en normal", "Quita todos los papeles de una.")]
     elif v['tab'] == 'marca':
         its += [(r_marca(0).unionall([r_marca(10)]), "A quién", "Los titulares del próximo rival. La estrella es el que más daño hace."),
                 (R_MARCA_NOTA, "El precio", "Quién lo persigue y lo que te cuesta: piernas, ataque y amarillas.")]
+    elif v['tab'] == 'zonas':
+        its += [(R_CANCHA, "La cancha", "La flecha es tu ataque y las rayas tus bloques. En rojo, por dónde te llegan. También se toca."),
+                (r_lado('ataque', -1).unionall([r_lado('defensa', 1)]), "Los lados",
+                 "Atacar por donde tus hombres son mejores rinde; cargar la defensa cierra una banda y suelta la otra."),
+                (r_zona(-1, 2).unionall([r_zona(1, 0)]), "Presión",
+                 "Hasta tres bloques. Cada uno tapa su carril, destapa los otros y cansa. Arriba se puede robar."),
+                (R_CUENTA_ZONAS, "La cuenta", "Lo que ganas y arriesgas contra este rival, con las mismas cuentas del partido.")]
     else:
         its += [(R_CANCHA, "La jugada", "Así se cobra con lo que tienes puesto."),
                 (r_parado(0, 0, 3).unionall([r_parado(2, 1, 2)]), "Cómo se cobra", "La esquina, el tiro libre y si los centrales van al área."),

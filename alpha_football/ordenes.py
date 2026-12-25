@@ -2,7 +2,8 @@
 """
 Alpha Football — ÓRDENES DEL EQUIPO
 El plan de juego fino, encima del estilo y la mentalidad: línea, presión, ritmo, ancho, qué hacer al robarla y cuánto se mete la pierna; el papel de cada
-jugador; la marca especial al crack rival; el balón parado y una formación distinta sin el balón.
+jugador; la marca especial al crack rival; el balón parado y una formación distinta sin el balón; por qué banda se
+ataca, qué banda se carga al defender y dónde se presiona (las cuentas de carril viven en carriles.py).
 Cada estilo trae su plan de base (PLAN_ESTILO). El motor solo cuenta la DIFERENCIA entre lo que juegan los dos
 equipos y lo que jugarían sus estilos de base: sin tocar nada, el partido es el de siempre y la matriz de estilos
 sigue mandando. También viven aquí el DT rival, que busca cómo hacerte daño, y el segundo entrenador, que te lee
@@ -13,6 +14,10 @@ from __future__ import annotations
 
 import random
 from typing import Any, Optional
+
+from alpha_football import carriles as C
+from alpha_football import posiciones as P
+from alpha_football.energia import UMBRAL_AMARILLO, energia_actual
 
 # ── Las seis palancas (-1, 0, 1) ────────────────────────────────────────────
 PALANCAS = ('linea', 'presion', 'ritmo', 'ancho', 'contra', 'entradas')
@@ -73,13 +78,20 @@ ROLES = {
     'baja': ("Baja a tocar", 'DEL', "Falso 9: remata menos y hace jugar.", 0.7, 1.02),
     'espera': ("Al borde del fuera de lugar", 'DEL', "Mata a la línea alta; contra la baja se aburre.", 1.4, 0.97),
     'presiona': ("Muerde arriba", 'DEL', "Le ensucia la salida al rival. Cansa.", 0.9, 1.12),
+    'cae': ("Se tira a la banda", 'DEL', "Arrima gente a la banda que atacas; falta en el área.", 0.9, 1.05),
+    'tapa': ("Sale a la banda", 'CEN', "Cubre la banda cargada y destapa el centro.", 0.8, 1.03),
+    'barre_i': ("Barre la izquierda", 'MED', "Ayuda a tu lateral izquierdo; suelta el medio.", 0.7, 1.05),
+    'barre_d': ("Barre la derecha", 'MED', "Ayuda a tu lateral derecho; suelta el medio.", 0.7, 1.05),
+    'abre': ("Pisa la raya", 'EXT', "Abierto para centrar; uno menos en el área.", 0.8, 1.02),
+    'adentro': ("Se mete al área", 'EXT', "Cierra al centro; la banda es del lateral que vuela.", 1.6, 1.0),
+    'ayuda': ("Baja a ayudar", 'EXT', "Acompaña a su lateral; ataca mucho menos.", 0.6, 1.1),
 }
 _GRUPO = {'LD': 'LAT', 'LI': 'LAT', 'CAD': 'LAT', 'CAI': 'LAT', 'DFC': 'CEN', 'MCD': 'MED', 'MC': 'MED', 'MCO': 'MED',
-          'MD': 'MED', 'MI': 'MED', 'DC': 'DEL', 'SD': 'DEL', 'ED': 'DEL', 'EI': 'DEL'}
+          'MD': 'MED', 'MI': 'MED', 'DC': 'DEL', 'SD': 'DEL', 'ED': 'EXT', 'EI': 'EXT'}
 
 # ── Cuánto pesa cada cosa ─────────────────────────────────────────────────────
-TOPE_OCASIONES = 0.12        # lo más que las órdenes suben o bajan los ataques
-TOPE_CALIDAD = 0.05          # lo más que suben o bajan la calidad de cada ataque (el motor la amplifica)
+TOPE_OCASIONES = 0.20        # lo más que las órdenes suben o bajan los ataques
+TOPE_CALIDAD = 0.085         # lo más que suben o bajan la calidad de cada ataque (el motor la amplifica)
 PESO_CALIDAD = 3.5           # cuántas veces más que una ocasión vale un punto de calidad (para comparar planes)
 MARCA_RINDE = 0.94           # lo que rinde el crack con un perro de presa encima
 MARCA_PIDE = 0.85            # y lo que aparece en el partido
@@ -103,6 +115,11 @@ def limpias(datos: Any) -> dict:
         res['libre'] = datos['libre']
     if datos.get('suben') in (0, 1):
         res['suben'] = int(datos['suben'])
+    for k in ('ataque', 'defensa'):
+        if datos.get(k) in (-1, 0, 1):
+            res[k] = int(datos[k])
+    if 'zonas' in datos:
+        res['zonas'] = C.limpiar_zonas(datos['zonas'])
     if isinstance(datos.get('sin_balon'), str) and datos['sin_balon']:
         from alpha_football.formaciones import FORMACIONES
         if datos['sin_balon'] in FORMACIONES:
@@ -122,12 +139,14 @@ def llave(j: Any) -> str:
 def roles_de(puesto: str) -> list:
     """Los papeles que se le pueden dar a quien ocupa ese puesto."""
     grupo = _GRUPO.get(puesto)
-    return [r for r, d in ROLES.items() if d[1] == grupo]
+    res = [r for r, d in ROLES.items() if d[1] == grupo]
+    return res + ['presiona'] if grupo == 'EXT' else res
 
 
 def plan(equipo: Any, estilo: str, cambios: Optional[dict] = None) -> dict:
     """El plan completo: lo del estilo, encima tus órdenes y encima lo cambiado durante el partido."""
     return {'esquina': 'segundo', 'libre': 'directo', 'suben': 1, 'sin_balon': '', 'roles': {}, 'marca': None,
+            'ataque': 0, 'defensa': 0, 'zonas': [],
             **base_de(estilo), **limpias(getattr(equipo, 'ordenes', None)), **(cambios or {})}
 
 
@@ -191,6 +210,8 @@ def _de_roles(p: dict, rival: dict, once: list) -> tuple[float, float, float]:
             oc += 0.02 * rival['linea']
         elif r == 'presiona':
             oc_r -= 0.015 + 0.01 * max(0, -rival['ritmo'])
+        elif r == 'ayuda':
+            oc -= 0.006
     return oc, oc_r, ca_r
 
 
@@ -199,8 +220,9 @@ def _tope(x: float, t: float) -> float:
 
 
 def ventajas(eq_a: Any, plan_a: dict, estilo_a: str, once_a: list, eq_d: Any, plan_d: dict, estilo_d: str,
-             once_d: list) -> tuple[float, float]:
-    """(ocasiones, calidad) de más o de menos con las que ataca `a`, respecto a jugar los dos según su estilo."""
+             once_d: list, puestos_a: Optional[dict] = None, puestos_d: Optional[dict] = None) -> tuple[float, float]:
+    """(ocasiones, calidad) de más o de menos con las que ataca `a`, respecto a jugar los dos según su estilo.
+    `puestos_*` = {id(j): puesto de hoy}; sin ellos, los de la formación."""
     oc, ca = _cruce(plan_a, plan_d)
     oc0, ca0 = _cruce(base_de(estilo_a), base_de(estilo_d))
     suyo_oc, _ = _sin_balon(eq_a, plan_a)
@@ -209,6 +231,10 @@ def ventajas(eq_a: Any, plan_a: dict, estilo_a: str, once_a: list, eq_d: Any, pl
     _, d_oc, d_ca = _de_roles(plan_d, plan_a, once_d)
     oc += suyo_oc + r_oc + d_oc
     ca += suyo_ca + d_ca + (0.004 if plan_d.get('suben') else 0.0) - 0.004        # suben los centrales: susto atrás
+    c_oc, c_ca = C.efecto(plan_a, once_a, C.puestos_de(eq_a, once_a, puestos_a),
+                          plan_d, once_d, C.puestos_de(eq_d, once_d, puestos_d))
+    oc += c_oc + C.robo(plan_a, plan_d)
+    ca += c_ca
     return _tope(oc - oc0, TOPE_OCASIONES), _tope(ca - ca0, TOPE_CALIDAD)
 
 
@@ -224,9 +250,10 @@ def tarjetas(p: dict, estilo: str) -> float:
     return 1.4 ** (p['entradas'] - base_de(estilo)['entradas'])
 
 
-def gasto_de(j: Any, p: dict, marcador: Any = None) -> float:
+def gasto_de(j: Any, p: dict, marcador: Any = None, puesto: Optional[str] = None) -> float:
     rol = (p.get('roles') or {}).get(llave(j))
-    return (ROLES[rol][4] if rol else 1.0) * (MARCADOR_GASTO if j is marcador else 1.0)
+    zona = C.gasto_de(p, puesto or P.puesto_de(j)) if p.get('zonas') else 1.0
+    return (ROLES[rol][4] if rol else 1.0) * (MARCADOR_GASTO if j is marcador else 1.0) * zona
 
 
 def peso_ataque(j: Any, p: dict) -> float:
@@ -263,12 +290,13 @@ def _necesidad(ventaja: int, minuto: int) -> tuple[float, float]:
 
 
 def valor(yo: tuple, otro: tuple, ventaja: int = 0, minuto: int = 0) -> float:
-    """Qué tan bien le va a `yo` contra `otro`; cada uno es (equipo, plan, estilo, once)."""
+    """Qué tan bien le va a `yo` contra `otro`; cada uno es (equipo, plan, estilo, once[, puestos])."""
     ata, cui = _necesidad(ventaja, minuto)
-    oc, ca = ventajas(*yo, *otro)
-    oc_r, ca_r = ventajas(*otro, *yo)
+    p_yo, p_otro = (x[4] if len(x) > 4 else None for x in (yo, otro))
+    oc, ca = ventajas(*yo[:4], *otro[:4], p_yo, p_otro)
+    oc_r, ca_r = ventajas(*otro[:4], *yo[:4], p_otro, p_yo)
     v = ata * (oc + PESO_CALIDAD * ca) - cui * (oc_r + PESO_CALIDAD * ca_r)
-    v -= 0.25 * (gasto(yo[1], yo[2]) - 1.0) * (1.0 + minuto / 90)        # las piernas también cuentan
+    v -= 0.25 * (gasto(yo[1], yo[2]) + C.gasto_zonas(yo[1]) - 1.0) * (1.0 + minuto / 90)        # las piernas también cuentan
     v -= 0.16 * (tarjetas(yo[1], yo[2]) - 1.0)                          # las amarillas suman, y quedarse con diez
     m = marcado(yo[1], otro[3])
     if m is not None:
@@ -295,13 +323,41 @@ def opciones(yo: tuple, otro: tuple) -> list:
             res.append({'sin_balon': f})
     if p.get('sin_balon'):
         res.append({'sin_balon': ''})
+    for k in ('ataque', 'defensa'):
+        res += [{k: v} for v in C.CARRILES if v != p[k]]
+    zonas = p.get('zonas') or []
+    res += [{'zonas': [z for z in zonas if z != q], '_bloque': [*q, False]} for q in zonas]
+    if len(zonas) < C.MAX_ZONAS:
+        res += [{'zonas': zonas + [[c, h]], '_bloque': [c, h, True]} for c in C.CARRILES for h in (0, 1, 2)
+                if [c, h] not in zonas]
+    return res + _cambios_de_papel(yo)
+
+
+def _cambios_de_papel(yo: tuple) -> list:
+    """Poner o quitar un papel de carril a uno de los que juegan: {'roles': todos, '_papel': [apellido, papel]}."""
+    once, roles = yo[3], yo[1].get('roles') or {}
+    res, vistos = [], set()
+    for j, puesto in zip(once, C.puestos_de(yo[0], once, yo[4] if len(yo) > 4 else None)):
+        k = llave(j)
+        if roles.get(k) in C.PAPELES:
+            res.append({'roles': {a: b for a, b in roles.items() if a != k}, '_papel': [j.apellido, '']})
+            continue
+        if k in roles:
+            continue
+        for r in roles_de(puesto):
+            if r not in C.PAPELES or r == 'guarda' or (r, puesto) in vistos:
+                continue
+            if (r == 'barre_i' and puesto == 'MD') or (r == 'barre_d' and puesto == 'MI'):
+                continue
+            vistos.add((r, puesto))
+            res.append({'roles': {**roles, k: r}, '_papel': [j.apellido, r]})
     return res
 
 
 def ordenadas(yo: tuple, otro: tuple, ventaja: int = 0, minuto: int = 0) -> list:
     """[(mejora, cambio)] de mejor a peor, contra lo que hay ahora."""
     ahora = valor(yo, otro, ventaja, minuto)
-    res = [(valor((yo[0], {**yo[1], **c}, yo[2], yo[3]), otro, ventaja, minuto) - ahora, c)
+    res = [(valor((yo[0], {**yo[1], **c}, *yo[2:]), otro, ventaja, minuto) - ahora, c)
            for c in opciones(yo, otro)]
     return sorted(res, key=lambda x: -x[0])
 
@@ -309,6 +365,7 @@ def ordenadas(yo: tuple, otro: tuple, ventaja: int = 0, minuto: int = 0) -> list
 # ── El DT rival ──────────────────────────────────────────────────────────────
 MINUTOS_DT = (24, 46, 58, 70, 81)       # cuándo mira la pizarra
 MEJORA_DT = 0.035                       # menos que esto no vale la pena
+EXIGE = {'roles': 3.0, 'zonas': 2.0}     # en pleno partido, cambiar un encargo o un bloque pide bastante más
 PROB_LOCURA = 0.12                      # y a veces inventa algo que no está en ningún libreto
 _VERBOS = {
     ('linea', 1): "adelanta la línea: quiere jugar en tu cancha", ('linea', 0): "acomoda la línea a media altura",
@@ -323,9 +380,24 @@ _VERBOS = {
 }
 
 
+def _banda(c: int) -> str:
+    return "izquierda" if c < 0 else "derecha"
+
+
 def frase(cambio: dict) -> str:
     """Lo que se ve desde la tribuna cuando un equipo hace ese cambio."""
     k, v = next(iter(cambio.items()))
+    if k == 'ataque':
+        return f"manda a atacar por {C.NOMBRE[v]}" if v else "vuelve a atacar por todos lados"
+    if k == 'defensa':
+        return f"carga la defensa en su banda {_banda(v)}" if v else "reparte la defensa en las dos bandas"
+    if k == 'zonas':
+        c, h, pone = cambio['_bloque']
+        donde = f"por {C.NOMBRE[c]} {('atrás', 'en la mitad', 'arriba')[h]}"
+        return f"arma un bloque de presión {donde}" if pone else f"quita la presión {donde}"
+    if k == 'roles':
+        nombre, rol = cambio['_papel']
+        return f"a {nombre} le pide: {ROLES[rol][0].lower()}" if rol else f"a {nombre} lo deja jugar normal"
     if k == 'marca':
         return f"le pone un perro de presa a {v[1]}" if v else "suelta la marca personal"
     if k == 'sin_balon':
@@ -359,7 +431,7 @@ def decidir(yo: tuple, otro: tuple, ventaja: int, minuto: int, capaz: float, aza
     lista = ordenadas(yo, otro, ventaja, minuto)
     if azar.random() < PROB_LOCURA:
         return azar.choice(lista)[1]
-    buenas = [x for x in lista if x[0] >= MEJORA_DT]
+    buenas = [x for x in lista if x[0] >= MEJORA_DT * EXIGE.get(next(iter(x[1])), 1)]
     if not buenas:
         return None
     return buenas[0][1] if azar.random() < capaz else azar.choice(buenas[:3])[1]
@@ -375,6 +447,13 @@ def lectura(p: dict, estilo: str, once_mio: Optional[list] = None) -> list:
         res.append(f"Tienen un perro de presa sobre {m.nombre_completo}.")
     if p.get('sin_balon'):
         res.append(f"Sin el balón se paran {p['sin_balon']}.")
+    if p.get('ataque'):
+        res.append(f"Cargan el ataque por su {_banda(p['ataque'])}: le llegan a nuestra {_banda(-p['ataque'])}.")
+    if p.get('defensa'):
+        res.append(f"Refuerzan su banda {_banda(p['defensa'])} y dejan más libre la {_banda(-p['defensa'])}.")
+    for c, h in p.get('zonas') or ():
+        donde = f"por nuestra {_banda(-c)}" if c else "por el centro"
+        res.append(f"Presionan {donde} {('en su campo', 'en la mitad', 'en nuestra salida')[h]}.")
     textos = {
         'linea': {1: "Juegan con la línea muy arriba.", -1: "Están metidos atrás."},
         'presion': {1: "Presionan como locos la salida.", -1: "Nos dejan tocar tranquilos."},
@@ -399,6 +478,53 @@ _ORDEN = {
     ('contra', -1): "Guardemos el balón", ('entradas', 1): "A meter la pierna",
     ('entradas', 0): "Entradas normales", ('entradas', -1): "Ni una falta más",
 }
+
+
+def _porque_carril(cambio: dict, yo: tuple, otro: tuple) -> str:
+    """El motivo de un consejo de banda, zona o papel de carril, con el dato real de la cancha."""
+    k, v = next(iter(cambio.items()))
+    p_el = otro[1]
+    if k == 'ataque':
+        if not v:
+            return "insistir por un lado ya no rinde"
+        once = otro[3]
+        pos = C.puestos_de(otro[0], once, otro[4] if len(otro) > 4 else None)
+        suyo = C.rival_en(once, pos, -v)              # espejo: tu derecha contra su izquierda
+        if suyo is None:
+            return "por ese lado no tienen a nadie"
+        cargo = "volante" if pos[once.index(suyo)] in ('MD', 'MI') else "lateral"
+        quien = f"su {cargo} {C.LADO[-v]}"
+        if energia_actual(suyo) < UMBRAL_AMARILLO:
+            return f"{quien} está fundido ({suyo.apellido}, {energia_actual(suyo):.0f} %)"
+        if p_el.get('defensa') == v:
+            return "cargaron la defensa al otro lado"
+        return f"contra {quien}, {suyo.apellido}, les sacamos ventaja"
+    if k == 'defensa':
+        if not v:
+            return "no hay que regalar ninguna banda"
+        return "por ahí nos están llegando" if p_el.get('ataque') == -v else "es por donde más daño pueden hacer"
+    if k == 'zonas':
+        c, h, pone = cambio['_bloque']
+        if not pone:
+            return "ese bloque cansa más de lo que quita"
+        if c and p_el.get('ataque') == -c:
+            return "nos están entrando justo por ahí"
+        return "ahí se la podemos robar" if h == 2 else "les cerramos el paso"
+    _nombre, rol = cambio['_papel']
+    return ROLES[rol][2].rstrip('.').lower() if rol else "ese encargo ahora nos cuesta"
+
+
+def _titulo_carril(cambio: dict) -> str:
+    k, v = next(iter(cambio.items()))
+    if k == 'ataque':
+        return f"Ataquemos por {C.NOMBRE[v]}" if v else "Ataquemos por todos lados"
+    if k == 'defensa':
+        return f"Carguemos la defensa a {C.NOMBRE[v]}" if v else "Defendamos parejo"
+    if k == 'zonas':
+        c, h, pone = cambio['_bloque']
+        return f"{'Presionemos' if pone else 'Soltemos'} {('atrás', 'en la mitad', 'arriba')[h]} por {C.NOMBRE[c]}"
+    nombre, rol = cambio['_papel']
+    return f"{nombre}: {ROLES[rol][0].lower()}" if rol else f"{nombre} en normal"
 
 
 def _porque(cambio: dict, p: dict, mio: dict) -> str:
@@ -451,10 +577,13 @@ def consejos(yo: tuple, otro: tuple, ventaja: int = 0, minuto: int = 0, n: int =
         if k in vistas:
             continue
         vistas.add(k)
-        titulo = (f"Perro de presa a {v[1]}" if k == 'marca' else
+        carril = k in ('ataque', 'defensa', 'zonas', 'roles')
+        titulo = (_titulo_carril(cambio) if carril else
+                  f"Perro de presa a {v[1]}" if k == 'marca' else
                   (f"Defendamos con {v}" if v else "Defendamos con el dibujo de siempre") if k == 'sin_balon' else
                   _ORDEN[(k, v)])
-        res.append({'cambio': cambio, 'titulo': titulo, 'porque': _porque(cambio, otro[1], yo[1]),
+        res.append({'cambio': cambio, 'titulo': titulo, 
+                    'porque': _porque_carril(cambio, yo, otro) if carril else _porque(cambio, otro[1], yo[1]),
                     'mejora': 3 if mejora >= 0.09 else 2 if mejora >= 0.045 else 1})
     return res
 
@@ -511,7 +640,8 @@ def aplicar(equipo: Any, cambio: dict) -> None:
     ordenes = {**limpias(getattr(equipo, 'ordenes', None)), **cambio}
     b = base_de(getattr(equipo, 'estilo_dt', ''))
     equipo.ordenes = {k: v for k, v in ordenes.items()
-                      if not (k in PALANCAS and v == b[k]) and v not in ('', None) and v != {}}
+                      if not (k in PALANCAS and v == b[k]) and not (k in ('ataque', 'defensa') and v == 0)
+                      and v not in ('', None) and v != {} and v != [] and not k.startswith('_')}
 
 
 CAMBIO_AMARILLA_DESDE = 30      # antes de este minuto nadie gasta un cambio por una amarilla
@@ -521,8 +651,7 @@ CAMBIOS_MAX = 5
 def cambio_sugerido(ctx, equipo, lado: str, minuto: int, hechos: int = 0) -> Optional[dict]:
     """El cambio que pide el segundo entrenador: saca a uno con las piernas en rojo o con amarilla, y mete al mejor
     fresco para ese puesto. {'sale', 'entra', 'porque'} o None si nadie lo necesita (o nadie sirve para entrar)."""
-    from alpha_football import posiciones as P
-    from alpha_football.energia import UMBRAL_AMARILLO, UMBRAL_ROJO
+    from alpha_football.energia import UMBRAL_ROJO
     from alpha_football.engine import _energia_hoy, suplentes_disponibles
     from alpha_football.partido_ctx import clave
     if hechos >= CAMBIOS_MAX:

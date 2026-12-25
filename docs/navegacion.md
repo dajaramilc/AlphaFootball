@@ -45,7 +45,7 @@ ya entra; uno dibujado a mano necesita `navegacion.registrar(rect)`. Una pantall
 | momentos_screen | Dirección | Las páginas de tus momentos, volver | — |
 | album_screen | Dirección | Leyendas, jugadores, por temporada, años, volver | — |
 | tecnico_screen | Dirección | Rasgos y sus opciones, al azar (A), guardar (G), volver | — |
-| team_screen | Dirección | Jugadores, banco, reservas, ficha (V), comparar (X), formación, estilo, mentalidad, auto, confirmar, cancelar | — |
+| team_screen | Dirección | Jugadores, banco, reservas, ficha (V), comparar (X), formación, estilo, mentalidad, órdenes (P: 1 a 5 plan, papeles, marca, balón parado y zonas), auto, confirmar, cancelar | — |
 | options_screen | Dirección | Volumen, pantalla completa, importar música y sus resultados, playlist, guardar, volver | — |
 | prepartido_screen | Propio; conferencia por dirección | Jugar, simular, dirección, rival, volver, prensa, charla de vestuario | — |
 | ofertas_screen | Dirección | Ofertas, aceptar, rechazar, contraofertar, monto (X), volver | — |
