@@ -209,7 +209,7 @@ def test_la_pantalla_de_objetivos_muestra_lo_cobrado_en_camisetas():
     F.registrar(e, 'camisetas', 1_500_000)
     pygame.event.clear()
     textos = _textos(O, O.render, screen, e)
-    assert any(t.startswith("Llevas") and "camisetas" in t for t in textos)
+    assert "Llevas $1.5M de $4.0M en camisetas" in " ".join(textos), textos        # en la tarjeta va en dos renglones
 
 
 # ---------------------------------------------------------------- P: jugador lesionado

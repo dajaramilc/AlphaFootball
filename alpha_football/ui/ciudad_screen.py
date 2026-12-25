@@ -57,7 +57,7 @@ def _rects() -> dict:
 
 
 def _salir(estado: dict) -> str:
-    for k in ('ciudad_confirma', 'ciudad_msg', 'ciudad_vent', 'ciudad_foco', '_ciu_cam', '_ciu_estreno', '_ciu_telon'):
+    for k in ('ciudad_confirma', 'ciudad_msg', 'ciudad_vent', 'ciudad_foco', '_ciu_cam', '_ciu_estreno', '_ciu_telon', '_ciu_caras'):
         estado.pop(k, None)
     return 'league_screen'
 
@@ -381,11 +381,14 @@ def _telon(screen, estado: dict, sel: str, quieto: bool) -> float:
             n, ramas = C.nivel(estado, k), C.ramas_dibujo(estado, k)
             tam = ((R_MINIS.w if n == C.NIVEL_MAX else (R_MINIS.w - 12) // 2) - 12, R_MINIS.h - 34)
             minis += [(k, x, mi, uno, dos, tam, ramas) for x in (n, n + 1) if x <= C.NIVEL_MAX]
-        datos = _datos(estado, sel)
+        datos, estrenos = _datos(estado, sel), [dict(x) for x in C.asegurar(estado)['estrenos']]
 
         def trabajo():
             try:
                 _preparar(datos, minis)
+                for x in estrenos:                      # las inauguraciones que esperan
+                    for ms in (500, 1500, 2600, 3400):
+                        E.estreno(pygame.Surface((1280, 720)), R_PANO, x['k'], x['a'], '', mi, uno, dos, ms)
             finally:
                 telon['lista'] = pygame.time.get_ticks()
         V.encargar(('ciudad', id(telon)), trabajo, 0)
@@ -524,6 +527,24 @@ def _fila_rama(screen, estado: dict, sel: str, foco: bool, mouse_pos) -> None:
             nombres = [f"{nombres[0]} ×2"]
         t, color = (" + ".join(nombres) + " (X)") if nombres else "Montar una especialidad (X)", M.TINTA
     M.texto(screen, t, (r.x + 10, r.centery), 15, 'negrita', color, 'midleft', r.w - 20, 14)
+
+
+def _caras_listas(estado: dict, k: str) -> None:
+    """Manda a pintar las caras de los tres candidatos de `k`, para que su ventana abra sin tirón."""
+    if estado.get('_ciu_caras') == k or not estado.get('animaciones', True):
+        return
+    estado['_ciu_caras'] = k
+    tres, r = C.candidatos(estado, k), rects_opciones(estado, {'tipo': 'encargado'})[0]
+    actual = C.encargado(estado, k)
+
+    def trabajo():
+        s = pygame.Surface((1280, 720))
+        for e in tres:
+            _cara(s, pygame.Rect(r.x + 14, r.y + 14, r.w - 28, 142), e, 3)
+            _cara(s, pygame.Rect(R_ENCARGADO.x, R_ENCARGADO.y, 66, R_ENCARGADO.h), e)
+        if actual:
+            _cara(s, pygame.Rect(R_VENTANA.x + 20, R_VENTANA.y + 64, 72, 54), actual)
+    V.encargar(('caras ciudad', k), trabajo)
 
 
 def _fila_encargado(screen, estado: dict, sel: str, foco: bool, mouse_pos) -> None:
@@ -849,6 +870,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 M.etiqueta(screen, "Enter para seguir", (R_PANO.right - 14, R_PANO.bottom - 20), 16, M.TINTA, 'midright')
             return None
         _panorama(screen, estado, sel, t, quieto)
+        _caras_listas(estado, sel)
         if abierto < 1:
             _dibujar_telon(screen, estado, abierto)
         if conf:

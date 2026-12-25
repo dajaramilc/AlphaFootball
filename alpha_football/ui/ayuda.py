@@ -992,7 +992,7 @@ def _ayuda_ciudad(estado: dict) -> list:
     from alpha_football.ui import ciudad_screen as CS
     r = CS._rects()
     return [
-        (r['pano'], "La ciudad", "Flechas, Tab o clic para elegir edificio. Cuadritos: su nivel, de 1 a 5. Estrella: hay especialidad por elegir."),
+        (r['pano'], "La ciudad", "Flechas, Tab o clic para elegir. Cuadritos: nivel, de 1 a 5. Estrella: hay especialidad por elegir."),
         (r['ficha'], "Ficha", "Lo que da hoy, lo que dará, cuánto cuesta y cuántos días tarda. Máximo dos obras a la vez."),
         (r['rama'], "Especialidad", "En los niveles 3 y 5 se elige una de dos ramas (X). Cambiarla cuesta."),
         (r['encargado'], "Encargado", "Tres candidatos con virtudes y mañas (E). Cobra sueldo; sin él todo sigue igual."),

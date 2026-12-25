@@ -9,12 +9,21 @@ logging.disable(logging.CRITICAL)
 
 from alpha_football import save
 save.guardar_en_slot = lambda *a, **k: None
-from alpha_football import ambiente, ciudad as C, ciudad_sucesos as CS, engine, finanzas as F
+from alpha_football import ambiente, calendario as CAL, ciudad as C, ciudad_sucesos as CS, engine, finanzas as F
 from alpha_football.ui.league_screen import _simular_jornada_liga_fondo
 from alpha_football.ui.resumen_temporada_screen import avanzar_nueva_temporada
 from test_calendario import _e
 
 _simular = engine.simular_partido
+
+
+def _hoy(e):
+    """El próximo partido de LIGA: aquí nadie juega las copas y una llave pendiente congelaría la fecha."""
+    evs = [x for x in CAL.eventos_user(e) if x['tipo'] == 'liga']
+    return next((x['fecha'] for x in evs if not x['jugado']), evs[-1]['fecha'])
+
+
+C.hoy = _hoy
 
 
 def gastar(e, cuenta):
