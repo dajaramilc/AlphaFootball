@@ -189,14 +189,17 @@ def definir_objetivo(estado: dict) -> Optional[dict]:
         r_pedido = CRE.puesto_pedido(estado, r)
         tipo, pos_max, texto = objetivo_por_ranking(r_pedido, len(ranking), division, cupo, ventaja, exigente=True,
                                                     hay_descenso=tiene_2a(getattr(liga, 'tipo', '')))
+        por_tamano = r_pedido < r
         if division == 1 and (dc.get('ascendidos') or {}).get(mi.nombre) == temporada:     # recién ascendido
             tipo, pos_max, texto = 'salvarse', max(1, len(ranking) - 1), "No terminar último"
+            por_tamano = False
         else:      # club creado por el user: la meta pactada al fundarlo y, después, según su historia
             from alpha_football import club_propio as CPR
-            tipo, pos_max, texto = CPR.meta_liga(estado, temporada, pos_max, division, len(ranking), cupo) \
-                or (tipo, pos_max, texto)
+            pactada = CPR.meta_liga(estado, temporada, pos_max, division, len(ranking), cupo)
+            if pactada:
+                (tipo, pos_max, texto), por_tamano = pactada, False
         obj = dc['objetivo'] = {'temporada': temporada, 'tipo': tipo, 'pos_max': pos_max, 'texto': texto,
-                                'ranking_inicial': r, 'escalon': CRE.escalon(mi), 'por_tamano': r_pedido < r,
+                                'ranking_inicial': r, 'escalon': CRE.escalon(mi), 'por_tamano': por_tamano,
                                 'presupuesto_ref': int(getattr(mi, 'balance', 0) or 0)}
         dc.setdefault('confianza', CONFIANZA_INICIAL)
         completar_financieros(estado, obj)

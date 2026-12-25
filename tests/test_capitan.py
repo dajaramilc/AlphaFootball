@@ -379,6 +379,25 @@ def test_partida_empezada():
     assert K.elegido(otro) is not None and len(_correos(e, 'Falta capitán')) == 2
 
 
+def test_volver_al_club_y_vender_antes_de_nombrar():
+    e, mi = _nueva()
+    K.revisar(e)
+    j = mi.jugadores[5]
+    K.nombrar(e, j)
+    otro = next(x for x in e['liga'].equipos if x is not mi)
+    e['mi_equipo'] = otro
+    K.revisar(e)
+    e['mi_equipo'] = mi
+    K.revisar(e)
+    assert K.elegido(mi) is j and not K.capitania(e)['interino']
+    mi.jugadores.remove(j)                                               # vendido, y se nombra a otro sin pasar por el menú
+    e['datos_carrera'].setdefault('historial_pases', []).append({'temporada': e.get('temporada', 1), 'jugador': K._nombre(j), 'de': mi.nombre, 'a': 'Otro'})
+    x, nuevo = mi.jugadores[0], mi.jugadores[1]
+    x.moral = 70
+    K.nombrar(e, nuevo)
+    assert x.moral <= 70 + K.MORAL_SE_VA + 1 and K.elegido(mi) is nuevo
+
+
 if __name__ == '__main__':
     for n, f in sorted(globals().items()):
         if n.startswith('test_') and callable(f):

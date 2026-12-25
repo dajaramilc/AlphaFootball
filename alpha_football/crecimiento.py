@@ -137,6 +137,8 @@ def _nivel_ciudad(estado: dict) -> float:
 
 def _pilar_ciudad(nivel: float, ref: list) -> float:
     """25 puntos por nivel medio. `ref` = [nivel, desfase] del principio: el desfase se borra al ir construyendo."""
+    if nivel >= 5:
+        return 100.0                         # ya no queda nada por construir
     nivel0, desfase = float(ref[0]), float(ref[1])
     queda = desfase * ((5 - nivel) / max(0.01, 5 - nivel0) if nivel > nivel0 else 1.0)
     return _limitar(25 * (nivel - 1) + queda)
@@ -177,7 +179,8 @@ def _crear(estado: dict, mi: Any) -> dict:
 
 def _valida(c: Any) -> bool:
     try:
-        return (all(isinstance(c['pilares'][k], (int, float)) for k in PILARES) and len(c['ciudad']) == 2
+        return (all(isinstance(c['pilares'][k], (int, float)) for k in PILARES) and all(isinstance(x, (int, float)) for x in c['ciudad'])
+                and isinstance(c['ciudad'], list) and len(c['ciudad']) == 2
                 and isinstance(c['movs'], dict) and isinstance(c['historia'], list) and float(c['ref']) >= 0)
     except (KeyError, TypeError, ValueError):
         return False
@@ -189,17 +192,21 @@ def asegurar(estado: dict) -> Optional[dict]:
         return None
     mi = estado['mi_equipo']
     todos = _dc(estado).get('crecimiento')
-    if not isinstance(todos, dict):
+    primera = not isinstance(todos, dict)    # partida de antes de los pilares (o recién empezada)
+    if primera:
         todos = _dc(estado)['crecimiento'] = {}
     c = todos.get(mi.nombre)
     if not _valida(c):
         c = todos[mi.nombre] = _crear(estado, mi)
-        _lo_ya_ganado(estado, mi, c)
+        if primera:
+            _lo_ya_ganado(estado, mi, c)
+        c['toma'] = escalon(mi)
     elif abs(tamano(mi) - float(c['ref'])) > 0.2:       # el club cambió sin ti (volviste a él, o el editor)
         cambio = tamano(mi) - float(c['ref'])
         c['pilares'] = {k: round(_limitar(v + cambio), 2) for k, v in c['pilares'].items()}
         c['ciudad'][1] = float(c['ciudad'][1]) + cambio
         c['ref'] = tamano(mi)
+        c['movs'] = {}
     c['pilares']['ciudad'] = round(_pilar_ciudad(_nivel_ciudad(estado), c['ciudad']), 2)
     return c
 
@@ -212,7 +219,7 @@ def _lo_ya_ganado(estado: dict, mi: Any, c: dict) -> None:
         if reg.get('equipo') != mi.nombre:
             continue
         t = int(reg.get('temporada', 0) or 0)
-        division = int(reg.get('division') or 1)
+        division = int(reg.get('division') or (2 if reg.get('ascenso') else 1))        # los registros viejos no la traen
         pos = int(reg.get('pos') or 99)
         campeon = reg.get('campeon_liga') == mi.nombre
         caso = 'campeon' if campeon else 'asciende' if reg.get('ascenso') else 'mitad' if pos <= 6 else 'mal'
@@ -330,6 +337,11 @@ def cerrar_temporada(estado: dict, temporada: int, movimientos: list, paises: Op
     Devuelve {'mio': resumen o None, 'otros': [(club, escalón antes, escalón ahora)]}. Nunca lanza."""
     res: dict = {'mio': None, 'otros': []}
     try:
+        hechos = _dc(estado).setdefault('crecimiento_cierres', [])
+        clave = f"{temporada}|{','.join(sorted(map(str, paises or [])))}|{'copa' if internacional is not None else ''}"
+        if clave in hechos:                  # ya se cerró: nadie crece dos veces por lo mismo
+            return res
+        hechos[:] = (hechos + [clave])[-8:]
         mi = estado.get('mi_equipo')
         nac, inter = _campeones(estado, temporada, paises, internacional)
         for tipo, division, tabla, suben, bajan in _como_termino(estado, paises, movimientos):
@@ -454,7 +466,8 @@ def _contar(estado: dict, temporada: int, res: dict, fecha: dict) -> None:
     from alpha_football import noticias as N
     mi, h = estado.get('mi_equipo'), res['mio']
     if h:
-        _correo(estado, h)
+        if not estado.get('despido_pendiente'):          # si te echaron, el balance se lo mandan a otro
+            _correo(estado, h)
         if h['esc'] != h['esc_antes']:
             _cambio_de_escalon(estado, temporada, h)
         from alpha_football import logros
@@ -481,7 +494,7 @@ def _cambio_de_escalon(estado: dict, temporada: int, h: dict) -> None:
     """La ceremonia es la portada: noticia grande, y lo que cambia puertas adentro (moral, técnico, figuras)."""
     from alpha_football import noticias as N, directiva as D
     from alpha_football.vestuario import impulso_moral
-    mi, sube = estado['mi_equipo'], h['esc'] > h['esc_antes']
+    mi, sube, echado = estado['mi_equipo'], h['esc'] > h['esc_antes'], bool(estado.get('despido_pendiente'))
     nombre = nombre_escalon(h['esc'])
     minus = nombre[0].lower() + nombre[1:]
     if sube:
@@ -496,8 +509,9 @@ def _cambio_de_escalon(estado: dict, temporada: int, h: dict) -> None:
         cuerpo = (f"El tamaño del club cayó de {h['antes']:.0f} a {h['total']:.0f} sobre 100. Menos presupuesto, marcas más chicas y "
                   "figuras mirando la puerta de salida.")
     N.publicar(estado, 'escalon', titular, cuerpo, importancia=5, equipos=[mi], categoria='ascenso' if sube else 'crisis',
-               temporada=temporada, accion={'pantalla': 'crecimiento_screen', 'texto': "VER EL CLUB"})
-    D.ajustar_calif(estado, CALIF_ESCALON if sube else -CALIF_ESCALON)
+               temporada=temporada, accion=None if echado else {'pantalla': 'crecimiento_screen', 'texto': "VER EL CLUB"})
+    if sube or not echado:                  # el despido ya le bajó la calificación
+        D.ajustar_calif(estado, CALIF_ESCALON if sube else -CALIF_ESCALON)
     if sube:
         impulso_moral(estado, mi, 5, 'escalon')
     else:                   # lo siente todo el plantel, y más las figuras que piden un club más grande

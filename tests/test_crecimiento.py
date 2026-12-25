@@ -286,6 +286,27 @@ def test_la_ciudad_de_una_partida_vieja_no_regala_puntos():
     assert CR.asegurar(e)['pilares']['ciudad'] == antes
 
 
+def test_fallas_de_la_revision():
+    e = _e()
+    mi = e['mi_equipo']
+    # un ascenso viejo sin división guardada, y la ciudad completa no deja el pilar trancado
+    e['datos_carrera'].pop('crecimiento', None)
+    e['historial'] = [{'temporada': 1, 'equipo': mi.nombre, 'pos': 2, 'ascenso': True}]
+    assert CR.asegurar(e)['toma'] == CR.escalon(mi)
+    assert CR._pilar_ciudad(5.0, [5.0, -78.5]) == 100
+    # cerrar dos veces la misma temporada no mueve nada la segunda
+    CR.cerrar_temporada(e, 7, [])
+    tams = {x.nombre: CR.tamano(x) for x in e['liga'].equipos}
+    n = len(CR.asegurar(e)['historia'])
+    assert CR.cerrar_temporada(e, 7, []) == {'mio': None, 'otros': []}
+    assert tams == {x.nombre: CR.tamano(x) for x in e['liga'].equipos} and len(CR.asegurar(e)['historia']) == n
+    # club nuevo a mitad de temporada: no trae regalos de lo que hizo el técnico anterior
+    e['mi_equipo'] = otro = next(x for x in e['liga'].equipos if x is not mi)
+    otro.pj, otro.puntos = 12, 33
+    assert not CR.asegurar(e)['movs']
+    json.dumps(e['datos_carrera']['crecimiento'])
+
+
 def test_el_capitan_convence_y_pesa():
     from alpha_football import capitan as K, voluntad as V
     e = _e()

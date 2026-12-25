@@ -439,15 +439,15 @@ def _reputacion(estado: dict) -> int:
 
 def _escalones(estado: dict) -> list:
     """[(escalón en que lo tomaste, el más alto al que lo llevaste)] de cada club con temporadas cerradas."""
-    clubes = [c.get('historia') or [] for c in (_dc(estado).get('crecimiento') or {}).values() if isinstance(c, dict)]
-    return [(h[0]['esc_antes'], max(x['esc'] for x in h)) for h in clubes if h]
+    clubes = [c for c in (_dc(estado).get('crecimiento') or {}).values() if isinstance(c, dict) and c.get('historia')]
+    return [(c.get('toma', c['historia'][0]['esc_antes']), max(x['esc'] for x in c['historia'])) for c in clubes]
 
 
 def _pilar_flojo(estado: dict) -> int:
     """El pilar más bajo de tu club; 0 si ya era grande cuando llegaste (no lo subiste tú) o aún no cierras temporada."""
     from alpha_football import crecimiento
     c = crecimiento.asegurar(estado)
-    if not c or not c['historia'] or c['historia'][0]['esc_antes'] >= 4:
+    if not c or not c['historia'] or c.get('toma', c['historia'][0]['esc_antes']) >= 4:
         return 0
     return int(min(c['pilares'].values()))
 

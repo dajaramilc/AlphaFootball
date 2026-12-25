@@ -164,6 +164,8 @@ def nombrar(estado: dict, j: Any, avisar: bool = True) -> dict:
     mi = estado['mi_equipo']
     if not any(x is j for x in mi.jugadores):
         return {}
+    if capitania(estado).get('actual') and elegido(mi) is None:      # el anterior acaba de irse: primero, lo que duele
+        revisar(estado)
     r, c = previsto(estado, j), capitania(estado)
     viejo = r['viejo']
     if viejo is j:
@@ -208,7 +210,14 @@ def revisar(estado: dict) -> None:
         return
     c = capitania(estado)
     actual = c.get('actual') if c.get('club') == mi.nombre else None
+    if not isinstance(actual, dict) or not actual.get('nombre'):
+        actual = None
     j = elegido(mi)
+    if actual is None:                       # club nuevo para la cuenta: los números de camiseta de allá no valen aquí
+        c['partidos'], c['camino'] = {}, {}
+        c.pop('cambio', None)
+        if j is not None:                    # volviste y el tuyo sigue
+            return _anotar(estado, j, False)
     if actual and j is not None and j.id == actual.get('id') and _nombre(j) == actual.get('nombre'):
         return
     if actual:
@@ -216,13 +225,12 @@ def revisar(estado: dict) -> None:
         if mismo is not None:                                   # le cambió el id, no el club
             return _anotar(estado, mismo, bool(c.get('interino')))
         motivo = _por_que(estado, actual['nombre'])
-        if not motivo and j is not None:                        # mismo id y sin salida: se le cambió el nombre
+        if not motivo and j is not None and not _recien_llegado(estado, j):      # mismo id y sin salida: se le cambió el nombre
             return _anotar(estado, j, bool(c.get('interino')))
         c['camino'].pop(str(actual.get('id')), None)
+        c['partidos'].pop(str(actual.get('id')), None)
     else:
         motivo = 'estreno'
-        c['camino'] = {}
-        c.pop('cambio', None)
     nuevo = candidatos(mi, 1)[0]
     _anotar(estado, nuevo, True)
     if motivo in ('venta', 'cesion'):
@@ -231,6 +239,18 @@ def revisar(estado: dict) -> None:
         from alpha_football import crecimiento
         crecimiento.mover(estado, 'hinchada', -3 if motivo == 'venta' else -1, "Se fue el capitán")
     _correo(estado, nuevo, motivo, (actual or {}).get('nombre', ''))
+
+
+def _recien_llegado(estado: dict, j: Any) -> bool:
+    mi = estado['mi_equipo'].nombre
+    return any(p.get('jugador') == _nombre(j) and p.get('a') == mi and _de_ahora(estado, p)
+               for p in (estado.get('datos_carrera') or {}).get('historial_pases') or [])
+
+
+def _de_ahora(estado: dict, pase: dict) -> bool:
+    """De esta temporada o la pasada: un pase más viejo es otra historia."""
+    t = int(estado.get('temporada', 1) or 1)
+    return t - int(pase.get('temporada', t) or t) <= 1
 
 
 def _por_que(estado: dict, nombre: str) -> str:
@@ -242,7 +262,7 @@ def _por_que(estado: dict, nombre: str) -> str:
     if any(r.get('nombre') == nombre for r in estado.get('retiros_ultimos') or []):
         return 'retiro'
     pase = next((p for p in reversed((estado.get('datos_carrera') or {}).get('historial_pases') or [])
-                 if p.get('jugador') == nombre and p.get('de') == mi), None)
+                 if p.get('jugador') == nombre and p.get('de') == mi and _de_ahora(estado, p)), None)
     return '' if pase is None else 'libre' if str(pase.get('a', '')).startswith('Libre') else 'venta'
 
 
