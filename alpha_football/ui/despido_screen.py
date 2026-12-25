@@ -11,6 +11,7 @@ import logging
 from typing import Optional
 import pygame
 
+from alpha_football.ciudad import talla_estadio
 from alpha_football.ui import figuras_tinta as F
 from alpha_football.ui import laminas as L
 from alpha_football.ui import manga as M
@@ -87,7 +88,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         cab = R_CABECERA
         pygame.draw.rect(screen, M.TINTA, cab)
         escena = L.despedida if fin else L.se_va_con_caja
-        L.en_pantalla(screen, R_ESCENA, ('despido', fin, L.dt_de(estado).clave), lambda c: escena(c, L.dt_de(estado), None, 5))
+        L.en_pantalla(screen, R_ESCENA, ('despido', fin, L.dt_de(estado).clave), lambda c: escena(c, L.dt_de(estado), None, 5), estadio=talla_estadio(estado, estado.get('mi_equipo')))
         x, w = R_ESCENA.right + 24, cab.right - R_ESCENA.right - 48
         titulo = str(pend.get('titulo', "¡DESPEDIDO!"))
         M.texto(screen, titulo.capitalize() if titulo[:1].isalpha() else titulo[:1] + titulo[1:].capitalize(), (x, cab.y + 8), 64, 'titulo',

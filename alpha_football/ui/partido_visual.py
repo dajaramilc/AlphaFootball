@@ -79,12 +79,20 @@ def fila_penal(i: int) -> pygame.Rect:
 _actual: dict = {'ctx': None}
 
 
+def _neutral(estado: dict) -> bool:
+    """Una final de copa: se juega en un estadio grande que no es de ninguno."""
+    p = estado.get('partido_copa_dict') if estado.get('match_mode') == 'copa' else None
+    return isinstance(p, dict) and 'Final' in (p.get('fase'), p.get('ronda'))
+
+
 def _partido(estado: dict, local: Any, visitante: Any) -> dict:
     """Lo que se guarda mientras dura el partido: el reparto vestido y la última viñeta lista."""
     ctx = estado.get('sim_ctx')
     if _actual.get('ctx') is not ctx or ctx is None or _actual.get('equipos') != (id(local), id(visitante)):
         _actual.clear()
         _actual.update(ctx=ctx, equipos=(id(local), id(visitante)), reparto=V.Reparto(local, visitante, estado), capas=None, goles_pedidos=set(), goles_hechos=set(), vivas_pedidas=set(), vivas_hechas=set())
+        if _neutral(estado):
+            _actual['reparto'].talla = ''
     return _actual
 
 
@@ -172,7 +180,7 @@ def _personas(p: dict, v: dict) -> tuple:
 
 def _capas(p: dict, v: dict, tam: tuple, ya: bool = False) -> Optional[tuple]:
     a, b = _personas(p, v)
-    return V.escena(v['escena'], tam, a, b, v['n'], ya=ya)
+    return V.escena(v['escena'], tam, a, b, v['n'], ya=ya, talla=p['reparto'].talla)
 
 
 def _alistar_viva(p: dict, v: dict) -> bool:
@@ -638,7 +646,7 @@ def descanso(screen, estado: dict, local, visitante, mouse_pos) -> None:
     a, b = ((notas[l][0][1], l) if notas[l] else None for l in 'lv')
     v = {'escena': 'descanso', 'a': a, 'b': b, 'n': 0}
     M.vineta(screen, R_DESCANSO)
-    capas = V.escena('descanso', (R_DESCANSO.width - 6, R_DESCANSO.height - 6), *_personas(p, v), 0, (610, 255, .55))
+    capas = V.escena('descanso', (R_DESCANSO.width - 6, R_DESCANSO.height - 6), *_personas(p, v), 0, (610, 255, .55), talla=p['reparto'].talla)
     if capas:
         V.dibujar(screen, capas, R_DESCANSO.inflate(-6, -6), 0, bool(estado.get('animaciones', True)))
     M.tira(screen, (R_DESCANSO.x - 8, R_DESCANSO.y + 16, 300, 66), M.TINTA, 18)

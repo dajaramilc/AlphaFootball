@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import pygame
 
+from alpha_football.ciudad import talla_estadio
 from alpha_football.ui import figuras_tinta as F
 from alpha_football.ui import laminas as L
 from alpha_football.ui import manga as M
@@ -195,6 +196,6 @@ def poner(screen, estado: dict, rect, escena: str, quienes: list, elenco: dict, 
     dentro, enmarcada = marco(rect, tipo)
     if enmarcada:
         screen.fill(M.TINTA, rect)
-    L.en_pantalla(screen, dentro, ('historia', escena, a.clave, b.clave, n), pintar, 0 if enmarcada else borde)
+    L.en_pantalla(screen, dentro, ('historia', escena, a.clave, b.clave, n), pintar, 0 if enmarcada else borde, talla_estadio(estado, estado.get('mi_equipo')))
     if enmarcada:
         pygame.draw.rect(screen, M.PAPEL, dentro, 3)

@@ -1174,7 +1174,8 @@ def dibujar(nombre: str, d: Optional[dict], w: int, h: int, n: int = 0) -> pygam
     a, b = _protagonistas(d)
     _VARIA = n * 7919 % 36
     try:
-        return encuadrar(lambda c: ESCENAS[nombre](c, a, b, n, d), w, h)
+        with fondos.estadio(d.get('estadio')), F.trofeo_de(d.get('copa')):
+            return encuadrar(lambda c: ESCENAS[nombre](c, a, b, n, d), w, h)
     finally:
         _VARIA = 0
 
@@ -1219,10 +1220,14 @@ def retrato(p: F.Persona, w: int, h: int, fondo=M.TONO, espejo: bool = False, bo
     return M.capa(('retrato', p.clave, w, h, fondo, espejo, boca), crear)
 
 
-def en_pantalla(screen, rect, clave: tuple, pintar: Callable, borde: int = M.BORDE) -> None:
-    """Una escena dentro de `rect`, dibujada una sola vez por `clave`."""
+def en_pantalla(screen, rect, clave: tuple, pintar: Callable, borde: int = M.BORDE, estadio: str = '') -> None:
+    """Una escena dentro de `rect`, dibujada una sola vez por `clave`. `estadio`: la talla del de ese club (fondos.py)."""
     r = pygame.Rect(rect)
-    screen.blit(M.capa(('escena', r.size) + clave, lambda: encuadrar(pintar, *r.size)), r.topleft)
+
+    def crear():
+        with fondos.estadio(estadio):
+            return encuadrar(pintar, *r.size)
+    screen.blit(M.capa(('escena', r.size, estadio) + clave, crear), r.topleft)
     if borde:
         pygame.draw.rect(screen, M.TINTA, r, borde)
 

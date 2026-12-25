@@ -99,6 +99,36 @@ def _copa_internacional(t, uno, dos):
     _base(t, 48, 46, (24, 34, 74), DORADO)
 
 
+def _copa_libertadores(t, uno, dos):
+    """La Libertadores: el jugador en la tapa, la vasija de plata y el pedestal de madera lleno de placas."""
+    madera, veta = (126, 72, 40), (92, 50, 28)
+    t.forma([(-62, 0, 1), (-52, -112, 1), (52, -112, 1), (62, 0, 1)], madera, 6,
+            lambda: (t.poli([(-70, 4), (-70, -120), (-34, -120), (-42, 4)], veta), t.linea((40, -112), (48, 0), (160, 98, 58), 5)))
+    for f in range(4):                                              # las placas de los campeones
+        y, n = -100 + f * 25, 4
+        w = 44 + f * 2.4
+        for i in range(n):
+            x0, x1 = -w + 2 * w * i / n + 2, -w + 2 * w * (i + 1) / n - 2
+            t.poli([(x0, y), (x1, y), (x1, y + 18), (x0, y + 18)], DORADO if (i + f) % 3 else PLATA, 2.4)
+    t.forma([(-58, -110, 1), (-46, -128, 1), (46, -128, 1), (58, -110, 1)], PLATA2, 5)
+    for s in (-1, 1):                                               # las asas, cortas
+        t.pincel([(s * 38, -212), (s * 74, -216), (s * 72, -176), (s * 30, -156)], 16)
+        t.pincel([(s * 40, -210), (s * 66, -210), (s * 64, -178), (s * 34, -162)], 7, PLATA)
+    t.forma([(-50, -226, 1), (50, -226, 1), (50, -186), (30, -152), (15, -140, 1), (18, -126, 1), (-18, -126, 1), (-15, -140, 1), (-30, -152), (-50, -186)], PLATA, 6,
+            lambda: (t.forma([(-70, -236), (-26, -230), (-26, -180), (-8, -130), (-60, -120)], PLATA2, 0), _reflejo(t, [(20, -230), (34, -230), (32, -186), (16, -156), (18, -190)]),
+                     t.poli([(-70, -206), (70, -206), (70, -194), (-70, -194)], DORADO, 2)))
+    t.forma([(-52, -226, 1), (-34, -244), (0, -250), (34, -244), (52, -226, 1)], PLATA, 6, lambda: t.forma([(-60, -220), (-40, -246), (-12, -252), (-18, -220)], PLATA2, 0))
+    t.pincel([(-3, -250), (-7, -262), (-12, -272)], 9)              # el jugador, con el balón al pie
+    t.pincel([(3, -250), (8, -260), (16, -264)], 9)
+    t.forma([(-9, -268), (7, -268), (9, -286), (-9, -286)], DORADO, 4)
+    t.pincel([(-8, -284), (-20, -276), (-24, -284)], 7)
+    t.pincel([(8, -284), (18, -290), (24, -284)], 7)
+    t.elipse(0, -295, 9, 9, TINTA)
+    t.elipse(0, -295, 6, 6, DORADO)
+    t.elipse(23, -258, 6, 6, TINTA)
+    t.elipse(23, -258, 3.6, 3.6, PAPEL)
+
+
 def _copa_mundial(t, uno, dos):
     """La del mundial de clubes: el planeta de oro sostenido por dos columnas."""
     for s in (-1, 1):
@@ -113,7 +143,7 @@ def _copa_mundial(t, uno, dos):
     _base(t, 56, 52, (30, 26, 40), DORADO)
 
 
-COPAS = {'liga': _copa_liga, 'liga2': _copa_segunda, 'copa_nacional': _copa_nacional, 'intercontinental': _copa_mundial}
+COPAS = {'liga': _copa_liga, 'liga2': _copa_segunda, 'copa_nacional': _copa_nacional, 'intercontinental': _copa_mundial, 'libertadores': _copa_libertadores}
 ALTO_COPA = {'liga': 232, 'liga2': 160, 'copa_nacional': 252, 'intercontinental': 274}
 
 

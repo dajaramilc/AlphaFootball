@@ -118,6 +118,34 @@ MAPAS = {
     'arco_frente': [([(0, 0), (960, 0), (960, 600), (0, 600)], NOCHE), ([(40, 90), (920, 90), (920, 372), (40, 372)], 'gente'),
                     ([(110, 436), (850, 436), (960, 520), (960, 600), (0, 600), (0, 520)], CESPED)],
 }
+# los mismos en un estadio mediano (_m) o en la cancha de barrio (_p): cielo, árboles y casas, y menos grada
+HOJA, HOJA_N = (170, 212, 128), (84, 124, 176)
+
+
+def _con_grada(piso: list, grada: list, color='gente', arriba=CIELO, hoja=HOJA, alto: int = 170, techo: tuple = ()) -> list:
+    r = [([(0, 0), (960, 0), (960, 600), (0, 600)], arriba)]
+    for i in range(1, 13):                                      # del cielo a los árboles, sin un corte
+        y = -alto + (i - 1) * alto * .055
+        r.append(([(0, piso[0][1] + y), (960, piso[-1][1] + y), (960, piso[-1][1]), (0, piso[0][1])], ('mezcla', arriba, hoja, i / 12)))
+    r += [(list(techo), GRADA)] if techo else []
+    return r + [(grada, color), (piso + [(960, 600), (0, 600)], CESPED)]
+
+
+_P_DIA, _P_NOCHE, _P_VACIO = [(0, 484), (530, 490), (960, 488)], [(0, 366), (960, 384)], [(0, 440), (255, 420), (660, 420), (960, 432)]
+for _n, _hoja, _arriba in (('tribuna_noche', HOJA_N, NOCHE), ('bengalas', HOJA_N, NOCHE)):
+    MAPAS[_n + '_m'] = _con_grada(_P_NOCHE, [(0, 294), (290, 295), (560, 276), (960, 248), (960, 384), (0, 366)], 'gente', _arriba, _hoja, 200)
+    MAPAS[_n + '_p'] = _con_grada(_P_NOCHE, [(250, 325), (742, 312), (742, 376), (250, 368)], 'gente', _arriba, _hoja, 200, ((250, 274), (742, 260), (734, 242), (258, 256)))
+MAPAS['tribuna_dia_m'] = _con_grada(_P_DIA, [(0, 346), (300, 366), (800, 402), (960, 428), (960, 488), (0, 480)], alto=230)
+MAPAS['tribuna_dia_p'] = _con_grada(_P_DIA, [(96, 410), (640, 429), (640, 486), (96, 484)], alto=250, techo=((96, 346), (640, 366), (630, 346), (108, 326)))
+MAPAS['estadio_vacio_m'] = _con_grada(_P_VACIO, [(0, 356), (290, 378), (350, 386), (610, 386), (700, 376), (960, 356), (960, 432), (660, 420), (255, 420), (0, 440)], 'asientos', alto=250)
+MAPAS['estadio_vacio_p'] = _con_grada(_P_VACIO, [(264, 391), (676, 391), (676, 420), (264, 420)], 'asientos', alto=240)
+MAPAS['arco_m'] = _con_grada([(0, 342), (960, 338)], [(0, 272), (210, 262), (626, 230), (960, 230), (960, 338), (0, 342)], 'gente', NOCHE, HOJA_N, 190)
+MAPAS['arco_p'] = _con_grada([(0, 342), (960, 338)], [(0, 308), (626, 300), (960, 260), (960, 338), (0, 342)], 'gente', NOCHE, HOJA_N, 190)
+MAPAS['arco_frente_m'] = _con_grada([(0, 520), (110, 436), (850, 436), (960, 520)], [(40, 240), (920, 240), (920, 372), (40, 372)], 'gente', NOCHE, HOJA_N, 330)
+MAPAS['arco_frente_p'] = _con_grada([(0, 520), (110, 436), (850, 436), (960, 520)], [(40, 300), (920, 300), (920, 372), (40, 372)], 'gente', NOCHE, HOJA_N, 330)
+MAPAS['banquillo_m'] = _con_grada([(0, 400), (560, 290), (960, 292)], [(0, 128), (120, 158), (300, 196), (552, 240), (960, 232), (960, 292), (500, 296), (0, 290)], 'gente', NOCHE, HOJA_N, 210) + [MAPAS['banquillo'][2]]
+MAPAS['banquillo_p'] = _con_grada([(0, 400), (560, 290), (960, 292)], [(0, 212), (120, 226), (552, 268), (960, 272), (960, 292), (500, 296), (0, 290)], 'gente', NOCHE, HOJA_N, 210) + [MAPAS['banquillo'][2]]
+MAPAS['tunel_m'] = MAPAS['tunel_p'] = MAPAS['tunel'][:2] + [([(400, 232), (724, 232), (720, 294), (420, 294)], 'gente')] + MAPAS['tunel'][2:]
 # con qué se multiplica todo, qué se suma a las sombras (nunca quedan en negro muerto) y el color del cielo
 LUCES = {'dia': ((255, 252, 244), (14, 12, 26), (140, 206, 255)), 'tarde': ((255, 222, 190), (36, 14, 40), (255, 168, 118)),
          'noche': ((206, 208, 240), (8, 10, 44), (92, 120, 214)), 'alba': ((255, 234, 222), (26, 20, 46), (255, 196, 190)),
@@ -132,6 +160,8 @@ def _mapa(nombre: str, colores: tuple, cielo: tuple) -> pygame.Surface:
     az = random.Random(nombre)
     for pol, color in MAPAS.get(nombre, ()):
         color = cielo if color == 'cielo' else color
+        if color[0] == 'mezcla':
+            color = _entre(cielo if color[1] == 'cielo' else color[1], color[2], color[3])
         if color == 'club':
             color = _entre(colores[0], (255, 255, 255), .35)
         if isinstance(color, tuple):

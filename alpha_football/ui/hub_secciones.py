@@ -18,6 +18,7 @@ from typing import Optional
 
 import pygame
 
+from alpha_football.ciudad import talla_estadio
 from alpha_football.ui import camiseta, escenas_menu as E, figuras_tinta as F, manga as M
 
 logger = logging.getLogger(__name__)
@@ -143,6 +144,7 @@ def _dibujo(estado: dict, destino: str) -> tuple:
     """(clave, función que pinta) del dibujo de una tarjeta."""
     from alpha_football.ui import laminas
     mi = estado['mi_equipo']
+    talla = talla_estadio(estado, mi)
     if destino == 'plantilla_screen':
         ps = [_persona(j, mi) for j in _mejores(mi)]
         return ('trio', *(p.clave for p in ps)), E.trio(ps, E.color_de(mi))
@@ -150,7 +152,7 @@ def _dibujo(estado: dict, destino: str) -> tuple:
         chico = F.persona({'id': 'pelado de la cantera', 'nombre': 'Pelado', 'dorsal': 10}, mi)
         return ('cantera', chico.clave), E.cantera(chico, NOTA)
     if destino == 'ciudad_screen':
-        return ('estadio', E.color_de(mi)), E.estadio(E.color_de(mi))
+        return ('estadio', E.color_de(mi), talla), E.estadio(E.color_de(mi), talla)
     if destino == 'buscador_screen':
         dt = laminas.dt_de(estado)
         return ('telefono', dt.clave), E.telefono(dt)
@@ -159,7 +161,7 @@ def _dibujo(estado: dict, destino: str) -> tuple:
         p.numero = ''
         return ('lupa',), E.lupa(p, (128, 178, 240))
     p = F.persona({'id': 'momento', 'nombre': '', 'dorsal': 10}, mi)
-    return ('momento', p.clave), E.festejo(p)
+    return ('momento', p.clave, talla), E.festejo(p, talla)
 
 
 def _escena(screen, r: pygame.Rect, estado: dict, destino: str, fondo: tuple) -> None:

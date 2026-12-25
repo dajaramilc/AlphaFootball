@@ -23,6 +23,7 @@ from typing import Any, Callable, Optional
 import pygame
 
 from alpha_football.ui import esqueleto as E
+from alpha_football.ui import fondos
 from alpha_football.ui import gol_animado as G
 from alpha_football.ui import manga as M
 from alpha_football.ui import marioneta
@@ -231,6 +232,7 @@ def _trozo(color: tuple, fase: int, r: int) -> pygame.Surface:
 
 # ════════════════════════════════════════════════════════════ la cámara
 PISO_CINTA = 598                         # dónde quedan los pies cuando entra la franja de abajo
+MARGEN = 34                                                 # aire que queda por encima de una copa levantada
 
 class Toma(VV.Cuadro):
     """Un cuadro de la escena. Sin pantalla solo anota qué hay que preparar."""
@@ -244,9 +246,10 @@ class Toma(VV.Cuadro):
         self.uno, self.dos = tuple(e.ficha['principal']), tuple(e.ficha['secundario'])
 
     # ---- cámara
-    def cam(self, *claves, golpes: tuple = (), vaiven: float = 5, sitio: float = 9e9) -> None:
+    def cam(self, *claves, golpes: tuple = (), vaiven: float = 5, sitio: float = 9e9, cabe: Optional[tuple] = None) -> None:
         """Claves (ms, x del mundo, altura en pantalla del piso, zoom[, curva]). `golpes`: (ms, fuerza) sacude la cámara.
-        `sitio`: cuándo entra la cinta de abajo; la cámara se abre un poco para que no tape los pies."""
+        `sitio`: cuándo entra la cinta de abajo; la cámara se abre un poco para que no tape los pies.
+        `cabe`: (desde, hasta, alto) no se acerca tanto que se corte lo que llega a `alto` del piso."""
         t = self.t
         a = b = claves[0]
         u = 0.0
@@ -260,6 +263,9 @@ class Toma(VV.Cuadro):
             v = _suave(_01((t - sitio + 250) / 800))
             self.z *= 1 + (PISO_CINTA / piso - 1) * v
             piso = _mix(piso, PISO_CINTA, v)
+        if cabe:
+            v = _suave(_01((t - cabe[0]) / 260)) * _suave(_01((cabe[1] - t) / 260))
+            self.z = _mix(self.z, min(self.z, (piso - MARGEN) / cabe[2]), v)
         self.cy = SUELO - (piso - H / 2) / self.z
         self.dx, self.dy = math.sin(t / 1300) * vaiven, math.sin(t / 970 + 1) * vaiven * .6       # nunca del todo quieta: cámara en mano
         for ms, f in golpes:
@@ -280,7 +286,7 @@ class Toma(VV.Cuadro):
 
     # ---- fondo y público
     def fondo(self, nombre: str, luz: str = 'noche', prof: float = .35, z0: float = .8, x0: float = 640, sube: float = 0, zoom: float = 1.0, suave: bool = False) -> None:
-        colores = (self.uno, self.dos)
+        colores, nombre = (self.uno, self.dos), fondos.de_talla(nombre, getattr(self.e, 'talla', ''))
         if self.s is None:
             self.pedidos.append(partial(C.fondo, nombre, luz, colores, suave))
             return
@@ -468,7 +474,9 @@ class Toma(VV.Cuadro):
         px, py, tono = px / 4, py / 4, [round(v * min(1, fuerza)) for v in color]
         for i in range(n):
             a, g = i * math.tau / n + self.t / gira * math.tau / 4, math.tau / n * (.18 + ruido(i + 3) * .2)
-            pygame.draw.polygon(s, tono, [(px, py), (px + math.cos(a - g) * 420, py + math.sin(a - g) * 420), (px + math.cos(a + g) * 420, py + math.sin(a + g) * 420)])
+            pts = [(px, py), (px + math.cos(a - g) * 420, py + math.sin(a - g) * 420), (px + math.cos(a + g) * 420, py + math.sin(a + g) * 420)]
+            pygame.draw.polygon(s, tono, pts)
+            pygame.draw.aalines(s, tono, True, pts)                    # sin escalones al agrandarlo
         self.s.blit(pygame.transform.smoothscale(s, (W, H)), (0, 0), special_flags=pygame.BLEND_RGB_ADD)
 
     def flashes(self, n: int = 10, y0: float = 60, y1: float = 380, ritmo: float = 900, x0: float = 0, x1: float = W, r: float = 74) -> None:

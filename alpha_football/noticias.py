@@ -467,6 +467,15 @@ def _reparto(estado: dict, n: dict, equipos, jugadores) -> dict:
                       'pais': getattr(j, 'nacionalidad', '') or '', 'edad': getattr(j, 'edad', 0) or 0, 'cara': getattr(j, 'cara', '') or '',
                       'salto': salto_guardado(estado, j)})
     d = {'clubes': [_color_ficha(e) for e in clubes], 'jugadores': fuera, 'mi_dt': bool(clubes) and clubes[0] is mi}
+    from alpha_football.ciudad import talla_estadio
+    from alpha_football.paises import nombre_copa
+    texto = f"{n['titular']} {n['cuerpo']}"
+    cual = next((t for t in ('intercontinental', 'champions', 'libertadores') if nombre_copa(t) in texto), None)
+    if cual:
+        d['copa'] = cual
+    talla = '' if cual and n['categoria'] == 'logro' else talla_estadio(estado, clubes[0]) if clubes else ''      # el título internacional se gana en campo neutral
+    if talla:
+        d['estadio'] = talla
     if clubes and clubes[0] is not mi:
         from alpha_football import entrenadores
         dt = entrenadores.dt_de(estado, clubes[0]) if isinstance((estado.get('datos_carrera') or {}).get('dts'), dict) else None

@@ -17,7 +17,9 @@ from typing import Any, Optional
 import pygame
 
 from alpha_football import identidad
+from alpha_football.ciudad import talla_estadio
 from alpha_football.ui import figuras_tinta as F
+from alpha_football.ui import fondos
 from alpha_football.ui import laminas as L
 from alpha_football.ui import manga as M
 from alpha_football.ui import personajes
@@ -68,10 +70,12 @@ def resumen(estado: dict) -> dict:
          'campeon': {'nombre': campeon.nombre, 'pts': campeon.puntos, 'dg': campeon.gf - campeon.gc, 'gf': campeon.gf,
                      'soy': campeon.id == mi.id, 'p': persona_de(estado, campeon, None, liga.equipos)},
          'puesto': next((i + 1 for i, e in enumerate(tabla) if e.id == mi.id), 0), 'pts': mi.puntos,
-         'partido': None, 'goleador': None, 'movimientos': None}
+         'partido': None, 'goleador': None, 'movimientos': None,
+         'tallas': {'mia': talla_estadio(estado, mi), 'campeon': talla_estadio(estado, campeon)}}
     mejor = mejor_partido(liga, mi)
     if mejor:
         rival = mejor.pop('rival')
+        d['tallas']['partido'] = talla_estadio(estado, mi if mejor['local'] else rival)
         d['partido'] = dict(mejor, rival=rival.nombre, p=persona_de(estado, rival, None, liga.equipos))
     g = max(mi.jugadores, key=lambda j: (j.goles_liga, j.goles, j.overall), default=None)
     if g is not None:
@@ -300,7 +304,8 @@ CREAR = {'campeon': _campeon, 'partido': _partido, 'goleador': _goleador, 'movim
 def crear(nombre: str, d: dict) -> list:
     """Las piezas ya dibujadas de una página. Si algo falla, un letrero: la carga nunca se detiene."""
     try:
-        return CREAR[nombre](d)
+        with fondos.estadio((d.get('tallas') or {}).get(nombre, (d.get('tallas') or {}).get('mia'))):
+            return CREAR[nombre](d)
     except Exception as e:
         logger.error(f"No se pudo dibujar la página '{nombre}': {e}", exc_info=True)
         return [(_titulo(f"Temporada {d.get('temporada', 0) + 1}", 900, 110, 1), 60, 280, -1)]

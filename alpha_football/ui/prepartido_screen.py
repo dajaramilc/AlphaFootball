@@ -443,7 +443,7 @@ def _dibujar_vineta_final(screen, estado: dict, rect: pygame.Rect, equipos, marc
         if gane and lado != mio:                 # la figura fue del rival: festeja la tuya
             j, lado = PJ.figura(equipos[0 if mio == 'l' else 1]), mio
     capas = V.escena(escena, (rect.width - 6, rect.height - 6), datos['_reparto'].de(j, lado), None, 1,
-                     (660, 330, .6) if escena == 'ocasion' else (620, 330, .62))
+                     (660, 330, .6) if escena == 'ocasion' else (620, 330, .62), talla=datos['_reparto'].talla)
     if capas:
         V.dibujar(screen, capas, rect.inflate(-6, -6), 0, bool(estado.get('animaciones', True)))
     M.tira(screen, (rect.x - 8, rect.bottom - 70, 330, 56), M.TINTA, 16)

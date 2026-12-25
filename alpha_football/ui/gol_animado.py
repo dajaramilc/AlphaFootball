@@ -326,15 +326,59 @@ def _capa(clave: tuple, crear):
     return s
 
 
-def _fondo() -> pygame.Surface:
-    """La tribuna y la cancha, más anchas que la pantalla: la cámara las recorre."""
+def _barrio(c, w: int, talla: str) -> list:
+    """Detrás de las gradas bajas: árboles, casas y postes de luz. Devuelve los tramos con gente."""
+    c.poli([(0, 0), (w, 0), (w, 420), (0, 420)], 246)
+    for i in range(17):                                          # los árboles
+        x, y, r = 40 + i * 142 + ruido(i) * 60, 214 + ruido(i + 40) * 50, 62 + ruido(i + 80) * 40
+        c.poli([(x - 9, y), (x + 9, y), (x + 13, 410), (x - 13, 410)], 130)
+        for dx, dy, k in ((-.62, .22, .7), (.62, .2, .72), (0, -.28, .86), (0, .3, .8)):
+            c.elipse(x + dx * r, y + dy * r, r * k, r * k * .86, (206, 214, 198)[i % 3])
+    for i, x in enumerate((240, 860, 1500, 2060)):               # las casas
+        a = 150 + (i % 2) * 50
+        c.poli([(x, 280), (x + a, 280), (x + a, 420), (x, 420)], 232)
+        c.poli([(x - 14, 284), (x + a / 2, 236), (x + a + 14, 284)], 178)
+        c.linea((x - 14, 284), (x + a / 2, 236), 90, 4)
+        c.linea((x + a / 2, 236), (x + a + 14, 284), 90, 4)
+        c.poli([(x + 24, 306), (x + 60, 306), (x + 60, 344), (x + 24, 344)], 150)
+    for x in (120, 760, 1400, 2180):                             # las luces
+        for q in (-7, 7):
+            c.linea((x + q, 96), (x + q * 1.8, 410), 110, 4)
+        c.poli([(x - 46, 62), (x + 46, 62), (x + 46, 104), (x - 46, 104)], 84)
+        for k in range(8):
+            c.elipse(x - 33 + (k % 4) * 22, 73 + k // 4 * 20, 8, 8, PAPEL)
+    if talla == 'm':
+        return [(0, w)]
+    for i in range(w // 60 + 1):                                 # la malla
+        c.linea((i * 60, 326), (i * 60, 410), 120, 4)
+    for y in (328, 366):
+        c.linea((0, y), (w, y), 140, 3)
+    return [(330, 1090), (1330, 2010)]
+
+
+def _fondo(talla: str = '') -> pygame.Surface:
+    """La tribuna y la cancha, más anchas que la pantalla: la cámara las recorre. `talla`: la del estadio (fondos.py)."""
     def crear():
         w = 2300
         c = Y.Tinta((w, H), (1, 0, 0, 1, 0, 0), 14, 3)
         c.s.fill((236, 236, 236))
-        for f in range(5):
+        tramos = _barrio(c, w, talla) if talla else [(-99, w + 99)]
+        desde = {'m': 3, 'p': 3}.get(talla, 0)
+        if talla:
+            alto = 66 * desde + 40
+            for x0, x1 in tramos:
+                c.poli([(x0, alto), (x1, alto), (x1, 410), (x0, 410)], 222)
+                c.linea((x0, alto), (x1, alto), TINTA, 6)
+                if talla == 'p':                                 # el techito de zinc
+                    for k in range(6):
+                        c.linea((x0 + (x1 - x0) * k / 5, alto), (x0 + (x1 - x0) * k / 5, alto - 74), 60, 6)
+                    c.poli([(x0 - 26, alto - 66), (x1 + 26, alto - 66), (x1 + 6, alto - 92), (x0 - 6, alto - 92)], 176)
+                    c.linea((x0 - 26, alto - 66), (x1 + 26, alto - 66), TINTA, 5)
+        for f in range(desde, 5):
             for i in range(44):
                 x, y, s = i * 56 + (f % 2) * 28, 90 + f * 66, ruido(i + f * 71)
+                if not any(x0 + 30 < x < x1 - 30 for x0, x1 in tramos):
+                    continue
                 g = (150, 172, 198, 184)[int(s * 4)]
                 c.poli([(x - 26, y + 76), (x - 19, y + 8 - s * 10), (x + 19, y + 8 - s * 10), (x + 26, y + 76)], g)
                 c.elipse(x, y - 8 - s * 12, 14, 16, g)
@@ -354,7 +398,7 @@ def _fondo() -> pygame.Surface:
             x, y = ruido(i + 100) * w, 490 + u * 220
             c.linea((x, y), (x + 14 + ruido(i) * 40, y - 2), 150, 2 + u * 2)
         return c.s.convert()
-    return _capa(('fondo'), crear)
+    return _capa(('fondo', talla), crear)
 
 
 def _bola() -> pygame.Surface:
@@ -414,7 +458,8 @@ def preparar(p: dict, reparto) -> None:
         marioneta.de(g, True).preparar([_pose_vuelo(p['clase'], i / 24) for i in range(25)])
     if p.get('rival'):
         marioneta.de(reparto.de(*p['rival'])).preparar([_pose_rival(p['clase'], i / 24) for i in range(25)])
-    _fondo(), _bola(), _letras(p), _fila_barrera(p, reparto)
+    p['talla'] = getattr(reparto, 'talla', '')
+    _fondo(p['talla']), _bola(), _letras(p), _fila_barrera(p, reparto)
 
 
 # ════════════════════════════════════════════════════════════ piezas de cada cuadro
@@ -531,7 +576,7 @@ def _jugada(s, p: dict, personas: tuple, reparto, ms: float) -> tuple:
     z = alto + .08 * _suave(u / GOLPE) - (alto - .72) * _suave((v - .1) / .5) - .08 * _suave((v - .1) / .5)
     ida = _suave((v - .08) / .84)
     cam = _mix(DESDE.get(clase, X_REMATE) - 560 - 60 * (1 - _suave(u / GOLPE)), X_ARCO - 690, ida)
-    s.blit(_fondo(), (-round(_01(cam / (X_ARCO - 690)) * 900 + 60), 0))
+    s.blit(_fondo(p.get('talla', '')), (-round(_01(cam / (X_ARCO - 690)) * 900 + 60), 0))
     _rafagas(s, max(.25 * _suave(u / GOLPE), math.sin(math.pi * _01(v)) ** .6 if 0 < v < 1 else 0), ms, TINTA)
 
     # de dónde sale el balón: de la parte del cuerpo que le pega

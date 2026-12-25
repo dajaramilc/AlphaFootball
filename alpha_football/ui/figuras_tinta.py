@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import math
 import random
+import threading
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from types import SimpleNamespace
@@ -438,8 +439,28 @@ def balon(c, x: float, y: float, r: float, giro: float = 0, color=PAPEL) -> None
         c.mancha([(50 * math.cos(i * math.pi / 14), 50 * math.sin(i * math.pi / 14)) for i in range(28)], color, 6, parches)
 
 
+_trofeo = threading.local()
+
+
+@contextmanager
+def trofeo_de(competicion: Optional[str]):
+    """Las copas que se dibujen dentro son las de esa competición (las que tienen trofeo propio en trofeos.py)."""
+    antes = getattr(_trofeo, 'cual', None)
+    _trofeo.cual = competicion if competicion in ('champions', 'libertadores', 'intercontinental') else None
+    try:
+        yield
+    finally:
+        _trofeo.cual = antes
+
+
 def copa(c, x: float, y: float, escala: float = 1, giro: float = 0) -> None:
     """Trofeo de unos 150 de alto; (x, y) es el centro de la base."""
+    if getattr(_trofeo, 'cual', None):
+        from alpha_football.ui import trofeos
+        with c.en(x, y, giro, escala):
+            alto = 196
+            c.estampar(trofeos.imagen(_trofeo.cual, max(24, min(900, round(alto * c.k))), max(1, round(4 * c.k))), 0, -alto / 2 + 4, alto)
+        return
     with c.en(x, y, giro, escala):
         for s in (-1, 1):
             c.pincel([(s * 38, -132), (s * 72, -134), (s * 70, -96), (s * 30, -78)], 17, TINTA)

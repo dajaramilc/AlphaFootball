@@ -11,6 +11,7 @@ import logging
 from typing import Optional
 import pygame
 
+from alpha_football.ciudad import talla_estadio
 from alpha_football.ui import figuras_tinta as F
 from alpha_football.ui import laminas as L
 from alpha_football.ui import manga as M
@@ -103,7 +104,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         if paso == 0:
             escena = L.telefono_mudo
         L.en_pantalla(screen, R_ESCENA, ('veredicto', escena.__name__, mi, L.dt_de(estado).clave),
-                      lambda c: escena(c, L.dt_de(estado), L.presidente(estado), 3))
+                      lambda c: escena(c, L.dt_de(estado), L.presidente(estado), 3), estadio=talla_estadio(estado, estado.get('mi_equipo')))
         if paso == 0:
             _dibujar_correo(screen, msg or {}, mi)
         else:
@@ -176,4 +177,4 @@ def _dibujar_veredicto(screen, estado: dict, vp: dict, titulo: str, frase: str) 
         nombre = {'felicitacion': 'abrazo', 'fin_contrato': 'hinchada'}.get(vp.get('tipo'), 'estadio_lleno')
         if nombre not in L.ESCENAS:
             nombre = 'estadio_lleno'
-        L.en_pantalla(screen, foto, ('veredicto_pie', nombre, p.clave), lambda c: L.ESCENAS[nombre](c, p, p, 4, {}))
+        L.en_pantalla(screen, foto, ('veredicto_pie', nombre, p.clave), lambda c: L.ESCENAS[nombre](c, p, p, 4, {}), estadio=talla_estadio(estado, club))

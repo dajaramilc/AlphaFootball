@@ -16,6 +16,7 @@ from typing import Any, Optional
 import pygame
 
 from alpha_football import identidad, momentos as MO, sonidos
+from alpha_football.ciudad import talla_estadio
 from alpha_football.ui import manga as M, navegacion
 from alpha_football.ui import momentos_campeon, momentos_carrera, momentos_color as C, momentos_inicio, momentos_motor as MM
 from alpha_football.ui import vinetas as V
@@ -39,6 +40,8 @@ class Escena:
         mi = estado['mi_equipo']
         self.club = (mi if mi.nombre == m['club'] else self._buscar(estado, m['club'])) or mi
         self.ficha = identidad.de(self.club)
+        # las copas con final única se ganan en un estadio grande que no es de nadie; lo demás, en casa
+        self.talla = '' if m.get('codigo') in (*MO.INTERNACIONALES, 'copa_nacional') else talla_estadio(estado, self.club)
         reparto = V.Reparto(self.club, self.club, estado)
         plantel = list(self.club.jugadores)
         propios = sorted((x for x in plantel if x.posicion != 'POR'), key=lambda x: -x.overall)

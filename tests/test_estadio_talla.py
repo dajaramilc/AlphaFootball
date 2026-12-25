@@ -1,0 +1,123 @@
+# -*- coding: utf-8 -*-
+"""El estadio se dibuja del tamaño que tiene el club, y cada copa internacional es la suya y cabe en la pantalla."""
+import os
+import sys
+
+os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')
+os.environ.setdefault('SDL_AUDIODRIVER', 'dummy')
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pygame
+
+pygame.init()
+pygame.display.set_mode((1280, 720))
+
+from alpha_football import ciudad, momentos as MO, noticias as N
+from alpha_football.paises import nombre_copa
+from alpha_football.ui import figuras_tinta as F, fondos, gol_animado as GA, laminas as L, momento_screen as MS, momentos_campeon as MC
+from alpha_football.ui import momentos_color as C, momentos_motor as MM, momentos_utileria as U, partido_visual as PV, vinetas as V
+from test_momentos_escenas import momento
+from test_revision_v291 import estado_carrera
+
+
+def pone(e, nivel):
+    ciudad.asegurar(e)['nivel']['estadio'] = nivel
+
+
+def test_estan_los_tres_tamanos():
+    for nombre in fondos.CON_TALLA:
+        vistos = {pygame.image.tobytes(fondos.abrir(fondos.de_talla(nombre, t)), 'RGB') for t in ('', 'm', 'p')}
+        assert len(vistos) == 3, nombre
+        for t in ('m', 'p'):
+            assert fondos.abrir(f'{nombre}_{t}').get_size() == (960, 600)
+            assert C.MAPAS[f'{nombre}_{t}'], nombre
+    assert fondos.de_talla('vestuario', 'p') == 'vestuario'
+
+
+def test_la_talla_sale_del_estadio_y_crece():
+    e = estado_carrera()
+    mi = e['mi_equipo']
+    for nivel, talla in ((1, 'p'), (2, 'm'), (3, ''), (5, '')):
+        pone(e, nivel)
+        assert ciudad.talla_estadio(e, mi) == talla
+        assert V.Reparto(mi, e['liga'].equipos[1], e).talla == talla
+    assert ciudad.talla_estadio(None, None) == '' and ciudad.talla_estadio({}, mi) in ('', 'm', 'p')
+    assert all(ciudad.talla_estadio(e, q) in ('', 'm', 'p') for q in e['liga'].equipos)
+
+
+def test_cada_hilo_vuelve_a_su_estadio():
+    with fondos.estadio('p'):
+        with fondos.estadio('m'):
+            assert fondos.talla_actual() == 'm'
+        assert fondos.talla_actual() == 'p'
+    assert fondos.talla_actual() == ''
+
+
+def test_se_nota_en_la_noticia_y_en_el_gol():
+    d = {'clubes': [{'nombre': 'Alpha'}], 'jugadores': [], 'n': 3}
+    fotos = [pygame.image.tobytes(L.dibujar('estadio_lleno', dict(d, estadio=t), 384, 240, 3), 'RGB') for t in ('', 'm', 'p')]
+    assert len(set(fotos)) == 3
+    assert fotos[0] == pygame.image.tobytes(L.dibujar('estadio_lleno', d, 384, 240, 3), 'RGB'), "las noticias guardadas de antes no cambian"
+    assert len({pygame.image.tobytes(GA._fondo(t), 'RGB') for t in ('', 'm', 'p')}) == 3
+
+
+def test_la_final_es_neutral():
+    e = estado_carrera()
+    pone(e, 1)
+    e['match_mode'] = 'copa'
+    for p, neutral in (({'fase': 'Final'}, True), ({'fase': 'Semifinal'}, False), ({}, False)):
+        e['partido_copa_dict'] = p
+        assert PV._neutral(e) is neutral
+    e['match_mode'], e['partido_copa_dict'] = 'liga', {'fase': 'Final'}
+    assert not PV._neutral(e)
+
+
+def test_la_noticia_sabe_que_copa_es():
+    e = estado_carrera()
+    pone(e, 1)
+    mi = e['mi_equipo']
+    for cual in ('champions', 'libertadores', 'intercontinental'):
+        n = N.publicar(e, 'logro', f"¡{mi.nombre} gana la {nombre_copa(cual)}!", "x", equipos=[mi])
+        assert n['lamina_datos'].get('copa') == cual and not n['lamina_datos'].get('estadio')
+    n = N.publicar(e, 'resultado', "Prueba 2-1", "x", equipos=[mi])
+    assert 'copa' not in n['lamina_datos'] and n['lamina_datos']['estadio'] == 'p'
+    d = {'clubes': [{'nombre': 'Alpha'}], 'jugadores': [], 'n': 3}
+    assert len({pygame.image.tobytes(L.dibujar('copa_arriba', dict(d, copa=c), 384, 240, 3), 'RGB') for c in (None, 'champions', 'libertadores', 'intercontinental')}) == 4
+    assert getattr(F._trofeo, 'cual', None) is None
+
+
+def test_la_copa_es_la_suya_y_no_se_sale():
+    assert U.COPAS['libertadores'] is not U.COPAS.get('champions')
+    e = estado_carrera()
+    mi, tops = e['mi_equipo'], []
+    pone(e, 1)
+    j = max((x for x in mi.jugadores if x.posicion != 'POR'), key=lambda x: x.overall)
+    real = U.copa
+
+    def copa(c, codigo, x, y, s=1.0, giro=0, brillo=1.0):
+        px, py = c.m(x, y - U.ALTO_COPA.get(codigo, 302) * s)
+        if 0 < px < MS.W:
+            tops.append(py)
+    U.copa = copa
+    try:
+        for codigo in ('champions', 'libertadores', 'liga'):
+            m = momento('podio', j, mi.nombre, codigo=codigo, talla=MO.talla(e), nombre='Prueba')
+            E = MS.Escena(e, m)
+            assert E.talla == ('p' if codigo == 'liga' else ''), "las internacionales se ganan en campo neutral"
+            E.va, E.ultimo = 0, True
+            for nombre, (f, ms, *_r) in MC.ESCENAS.items():
+                fuera = 0
+                for t in range(0, int(ms), 100):
+                    tops.clear()
+                    f(E, MM.Toma(None, E, t), t)
+                    fuera += bool(tops) and min(tops) < 0
+                assert fuera <= 1, f"{nombre} corta la copa {codigo} en {fuera} momentos"
+    finally:
+        U.copa = real
+
+
+if __name__ == '__main__':
+    for nombre, f in list(globals().items()):
+        if nombre.startswith('test_'):
+            f()
+            print('OK', nombre)

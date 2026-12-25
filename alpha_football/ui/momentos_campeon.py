@@ -53,12 +53,18 @@ def _alza(c: Toma, e: Any, p: Any, pose: dict, x: float, sube: float = 0, s: flo
     U.copa(c, _codigo(e), mx, my + (104 if por_delante else 26) * s, s, giro, brillo)
 
 
+def _cabe(c: Toma, e: Any, p: Any, x: float, sube: float = 0, copa: float = 1.0, desde: float = -999, hasta: float = 9e9, s: float = 1.0) -> tuple:
+    """Para `Toma.cam`: hasta dónde llega la copa de `e` cuando `p` la levanta; las internacionales son mucho más altas."""
+    y = c.manos(p, POSES['alza'], x, False, sube, s)[1] + 26 * copa
+    return desde, hasta, SUELO - y + U.ALTO_COPA.get(_codigo(e), 302) * copa
+
+
 # ════════════════════════════════════════════════════════════ en la cancha
 def podio(e, c, t):
     """El capitán se demora, todos esperan… y arriba."""
     A = 1750
     tt = lento(t, A - 60, 760, .28)
-    c.cam((0, 640, 1190, 1.36), (1250, 640, 1230, 1.44), (A, 640, 900, 1.0, _acelera), (A + 800, 640, 655, .58, _frena), (6500, 640, 645, .56), golpes=((A + 60, 26),), sitio=A + 2300)
+    c.cam((0, 640, 1190, 1.36), (1250, 640, 1230, 1.44), (A, 640, 900, 1.0, _acelera), (A + 800, 640, 655, .58, _frena), (6500, 640, 645, .56), golpes=((A + 60, 26),), sitio=A + 2300, cabe=_cabe(c, e, e.p, 640, 92, 1.05, A - 320))
     c.fondo('bengalas', 'fiesta', z0=.6, sube=40)
     c.haces(CALIDO, 4, .22 if t < A else .34, junto=t > A + 10)
     if t > A:
@@ -165,7 +171,7 @@ def vuelta(e, c, t):
     X = lambda i: (lambda tt: -200 + tt * v - i * 215 + 26 * math.sin(tt / 700 + i * 2))  # noqa: E731
     frena = 5600
     xc = X(1)(min(t, frena)) + 120
-    c.cam((0, xc - 260, 650, .58), (1400, xc - 190, 655, .6), (3600, xc - 200, 668, .67), (6200, xc + 30, 640, .6), vaiven=9, sitio=3900)
+    c.cam((0, xc - 260, 650, .58), (1400, xc - 190, 655, .6), (3600, xc - 200, 668, .67), (6200, xc + 30, 640, .6), vaiven=9, sitio=3900, cabe=_cabe(c, e, e.p, 0, 14, .95))
     c.fondo('tribuna_noche', 'noche', prof=.1, z0=.66, x0=1400)
     c.haces(CALIDO, 5, .3, ritmo=2)
     c.flashes(16, 60, 330)
@@ -258,7 +264,7 @@ def casi_cae(e, c, t):
     tt = lento(t, S, 2300, .42)
     toca1, toca2, atrapa = S + 420, S + 840, S + 1290
     lista = ((0, 660, 660, .7), (S - 200, 660, 655, .66), (S + 500, 700, 665, .7), (S + 1300, 780, 665, .74), (S + 2200, 980, 720, .9), (S + 2700, 940, 700, .82), (S + 3500, 800, 636, .58), (7600, 800, 632, .56))
-    c.cam(*lista, golpes=((S + 2560, 14), (S + 3300, 22)), sitio=S + 4500)
+    c.cam(*lista, golpes=((S + 2560, 14), (S + 3300, 22)), sitio=S + 4500, cabe=_cabe(c, e, e.p, 600, 0, .9, 700, S + 500))
     c.fondo('tribuna_noche', 'noche', z0=.7, x0=700)
     tenso = tramo(t, S, 300) * (1 - tramo(t, S + 2900, 300))
     c.haces(CALIDO, 4, .3 * (1 - tenso * .7))
@@ -318,7 +324,7 @@ def relevo(e, c, t):
     joven = int(e.m.get('id', 0)) % 2 == 1
     otro, q = (e.p_joven, e.joven) if joven else (e.p_viejo, e.viejo)
     LLEGA, DA, ALZA = 1700, 2300, 3700
-    c.cam((0, 560, 690, .74), (LLEGA, 760, 690, .8), (ALZA - 300, 800, 760, .96), (ALZA, 800, 740, .9, _acelera), (ALZA + 900, 760, 645, .62, _frena), (7600, 760, 640, .59), golpes=((ALZA + 60, 18),), sitio=ALZA + 2300)
+    c.cam((0, 560, 690, .74), (LLEGA, 760, 690, .8), (ALZA - 300, 800, 760, .96), (ALZA, 800, 740, .9, _acelera), (ALZA + 900, 760, 645, .62, _frena), (7600, 760, 640, .59), golpes=((ALZA + 60, 18),), sitio=ALZA + 2300, cabe=_cabe(c, e, otro, 900, 0, 1.0, ALZA - 320))
     c.fondo('estadio_vacio', 'noche', z0=.7, x0=700, sube=30)
     fuerte = tramo(t, ALZA, 260)
     c.oscuro(.5 * (1 - fuerte))
@@ -372,7 +378,7 @@ def _hincha(e: Any, i: int):
 
 def invasion(e, c, t):
     """Se abren las puertas y el césped desaparece bajo la gente."""
-    c.cam((0, 640, 600, .44), (1500, 640, 640, .54), (2500, 640, 640, .54), (3000, 640, 640, .47), (7000, 640, 645, .485), golpes=((1500, 14), (2500, 10)), vaiven=10, sitio=5000)
+    c.cam((0, 640, 600, .44), (1500, 640, 640, .54), (2500, 640, 640, .54), (3000, 640, 640, .47), (7000, 640, 645, .485), golpes=((1500, 14), (2500, 10)), vaiven=10, sitio=5000, cabe=_cabe(c, e, e.p, 640, 462, .9, 2450))
     c.fondo('tribuna_dia' if e.m['id'] % 2 else 'bengalas', 'tarde' if e.m['id'] % 2 else 'fiesta', z0=.52, sube=30)
     c.haces(CALIDO, 3, .2)
     for i, x in enumerate((-260, 380, 1000, 1560)):
@@ -675,7 +681,7 @@ def _baranda(c: Toma) -> Any:
 def balcon(e, c, t):
     """La plaza llena, la puerta que se abre y la copa que sale primero."""
     SALE = 1500
-    c.cam((0, 640, 860, .7), (900, 640, 840, .72), (SALE + 700, 640, 722, .7, _suave), (3600, 640, 716, .7), (7600, 640, 704, .66), golpes=((SALE + 900, 14),))
+    c.cam((0, 640, 860, .7), (900, 640, 840, .72), (SALE + 700, 640, 722, .7, _suave), (3600, 640, 716, .7), (7600, 640, 704, .66), golpes=((SALE + 900, 14),), cabe=_cabe(c, e, e.p, 640, 210, .82, SALE + 650, s=.84))
     c.fondo('calle', 'noche', prof=.2, z0=.7, suave=True)
     c.oscuro(.3)
     a, b = c.uno if sum(c.uno) > 150 else (120, 150, 255), (255, 206, 96)
@@ -718,7 +724,7 @@ def aeropuerto(e, c, t):
     """El avión llega de madrugada y medio pueblo está en la pista."""
     PARA, SALE, ALZA = 1700, 2300, 3500
     xa = _mix(-1900, 60, _frena(_01(t / PARA)))
-    c.cam((0, 300, 620, .46), (PARA, 520, 640, .5), (SALE + 500, 560, 760, .72), (ALZA, 560, 770, .74), (ALZA + 900, 660, 655, .55, _frena), (7800, 660, 650, .53), golpes=((PARA, 10), (ALZA + 60, 16)), sitio=ALZA + 1300)
+    c.cam((0, 300, 620, .46), (PARA, 520, 640, .5), (SALE + 500, 560, 760, .72), (ALZA, 560, 770, .74), (ALZA + 900, 660, 655, .55, _frena), (7800, 660, 650, .53), golpes=((PARA, 10), (ALZA + 60, 16)), sitio=ALZA + 1300, cabe=_cabe(c, e, e.p, 640, 338, .84, ALZA - 300, s=.8))
     pista = c.capa(('pista',), _pista)
     if c.s is not None:
         c.s.blit(pista, (round(-60 - (c.cx - 600) * .06), round(-40 + (c.m(0, SUELO)[1] - 650) * .4)))

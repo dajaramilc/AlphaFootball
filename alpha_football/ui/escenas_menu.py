@@ -15,7 +15,7 @@ from typing import Any, Callable, Optional
 
 import pygame
 
-from alpha_football.ui import figuras_tinta as F, laminas as L, manga as M, vinetas
+from alpha_football.ui import figuras_tinta as F, fondos, laminas as L, manga as M, vinetas
 
 logger = logging.getLogger(__name__)
 PAPEL, TINTA = M.PAPEL, M.TINTA
@@ -292,10 +292,11 @@ def L_piel(p) -> tuple:
     return personajes.PIELES[p.rasgos['piel']]
 
 
-def estadio(color: tuple) -> Callable:
-    """La ciudad deportiva: tu estadio con una grúa trabajando."""
+def estadio(color: tuple, talla: str = '') -> Callable:
+    """La ciudad deportiva: tu estadio, de su tamaño, con una grúa trabajando."""
     def pintar(c):
-        _fondo(c, 'tribuna_dia', (20, 56, 40), (222, 244, 226), 1.0, .5, .5)
+        with fondos.estadio(talla):
+            _fondo(c, 'tribuna_dia', (20, 56, 40), (222, 244, 226), 1.0, .5, .5)
         c.tubo([(720, 600), (720, 60)], [10, 10], (246, 190, 60), 6)
         c.tubo([(570, 96), (930, 96)], [8, 8], (246, 190, 60), 6)
         c.linea((720, 40), (570, 92), 5)
@@ -329,10 +330,11 @@ def cantera(chico, color: tuple) -> Callable:
     return pintar
 
 
-def festejo(p) -> Callable:
+def festejo(p, talla: str = '') -> Callable:
     """Un gol entre bengalas, para la foto de Momentos."""
     def pintar(c):
-        _fondo(c, 'bengalas', (52, 24, 74), (240, 196, 220), 1.2, .5, .4)
+        with fondos.estadio(talla):
+            _fondo(c, 'bengalas', (52, 24, 74), (240, 196, 220), 1.2, .5, .4)
         F.cuerpo(c, 480, 352, 1.5, p, 'festejo', boca=1)
         return 480, 300
     return pintar

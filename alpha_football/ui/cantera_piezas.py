@@ -13,6 +13,7 @@ import pygame
 
 from alpha_football.ui import figuras_tinta as F
 from alpha_football.ui import dos_tintas as D
+from alpha_football.ui import fondos
 from alpha_football.ui import historia_escenas as HE
 from alpha_football.ui import laminas as L
 from alpha_football.ui import manga as M
@@ -247,7 +248,7 @@ def escena(screen, rect, nombre: str, a: F.Persona, b: F.Persona, n: int = 0, qu
     r = pygame.Rect(rect)
 
     def crear():
-        with D.con_piel():
+        with D.con_piel(), fondos.estadio('p'):                  # los pelados juegan en la cancha auxiliar
             s = L.encuadrar(lambda c: ESCENAS[nombre](c, a, b, n), *r.size)
         return D.duotono(s, TINTAS.get(nombre, VERDE))
     return poner(screen, r, ('escena', nombre, a.clave, b.clave, n), crear, quieto, (40, 40, 40), turno)

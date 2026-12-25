@@ -23,6 +23,7 @@ from typing import Any, Optional
 import pygame
 
 from alpha_football import identidad
+from alpha_football.ciudad import talla_estadio
 from alpha_football.ui import escudos
 from alpha_football.ui import fondos
 from alpha_football.ui import manga as M
@@ -91,6 +92,7 @@ class Reparto:
         self.fichas = dict(zip('lv', Y.fichas_partido(local, visitante)))
         self.dorsales = {'l': identidad.dorsales(local), 'v': identidad.dorsales(visitante)}
         self.equipos, self.estado, self._hechos = {'l': local, 'v': visitante}, estado, {}
+        self.talla = talla_estadio(estado, local)                # se juega en la casa del local
 
     def de(self, j: Any, lado: str, portero: Optional[bool] = None) -> Optional[Y.Persona]:
         if j is None:
@@ -628,7 +630,7 @@ _reposo = [0.0]                         # hasta cuándo el taller no empieza nad
 _hilo: Optional[threading.Thread] = None
 
 
-def _pintar(nombre: str, tam: tuple, camara: tuple, detalle: float, a, b, n: int) -> tuple:
+def _pintar(nombre: str, tam: tuple, camara: tuple, detalle: float, a, b, n: int, talla: str = '') -> tuple:
     """(fondo, figuras) a tamaño real, con SANGRE a cada lado."""
     w, h = tam[0] + SANGRE * 2, tam[1] + SANGRE * 2
     grande = (round(w * detalle), round(h * detalle))
@@ -637,7 +639,8 @@ def _pintar(nombre: str, tam: tuple, camara: tuple, detalle: float, a, b, n: int
     m = (k, 0, 0, k, grande[0] / 2 - cx * k, grande[1] / 2 - cy * k)
     f, g = Y.Tinta(grande, m, 14, 3), Y.Tinta(grande, m)
     f.s.fill(PAPEL)
-    ESCENAS[nombre](_Tabla(f, g), a, b, n)
+    with fondos.estadio(talla):
+        ESCENAS[nombre](_Tabla(f, g), a, b, n)
     figuras = Y.filo(g.s, max(2, round(4 * detalle)))
     return pygame.transform.smoothscale(f.s, (w, h)), pygame.transform.smoothscale(figuras, (w, h))
 
@@ -672,11 +675,11 @@ def _guardar(clave, capas) -> None:
 
 
 def escena(nombre: str, tam: tuple, a: Optional[Y.Persona] = None, b: Optional[Y.Persona] = None, n: int = 0,
-           camara: Optional[tuple] = None, detalle: float = 1.6, ya: bool = False) -> Optional[tuple]:
+           camara: Optional[tuple] = None, detalle: float = 1.6, ya: bool = False, talla: str = '') -> Optional[tuple]:
     """Las dos capas del dibujo, o None mientras se hace. Con `ya` se dibuja en el acto (pantallas quietas)."""
     nombre = nombre if nombre in ESCENAS else 'ataque'
     camara = camara or CAMARA.get(nombre, CAMARA_NORMAL)
-    clave = (nombre, tuple(tam), camara, detalle, a.clave if a else None, b.clave if b else None, n)
+    clave = (nombre, tuple(tam), camara, detalle, a.clave if a else None, b.clave if b else None, n, talla)
     capas = _hechas.get(clave)
     if capas is not None:
         try:
@@ -684,7 +687,7 @@ def escena(nombre: str, tam: tuple, a: Optional[Y.Persona] = None, b: Optional[Y
         except KeyError:            # el hilo la acaba de sacar
             pass
         return capas or None
-    args = (nombre, tuple(tam), camara, detalle, a, b, n)
+    args = (nombre, tuple(tam), camara, detalle, a, b, n, talla)
     if ya:
         try:
             _guardar(clave, _pintar(*args))

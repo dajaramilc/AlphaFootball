@@ -14,6 +14,8 @@
 - El pospartido cuenta «Por dónde» llegó cada equipo: llegadas, tiros y goles por carril.
 - Once tipos nuevos de noticia (racha, crisis, nuevo líder, partido de la fecha, muralla, goleador, regreso, sanción, revelación, veterano y club nuevo) y más de cien dibujos nuevos repartidos entre todos. El primer día ya hay noticias.
 - Noticias, porterías y charla de vestuario redibujadas, con fondos, luz y más jugadores.
+- El estadio se dibuja de su tamaño: cancha de barrio, estadio mediano o estadio grande, según el nivel que tenga en la ciudad deportiva. Se ve en el partido, los goles, los penales, las noticias y los grandes momentos, y crece cuando lo amplías. Las finales de copa se juegan en un estadio grande y neutral.
+- La Libertadores tiene su propia copa, con el jugador arriba y el pedestal de placas. Las copas ya no se salen de la pantalla al levantarlas, y las noticias muestran la que se ganó.
 - Los dorsales se editan en Plantilla con la tecla N.
 - Santos Dumont juega en la primera de Brasil, con Neymar Duro-en-fiesta (85), Coutinho, Gabigol, Cebollón y Rony. Baja Vasco da Goma, el de menos cartel de la división.
 - La charla de vestuario sale solo en los partidos importantes (clásicos, enemigos, semifinales y finales, vueltas de copa, título, descenso y duelos con el que tienes al lado en la tabla). En los demás, el descanso sigue directo al segundo tiempo.

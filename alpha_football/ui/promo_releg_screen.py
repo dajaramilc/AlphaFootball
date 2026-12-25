@@ -23,6 +23,7 @@ import logging
 import pygame
 from typing import Optional
 
+from alpha_football.ciudad import talla_estadio
 from alpha_football.ui import figuras_tinta as F
 from alpha_football.ui import laminas as L
 from alpha_football.ui import manga as M
@@ -62,7 +63,7 @@ def _bando(screen, r: pygame.Rect, estado: dict, titulo: str, clubes: list, sube
         return (PT._celebra if sube else PT._se_va)(c, p, n)
     M.vineta(screen, r)
     foto = pygame.Rect(r.right - 292, r.y, 292, r.height)
-    L.en_pantalla(screen, foto, ('promo', sube, tuple(nombres), mio), pintar)
+    L.en_pantalla(screen, foto, ('promo', sube, tuple(nombres), mio), pintar, estadio=talla_estadio(estado, mi) if mio else 'm')
     M.poligono(screen, [(foto.x - 20, r.y + 3), (foto.x + 40, r.y + 3), (foto.x, r.bottom - 4), (foto.x - 20, r.bottom - 4)], M.PAPEL)
     pygame.draw.line(screen, M.TINTA, (foto.x + 40, r.y), (foto.x, r.bottom - 1), M.BORDE)
     M.texto(screen, titulo, (r.x + 18, r.y + 12), 38, 'titulo', ancho=300)

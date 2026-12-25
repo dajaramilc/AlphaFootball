@@ -234,6 +234,42 @@ def _datos(estado: dict) -> dict:
     return c if isinstance(c, dict) else {}
 
 
+def _liga_de(estado: dict, equipo) -> tuple:
+    """(liga, división) del club; ('', 1) si no juega en ninguna de la partida."""
+    nombre = getattr(equipo, 'nombre', None)
+    ligas = [estado.get('liga')]
+    for mapa in ('primera_division', 'segunda_division'):
+        ligas += list((estado.get(mapa) or {}).values())
+    for lg in ligas:
+        if any(e.nombre == nombre for e in getattr(lg, 'equipos', None) or []):
+            return str(getattr(lg, 'tipo', '') or ''), int(getattr(lg, 'division', 1) or 1)
+    return '', 1
+
+
+def talla_estadio(estado: Optional[dict], equipo) -> str:
+    """Cómo se dibuja la casa de ese club: 'p' (cancha de barrio), 'm' (una sola grada) o '' (el estadio grande).
+    El tuyo sale del nivel que tenga en la ciudad deportiva; el de los demás, de su prestigio. Nunca falla."""
+    try:
+        estado = estado or {}
+        if equipo is None:
+            return ''
+        n = None
+        if estado.get('mi_equipo') is not None and equipo.nombre == nombre_club(estado):
+            n = (_datos(estado).get('nivel') or {}).get('estadio')
+            if n is None and estado.get('liga') is not None:
+                n = _niveles_iniciales(estado)['estadio']
+        if n is None:
+            tipo, division = _liga_de(estado, equipo)
+            if not tipo:                            # invitado de copa o amistoso: solo se le conocen las estrellas
+                n = int(float(getattr(equipo, 'estrellas', 3.0) or 3.0) + 0.5) - 1
+            else:
+                n = nivel_de_prestigio(equipo, tipo, division)
+        return {1: 'p', 2: 'm'}.get(max(1, int(n)), '')
+    except Exception as e:
+        logger.error(f"ciudad: no se pudo medir el estadio: {e}")
+        return ''
+
+
 def suma(estado: dict, efecto: str) -> float:
     """Todo lo que la ciudad le agrega a un efecto: niveles construidos, especialidades, encargados y parejas.
     0 sin nada de eso."""

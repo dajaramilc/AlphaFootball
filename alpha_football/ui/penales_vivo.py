@@ -42,7 +42,7 @@ SIGNO = {'izq': -1, 'centro': 0, 'der': 1}
 
 def abrir(estado: dict, t: dict, local, visitante, mio: str, reparto) -> dict:
     """`mio`: tu lado en el partido ('l' o 'v')."""
-    M.capa(('arco de penales',), _fondo_arco)                 # lo pesado, antes del primer cuadro
+    M.capa(('arco de penales', reparto.talla), lambda: _fondo_arco(reparto.talla))                 # lo pesado, antes del primer cuadro
     return {'t': t, 'fase': 'elige', 'desde': pygame.time.get_ticks(), 'lado': 1, 'equipos': (local, visitante), 'mio': mio, 'su': 'v' if mio == 'l' else 'l',
             'reparto': reparto, 'x': None, 'plan': None}
 
@@ -126,11 +126,12 @@ def _alistar(d: dict, pateador, portero) -> None:
 
 
 # ════════════════════════════════════════════════════════════ dibujo
-def _fondo_arco() -> pygame.Surface:
+def _fondo_arco(talla: str = '') -> pygame.Surface:
     s = pygame.Surface((R_ARCO.width, ALTO_L))
     s.fill((226, 226, 226))
-    if not fondos.poner(s, 'tribuna_noche', (-60, 150, 960, 600)):
-        M.trama(s, s.get_rect(), paso=9, radio=1.6)
+    with fondos.estadio(talla):
+        if not fondos.poner(s, 'tribuna_noche', (-60, 150, 960, 600)):
+            M.trama(s, s.get_rect(), paso=9, radio=1.6)
     pygame.draw.rect(s, M.PAPEL, (0, G.PISO - 26, R_ARCO.width, 80))
     pygame.draw.line(s, M.TINTA, (0, G.PISO - 26), (R_ARCO.width, G.PISO - 26), 3)
     return s
@@ -143,7 +144,8 @@ def _arco(screen, d: dict, portero, ms: float) -> None:
     if _lienzo['s'] is None:
         _lienzo['s'] = pygame.Surface((R_ARCO.width, ALTO_L)).convert()
     s, x = _lienzo['s'], d['x'] if d['fase'] == 'tiro' else None
-    s.blit(M.capa(('arco de penales',), _fondo_arco), (0, 0))
+    talla = d['reparto'].talla
+    s.blit(M.capa(('arco de penales', talla), lambda: _fondo_arco(talla)), (0, 0))
     v = (ms - PEGA) / VUELO if x else -1
     fin = _destino(x, portero) if x else (CX, G.PISO - 100)
     llego = max(0.0, ms - PEGA - VUELO) if x else 0.0
