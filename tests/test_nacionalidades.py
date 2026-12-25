@@ -114,6 +114,30 @@ def test_club_otros_al_dia():
     assert not fuera & set(N.NACIONALIDAD_JUGADOR)
 
 
+def test_colombianos_en_su_club():
+    """James en Nacional, Juanfer y Jackson en Medellín y Montero solo en Boca; nadie dos veces."""
+    from alpha_football.data.free_agents import NOMBRES_LIBRES
+    d = json.load(open(os.path.join(RAIZ, 'alpha_football_edited_db.json'), encoding='utf-8'))
+    donde = {}
+    for liga, v in d.items():
+        for e in (v if isinstance(v, list) and liga != '_otros' else []):
+            for j in e['jugadores']:
+                donde.setdefault(f"{j['nombre']} {j['apellido']}", []).append(e['nombre'])
+    for j in d['_otros']:
+        donde.setdefault(f"{j['nombre']} {j['apellido']}", []).append('Otros')
+    for nombre, club in (('James Rodriguez-vidrio', 'Narconal'), ('Juanfer Quintero Panza', 'Poderoso de la Montaña Rusa'),
+                         ('Jackson Chachachá', 'Poderoso de la Montaña Rusa'), ('Alvaro Montero Montaña', 'Boca Grande')):
+        assert donde.get(nombre) == [club], (nombre, donde.get(nombre))
+        assert tuple(nombre.split(' ', 1)) not in NOMBRES_LIBRES, nombre
+    assert 'Alvaro Montonero' not in donde
+    vagos = next(e for e in d['betplay'] if e['nombre'] == 'Pobres Vagos')
+    assert sum(j['posicion'] == 'POR' for j in vagos['jugadores']) == 3
+    ids = [j['id'] for l, v in d.items() if isinstance(v, list) and l not in ('champions', 'libertadores')
+           for e in v for j in e.get('jugadores', [])] + [j['id'] for j in d['_otros']]
+    nuevos = [j['id'] for e in d['betplay'] for j in e['jugadores'] if j['apellido'] in ('Rodriguez-vidrio', 'Chachachá', 'Burradas', 'Hoguera')]
+    assert len(nuevos) == 4 and all(ids.count(i) == 1 for i in nuevos), nuevos
+
+
 if __name__ == '__main__':
     TESTS = [v for k, v in sorted(globals().items()) if k.startswith('test_') and callable(v)]
     fail = 0

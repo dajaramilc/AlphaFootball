@@ -125,7 +125,7 @@ PLANTILLAS_PARODIA = {
         "estilo_dt": "flickismo",
         "balance": 12000000,
         "jugadores": [
-            ("Alvaro", "Montonero", "POR", 81, "lider", 29),
+            ("Javier", "Burradas", "POR", 72, "lider", 36),
             ("Diego", "Novato", "POR", 70, None, 34),
             ("Juan Pablo", "Vargas Lentas", "DEF", 81, "lider", 29),
             ("Andres", "Llantas", "DEF", 76, "rustico", 28),

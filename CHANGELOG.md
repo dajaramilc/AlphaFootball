@@ -4,6 +4,7 @@
 
 - Medias del club «Otros» consultadas una por una: 237 de 308 salen ya de una fuente (FC 27 o, si no están ahí, FC 26 o FC 25). Las otras 71 siguen estimadas según la edad; casi todas son de la liga de Brasil.
 - Los programas de Windows y Linux se descargan desde Releases, sin cuenta de GitHub.
+- Fútbol colombiano al día: James juega en Narconal, y Juanfer Quintero y Jackson Martínez en el Poderoso de la Montaña Rusa. Álvaro Montero ya no sale repetido: queda solo en Boca Grande, y Pobres Vagos estrena sus dos arqueros actuales.
 
 ## 0.6.0.0 (24 de diciembre de 2026)
 
