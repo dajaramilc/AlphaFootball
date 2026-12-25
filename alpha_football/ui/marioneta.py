@@ -32,24 +32,34 @@ def _a(v: float, paso: float) -> float:
     return round(v / paso) * paso
 
 
+class _Basta(Exception):
+    """Ya se pintó la pieza que tocaba (ver Marioneta.adelantar)."""
+
+
 class Marioneta:
     def __init__(self, p: Y.Persona, espejo: bool = False):
         self.espejo, self.talla = espejo, E.TALLAS.get(p.rasgos.get('talla'), 1.0)
         if espejo and p.dorsal is not None:               # el dibujo entero se voltea al final: el número va al revés
-            p = Y.Persona(p.rasgos, p.ropa, pygame.transform.flip(p.dorsal, True, False), p.clave)
+            p = Y.Persona(p.rasgos, p.ropa, pygame.transform.flip(p.dorsal, True, False), p.clave, paleta=p.paleta)
         self.p, self.g = p, E.CUERPOS.get(p.rasgos.get('cuerpo'), (1, 1))[0]
         self._piezas: dict = {}
         self._tela: Optional[pygame.Surface] = None
         self._llave = threading.RLock()
+        self._cupo: Optional[int] = None                  # cuántas piezas nuevas se pueden pintar ahora (None: las que sean)
 
     # ════════════════════════════════════════════════════════ piezas
     def _pieza(self, clave: tuple, medida: tuple, pintar) -> tuple:
         """(imagen, a cuánto queda su centro de la articulación). `medida`: (x0, y0, x1, y1) alrededor de ella."""
         r = self._piezas.get(clave)
         if r is None:
+            if self._cupo is not None:
+                if self._cupo <= 0:
+                    raise _Basta
+                self._cupo -= 1
             x0, y0, x1, y1 = medida
             c = Y.Tinta(((x1 - x0) * FINO, (y1 - y0) * FINO), (FINO, 0, 0, FINO, -x0 * FINO, -y0 * FINO))
-            pintar(c)
+            with PJ.con_paleta(self.p.paleta):
+                pintar(c)
             caja = c.s.get_bounding_rect().inflate(FINO * 4, FINO * 4).clip(c.s.get_rect())
             if caja.w < 2 or caja.h < 2:
                 r = (None, (0, 0))
@@ -130,6 +140,18 @@ class Marioneta:
             with self._llave:                                 # de a una: la pantalla no espera a que termine
                 self._montaje(pose, E.esqueleto(pose))
 
+    def adelantar(self, pose: dict) -> bool:
+        """Pinta a lo sumo una pieza de las que le faltan a esa pose. True si ya están todas: así se prepara sin tirones entre cuadros."""
+        with self._llave:
+            self._cupo = 1
+            try:
+                self._montaje(pose, E.esqueleto(pose))
+                return True
+            except _Basta:
+                return False
+            finally:
+                self._cupo = None
+
     def huesos(self, pose: dict, x: float, y: float, zoom: float) -> dict:
         """Las articulaciones en la pantalla con los pies en (x, y)."""
         h, k, s = E.esqueleto(pose), zoom * self.talla * Y.ALTO, -1 if self.espejo else 1
@@ -140,7 +162,9 @@ class Marioneta:
         r['cadera'] = (x, y)
         return r
 
-    def dibujar(self, screen, pose: dict, x: float, y: float, zoom: float = 1.0) -> None:
+    def dibujar(self, screen, pose: dict, x: float, y: float, zoom: float = 1.0, guarda: bool = False) -> None:
+        """`guarda`: redondea giro y tamaño (medio grado, menos de un 1 %) para reusar las piezas ya giradas: con mucha gente en escena
+        cuesta bastante menos."""
         h, k = E.esqueleto(pose), zoom * self.talla * Y.ALTO
         cadera = y - h['piso'] * k
         puntos = [h[n] for n in ('cara', 'mano1', 'mano2', 'codo1', 'codo2', 'rodilla1', 'rodilla2', 'pie1', 'pie2', 'cuello')] + [(0, 0)]
@@ -151,6 +175,13 @@ class Marioneta:
         izq = x - x1 if self.espejo else x + x0
         if not screen.get_rect().colliderect((izq, cadera + y0, w, alto)):
             return
+        # en los planos cortos solo se arma lo que se ve (con un margen, para que el filo del corte quede fuera)
+        visto = pygame.Rect(round(izq), round(cadera + y0), w, alto).clip(screen.get_rect().inflate(48, 48))
+        if visto.w < w or visto.h < alto:
+            corre = visto.x - round(izq)
+            x0 += (w - corre - visto.w) if self.espejo else corre
+            y0 += visto.y - round(cadera + y0)
+            izq, w, alto = visto.x, visto.w, visto.h
         if self._tela is None or self._tela.get_width() < w or self._tela.get_height() < alto:
             self._tela = pygame.Surface((max(w, 700), max(alto, 760)), pygame.SRCALPHA)
         s = self._tela.subsurface((0, 0, w, alto))
@@ -164,9 +195,13 @@ class Marioneta:
             (img, (ox, oy)), (jx, jy), giro = paso
             if img is None:
                 continue
-            r = pygame.transform.rotozoom(img, giro, k)
             sn, cs = math.sin(math.radians(giro)), math.cos(math.radians(giro))
-            s.blit(r, r.get_rect(center=(round((jx + ox * cs + oy * sn) * k - x0), round((jy - ox * sn + oy * cs) * k - y0))))
+            cx, cy = (jx + ox * cs + oy * sn) * k - x0, (jy - ox * sn + oy * cs) * k - y0
+            radio = math.hypot(*img.get_size()) * k / 2 + 2
+            if cx + radio < 0 or cy + radio < 0 or cx - radio > w or cy - radio > alto:
+                continue
+            r = _girada(img, giro, k) if guarda else pygame.transform.rotozoom(img, giro, k)
+            s.blit(r, r.get_rect(center=(round(cx), round(cy))))
         if self.espejo:
             s = pygame.transform.flip(s, True, False)
         pos = (round(izq), round(cadera + y0))
@@ -187,6 +222,23 @@ class Marioneta:
 
 
 # ════════════════════════════════════════════════════════════ guardadas
+_giradas: OrderedDict = OrderedDict()                   # (pieza, giro, tamaño) -> (la pieza, ya girada)
+MAX_GIRADAS = 1600
+
+
+def _girada(img: pygame.Surface, giro: float, k: float) -> pygame.Surface:
+    g, paso = round(giro) % 360, round(math.log(k) * 62)
+    clave = (id(img), g, paso)
+    r = _giradas.get(clave)
+    if r is None:                                        # se guarda también la pieza: su id() no se puede repetir mientras esté aquí
+        r = _giradas[clave] = (img, pygame.transform.rotozoom(img, g, math.exp(paso / 62)))
+        if len(_giradas) > MAX_GIRADAS:
+            _giradas.popitem(last=False)
+    else:
+        _giradas.move_to_end(clave)
+    return r[1]
+
+
 _GUARDADAS: OrderedDict = OrderedDict()
 _CANDADO = threading.Lock()
 

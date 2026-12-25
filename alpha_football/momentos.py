@@ -5,8 +5,11 @@ Lo que merece una escena a pantalla completa: un título, el fichaje de una figu
 redonda, la despedida de una leyenda, un descenso y tu llegada a otro club. Aquí solo se anotan; los pinta
 ui/momento_screen.py cuando se vuelve al menú de la carrera y se pueden volver a ver desde «Momentos».
 
-datos_carrera['momentos'] = {'lista': [momento...], 'cola': [id...], 'n': último id}
-momento: {'id', 'tipo', 'temporada', 'jornada', 'club', 'clave', 'jugador': ficha corta o None, ...lo propio del tipo}
+Cada momento lleva apuntadas sus escenas (`escenas`): se eligen al anotarlo, según el club y la competición, y no se repiten
+hasta agotar las que sirven. Así volver a verlo cuenta siempre lo mismo.
+
+datos_carrera['momentos'] = {'lista': [momento...], 'cola': [id...], 'n': último id, 'usadas': {grupo: [escena...]}}
+momento: {'id', 'tipo', 'temporada', 'jornada', 'club', 'clave', 'jugador': ficha corta o None, 'escenas', ...lo propio del tipo}
 """
 from __future__ import annotations
 
@@ -24,6 +27,90 @@ HITOS_PARTIDOS = (100, 200, 300, 400)
 FIGURAS = 3                     # un fichaje se presenta en el estadio si queda entre los tres mejores
 PARTIDOS_LEYENDA = 60
 EDAD_DEBUT = 21
+
+
+# ════════════════════════════════════════════════════════════ qué escenas cuentan cada momento
+INTERNACIONALES = ('champions', 'libertadores', 'intercontinental')
+CELEBRACIONES = {   # escena -> (en qué momento de la fiesta va, si sirve para esa copa, ese club y si es el primer título)
+    'podio': (0, lambda cod, talla, primero: True),
+    'manteo': (0, lambda cod, talla, primero: True),
+    'vuelta': (0, lambda cod, talla, primero: True),
+    'travesano': (0, lambda cod, talla, primero: cod not in INTERNACIONALES),
+    'casi_cae': (0, lambda cod, talla, primero: True),
+    'relevo': (0, lambda cod, talla, primero: not primero or cod == 'copa_nacional'),
+    'invasion': (0, lambda cod, talla, primero: primero or talla in ('modesto', 'dormido', 'humilde')),
+    'vestuario': (1, lambda cod, talla, primero: True),
+    'foto': (1, lambda cod, talla, primero: True),
+    'fuegos': (1, lambda cod, talla, primero: cod != 'liga2'),
+    'bus': (2, lambda cod, talla, primero: primero or talla in ('gigante', 'grande') or cod in INTERNACIONALES),
+    'balcon': (2, lambda cod, talla, primero: cod != 'liga2' and (primero or talla in ('gigante', 'grande'))),
+    'aeropuerto': (2, lambda cod, talla, primero: cod in INTERNACIONALES),
+    'asado': (2, lambda cod, talla, primero: cod in ('liga2', 'copa_nacional') or talla in ('modesto', 'dormido', 'humilde')),
+}
+FASES = {'liga2': (0, 2), 'copa_nacional': (0, 1)}          # las demás copas se festejan en tres partes
+VERSIONES = {   # tipo -> maneras de contarlo; cada una, sus escenas en orden
+    'ascenso': (('asc_escalon', 'asc_bus'), ('asc_hombros', 'asc_puerta')),
+    'descenso': (('desc_lluvia', 'desc_tunel'), ('desc_luces', 'desc_promesa')),
+    'fichaje': (('fich_tunel', 'fich_estadio'), ('fich_aeropuerto', 'fich_prensa')),
+    'debut': (('deb_consejo', 'deb_entra'), ('deb_tablero', 'deb_toque')),
+    'goles': (('gol_lluvia',), ('gol_red',)),
+    'partidos': (('par_pasillo',), ('par_silla',)),
+    'leyenda': (('ley_vuelta', 'ley_adios'), ('ley_botines', 'ley_mural')),
+    'llegada': (('lle_estadio',), ('lle_carro',)),
+}
+
+
+def talla_de(m: dict) -> str:
+    return m.get('talla') if m.get('talla') in PRIMER_DIA else 'modesto'
+
+
+def escenas_posibles(m: dict) -> list:
+    """Todas las maneras de contar un momento: [(escena, ...)]. En los títulos, una lista por cada parte de la fiesta."""
+    tipo = m.get('tipo')
+    if tipo == 'titulo':
+        cod, clase, primero = str(m.get('codigo') or 'liga'), talla_de(m), bool(m.get('primero'))
+        return [[n for n, (f, sirve) in CELEBRACIONES.items() if f == fase and sirve(cod, clase, primero)] for fase in FASES.get(cod, (0, 1, 2))]
+    if tipo == 'inicio':
+        t = talla_de(m)
+        return [(f'llegada_{t}_{v}', f'oficina_{t}_{v}', f'plantel_{t}_{v}') for v in 'ab']
+    if tipo == 'fundacion':
+        return [(f"idea_{m.get('historia') or 'personalizada'}", f'escudo_{v}', f'sede_{v}', f'pitazo_{v}') for v in 'ab']
+    return list(VERSIONES.get(tipo, ()))
+
+
+def _la_que_toca(usadas: list, opciones: list, giro: int) -> Any:
+    """Una que no haya salido; cuando ya salieron todas se empieza de nuevo sin repetir la última."""
+    nuevas = [o for o in opciones if o not in usadas]
+    if not nuevas:
+        ultima = next((u for u in reversed(usadas) if u in opciones), None)
+        usadas[:] = [u for u in usadas if u not in opciones or u == ultima]
+        nuevas = [o for o in opciones if o != ultima] or list(opciones)
+    elegida = nuevas[giro % len(nuevas)]
+    if elegida in usadas:
+        usadas.remove(elegida)
+    usadas.append(elegida)
+    return elegida
+
+
+def elegir_escenas(m: dict, usadas: Optional[dict] = None) -> list:
+    """Las escenas de un momento. Sin `usadas` (partidas viejas) salen de su número: siempre las mismas."""
+    memoria, giro, opciones = usadas if usadas is not None else {}, int(m.get('id', 0) or 0), escenas_posibles(m)
+    if m.get('tipo') == 'titulo':
+        return [_la_que_toca(memoria.setdefault('titulo', []), partes, giro * 5 + i) for i, partes in enumerate(opciones) if partes]
+    if not opciones:
+        return []
+    grupo = memoria.setdefault(str(m.get('tipo')), [])
+    primera = _la_que_toca(grupo, [o[0] if m.get('tipo') != 'fundacion' else o[1] for o in opciones], giro)
+    return list(next(o for o in opciones if primera in o))
+
+
+def escenas_de(m: dict) -> list:
+    """Las que se eligieron al anotarlo; si es de una partida vieja (o quedó una que ya no existe), las que le tocan por su número."""
+    guardadas, partes = m.get('escenas'), escenas_posibles(m)
+    validas = {n for parte in partes for n in parte}
+    if isinstance(guardadas, list) and guardadas and all(n in validas for n in guardadas):
+        return guardadas
+    return elegir_escenas(m)
 
 
 def _libro(estado: dict) -> dict:
@@ -66,9 +153,13 @@ def anotar(estado: dict, tipo: str, clave: str, jugador: Any = None, club: str =
         if any(m.get('clave') == clave for m in libro['lista']):
             return False
         libro['n'] = int(libro.get('n', 0) or 0) + 1
-        libro['lista'].append({'id': libro['n'], 'tipo': tipo, 'clave': clave, 'temporada': int(estado.get('temporada', 1) or 1),
-                               'jornada': int(getattr(estado.get('liga'), 'jornada_actual', 1) or 1),
-                               'club': club or estado['mi_equipo'].nombre, 'jugador': _ficha(jugador), **datos})
+        m = {'id': libro['n'], 'tipo': tipo, 'clave': clave, 'temporada': int(estado.get('temporada', 1) or 1),
+             'jornada': int(getattr(estado.get('liga'), 'jornada_actual', 1) or 1),
+             'club': club or estado['mi_equipo'].nombre, 'jugador': _ficha(jugador), **datos}
+        if not isinstance(libro.get('usadas'), dict):
+            libro['usadas'] = {}
+        m['escenas'] = elegir_escenas(m, libro['usadas'])
+        libro['lista'].append(m)
         libro['lista'] = libro['lista'][-MAX_LISTA:]
         if en_cola:
             libro['cola'] = (list(libro.get('cola') or []) + [libro['n']])[-MAX_COLA:]
@@ -177,9 +268,9 @@ def titulo(estado: dict, codigo: str, temporada: Optional[int] = None) -> bool:
         if codigo == 'ascenso':
             return anotar(estado, 'ascenso', f"{t}", temporada_de=t)
         nombre = getattr(liga, 'nombre', '') if codigo in ('liga', 'liga2') else NOMBRE_TITULO.get(codigo, "Copa")
-        datos = {}
+        datos = {'talla': talla(estado), 'primero': not any(x['tipo'] == 'titulo' and x['club'] == mi.nombre for x in lista(estado))}
         if codigo in ('liga', 'liga2'):
-            datos = {'puntos': int(mi.puntos), 'gf': int(mi.gf), 'gc': int(mi.gc), 'pj': int(mi.pj)}
+            datos |= {'puntos': int(mi.puntos), 'gf': int(mi.gf), 'gc': int(mi.gc), 'pj': int(mi.pj)}
         return anotar(estado, 'titulo', f"{t}:{codigo}", max(mi.jugadores, key=lambda j: (j.posicion != 'POR', j.overall), default=None),
                       codigo=codigo, nombre=nombre, temporada_de=t, **datos)
     except Exception as e:
