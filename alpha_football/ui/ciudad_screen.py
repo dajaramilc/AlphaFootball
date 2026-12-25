@@ -335,7 +335,7 @@ def _rotulo(screen, estado: dict, k: str, elegido: bool, pedido: Optional[dict],
     if pedido and pedido['k'] == k:
         M.etiqueta(screen, "LA PIDEN", (cx, r.y - 8), 14, M.ROJO, 'center')
     elif C.corte_libre(estado, k):
-        x, y = r.right - 2, r.y + 2                     # una estrellita: hay especialidad por elegir
+        x, y = r.right + 8, r.y + 4                     # una estrellita: hay especialidad por elegir
         pygame.draw.circle(screen, M.TINTA, (x, y), 12)
         pygame.draw.circle(screen, BIEN, (x, y), 10)
         M.poligono(screen, [(x + (7 if i % 2 == 0 else 3) * math.sin(i * math.pi / 5), y - (7 if i % 2 == 0 else 3) * math.cos(i * math.pi / 5))
