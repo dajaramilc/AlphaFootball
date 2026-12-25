@@ -407,6 +407,7 @@ _TEXTO_TARJETA = {
     'plantilla_screen': "Tus jugadores con su ficha, y las pestañas de entrenamiento, contratos y préstamos.",
     'cantera_screen': "Juveniles del club: planes, mentores, liga juvenil, captación y los que salieron de la casa.",
     'ciudad_screen': "Estadio, clínica, academia y más: construye y mejora las instalaciones de tu club.",
+    'crecimiento_screen': "Qué tan grande es tu club: los cinco pilares, su historia y los demás clubes de tu liga.",
     'calendario_screen': "Tus partidos de liga y copa con su fecha real. Van con 3 días entre sí: si chocan, uno se reprograma.",   # v0.4.11.0
     'buscador_screen': "Busca jugadores de todas las ligas por nombre, posición y rangos, y negocia su fichaje.",
     'favoritos_screen': "Tu lista de jugadores seguidos: búscalos y negocia su fichaje cuando quieras.",
@@ -437,7 +438,7 @@ _TEXTO_PESTANA = {
     'inicio': "Tu próximo rival, JUGAR, noticias, jornada y tu club.",
     'direccion': "Formación, plantilla, cantera, calendario y entrenamiento.",
     'negociaciones': "Fichajes, ofertas recibidas, historial de pases y ojeador.",
-    'oficina': "Notificaciones, noticias, estadísticas, copas, carrera, otras ligas, objetivos y tu contrato.",
+    'oficina': "Notificaciones, noticias, estadísticas, copas, carrera, el tamaño del club, otras ligas, objetivos y tu contrato.",
     'finanzas': "Resumen económico, contratos y patrocinios.",
     'opciones': "Volumen, música y GUARDAR PARTIDA (tecla O desde cualquier pantalla).",
 }
@@ -1016,6 +1017,28 @@ def _ayuda_ciudad(estado: dict) -> list:
     ]
 
 
+# ---------------------------------------------------------------- el tamaño del club
+def _ayuda_crecimiento(estado: dict) -> list:
+    from alpha_football.ui import crecimiento_screen as CS
+    vistas = (_union([r for _c, _t, r in CS.rects_vistas()]), "Vistas", "Los pilares, la historia del club y los clubes de tu liga (Tab o 1 2 3).")
+    volver = (pygame.Rect(manga.R_VOLVER), "Volver", "Regresa al hub (también ESC).")
+    if estado.get('crece_vista') == 'historia':
+        return [vistas, (CS.R_TORRES, "Las temporadas", "Una torre por temporada cerrada; la punteada es la de hoy. Triángulo: cambió de escalón. ← → elige."),
+                (CS.R_LADO, "Qué pasó", "De dónde a dónde fue el club, cómo cerró cada pilar y lo que más pesó."), volver]
+    if estado.get('crece_vista') == 'liga':
+        return [vistas, (CS.R_ESCENA, "Tu liga", "Los clubes del más grande al más chico. Cada tramo de la barra es un escalón. ↑ ↓ elige."),
+                (CS.R_LADO, "El club elegido", "Su escalón, cuánto te lleva o le llevas y si ha crecido en tu carrera."), volver]
+    return [vistas,
+            (pygame.Rect(CS.X_PILARES, CS.R_ESCENA.y + 6, CS.PASO * 5, CS.Y_LOSA - CS.R_ESCENA.y + 18), "Tu escalón",
+             "El escudo está en el escalón de hoy. Si sale otro más pálido, ahí quedaría si la temporada cerrara ya."),
+            (CS.R_REGLA, "Los cinco escalones", "Cada uno son 20 puntos. Línea blanca: tu tamaño. Punteada: el que llevas."),
+            (_union([CS.rect_pilar(i) for i in range(5)]), "Los pilares",
+             "Más valor, más alta la columna. La agrietada es la floja: el club no pasa de un escalón sobre ella."),
+            (CS.R_RESUMEN, "Cómo va", "El tamaño con el que juegas, el que llevas y qué falta. El escalón solo cambia al cerrar la temporada."),
+            (CS.R_PILAR, "El pilar elegido", "Qué da, qué lo movió esta temporada y cómo subirlo."),
+            (CS.R_IR, "Mejorarlo", "Te lleva a la pantalla donde se arregla (Enter sobre el pilar)."), volver]
+
+
 # ---------------------------------------------------------------- calendario (v0.4.11.0)
 def _ayuda_calendario(estado: dict) -> list:
     from alpha_football.ui import calendario_screen as KS
@@ -1179,6 +1202,7 @@ AYUDA['album_screen'] = _ayuda_album
 AYUDA['historial_pases_screen'] = _ayuda_historial_pases
 AYUDA['cantera_screen'] = _ayuda_cantera
 AYUDA['ciudad_screen'] = _ayuda_ciudad
+AYUDA['crecimiento_screen'] = _ayuda_crecimiento
 AYUDA['calendario_screen'] = _ayuda_calendario
 AYUDA['patrocinios_screen'] = _ayuda_patrocinios
 AYUDA['ojeador_screen'] = _ayuda_ojeador

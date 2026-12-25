@@ -56,7 +56,7 @@ RECTS = {
         'noticias_screen': pygame.Rect(432, 134, 416, 292),
         'stats_screen': pygame.Rect(432, 442, 200, 116), 'otras_ligas_screen': pygame.Rect(432, 574, 200, 116),
         'copa_screen': pygame.Rect(648, 442, 200, 116), 'copa_nacional_screen': pygame.Rect(648, 574, 200, 116),
-        'career_screen': pygame.Rect(880, 134, 380, 150),
+        'crecimiento_screen': pygame.Rect(880, 134, 212, 150), 'career_screen': pygame.Rect(1108, 134, 152, 150),
         'album_screen': pygame.Rect(880, 300, 212, 206), 'momentos_screen': pygame.Rect(1108, 300, 152, 206),
         'libro_screen': pygame.Rect(880, 522, 380, 168),
     },
@@ -514,11 +514,26 @@ def _carrera(screen, r, dato, estado, fuerte) -> None:
     from alpha_football.ui import copas, trofeos
     _hoja(screen, r, TINTA, _SOMBRA, fuerte)
     titulos = sum(int(v) for k, v in dato[2][:3])
-    trofeos.trofeo(screen, copas.codigo('liga', getattr(estado.get('liga'), 'tipo', '')), (r.right - 74, r.centery), 124, 3)
-    _titulo(screen, "Historial de carrera", (r.x + 18, r.y + 30), 226, PAPEL, 34)
-    d = M.texto(screen, titulos, (r.x + 18, r.y + 86), 80, 'titulo', PAPEL, 'midleft')
-    M.texto(screen, "título" if titulos == 1 else "títulos", (d.right + 12, r.y + 94), 22, 'negrita', PAPEL, 'midleft')
-    M.texto(screen, f"Temporada {dato[0]}", (r.x + 18, r.y + 130), 17, 'texto', M.GRIS_CLARO, 'midleft', 230)
+    trofeos.trofeo(screen, copas.codigo('liga', getattr(estado.get('liga'), 'tipo', '')), (r.right - 38, r.y + 84), 74, 2)
+    _titulo(screen, "Historial", (r.x + 14, r.y + 28), r.width - 26, PAPEL)
+    M.texto(screen, titulos, (r.x + 14, r.y + 82), 68, 'titulo', PAPEL, 'midleft', 62)
+    M.texto(screen, f"{'título' if titulos == 1 else 'títulos'}, temp. {dato[0]}", (r.x + 14, r.y + 130), 16, 'negrita', M.GRIS_CLARO, 'midleft', r.width - 24, 14)
+
+
+def _club(screen, r, dato, estado, fuerte) -> None:
+    """El escalón del club sobre sus cinco columnas; la más floja, en rojo."""
+    _hoja(screen, r, PAPEL, _SOMBRA, fuerte)
+    losa = pygame.Rect(r.x + 12, r.y + 56, r.width - 24, 30)
+    _titulo(screen, "El club", (r.x + 14, r.y + 30), 120)
+    M.texto(screen, dato[0], (r.right - 14, r.y + 31), 44, 'titulo', M.ROJO if dato[3] else TINTA, 'midright')
+    pygame.draw.rect(screen, TINTA, losa)
+    M.texto(screen, dato[1], (losa.centerx, losa.centery + 1), 21, 'negrita', PAPEL, 'center', losa.width - 12)
+    base, flojo = r.bottom - 12, dato[2][5][1]
+    pygame.draw.rect(screen, TINTA, (losa.x, base, losa.width, 4))
+    for i, (nombre, valor) in enumerate(dato[2][:5]):
+        x, alto = losa.x + 6 + i * 38, max(3, round((base - losa.bottom - 4) * float(valor) / 100))
+        pygame.draw.rect(screen, M.TONO, (x, losa.bottom, 24, base - losa.bottom))
+        pygame.draw.rect(screen, M.ROJO if nombre == flojo else TINTA, (x, base - alto, 24, alto))
 
 
 def _album(screen, r, dato, estado, fuerte) -> None:
@@ -689,7 +704,7 @@ DIBUJOS = {
     'tecnico_screen': _tecnico, 'notificaciones_screen': _notificaciones, 'objetivos_screen': _objetivos, 'contrato_dt_screen': _contrato,
     'ofertas_dt_screen': _ofertas_dt, 'noticias_screen': _noticias, 'stats_screen': _estadisticas, 'otras_ligas_screen': _otras_ligas,
     'copa_screen': _copa, 'copa_nacional_screen': _copa_nacional, 'career_screen': _carrera, 'album_screen': _album,
-    'momentos_screen': _momentos, 'libro_screen': _historias,
+    'momentos_screen': _momentos, 'libro_screen': _historias, 'crecimiento_screen': _club,
     'finanzas_screen': _resumen, 'contratos': _contratos, 'patrocinios_screen': _patrocinios,
 }
 

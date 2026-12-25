@@ -159,7 +159,7 @@ def test_registro_en_main_ayuda_y_atajos():
 
 def test_tarjeta_noticias_en_oficina():
     assert L.TARJETAS['oficina'][0][2] == 'notificaciones_screen'
-    assert L.TARJETAS['oficina'][1][2] == 'noticias_screen' and len(L.TARJETAS['oficina']) == 14
+    assert L.TARJETAS['oficina'][1][2] == 'noticias_screen' and len(L.TARJETAS['oficina']) == 15
 
 
 def test_oficina_cabe_en_pantalla():

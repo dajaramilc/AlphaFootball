@@ -11,7 +11,7 @@ from typing import Optional
 
 import pygame
 
-from alpha_football import rivalidades as RV
+from alpha_football import crecimiento as CR, rivalidades as RV
 from alpha_football.ui import manga as M, navegacion
 
 logger = logging.getLogger(__name__)
@@ -58,10 +58,12 @@ def _dibujar_ficha(screen, estado: dict, fila: tuple) -> None:
     r = R_FICHA
     M.vineta(screen, r)
     M.insignia(screen, eq, (r.x + 62, r.y + 62), 84)
-    M.texto(screen, nombre, (r.x + 120, r.y + 46), 34, 'titulo', ancla='midleft', ancho=r.width - 136, minimo=20)
+    M.texto(screen, nombre, (r.x + 120, r.y + 40), 34, 'titulo', ancla='midleft', ancho=r.width - 136, minimo=20)
     que = {'clasico': "Es tu clásico: más tarjetas, más faltas y charla obligada.", 'enemigo': "Se la tienen jurada: más tarjetas y más faltas.",
            '': "Sin cuentas pendientes. Por ahora."}[tipo]
-    M.texto(screen, que, (r.x + 120, r.y + 82), 16, 'texto', M.GRIS, 'midleft', r.width - 136, 12)
+    M.texto(screen, que, (r.x + 120, r.y + 74), 16, 'texto', M.GRIS, 'midleft', r.width - 136, 14)
+    if eq is not None:
+        M.texto(screen, f"Club {CR.texto(eq).lower()}, {CR.tamano(eq):.0f} sobre 100 de tamaño", (r.x + 120, r.y + 99), 17, 'negrita', ancla='midleft', ancho=r.width - 136)
     x, w = r.x + 18, r.width - 36
     if not h['pj']:
         M.vacio(screen, (r.x, r.y + 130, r.width, 420), 'balon', "Todavía no se han cruzado.", "Cuando jueguen, aquí queda todo anotado.")

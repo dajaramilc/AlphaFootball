@@ -433,7 +433,9 @@ def _dibujar_ficha(screen, estado, item, mouse_pos, nota: tuple = None) -> None:
     try:
         op = _opinion(estado, j, club)
         sueldo = N.salario_pedido(j, 'fichaje', 2.0)
-        M.texto(screen, op['texto'], (x, y + 22), 17, 'negrita', M.TINTA if op['quiere'] else M.ROJO, 'midleft', ancho)
+        ls, px = M.lineas_que_caben(op['texto'], ancho, 17, 'negrita', 1 if nota else 2, 15)
+        for i, ln in enumerate(ls):                       # con la nota del favorito debajo solo queda un renglón
+            M.texto(screen, ln, (x, y + 21 + i * 18), px, 'negrita', M.TINTA if op['quiere'] else M.ROJO, 'midleft', ancho)
         M.texto(screen, f"Pide {_dinero(sueldo)} al año de sueldo", (x, y), 17, ancla='midleft', ancho=ancho)
     except Exception as e:
         logger.error(f"No se pudo calcular el sueldo que pide: {e}")

@@ -13,7 +13,7 @@ from typing import Any, Optional
 
 import pygame
 
-from alpha_football import identidad, paises as _paises
+from alpha_football import crecimiento, identidad, paises as _paises
 from alpha_football.ui import camiseta, escenas_menu as E, manga as M, navegacion, personajes
 
 logger = logging.getLogger(__name__)
@@ -398,9 +398,9 @@ def _pintar_club(screen, estado, liga, eq, local) -> None:
     except Exception as e:
         logger.error(f"Error al leer el nombre del estilo: {e}")
         estilo = eq.estilo_dt
-    datos = (("Presupuesto", "unos " + _dinero(f['presupuesto'])), ("Prestigio", _estrellas(eq.estrellas)),
+    datos = (("Presupuesto", "unos " + _dinero(f['presupuesto'])), (_estrellas(eq.estrellas), crecimiento.texto(eq)),
              ("Media", str(f['media'])), ("Estilo", estilo), ("Ciudad dep.", f"Niv. {f['ciudad']}" if f.get('ciudad') else "—"))
-    anchos, x = (144, 124, 66, 140, 94), r.x + 16
+    anchos, x = (140, 132, 62, 140, 94), r.x + 16
     for (rotulo, valor), w in zip(datos, anchos):
         M.texto(screen, rotulo, (x, r.y + 352), 15, color=M.GRIS, ancla='midleft')
         M.texto(screen, valor, (x, r.y + 382), 32, 'titulo', ancla='midleft', ancho=w - 12, minimo=18)

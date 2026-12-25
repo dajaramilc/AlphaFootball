@@ -10,6 +10,7 @@ import math
 import random
 
 from alpha_football.ui import figuras_tinta as F
+from alpha_football.ui import fondos
 from alpha_football.ui import laminas as L
 from alpha_football.ui.laminas import (ALTO, NOCHE, PAPEL, TINTA, TRAMA, _aura, _cielo, _confeti, _confeti_cerca, _copa_en_mano, _dt,
                                        _en_alto, _escena, _escenario, _estadio, _estallido, _estela, _haz, _hinchas, _lejos, _lluvia, _orla,
@@ -921,3 +922,133 @@ def _cambio_de_escudo(c, a, b, n, d):
     _confeti(c, n, 40, (uno, dos, PAPEL))
     _orla(c, 110)
     return 600, 290
+
+
+# ════════════════════════════════════════════════════════════ cambio de tamaño del club
+def _gentio() -> int:
+    """Cuánta gente cabe en la casa del club: 1 en la cancha de barrio, 3 en el estadio grande."""
+    return {'p': 1, 'm': 2}.get(fondos.talla_actual(), 3)
+
+
+@_escena
+def _antes_y_ahora(c, a, b, n, d):
+    """La foto partida: la cancha de antes con cuatro gatos y la de ahora, llena."""
+    (uno, dos), gente = _colores(a), _gentio()
+
+    def antes():
+        with fondos.estadio('p' if gente < 3 else 'm'):
+            _escenario(c, 'tribuna_dia', (235, 120), 1.15, .3, .7) or _cielo(c, (200, 200, 200))
+        for i, x in enumerate((60, 176)):
+            F.hincha(c, x, 520 + i * 20, 1.25, uno, dos, n + i, False)
+        F.escudo(c, 160, 220, 130, uno, dos, club=a.club)
+
+    def ahora():
+        _escenario(c, 'bengalas', (), 1.1, .6, .5) or _estadio(c, n)
+        _aura(c, 650, 215, 330, 170)
+        F.bandera(c, 420, 440, 300, uno, dos, -8)
+        F.bandera(c, 880, 440, 320, uno, dos, 8)
+        for fila in range(gente):
+            y = 560 - (gente - 1 - fila) * 78
+            _hinchas(c, y, uno, dos, n + fila, 1.05 + .2 * (fila + 3 - gente))
+        _confeti(c, n, 34, (uno, dos, PAPEL))
+        F.escudo(c, 650, 205, 300, uno, dos, club=a.club)
+    _cielo(c)
+    c.mancha([(-20, -20), (372, -20), (272, 620), (-20, 620)], NOCHE, 0, antes)
+    c.mancha([(372, -20), (980, -20), (980, 620), (272, 620)], NOCHE, 0, ahora)
+    c.mancha([(362, -20), (384, -20), (284, 620), (262, 620)], PAPEL, 7)
+    return 560, 270
+
+
+@_escena
+def _izan_el_escudo(c, a, b, n, d):
+    """Una grúa sube el escudo nuevo, el grande, a la fachada del estadio."""
+    (uno, dos), gente = _colores(a), _gentio()
+    if not _escenario(c, 'tribuna_dia', (), 1.1, .5, .4):
+        _estadio(c, n, noche=False)
+    amarillo = (246, 190, 60)
+    c.tubo([(838, 640), (838, 60)], [15, 15], amarillo, 7)
+    c.tubo([(330, 74), (930, 74)], [11, 11], amarillo, 7)
+    for i in range(7):
+        c.linea((824, 120 + i * 74), (852, 156 + i * 74), 5)
+    c.linea((838, 14), (360, 66), 6)
+    c.linea((838, 14), (922, 66), 6)
+    c.linea((480, 82), (480, 130), 8)
+    for x in (400, 560):
+        c.linea((480, 128), (x, 180), 6)
+    _aura(c, 480, 290, 260, 150)
+    F.escudo(c, 480, 290, 270, uno, dos, club=a.club)
+    c.plumas([[(300, 420), (290, 380), (300, 340)], [(662, 420), (672, 380), (662, 340)]], 7)
+    for fila in range(gente):
+        _hinchas(c, 584 - (gente - 1 - fila) * 58, uno, dos, n + fila, 1.0 + .18 * (fila + 3 - gente), detras=True)
+    return 490, 290
+
+
+@_escena
+def _no_hay_boletas(c, a, b, n, d):
+    """La taquilla cerrada por lleno y la fila que no se quiere ir."""
+    (uno, dos), gente = _colores(a), _gentio()
+    _escenario(c, 'calle', (255, 40), 1.1, .5, .4) or _cielo(c, PAPEL)
+    c.caja(520, 90, 400, 520, uno, 9)
+    c.mancha([(490, 96), (950, 96), (920, 24), (520, 24)], (40, 40, 40), 8)
+    c.texto("TAQUILLA", 720, 62, 66, PAPEL, 330)
+    c.caja(566, 142, 308, 208, (52, 52, 52), 8)
+    for i in range(6):
+        c.linea((590 + i * 52, 146), (590 + i * 52, 346), 5, (150, 150, 150))
+    with c.en(720, 244, -7):
+        c.caja(-178, -56, 356, 112, PAPEL, 9)
+        c.texto("NO HAY BOLETAS", 0, 4, 82, (179, 0, 36), 326)
+    c.caja(546, 366, 348, 26, PAPEL, 7)
+    F.escudo(c, 720, 484, 130, uno, dos, club=a.club)
+    for fila in range(gente):
+        y, e = 590 - (gente - 1 - fila) * 74, 1.35 + .1 * fila
+        for i in range(4):
+            F.hincha(c, 60 + i * 124 + fila % 2 * 40, y, e, uno, dos, n * 7 + fila * 5 + i, True, i % 3 == 2)
+    _orla(c, 80)
+    return 560, 280
+
+
+@_escena
+def _tribuna_a_oscuras(c, a, b, n, d):
+    """El estadio que quedó grande: las luces apagadas, el escudo en el piso y los que todavía van."""
+    (uno, dos), gente = _colores(a), _gentio()
+    _escenario(c, 'estadio_vacio', (0, 120), 1.1, .5, .5) or _cielo(c, (60, 60, 60))
+    _haz(c, 800, -60, 640, 560, 210, 90)
+    _sombra(c, 660, 556, 190)
+    with c.en(660, 400, 24):
+        F.escudo(c, 0, 0, 300, uno, dos, club=a.club)
+    c.plumas([[(560, 540), (520, 548), (470, 546)], [(800, 540), (840, 550), (884, 546)]], 6)
+    for i, (x, e) in enumerate(((220, 1.8), (70, 1.25), (372, 1.2))[:gente]):
+        F.hincha(c, x, 520, e, uno, dos, n + i, False, True)
+    for i, (x, y, g) in enumerate(((430, 580, -10), (560, 590, 14), (890, 584, 6))):
+        with c.en(x, y, g):
+            c.mancha([(-34, -10), (30, -14), (36, 10), (-28, 14)], (206, 206, 206), 4)
+    _orla(c, 170)
+    return 520, 330
+
+
+@_escena
+def _trasteo(c, a, b, n, d):
+    """El club se muda a algo más chico: el camión, las cajas y las copas mal amarradas."""
+    uno, dos = _colores(a)
+    _escenario(c, 'calle', (0, 70), 1.1, .5, .4) or _cielo(c, (90, 90, 90))
+    c.elipse(560, 566, 400, 20, (24, 24, 24))
+    F.escudo(c, 520, 170, 210, uno, dos, club=a.club)
+    F.copa(c, 372, 262, .8, -12)
+    F.copa(c, 660, 262, .7, 10)
+    c.caja(270, 214, 62, 60, (206, 176, 112), 6)
+    c.linea((262, 262), (520, 60), 6, (230, 230, 230))
+    c.linea((520, 60), (740, 262), 6, (230, 230, 230))
+    c.caja(250, 260, 500, 230, PAPEL, 10)                                  # el platón y la cabina
+    c.texto("TRASTEOS", 500, 352, 110, TINTA, 420)
+    c.texto("LA BAJADA", 500, 436, 58, (179, 0, 36), 420)
+    c.mancha([(750, 300), (862, 300), (922, 396), (922, 500), (750, 500)], (70, 70, 70), 10)
+    c.mancha([(784, 322), (850, 322), (892, 396), (784, 396)], (214, 214, 214), 6)
+    c.caja(240, 482, 690, 26, (30, 30, 30))
+    for x in (350, 660, 850):
+        c.elipse(x, 520, 48, 48, (30, 30, 30), 7)
+        c.elipse(x, 520, 20, 20, (190, 190, 190), 5)
+    _aura(c, 130, 300, 230, 110)
+    _sombra(c, 132, 580, 90)
+    F.cuerpo(c, 132, 396, 1.24, a, 'abatido')
+    _orla(c, 120)
+    return 480, 300

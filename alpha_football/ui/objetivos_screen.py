@@ -147,7 +147,12 @@ def _liga(screen, estado, liga, c) -> None:
     M.vineta(screen, r)
     M.titulo_bloque(screen, r, "Local: liga", "", 36)
     x, ancho = r.x + 18, r.width - 36
-    _lineas(screen, f"Te piden: {obj.get('texto', '—')}", x, r.y + 56, ancho, 22, 'negrita', 1)
+    _lineas(screen, f"Te piden: {obj.get('texto', '—')}", x, r.y + 54, ancho, 22, 'negrita', 1)
+    if obj.get('escalon'):
+        from alpha_football.crecimiento import nombre_escalon
+        nombre = nombre_escalon(obj['escalon']).lower()
+        M.texto(screen, f"Piden por el nombre, no por el plantel: un club {nombre} no tiene excusas." if obj.get('por_tamano')
+                else f"La directiva pide según el tamaño del club: {nombre}.", (x, r.y + 77), 17, 'texto', M.GRIS, 'midleft', ancho, 14)
     pos, meta, jugado = c['puesto'], c['meta'], c['jugados'] > 0
     total = len(liga.equipos)
     if not jugado:
@@ -157,8 +162,8 @@ def _liga(screen, estado, liga, c) -> None:
         faltan = pos - meta
         que = (f"Te faltan {faltan} puesto{'s' if faltan != 1 else ''} para llegar al {meta}º." if faltan > 0
                else f"Dentro de la meta (puesto {meta} o mejor).")
-    d = M.texto(screen, cifra, (x, r.y + 98), 58, 'titulo', M.ROJO if jugado and pos > meta else M.TINTA, 'midleft')
-    M.texto(screen, que, (d.right + 14 if cifra else x, r.y + 100), 18, 'negrita', ancla='midleft', ancho=r.right - (d.right if cifra else x) - 32)
+    d = M.texto(screen, cifra, (x, r.y + 107), 48, 'titulo', M.ROJO if jugado and pos > meta else M.TINTA, 'midleft')
+    M.texto(screen, que, (d.right + 14 if cifra else x, r.y + 106), 18, 'negrita', ancla='midleft', ancho=r.right - (d.right if cifra else x) - 32)
     _marcador(screen, pygame.Rect(x, r.y + 134, ancho, 22), total, pos, meta, jugado)
     ref = int(obj.get('presupuesto_ref', 0) or 0)
     ancho = rect_boton(r).x - x - 12

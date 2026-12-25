@@ -16,7 +16,7 @@ from alpha_football.ui import figuras_tinta as F
 from alpha_football.ui import laminas as L
 from alpha_football.ui import manga as M
 
-from alpha_football import entrenadores as EN
+from alpha_football import crecimiento as CR, entrenadores as EN
 
 logger = logging.getLogger(__name__)
 
@@ -60,7 +60,7 @@ def filas(estado: dict) -> list:
             quedan = max(0, int(of.get('vence', 0)) - _jugadas(liga, mi)) if liga is not None and mi is not None else 0
             out.append({'origen': 'calif', 'club': of['club'], 'liga': of.get('liga', ''), 'club_id': of['club_id'],
                         'motivo': "Por tu calificación como DT", 'plazo': quedan,
-                        'detalle': _detalle(of.get('objetivo'), of.get('presupuesto', 0))})
+                        'detalle': _detalle(of.get('objetivo'), of.get('presupuesto', 0)), 'escalon': of.get('escalon')})
             if 'objetivo' not in of:        # oferta de un save viejo: se calcula del club
                 eq, lg = EN._club_por_id(estado, of['club_id'])
                 if eq is not None:
@@ -145,7 +145,9 @@ def _dibujar_oferta(screen, estado: dict, i: int, o: dict, foco: int, mouse_pos)
         screen.blit(L.retrato(L.dt_de(estado), 150, r.height - 2 * M.BORDE), (r.x + M.BORDE, r.y + M.BORDE))
     pygame.draw.line(screen, M.TINTA, (r.x + 153, r.y), (r.x + 153, r.bottom - 1), M.BORDE)
     x, w = r.x + 170, 620
-    M.texto(screen, o['club'], (x, r.y + 8), 38, 'titulo', ancho=w)
+    d = M.texto(screen, o['club'], (x, r.y + 8), 38, 'titulo', ancho=w - 150)
+    if o.get('escalon') or eq is not None:                  # las ofertas viejas no lo traen
+        M.etiqueta(screen, f"Club {CR.nombre_escalon(o.get('escalon') or CR.escalon(eq)).lower()}", (d.right + 14, d.centery - 2), 17, ancla='midleft')
     if eq is not None:
         M.texto(screen, f"{o['liga']}  ·  media {eq.ovr_promedio}  ·  va {EN.posicion(liga, eq)}º", (x, r.y + 52), 18, 'negrita', ancho=w)
     if o.get('detalle'):

@@ -40,6 +40,7 @@ PANTALLAS = (
     ("Préstamos", "Cedidos y prestados", 'plantilla_screen', {'plantilla_tab': 'prestamos'}),
     ("Cantera", "Juveniles", 'cantera_screen', {}),
     ("Ciudad deportiva", "Estadio, clínica, academia, obras y encargados", 'ciudad_screen', {}),
+    ("El club", "Su tamaño, los cinco pilares y su historia", 'crecimiento_screen', {}),
     ("Calendario", "Partidos día por día", 'calendario_screen', {}),
     ("Buscador de fichajes", "Negociar", 'buscador_screen', {}),
     ("Favoritos", "Los que sigues", 'favoritos_screen', {}),
