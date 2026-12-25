@@ -64,6 +64,7 @@ def opciones(partidas: list | None = None) -> list:
              ("Cargar partida", CANTIDADES[min(len(partidas), 5)], 'cargar'),
              ("Amistoso", "Un partido suelto, sin consecuencias", 'amistoso'),
              ("Copa Alpha", "Crea tu propio torneo personalizado", 'torneo'),
+             ("Retos", "Situaciones imposibles, o casi", 'retos'),
              ("Modo edición", "Clubes, jugadores, copas y colores", 'editor'),
              ("Opciones", "Sonido, pantalla y controles", 'opciones'),
              ("Salir", "Cerrar el juego", 'salir')]
@@ -75,7 +76,7 @@ def opciones(partidas: list | None = None) -> list:
 
 
 def rect_opcion(i: int) -> pygame.Rect:
-    return pygame.Rect(0, 250 + i * 52, 553, 50)
+    return pygame.Rect(0, 236 + i * 48, 553, 46)
 
 
 def botones(partidas: list | None = None) -> list:
@@ -305,8 +306,8 @@ def _pintar_panel(screen: pygame.Surface, estado: dict, vista: dict) -> None:
         elegida, y = _entre(1 - abs(foco - i)), rect_opcion(i).y
         if elegida > 0.01:
             x, ancho = dx - 30, 30 + (520 - i * 10) * elegida
-            _poligono(screen, [(x + 13, y), (x + ancho + 13, y), (x + ancho, y + 49), (x, y + 49)], ROJO)
-        _texto(screen, texto, 72 + dx + elegida * 12, y + 39, 44 if elegida > 0.5 else 38)
+            _poligono(screen, [(x + 13, y), (x + ancho + 13, y), (x + ancho, y + 45), (x, y + 45)], ROJO)
+        _texto(screen, texto, 72 + dx + elegida * 12, y + 36, 42 if elegida > 0.5 else 36)
     if t > 0.6:
         _texto(screen, vista['opciones'][estado['menu_foco']][1], 72, 690, 20, 'ArchivoNarrow-Bold.ttf')
         if estado.get('menu_error'):

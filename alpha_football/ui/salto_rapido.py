@@ -23,7 +23,7 @@ R_VENTANA = pygame.Rect(280, 20, 720, 478)
 R_CAJA = pygame.Rect(R_VENTANA.x + 18, R_VENTANA.y + 62, R_VENTANA.width - 36, 40)
 # Ni en el menú, ni en el partido, ni en las pantallas de las que no se puede salir a medias
 NO_SALE = {'menu', 'match_screen', 'prepartido_screen', 'despido_screen', 'veredicto_screen', 'contrato_dt_screen',
-           'resumen_temporada_screen', 'promo_releg_screen', 'gala_balon_screen', 'negociacion_screen', 'edit_screen'}
+           'resumen_temporada_screen', 'promo_releg_screen', 'gala_balon_screen', 'negociacion_screen', 'edit_screen', 'retos_screen'}
 TIPOS = {'pantalla': (0, "PANTALLA"), 'club': (1, "CLUB"), 'jugador': (2, "JUGADOR")}
 
 # (texto, detalle, pantalla, cosas que se ponen en el estado)

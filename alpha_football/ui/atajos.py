@@ -68,6 +68,7 @@ ATAJOS = {
     'crear_club': "Flechas Mover · Enter Elegir · Tab Campo · S Sorpréndeme · F Fundar ya · H Ayuda · ESC Volver",
     'historia_screen': "Enter Seguir · ← → Elegir · 1 2 3 Decidir · H Ayuda · ESC Saltar diálogo / Volver",
     'libro_screen': "↑ ↓ Historia · ← → Capítulo · H Ayuda · ESC Volver",
+    'retos_screen': "Flechas Mover · Enter Elegir · H Ayuda · ESC Volver",
     'album_screen': "1 2 3 Pestaña · ↑ ↓ RePág AvPág Jugador · Enter Ficha · F Filtro · C Club · S Orden · ← → Cambiar · H Ayuda · ESC Volver",
 }
 
@@ -118,6 +119,13 @@ def texto(nombre_pantalla: str, estado: dict) -> str:
             return ATAJOS['league_screen'].replace("ESC Salir", "ESC Inicio")
         if nombre_pantalla == 'prepartido_screen' and estado.get('prepartido_resultado'):   # v4.1.0
             return "↑ ↓ Desplazar · ← → Pestaña · Enter Continuar · H Ayuda"
+        if nombre_pantalla == 'retos_screen':
+            vista = (estado.get('retos') or {}).get('vista')
+            if vista == 'tanda':
+                return "← → Lado · ↑ ↓ Pateador · Enter Tirar · A Resolver sola · H Ayuda · ESC Salir"
+            if vista == 'final':
+                return "Enter Saltar o elegir · H Ayuda · ESC Volver"
+            return ATAJOS['retos_screen']
         if nombre_pantalla == 'contrato_dt_screen':
             return CONTRATO_DT[_modo_contrato(estado)]
         if nombre_pantalla == 'plantilla_screen':
