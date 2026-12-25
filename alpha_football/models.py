@@ -370,6 +370,7 @@ class Equipo:
     # balón parado: id del jugador que cobra (0 = el de mejor técnica)
     cobra_libres: int = 0
     cobra_corners: int = 0
+    capitan: int = 0                 # id del que lleva la cinta (0 = el de más liderazgo, ver capitan.py)
     # órdenes, papeles, marca y balón parado (ver ordenes.py); vacío = lo que manda el estilo
     ordenes: dict = field(default_factory=dict)
     # v2.3 (Fase 6): división actual del equipo (1 o 2). Se setea en el swap
@@ -498,6 +499,7 @@ class Equipo:
                             ("autobus", "defensiva", "normal", "ofensiva", "todo_o_nada") else "normal"),
                 cobra_libres=int(datos.get("cobra_libres", 0) or 0),
                 cobra_corners=int(datos.get("cobra_corners", 0) or 0),
+                capitan=int(datos.get("capitan", 0) or 0),
                 ordenes=_ordenes_limpias(datos.get("ordenes")),
                 puntos=int(datos.get("puntos", 0)),
                 pj=int(datos.get("pj", 0)),

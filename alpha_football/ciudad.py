@@ -201,6 +201,8 @@ def asegurar(estado: dict) -> Optional[dict]:
     c = todas.get(nombre_club(estado))
     if not isinstance(c, dict):
         c = todas[nombre_club(estado)] = {}
+    if not c:
+        c['propia'] = True                              # ya nace con la suya
     ref, niv = c.get('ref'), c.get('nivel')
     if not isinstance(ref, dict) or not isinstance(niv, dict) or any(k not in ref or k not in niv for k in ORDEN):
         base = _niveles_iniciales(estado)
@@ -214,7 +216,24 @@ def asegurar(estado: dict) -> Optional[dict]:
     for clave, tipo in (('ramas', dict), ('encargados', dict), ('estrenos', list), ('adornos', list)):
         if not isinstance(c.get(clave), tipo):
             c[clave] = tipo()
+    if not c.get('propia'):
+        _poner_al_dia(estado, c)
     return c
+
+
+def _poner_al_dia(estado: dict, c: dict) -> None:
+    """Una sola vez, a las partidas de antes de que cada club tuviera su ciudad: lo que nunca se tocó sube al nivel que ese club
+    tiene hoy, con su punto de partida (no da ventaja ni sube el mantenimiento). Lo construido, en obra o pedido se queda igual."""
+    c['propia'] = True
+    dc = _dc(estado)
+    oc = dc.get('objetivo_ciudad') if isinstance(dc.get('objetivo_ciudad'), dict) else {}
+    viejo = c.get('pedido') if isinstance(c.get('pedido'), dict) else {}
+    quietas = {o['k'] for o in c['obras']} | {oc.get('k'), viejo.get('k')}
+    for k, n in _niveles_iniciales(estado).items():
+        if k not in quietas and c['nivel'][k] == c['ref'][k] < n:
+            c['ref'][k] = c['nivel'][k] = n
+    if oc.get('tipo') in ('medio', 'pareja') and not oc.get('cumplido'):      # se medían con los niveles de antes: se pide otro
+        dc.pop('objetivo_ciudad')
 
 
 def _obra_valida(o) -> bool:

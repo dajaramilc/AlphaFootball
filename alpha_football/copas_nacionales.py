@@ -355,10 +355,10 @@ def _cerrar_copa(estado: dict, c: dict, p: dict) -> None:
             if eq is not None:
                 eq.balance = int(getattr(eq, 'balance', 0) or 0) + premio_campeon(pais)
         if pais == pais_user(estado) or campeon == user:
-            from alpha_football import noticias
+            from alpha_football import capitan, noticias
             noticias.publicar(estado, 'campeon', f"¡{campeon} gana la {nombre(pais)}!",
                               f"{marcador(p)}. {campeon} levanta la {nombre(pais)} y {finalista} mira el confeti "
-                              "desde lejos.", importancia=5 if campeon == user else 3)
+                              "desde lejos." + capitan.frase_copa(estado, campeon), importancia=5 if campeon == user else 3)
     except Exception as e:
         logger.error(f"copas_nacionales: no se pudo cerrar la copa de {pais}: {e}", exc_info=True)
     if campeon != user:

@@ -27,8 +27,8 @@ def bandeja(estado: dict) -> list:
     return estado.setdefault('datos_carrera', {}).setdefault('correo', [])
 
 
-def accion(pantalla: str, texto: str) -> dict:
-    return {'pantalla': pantalla, 'texto': texto}
+def accion(pantalla: str, texto: str, **extra) -> dict:
+    return {'pantalla': pantalla, 'texto': texto, **extra}
 
 
 # v0.4.10.0: NOTIFICACIONES = MENSAJES (lo personal) + CORREO (lo institucional del club)

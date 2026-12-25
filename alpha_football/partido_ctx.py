@@ -17,6 +17,7 @@ import random
 from dataclasses import dataclass, field
 from typing import Optional
 
+from alpha_football.capitan import del_partido
 from alpha_football.formaciones import puestos_detalle
 
 logger = logging.getLogger(__name__)
@@ -78,6 +79,7 @@ class EstadoPartido:
     estilos: dict = field(default_factory=dict)     # lado -> estilo cambiado SOLO para este partido
     reacciones: set = field(default_factory=set)    # (lado, qué) que la IA ya hizo
     planes: dict = field(default_factory=dict)      # lado -> órdenes cambiadas SOLO para este partido (ordenes.py)
+    capitanes: dict = field(default_factory=dict)   # lado -> su capitán (capitan.py); el bono vale mientras esté en la cancha
 
     def copia(self) -> 'EstadoPartido':
         """Copia independiente (listas/dicts nuevos; los Jugador son los mismos objetos)."""
@@ -94,7 +96,7 @@ class EstadoPartido:
             energia=dict(self.energia), moral=dict(self.moral),
             envion=dict(self.envion), atajadas=dict(self.atajadas), ambiente=self.ambiente,
             estilos=dict(self.estilos), reacciones=set(self.reacciones),
-            planes={k: dict(v) for k, v in self.planes.items()})
+            planes={k: dict(v) for k, v in self.planes.items()}, capitanes=dict(self.capitanes))
 
     def lado_de_equipo(self, equipo_id) -> Optional[str]:
         for lado, eid in self.ids_equipo.items():
@@ -126,6 +128,7 @@ def nuevo_estado(local, visitante, once_l: list, once_v: list, auto_l: bool = Tr
             _registrar(ctx, lado, j, 0)
     for lado, eq in (('l', local), ('v', visitante)):
         _ubicar(ctx, eq, ctx.en_cancha[lado])
+        ctx.capitanes[lado] = del_partido(eq, ctx.en_cancha[lado])
     return ctx
 
 

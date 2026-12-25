@@ -174,6 +174,7 @@ from alpha_football.partido_ctx import (  # noqa: E402  v4.0.0
     clave as _clave)
 from alpha_football import ordenes as _O  # noqa: E402
 from alpha_football import carriles as _C  # noqa: E402
+from alpha_football.capitan import factor as _factor_capitan  # noqa: E402
 from alpha_football.energia import (  # noqa: E402  v4.0.0
     PROB_LESION_90, factor_lesion, duracion_lesion)
 
@@ -1090,6 +1091,8 @@ def procesar_minuto(
         if ctx is not None:
             r_a = _rend(ctx, atacante, len(ja))
             r_d = _rend(ctx, defensor, len(jd))
+            ma *= _factor_capitan(ctx, lado_a, atacante)
+            md *= _factor_capitan(ctx, lado_d, defensor)
         if jugada == "libre":   # directo: la técnica del cobrador contra el arquero
             precision = _D.PROB_LIBRE_PUERTA + _D.PESO_LIBRE * (atacante.tecnica - 80)
             resultado = "puerta" if random.random() < precision * ma else "tiro"

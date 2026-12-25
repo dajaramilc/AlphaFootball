@@ -500,8 +500,11 @@ def _cambio_de_escalon(estado: dict, temporada: int, h: dict) -> None:
     if sube:
         impulso_moral(estado, mi, 5, 'escalon')
     else:                   # lo siente todo el plantel, y más las figuras que piden un club más grande
+        from alpha_football import capitan
+        cap = capitan.de(mi)
+        parte = 2 if cap is not None and capitan.convence(cap) else 1        # un capitán que manda aguanta al grupo
         for j in mi.jugadores:
-            j.moral = max(0, int(j.moral) - (12 if escalon_pedido(j.overall) > h['esc'] else 4))
+            j.moral = max(0, int(j.moral) - (12 if escalon_pedido(j.overall) > h['esc'] else 4) // parte)
 
 
 def _correo(estado: dict, h: dict) -> None:

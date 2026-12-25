@@ -17,7 +17,7 @@ import logging
 import random
 from typing import Optional
 
-from alpha_football import noticias as N
+from alpha_football import capitan, noticias as N
 from alpha_football.paises import PAISES
 from alpha_football.posiciones import puesto_de
 
@@ -595,7 +595,7 @@ def _titulo_liga(estado: dict, liga, tuya: bool) -> int:
         titular = N.titular(f"{lider.nombre} se proclama campeón de {liga.nombre}",
                             f"{lider.nombre}, campeón de {liga.nombre}", f"{lider.nombre} es campeón")
         cuerpo = (f"{lider.nombre} termina primero en {liga.nombre} ({pais}) con {est['puntos']} puntos y se lleva el "
-                  f"título de la temporada {nombre_t}.")
+                  f"título de la temporada {nombre_t}.{capitan.frase_copa(estado, lider)}")
         clave = ganado
     else:
         titular = N.titular(f"{lider.nombre} asegura el título de {liga.nombre}", f"{lider.nombre} asegura el título",
@@ -628,7 +628,7 @@ def anunciar_copa(estado: dict, c: Optional[dict]) -> int:
     campeon = c['campeon']
     N.publicar(estado, 'campeon',
                N.titular(f"{campeon} es el campeón de la {copa}", f"{campeon} gana la {copa}", f"La {copa} ya tiene campeón"),
-               f"{campeon} conquista la {copa} de la temporada {nombre_t}.", importancia=5, clave=clave)
+               f"{campeon} conquista la {copa} de la temporada {nombre_t}.{capitan.frase_copa(estado, campeon)}", importancia=5, clave=clave)
     return 1
 
 
@@ -736,7 +736,7 @@ def _cierre_campeones(estado: dict, liga, campeon_liga, campeones_copas, kw: dic
         ganado = _clave_liga(estado, liga, True, kw['temporada']) + ":final"
         if not _anunciado(estado, ganado):
             N.publicar(estado, 'campeon', f"{nombre} es campeón de {liga.nombre}",
-                       f"{nombre} gana {liga.nombre} y se lleva el título de la temporada {nombre_t}.",
+                       f"{nombre} gana {liga.nombre} y se lleva el título de la temporada {nombre_t}.{capitan.frase_copa(estado, nombre)}",
                        importancia=5, clave=f"camp:{kw['temporada']}:liga", **kw)
             _anotar(estado, ganado)
             n += 1
@@ -752,7 +752,7 @@ def _cierre_campeones(estado: dict, liga, campeon_liga, campeones_copas, kw: dic
             continue                               # se anunció en cuanto se jugó la final
         _anotar(estado, ya)
         N.publicar(estado, 'campeon', f"{nombre} gana la {copa}",
-                   f"{nombre} conquista la {copa} de la temporada {nombre_t}.",
+                   f"{nombre} conquista la {copa} de la temporada {nombre_t}.{capitan.frase_copa(estado, nombre)}",
                    importancia=5, clave=f"camp:{kw['temporada']}:{tipo}", **kw)
         n += 1
     return n

@@ -96,6 +96,9 @@ def _ir(estado: dict, msg: dict) -> Optional[str]:
         return None
     from alpha_football.ui.league_screen import _abrir
     destino = _abrir(estado, acc['pantalla'])
+    if acc.get('ventana') == 'capitan' and destino == 'team_screen':
+        from alpha_football.ui import capitan_ventana
+        capitan_ventana.abrir(estado)
     estado['volver_notif'] = destino            # v0.4.11.0: VOLVER/ESC regresa a este mensaje
     if destino == 'league_screen':              # el destino es una pestaña del hub
         estado['volver_notif_tab'] = estado.get('hub_tab')

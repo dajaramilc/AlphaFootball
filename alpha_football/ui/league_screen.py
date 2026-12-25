@@ -1508,6 +1508,12 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         except Exception as e_dt:
             logger.error(f"Error en contrato/objetivo de copa: {e_dt}")
 
+        try:     # la cinta siempre en un brazo: el hub avisa si no hay capitán o si el tuyo se fue
+            from alpha_football import capitan
+            capitan.revisar(estado)
+        except Exception as e_cap:
+            logger.error(f"Error al revisar al capitán: {e_cap}")
+
         info = _info_partido(estado, liga, mi_equipo)
         partido_usuario, esta_finalizada, fase_copa, _rival = info
         jugados = sorted(

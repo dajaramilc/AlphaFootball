@@ -16,7 +16,8 @@ from alpha_football.ui import finanzas_comun as FC
 from alpha_football import forma as FO, posiciones as PS, sanciones as S
 from alpha_football.cantera_vida import pot_orden, pot_texto
 from alpha_football.energia import texto_lesion
-from alpha_football.ui import comparar, entrenamiento_screen as ENT, explicaciones as EXP, ficha_jugador as FJ
+from alpha_football import capitan as K
+from alpha_football.ui import capitan_ventana as CV, comparar, entrenamiento_screen as ENT, explicaciones as EXP, ficha_jugador as FJ
 from alpha_football.ui import manga as M, navegacion
 from alpha_football.ui.theme import draw_gradient_bg
 
@@ -348,7 +349,8 @@ def acciones_ficha(estado: dict, j) -> list:
     return [('renovar', "RENOVAR (R)", pygame.K_r),
             ('transferible', _texto_transferible(j, True), pygame.K_t),
             ('lista_prestamo', "EN LISTA (P)" if en_lista(estado, j) else "PRÉSTAMO (P)", pygame.K_p),
-            ('curso', "CURSO (C)", pygame.K_c), ('liberar', "LIBERAR (L)", pygame.K_l), ('cerrar', "CERRAR (Esc)", None)]
+            ('curso', "CURSO (C)", pygame.K_c),
+            ('capitan', "CAPITÁN (B)" if K.elegido(estado['mi_equipo']) is j else "HACER CAPITÁN (B)", pygame.K_b), ('liberar', "LIBERAR (L)", pygame.K_l), ('cerrar', "CERRAR (Esc)", None)]
 
 
 def _texto_transferible(j, corto: bool = False) -> str:
@@ -380,6 +382,9 @@ def _accion(estado: dict, clave: str, jugadores: list, sel: int) -> Optional[str
         _pedir_liberar(estado, j)
     elif clave == 'dorsal':
         abrir_dorsal(estado, j)
+    elif clave == 'capitan':
+        estado.pop('plantilla_ficha', None)
+        CV.abrir(estado, j)
     elif clave == 'curso':
         estado.pop('plantilla_ficha', None)
         estado['plantilla_tab'] = 'entrenamiento'
@@ -499,6 +504,7 @@ def _dibujar_lista(screen, estado, jugadores: list, orden: list, sel: int, scrol
         def goles(jug):
             return jug.goles
     xs = {c: x for c, _t, x in COLUMNAS}
+    cap = K.de(estado['mi_equipo'])
     for i in range(min(FILAS_VISIBLES, len(orden) - scroll)):
         k = scroll + i
         idx = orden[k]
@@ -509,8 +515,10 @@ def _dibujar_lista(screen, estado, jugadores: list, orden: list, sel: int, scrol
         M.texto(screen, j.dorsal or '', (xs['dorsal'] + 16, yc + 1), 32, 'titulo', color, 'center')
         FJ.chip_puesto(screen, (xs['pos'], yc - 14, 50, 28), PS.puesto_de(j))
         estados = estados_de(estado, j)
-        M.texto(screen, j.nombre_corto, (xs['nombre'], yc - 13), 21, 'negrita' if idx in titulares else 'texto', color,
-                'midleft', 196, 16)
+        d = M.texto(screen, j.nombre_corto, (xs['nombre'], yc - 13), 21, 'negrita' if idx in titulares else 'texto', color,
+                    'midleft', 196 - (24 if j is cap else 0), 16)
+        if j is cap:
+            EXP.registrar(M.letra_c(screen, (d.right + 14, yc - 13)), 'capitan')
         if estados:
             _dibujar_etiquetas(screen, estados, xs['nombre'], yc + 14, 198, tinta)
         else:
@@ -542,7 +550,7 @@ def _dibujar_lista(screen, estado, jugadores: list, orden: list, sel: int, scrol
 
 
 def _extras(j) -> list:
-    out = [(f"Amarillas: {S.texto_amarillas(j)}", 'azul')]
+    out = [(f"Amarillas: {S.texto_amarillas(j)}", 'azul'), (f"Liderazgo: {K.liderazgo(j)} de 100", 'azul')]
     p = getattr(j, 'prestamo', None)
     if p:
         out.insert(0, (f"A préstamo de {p['dueno']}, vuelve J{p['vuelve'][1]} T{p['vuelve'][0]}", 'dorado'))
@@ -936,6 +944,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             _dibujar_overlay_liberar(screen, estado, jugadores, mouse_pos)
         if estado.get('plantilla_dorsal') is not None:
             _dibujar_dorsal(screen, estado, mi_equipo, mouse_pos)
+        CV.dibujar(screen, estado, mouse_pos)
         _dibujar_aviso(screen, estado)
         return None
     except Exception as e:
@@ -981,6 +990,11 @@ def _atender(estado: dict, mi_equipo, tab: str, teclas: list, click, rueda: int)
         return None
     if estado.get('plantilla_dorsal') is not None:            # la ventana de los números, también
         _atender_dorsal(estado, mi_equipo, teclas, click)
+        return None
+    if estado.get('capitan_ventana') is not None:             # y la de la cinta
+        texto = CV.manejar(estado, teclas, click)
+        if texto:
+            _avisar(estado, texto)
         return None
     orden, sel, scroll = _seleccion(estado, jugadores, tab)
     if estado.get('plantilla_ficha'):
@@ -1038,7 +1052,7 @@ def _atender(estado: dict, mi_equipo, tab: str, teclas: list, click, rueda: int)
     visibles, clave_scroll = (FILAS_CONTRATOS, 'contratos_scroll') if contratos else (FILAS_VISIBLES, 'plantilla_scroll')
     scroll += rueda
     atajos = {pygame.K_t: 'transferible', pygame.K_l: 'liberar', pygame.K_r: 'renovar', pygame.K_p: 'lista_prestamo',
-              pygame.K_c: 'curso', pygame.K_n: 'dorsal', pygame.K_v: 'ficha', pygame.K_RETURN: 'ficha', pygame.K_KP_ENTER: 'ficha'}
+              pygame.K_c: 'curso', pygame.K_n: 'dorsal', pygame.K_b: 'capitan', pygame.K_v: 'ficha', pygame.K_RETURN: 'ficha', pygame.K_KP_ENTER: 'ficha'}
     for k in teclas:
         if orden and k in (pygame.K_UP, pygame.K_DOWN):
             pos = max(0, min(len(orden) - 1, orden.index(sel) + (1 if k == pygame.K_DOWN else -1)))

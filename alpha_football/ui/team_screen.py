@@ -14,6 +14,7 @@ import logging
 from functools import lru_cache
 from typing import Optional, Any, Dict, List
 
+from alpha_football import capitan as K
 from alpha_football import formaciones as F
 from alpha_football import duelos as D
 from alpha_football import forma as FORMA            # v0.4.26.0
@@ -35,7 +36,7 @@ except ImportError as error_pygame:
 
 from alpha_football.ui import manga as M, navegacion, personajes  # noqa: E402
 from alpha_football.ui.theme import draw_gradient_bg              # noqa: E402
-from alpha_football.ui import comparar, explicaciones as EXP, ficha_jugador as FJ, ordenes_panel as OP, tacticas_ventana as TV   # noqa: E402
+from alpha_football.ui import capitan_ventana as CV, comparar, explicaciones as EXP, ficha_jugador as FJ, ordenes_panel as OP, tacticas_ventana as TV   # noqa: E402
 
 # Posiciones en campo para formacion 4-3-3 (Fracciones relativas)
 POSICIONES_CAMPO_433 = [
@@ -75,8 +76,8 @@ R_BANCO_TOGGLE = pygame.Rect(_BANCO.right - 144, _BANCO.y + 6, 134, 26)
 R_BANCO_PREV = pygame.Rect(R_BANCO_TOGGLE.x - 80, _BANCO.y + 6, 34, 26)
 R_BANCO_NEXT = pygame.Rect(R_BANCO_TOGGLE.x - 42, _BANCO.y + 6, 34, 26)
 # balón parado: botones al pie de la ficha (atributo del equipo, texto)
-R_VER_FICHA, R_COMPARAR, R_COBRA_LIBRES, R_COBRA_CORNERS = (
-    pygame.Rect(_FICHA.x + 14 + n * 103, _FICHA.bottom - 34, 97, 26) for n in range(4))
+R_VER_FICHA, R_COMPARAR, R_COBRA_LIBRES, R_COBRA_CORNERS, R_CAPITAN = (
+    pygame.Rect(_FICHA.x + x, _FICHA.bottom - 34, w, 26) for x, w in ((12, 54), (70, 86), (160, 84), (248, 78), (330, 94)))
 ACCIONES_FICHA = [('cerrar', "CERRAR (Esc)", pygame.K_v)]
 _COBRADORES = (("cobra_libres", R_COBRA_LIBRES, "TIRO LIBRE", "Tiros libres"),
                ("cobra_corners", R_COBRA_CORNERS, "CÓRNERS", "Córners"))
@@ -94,7 +95,7 @@ def _salir_direccion(estado, es_amistoso, modo_prepartido):
     for k in ('_original_cobradores', '_original_alignment', '_original_convocados', '_original_formacion',
               '_original_estilo', '_original_mentalidad', '_original_subs', '_original_salieron',
               '_original_ordenes', 'team_sel', 'team_res_page', 'team_view', 'team_tacticas', 'team_ordenes',
-              'team_foco_ordenes', 'team_ficha'):
+              'team_foco_ordenes', 'team_ficha', 'capitan_ventana'):
         estado.pop(k, None)
     if es_amistoso:
         estado.pop('team_contexto', None)
@@ -205,7 +206,7 @@ def _fondo_ficha(tam: tuple, oscuro: bool) -> pygame.Surface:
 
 
 def _dibujar_titular(screen, j, puesto: str, r: pygame.Rect, equipo=None, sel=False, encima=False, aviso=None, baja=None,
-                     amarilla=False, energia=None, nota=None) -> None:
+                     amarilla=False, energia=None, nota=None, capitan: bool = False) -> None:
     """La ficha del titular: la media, su cara y la placa «Apellido, PUESTO». Roja: seleccionado. Con ! rinde menos ahí."""
     arquero = puesto == 'POR'
     pygame.draw.rect(screen, M.PAPEL, r.inflate(6, 6))
@@ -236,6 +237,8 @@ def _dibujar_titular(screen, j, puesto: str, r: pygame.Rect, equipo=None, sel=Fa
     if energia is not None:
         pygame.draw.rect(screen, M.PAPEL, (r.x, placa.y - 7, r.width, 7))
         _barra_energia(screen, r.x + 3, placa.y - 6, r.width - 6, energia)
+    if capitan:
+        M.letra_c(screen, (r.right - 14, placa.y - 19))
     # lo que hay que saber de él va bajo la media; en las fichas bajas no cabe y va arriba a la derecha
     baja_o_tarjeta = baja or ('amarilla' if amarilla else None)       # amonestado: cuidado con la 2ª
     holgada = placa.y - num.bottom >= 26
@@ -337,13 +340,19 @@ def _dibujar_ficha(screen, estado, mi_equipo, alin, jsel, sel, en_partido: bool,
         for n, linea in enumerate(M.lineas(reglas, r.width - 28, 18, maximo=3)):
             M.texto(screen, linea, (x, r.y + 46 + n * 21), 18)
         pygame.draw.line(screen, M.TINTA, (x, r.y + 116), (r.right - 14, r.y + 116), 2)
-        M.texto(screen, "Balón parado", (x, r.y + 136), 24, 'titulo', ancla='midleft')
+        M.texto(screen, "La cinta y el balón parado", (x, r.y + 134), 24, 'titulo', ancla='midleft')
         once = [mi_equipo.jugadores[i] for i in alin.titulares if 0 <= i < len(mi_equipo.jugadores)]
         for n, (attr, _r, _t, nombre_c) in enumerate(_COBRADORES):
             c = D.cobrador(mi_equipo, once, attr)
             a_mano = getattr(mi_equipo, attr, 0) == c.id
-            M.texto(screen, f"{nombre_c}: {c.apellido}{'' if a_mano else ' (automático)'}", (x, r.y + 163 + n * 22), 18,
-                    ancla='midleft', ancho=r.width - 28)
+            M.texto(screen, f"{nombre_c}: {c.apellido}{'' if a_mano else ' (automático)'}", (x, r.y + 176 + n * 19), 17,
+                    ancla='midleft', ancho=R_CAPITAN.x - x - 8)
+        cap, lleva = K.de(mi_equipo), K.de(mi_equipo, once)
+        if cap is not None:
+            d = M.texto(screen, f"Capitán: {cap.apellido}" + ("" if lleva is cap else f". Hoy sale con ella {lleva.apellido}"), (x, r.y + 157), 17, 'negrita',
+                        ancla='midleft', ancho=r.width - 28, minimo=14)
+            EXP.registrar(d, 'capitan')
+        _boton_capitan(screen, estado, mi_equipo, None, en_partido, mouse_pos)
         return
     baja = baja_de(estado, jsel, en_partido)
     letrero, color = {'campo': "Titular", 'banco': "Banco", 'reserva': "Reserva"}[sel[0]], M.TINTA
@@ -387,7 +396,7 @@ def _dibujar_ficha(screen, estado, mi_equipo, alin, jsel, sel, en_partido: bool,
                     f"Personalidad: {PERSONALIDAD_TXT.get(getattr(jsel, 'personalidad', ''), 'normal')}.", (x, r.y + 162), 15,
             ancla='midleft', ancho=r.width - 28)
     EXP.registrar((x, r.y + 152, r.width - 28, 20), 'rasgo')
-    for b, texto in ((R_VER_FICHA, "FICHA (V)"), (R_COMPARAR, "COMPARAR (X)")):
+    for b, texto in ((R_VER_FICHA, "FICHA"), (R_COMPARAR, "COMPARAR")):
         M.boton(screen, b, texto, b.collidepoint(mouse_pos), px=15)
     if jsel.posicion != 'POR':      # quién cobra: otro clic en el marcado vuelve a automático
         for attr, b, texto, _n in _COBRADORES:
@@ -396,6 +405,18 @@ def _dibujar_ficha(screen, estado, mi_equipo, alin, jsel, sel, en_partido: bool,
             navegacion.registrar(b, texto)
             M.texto(screen, f"{'✓ ' if suyo else ''}{'T. LIBRES' if attr == 'cobra_libres' else 'CÓRNERS'}", b.center, 15,
                     'negrita', M.PAPEL if suyo or b.collidepoint(mouse_pos) else M.TINTA, 'center', b.width - 6)
+    _boton_capitan(screen, estado, mi_equipo, jsel, en_partido, mouse_pos)
+
+
+def _elige_capitan(estado, mi_equipo, en_partido: bool) -> bool:
+    """La cinta se da en tu club de la carrera y con el balón quieto."""
+    return not en_partido and mi_equipo is estado.get('mi_equipo') and not estado.get('torneo_libre') and not estado.get('reto_partido')
+
+
+def _boton_capitan(screen, estado, mi_equipo, jsel, en_partido: bool, mouse_pos) -> None:
+    if _elige_capitan(estado, mi_equipo, en_partido):
+        M.boton(screen, R_CAPITAN, "CAPITÁN (C)", R_CAPITAN.collidepoint(mouse_pos), marcado=jsel is not None and K.elegido(mi_equipo) is jsel, px=15)
+        EXP.registrar(R_CAPITAN, 'capitan')
 
 
 def _flash(estado, msg, seg=2.0):
@@ -499,7 +520,7 @@ def _barra_energia(screen, x, y, ancho, e, alto: int = 5) -> None:
 
 
 def _dibujar_tarjeta(screen, rect, j, seleccionada, hover, sustituido=False, energia=None, baja=None,
-                     amarilla=False):
+                     amarilla=False, capitan=False):
     """Un suplente o reserva: media, apellido, puesto y moral (o por qué no puede jugar) y energía."""
     fuera = bool(baja) or sustituido or getattr(j, 'lesion_dias', 0) > 0
     fondo = M.ROJO if seleccionada else (M.PISTA if hover else (M.TONO if fuera else M.PAPEL))
@@ -507,7 +528,7 @@ def _dibujar_tarjeta(screen, rect, j, seleccionada, hover, sustituido=False, ene
     pygame.draw.rect(screen, fondo, rect)
     M.texto(screen, j.overall, (rect.x + 20, rect.centery - 2), 27, 'titulo', color if not fuera or seleccionada else M.GRIS, 'center')
     pygame.draw.line(screen, M.TINTA, (rect.x + 39, rect.y), (rect.x + 39, rect.bottom - 1), 2)
-    x, ancho = rect.x + 47, rect.width - 47 - (28 if baja or amarilla else 6)
+    x, ancho = rect.x + 47, rect.width - 47 - (28 if baja or amarilla else 6) - (22 if capitan else 0)
     M.texto(screen, getattr(j, 'apellido', '') or j.nombre, (x, rect.y + 9), 16, 'negrita', color, 'midleft', ancho)
     if baja == 'roja':
         from alpha_football.sanciones import partidos_sancion as _ps
@@ -525,6 +546,8 @@ def _dibujar_tarjeta(screen, rect, j, seleccionada, hover, sustituido=False, ene
                    float(getattr(j, 'energia', 100.0)) if energia is None else energia, 4)   # v3.1.0
     if baja or amarilla:
         _icono_baja(screen, baja or 'amarilla', (rect.right - 14, rect.y + 13))
+    if capitan:
+        M.letra_c(screen, (rect.right - (36 if baja or amarilla else 13), rect.y + 12))
 
 
 SUBS_MAX_PARTIDO = 5
@@ -619,7 +642,9 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
     ficha = estado.get('team_ficha')          # la ficha completa, encima de todo
     if ficha is not None and not any(x is ficha for x in jugadores):
         ficha = estado.pop('team_ficha') and None
-    if form_abierto or afines_abierto or ventana_tac or ficha is not None:
+    con_capitan = _elige_capitan(estado, mi_equipo, en_partido)
+    ventana_cap = con_capitan and estado.get('capitan_ventana') is not None
+    if form_abierto or afines_abierto or ventana_tac or ventana_cap or ficha is not None:
         popup_keys, key_events = key_events, []
         popup_click, click_pos = click_pos, None
     r_t_prev, r_t_next = rc['tact_prev'], rc['tact_next']
@@ -639,6 +664,7 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
     _dibujar_cancha(screen, _CAMPO)
     detalle = F.puestos_detalle(alin.formacion)
     hits = []   # (rect, seleccion)
+    cap = K.de(mi_equipo)
     for k in range(len(detalle)):
         if k >= len(alin.titulares) or not (0 <= alin.titulares[k] < len(jugadores)):
             continue
@@ -649,7 +675,7 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
         _dibujar_titular(screen, j, detalle[k], area, mi_equipo, sel == ('campo', k), area.collidepoint(mouse_pos),
                          PS.color(PS.rendimiento(j, detalle[k])), baja_de(estado, j, en_partido),
                          bool(amarillas_de(estado, j, en_partido)), _energia_de(estado, j, en_partido),
-                         texto_nota_vivo(j, estado) if en_partido else None)
+                         texto_nota_vivo(j, estado) if en_partido else None, j is cap)
 
     _dibujar_tactica(screen, mi_equipo, alin, ment, mouse_pos)
 
@@ -696,7 +722,7 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
         fuera_partido = en_partido and s_[0] == 'banco' and alin.convocados[s_[1]] in salieron
         _dibujar_tarjeta(screen, rect, j, sel == s_, rect.collidepoint(mouse_pos), fuera_partido,
                          _energia_de(estado, j, en_partido), baja=baja_de(estado, j, en_partido),
-                         amarilla=bool(amarillas_de(estado, j, en_partido)))
+                         amarilla=bool(amarillas_de(estado, j, en_partido)), capitan=j is cap)
     if ver_reservas and not reservas:
         for n, linea in enumerate(("Aquí no hay nadie.", "Toda la plantilla está en el once o en el banco.")):
             M.texto(screen, linea, (_BANCO.centerx, _BANCO.centery + n * 24), 18, color=M.PAPEL, ancla='center')
@@ -786,6 +812,8 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
             accion = 'toggle'
         elif ev.key == pygame.K_t and con_tacticas:
             accion = 'tacticas'
+        elif ev.key == pygame.K_c and con_capitan:
+            accion = 'capitan'
         elif ev.key == pygame.K_p:
             accion = 'ordenes'
         elif ev.key in (pygame.K_v, pygame.K_x):
@@ -817,6 +845,8 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
             accion = 'ficha'
         elif jsel is not None and R_COMPARAR.collidepoint(click_pos):
             accion = 'comparar'
+        elif con_capitan and R_CAPITAN.collidepoint(click_pos):
+            accion = 'capitan'
         elif jsel is not None and jsel.posicion != 'POR' and any(c[1].collidepoint(click_pos) for c in _COBRADORES):
             attr, _r, _t, nombre_c = next(c for c in _COBRADORES if c[1].collidepoint(click_pos))
             nuevo = 0 if getattr(mi_equipo, attr, 0) == jsel.id else jsel.id
@@ -874,8 +904,15 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
     if ventana_tac:
         TV.manejar(estado, popup_keys, popup_click, _flash)
         TV.dibujar(screen, estado, mouse_pos)
+    if ventana_cap:
+        texto = CV.manejar(estado, [ev.key for ev in popup_keys], popup_click)
+        if texto:
+            _flash(estado, texto, 3.0)
+        CV.dibujar(screen, estado, mouse_pos)
     if accion == 'tacticas':
         TV.abrir(estado)
+    elif accion == 'capitan':
+        CV.abrir(estado, jsel)
     elif accion == 'ordenes':
         OP.abrir(estado, mi_equipo, alin, en_partido)
     elif accion == 'soltar':

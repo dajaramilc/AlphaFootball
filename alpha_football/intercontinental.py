@@ -270,10 +270,10 @@ def _cerrar(estado: dict, reg: dict) -> None:
     reg['historial'].append({'anio': reg['anio'], 'campeon': campeon, 'finalista': finalista,
                              'marcador': marcador(reg)})
     try:
-        from alpha_football import noticias
+        from alpha_football import capitan, noticias
         noticias.publicar(estado, 'campeon', f"¡{campeon} gana la {nombre_copa('intercontinental')}!",
                           f"{marcador(reg)}. {campeon} es el mejor club del mundo y se lleva {_mm(PREMIO_CAMPEON)}; "
-                          f"{finalista} cobra {_mm(PREMIO_FINALISTA)} como finalista.", importancia=5)
+                          f"{finalista} cobra {_mm(PREMIO_FINALISTA)} como finalista." + capitan.frase_copa(estado, campeon), importancia=5)
     except Exception as e:
         logger.error(f"intercontinental: no se pudo publicar al campeón: {e}")
     if campeon == user:

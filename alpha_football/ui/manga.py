@@ -480,6 +480,16 @@ def etiqueta(screen, t, pos, px: int = 15, color=TINTA, ancla: str = 'topleft', 
     return r
 
 
+def letra_c(screen, centro: tuple) -> pygame.Rect:
+    """La «C» del capitán, en su cinta."""
+    r = pygame.Rect(0, 0, 18, 18)
+    r.center = (int(centro[0]), int(centro[1]))
+    pygame.draw.rect(screen, PAPEL, r)
+    pygame.draw.rect(screen, TINTA, r, 2)
+    texto(screen, "C", r.center, 15, 'negrita', TINTA, 'center')
+    return r
+
+
 # ════════════════════════════════════════════════════════════ piezas que se pulsan
 
 def _pulsado(rect) -> bool:

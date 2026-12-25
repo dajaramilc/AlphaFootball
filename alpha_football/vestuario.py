@@ -101,6 +101,7 @@ def impulso_moral(estado: dict, equipo, cantidad: int, motivo: str) -> int:
         return 0
 
 
+MORAL_CAPITAN = 1     # lo que suma ganar con un capitán líder en la cancha
 MORAL_ENEMIGO = 2     # contra un enemigo, ganar o perder pega el doble
 
 
@@ -122,6 +123,10 @@ def actualizar_moral(equipo, reporte: list, gf: int, gc: int, es_clasico: bool, 
     hay_lider = any(j.personalidad == 'lider' and j.id in jugaron_ids for j in js)
     if d_equipo < 0 and hay_lider:
         d_equipo = _mitad(d_equipo)
+    from alpha_football import capitan
+    cap = capitan.de(equipo)
+    if cap is not None and cap.id in jugaron_ids and capitan.es_lider(cap):     # con la cinta puesta se nota más
+        d_equipo = _mitad(d_equipo) if d_equipo < 0 else d_equipo + (MORAL_CAPITAN if gano else 0)
     top5 = {id(j) for j in sorted(js, key=lambda x: -x.overall)[:5]}
     media_plantel = sum(j.overall for j in js) / len(js) if js else 0
     salida = {'quejas': [], 'pide_salir': []}       # v4.4.0: 'quejas' ya no se usa (salidas.py escribe)
@@ -307,6 +312,8 @@ def post_partido_user(estado: dict, user_eq, rival, gf: int, gc: int, reporte: l
         from alpha_football import enemigos as EN
         res = actualizar_moral(user_eq, reporte, gf, gc, clasico, jugaron, rng=azar, no_disponibles=no_disp,
                                enemigo=EN.es_enemigo(estado, rival.nombre))
+        from alpha_football import capitan
+        capitan.partido(estado, user_eq, reporte, jugaron)
         if abs(gf - gc) >= EN.GOLES_GOLEADA:     # golear o que te goleen deja huella
             EN.sumar(estado, rival.nombre, 'goleada')
         # v0.4.26.0 (ítem 15): ganar después de 3+ partidos sin ganar levanta al vestuario (+10 a todos).

@@ -222,7 +222,7 @@ def test_moral_reglas():
     V.actualizar_moral(eq, _rep(once, 6.0), 0, 1, True, ids)
     assert all(j.moral == 60 for j in once)                   # v4.5.0: (−1 derrota −4 clásico) ×2
     for j in js: j.moral, j.personalidad, j.jornadas_sin_jugar = 70, 'normal', 0
-    once[0].personalidad = 'lider'
+    once[0].personalidad, eq.capitan = 'lider', once[1].id     # líder sin la cinta
     V.actualizar_moral(eq, _rep(once, 6.0), 0, 1, True, ids)
     assert all(j.moral == 70 + 2 * V._mitad(V.MORAL_DERROTA + V.MORAL_CLASICO_PERDIDO) for j in once)   # líder: mitad, ×2
     j0 = js[0]; j0.moral, j0.salario, j0.personalidad = 70, 1, 'mercenario'

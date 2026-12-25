@@ -34,7 +34,7 @@ ATAJOS = {
     'momentos_screen': "Flechas Elegir · Enter Volver a ver · RePág AvPág Página · H Ayuda · ESC Volver",
     'rivales_screen': "↑ ↓ RePág AvPág Rival · H Ayuda · ESC Volver",
     'career_screen': "↑ ↓ Desplazar · L Logros · R Rivales · B Libro · H Ayuda · ESC Volver",
-    'team_screen': "Espacio Cambiar · Enter OK · V Ficha · X Comparar · A Auto · R Reservas · T Tácticas · P Órdenes · [ ] Dibujo · - = Estilo · H Ayuda · ESC Atrás",
+    'team_screen': "Espacio Cambiar · Enter OK · V Ficha · X Comparar · A Auto · R Reservas · T Tácticas · C Capitán · P Órdenes · [ ] Dibujo · - = Estilo · H Ayuda · ESC Atrás",
     'options_screen': "Flechas Mover · Enter Elegir · - = Volumen · H Ayuda · ESC Volver",
     'prepartido_screen': "1-4 Opción · 5-7 Táctica · ↑ ↓ Mover · Enter Elegir · H Ayuda · ESC Volver",
     'ofertas_screen': "Tab Sección · ↑ ↓ ← → Mover · A Aceptar · R Rechazar · Enter Elegir · H Ayuda · ESC Volver",
@@ -44,7 +44,7 @@ ATAJOS = {
     'edit_screen': "Tab Pestaña · ↑ ↓ Lista · → Plantilla · ← Clubes · Ctrl+S Guardar · Ctrl+Z Deshacer · Enter Confirmar texto · H Ayuda · ESC Menú",
     'promo_releg_screen': "Enter Continuar · H Ayuda · ESC Continuar",
     'otras_ligas_screen': "↑ ↓ País · ← → División · C Copas · H Ayuda · ESC Volver",   # v3.8.0
-    'plantilla_screen': "Enter Ficha · X Comparar · Tab Pestaña · F Línea · S Orden · C Curso · N Dorsal · T Vender · R Renovar · P Prestar · L Liberar · H Ayuda · ESC Volver",
+    'plantilla_screen': "Enter Ficha · X Comparar · Tab Pestaña · F Línea · S Orden · C Curso · B Capitán · N Dorsal · T Vender · R Renovar · P Prestar · L Liberar · H Ayuda · ESC Volver",
     'cantera_screen': "Tab Pestaña · Flechas Mover · S Subir · P Plan · T Prestar · C Contrato · D Decidir · L Liberar · H Ayuda · ESC Volver",
     'ciudad_screen': "← ↑ ↓ → Edificio y ficha · Enter Construir · X Especialidad · E Encargado · S Suceso · H Ayuda · ESC Volver",
     'calendario_screen': "← → Mes · Clic en un día Simular hasta ahí · O Opciones · H Ayuda · ESC Volver",   # v0.4.14.1
@@ -108,6 +108,8 @@ def texto(nombre_pantalla: str, estado: dict) -> str:
             return "↑ ↓ Elegir · Enter Abrir · ESC Cerrar"
         if estado.get('comparar'):
             return "Clic Elegir · Tab Plantilla o favoritos · ESC Cerrar"
+        if estado.get('capitan_ventana') is not None and nombre_pantalla in ('team_screen', 'plantilla_screen'):
+            return "Flechas y Enter Elegir · H Ayuda · ESC Cerrar"
         if estado.get('team_ordenes') is not None and nombre_pantalla == 'team_screen' and estado.get('dispositivo') not in NOMBRES_MANDO:
             return "1-5 Pestaña · Flechas Mover · Enter Elegir · H Ayuda · ESC Listo"
         if estado.get('team_ficha') is not None and nombre_pantalla == 'team_screen':

@@ -12,6 +12,7 @@ from typing import Any, Optional
 
 import pygame
 
+from alpha_football import capitan
 from alpha_football.partido_ctx import clave, nota_en_vivo
 from alpha_football.ui import manga as M
 from alpha_football.ui import gol_animado as G
@@ -85,6 +86,8 @@ def _partido(estado: dict, local: Any, visitante: Any) -> dict:
     if _actual.get('ctx') is not ctx or ctx is None or _actual.get('equipos') != (id(local), id(visitante)):
         _actual.clear()
         _actual.update(ctx=ctx, equipos=(id(local), id(visitante)), reparto=V.Reparto(local, visitante, estado), capas=None, goles_pedidos=set(), goles_hechos=set(), vivas_pedidas=set(), vivas_hechas=set())
+    if ctx is not None:                                    # si sale el capitán, la cinta pasa a otro
+        _actual['reparto'].capitanes = {l: capitan.de(eq, ctx.en_cancha.get(l) or None) for l, eq in (('l', local), ('v', visitante))}
     return _actual
 
 
@@ -107,6 +110,14 @@ def _mejor(ctx, lado: str, n: int = 0, puestos: tuple = ('DEL', 'MED')):
     js = [j for j in (ctx.en_cancha.get(lado, []) if ctx is not None else []) if getattr(j, 'posicion', '') in puestos]
     js.sort(key=lambda j: -getattr(j, 'overall', 0))
     return js[n % min(len(js), 5)] if js else None
+
+
+def _capitan(ctx, lado: str):
+    """El de la cinta, para la salida al campo; si no está en la cancha, el mejor."""
+    if ctx is None:
+        return None
+    cap = ctx.capitanes.get(lado)
+    return cap if any(x is cap for x in ctx.en_cancha.get(lado, [])) else _mejor(ctx, lado)
 
 
 def vineta_de(ev: dict, ctx) -> dict:
@@ -138,7 +149,7 @@ def vineta_de(ev: dict, ctx) -> dict:
         k = _mejor(ctx, lado, n)
         a = (k, lado) if k is not None else None
     if escena == 'inicio':
-        k1, k2 = _mejor(ctx, 'l'), _mejor(ctx, 'v')
+        k1, k2 = _capitan(ctx, 'l'), _capitan(ctx, 'v')
         a, b = (k1, 'l') if k1 else None, (k2, 'v') if k2 else None
     titulos = TITULOS.get(t, TITULOS['ataque'])
     titulo = titulos[n % len(titulos)]
@@ -152,7 +163,7 @@ def vineta_libre(ctx, minuto: int) -> dict:
     tramo = minuto // 6
     lado = 'l' if (tramo * 5 + 1) % 3 else 'v'
     otro = 'v' if lado == 'l' else 'l'
-    a, b = _mejor(ctx, lado, tramo), _mejor(ctx, otro, tramo, ('DEF', 'MED'))
+    a, b = (_mejor(ctx, lado, tramo), _mejor(ctx, otro, tramo, ('DEF', 'MED'))) if minuto else (_capitan(ctx, lado), _capitan(ctx, otro))
     t = TITULOS['ataque']
     return {'tipo': 'ataque' if minuto else 'inicio', 'escena': 'ataque' if minuto else 'inicio', 'a': (a, lado) if a else None, 'b': (b, otro) if b else None,
             'n': tramo % 12, 'titulo': t[tramo % len(t)] if minuto else TITULOS['inicio'][0], 'minuto': minuto, 'lado': lado}

@@ -206,6 +206,16 @@ def uniforme(ficha: dict, portero: bool = False, evitar: tuple = ()) -> dict:
     return {'uno': uno, 'dos': dos, 'diseno': diseno, 'pantalon': pantalon, 'medias': medias, 'guante': portero}
 
 
+CINTAS = ((255, 214, 10), (255, 255, 255), (200, 16, 46), (24, 24, 24))
+
+
+def con_brazalete(ropa: dict) -> dict:
+    """La misma ropa con la cinta de capitán, del primer color que se vea sobre la manga."""
+    manga = ropa['dos'] if ropa['diseno'] == 'mangas' else ropa['uno']
+    lejos = [c for c in CINTAS if identidad.distancia(c, manga) > 260]
+    return dict(ropa, brazalete=(lejos or [max(CINTAS, key=lambda c: identidad.distancia(c, manga))])[0])
+
+
 def fichas_partido(local, visitante) -> tuple:
     """(ficha local, ficha visitante): el visitante cambia de uniforme si se confunden."""
     fl = identidad.de(local)
@@ -406,6 +416,18 @@ def _arrugas(c, t, tela, sitios, ancho=4.0):
                   (v[0] - x * z * .3 + math.cos(a) * 17, v[1] - y * z * .3 + math.sin(a) * 17)], ancho, _pliegue(tela), 1)
 
 
+def _cinta(c, color: tuple, o: tuple, e: tuple, g: float, sitio: float) -> None:
+    """El brazalete del capitán: una banda de medio ancho `g` a `sitio` (de 0 a 1) entre el hombro y el codo."""
+    x, y = _hacia(o, e, sitio)
+
+    def banda(largo, ancho, tinta, desde=-1.0):              # las orillas se curvan: rodea el brazo
+        c.poli([(-largo, desde * ancho), (largo, desde * ancho), (largo + 5, (desde + 1) / 2 * ancho), (largo, ancho), (-largo, ancho), (-largo + 5, (desde + 1) / 2 * ancho)], tinta)
+    with c.con(x, y, math.atan2(e[1] - o[1], e[0] - o[0]) / RAD):
+        banda(14, g + 4, TINTA)
+        banda(9.5, g, color)
+        banda(9.5, g, _oscuro(color, .72), .5)
+
+
 def _brazo(c, p: Persona, h: dict, i: int, tipo: str, g: float, solo: str = '', vuelta: int = 0) -> None:
     """Hombro, codo y mano `i` con grosor `g`: brazo, antebrazo encima y la manga. `solo` ('alto', 'bajo' o 'manga') pinta
     una sola pieza y `vuelta` fija el lado del pulgar (marioneta.py)."""
@@ -433,6 +455,8 @@ def _brazo(c, p: Persona, h: dict, i: int, tipo: str, g: float, solo: str = '', 
             _arrugas(c, t, tela, (.3, .62), 3.4)
     if solo in ('', 'alto'):
         arriba.pinta(c, color, 5, lambda: sombra(arriba))
+        if largas and not lejos and ropa.get('brazalete'):
+            _cinta(c, ropa['brazalete'], o, e, 31 * g, .48)
     if solo in ('', 'bajo'):
         abajo.pinta(c, color, 5, lambda: sombra(abajo))
     if largas or solo in ('alto', 'bajo'):
@@ -454,6 +478,8 @@ def _brazo(c, p: Persona, h: dict, i: int, tipo: str, g: float, solo: str = '', 
         sin_raya = {j for j, q in enumerate(manga.q) if math.dist(q, o) < u * 1.35
                     and (q[0] - o[0]) * x / z + (q[1] - o[1]) * y / z > u * .1}
     c.cruda(manga.q, tela, 5, pliegues, sin_raya)
+    if not lejos and ropa.get('brazalete'):
+        _cinta(c, ropa['brazalete'], o, e, 32 * g, .36)
 
 
 def pulgar(giro: float, lejos: bool) -> int:

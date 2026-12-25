@@ -816,9 +816,8 @@ def _abrir_entrada(estado: dict, local: Any, visitante: Any, match_mode: str) ->
         tipo = RV.tipo(estado, local, visitante) if match_mode != 'amistoso' else ''
         if tipo:
             from alpha_football.ui import entrada_clasico as EC
-            ctx = estado['sim_ctx']
-            capitanes = tuple(PV._mejor(ctx, l) for l in 'lv')
-            estado['sim_entrada'] = EC.abrir(estado, local, visitante, tipo, PV._partido(estado, local, visitante)['reparto'], capitanes)
+            reparto = PV._partido(estado, local, visitante)['reparto']
+            estado['sim_entrada'] = EC.abrir(estado, local, visitante, tipo, reparto, tuple(reparto.capitanes[l] for l in 'lv'))
     except Exception as e:
         logger.error(f"No se pudo armar la entrada del clásico: {e}", exc_info=True)
 

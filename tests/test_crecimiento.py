@@ -189,6 +189,7 @@ def test_las_figuras_miran_el_tamano():
     mi = e['mi_equipo']
     for j in mi.jugadores:                  # un once de lujo en un club chico
         j.ataque = j.defensa = j.fisico = j.tecnica = j.mental = 90
+        j.rasgo, j.personalidad = '', 'normal'      # sin un capitán que lo convenza
     otro = e['primera_division']['laliga'].equipos[3]
     figura = max(otro.jugadores, key=lambda j: j.overall)
     figura.ataque = figura.defensa = figura.fisico = figura.tecnica = figura.mental = 90
@@ -272,6 +273,34 @@ def test_guardado_y_datos_rotos():
     i = CR.info(e)
     assert [p['clave'] for p in i['pilares']] == list(CR.PILARES) and i['nombre'] in CR.ESCALONES
     assert CR.ranking(e)[0][1] >= CR.ranking(e)[-1][1]
+
+
+def test_el_capitan_convence_y_pesa():
+    from alpha_football import capitan as K, voluntad as V
+    e = _e()
+    mi = e['mi_equipo']
+    CR._poner(mi, 50)                                           # respetado; la figura busca uno grande
+    otro = next(x for x in e['liga'].equipos if x is not mi)
+    figura = max(otro.jugadores, key=lambda j: j.overall)
+    figura.ataque = figura.defensa = figura.fisico = figura.tecnica = figura.mental = 90
+    figura.edad, figura.pide_salir, figura.nacionalidad = 25, True, ''
+    for j in mi.jugadores:
+        j.rasgo, j.personalidad = '', 'normal'
+    cap = mi.jugadores[0]
+    mi.capitan = cap.id
+    res = {'quiere': True, 'exigencia': 1.0, 'texto': 'Le gusta tu club'}
+    V._mirar_escalon(figura, mi, sin := dict(res))
+    cap.rasgo, cap.edad, cap.mental, cap.partidos_jugados = 'lider', 33, 90, 30
+    assert K.convence(cap)
+    V._mirar_escalon(figura, mi, con := dict(res))
+    assert sin['exigencia'] > 1 and con['exigencia'] == 1.0 and cap.apellido in con['texto'], (sin, con)
+    K.capitania(e)
+    K.nombrar(e, cap, avisar=False)
+    antes = CR.asegurar(e)['pilares']['hinchada']
+    mi.jugadores.remove(cap)
+    e['datos_carrera'].setdefault('historial_pases', []).append({'jugador': K._nombre(cap), 'de': mi.nombre, 'a': 'Otro'})
+    K.revisar(e)
+    assert CR.asegurar(e)['pilares']['hinchada'] < antes
 
 
 def test_pase_de_figuras():

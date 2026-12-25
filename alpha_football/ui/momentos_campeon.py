@@ -330,8 +330,8 @@ def relevo(e, c, t):
     """El capitán camina hasta el que más la esperó (o hasta el que apenas empieza) y se la entrega."""
     joven = int(e.m.get('id', 0)) % 2 == 1
     otro, q = (e.p_joven, e.joven) if joven else (e.p_viejo, e.viejo)
-    LLEGA, DA, ALZA = 1700, 2300, 3700
-    c.cam((0, 560, 690, .74), (LLEGA, 760, 690, .8), (ALZA - 300, 800, 760, .96), (ALZA, 800, 740, .9, _acelera), (ALZA + 900, 760, 645, .62, _frena), (7600, 760, 640, .59), golpes=((ALZA + 60, 18),), sitio=ALZA + 2300, cabe=_cabe(c, e, otro, 900, 0, 1.0, ALZA - 320))
+    PRIMERO, LLEGA, DA, ALZA = 1300, 2800, 3400, 4800                      # primero la levanta él
+    c.cam((0, 460, 660, .62), (PRIMERO, 460, 660, .62), (LLEGA, 760, 690, .8), (ALZA - 300, 800, 760, .96), (ALZA, 800, 740, .9, _acelera), (ALZA + 900, 760, 645, .62, _frena), (8700, 760, 640, .59), golpes=((ALZA + 60, 18),), sitio=ALZA + 2300, cabe=_cabe(c, e, otro, 900, 0, 1.0))
     c.fondo('estadio_vacio', 'noche', z0=.7, x0=700, sube=30)
     fuerte = tramo(t, ALZA, 260)
     c.oscuro(.5 * (1 - fuerte))
@@ -340,23 +340,28 @@ def relevo(e, c, t):
     if fuerte:
         c.rayos(890, 60, (120, 92, 44), 16, .7 * fuerte)
         c.flashes(12, 60, 360)
-    for i, x in ((0, 150), (1, 340)):
+    for i, x in ((0, 40), (1, 460)):
         c.actor(e.otros[i], cambia(ALZA + 100, respira('cruzado' if i else 'pose', i), fiesta(i, 90)), x, 34)
     c.actor(e.otros[2], cambia(ALZA + 160, respira('pose', 2), fiesta(3, 90)), 1190, 34, True)
-    pose, x = anda(0, LLEGA, -160, 660, ABRAZA, to=3)
+    pose, x = anda(PRIMERO + 200, LLEGA, 250, 660, ABRAZA, to=3)
+    alza = serie((0, POSES['alza']), (700, {**POSES['alza'], 'ca': -16}), (PRIMERO - 100, POSES['alza']), (PRIMERO + 200, ABRAZA))
     lleva = serie((LLEGA, ABRAZA), (DA, OFRECE), (DA + 500, OFRECE), (DA + 900, POSES['da_la_mano']), (ALZA, POSES['pose']), (ALZA + 300, G.ALZA_PUNO, _rebote), (ALZA + 1200, G.BAJA_PUNO), (ALZA + 1700, G.ALZA_PUNO))
 
     def capitan(tt):
+        if tt < PRIMERO + 200:
+            return alza(tt)
         p = pose(tt) if tt < LLEGA else lleva(tt)
         return {**p, **{k: ABRAZA[k] for k in ('b1', 'c1', 'a1', 'b2', 'c2', 'a2')}, 'manos': ABRAZA['manos'], 'delante': True} if tt < LLEGA else p
     recibe = serie((0, POSES['parado']), (LLEGA, POSES['parado']), (LLEGA + 300, {**POSES['parado'], 'ca': -8}), (DA + 300, OFRECE), (DA + 800, ABRAZA), (ALZA - 160, {**AGACHA, 'manos': ('puño', 'puño')}),
                    (ALZA + 100, POSES['alza'], _rebote), (ALZA + 1300, {**POSES['alza'], 'ca': -18}), (ALZA + 2300, POSES['alza']), (ALZA + 3300, {**POSES['alza'], 'ca': -16, 'to': 3}))
     ro, rc = recibe(t), capitan(t)
+    if t < PRIMERO:
+        _alza(c, e, e.p, rc, 250, 0, .92, giro=4 * math.sin(t / 300))
     if t > ALZA - 60:
         _alza(c, e, otro, ro, 900, 0, 1.0, giro=4 * math.sin(t / 400))
     c.actor(otro, recibe, 900, espejo=True)
     c.actor(e.p, capitan, x if t < LLEGA else 660)
-    if t <= ALZA - 60:
+    if PRIMERO <= t <= ALZA - 60:
         a = c.manos(e.p, rc, x(t) if t < LLEGA else 660)
         b = c.manos(otro, ro, 900, True)
         u = tramo(t, DA + 100, 500)
@@ -367,7 +372,7 @@ def relevo(e, c, t):
     c.tono()
     ap = getattr(q, 'apellido', '') or getattr(q, 'nombre', '')
     edad = getattr(q, 'edad', 20)
-    c.titular(LLEGA - 300, f"{e.apellido} la podía levantar primero. Se la llevó a {ap}.", hasta=ALZA - 100)
+    c.titular(LLEGA - 300, f"{e.apellido} la levantó primero. Y se la llevó a {ap}.", hasta=ALZA - 100)
     c.estampa(f"¡{ap.upper()}!", (W // 2, 570), ALZA + 900, 112, 2, hasta=ALZA + 2200)
     remate(e, c, ALZA + 2300, f"{ap}, de {edad} años: {'le quedan muchas, pero ninguna como esta' if joven else 'la esperó toda la vida y no la quería soltar'}")
 
@@ -491,11 +496,11 @@ def _foto_de_equipo(e, c, t, listo: bool) -> None:
     atras = ((210, e.otros[0]), (420, e.arquero), (860, e.otros[3]), (1070, e.p_viejo))
     for i, (x, q) in enumerate(atras):
         c.actor(q, respira('cruzado' if i % 2 else 'pose', i), x, 70, i > 1)
-    U.copa(c, _codigo(e), 640, 690 - 6, 1.0)
     c.actor(e.dt, respira('puno' if listo else 'senala', 5), 640, 78)
-    for i, (x, q) in enumerate(((330, e.otros[1]), (950, e.otros[2]))):
+    c.actor(e.p, respira({**POSES['rodillas'], 'b2': 74, 'c2': 10, 'ca': -6, 'bo': 1 if listo else .4}, 4), 530, -16)      # el capitán, con la copa
+    for i, (x, q) in enumerate(((280, e.otros[1]), (980, e.otros[2]))):
         c.actor(q, respira({**POSES['rodillas'], 'b1': -20, 'c1': 20, 'b2': 24, 'c2': 30, 'ca': -4, 'bo': 1 if listo else 0, 'manos': ('puño', 'puño')}, i + 7), x, -16, i > 0)
-    U.copa(c, _codigo(e), 640, 690 + 6, 1.0)
+    U.copa(c, _codigo(e), 690, 690 + 6, 1.0)
 
 
 def foto(e, c, t):
@@ -1051,7 +1056,7 @@ def _chorizo() -> pygame.Surface:
 
 ESCENAS = {
     'podio': (podio, 6400, 1800, 'tinta'), 'manteo': (manteo, 6400, 900, 'tinta'), 'vuelta': (vuelta, 6400, 300, 'barrido'), 'travesano': (travesano, 8000, 5250, 'tinta'),
-    'casi_cae': (casi_cae, 7600, 4800, 'tinta'), 'relevo': (relevo, 7400, 3740, 'tinta'), 'invasion': (invasion, 7000, 1500, 'barrido'), 'vestuario': (vestuario, 6800, 1100, 'tinta'),
+    'casi_cae': (casi_cae, 7600, 4800, 'tinta'), 'relevo': (relevo, 8500, 4840, 'tinta'), 'invasion': (invasion, 7000, 1500, 'barrido'), 'vestuario': (vestuario, 6800, 1100, 'tinta'),
     'foto': (foto, 6600, None, 'tinta'), 'fuegos': (fuegos, 7400, None, 'tinta'), 'bus': (bus, 7000, 1900, 'barrido'), 'balcon': (balcon, 7000, 2550, 'tinta'),
     'aeropuerto': (aeropuerto, 7000, 3560, 'tinta'), 'asado': (asado, 6800, None, 'tinta'),
 }

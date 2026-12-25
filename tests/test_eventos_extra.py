@@ -14,7 +14,7 @@ from alpha_football.eventos_extra import EVENTOS_EXTRA
 from test_eventos import _base, _plantel_variado   # noqa: E402
 
 CLASES_EFECTO = {'moral', 'energia', 'forma', 'sancion', 'lesion', 'progreso', 'dinero',
-                 'confianza', 'texto', 'azar', 'promesa'}
+                 'confianza', 'texto', 'azar', 'promesa', 'capitan'}
 LADOS = {'propio', 'rival', 'ambos'}
 TIPOS_INCIDENTE = {'ataque', 'defensa', 'energia', 'moral', 'amarilla', 'roja', 'lesion', 'descuento'}
 

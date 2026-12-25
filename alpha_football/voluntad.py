@@ -220,11 +220,18 @@ def opinion(estado: Optional[dict], jugador: Any, club: Any) -> dict:
 
 def _mirar_escalon(jugador: Any, mi: Any, res: dict) -> None:
     """Un buen once no basta: la figura también mira el tamaño del club (crecimiento.py). Con un escalón de menos pide
-    más; con dos, ni contesta."""
+    más; con dos, ni contesta. Un capitán de mucho mando vale por un escalón."""
     from alpha_football import crecimiento as CRE
     pide, tiene = CRE.escalon_pedido(jugador.overall), CRE.escalon(mi)
     if tiene >= pide:
         return
+    from alpha_football import capitan
+    cap = capitan.de(mi)
+    if cap is not None and capitan.convence(cap):                # el líder de la cinta lo llama: vale por un escalón
+        pide -= 1
+        if tiene >= pide:
+            res['texto'] = f"Lo convenció {cap.apellido}, tu capitán"
+            return
     nombre = CRE.nombre_escalon(tiene).lower()
     if pide - tiene >= 2:
         res.update(quiere=False, exigencia=1.0,

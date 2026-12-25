@@ -237,8 +237,10 @@ def ropa_de(ficha: dict, portero: bool = False) -> dict:
 ROPA_DT = {'uno': TRAJE, 'dos': PAPEL, 'diseno': 'liso', 'pantalon': TRAJE, 'medias': TRAJE, 'guantes': False, 'traje': True}
 
 
-def persona(jugador: Any = None, club: Any = None, salto: int = 0, traje: bool = False) -> Persona:
-    """La Persona de un jugador (objeto o dict con id, nombre, dorsal, pos) y su club (Equipo, dict o nombre)."""
+def persona(jugador: Any = None, club: Any = None, salto: int = 0, traje: bool = False, capitan: bool = False) -> Persona:
+    """La Persona de un jugador (objeto o dict con id, nombre, dorsal, pos) y su club (Equipo, dict o nombre); con la cinta si es el
+    `capitan` (o lo dice el dict)."""
+    capitan = capitan or isinstance(jugador, dict) and bool(jugador.get('capitan'))
     j = jugador if not isinstance(jugador, dict) else SimpleNamespace(
         id=jugador.get('id') or 0, nombre_completo=str(jugador.get('nombre') or ''), dorsal=jugador.get('dorsal') or '',
         posicion=jugador.get('pos') or '', nacionalidad=jugador.get('pais') or '', edad=jugador.get('edad') or 0,
@@ -249,6 +251,8 @@ def persona(jugador: Any = None, club: Any = None, salto: int = 0, traje: bool =
     ficha = club if isinstance(club, dict) and 'principal' in club else identidad.de(club if club is not None else '')
     rasgos = P.rasgos(j, salto)
     ropa = dict(ROPA_DT) if traje else ropa_de(ficha, getattr(j, 'posicion', '') == 'POR')
+    if capitan and not traje:
+        ropa = Y.con_brazalete(ropa)
     numero = '' if traje else (getattr(j, 'dorsal', 0) or ficha.get('dorsal') or '')
     nom_club = str((club.get('nombre') if isinstance(club, dict) else getattr(club, 'nombre', club)) or '')
     return Persona(rasgos, ropa, numero, nombre, nom_club, (tuple(rasgos.values()), tuple(map(str, ropa.values())), numero))
@@ -278,6 +282,8 @@ def comparsa(modelo: Persona, n: int) -> Persona:
     ropa = modelo.ropa
     if ropa.get('guantes') or ropa.get('traje'):
         ropa = dict(ropa_de(identidad.de(modelo.club)))
+    if ropa.get('brazalete'):                                # la cinta es una sola
+        ropa = {k: v for k, v in ropa.items() if k != 'brazalete'}
     numero = next(x for x in (2 + (n * 7 + i) % 22 for i in range(30)) if str(x) != str(modelo.numero))
     return Persona(r, ropa, numero, '', modelo.club, ('c', n, joven) + modelo.clave)
 

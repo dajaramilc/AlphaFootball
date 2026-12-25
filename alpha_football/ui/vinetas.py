@@ -22,7 +22,7 @@ from typing import Any, Optional
 
 import pygame
 
-from alpha_football import identidad
+from alpha_football import capitan, identidad
 from alpha_football.ciudad import talla_estadio
 from alpha_football.ui import escudos
 from alpha_football.ui import fondos
@@ -61,10 +61,12 @@ def _dorsal(n: Any, camiseta: tuple) -> Optional[pygame.Surface]:
 
 
 def persona(j: Any, ficha: dict, dorsal: Any = None, estado: Optional[dict] = None, portero: Optional[bool] = None,
-            evitar: tuple = ()) -> Y.Persona:
-    """El jugador vestido con `ficha` (la de su club en este partido) y su número."""
+            evitar: tuple = (), capitan: bool = False) -> Y.Persona:
+    """El jugador vestido con `ficha` (la de su club en este partido) y su número; con la cinta si es el `capitan`."""
     portero = getattr(j, 'posicion', '') == 'POR' if portero is None else portero
     ropa = Y.uniforme(ficha, portero, evitar)
+    if capitan:
+        ropa = Y.con_brazalete(ropa)
     r = Y.rasgos_de(j, PJ.salto_guardado(estado, j))
     return Y.Persona(r, ropa, _dorsal(dorsal, ropa['uno']), (tuple(r.values()), tuple(ropa.values()), str(dorsal)))
 
@@ -102,17 +104,19 @@ class Reparto:
         self.fichas = dict(zip('lv', Y.fichas_partido(local, visitante)))
         self.dorsales = {'l': identidad.dorsales(local), 'v': identidad.dorsales(visitante)}
         self.equipos, self.estado, self._hechos = {'l': local, 'v': visitante}, estado, {}
+        self.capitanes = {'l': capitan.titular(local), 'v': capitan.titular(visitante)}        # quién lleva la cinta
         self.talla = '' if cancha_neutral(estado) else talla_estadio(estado, local)      # si no, en la casa del local
 
     def de(self, j: Any, lado: str, portero: Optional[bool] = None) -> Optional[Y.Persona]:
         if j is None:
             return None
-        clave = (id(j), lado, portero)
+        cinta = j is self.capitanes.get(lado)
+        clave = (id(j), lado, portero, cinta)
         if clave not in self._hechos:
             otro = self.fichas['v' if lado == 'l' else 'l']
             # se guarda también al jugador: si se fuera de la memoria, otro podría heredar su id() y su cara
             self._hechos[clave] = (j, persona(j, self.fichas[lado], self.dorsal(j, lado), self.estado, portero,
-                                              (tuple(otro['principal']),)))
+                                              (tuple(otro['principal']),), cinta))
         return self._hechos[clave][1]
 
     def tecnico(self, lado: str) -> Optional[Y.Persona]:

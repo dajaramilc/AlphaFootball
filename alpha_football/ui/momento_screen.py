@@ -15,7 +15,7 @@ from typing import Any, Optional
 
 import pygame
 
-from alpha_football import identidad, momentos as MO, sonidos
+from alpha_football import capitan, identidad, momentos as MO, sonidos
 from alpha_football.ciudad import talla_estadio
 from alpha_football.ui import manga as M, navegacion
 from alpha_football.ui import momentos_campeon, momentos_carrera, momentos_color as C, momentos_inicio, momentos_motor as MM
@@ -47,6 +47,8 @@ class Escena:
         plantel = list(self.club.jugadores)
         propios = sorted((x for x in plantel if x.posicion != 'POR'), key=lambda x: -x.overall)
         self.j = MO.jugador_de(estado, m) or (propios[0] if propios else None)
+        # la cinta: en una copa, del que la levantó aquel día; en lo demás, del capitán de hoy
+        reparto.capitanes['l'] = self.j if m['tipo'] == 'titulo' else capitan.de(self.club)
 
         def de(x, portero=None):
             return C.persona(reparto.de(x, 'l', portero))
