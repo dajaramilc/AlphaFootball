@@ -193,7 +193,8 @@ def _carta(screen, estado: dict, r: pygame.Rect, j: Any, elegida: bool, encima: 
     M.texto(screen, j.overall, (r.x + 139, r.y + 59), 50, 'titulo', M.TINTA, 'center')
     M.texto(screen, f"{j.edad} años", (r.x + 139, r.y + 86), 16, 'texto', M.GRIS, 'center')
     pygame.draw.line(screen, M.TINTA, (r.x, r.y + 99), (r.right, r.y + 99), 3)
-    M.texto(screen, j.nombre_completo, (r.x + 9, r.y + 113), 17, 'negrita', M.TINTA, 'midleft', r.width - 18, 14)
+    cabe = M.fuente(14, 'negrita').size(j.nombre_completo)[0] <= r.width - 18
+    M.texto(screen, j.nombre_completo if cabe else j.nombre_corto, (r.x + 9, r.y + 113), 17, 'negrita', M.TINTA, 'midleft', r.width - 18, 14)
     a, b = VI.rango(estado, j)
     P.barra_potencial(screen, (r.x + 9, r.y + 126, r.width - 18, 12), j.overall, a, b, t)
     M.texto(screen, "Potencial", (r.x + 9, r.y + 150), 15, 'texto', M.GRIS, 'midleft')

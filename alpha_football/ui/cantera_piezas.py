@@ -116,9 +116,9 @@ def _telefono(c, a, b, n):
     for x, y, g in ((150, 100, -1), (120, 190, -1), (440, 90, 1), (470, 180, 1)):
         c.linea((x, y), (x + g * 44, y - 26), 9, M.PAPEL)
     L._aura(c, 640, 260, 280, 130)
-    F.busto(c, 640, 250, 1.3, a, True, -3, 1)
+    F.busto(c, 620, 256, 1.2, a, True, -3, 1)
     L._orla(c, 120)
-    return 470, 270
+    return 440, 270
 
 
 def _entreno(c, a, b, n):
