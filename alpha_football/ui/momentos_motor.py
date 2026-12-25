@@ -236,6 +236,7 @@ class Toma(VV.Cuadro):
         super().__init__(screen, (0, 0, W, H), (640, SUELO - 280 / .8, .8))
         self.e, self.t, self.rastro = e, t, rastro
         self.dx = self.dy = 0.0
+        self.van, self.lienzo = 0, None                     # muñecos pintados; luces por pintar
         self.pedidos: list = []                             # sin pantalla: [(marioneta, pose)] y funciones que pintan una capa
         self.uno, self.dos = tuple(e.ficha['principal']), tuple(e.ficha['secundario'])
 
@@ -328,12 +329,15 @@ class Toma(VV.Cuadro):
             self.pedidos.append((marioneta.de(p, espejo), pose))
             return
         px, py = self.m(x, SUELO - sube)
+        self.van += 1
+        # a los de atrás se les cambia la postura cada dos cuadros, por turnos; el sitio y la cámara siguen a toda velocidad
+        turno = None if p is self.e.p or p is self.e.dt else (id(self.e), getattr(self.e, 'va', 0), self.van, int((self.t + self.van % 2 * 17) // 34))
         if self.rastro is not None and principal:
             h = marioneta.de(p, espejo).huesos(pose, px, py, self.z * s)
             r = 62 * self.z * s
             xs, ys = [q[0] for n, q in h.items() if n in ('cara', 'mano1', 'mano2')], [h['cara'][1] - r * 1.15, h['mano1'][1] - r * .3, h['mano2'][1] - r * .3]
             self.rastro.append(('muneco', p.clave, pygame.Rect(min(xs) - r, min(ys), max(xs) - min(xs) + 2 * r, py - min(ys)), (h['cara'][0], h['cara'][1], r)))
-        marioneta.de(p, espejo).dibujar(self.s, pose, px, py, self.z * s, True)
+        marioneta.de(p, espejo).dibujar(self.s, pose, px, py, self.z * s, True, turno)
 
     def actor(self, p, f: Any, x: Any, sube: float = 0, espejo: bool = False, s: float = 1.0, sombra: bool = True, principal: bool = True, t: Optional[float] = None) -> dict:
         """`f`: pose(t), pose o nombre; `x`: número o x(t). Devuelve la pose que quedó."""
@@ -413,8 +417,8 @@ class Toma(VV.Cuadro):
         img = _brillo(r, tuple(round(v * round(min(1, fuerza) * 12) / 12) for v in color))
         self.s.blit(img, (round(x - r), round(y - r)), special_flags=pygame.BLEND_RGB_ADD)
 
-    def haces(self, color: tuple = CALIDO, n: int = 4, fuerza: float = .3, abre: float = .5, y0: float = -.1, ritmo: float = 1.0) -> None:
-        """Los reflectores que barren la escena desde arriba."""
+    def haces(self, color: tuple = CALIDO, n: int = 4, fuerza: float = .3, abre: float = .5, y0: float = -.1, ritmo: float = 1.0, junto: bool = False) -> None:
+        """Los reflectores que barren la escena desde arriba. `junto`: se pintan de una vez con los `rayos` que vienen enseguida."""
         if self.s is None or fuerza <= .01:
             return
         s = capa(('lienzo haces',), lambda: pygame.Surface((320, 180)))
@@ -425,6 +429,9 @@ class Toma(VV.Cuadro):
             for ancho, k in ((.16, .35), (.09, .35), (.04, .3)):
                 pts = [(x - 3, y0 * 180), (x + 3, y0 * 180), (x + math.tan(a + ancho) * 230, 210), (x + math.tan(a - ancho) * 230, 210)]
                 pygame.draw.polygon(s, [min(255, round(v * fuerza * (.45 + k * (1 if ancho < .1 else .5)))) for v in color], pts)
+        if junto:
+            self.lienzo = s
+            return
         g = pygame.transform.smoothscale(s, (W, H))
         self.s.blit(g, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
 
@@ -432,8 +439,10 @@ class Toma(VV.Cuadro):
         """Luz que sale de un punto del mundo, por detrás de lo que venga después."""
         if self.s is None or fuerza <= .01:
             return
-        s = capa(('rayos',), lambda: pygame.Surface((320, 180)))
-        s.fill((0, 0, 0))
+        s, self.lienzo = self.lienzo, None
+        if s is None:
+            s = capa(('rayos',), lambda: pygame.Surface((320, 180)))
+            s.fill((0, 0, 0))
         px, py = self.m(x, y)
         px, py, tono = px / 4, py / 4, [round(v * min(1, fuerza)) for v in color]
         for i in range(n):

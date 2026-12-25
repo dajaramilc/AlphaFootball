@@ -43,6 +43,7 @@ class Marioneta:
             p = Y.Persona(p.rasgos, p.ropa, pygame.transform.flip(p.dorsal, True, False), p.clave, paleta=p.paleta)
         self.p, self.g = p, E.CUERPOS.get(p.rasgos.get('cuerpo'), (1, 1))[0]
         self._piezas: dict = {}
+        self._foto: Optional[tuple] = None                    # (turno, la figura con su filo, dónde va respecto a los pies)
         self._tela: Optional[pygame.Surface] = None
         self._llave = threading.RLock()
         self._cupo: Optional[int] = None                  # cuántas piezas nuevas se pueden pintar ahora (None: las que sean)
@@ -162,9 +163,12 @@ class Marioneta:
         r['cadera'] = (x, y)
         return r
 
-    def dibujar(self, screen, pose: dict, x: float, y: float, zoom: float = 1.0, guarda: bool = False) -> None:
+    def dibujar(self, screen, pose: dict, x: float, y: float, zoom: float = 1.0, guarda: bool = False, turno: Optional[tuple] = None) -> None:
         """`guarda`: redondea giro y tamaño (medio grado, menos de un 1 %) para reusar las piezas ya giradas: con mucha gente en escena
-        cuesta bastante menos."""
+        cuesta bastante menos. `turno`: mientras sea el mismo, se repite la figura ya armada en su nuevo sitio (los de atrás, un cuadro sí y otro no)."""
+        if turno is not None and self._foto is not None and self._foto[0] == turno:
+            screen.blit(self._foto[1], (round(x) + self._foto[2], round(y) + self._foto[3]))
+            return
         h, k = E.esqueleto(pose), zoom * self.talla * Y.ALTO
         cadera = y - h['piso'] * k
         puntos = [h[n] for n in ('cara', 'mano1', 'mano2', 'codo1', 'codo2', 'rodilla1', 'rodilla2', 'pie1', 'pie2', 'cuello')] + [(0, 0)]
@@ -206,12 +210,19 @@ class Marioneta:
             s = pygame.transform.flip(s, True, False)
         pos = (round(izq), round(cadera + y0))
         borde = pygame.mask.from_surface(s, 100).outline(3)
+        donde = screen
+        if turno is not None:
+            donde = pygame.Surface(s.get_size(), pygame.SRCALPHA)
+            self._foto = (turno, donde, pos[0] - round(x), pos[1] - round(y))
+            aqui, pos = pos, (0, 0)
         if len(borde) > 2:
             pts = [(px + pos[0], py + pos[1]) for px, py in borde]
-            pygame.draw.lines(screen, PAPEL, True, pts, FILO * 2 + 1)
+            pygame.draw.lines(donde, PAPEL, True, pts, FILO * 2 + 1)
             for q in pts[::2]:
-                pygame.draw.circle(screen, PAPEL, q, FILO)
-        screen.blit(s, pos)
+                pygame.draw.circle(donde, PAPEL, q, FILO)
+        donde.blit(s, pos)
+        if donde is not screen:
+            screen.blit(donde, aqui)
 
     def _pelvis(self, s, h: dict, k: float, x0: float, y0: float) -> None:
         """El pantalón entre las dos piernas (muneco._pelvis, sin curvas: queda tapado)."""

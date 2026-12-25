@@ -60,7 +60,7 @@ def podio(e, c, t):
     tt = lento(t, A - 60, 760, .28)
     c.cam((0, 640, 1190, 1.36), (1250, 640, 1230, 1.44), (A, 640, 900, 1.0, _acelera), (A + 800, 640, 655, .58, _frena), (6500, 640, 645, .56), golpes=((A + 60, 26),), sitio=A + 2300)
     c.fondo('bengalas', 'fiesta', z0=.6, sube=40)
-    c.haces(CALIDO, 4, .22 if t < A else .34)
+    c.haces(CALIDO, 4, .22 if t < A else .34, junto=t > A + 10)
     if t > A:
         c.rayos(640, 60, (120, 90, 40), 18, tramo(t, A, 300) * .8)
         c.flashes(12, 40, 330)
@@ -322,8 +322,8 @@ def relevo(e, c, t):
     c.fondo('estadio_vacio', 'noche', z0=.7, x0=700, sube=30)
     fuerte = tramo(t, ALZA, 260)
     c.oscuro(.5 * (1 - fuerte))
-    c.haces(CALIDO, 5, .32 * fuerte)
     c.luz(900, 420, 620, (110, 92, 56), .9)
+    c.haces(CALIDO, 5, .32 * fuerte, junto=fuerte > .2)
     if fuerte:
         c.rayos(890, 60, (120, 92, 44), 16, .7 * fuerte)
         c.flashes(12, 60, 360)
