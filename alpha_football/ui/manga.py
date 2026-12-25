@@ -332,13 +332,30 @@ _CAPAS: dict = {}
 
 
 def capa(clave: tuple, crear) -> pygame.Surface:
-    """Un dibujo caro que se hace una sola vez."""
-    s = _CAPAS.get(clave)
+    """Un dibujo caro que se hace una sola vez. Al pasarse de memoria salen los que llevan más tiempo sin usarse: nunca se
+    botan todos de golpe, que era un tirón en plena animación."""
+    global _peso
+    s = _CAPAS.pop(clave, None)
     if s is None:
-        if len(_CAPAS) > 260:
-            _CAPAS.clear()
-        s = _CAPAS[clave] = crear()
+        s = crear()
+        _peso += _bytes(s)
+        if not _CAPAS:                                                # se vaciaron al cambiar la lectura
+            _peso = _bytes(s)
+        while _CAPAS and (_peso > MAX_CAPAS or len(_CAPAS) > 600):
+            try:
+                _peso -= _bytes(_CAPAS.pop(next(iter(_CAPAS))))
+            except (KeyError, StopIteration, RuntimeError):          # el hilo que pinta también guarda aquí
+                break
+    _CAPAS[clave] = s
     return s
+
+
+MAX_CAPAS = 260 * 1024 * 1024
+_peso = 0
+
+
+def _bytes(s) -> int:
+    return s.get_width() * s.get_height() * 4 if isinstance(s, pygame.Surface) else 4096
 
 
 def poligono(s, pts, color) -> None:
