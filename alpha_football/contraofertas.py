@@ -87,6 +87,16 @@ def retirar(estado: dict, of: dict) -> None:
     estado['ofertas_recibidas'] = [o for o in (estado.get('ofertas_recibidas') or []) if o is not of]
 
 
+def _firmar(estado: dict, jug, mi, comp, monto: int) -> None:
+    """La animación del contrato (ui/firma_contrato). Si falla, la venta sigue igual."""
+    try:
+        from alpha_football.negociacion import dinero_exacto
+        from alpha_football.ui import firma_contrato
+        firma_contrato.anotar(estado, 'venta', jug, mi, comp, dinero_exacto(monto))
+    except Exception as e:
+        logger.error(f"No se pudo preparar la firma: {e}")
+
+
 def vender(estado: dict, of: dict, asunto: Optional[str] = None, remitente: str = 'directiva') -> bool:
     """Cierra la venta de `of` (lógica que antes vivía en ofertas_screen._aceptar). True si vendió.
     `asunto`: título del correo de la venta (uno solo, con el detalle del 25% retenido)."""
@@ -124,6 +134,7 @@ def vender(estado: dict, of: dict, asunto: Optional[str] = None, remitente: str 
             comp.balance = max(0, int(getattr(comp, 'balance', 0) or 0) - int(monto))
             estado.setdefault('transfer_log', []).append(
                 f"Venta acordada: {jug.nombre_completo} -> {comp.nombre} por ${monto:,} (se va en la ventana)")
+            _firmar(estado, jug, mi_equipo, comp, monto)
             return True
         except Exception as e_dif:
             logger.error(f"No se pudo dejar la venta pendiente: {e_dif}")
@@ -161,6 +172,7 @@ def vender(estado: dict, of: dict, asunto: Optional[str] = None, remitente: str 
                 f"Venta: {jug.nombre_completo} -> {comp.nombre} por ${monto:,}")
         except Exception as e_rep:
             logger.error(f"No se pudo generar reemplazo: {e_rep}")
+        _firmar(estado, jug, mi_equipo, comp, monto)
         return True
     except Exception as e:
         logger.error(f"Error al aceptar oferta: {e}")

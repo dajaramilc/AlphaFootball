@@ -322,6 +322,12 @@ def iniciar(estado: dict, jugador, dueno, destino, meses: int, pct_dueno: int) -
            'dueno': dueno.nombre, 'club': destino.nombre, 'pct_dueno': int(pct_dueno),
            'vuelve': [t, jv], 'ventana': k, 'meses': int(meses),
            'vuelve_fecha': _fecha_regreso(estado, t, k)}
+    if _mi(estado) in (dueno, destino):
+        try:
+            from alpha_football.ui import firma_contrato
+            firma_contrato.anotar(estado, 'prestamo', jugador, dueno, destino, f"{int(meses)} meses")
+        except Exception as e_firma:
+            logger.error(f"No se pudo preparar la firma: {e_firma}")
     from alpha_football import dia_final as DF      # v0.4.14.0: llega a tu club = 3 horas; sale cedido = 2
     from alpha_football.traspasos_pendientes import puede_concretar
     if puede_concretar(estado, DF.HORAS_FICHAJE if destino is _mi(estado) else DF.HORAS_VENTA, jugador):

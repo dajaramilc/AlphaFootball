@@ -63,7 +63,7 @@ def sonidos() -> dict:
 # ════════════════════════════════════════════════════════════ los del partido y las animaciones (a 22050 Hz)
 BAJO = 22050
 JUEGO = ('latido', 'silbato', 'silbato_final', 'patada', 'red', 'palo', 'tarjeta', 'flash',
-         'sello', 'monedas', 'obra', 'cohete', 'fanfarria', 'papel',
+         'sello', 'monedas', 'obra', 'cohete', 'fanfarria', 'papel', 'firma',
          'trofeo_bronce', 'trofeo_plata', 'trofeo_oro', 'trofeo_platino')
 
 
@@ -179,7 +179,24 @@ def sonidos_juego() -> dict:
         'fanfarria': (_fanfarria(), .42),
         'papel': (_junta(.34, (_ruido(.3, 1800, 4200, lambda t: min(1, t * 25, (.3 - t) * 9) * (.55 + .45 * abs(math.sin(t * 71))), 29), 1, 0),
                          (_ruido(.1, 4200, 2500, _seco(30, 200), 31), .8, .22)), .30),
+        'firma': (_firma(), .34),
     }
+
+
+def _firma() -> list:
+    """Bolígrafo sobre papel: un roce por trazo, más fuerte en medio de cada uno, y la raya larga del final."""
+    trazos = ((0, .13), (.15, .09), (.25, .08), (.35, .12), (.49, .08), (.59, .09), (.70, .10), (.84, .30))
+    capas = [(_golpe_papel(), .5, 0)]
+    for i, (en, dura) in enumerate(trazos):
+        fuerza = lambda t, d=dura: max(0, math.sin(math.pi * min(1, t / d))) ** .6 * (.7 + .3 * math.sin(t * 410))
+        sube = i % 2 == 0
+        capas.append((_ruido(dura, 2300 if sube else 3300, 3500 if sube else 2100, fuerza, 60 + i, .8), .8 if i < 7 else 1, en))
+    capas.append((_golpe_papel(), .45, 1.15))
+    return _junta(1.2, *capas)
+
+
+def _golpe_papel() -> list:
+    return _ruido(.03, 1500, 900, _seco(120), 59)
 
 
 def guardar(nombre: str, s: list, nivel: float, hz: int = HZ) -> None:

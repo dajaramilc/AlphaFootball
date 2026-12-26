@@ -191,13 +191,13 @@ def cuadro() -> None:
 
 
 def plantel(estado: dict, pantalla: str) -> None:
-    """Fichaje cerrado o venta: sello y monedas. Se ve en el plantel, así las pantallas del mercado no piden nada."""
+    """Fichaje cerrado o venta: sello y monedas, salvo que ya lo cuente el bolígrafo (ui/firma_contrato). Se ve en el plantel, así las pantallas del mercado no piden nada."""
     try:
         mi = estado.get('mi_equipo')
         ahora = (id(mi), frozenset(id(j) for j in getattr(mi, 'jugadores', ()) or ()))
         antes, _v['plantel'] = _v['plantel'], ahora
         if (pantalla in MERCADO and antes and antes[0] == ahora[0] and antes[1] != ahora[1]
-                and estado.get('animaciones', True)):
+                and estado.get('animaciones', True) and not estado.get('firmas_cola') and not estado.get('firma_actual')):
             tocar('sello')
             luego(330, 'monedas', .8)
     except Exception as e:

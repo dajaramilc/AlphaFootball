@@ -796,6 +796,11 @@ def main():
                 audio.start_music()
 
             manga.dibujar_transicion(screen)
+            try:     # el contrato que se firma al fichar, vender o prestar
+                from alpha_football.ui import firma_contrato
+                firma_contrato.dibujar(screen, estado)
+            except Exception as e_firma:
+                logger.error(f"No se pudo mostrar la firma: {e_firma}")
             try:     # el trofeo emergente va encima de cualquier pantalla
                 from alpha_football.ui import trofeo_emergente
                 trofeo_emergente.dibujar(screen, estado)

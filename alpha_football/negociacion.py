@@ -848,6 +848,11 @@ def fichar(estado: dict, jugador, club, precio: Optional[int] = None) -> tuple[b
             logger.error(f"No se pudo registrar el gasto del fichaje: {e_fin}")
         avisar_llegada(estado, jugador)     # v4.4.0
         quitar_favorito(estado, jugador)
+        try:
+            from alpha_football.ui import firma_contrato
+            firma_contrato.anotar(estado, 'fichaje', jugador, club, mi, dinero_exacto(precio) if precio else "Llega libre")
+        except Exception as e_firma:
+            logger.error(f"No se pudo preparar la firma: {e_firma}")
         return True, f"¡Fichaje de {jugador.nombre_completo}!"
     except Exception as e:
         logger.error(f"Error al fichar: {e}")
@@ -883,6 +888,11 @@ def _fichar_diferido(estado: dict, jugador, club, precio: int) -> tuple[bool, st
         C.enviar(estado, 'club', f"Fichaje acordado: {jugador.nombre_completo}",
                  f"Se han pagado {dinero_exacto(precio)} a {de}. {aviso}")
         quitar_favorito(estado, jugador)
+        try:
+            from alpha_football.ui import firma_contrato
+            firma_contrato.anotar(estado, 'fichaje', jugador, club, mi, dinero_exacto(precio) if precio else "Llega libre")
+        except Exception as e_firma:
+            logger.error(f"No se pudo preparar la firma: {e_firma}")
         return True, f"¡Acuerdo cerrado! {jugador.nombre_completo} llega {TP.texto_apertura(estado)}."
     except Exception as e:
         logger.error(f"Error al fichar con el mercado cerrado: {e}")
