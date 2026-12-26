@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import random
 from typing import Optional
+from alpha_football import economia as ECO
 
 logger = logging.getLogger(__name__)
 
@@ -88,6 +89,8 @@ def completar_financieros(estado: dict, obj: dict) -> dict:
     if not isinstance(obj, dict):
         return obj
     liga, mi = estado.get('liga'), estado.get('mi_equipo')
+    if ECO.realista(estado) and 'saldo_minimo' not in obj and mi is not None and liga is not None:
+        obj['presupuesto_ref'] = ECO.ingresos(estado)
     if 'tope_salarial' not in obj and liga is not None and mi is not None:
         from alpha_football.finanzas import ingresos_esperados, masa_salarial
         from alpha_football import club_propio as CPR
@@ -277,7 +280,11 @@ def evaluar_temporada(estado: dict, posicion: int) -> dict:
         mi.balance = int(getattr(mi, 'balance', 0) or 0) + monto
     deuda = int((obj.get('espaldarazo') or {}).get('deuda', 0) or 0)
     oc = dc.get('objetivo_copa')
-    if deuda and isinstance(oc, dict) and oc.get('fase') and oc.get('temporada') == obj.get('temporada') and \
+    if ECO.realista(estado):
+        if mi is not None:
+            ECO.liquidar_tv(estado, mi)
+        deuda = ECO.deuda_cierre(estado, obj, posicion)
+    elif deuda and isinstance(oc, dict) and oc.get('fase') and oc.get('temporada') == obj.get('temporada') and \
             _indice_fase_copa(estado.get('copa_mejor_fase_temp') or 'Fase de liga') < _indice_fase_copa(oc['fase']):
         deuda += int(oc.get('recargo_espaldarazo', 0) or 0)      # no cumplió la meta internacional que lo pagaba
     if deuda and mi is not None:   # v4.6.0: el espaldarazo se devuelve de las ganancias (puede dejarte en rojo)
@@ -1165,6 +1172,8 @@ def opciones_espaldarazo(estado: dict) -> list:
         out.append({'nivel': i, 'pct': pct, 'puestos': p, 'monto': int(ref * pct), 'liga': liga, 'fase': fase,
                     'sin_subir': falta, 'texto': texto + (", y se devuelve completo" if falta else ""),
                     'disponible': ref > 0})       # en rojo el "aporte" te quitaría dinero
+        if ECO.realista(estado):
+            ECO.oferta(estado, out[-1])
     return out
 
 
@@ -1176,6 +1185,8 @@ def pedir_espaldarazo(estado: dict, nivel: int) -> tuple:
         return False, "No hay objetivo esta temporada."
     if obj.get('espaldarazo'):
         return False, "Ya pediste un espaldarazo esta temporada."
+    if ECO.bloqueado(estado):
+        return False, "No puedes pedir otro espaldarazo esta temporada por incumplir el anterior."
     from alpha_football import temporada as _T      # v0.4.13.0
     if _T.segunda_mitad(estado):
         return False, "Solo se puede pedir hasta la mitad de la temporada."
@@ -1209,6 +1220,13 @@ def pedir_espaldarazo(estado: dict, nivel: int) -> tuple:
     except Exception as e:
         logger.error(f"Error al registrar el espaldarazo: {e}")
     from alpha_football import correo as C
+    if ECO.realista(estado):
+        condiciones = ECO.firmar(estado, obj, op)
+        C.enviar(estado, 'directiva', "Espaldarazo financiero aprobado",
+                 f"Aporte de ${op['monto'] / 1e6:.1f}M. Meta: {op['texto']}. {condiciones} "
+                 f"El tope salarial sube a ${obj['tope_salarial'] / 1e6:.1f}M.",
+                 C.accion('objetivos_screen', "VER OBJETIVOS"))
+        return True, f"Aprobado: +${op['monto'] / 1e6:.1f}M. {condiciones}"
     C.enviar(estado, 'directiva', "Espaldarazo financiero aprobado",
              f"La directiva aprueba un aporte de ${op['monto'] / 1_000_000:.1f}M. A cambio, el objetivo pasa "
              f"a ser: {op['texto'].split(', y se')[0]}. Le recordamos que {devuelve} "
