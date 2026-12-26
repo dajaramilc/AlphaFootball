@@ -292,7 +292,8 @@ def evaluar_temporada(estado: dict, posicion: int) -> dict:
         try:
             from alpha_football.finanzas import registrar
             registrar(estado, 'directiva', -deuda, int(obj.get('temporada') or estado.get('temporada', 1) or 1),
-                      concepto="Devolución del espaldarazo financiero")      # v0.4.27.0
+                      concepto="Devolución del préstamo del banco" if ECO.estricta(estado)
+                      else "Devolución del espaldarazo financiero")      # v0.4.27.0
         except Exception as e:
             logger.error(f"No se pudo registrar la deuda del espaldarazo: {e}")
     completar_financieros(estado, obj)
@@ -312,6 +313,8 @@ def evaluar_temporada(estado: dict, posicion: int) -> dict:
         minimo = int(obj.get('saldo_minimo', 0) or 0)
         if int(mi.balance) < minimo:
             fallos_fin.append(f"saldo ${mi.balance / 1_000_000:.1f}M bajo el mínimo de ${minimo / 1_000_000:.1f}M")
+        if ECO.estricta(estado):
+            sancion = ECO.evaluar_cierre_usuario(estado, obj, posicion, monto, fallos_fin, sancion)
     fallo = resultado == 'fallado' or bool(fallos_fin)
     from alpha_football import correo as C
     despido = False
@@ -532,6 +535,8 @@ def cambiar_de_club(estado: dict, nuevo) -> None:
               '_hub_copa_sync', 'aviso_finanzas'):
         estado.pop(k, None)
     dc = _dc(estado)
+    if ECO.estricta(estado):
+        ECO.al_cambiar_club(estado, viejo, nuevo)
     dc.pop('objetivo', None)
     dc.pop('objetivo_copa_nac', None)
     dc.pop('objetivo_marca', None)       # v4.7.0: se vuelven a fijar para el club nuevo
@@ -546,7 +551,8 @@ def cambiar_de_club(estado: dict, nuevo) -> None:
     dc.pop('despido_pendiente', None)
     dc.pop('renovacion_dt', None)          # v3.2.0
     dc.pop('objetivo_copa', None)
-    dc['jornadas_en_rojo'] = 0
+    if not ECO.estricta(estado):
+        dc['jornadas_en_rojo'] = 0
     dc['temporadas_en_rojo'] = 0          # v4.6.0: la quiebra era del club viejo
     dc.pop('oferta_dt', None)             # v4.6.0: la oferta era para el DT del club viejo
     dc['confianza'] = CONFIANZA_INICIAL
@@ -1183,10 +1189,13 @@ def pedir_espaldarazo(estado: dict, nivel: int) -> tuple:
     liga, mi = estado.get('liga'), estado.get('mi_equipo')
     if not obj or liga is None or mi is None:
         return False, "No hay objetivo esta temporada."
+    es_est = ECO.estricta(estado)
     if obj.get('espaldarazo'):
-        return False, "Ya pediste un espaldarazo esta temporada."
+        return False, ("Ya pediste un préstamo del banco esta temporada." if es_est
+                       else "Ya pediste un espaldarazo esta temporada.")
     if ECO.bloqueado(estado):
-        return False, "No puedes pedir otro espaldarazo esta temporada por incumplir el anterior."
+        return False, ("No puedes pedir otro préstamo del banco esta temporada por incumplir el anterior." if es_est
+                       else "No puedes pedir otro espaldarazo esta temporada por incumplir el anterior.")
     from alpha_football import temporada as _T      # v0.4.13.0
     if _T.segunda_mitad(estado):
         return False, "Solo se puede pedir hasta la mitad de la temporada."
@@ -1206,24 +1215,28 @@ def pedir_espaldarazo(estado: dict, nivel: int) -> tuple:
     obj['tope_espaldarazo'] = tope_extra            # fuera del dict 'espaldarazo' (sus tests lo comparan entero)
     parte = 1.0 if op['sin_subir'] else DEVOLUCION_ESPALDARAZO      # v4.7.0: se devuelve la mitad
     obj['espaldarazo'] = {'pct': op['pct'], 'puestos': op['puestos'], 'deuda': int(op['monto'] * parte)}
+    etiqueta_trato = "préstamo del banco" if es_est else "espaldarazo"
     if op['liga']:
-        obj['texto'] = _texto_meta(obj['pos_max']) + " (espaldarazo)"
+        obj['texto'] = _texto_meta(obj['pos_max']) + f" ({etiqueta_trato})"
     if op['fase']:                 # la otra mitad se debe también si no se cumple la meta internacional
         oc = definir_objetivo_copa(estado)
-        oc['fase'], oc['texto'] = op['fase'], TEXTO_META_COPA[op['fase']] + " (espaldarazo)"
+        oc['fase'], oc['texto'] = op['fase'], TEXTO_META_COPA[op['fase']] + f" ({etiqueta_trato})"
         oc['recargo_espaldarazo'] = max(0, op['monto'] - obj['espaldarazo']['deuda'])
     devuelve = "todo el importe" if op['sin_subir'] else "la mitad de este importe"
     recargo = " Si no se alcanza la meta internacional, se devolverá completo." if (op['fase'] and not op['sin_subir']) else ""
     try:
         from alpha_football.finanzas import registrar
-        registrar(estado, 'directiva', op['monto'], concepto="Espaldarazo financiero de la directiva")   # v0.4.27.0
+        registrar(estado, 'directiva', op['monto'],
+                  concepto="Préstamo del banco" if es_est else "Espaldarazo financiero de la directiva")   # v0.4.27.0
     except Exception as e:
         logger.error(f"Error al registrar el espaldarazo: {e}")
     from alpha_football import correo as C
     if ECO.realista(estado):
         condiciones = ECO.firmar(estado, obj, op)
-        C.enviar(estado, 'directiva', "Espaldarazo financiero aprobado",
-                 f"Aporte de ${op['monto'] / 1e6:.1f}M. Meta: {op['texto']}. {condiciones} "
+        asunto_trato = "Préstamo del banco aprobado" if es_est else "Espaldarazo financiero aprobado"
+        inicio_trato = f"Préstamo del banco de ${op['monto'] / 1e6:.1f}M." if es_est else f"Aporte de ${op['monto'] / 1e6:.1f}M."
+        C.enviar(estado, 'directiva', asunto_trato,
+                 f"{inicio_trato} Meta: {op['texto']}. {condiciones} "
                  f"El tope salarial sube a ${obj['tope_salarial'] / 1e6:.1f}M.",
                  C.accion('objetivos_screen', "VER OBJETIVOS"))
         return True, f"Aprobado: +${op['monto'] / 1e6:.1f}M. {condiciones}"

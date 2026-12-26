@@ -953,12 +953,14 @@ def nivel_club(equipo: Any) -> int:
     return sum(medias) // len(medias)
 
 
-def puede_fichar(equipo: Any, jugador: Any, precio: Optional[int] = None) -> tuple[bool, str]:
+def puede_fichar(equipo: Any, jugador: Any, precio: Optional[int] = None,
+                 estado: Optional[dict] = None, salario: Optional[int] = None,
+                 anios: Optional[int] = None) -> tuple[bool, str]:
     """
     Reglas para que el usuario pueda fichar a un jugador:
     - plantilla < 32 (si no, vender primero),
     - OVR del jugador <= nivel del club + MARGEN_FICHAJE,
-    - presupuesto suficiente.
+    - presupuesto suficiente (en economía estricta incluye comisión de agente, bloqueo por rojo y regla del 70 %).
     Devuelve (permitido, motivo).
     """
     try:
@@ -971,6 +973,29 @@ def puede_fichar(equipo: Any, jugador: Any, precio: Optional[int] = None) -> tup
             return False, f"Nivel muy superior (OVR {ovr} > tope {nivel + MARGEN_FICHAJE})."
         if precio is None:
             precio = precio_compra(jugador)
+        precio = int(precio or 0)
+        if estado is not None:
+            from alpha_football import economia as ECO
+            if ECO.estricta(estado):
+                bloq = ECO.motivo_bloqueo_rojo(estado)
+                if bloq:
+                    return False, bloq
+                es_libre = precio <= 0
+                sal = int(salario) if salario is not None else int(getattr(jugador, 'salario', 0) or 0)
+                if sal <= 0:
+                    from alpha_football.finanzas import salario_mercado
+                    liga = estado.get('liga')
+                    sal = salario_mercado(jugador, getattr(liga, 'tipo', ''), getattr(liga, 'division', 1) or 1)
+                plazo = int(anios) if anios is not None else max(1, int(getattr(jugador, 'contrato_anios', 3) or 3))
+                com = ECO.comision_agente(estado, 'libre' if es_libre else 'compra',
+                                          precio=precio, salario=sal, anios=plazo)
+                total = precio + com
+                if _campo(equipo, "presupuesto", 0) < total:
+                    return False, (f"Presupuesto insuficiente (necesitas ${total:,} con comisión de agente de ${com:,}).")
+                ok70, mot70 = ECO.verificar_70_fichaje(estado, precio=precio, salario=sal, anios=plazo, libre=es_libre)
+                if not ok70:
+                    return False, mot70
+                return True, "OK"
         if _campo(equipo, "presupuesto", 0) < precio:
             return False, "Presupuesto insuficiente (puedes ahorrar)."
         return True, "OK"

@@ -130,21 +130,29 @@ def ingresos_fin_temporada(estado: dict, rng: Optional[random.Random] = None, pa
                 continue  # el user cobra por jornada (finanzas.procesar_jornada)
             if ECO.realista(estado):
                 ECO.liquidar_tv(estado, eq)
-            ingreso = int(ingresos_esperados(eq, tipo, division) * azar.uniform(*VARIACION_INGRESOS_IA))
-            eq.balance = (int(getattr(eq, 'balance', 0) or 0) + ingreso - ECO.masa_salarial_ia(estado, eq)
-                          - sueldo_dt(dt_de(estado, eq)))          # v4.6.0: + el sueldo de su DT
-            if eq.balance < -COLCHON_QUIEBRA_IA * ingreso:
-                quebrados.append(eq)
-            try:    # v0.4.26.0: el presupuesto de la temporada nueva (se consume el resultado: no pasa a la siguiente)
+            ing_esp = ingresos_esperados(eq, tipo, division)
+            ingreso = int(ing_esp * azar.uniform(*VARIACION_INGRESOS_IA))
+            sueldos_eq = ECO.masa_salarial_ia(estado, eq)
+            sueldo_dt_eq = sueldo_dt(dt_de(estado, eq))
+            eq.balance = int(getattr(eq, 'balance', 0) or 0) + ingreso - sueldos_eq - sueldo_dt_eq
+            if ECO.estricta(estado):
+                if ECO.cierre_ia_estricta(estado, eq, tipo, division, ingreso, ing_esp, sueldos=sueldos_eq):
+                    quebrados.append(eq)
                 resultado, campeon = resultados.pop(eq.nombre, ('', False))
-                ing_esp, gasto, _margen = cuentas(estado, eq, tipo, division)
-                hueco = max(0, gasto - int(ing_esp * VARIACION_INGRESOS_IA[0]))    # sueldos de una temporada mala
-                if ECO.realista(estado):
-                    eq.balance = ECO.presupuesto_ia(estado, eq, tipo, ing_esp, resultado, campeon, hueco)
-                else:
-                    eq.balance = presupuesto_nuevo_ia(eq, tipo, division, resultado, bool(campeon), cobertura=hueco)
-            except Exception as e_pres:
-                logger.error(f"No se pudo reajustar el presupuesto de {getattr(eq, 'nombre', '?')}: {e_pres}")
+                eq.balance = ECO.presupuesto_ia(estado, eq, tipo, ing_esp, resultado, campeon, 0)
+            else:
+                if eq.balance < -COLCHON_QUIEBRA_IA * ingreso:
+                    quebrados.append(eq)
+                try:    # v0.4.26.0: el presupuesto de la temporada nueva (se consume el resultado: no pasa a la siguiente)
+                    resultado, campeon = resultados.pop(eq.nombre, ('', False))
+                    ing_esp, gasto, _margen = cuentas(estado, eq, tipo, division)
+                    hueco = max(0, gasto - int(ing_esp * VARIACION_INGRESOS_IA[0]))    # sueldos de una temporada mala
+                    if ECO.realista(estado):
+                        eq.balance = ECO.presupuesto_ia(estado, eq, tipo, ing_esp, resultado, campeon, hueco)
+                    else:
+                        eq.balance = presupuesto_nuevo_ia(eq, tipo, division, resultado, bool(campeon), cobertura=hueco)
+                except Exception as e_pres:
+                    logger.error(f"No se pudo reajustar el presupuesto de {getattr(eq, 'nombre', '?')}: {e_pres}")
             entregar_fondo_ascenso(estado, eq)     # recién ascendido: aparte del presupuesto
     # v0.4.27.0: sin recorte general aquí: presupuesto_nuevo_ia ya topa el presupuesto de cada club que cierra
     # (un recorte a todos tocaría de paso a los clubes del otro continente, que aún están a mitad de temporada)
@@ -166,9 +174,13 @@ def quiebra_ia(estado: dict, eq: Any, rng: Optional[random.Random] = None) -> li
     from alpha_football import correo as C
     azar = rng or random.Random()
     temporada = int(estado.get('temporada', 1) or 1)
-    eq.sin_fichajes_hasta = temporada
-    eq.puntos = int(getattr(eq, 'puntos', 0) or 0) - PUNTOS_QUIEBRA
-    eq.sancion_puntos = int(getattr(eq, 'sancion_puntos', 0) or 0) + PUNTOS_QUIEBRA
+    eq.sin_fichajes_hasta = max(int(getattr(eq, 'sin_fichajes_hasta', 0) or 0), temporada)
+    if ECO.estricta(estado):
+        pts_quiebra = ECO.aplicar_puntos_sancion(eq, ECO.PUNTOS_INSOLVENCIA)
+    else:
+        pts_quiebra = PUNTOS_QUIEBRA
+        eq.puntos = int(getattr(eq, 'puntos', 0) or 0) - PUNTOS_QUIEBRA
+        eq.sancion_puntos = int(getattr(eq, 'sancion_puntos', 0) or 0) + PUNTOS_QUIEBRA
     vence = None                  # sin fecha (no debería pasar): se resuelve en la próxima revisión
     try:
         from alpha_football import temporada as T
@@ -196,7 +208,7 @@ def quiebra_ia(estado: dict, eq: Any, rng: Optional[random.Random] = None) -> li
                   for j, _c, p in rematados]
         plazo = f"hasta el {texto_fecha(vence)}" if vence else "durante unos días"
         noticias.publicar(estado, 'economia', f"Quiebra en {eq.nombre}",
-                          f"{eq.nombre} se ha declarado en quiebra. La liga le resta {PUNTOS_QUIEBRA} puntos y no podrá "
+                          f"{eq.nombre} se ha declarado en quiebra. La liga le resta {pts_quiebra} puntos y no podrá "
                           "fichar esta temporada. "
                           + (("Pone en remate a:\n\n" + "\n\n".join(lineas) + f"\n\nPuede ficharlos {plazo}; después se "
                               "irán al club que los pague.") if lineas else "No tenía jugadores para rematar."),
@@ -238,7 +250,9 @@ def resolver_remates(estado: dict, rng: Optional[random.Random] = None) -> list:
             precio = int(r.get('precio', 0) or 0)
             pueden = [(c, t) for liga, t, d in ligas if d == 1 for c in liga.equipos
                       if c is not eq and c is not mi_equipo and int(getattr(c, 'balance', 0) or 0) >= precio
-                      and len(c.jugadores) < PLANTILLA_MAX_IA]
+                      and len(c.jugadores) < PLANTILLA_MAX_IA
+                      and (not ECO.estricta(estado)
+                           or ECO.puede_comprar_ia(estado, c, t, 1, precio, _sueldo_en_destino(j, t, 1, estimado=True)))]
             comprador = None
             if pueden:
                 from alpha_football.voluntad import elegir_destino, liga_de
@@ -296,6 +310,8 @@ def _sueldo_en_destino(jugador: Any, tipo_c: str, div_c: int = 1, estimado: bool
 def cuentas(estado: dict, eq: Any, tipo: str, division: int) -> tuple[int, int, int]:
     """(ingresos esperados, sueldos del año con el DT, margen). El margen es lo que le queda tras pagar
     los sueldos en una temporada mala (el piso de VARIACION_INGRESOS_IA): solo con eso ficha."""
+    if ECO.estricta(estado):
+        return ECO.cuentas_ia_estricta(estado, eq, tipo, division)[:3]
     from alpha_football.finanzas import ingresos_esperados
     from alpha_football.entrenadores import dt_de, sueldo as sueldo_dt
     ingresos = ingresos_esperados(eq, tipo, division)
@@ -321,41 +337,79 @@ def sanear_ia(estado: dict, rng: Optional[random.Random] = None, paises=None) ->
               if eq is not mi_equipo]
     ficha = {}                    # comprador -> (ingresos, gasto, margen, nivel): se calcula si hace falta
     log = []
+    es_est = ECO.estricta(estado)
+    por_nivel = {}
+    for c, tipo_c, div_c in clubes:
+        if len(c.jugadores) >= PLANTILLA_MAX_IA or int(getattr(c, 'sin_fichajes_hasta', 0) or 0) >= temporada:
+            continue
+        if int(getattr(c, 'balance', 0) or 0) <= 0:
+            continue
+        niv = _nivel(c)
+        por_nivel.setdefault(niv, []).append((c, tipo_c, div_c, niv))
     for vendedor, tipo_v, div_v in clubes:
         if filtro is not None and tipo_v not in filtro:
             continue
         try:
-            ingresos, gasto, margen = cuentas(estado, vendedor, tipo_v, div_v)
-            if gasto <= ingresos and margen >= 0:
-                continue
+            if es_est:
+                ingresos, gasto, margen, costo_70, limite_70 = ECO.cuentas_ia_estricta(estado, vendedor, tipo_v, div_v)
+                ing_disp_v = ingresos + ECO._aporte_estricta(ingresos, tipo_v)
+                if gasto <= ing_disp_v and margen >= 0 and costo_70 <= limite_70:
+                    continue
+            else:
+                ingresos, gasto, margen = cuentas(estado, vendedor, tipo_v, div_v)
+                if gasto <= ingresos and margen >= 0:
+                    continue
             once = {id(vendedor.jugadores[i]) for i in mejor_once(vendedor.jugadores, "4-3-3")}
             suplentes = sorted((j for j in vendedor.jugadores if id(j) not in once
-                                and not getattr(j, 'prestamo', None) and not traspasado_en_ventana(estado, j)
+                                and not getattr(j, 'prestamo', None)
+                                and not (getattr(j, 'ventana_traspaso', '') and traspasado_en_ventana(estado, j))
                                 and not _ultimo_portero(vendedor, j)),
                                key=lambda j: -int(getattr(j, 'salario', 0) or 0))
             for j in suplentes:
-                if len(vendedor.jugadores) <= PLANTILLA_MIN_VENDEDOR or (gasto <= ingresos and margen >= 0):
+                if len(vendedor.jugadores) <= PLANTILLA_MIN_VENDEDOR:
+                    break
+                if es_est:
+                    if gasto <= ing_disp_v and margen >= 0 and costo_70 <= limite_70:
+                        break
+                elif gasto <= ingresos and margen >= 0:
                     break
                 if cambio_reciente(estado, j) and azar.random() >= FACTOR_CAMBIO_RECIENTE:
                     continue      # v0.4.26.0: el recién llegado se vende menos (se saca a otro suplente)
                 precio, sueldo_j = precio_compra(j), int(getattr(j, 'salario', 0) or 0)
+                com_p = int(round(precio * ECO.COMISION_COMPRA)) if es_est else 0
+                amort_p = precio // 3 if es_est else 0
                 pueden = []
-                for c, tipo_c, div_c in clubes:
-                    if (c is vendedor or len(c.jugadores) >= PLANTILLA_MAX_IA
-                            or int(getattr(c, 'sin_fichajes_hasta', 0) or 0) >= temporada
-                            or precio > int(getattr(c, 'balance', 0) or 0) * FRACCION_VENTANA):
-                        continue
-                    if id(c) not in ficha:
-                        ficha[id(c)] = cuentas(estado, c, tipo_c, div_c) + (_nivel(c),)
-                    ing_c, gasto_c, margen_c, nivel_c = ficha[id(c)]
-                    sueldo_c = _sueldo_en_destino(j, tipo_c, div_c, estimado=True)
-                    if gasto_c + sueldo_c > ing_c or precio + sueldo_c > margen_c:
-                        continue
-                    if j.overall < nivel_c - BRECHA_SANEO:
-                        continue
-                    if j.overall > nivel_c + BRECHA_SANEO:
-                        continue
-                    pueden.append((c, tipo_c))
+                sueldos_cache = {}
+                ovr_j = j.overall
+                for niv_c in range(ovr_j - BRECHA_SANEO, ovr_j + BRECHA_SANEO + 1):
+                    for c, tipo_c, div_c, nivel_c in por_nivel.get(niv_c, ()):
+                        if (c is vendedor or len(c.jugadores) >= PLANTILLA_MAX_IA
+                                or precio + com_p > int(getattr(c, 'balance', 0) or 0) * FRACCION_VENTANA):
+                            continue
+                        if id(c) not in ficha:
+                            if es_est:
+                                ficha[id(c)] = ECO.cuentas_ia_estricta(estado, c, tipo_c, div_c)
+                            else:
+                                ficha[id(c)] = cuentas(estado, c, tipo_c, div_c)
+                        if es_est:
+                            ing_c, gasto_c, margen_c, costo_c, lim_c = ficha[id(c)]
+                            if costo_c > lim_c:
+                                continue
+                            clave_s = (tipo_c, div_c)
+                            sueldo_c = sueldos_cache.get(clave_s)
+                            if sueldo_c is None:
+                                sueldo_c = sueldos_cache[clave_s] = _sueldo_en_destino(j, tipo_c, div_c, estimado=True)
+                            if precio + com_p + sueldo_c > margen_c or costo_c + sueldo_c + amort_p + com_p > lim_c:
+                                continue
+                        else:
+                            ing_c, gasto_c, margen_c = ficha[id(c)]
+                            clave_s = (tipo_c, div_c)
+                            sueldo_c = sueldos_cache.get(clave_s)
+                            if sueldo_c is None:
+                                sueldo_c = sueldos_cache[clave_s] = _sueldo_en_destino(j, tipo_c, div_c, estimado=True)
+                            if gasto_c + sueldo_c > ing_c or precio + sueldo_c > margen_c:
+                                continue
+                        pueden.append((c, tipo_c))
                 if not pueden:
                     continue
                 comprador, tipo_c = azar.choice(pueden)
@@ -364,6 +418,9 @@ def sanear_ia(estado: dict, rng: Optional[random.Random] = None, paises=None) ->
                 ficha.pop(id(vendedor), None)
                 gasto -= sueldo_j
                 margen += precio + sueldo_j
+                if es_est:
+                    costo_70 = max(0, costo_70 - sueldo_j)
+                    limite_70 = int(round((ingresos + ECO.ganancia_media_ventas(estado, vendedor.nombre)) * ECO.TOPE_COSTO_PLANTILLA))
                 try:
                     from alpha_football.negociacion import registrar_pase
                     registrar_pase(estado, j, vendedor.nombre, comprador.nombre, precio, False)
@@ -516,7 +573,7 @@ def _puesto_mas_flojo(equipo: Any, rng: random.Random) -> Optional[tuple[str, in
 def _buscar_refuerzo(comprador: Any, tipo_c: str, div_c: int, equipos: list, mi_equipo: Any,
                      limite: float, ascendido: bool, rng: random.Random,
                      estado: Optional[dict] = None, margen: Optional[int] = None,
-                     tope_sueldo: Optional[int] = None) -> Optional[tuple]:
+                     tope_sueldo: Optional[int] = None, margen_70: Optional[int] = None) -> Optional[tuple]:
     """v0.4.20.0: con `margen` y `tope_sueldo`, el fichaje (precio + sueldo) tiene que caber en lo que le
     sobra tras pagar los sueldos, y su sueldo no puede dejar la masa salarial sobre los ingresos."""
     from alpha_football.market import (precio_compra, traspasado_en_ventana, cambio_reciente,
@@ -575,13 +632,24 @@ def _buscar_refuerzo(comprador: Any, tipo_c: str, div_c: int, equipos: list, mi_
                         es_retiro(j, tipo_c, tipo_v) or locura(j, estado) or atrae_sueldo):
                     continue
                 precio = int(precio * 1.25)
-            if precio > limite:
-                continue
-            sueldo_j = _sueldo_en_destino(j, tipo_c, div_c, estimado=True)
-            if tope_sueldo is not None and sueldo_j > tope_sueldo:
-                continue
-            if margen is not None and precio + sueldo_j > margen:
-                continue
+            if margen_70 is not None:
+                com_p = int(round(precio * ECO.COMISION_COMPRA))
+                if precio + com_p > limite:
+                    continue
+                sueldo_j = _sueldo_en_destino(j, tipo_c, div_c, estimado=True)
+                if margen is not None and precio + com_p + sueldo_j > margen:
+                    continue
+                plazo_j = max(2, min(ECO.AMORT_MAX_ANIOS, int(getattr(j, 'contrato_anios', 3) or 3)))
+                if sueldo_j + precio // plazo_j + com_p > margen_70:
+                    continue
+            else:
+                if precio > limite:
+                    continue
+                sueldo_j = _sueldo_en_destino(j, tipo_c, div_c, estimado=True)
+                if tope_sueldo is not None and sueldo_j > tope_sueldo:
+                    continue
+                if margen is not None and precio + sueldo_j > margen:
+                    continue
             mejora = j.overall - ovr_flojo
             edad = int(getattr(j, 'edad', 27) or 27)
             puntaje = mejora * 10 - (precio / max(1.0, limite)) * 6 - max(0, edad - 30) * 2 + rng.random() * 4
@@ -613,8 +681,13 @@ def _traspasar(jugador: Any, vendedor: Any, comprador: Any, precio: int, tipo_c:
     comprador.jugadores.append(jugador)
     instalar_en_liga(jugador, tipo_c, int(getattr(comprador, 'division', 1) or 1))
     if estado is not None:
-        from alpha_football.models import ajustar_goles_por_liga
-        ajustar_goles_por_liga(jugador, estado, vendedor, comprador)
+        ECO.invalidar_masa_ia(estado, vendedor, comprador)
+        if ECO.estricta(estado):
+            ECO.registrar_salida(estado, vendedor, jugador, precio=precio)
+            ECO.registrar_compra_ia(estado, comprador, jugador, precio=precio)
+        if getattr(jugador, 'goles_liga', 0):
+            from alpha_football.models import ajustar_goles_por_liga
+            ajustar_goles_por_liga(jugador, estado, vendedor, comprador)
     jugador.salida_forzada = False      # v4.4.0: ya salió del club que descendió (no se revende)
     # Los índices de una alineación guardada ya no valen: la IA vuelve a su mejor once.
     for eq in (vendedor, comprador):
@@ -635,6 +708,9 @@ def _liberar_sobrantes(equipo: Any, estado: Optional[dict] = None) -> None:
         sobrante = min(suplentes, key=lambda j: (j.overall, -int(getattr(j, 'edad', 25) or 25)))
         equipo.jugadores.remove(sobrante)
         if estado is not None:
+            ECO.invalidar_masa_ia(estado, equipo)
+            if ECO.estricta(estado):
+                ECO.registrar_salida(estado, equipo, sobrante, precio=0)
             try:
                 from alpha_football.negociacion import liberar, registrar_pase
                 liberar(estado, sobrante)
@@ -662,7 +738,13 @@ def _fichar_libre(estado: dict, club: Any, tipo_c: str, div_c: int, rng: random.
               and not traspasado_en_ventana(estado, j)]      # v0.4.26.0: ni al que acabas de fichar el último día
     if not libres:
         return None
-    ingresos, gasto, margen = cuentas(estado, club, tipo_c, div_c)
+    es_est = ECO.estricta(estado)
+    if es_est:
+        ingresos, gasto, margen, costo_70, limite_70 = ECO.cuentas_ia_estricta(estado, club, tipo_c, div_c)
+        if costo_70 > limite_70 or margen <= 0:
+            return None
+    else:
+        ingresos, gasto, margen = cuentas(estado, club, tipo_c, div_c)
     nivel_c = _nivel(club)
     flojo = _puesto_mas_flojo(club, rng)
     corta = len(club.jugadores) < PLANTILLA_COMODA_IA
@@ -676,7 +758,10 @@ def _fichar_libre(estado: dict, club: Any, tipo_c: str, div_c: int, rng: random.
         if not mejora and not (corta and j.overall >= nivel_c - TECHO_LIBRE and j.edad < 33):
             continue
         sueldo_j = salario_mercado(j, tipo_c, div_c)
-        if gasto + sueldo_j > ingresos or sueldo_j > margen:
+        if es_est:
+            if not ECO.puede_comprar_ia(estado, club, tipo_c, div_c, 0, sueldo_j, anios=3, libre=True):
+                continue
+        elif gasto + sueldo_j > ingresos or sueldo_j > margen:
             continue
         sirven.append(j)
     if not sirven:
@@ -687,7 +772,10 @@ def _fichar_libre(estado: dict, club: Any, tipo_c: str, div_c: int, rng: random.
     registrar_region_jugador(j, tipo_c)
     j.valor = calcular_valor(j)
     j.salario, j.contrato_anios, j.clausula = contrato_inicial(j, tipo=tipo_c, division=div_c)
+    if es_est:
+        ECO.registrar_compra_ia(estado, club, j, 0, anios=j.contrato_anios, libre=True)
     club.jugadores.append(j)
+    ECO.invalidar_masa_ia(estado, club)
     club.alineacion_activa = None
     registrar_pase(estado, j, LIBRES_PASE, club.nombre, 0, False)
     return f"{club.nombre} ficha a {j.nombre_completo} ({puesto_de(j)} {j.overall}), que estaba libre"
@@ -751,11 +839,19 @@ def ronda_fichajes_ia(estado: dict, modo: str = 'ventana',
                 limite = max(0, int(getattr(comprador, 'balance', 0) or 0)) * fraccion
                 if limite <= 0:
                     break
-                ingresos, gasto, margen = cuentas(estado, comprador, tipo_c, div_c)     # v0.4.20.0
-                if margen <= 0 or gasto >= ingresos:
-                    break
-                hallado = _buscar_refuerzo(comprador, tipo_c, div_c, equipos, mi_equipo, limite, es_asc, azar, estado,
-                                           margen, ingresos - gasto)
+                if ECO.estricta(estado):
+                    ingresos, gasto, margen, costo_70, limite_70 = ECO.cuentas_ia_estricta(estado, comprador, tipo_c, div_c)
+                    margen_70 = limite_70 - costo_70
+                    if margen <= 0 or margen_70 <= 0:
+                        break
+                    hallado = _buscar_refuerzo(comprador, tipo_c, div_c, equipos, mi_equipo, limite, es_asc, azar, estado,
+                                               margen, None, margen_70=margen_70)
+                else:
+                    ingresos, gasto, margen = cuentas(estado, comprador, tipo_c, div_c)     # v0.4.20.0
+                    if margen <= 0 or gasto >= ingresos:
+                        break
+                    hallado = _buscar_refuerzo(comprador, tipo_c, div_c, equipos, mi_equipo, limite, es_asc, azar, estado,
+                                               margen, ingresos - gasto)
                 if hallado is None:
                     break
                 jugador, vendedor, precio = hallado
@@ -863,7 +959,9 @@ def pago_clausulas(estado: dict, rng: Optional[random.Random] = None, prob: floa
                 continue      # v0.4.26.0: llegó hace menos de un año: casi nadie paga su cláusula
             c = int(getattr(j, 'clausula', 0) or 0)
             ricos = [(eq, t) for eq, t in compradores if c > 0 and eq.balance >= c
-                     and _margen(eq, t) >= c + _sueldo_en_destino(j, t, 1, estimado=True)]      # la cláusula y su sueldo
+                     and (_margen(eq, t) >= c + _sueldo_en_destino(j, t, 1, estimado=True))
+                     and (not ECO.estricta(estado)
+                          or ECO.puede_comprar_ia(estado, eq, t, 1, c, _sueldo_en_destino(j, t, 1, estimado=True)))]      # la cláusula y su sueldo
             escucha = {id(eq) for eq in interesados(j, mi, [eq for eq, _t in ricos], estado)}
             ricos = [(eq, t) for eq, t in ricos if id(eq) in escucha]      # tú no puedes negarte; él sí
             if ricos:

@@ -280,6 +280,11 @@ def procesar_retiros(estado: dict, rng: Optional[random.Random] = None) -> list[
                     regen.valor = calcular_valor(regen)
                     p = getattr(j, 'prestamo', None)
                     es_prestado_ajeno = bool(p and p.get('dueno') and p.get('dueno') != eq.nombre)
+                    from alpha_football import economia as ECO
+                    if ECO.estricta(estado):
+                        from alpha_football.traspasos_pendientes import _club as _club_ret
+                        dueno_ret = _club_ret(estado, p['dueno']) if es_prestado_ajeno else eq
+                        ECO.registrar_salida(estado, dueno_ret or eq, j, 0)
                     a_cantera = False
                     motivo_pe = ''
                     if eq is mi_equipo and not es_prestado_ajeno:

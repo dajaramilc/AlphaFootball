@@ -354,7 +354,9 @@ def cuentas(estado: dict) -> dict:
     obj = D.definir_objetivo(estado) or {}
     saldo, masa = int(mi.balance), F.masa_salarial(mi, estado)
     tope, minimo = int(obj.get('tope_salarial', 0) or 0), int(obj.get('saldo_minimo', 0) or 0)
-    deuda = D.deuda_espaldarazo(estado)
+    from alpha_football import economia as ECO
+    es_est = ECO.estricta(estado)
+    deuda = ECO.deuda_estimada(estado) if es_est else D.deuda_espaldarazo(estado)
     n = max(1, int(getattr(liga, 'num_jornadas', 10) or 10))
     mios = [p for p in getattr(liga, 'calendario', []) or [] if mi.id in (p.local_id, p.visitante_id)]
     jugados = sum(1 for p in mios if p.jugado)
@@ -380,6 +382,8 @@ def cuentas(estado: dict) -> dict:
     except Exception as e:
         logger.error(f"No se pudo contar la ciudad deportiva: {e}")
     proyeccion = saldo + (patro + camisetas - masa // n - mantenimiento // n) * restantes + taquilla - deuda
+    if es_est:
+        proyeccion += ECO.ajuste_proyeccion(estado, saldo, restantes, n)
     sancion = None
     try:
         from alpha_football import sancion_liga as SL
@@ -387,26 +391,48 @@ def cuentas(estado: dict) -> dict:
     except Exception as e:
         logger.error(f"No se pudo leer la sanción de la liga: {e}")
     libre = tope - masa if tope else 0
+    en_rojo = int((estado.get('datos_carrera') or {}).get('jornadas_en_rojo', 0) or 0)
     gastable = max(0, min(saldo - minimo, proyeccion - minimo))
-    if sancion:
-        motivo = "La liga te prohíbe fichar esta temporada."
-    elif saldo < 0:
-        motivo = "Estás en rojo: primero vende."
-    elif tope and libre <= 0:
-        motivo = "No te cabe ni un sueldo más."
-    elif not gastable:
-        motivo = "Gastar ahora te deja bajo el saldo mínimo."
+    if es_est:
+        ce = ECO.cuentas_estrictas(estado)
+        margen_70 = int(ce.get('margen_fichar', 0) or 0)
+        if sancion:
+            motivo = "La liga te prohíbe fichar esta temporada."
+            gastable = 0
+        elif saldo < 0 or en_rojo >= 1:
+            motivo = "Estás en rojo: primero vende."
+            gastable = 0
+        elif margen_70 <= 0:
+            motivo = f"Límite del {int(round(ECO.TOPE_COSTO_PLANTILLA * 100))} % alcanzado ({ce.get('porcentaje', 0):.0f} %): primero vende."
+            gastable = 0
+        else:
+            max_caja = int(gastable / (1.0 + ECO.COMISION_COMPRA))
+            max_70 = int(margen_70 / (1.0 / ECO.AMORT_MAX_ANIOS + ECO.COMISION_COMPRA))
+            gastable = max(0, min(max_caja, max_70))
+            if not gastable:
+                motivo = "Gastar ahora te deja bajo el saldo mínimo o sobre el 70 %."
+            else:
+                motivo = "Incluye 10 % de comisión y respeta el límite del 70 %."
     else:
-        motivo = "Sin bajar del saldo mínimo."
-    if sancion or saldo < 0 or (tope and libre <= 0):
-        gastable = 0
+        if sancion:
+            motivo = "La liga te prohíbe fichar esta temporada."
+        elif saldo < 0:
+            motivo = "Estás en rojo: primero vende."
+        elif tope and libre <= 0:
+            motivo = "No te cabe ni un sueldo más."
+        elif not gastable:
+            motivo = "Gastar ahora te deja bajo el saldo mínimo."
+        else:
+            motivo = "Sin bajar del saldo mínimo."
+        if sancion or saldo < 0 or (tope and libre <= 0):
+            gastable = 0
     jugadores = getattr(mi, 'jugadores', []) or []
     return {'obj': obj, 'saldo': saldo, 'masa': masa, 'tope': tope, 'libre': libre, 'minimo': minimo, 'deuda': deuda,
             'jugados': jugados, 'restantes': restantes, 'puesto': puesto(liga, mi), 'meta': int(obj.get('pos_max', 99)),
             'proyeccion': proyeccion, 'gastable': gastable, 'motivo': motivo, 'sancion': sancion,
             'vencen': sum(1 for j in jugadores if int(getattr(j, 'contrato_anios', 2) or 0) <= 1
                           and not getattr(j, 'prestamo', None)),
-            'patro_libres': libres, 'mantenimiento': mantenimiento, 'en_rojo': int((estado.get('datos_carrera') or {}).get('jornadas_en_rojo', 0) or 0)}
+            'patro_libres': libres, 'mantenimiento': mantenimiento, 'en_rojo': en_rojo}
 
 
 def veredicto(estado: dict, c: dict) -> tuple:

@@ -41,6 +41,12 @@ def acreditar_venta(estado: dict, jugador, comprador, monto: int, asunto: Option
     mi = estado.get('mi_equipo')
     if mi is not None:
         mi.balance += neto
+    from alpha_football import economia as ECO
+    if ECO.estricta(estado):
+        if mi is not None:
+            ECO.registrar_salida(estado, mi, jugador, precio=monto)
+        if comprador is not None and comprador is not mi:
+            ECO.registrar_compra_ia(estado, comprador, jugador, precio=monto)
     # ya está vendido (venta aceptada, forzada o por cláusula): sus demás ofertas se caen
     estado['ofertas_recibidas'] = [o for o in (estado.get('ofertas_recibidas') or [])
                                    if o.get('jugador') is not jugador]
@@ -299,6 +305,12 @@ def _resolver_contratos(estado: dict, azar: random.Random) -> None:
                      jugador=j if renueva else None)
             continue
         if renueva:
+            from alpha_football import economia as ECO
+            if ECO.estricta(estado):
+                ok_r, mot_r = ECO.puede_renovar(estado, j, a['salario'], a['anios'])
+                if not ok_r:
+                    C.enviar(estado, 'jugador', f"{nombre} aceptó renovar, pero no se pudo cerrar", mot_r)
+                    continue
             N.renovar(estado, j, a['salario'], a['anios'], a['clausula_mult'])
             C.enviar(estado, 'jugador', f"{nombre} acepta renovar",
                      f"Míster, acepto: firmo por {a['anios']} años y {N.dinero_exacto(a['salario'])} al año. "
