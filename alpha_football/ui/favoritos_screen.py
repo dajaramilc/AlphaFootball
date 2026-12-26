@@ -101,8 +101,13 @@ def _estado(estado: dict) -> dict:
 
 def lista(estado: dict) -> list:
     """Favoritos vigentes filtrados por el texto de búsqueda (sin tildes ni mayúsculas)."""
-    f = _estado(estado)
-    favs = N.favoritos(estado)
+    f, ahora = _estado(estado), pygame.time.get_ticks()        # buscarlos recorre todas las ligas: una vez por segundo basta
+    mi = estado.get('mi_equipo')
+    clave = (tuple(N._favs(estado)), id(mi), len(getattr(mi, 'jugadores', []) or []), str(estado.get('fecha')), getattr(estado.get('liga'), 'jornada_actual', 0))
+    cache = estado.get('_fav_lista')
+    if not cache or cache[0] != clave or not 0 <= ahora - cache[1] < 1000:
+        cache = estado['_fav_lista'] = (clave, ahora, N.favoritos(estado))
+    favs = cache[2]
     if not f['nombre'].strip():
         return favs
     return N.filtrar(favs, {'nombre': f['nombre']})
@@ -160,11 +165,11 @@ def _quitar(estado: dict, item) -> None:
 def _quien(screen, x: int, y: int, w: int, j, club, color=M.TINTA, chico=M.GRIS, escudo: bool = True) -> None:
     """Nombre, apellido y su club con escudo, en 74 px de alto."""
     M.texto(screen, j.nombre, (x, y + 8), 17, 'negrita', chico, 'midleft', w, 14)
-    M.texto(screen, j.apellido or j.nombre, (x, y + 33), 34, 'titulo', color, 'midleft', w, 20)
+    MC.nombre(screen, j.apellido or j.nombre, (x, y + 33), 34, 'titulo', color, 'midleft', w, 20)
     corre = 32 if club is not None and escudo else 0
     if corre:
         M.insignia(screen, club, (x + 13, y + 64), 28)
-    M.texto(screen, getattr(club, 'nombre', 'Agente libre'), (x + corre, y + 64), 17, 'negrita', color, 'midleft', w - corre, 14)
+    M.texto(screen, getattr(club, 'nombre', 'Agente libre'), (x + corre, y + 64), 17, 'negrita', color, 'midleft', w - corre, MC.minimo())
 
 
 def _foto(screen, r: pygame.Rect, estado: dict, j, club) -> None:
@@ -177,11 +182,11 @@ def _foto(screen, r: pygame.Rect, estado: dict, j, club) -> None:
 def _sello(screen, t: str, centro: tuple) -> None:
     """El sello rojo de lo que no puede pasar de largo."""
     def crear():
-        w = M.fuente(24, 'titulo').size(t)[0] + 24
+        w = M.fuente(22, 'titulo').size(t)[0] + 20
         s = pygame.Surface((w, 34), pygame.SRCALPHA)
         s.fill(M.PAPEL)
         pygame.draw.rect(s, M.ROJO, s.get_rect(), 3)
-        M.texto(s, t, (w // 2, 18), 24, 'titulo', M.ROJO, 'center')
+        M.texto(s, t, (w // 2, 18), 22, 'titulo', M.ROJO, 'center')
         return pygame.transform.rotozoom(s, 7, 1)
     s = M.capa(('sello_fav', t), crear)
     screen.blit(s, s.get_rect(center=centro))
@@ -192,7 +197,7 @@ def _novedad(j, club, antes: dict) -> str:
     if antes.get('club') and ahora != antes['club']:
         return "¡SE MUDÓ!" if ahora else "QUEDÓ LIBRE"
     if club is not None and 0 < int(getattr(j, 'contrato_anios', 0) or 0) <= 1:
-        return "ACABA CONTRATO"
+        return "ÚLTIMO AÑO"
     return ''
 
 

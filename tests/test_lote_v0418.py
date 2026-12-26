@@ -268,9 +268,10 @@ def test_historial_de_pases_muestra_8_por_pagina_con_la_fecha():
         pygame.event.clear(); assert H.render(screen, e) is None
     finally:
         restaurar()
+    texto = ' '.join(map(str, dibujado))
     for i in range(19, 11, -1):                                    # los 8 más recientes
-        assert f"Nombre{i} Apellido{i}" in dibujado, i
-    assert "Nombre11 Apellido11" not in dibujado and "Nombre0 Apellido0" not in dibujado
+        assert f"Apellido{i}" in texto and f"Nombre{i}" in texto, i   # el nombre largo va en dos líneas
+    assert "Apellido11" not in texto and "Apellido0" not in texto
     assert "sáb 19 sep 2026" in dibujado                           # la fecha real del más reciente
 
 

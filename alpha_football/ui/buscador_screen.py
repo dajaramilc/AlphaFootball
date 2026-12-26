@@ -430,7 +430,7 @@ def cara_a_cara(screen, r: pygame.Rect, estado: dict, j, club) -> None:
         M.texto(screen, frase, (xc, r.y + 14), 28, 'titulo', M.ROJO if delta < 0 else M.TINTA, 'center', r.width, 20)
     MC.cara(screen, foto, estado, j, club, 1.45)
     MC.cara(screen, otra, estado, t, estado.get('mi_equipo'), 1.45)
-    M.texto(screen, j.apellido or j.nombre, (foto.centerx, foto.bottom + 11), 16, 'negrita', ancla='center', ancho=foto.width + 14)
+    MC.nombre(screen, j.apellido or j.nombre, (foto.centerx, foto.bottom + 11), 16, 'negrita', ancla='center', ancho=foto.width + 14)
     M.texto(screen, (t.apellido or t.nombre) if t else "Vacante", (otra.centerx, foto.bottom + 11), 16, 'negrita', ancla='center', ancho=foto.width + 14)
     ancho, paso = 86, foto.height // len(ATRIBUTOS)
     for i, (a, nombre) in enumerate(ATRIBUTOS):
@@ -446,6 +446,14 @@ def cara_a_cara(screen, r: pygame.Rect, estado: dict, j, club) -> None:
             pygame.draw.rect(screen, (M.TINTA if lado < 0 else MC.AZUL) if gana else M.PISTA, (pista.right - w if lado < 0 else pista.x, pista.y, w, 12))
             M.texto(screen, v, (pista.x - 8 if lado < 0 else pista.right + 8, y), 18, 'negrita' if gana else 'texto', M.TINTA if gana else M.GRIS,
                     'midright' if lado < 0 else 'midleft')
+
+
+def _donde(club, etiqueta: str, ancho: int, estilo: str) -> str:
+    """«Club, liga»; si no caben los dos, el club."""
+    if club is None:
+        return "Agente libre"
+    t = f"{club.nombre}, {etiqueta}"
+    return t if M.fuente(MC.minimo(), estilo).size(t)[0] <= ancho else club.nombre
 
 
 def _dibujar_expediente(screen, estado, item, mouse_pos) -> None:
@@ -468,12 +476,12 @@ def _dibujar_expediente(screen, estado, item, mouse_pos) -> None:
     M.insignia(screen, club, (r.x + 38, r.y + 42), 60)
     pie = pygame.Rect(r.x, r.bottom - 30, 214, 30)
     pygame.draw.rect(screen, M.TINTA, pie)
-    M.texto(screen, f"{getattr(club, 'nombre', 'Agente libre')}{f', {etiqueta}' if club else ''}", (pie.x + 10, pie.centery), 17, 'negrita', M.PAPEL,
-            'midleft', pie.width - 16, 14)
+    M.texto(screen, _donde(club, etiqueta, pie.width - 16, 'negrita'), (pie.x + 10, pie.centery), 17, 'negrita', M.PAPEL, 'midleft', pie.width - 16,
+            MC.minimo())
     x, w = r.x + 284, r.right - 14 - r.x - 284
     M.etiqueta(screen, "FICHA (V)", (r.right - 12, r.y + 10), 15, M.ROJO if encima else MC.AZUL, 'topright')
     M.texto(screen, j.nombre, (x, r.y + 24), 19, 'negrita', M.GRIS_CLARO, 'midleft', w - 92)
-    M.texto(screen, j.apellido or j.nombre, (x, r.y + 58), 46, 'titulo', M.PAPEL, 'midleft', w, 22)
+    MC.nombre(screen, j.apellido or j.nombre, (x, r.y + 58), 46, 'titulo', M.PAPEL, 'midleft', w, 22)
     chip = pygame.Rect(x, r.y + 86, 50, 26)
     pygame.draw.rect(screen, MC.CELESTE, chip)
     M.texto(screen, puesto_de(j), chip.center, 18, 'negrita', ancla='center', ancho=46)
@@ -529,14 +537,14 @@ def _dibujar_lista(screen, estado: dict, res: list, sel: int, scroll: int, mouse
         MC.fila_de_lista(screen, fila, elegida, encima, MC.entrada(estado, 'fila', id(j), 140) if elegida else 1)
         MC.cara(screen, (fila.x, fila.y, 56, fila.height), estado, j, club, 1.5)
         gris = (36, 56, 90) if elegida else M.GRIS
-        d = M.texto(screen, j.nombre_completo, (COLUMNAS[0][1], yc - 11), 20, 'negrita', M.TINTA, 'midleft', 218, 15)
+        d = MC.nombre(screen, j.nombre_completo, (COLUMNAS[0][1], yc - 11), 20, 'negrita', M.TINTA, 'midleft', 218, 15)
         if N.es_favorito(estado, j):
             dibujar_estrella(screen, (d.right + 13, yc - 11), 9, M.ROJO)
         x = COLUMNAS[0][1]
         if club is not None:
             M.insignia(screen, club, (x + 11, yc + 12), 24)
             x += 28
-        M.texto(screen, f"{club.nombre}, {etiqueta}" if club is not None else "Agente libre", (x, yc + 12), 16, 'texto', gris, 'midleft', 332 - x, 14)
+        M.texto(screen, _donde(club, etiqueta, 332 - x, 'texto'), (x, yc + 12), 16, 'texto', gris, 'midleft', 332 - x, MC.minimo())
         FJ.chip_puesto(screen, (COLUMNAS[1][1] - 23, yc - 13, 46, 26), puesto_de(j))
         M.texto(screen, j.edad, (COLUMNAS[2][1], yc), 20, 'negrita', M.TINTA, 'center')
         for col, valor in ((3, j.overall), (4, pot_texto(j))):

@@ -26,8 +26,8 @@ X_RIEL = 392                                                # la línea de tiemp
 FILA_Y0 = 194
 FILAS_VISIBLES = 8
 FILA_H = (R_LISTA.bottom - 4 - FILA_Y0) // FILAS_VISIBLES
-COLUMNAS = [("CUÁNDO", 412), ("JUGADOR", 608), ("PUESTO", 764), ("MEDIA", 840), ("SALE DE", 896),
-            ("LLEGA A", 1034), ("MONTO", 1168)]
+COLUMNAS = [("CUÁNDO", 412), ("JUGADOR", 602), ("POS", 746), ("MEDIA", 794), ("SALE DE", 866),
+            ("LLEGA A", 1012), ("MONTO", 1164)]
 CLAVES = ['cuando', 'jugador', 'posicion', 'media', 'de', 'a', 'monto']   # el campo de cada columna
 NUMERICAS = ('cuando', 'media', 'monto')
 
@@ -151,7 +151,7 @@ def _datos(estado: dict, tab: str, club: str, liga: str, ventana: str, orden: tu
     mios = [h for h in todos if h.get('propio') and (ventana == 'Todas' or ventanas.get(id(h)) == ventana)]
     vista = estado['_hist_vista'] = {
         'clave': clave, 'pases': ordenar(pases, *orden),
-        'caros': sorted((h for h in pases if int(h.get('monto', 0) or 0) > 0), key=lambda h: -int(h['monto']))[:3],
+        'caros': sorted((h for h in pases or todos if int(h.get('monto', 0) or 0) > 0), key=lambda h: -int(h['monto']))[:3],
         'balance': balance(mios, mi_nombre),
         'ligas': ['Todas'] + sorted(set(ligas.values())),
         'ventanas': ['Todas'] + list(dict.fromkeys(ventanas[id(h)] for h in todos)),
@@ -166,9 +166,9 @@ def _club(screen, nombre: str, eq, x: int, yc: int, ancho: int, color=M.TINTA, m
     if eq is not None:
         M.insignia(screen, eq, (x + escudo // 2, yc), escudo)
         x, ancho = x + escudo + 6, ancho - escudo - 6
-    ls, px = M.lineas_que_caben(nombre or "Sin club", ancho, 16, 'negrita' if mio else 'texto', 3, 14)
+    ls, px = M.lineas_que_caben(nombre or "Sin club", ancho, 16, 'negrita' if mio else 'texto', 3, MC.minimo())
     for k, t in enumerate(ls):
-        M.texto(screen, t, (x, yc + round((k * 2 - len(ls) + 1) * 8.5)), px, 'negrita' if mio else 'texto', color, 'midleft', ancho)
+        M.texto(screen, t, (x, yc + round((k * 2 - len(ls) + 1) * 8.5)), px, 'negrita' if mio else 'texto', color, 'midleft', ancho, MC.minimo() - 1)
 
 
 def _dibujar_portada(screen, estado: dict, v: dict, mi_nombre: str, mouse_pos) -> None:
@@ -192,7 +192,7 @@ def _dibujar_portada(screen, estado: dict, v: dict, mi_nombre: str, mouse_pos) -
     M.etiqueta(screen, "EL MÁS CARO" + (", Y ES TUYO" if mi_nombre in (h.get('de'), h.get('a')) else ""), (r.x + 10, r.y + 10), 16, M.ROJO)
     if destino is not None:
         M.insignia(screen, destino, (r.right - 46, r.y + 118), 68)
-    M.texto(screen, h.get('jugador', ''), (r.x + 14, r.y + 183), 26, 'titulo', MC.CELESTE, 'midleft', r.width - 28, 15)
+    MC.nombre(screen, h.get('jugador', ''), (r.x + 14, r.y + 183), 26, 'titulo', MC.CELESTE, 'midleft', r.width - 28, 15)
     M.texto(screen, MC.M_dinero(h.get('monto')), (r.x + 14, r.y + 219), 48, 'titulo', M.PAPEL, 'midleft', r.width - 28)
     _club(screen, h.get('de', ''), origen, r.x + 14, r.y + 264, 138, M.PAPEL)
     M.signo(screen, '→', pygame.Rect(r.x + 158, r.y + 253, 26, 22), M.PAPEL)
@@ -204,8 +204,18 @@ def _dibujar_portada(screen, estado: dict, v: dict, mi_nombre: str, mouse_pos) -
         navegacion.registrar(r, f"FICHA DEL {i + 2}º")
         MC.cara(screen, (r.x, r.y, 52, r.height), estado, j, v['equipos'].get(h.get('a')) or h.get('a'), 1.4)
         d = M.texto(screen, MC.M_dinero(h.get('monto')), (r.right - 10, r.centery + 1), 28, 'titulo', ancla='midright')
-        M.texto(screen, h.get('jugador', ''), (r.x + 62, r.y + 17), 18, 'negrita', ancla='midleft', ancho=d.x - r.x - 70, minimo=14)
-        M.texto(screen, f"{i + 2}º, a {h.get('a', '')}", (r.x + 62, r.y + 37), 16, ancla='midleft', ancho=d.x - r.x - 70, minimo=14)
+        MC.nombre(screen, h.get('jugador', ''), (r.x + 62, r.y + 15), 18, 'negrita', ancla='midleft', ancho=d.x - r.x - 70, minimo=14)
+        x = r.x + 62
+        for nombre, flecha in ((h.get('de', ''), True), (h.get('a', ''), False)):      # de escudo a escudo; sin escudo, el nombre
+            eq = v['equipos'].get(nombre)
+            if eq is not None:
+                M.insignia(screen, eq, (x + 11, r.y + 39), 20)
+                x += 26
+            else:
+                x = M.texto(screen, nombre, (x, r.y + 39), 15, 'texto', ancla='midleft', ancho=70, minimo=MC.minimo()).right + 4
+            if flecha:
+                M.signo(screen, '→', pygame.Rect(x, r.y + 33, 14, 12), M.TINTA)
+                x += 18
 
 
 def _dibujar_balance(screen, estado: dict, v: dict) -> None:
@@ -246,17 +256,20 @@ def _dibujar_fila(screen, estado: dict, v: dict, h: dict, y: int, elegida: bool,
     if detalle:
         M.texto(screen, detalle, (x, yc + 12), 15, 'texto', gris, 'midleft', 130, 14)
     j, _club_hoy = quien(v, h)
-    MC.cara(screen, (548, fila.y, 52, fila.height), estado, j, v['equipos'].get(h.get('a')) or h.get('a'), 1.4)
-    ls, px = M.lineas_que_caben(h.get('jugador', ''), 146, 19, 'negrita', 2, 15)
+    MC.cara(screen, (542, fila.y, 52, fila.height), estado, j, v['equipos'].get(h.get('a')) or h.get('a'), 1.4)
+    for t in MC.formas_del_nombre(h.get('jugador', '')):
+        ls, px = M.lineas_que_caben(t, 138, 19, 'negrita', 2, MC.minimo())
+        if not ls[-1].endswith('…'):
+            break
     for k, t in enumerate(ls):
-        M.texto(screen, t, (COLUMNAS[1][1], yc + round((k * 2 - len(ls) + 1) * 10)), px, 'negrita', ancla='midleft', ancho=148)
-    FJ.chip_puesto(screen, (766, yc - 13, 46, 26), h.get('puesto') or h.get('posicion', ''))
-    MC.caja_media(screen, (840, yc - 18, 48, 36), h.get('media', ''), True, 30)
-    _club(screen, h.get('de', ''), v['equipos'].get(h.get('de')), COLUMNAS[4][1], yc, 116, mio=sale)
-    M.signo(screen, '→', pygame.Rect(1012, yc - 8, 18, 16), M.TINTA)
-    _club(screen, h.get('a', ''), v['equipos'].get(h.get('a')), COLUMNAS[5][1], yc, 128, mio=entra)
+        M.texto(screen, t, (COLUMNAS[1][1], yc + round((k * 2 - len(ls) + 1) * 10)), px, 'negrita', ancla='midleft', ancho=140, minimo=MC.minimo())
+    FJ.chip_puesto(screen, (744, yc - 13, 44, 26), h.get('puesto') or h.get('posicion', ''))
+    MC.caja_media(screen, (794, yc - 18, 46, 36), h.get('media', ''), True, 30)
+    _club(screen, h.get('de', ''), v['equipos'].get(h.get('de')), 850, yc, 138, mio=sale, escudo=32)
+    M.signo(screen, '→', pygame.Rect(990, yc - 8, 17, 16), M.TINTA)
+    _club(screen, h.get('a', ''), v['equipos'].get(h.get('a')), 1012, yc, 138, mio=entra, escudo=32)
     m = int(h.get('monto', 0) or 0)
-    M.texto(screen, MC.M_dinero(m) if m else "Gratis", (R_LISTA.right - 20, yc + 1), 26, 'titulo', ancla='midright', ancho=70, minimo=17)
+    M.texto(screen, MC.M_dinero(m) if m else "Gratis", (R_LISTA.right - 20, yc + 1), 26, 'titulo', ancla='midright', ancho=84, minimo=15)
 
 
 def rect_fila(i: int) -> pygame.Rect:

@@ -50,7 +50,7 @@ ya entra; uno dibujado a mano necesita `navegacion.registrar(rect)`. Una pantall
 | team_screen | Dirección | Jugadores, banco, reservas, ficha (V), comparar (X), formación, estilo, mentalidad, órdenes (P: 1 a 5 plan, papeles, marca, balón parado y zonas), capitán (C: tarjetas de los candidatos, flechas, Enter o su número; Esc cierra), auto, confirmar, cancelar | — |
 | options_screen | Dirección | Volumen, pantalla completa, importar música y sus resultados, playlist, guardar, volver | — |
 | prepartido_screen | Propio; conferencia por dirección | Jugar, simular, dirección, rival, volver, prensa, charla de vestuario | — |
-| ofertas_screen | Dirección | Ofertas, aceptar, rechazar, contraofertar, monto (X), volver | — |
+| ofertas_screen | Dirección | Ofertas, ficha (V), aceptar, rechazar, contraofertar, monto (X), joyas sin oferta, volver | — |
 | stats_screen | Propio | Pestañas, liga / mi equipo, volver | — |
 | save_slots_screen | Dirección | Slots, volver, salir al menú, borrar (X) | — |
 | resumen_temporada_screen | Propio | Empezar temporada | — |
@@ -63,9 +63,9 @@ ya entra; uno dibujado a mano necesita `navegacion.registrar(rect)`. Una pantall
 | ciudad_screen | Propio | Las 10 instalaciones (flechas, Tab / LB RB); a la derecha del todo, los botones de la ficha (↑ ↓, Enter): especialidad (X), encargado (E), informe del rival (I), construir (Enter / C) y suceso (S). Ventanas: ← → o ↑ ↓, Enter, Esc. La inauguración se salta con cualquier tecla; volver | — |
 | calendario_screen | Dirección | Días (simular hasta ahí), meses, volver | — |
 | buscador_screen | Dirección | Nombre, filtros, orden, resultados, fichar, préstamo, favorito | — |
-| favoritos_screen | Dirección | Buscar, lista, fichar, préstamo, quitar | — |
-| historial_pases_screen | Dirección | Pestañas, columnas, desplazar, volver | — |
-| ojeador_screen | Propio | Fichar, favorito (F / X), volver | — |
+| favoritos_screen | Dirección | Buscar, tablero de tarjetas (↑ ↓ de a tres), propuestas (foto = ficha, seguir), fichar, préstamo, ficha, quitar | — |
+| historial_pases_screen | Dirección | Pestañas, filtros, columnas, los tres más caros, pases (↑ ↓; Enter abre la ficha), volver | — |
+| ojeador_screen | Propio | Fichar, ficha (V), favorito (F / X), volver; sin informes, las líneas flojas | — |
 | objetivos_screen | Propio | Reglas (I / X), volver | — |
 | correo_screen | Dirección | Mensajes, texto largo, decisiones, acción, borrar | — |
 | notificaciones_screen | Dirección | Mensajes, ver todos, volver | — |
@@ -73,7 +73,7 @@ ya entra; uno dibujado a mano necesita `navegacion.registrar(rect)`. Una pantall
 | despido_screen | Propio | Elegir club | — |
 | finanzas_screen | Dirección | Espaldarazo, historial, volver | — |
 | patrocinios_screen | Dirección | Espacios, ofertas, firmar, prima, negociar, rescindir | — |
-| negociacion_screen | Propio | Ofertar, cláusula, montos (X = teclado), contrato, favorito, volver | X abre el teclado solo en la oferta al club |
+| negociacion_screen | Propio | Ofertar, cláusula, montos (X = teclado), contrato, ficha (V), favorito, volver | X abre el teclado solo en la oferta al club |
 | contrato_dt_screen | Propio | Ofertas, aceptar, rechazar (R / X), volver | — |
 | veredicto_screen | Propio | Continuar | — |
 | historia_screen | Propio | Leer los globos (A), elegir decisión (cruceta y A, o 1 2 3), saltar el diálogo y volver (B) | — |

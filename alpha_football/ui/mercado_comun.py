@@ -293,6 +293,29 @@ def escena_ojeador(screen, estado: dict, hoja: pygame.Rect, y: int, alto: int) -
     pygame.draw.rect(screen, tono, (hoja.x, r.bottom, hoja.width, hoja.bottom - r.bottom))
 
 
+def minimo(px: int = 14) -> int:
+    """La letra más chica: con el texto grande, un número menor mide lo mismo."""
+    return px - 2 if M.LECTURA['texto_grande'] else px
+
+
+def formas_del_nombre(t: str) -> list:
+    """El nombre completo y sus versiones cada vez más cortas: con la inicial, sin el segundo apellido, sin lo que va tras el guion."""
+    partes = str(t).split()
+    cortes = [k for k in range(len(partes), 0, -1) if k == len(partes) or len(partes[k - 1]) > 3]      # «De» o «El» no cierran un nombre
+    r = [' '.join(partes)]
+    if len(partes) > 2:
+        r += [f"{partes[0][0]}. {' '.join(partes[1:k])}" for k in cortes if k > 1]
+    r += [' '.join(partes[:k]) for k in cortes[1:]]
+    return r + [r[-1].split('-')[0]]
+
+
+def nombre(screen, t: str, pos, px: int, estilo: str = 'titulo', color=M.TINTA, ancla: str = 'topleft', ancho: int = 999, minimo: int = 14) -> pygame.Rect:
+    """Un nombre de persona que nunca sale cortado: si no cabe ni con la letra mínima, va con la inicial («J. Fernández-Villaseñor») y, si
+    aun así sobra, sin el segundo apellido."""
+    f, opciones = M.fuente(minimo, estilo), formas_del_nombre(t)
+    return M.texto(screen, next((o for o in opciones if f.size(o)[0] <= ancho), opciones[-1]), pos, px, estilo, color, ancla, ancho, minimo)
+
+
 def fila_de_lista(screen, rect, elegida: bool, encima: bool, k: float = 1.0) -> None:
     """Una tira de papel sobre el escritorio; la elegida, celeste y con una punta hacia lo que abre."""
     r = pygame.Rect(rect)

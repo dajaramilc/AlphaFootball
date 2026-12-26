@@ -49,10 +49,10 @@ ATAJOS = {
     'ciudad_screen': "← ↑ ↓ → Edificio y ficha · Enter Construir · X Especialidad · E Encargado · S Suceso · H Ayuda · ESC Volver",
     'crecimiento_screen': "Tab Vista · Flechas Elegir · Enter Ir a mejorarlo · H Ayuda · ESC Volver",
     'calendario_screen': "← → Mes · Clic en un día Simular hasta ahí · O Opciones · H Ayuda · ESC Volver",   # v0.4.14.1
-    'buscador_screen': "↑ ↓ Jugador · V Ficha · Tab Sección · Enter Buscar · Filtros · Solo libres · H Ayuda · ESC Volver",
-    'favoritos_screen': "Tab Sección · ↑ ↓ Jugador · V Ficha · Enter Negociar · Supr Quitar · Clic en la caja Buscar · H Ayuda · ESC Volver",
-    'historial_pases_screen': "Tab Sección · ← → General/Propio · ↑ ↓ RePág AvPág Desplazar · H Ayuda · ESC Volver",
-    'ojeador_screen': "Tab Sección · ← → Fichaje · Enter Fichar · F Favorito · M Notificaciones · H Ayuda · ESC Volver",
+    'buscador_screen': "↑ ↓ Jugador · V o Enter Ficha · Tab Sección · Clic en una nota Quitarla · H Ayuda · ESC Volver",
+    'favoritos_screen': "Tab Sección · Flechas Jugador · V Ficha · Enter Negociar · Supr Quitar · H Ayuda · ESC Volver",
+    'historial_pases_screen': "Tab Sección · ← → General/Propio · ↑ ↓ RePág AvPág Pase · V o Enter Ficha · H Ayuda · ESC Volver",
+    'ojeador_screen': "Tab Sección · ← → Informe · Enter Fichar · V Ficha · F Favorito · H Ayuda · ESC Volver",
     'objetivos_screen': "Tab Pestaña · I Reglas · H Ayuda · ESC Volver",
     'correo_screen': "↑ ↓ Mensaje · RePág AvPág Texto · Enter Ir · O Opciones · H Ayuda · ESC Volver",   # v0.4.27.0
     'notificaciones_screen': "← → Panel · ↑ ↓ Elegir · Enter Abrir · O Opciones · H Ayuda · ESC Volver",   # v0.4.10.0
@@ -60,7 +60,7 @@ ATAJOS = {
     'despido_screen': "← → Club · Enter Aceptar · H Ayuda",
     'finanzas_screen': "Tab Pestaña · T Movimientos · Enter Elegir · H Ayuda · ESC Volver",   # v0.4.27.0
     'patrocinios_screen': "Tab Pestaña · ← → Espacio · ↑ ↓ Oferta · F Firmar · P Prima · 1 2 Negociar · R Rechazar · X Rescindir · H Ayuda · ESC Volver",
-    'negociacion_screen': "← → Tab Botón · Enter Pulsar · 0-9 Monto · F Favorito · H Ayuda · ESC Cancelar",
+    'negociacion_screen': "← → Tab Botón · Enter Pulsar · 0-9 Monto · V Ficha · F Favorito · H Ayuda · ESC Cancelar",
     'contrato_dt_screen': "← → Oferta · Enter Aceptar · R Rechazar renovación · H Ayuda · ESC Volver",
     'veredicto_screen': "Enter Continuar · H Ayuda",
     'gala_balon_screen': "Enter Continuar · H Ayuda",   # v0.4.17.0
@@ -101,6 +101,9 @@ def _modo_contrato(estado: dict) -> str:
     return modo(estado)
 
 
+DE_NEGOCIACIONES = ('buscador_screen', 'favoritos_screen', 'ofertas_screen', 'historial_pases_screen', 'ojeador_screen', 'negociacion_screen')
+
+
 def texto(nombre_pantalla: str, estado: dict) -> str:
     """v3.6.0: texto de la barra para la pantalla (por defecto "H Ayuda · ESC Volver")."""
     try:
@@ -136,7 +139,7 @@ def texto(nombre_pantalla: str, estado: dict) -> str:
             return CONTRATO_DT[_modo_contrato(estado)]
         if nombre_pantalla == 'plantilla_screen':
             return PLANTILLA.get(_parte_plantilla(estado), ATAJOS['plantilla_screen'])
-        if nombre_pantalla in ('buscador_screen', 'favoritos_screen') and estado.get('ficha_mercado'):
+        if nombre_pantalla in DE_NEGOCIACIONES and estado.get('ficha_mercado'):
             return "F Favorito · Flechas Mover · Enter Elegir · H Ayuda · ESC Cerrar"
         if nombre_pantalla == 'buscador_screen' and estado.get('filtros_abierto'):
             return "Clic Campo · 0-9 Escribir · Tab Siguiente · Enter Aplicar · H Ayuda · ESC Cerrar"

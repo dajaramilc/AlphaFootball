@@ -201,9 +201,11 @@ def _tu_club(estado: Optional[dict]):
     return (estado or {}).get('mi_equipo')
 
 
-def _frente_al_valor(monto: int, valor: int) -> str:
+def _frente_al_valor(monto: int, valor: int, corto: bool = False) -> str:
     pct = round(monto / max(1, valor) * 100)
-    return f"{pct}% de su valor" if pct < 300 else f"{round(pct / 100)} veces su valor"
+    if corto and pct >= 300:
+        return f"{round(pct / 100)} × su valor"
+    return f"{pct}% de su valor" if pct < 300 else f"{round(pct / 100)} veces lo que vale"
 
 
 def _monto_corto(of: dict) -> str:
@@ -221,16 +223,16 @@ def _dibujar_tarjeta(screen, r: pygame.Rect, of: dict, seleccionada: bool, mouse
     MC.cara(screen, (r.x, r.y, 86, r.height), estado or {}, jug, _tu_club(estado), 1.3)
     M.insignia(screen, comp, (r.x + 118, r.y + 34), 48)
     x, w = r.x + 150, r.right - r.x - 160
-    M.texto(screen, jug.apellido or jug.nombre, (x, r.y + 22), 26, 'titulo', ancla='midleft', ancho=w, minimo=17)
-    M.texto(screen, comp.nombre, (x, r.y + 46), 16, 'negrita', ancla='midleft', ancho=w, minimo=14)
+    MC.nombre(screen, jug.apellido or jug.nombre, (x, r.y + 22), 26, 'titulo', ancla='midleft', ancho=w, minimo=17)
+    M.texto(screen, comp.nombre, (x, r.y + 46), 16, 'negrita', ancla='midleft', ancho=w, minimo=MC.minimo() - 1)
     pr = of.get('prestamo')
     pie = f"a préstamo, paga {pr['pct_ellos']}%" if pr else ""
     d = M.texto(screen, _monto_corto(of), (r.x + 98, r.y + 78), 38 if not pr else 28, 'titulo', ancla='midleft', ancho=130)
     if _en_analisis(of):
         pie = "Se lo está pensando"
     elif not pr:
-        pie = _frente_al_valor(int(of.get('monto', 0) or 0), _datos_tarjeta(estado, of)[0])
-    M.texto(screen, pie, (d.right + 10, r.y + 72), 16, 'negrita', ancla='midleft', ancho=r.right - d.right - 18, minimo=14)
+        pie = _frente_al_valor(int(of.get('monto', 0) or 0), _datos_tarjeta(estado, of)[0], True)
+    M.texto(screen, pie, (d.right + 10, r.y + 72), 16, 'negrita', ancla='midleft', ancho=r.right - d.right - 14, minimo=MC.minimo())
     if getattr(jug, 'transferible', False):     # la oferta es por un jugador que pusiste en venta
         M.texto(screen, "TRANSFERIBLE", (d.right + 10, r.y + 92), 14, 'negrita', M.ROJO, 'midleft', r.right - d.right - 18, 14)
 
@@ -367,7 +369,7 @@ def _dibujar_llamada(screen, estado: dict, of: dict, mouse_pos) -> None:
     x, w = 974, der - 988
     M.etiqueta(screen, "FICHA (V)", (der - 11, y0 + 10), 15, M.ROJO if R_FICHA.collidepoint(mouse_pos) else MC.AZUL, 'topright')
     M.texto(screen, jug.nombre, (x, y0 + 24), 19, 'negrita', M.GRIS_CLARO, 'midleft', w - 92)
-    M.texto(screen, jug.apellido or jug.nombre, (x, y0 + 58), 44, 'titulo', M.PAPEL, 'midleft', w, 22)
+    MC.nombre(screen, jug.apellido or jug.nombre, (x, y0 + 58), 44, 'titulo', M.PAPEL, 'midleft', w, 22)
     M.texto(screen, f"{puesto_de(jug)}, {jug.edad} años", (x, y0 + 94), 20, 'negrita', MC.CELESTE, 'midleft', w)
     d = M.texto(screen, jug.overall, (x - 22, y0 + 172), 112, 'titulo', M.PAPEL, 'midleft')
     M.texto(screen, "de media", (d.right + 12, y0 + 190), 19, 'negrita', M.PAPEL, 'midleft')
@@ -456,7 +458,7 @@ def _dibujar_joya(screen, r: pygame.Rect, estado: dict, j, valor: int, tope: int
     MC.cara(screen, cara, estado, j, estado.get('mi_equipo'), 1.35)
     x = cara.right + 12
     d = M.texto(screen, MC.M_dinero(valor), (r.right - 12, r.y + 24), 32, 'titulo', letra, 'midright')
-    M.texto(screen, j.apellido or j.nombre, (x, r.y + 24), 26, 'titulo', letra, 'midleft', d.x - x - 10, 16)
+    MC.nombre(screen, j.apellido or j.nombre, (x, r.y + 24), 26, 'titulo', letra, 'midleft', d.x - x - 10, 16)
     M.texto(screen, f"{puesto_de(j)}, {j.edad} años, media {j.overall}", (x, r.y + 47), 16, 'negrita', letra, 'midleft', r.right - x - 12, 14)
     pygame.draw.rect(screen, M.PISTA if letra == M.TINTA else MC.AZUL, (x, r.bottom - 17, r.right - 12 - x, 7))
     pygame.draw.rect(screen, letra, (x, r.bottom - 17, round((r.right - 12 - x) * valor / tope), 7))
