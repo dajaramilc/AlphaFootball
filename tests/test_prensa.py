@@ -247,6 +247,18 @@ def test_provocador_baja_moral_del_siguiente_rival_y_se_devuelve():
     assert all(j.moral == 60 for j in rival2.jugadores[1:])
 
 
+def test_la_provocacion_espera_al_rival_aunque_haya_copa_en_el_medio():
+    e = _estado()
+    rival, otro = [x for x in e['liga'].equipos if x is not e['mi_equipo']][:2]
+    for j in rival.jugadores:
+        j.moral = 60
+    P._castigar(e, rival, -2)
+    P.consumir_tension(e, (e['mi_equipo'], otro))                        # copa contra otro: sigue picado
+    assert all(j.moral == 58 for j in rival.jugadores)
+    P.consumir_tension(e, (rival, e['mi_equipo']))                       # copa contra él: se acabó
+    assert all(j.moral == 60 for j in rival.jugadores)
+
+
 def test_provocador_en_pre_castiga_al_rival_del_partido():
     e = _estado()
     p, local, visit = _clasico(e, 1)

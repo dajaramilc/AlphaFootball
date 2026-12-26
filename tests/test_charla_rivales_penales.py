@@ -159,6 +159,13 @@ def test_nadie_repite_hasta_que_cobran_los_once():
             fila = [r[k] for r in sec]
             for i in range(0, len(fila), 11):
                 assert len(set(fila[i:i + 11])) == len(fila[i:i + 11]), "la simulada repite cobrador"
+        a_, b_ = map(int, _m.split('-'))
+        if len(sec) < 30:                                  # el marcador es lo que de verdad entró
+            assert (a_, b_) == (sum(r['local_mete'] for r in sec), sum(r['visitante_mete'] for r in sec)), (_m, sec)
+    # aunque la tanda pase de 60 tiros, siempre patean los dos
+    t = TA.nueva(mios, suyos, None, None, random.Random(1), True)
+    t['tiros'] = [{'mio': i % 2 == 0, 'jugador': None, 'res': 'gol', 'lado': 'izq', 'vuela': 'der', 'ronda': i // 2 + 1} for i in range(61)]
+    assert not TA.terminada(t), "falta que responda el otro"
     assert largas > 40, "hace falta probar la muerte súbita"
 
 

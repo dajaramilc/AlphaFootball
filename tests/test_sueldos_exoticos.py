@@ -80,6 +80,24 @@ def test_sueldos_medios_por_liga_y_partida_vieja():
     assert int(sal_antes * 1.7) <= j_eu.salario <= int(sal_antes * 2.3), (j_eu.salario, sal_antes)
 
 
+def test_partida_empezada_sube_una_vez_y_respeta_tu_club():
+    e = _nuevo_estado('mls')
+    mi, dc = e['mi_equipo'], e['datos_carrera']
+    dc.pop('sueldos_por_liga', None)
+    clubes = [q for t in ('arabia', 'mls', 'premier') for q in e['primera_division'][t].equipos]
+    for q in clubes:
+        for j in q.jugadores:
+            j.salario = F.salario_mercado(j)
+    antes = {id(j): j.salario for q in clubes for j in q.jugadores}
+    assert F.migrar_sueldos_por_liga(e)
+    for tipo, mult in (('arabia', 3), ('mls', 2), ('premier', 1)):
+        for q in e['primera_division'][tipo].equipos:
+            r = sum(j.salario for j in q.jugadores) / sum(antes[id(j)] for j in q.jugadores)
+            assert abs(r - (1 if q is mi else mult)) < 0.1, (tipo, q.nombre, r)
+    foto = [j.salario for q in clubes for j in q.jugadores]
+    assert not F.migrar_sueldos_por_liga(e) and foto == [j.salario for q in clubes for j in q.jugadores]
+
+
 def test_voluntad_figuras_jovenes_vs_veteranos_y_factores():
     e = _nuevo_estado()
     clubes = _clubes(e)

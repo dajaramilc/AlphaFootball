@@ -292,6 +292,7 @@ def test_v237_mercado_ia():
 
 
 def test_v238_retiros_y_regens():
+    from alpha_football import cantera as K, finanzas as F
     from alpha_football.retiros import prob_retiro, procesar_retiros, NOMBRES_POR_PAIS
     assert prob_retiro(34) == 0 and prob_retiro(35) > 0 and prob_retiro(41) > prob_retiro(36)
     assert prob_retiro(37, 7.8) < prob_retiro(37, 6.5)
@@ -303,18 +304,19 @@ def test_v238_retiros_y_regens():
         for i, j in enumerate(eq.jugadores):
             j.edad = 40
             viejos[(id(eq), i)] = (j.posicion, max(j.potencial, j.overall))
-    n_antes = len(user.jugadores)
     retiros = procesar_retiros(estado, random.Random(9))
     assert len(retiros) >= 30, len(retiros)
-    assert len(user.jugadores) == n_antes, "el regen ocupa el lugar del retirado"
-    for eq, pais in ((user, 'Colombia'), (estado['primera_division']['premier'].equipos[0], 'Inglaterra')):
-        for i, j in enumerate(eq.jugadores):
-            if j.edad <= 18:
-                pos, pot = viejos[(id(eq), i)]
-                # v0.4.10.0: el regen hereda la nacionalidad real del retirado (si tiene lista de nombres) o la del club
-                assert j.posicion == pos and j.potencial == min(99, pot)
-                assert j.nacionalidad == pais or j.nacionalidad in NOMBRES_POR_PAIS, j.nacionalidad
-                assert j.nombre in NOMBRES_POR_PAIS[j.nacionalidad][0] and j.overall < j.potencial
+    # En el club del usuario los relevos van a la cantera hasta el mínimo de plantilla (18)
+    assert len(user.jugadores) >= F.PLANTILLA_MINIMA
+    assert any(r['es_user'] and r.get('a_cantera') for r in retiros)
+    assert any(j.edad <= 18 for j in K.cantera(estado))
+    premier_eq = estado['primera_division']['premier'].equipos[0]
+    for i, j in enumerate(premier_eq.jugadores):
+        if j.edad <= 18:
+            pos, media_ret = viejos[(id(premier_eq), i)]
+            assert j.posicion == pos and 62 <= j.potencial <= min(99, max(62, media_ret + 1))
+            assert j.nacionalidad == 'Inglaterra' or j.nacionalidad in NOMBRES_POR_PAIS, j.nacionalidad
+            assert j.nombre in NOMBRES_POR_PAIS[j.nacionalidad][0] and j.overall <= j.potencial - 12
     assert all(0 <= i < len(user.jugadores) for i in alin.titulares + alin.convocados)
     assert any(r['es_user'] for r in retiros)
 

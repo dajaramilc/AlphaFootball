@@ -225,7 +225,7 @@ def armar_datos(estado: dict, modo: str, local, visitante, gl: int, gv: int, ctx
     try:   # v0.4.23.0: la tensión de la prensa se gasta con el partido oficial y se ofrece la conferencia posterior
         if (modo or 'liga') != 'amistoso':
             from alpha_football import prensa
-            prensa.consumir_tension(estado)
+            prensa.consumir_tension(estado, None if (modo or 'liga') == 'liga' else (local, visitante))
             if prensa.vigente(estado):                      # la promesa de la previa se cumple o se rompe
                 from alpha_football import prensa_efectos
                 prensa.resolver_promesa(estado, *prensa_efectos.datos_del_partido(

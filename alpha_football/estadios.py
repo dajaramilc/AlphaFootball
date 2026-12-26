@@ -54,7 +54,8 @@ def _propio(estado: Any, equipo: Any) -> str:
     if not puesto and _es_mio(estado, equipo):
         from alpha_football import club_propio
         puesto = (club_propio.activo(estado) or {}).get('estadio')
-    return str(puesto or '').strip()[:MAX] or propio_original(equipo)
+    de_fabrica, puesto = propio_original(equipo), str(puesto or '').strip()
+    return de_fabrica if puesto == de_fabrica else puesto[:MAX] or de_fabrica
 
 
 def _marca(estado: Any, equipo: Any) -> str:

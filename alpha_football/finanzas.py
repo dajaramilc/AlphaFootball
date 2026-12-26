@@ -334,6 +334,26 @@ def migrar_economia(estado: dict) -> bool:
     return True
 
 
+def migrar_sueldos_por_liga(estado: dict) -> bool:
+    """v0.6.0.4: partida empezada: los clubes de Arabia y la MLS suben ya a lo que paga su liga (una sola vez).
+    A tu club no se le tocan los contratos firmados: cambian al renovar."""
+    dc = estado.setdefault('datos_carrera', {})
+    if dc.get('sueldos_por_liga'):
+        return False
+    from alpha_football.voluntad import sueldo_liga
+    mi = estado.get('mi_equipo')
+    for tipo, liga in (estado.get('primera_division') or {}).items():
+        if sueldo_liga(tipo, 1) == 1.0:
+            continue
+        for eq in getattr(liga, 'equipos', []) or []:
+            if eq is mi:
+                continue
+            for j in getattr(eq, 'jugadores', []) or []:
+                j.salario = max(int(getattr(j, 'salario', 0) or 0), salario_mercado(j, tipo, 1))
+    dc['sueldos_por_liga'] = True
+    return True
+
+
 def libro(estado: dict) -> dict:
     """Movimientos de la temporada actual (se reinicia al empezar otra)."""
     dc = estado.setdefault('datos_carrera', {})

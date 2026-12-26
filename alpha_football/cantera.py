@@ -80,6 +80,12 @@ def generar_canterano(estado: dict, equipo: Any, rng: random.Random, joya: bool 
     mas_media, mas_potencial, _p = CPR.bonus_cantera(estado, equipo)
     ovr = max(40, min(TOPE_MEDIA, ovr + mas_media + plus))
     potencial += mas_potencial + plus + techo
+    # Techo a los 16-17 años: 68 normal y 72 para la joya, aunque la cantera esté al máximo.
+    if edad in (16, 17):
+        tope_edad = 72 if joya else 68
+        if ovr > tope_edad:
+            potencial -= (ovr - tope_edad)
+            ovr = tope_edad
     if posicion is None:
         posicion = rng.choices([p for p, _ in PESOS_POSICION], weights=[w for _, w in PESOS_POSICION])[0]
     pais = PAIS_POR_LIGA.get(_tipo_liga(estado, equipo), '')
@@ -162,7 +168,13 @@ def renovar(estado: dict, rng: Optional[random.Random] = None) -> dict:
     mi = estado.get('mi_equipo')
     inicio = _hito(estado).endswith('inicio')
     mejoran, se_van, quedan = [], [], []
+    # Relevos recién llegados por retiros en este mismo cierre: no se descartan, envejecen ni crecen en esta renovación.
+    raw_prot = _dc(estado).get('cantera_regens_nuevos')
+    protegidos = {int(x) for x in raw_prot if isinstance(x, (int, float))} if isinstance(raw_prot, list) else set()
     for j in cantera(estado):
+        if j.id in protegidos:
+            quedan.append(j)
+            continue
         sube = _crecer(j, azar)
         if inicio:
             j.edad += 1
@@ -178,7 +190,7 @@ def renovar(estado: dict, rng: Optional[random.Random] = None) -> dict:
     prob_joya = CPR.bonus_cantera(estado, mi)[2]
     hay_joya = azar.random() < (PROB_JOYA_USER if prob_joya is None else prob_joya) * (1.0 + ciudad.PASO_JOYA * ciudad.extra(estado, 'academia'))
     llegan = [generar_canterano(estado, mi, azar, joya=(hay_joya and i == 0)) for i in range(azar.randint(2, 4))]
-    ids_nuevos = {j.id for j in llegan}
+    ids_nuevos = {j.id for j in llegan} | protegidos
     quedan += llegan
     while len(quedan) > TAMANO_MAX:                      # sobran: se van los de menor potencial (ni nuevos ni joyas)
         viejos = [j for j in quedan if j.id not in ids_nuevos and not j.joya]
@@ -193,6 +205,7 @@ def renovar(estado: dict, rng: Optional[random.Random] = None) -> dict:
         quedan.append(nuevo)
         llegan.append(nuevo)
     _guardar(estado, quedan)
+    _dc(estado).pop('cantera_regens_nuevos', None)
     res = {'llegan': llegan, 'se_van': se_van, 'mejoran': mejoran, 'joya': llegan[0] if hay_joya else None}
     try:
         VIDA.tras_renovar(estado, res)

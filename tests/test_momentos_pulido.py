@@ -131,6 +131,40 @@ def test_llegada_en_todas_las_tallas():
                 assert all(q[1].left >= 0 and q[1].right <= MM.W and q[1].top >= 0 and q[1].bottom <= MM.VISIBLE + 4 for q in rastro if q[0] == 'texto'), (n, talla, t)
 
 
+def test_fichaje_avion_tallas_horarios_y_estatica():
+    """El avión del fichaje varía por talla (gigante vs barrio) y hora del día, soporta partidas viejas sin talla y pinta estampa quieta."""
+    from alpha_football.ui import momentos_avion as AV, momentos_sonido as MSON
+    e = _limpia()
+    j = max((x for x in e['mi_equipo'].jugadores if x.posicion != 'POR'), key=lambda x: x.overall)
+    ms = MS.ESCENAS['fich_aeropuerto'][1]
+    assert 8000 <= ms <= 9000, ms
+    # los sonidos de la escena existen y caen dentro de la duración
+    assert MSON.SONIDOS['fich_aeropuerto']
+    assert all(0 <= t_s <= ms for t_s, _n, _f in MSON.SONIDOS['fich_aeropuerto'])
+    # variación de hora del día según el nombre del jugador
+    luces = set()
+    for nom, ap in (('Kevin', 'De Bronca'), ('Carlos', 'Vega'), ('Diego', 'Rojas'), ('Mateo', 'Peralta'), ('Lucas', 'Molina')):
+        ficha = {**MO._ficha(j), 'nombre': nom, 'apellido': ap}
+        m = {'id': 7, 'tipo': 'fichaje', 'club': e['mi_equipo'].nombre, 'jugador': ficha, 'de': 'Club Rival', 'monto': 50_000_000}
+        luces.add(AV._momento_dia(_escena(e, 'fich_aeropuerto', m)))
+    assert luces == {'dia', 'tarde', 'noche'}, luces
+    # pinta en todas las tallas + None (partida vieja) y en modo sin animaciones (ms - 60)
+    for talla in ('gigante', 'grande', 'modesto', 'humilde', None):
+        m = {'id': 7, 'tipo': 'fichaje', 'club': e['mi_equipo'].nombre, 'jugador': MO._ficha(j), 'de': 'Club Rival', 'monto': 50_000_000}
+        if talla is not None:
+            m['talla'] = talla
+        esc = _escena(e, 'fich_aeropuerto', m)
+        for t in (0, 1480, 2300, 3200, 4200, 5200, 6020, 6700, 7800, ms - 60):
+            rastro = []
+            MS.pintar(T.screen, esc, 0, t, rastro)
+            assert all(q[1].left >= 0 and q[1].right <= MM.W and q[1].top >= 0 and q[1].bottom <= MM.VISIBLE + 4 for q in rastro if q[0] == 'texto'), (talla, t)
+        # en modo sin animaciones (ms - 60), el protagonista queda entero en pantalla
+        rastro = []
+        MS.pintar(T.screen, esc, 0, ms - 60, rastro)
+        caras = [q[3] for q in rastro if q[0] == 'muneco' and q[1] == esc.p.clave]
+        assert caras and all(r * .8 < x < MM.W - r * .8 and r * .8 < y < MM.VISIBLE - r * .5 for x, y, r in caras), (talla, caras)
+
+
 if __name__ == '__main__':
     for n, f in sorted(globals().items()):
         if n.startswith('test_') and callable(f):

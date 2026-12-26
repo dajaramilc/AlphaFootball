@@ -639,10 +639,10 @@ def saltar(estado: dict) -> None:
                 castigo = _CASTIGO_SALTAR if not conf['dadas'] else _CASTIGO_SALTAR // 2
                 for medio in MEDIOS:
                     _mover_trato(estado, conf, medio, castigo)
+            if any(q.get('recuerda') for q in conf['preguntas'][len(conf['dadas']):]):      # nadie la comentó
+                _noticia_promesa(estado)
             if conf['dadas']:
                 _cerrar(estado, conf)
-            elif any(q.get('recuerda') for q in conf['preguntas']):
-                _noticia_promesa(estado)
         estado.pop('prensa_overlay', None)
         _P()._marcar_hecha(estado, conf['clave'], conf['fase'])
     except Exception as e:

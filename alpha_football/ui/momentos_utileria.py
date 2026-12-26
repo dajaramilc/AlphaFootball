@@ -366,6 +366,231 @@ def avion(c: Toma, x: float, y: float, s: float = 1.0, giro: float = 0) -> None:
     c.imagen(_lamina(c, ('avion', c.uno, c.dos), 1260, 460, pintar, 6, 640, 280), x, y, s / _AB, giro)
 
 
+def _color_contraste(uno: tuple, dos: tuple) -> tuple:
+    """Un color legible sobre fuselaje blanco cuando el principal del club es muy claro."""
+    if Y._luz(uno) <= .78:
+        return uno
+    return dos if Y._luz(dos) < .72 else (44, 62, 118)
+
+
+def avion_estrella(c: Toma, club: Any, x: float, y: float, s: float = 1.0, giro: float = 0, privado: bool = True, tren: bool = True) -> None:
+    """El avión del fichaje con estilo manga, colores y escudo del club; privado (ejecutivo) o comercial (de línea)."""
+    uno = _color_contraste(c.uno, c.dos)
+    dos = c.dos if Y._luz(c.dos) > .2 else (216, 220, 232)
+    sombra_casco = (196, 204, 222)
+    franja = uno if privado else (52, 92, 168)
+    franja2 = dos if privado else uno
+
+    def pintar(t):
+        # ala lejana, detrás del fuselaje
+        if privado:
+            t.forma([(10, -18, 1), (130, -16, 1), (40, -108, 1), (-30, -108, 1)], (172, 182, 206), 7)
+        else:
+            t.forma([(-20, -24, 1), (120, -22, 1), (10, -126, 1), (-76, -126, 1)], (172, 182, 206), 7)
+        # cola: en T para el jet privado, clásica para el comercial
+        if privado:
+            t.forma([(-510, -34, 1), (-604, -238, 1), (-500, -238, 1), (-376, -68, 1)], uno, 9,
+                    lambda: t.poli([(-620, -190), (-450, -190), (-360, -142), (-620, -142)], dos))
+            t.forma([(-632, -242, 1), (-468, -242, 1), (-484, -222, 1), (-620, -222, 1)], (214, 220, 236), 7)
+        else:
+            t.forma([(-526, -40, 1), (-608, -246, 1), (-492, -246, 1), (-366, -78, 1)], franja, 9,
+                    lambda: t.poli([(-620, -162), (-400, -162), (-360, -124), (-620, -124)], franja2))
+        # tren de aterrizaje desplegado debajo del fuselaje
+        if tren:
+            ruedas = ((-110, 108, 22), (-62, 108, 22), (356, 102, 18)) if privado else ((-138, 114, 24), (-78, 114, 24), (366, 108, 19))
+            for rx, ry, rr in ruedas:
+                t.linea((rx, 24), (rx, ry - 4), TINTA, 11)
+                t.linea((rx, 24), (rx, ry - 4), (176, 184, 202), 4)
+                t.elipse(rx, ry, rr, rr, TINTA)
+                t.elipse(rx, ry, rr * .46, rr * .46, (214, 220, 232))
+        # fuselaje principal con sombreado cilíndrico manga y franjas del club
+        if privado:
+            casco = [(-540, -18), (-460, -76), (-220, -90), (320, -90), (470, -64), (586, -16), (510, 24), (300, 38), (-340, 32), (-510, 8)]
+        else:
+            casco = [(-556, -24), (-488, -94), (-260, -108), (340, -108), (492, -74), (566, -22), (508, 30), (310, 48), (-340, 42), (-518, 12)]
+        t.forma(casco, (246, 248, 254), 9, lambda: (
+            t.poli([(-600, 6), (620, 6), (620, 74), (-600, 74)], sombra_casco),
+            t.poli([(-600, -6), (620, -6), (620, 14), (-600, 14)], franja),
+            t.poli([(-600, -18), (620, -18), (620, -6), (-600, -6)], franja2),
+            t.poli([(-600, -108), (620, -108), (620, -76), (-600, -76)], (255, 255, 255)),
+        ))
+        # turbina (atrás en el jet privado, bajo el ala en el comercial)
+        if privado:
+            t.forma([(-380, -62, 1), (-230, -62, 1), (-220, -24, 1), (-372, -24, 1)], (216, 222, 238), 7,
+                    lambda: t.poli([(-384, -40), (-216, -40), (-216, -20), (-384, -20)], uno))
+            t.elipse(-224, -43, 10, 18, TINTA)
+        # cabina del piloto con reflejo
+        cab = [(426, -68), (496, -54), (528, -32, 1), (434, -34, 1)] if privado else [(436, -80), (498, -68), (524, -42, 1), (442, -44, 1)]
+        t.forma(cab, (68, 114, 178), 6, lambda: t.poli([(450, -82), (484, -82), (464, -30), (442, -30)], (178, 214, 248)))
+        # ventanillas
+        ventanas = [(-220 + i * 78, -50, 17, 13) for i in range(8)] if privado else [(-340 + i * 56, -58, 12, 16) for i in range(13)]
+        for vx, vy, rx, ry in ventanas:
+            t.elipse(vx, vy, rx, ry, TINTA)
+            t.elipse(vx, vy, max(4, rx - 5), max(5, ry - 5), (255, 232, 166) if privado else (130, 180, 234))
+        # puerta delantera
+        t.poli([(344, -76), (390, -74), (390, 26), (344, 28)], (232, 238, 248), 5)
+        # ala cercana y motor bajo ala en comercial
+        if privado:
+            t.forma([(-50, 8, 1), (118, 8, 1), (-118, 128, 1), (-186, 128, 1)], (210, 218, 236), 8,
+                    lambda: t.poli([(-190, 108), (-100, 108), (-100, 134), (-190, 134)], uno))
+        else:
+            t.forma([(-40, 14, 1), (138, 14, 1), (-106, 146, 1), (-184, 146, 1)], (206, 214, 232), 8)
+            t.forma([(16, 48, 1), (134, 48, 1), (144, 88, 1), (22, 88, 1)], (188, 196, 216), 7)
+            t.elipse(138, 68, 10, 19, TINTA)
+
+    def crear_con_escudo():
+        # armamos el avión al doble con filo manga y pegamos el escudo del club en la cola
+        w, h, ox, oy = 1320, 480, 660, 290
+        t = Y.Tinta((w * _AB, h * _AB), (_AB, 0, 0, _AB, ox * _AB, oy * _AB))
+        pintar(t)
+        s = Y.filo(t.s, 6)
+        esc = V.insignia(club, 118 if privado else 76)
+        cx, cy = round((ox - 504) * _AB), round((oy - 146) * _AB)
+        s.blit(esc, esc.get_rect(center=(cx, cy)))
+        return s
+
+    clave = ('avion_estrella', getattr(club, 'nombre', ''), uno, dos, privado, tren)
+    c.imagen(c.capa(clave, crear_con_escudo), x, y, s / _AB, giro)
+
+
+def gafas_sol(c: Toma, p: Any, pose: dict, x: float, sube: float = 0, espejo: bool = False, s: float = 1.0) -> None:
+    """Gafas oscuras de estrella con brillo manga, pegadas a la cara del muñeco."""
+    def pintar(t):
+        # coordenadas en el espacio de la cabeza de personajes.py (3/4 mirando a la derecha)
+        for pts in ([(-26, -15, 1), (6, -18), (30, -13, 1), (28, 13), (4, 21), (-22, 14, 1)],
+                    [(38, -14, 1), (54, -17), (69, -12, 1), (66, 11), (52, 18), (39, 11, 1)]):
+            t.forma(pts, (20, 22, 32), 6)
+        # destello diagonal blanco en cada cristal
+        t.poli([(-14, -10), (-2, -11), (-12, 12), (-20, 10)], (242, 246, 255))
+        t.poli([(45, -10), (54, -11), (47, 9), (41, 8)], (242, 246, 255))
+        t.linea((28, -6), (40, -6), TINTA, 6)
+        t.linea((-62, -6), (-24, -8), TINTA, 8)
+    img = _lamina(c, ('gafas_sol',), 170, 90, pintar, 0, 85, 45)
+    if img is None or c.s is None:
+        return
+    from alpha_football.ui import esqueleto as E
+    talla = E.TALLAS.get(p.rasgos.get('talla'), 1.0)
+    escala = s * (talla ** .3) * Y.ALTO * E.CABEZA / _AB
+    cx, cy = c.parte(p, pose, 'cara', x, espejo, sube, s)
+    dibujo = pygame.transform.flip(img, True, False) if espejo else img
+    giro = pose['ca'] if espejo else -pose['ca']
+    c.imagen(dibujo, cx, cy, escala, giro)
+
+
+def maleta(c: Toma, x: float, y: float, s: float = 1.0, giro: float = 0, lujo: bool = True, ancla: str = 'center') -> None:
+    """Maleta de viaje con asa y ruedas: rígida con franja del club (grande) o viajera con calcomanías (barrio)."""
+    uno = _color_contraste(c.uno, c.dos)
+    base = (48, 54, 76) if lujo else (146, 94, 60)
+    sombra = (30, 34, 52) if lujo else (106, 64, 38)
+
+    def pintar(t):
+        # asa telescópica arriba
+        t.linea((-24, -124), (-24, -166), TINTA, 10)
+        t.linea((24, -124), (24, -166), TINTA, 10)
+        t.linea((-28, -166), (28, -166), TINTA, 12)
+        t.linea((-24, -166), (24, -166), (210, 216, 230), 4)
+        # ruedas abajo
+        for rx in (-40, 40):
+            t.elipse(rx, 4, 14, 14, TINTA)
+            t.elipse(rx, 4, 6, 6, (190, 196, 212))
+        # cuerpo de la maleta
+        t.forma([(-58, -126, 1), (58, -126, 1), (62, -6, 1), (-62, -6, 1)], base, 8, lambda: (
+            t.poli([(-70, -130), (-26, -130), (-26, 4), (-70, 4)], sombra),
+            t.poli([(-70, -76), (70, -76), (70, -54), (-70, -54)], uno if lujo else (238, 198, 78)),
+        ))
+        if lujo:
+            for y_r in (-104, -32):
+                t.linea((-44, y_r), (44, y_r), (92, 100, 126), 5)
+        else:
+            # calcomanías viajeras
+            t.poli([(-40, -112), (-8, -116), (-4, -92), (-36, -88)], (232, 76, 64), 3)
+            t.poli([(10, -44), (44, -48), (46, -24), (12, -20)], (90, 174, 232), 3)
+    img = _lamina(c, ('maleta', uno, lujo), 170, 220, pintar, 5, 85, 196)
+    c.imagen(img, x, y, s / _AB, giro, ancla)
+
+
+def bufanda_club(c: Toma, club: Any) -> Optional[pygame.Surface]:
+    """Bufanda del club abierta para entregar o lucir, cacheada."""
+    uno = _color_contraste(c.uno, c.dos)
+    dos = c.dos if Y._luz(c.dos) > .18 else (238, 240, 248)
+    nombre = (getattr(club, 'nombre_corto', '') or getattr(club, 'nombre', '')).upper()
+
+    def crear():
+        s = pygame.Surface((620, 112), pygame.SRCALPHA)
+        letra = PAPEL if Y._luz(uno) < .55 else TINTA
+        for i in range(9):
+            for x in (2, 594):
+                pygame.draw.rect(s, TINTA, (x, 12 + i * 10, 24, 8))
+                pygame.draw.rect(s, dos, (x + 2, 14 + i * 10, 20, 4))
+        pygame.draw.rect(s, TINTA, (22, 6, 576, 98), border_radius=8)
+        pygame.draw.rect(s, uno, (28, 12, 564, 86), border_radius=4)
+        for x in (48, 82, 514, 548):
+            pygame.draw.rect(s, dos, (x, 12, 20, 86))
+        M.texto(s, nombre, (310, 56), 58, 'titulo', letra, 'center', 400, 22)
+        return s
+    return c.capa(('bufanda_avion', nombre, uno, dos), crear)
+
+
+def fotografos(c: Toma, y: float, prof: float = 1.25, escala: float = 1.15, n: int = 6, desde: float = -9e9) -> None:
+    """Fotógrafos de espaldas levantando cámaras con teleobjetivo; se mueven al ritmo de los flashes."""
+    ancho_i = round(140 * escala)
+
+    def crear():
+        w = n * ancho_i
+        h = round(230 * escala)
+        s = pygame.Surface((w, h), pygame.SRCALPHA)
+        chalecos = ((42, 48, 66), (62, 68, 88), (38, 56, 78), (54, 52, 64))
+        for i in range(n):
+            cx = round((i + .5) * ancho_i)
+            cy = round(136 * escala)
+            k = escala * (.9 + ruido(i + 19) * .16)
+            chaleco = chalecos[i % len(chalecos)]
+            # hombros y espalda del fotógrafo (de espaldas)
+            pts = [(cx - 42 * k, cy + 90 * k), (cx - 48 * k, cy + 8 * k), (cx - 26 * k, cy - 12 * k),
+                   (cx + 26 * k, cy - 12 * k), (cx + 48 * k, cy + 8 * k), (cx + 42 * k, cy + 90 * k)]
+            pygame.draw.polygon(s, chaleco, pts)
+            pygame.draw.lines(s, TINTA, True, pts, max(3, round(5 * k)))
+            # cabeza de espaldas (con gorra en algunos)
+            rc = round(25 * k)
+            pygame.draw.circle(s, TINTA, (cx, round(cy - 34 * k)), rc + 4)
+            pygame.draw.circle(s, (34, 30, 40) if i % 3 else (74, 52, 38), (cx, round(cy - 34 * k)), rc)
+            if i % 2 == 0:
+                pygame.draw.ellipse(s, (36, 40, 56), (cx - rc - 4, round(cy - 54 * k), (rc + 4) * 2, round(22 * k)))
+                pygame.draw.ellipse(s, TINTA, (cx - rc - 4, round(cy - 54 * k), (rc + 4) * 2, round(22 * k)), 3)
+            # cámara con flash encima del hombro derecho
+            kx, ky = round(cx + 34 * k), round(cy - 44 * k)
+            pygame.draw.rect(s, TINTA, (kx - round(22 * k), ky - round(12 * k), round(44 * k), round(30 * k)), border_radius=5)
+            pygame.draw.rect(s, (66, 72, 92), (kx - round(17 * k), ky - round(7 * k), round(34 * k), round(20 * k)), border_radius=3)
+            # teleobjetivo apuntando hacia adelante/arriba
+            pygame.draw.rect(s, TINTA, (kx - round(8 * k), ky - round(34 * k), round(18 * k), round(24 * k)), border_radius=4)
+            pygame.draw.rect(s, (226, 232, 246), (kx - round(4 * k), ky - round(30 * k), round(10 * k), round(8 * k)))
+            # zapata del flash arriba
+            pygame.draw.rect(s, TINTA, (kx - round(14 * k), ky - round(24 * k), round(22 * k), round(12 * k)), border_radius=3)
+            pygame.draw.rect(s, (255, 248, 224), (kx - round(10 * k), ky - round(21 * k), round(14 * k), round(6 * k)))
+        return s
+
+    img = c.capa(('fotografos', n, escala), crear)
+    if img is None or c.s is None or c.t < desde:
+        return
+    ancho = img.get_width()
+    sube = (1 - _rebote_suave((c.t - desde) / 420)) * 220 if desde > -1e6 else 0
+    dy = abs(math.sin(c.t / 340 + 1.1)) * 10
+    if n <= 2:
+        # pocos fotógrafos (club de barrio): se colocan fijos sin repetir en toda la pantalla
+        x0 = round(140 - (c.cx - 640) * c.z * prof * .3 + c.dx * prof)
+        c.s.blit(img, (x0, round(y - 136 * escala - dy + sube + c.dy * prof)))
+        return
+    x = (-(c.cx - 640) * c.z * prof + c.dx * prof) % ancho - ancho
+    while x < c.s.get_width():
+        c.s.blit(img, (round(x), round(y - 136 * escala - dy + sube + c.dy * prof)))
+        x += ancho
+
+
+def _rebote_suave(u: float) -> float:
+    u = max(0.0, min(1.0, u))
+    return 1 - (1 - u) ** 3
+
+
 def escalera(c: Toma, x: float, alto: float = 420) -> None:
     """La de bajar del avión: del piso, a la derecha, hasta la puerta en `x`."""
     def pintar(t):

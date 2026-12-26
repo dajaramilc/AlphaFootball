@@ -1351,13 +1351,16 @@ def factor_tarjetas(estado: dict) -> float:
         return 1.0
 
 
-def consumir_tension(estado: dict) -> None:
+def consumir_tension(estado: dict, copa_contra: Optional[tuple] = None) -> None:
     """Al terminar un partido oficial del user: se acaba la tensión y el rival recupera la moral que le quitó el
-    Provocador (los clubes de la IA no recalculan moral: sin esto el castigo sería permanente)."""
+    Provocador (los clubes de la IA no recalculan moral: sin esto el castigo sería permanente).
+    `copa_contra`: los clubes de un partido de copa; lo que le dijiste al próximo rival de liga sigue hasta verlo."""
     try:
         pr = _prensa(estado)
         pr['tension'] = 0
-        devoluciones, pr['moral_rival'] = pr['moral_rival'], {}
+        vistos = None if copa_contra is None else {str(getattr(c, 'id', '')) for c in copa_contra}
+        devoluciones = {k: v for k, v in pr['moral_rival'].items() if vistos is None or str(k) in vistos}
+        pr['moral_rival'] = {k: v for k, v in pr['moral_rival'].items() if k not in devoluciones}
         for club_id, por_jugador in devoluciones.items():
             equipo = _buscar_equipo(estado, club_id)
             for j in (getattr(equipo, 'jugadores', None) or []):

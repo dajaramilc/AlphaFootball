@@ -461,10 +461,7 @@ def tanda_penales_jugadores(cobradores_local: list, cobradores_vis: list,
         c_v = cv[idx_v]
         a = _mete(c_l)
         b = _mete(c_v)
-        if a and not b:
-            gl += 1
-        elif b and not a:
-            gv += 1
+        gl, gv = gl + a, gv + b                    # si los dos meten, cuenta: 6-5, no 5-4
         ronda += 1
         secuencia.append({
             'ronda': ronda,

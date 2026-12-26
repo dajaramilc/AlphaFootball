@@ -135,6 +135,9 @@ def vender(estado: dict, of: dict, asunto: Optional[str] = None, remitente: str 
         ajustar_goles_por_liga(jug, estado, mi_equipo, comp)
         acreditar_venta(estado, jug, comp, monto, asunto, remitente)     # v4.4.0: 25% para el club + correo
         comp.jugadores.append(jug)
+        from alpha_football.mercado_ia import instalar_en_liga
+        from alpha_football.voluntad import liga_de
+        instalar_en_liga(jug, *liga_de(estado, comp))
         jug.transferible = jug.pide_salir = False     # v3.1.0
         try:  # v4.4.0: se borra la escalada de salida
             from alpha_football.salidas import limpiar as _limpiar_salida
@@ -153,7 +156,7 @@ def vender(estado: dict, of: dict, asunto: Optional[str] = None, remitente: str 
         # v0.8.2: solo generar suplente si la plantilla cae por debajo de 15.
         try:
             from alpha_football.finanzas import completar_plantilla
-            completar_plantilla(mi_equipo)          # v2.9.1: con portero y contrato
+            completar_plantilla(mi_equipo, *liga_de(estado, mi_equipo))          # v2.9.1: con portero y contrato
             estado.setdefault('transfer_log', []).append(
                 f"Venta: {jug.nombre_completo} -> {comp.nombre} por ${monto:,}")
         except Exception as e_rep:

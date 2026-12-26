@@ -1502,13 +1502,14 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
 
         try:  # v2.9.0: contratos para toda la partida (una vez; saves viejos incluidos)
             dc = estado.setdefault('datos_carrera', {})
-            from alpha_football.finanzas import asegurar_contratos, migrar_economia
+            from alpha_football.finanzas import asegurar_contratos, migrar_economia, migrar_sueldos_por_liga
             if not dc.get('contratos_v290'):
                 asegurar_contratos(estado)
                 dc['contratos_v290'] = True
                 dc['economia_v2'] = True          # v4.6.0: carrera nueva: ya nace con los sueldos nuevos
             else:
                 migrar_economia(estado)           # v4.6.0: save viejo: sueldos ×1.6 una sola vez
+            migrar_sueldos_por_liga(estado)       # v0.6.0.4: Arabia y la MLS pagan más también en partidas empezadas
         except Exception as e_con:
             logger.error(f"Error al asignar contratos: {e_con}")
         # v0.4.27.0: el techo de 350 M$ ya no recorta al cargar: solo el presupuesto nuevo al empezar temporada
