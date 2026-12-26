@@ -4,12 +4,16 @@ ALPHA FOOTBALL — Efectos de sonido de los menús
 main.py llama a `eventos()` con lo que hizo el jugador en el cuadro y a `pantalla()` con lo que quedó dibujado; ninguna
 pantalla tiene que pedir su sonido. Suenan al volumen del juego y se apagan en OPCIONES (preferencia 'sonidos').
 Los .wav salen de herramientas/generar_sonidos.py.
-El grito de gol lo pide el partido con `gol()`: hay tres, de herramientas/generar_goles.py.
+El grito de gol lo pide el partido con `gol()`: hay uno para cada momento, hechos con grabaciones de tribuna
+(la receta está en herramientas/generar_goles.py).
+Cualquier sonido se cambia por una grabación con solo dejarla en assets/sonidos con el mismo nombre (.ogg o .wav; si están los dos,
+suena el .ogg): lo que tarde en estallar se mide solo.
 Las animaciones piden los suyos con `una_vez()`, y `ambiente()` es el murmullo de fondo: main.py llama a `cuadro()` una vez
 por cuadro, que lo calla si ya nadie lo pide.
 """
 from __future__ import annotations
 
+import array
 import logging
 import random
 
@@ -20,7 +24,16 @@ from alpha_football import rutas
 logger = logging.getLogger(__name__)
 
 NOMBRES = ('mover', 'elegir', 'entrar', 'volver', 'pestana')
-GOLES = ('gol_tribuna', 'gol_estallido', 'gol_ronco')
+# el gol de todos los días, según el estadio (ciudad.talla_estadio): '' el gigante, 'm' una grada, 'p' la cancha de barrio
+NORMALES = {'': ('gol_tribuna', 'gol_estallido'), 'm': ('gol_grada_1', 'gol_grada_2'), 'p': ('gol_barrio_1', 'gol_barrio_2')}
+MOMENTOS = {'golazo': ('gol_golazo',), 'agonico': ('gol_ronco',), 'empate': ('gol_empate',), 'descuento': ('gol_descuento',), 'goleada': ('gol_goleada',),
+            'penal': ('gol_penal',), 'cabeza': ('gol_cabeza',), 'contra': ('gol_contra',), 'rival': ('gol_rival_1', 'gol_rival_2'),
+            'visitante': ('gol_visita_1', 'gol_visita_2')}
+GOLES = tuple(g for grupo in (*NORMALES.values(), *MOMENTOS.values()) for g in grupo)
+CON_ANTESALA = ('golazo', 'penal')              # antes de estallar llevan un uuuh: se piden antes (`antesala`)
+MAX_ANTESALA = 900          # ms
+SOLO_MULTITUD = ('empate', 'goleada')           # en el barrio no hay gente para cantar esto
+FUERZA_TALLA = {'': 1.0, 'm': .9, 'p': .75}
 FLECHAS = (pygame.K_LEFT, pygame.K_RIGHT, pygame.K_UP, pygame.K_DOWN)
 ACEPTAR = (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE)
 ENTRE_PASOS = 55            # ms: con la flecha sostenida no se amontonan
@@ -30,6 +43,7 @@ MERCADO = ('negociacion_screen', 'ofertas_screen', 'buscador_screen', 'favoritos
            'notificaciones_screen', 'correo_screen')   # donde cambiar de plantel es fichar o vender
 
 _sonidos: dict = {}
+_antesalas: dict = {}
 _v = {'activos': None, 'ultimo': -1000, 'encima': None, 'clave': None, 'camino': [], 'gol': None, 'canal_gol': None,
       'ambiente': None, 'canal_amb': None, 'pedido': 0, 'cola': [], 'ultimos': {}, 'plantel': None}
 
@@ -47,9 +61,47 @@ def activar(si: bool) -> None:
 
 def _cargar(nombre: str):
     if nombre not in _sonidos:
-        ruta = rutas.raiz_juego() / 'alpha_football' / 'assets' / 'sonidos' / f'{nombre}.wav'
-        _sonidos[nombre] = pygame.mixer.Sound(str(ruta))
+        _sonidos[nombre] = pygame.mixer.Sound(str(ruta_de(nombre)))
     return _sonidos[nombre]
+
+
+def ruta_de(nombre: str):
+    """El archivo de ese sonido: la grabación .ogg si la hay; si no, el .wav."""
+    carpeta = rutas.raiz_juego() / 'alpha_football' / 'assets' / 'sonidos'
+    ogg = carpeta / f'{nombre}.ogg'
+    return ogg if ogg.exists() else carpeta / f'{nombre}.wav'
+
+
+def antesala(momento: str) -> int:
+    """Los ms que tarda en estallar el grito de ese momento, medidos en su archivo (0 si estalla de una vez o no hay sonido)."""
+    if momento not in CON_ANTESALA:
+        return 0
+    nombre = MOMENTOS[momento][0]
+    if nombre not in _antesalas:
+        try:
+            hz, formato, canales = pygame.mixer.get_init()
+            if formato != -16:
+                return 0
+            x = array.array('h', _cargar(nombre).get_raw())
+            paso = hz * canales // 20                                   # trozos de 50 ms
+            fuerte = [sum(map(abs, x[i:i + paso:16])) for i in range(0, len(x), paso)]
+            estalla = next(i for i, f in enumerate(fuerte) if f >= .6 * max(fuerte)) * 50
+            _antesalas[nombre] = min(MAX_ANTESALA, estalla) if estalla > 100 else 0
+        except Exception as e:
+            logger.debug(f"No se midió «{nombre}»: {e}")
+            return 0
+    return _antesalas[nombre]
+
+
+def alistar_gol(momento: str, talla: str = '') -> None:
+    """Carga antes los gritos que pueden sonar en ese gol, para que el cuadro del gol no espere al disco."""
+    try:
+        if pygame.mixer.get_init():
+            for g in (*MOMENTOS.get(momento, ()), *NORMALES.get(talla, NORMALES[''])):
+                _cargar(g)
+            antesala(momento)
+    except Exception as e:
+        logger.debug(f"No se alistó el grito: {e}")
 
 
 def tocar(nombre: str, fuerza: float = 1.0) -> bool:
@@ -152,16 +204,27 @@ def plantel(estado: dict, pantalla: str) -> None:
         logger.debug(f"Sonido del fichaje: {e}")
 
 
-def gol(mio: bool = True) -> str:
-    """La hinchada grita el gol: uno de los tres gritos, nunca el mismo dos veces seguidas. El del rival se oye más lejos."""
+def gol(mio: bool = True, momento: str = 'normal', talla: str = '') -> str:
+    """La hinchada grita el gol según el momento (MOMENTOS o 'normal') y el tamaño del estadio. Nunca el mismo dos veces seguidas: si el del
+    momento acaba de sonar, va uno normal, que espera lo que dura el uuuh. El del rival se oye más lejos."""
     callar_gol(150)
-    _v['gol'] = random.choice([g for g in GOLES if g != _v['gol']])
-    tocar(_v['gol'], 1.0 if mio else .5)
-    return _v['gol']
+    normales = NORMALES.get(talla, NORMALES[''])
+    hay = normales if talla == 'p' and momento in SOLO_MULTITUD else MOMENTOS.get(momento, normales)
+    _v['gol'] = nombre = random.choice([g for g in hay if g != _v['gol']] or [g for g in normales if g != _v['gol']])
+    fuerza = 1.0 if mio else .8 if momento == 'rival' else .5
+    if nombre in NORMALES[''] or nombre not in normales:                # los del barrio y la grada ya son chicos de por sí
+        fuerza *= FUERZA_TALLA.get(talla, 1.0)
+    espera = 0 if nombre in MOMENTOS.get(momento, ()) else antesala(momento)
+    if espera:
+        luego(espera, nombre, fuerza)
+    else:
+        tocar(nombre, fuerza)
+    return nombre
 
 
 def callar_gol(ms: int = 700) -> None:
     """El grito se apaga de a poco (se saltó la página del gol o el partido sigue)."""
+    _v['cola'] = [x for x in _v['cola'] if x[1] not in GOLES]
     canal, _v['canal_gol'] = _v['canal_gol'], None
     try:
         if canal is not None and canal.get_sound() in [_sonidos.get(g) for g in GOLES]:

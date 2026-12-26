@@ -695,7 +695,7 @@ def _despues(d: dict, animada: bool) -> None:
         a, b = T.marcador(t)
         antes = (a - 1, b) if x['mio'] else (a, b - 1)
         antes = antes if d['mio'] == 'l' else antes[::-1]
-        p = G.plan({'tipo': 'gol', 'minuto': 0, 'penal': True, 'detalle': "panenka" if x['lado'] == 'centro' else "", 'jugador': x['jugador'],
+        p = G.plan({'tipo': 'gol', 'minuto': 0, 'penal': True, 'en_tanda': True, 'detalle': "panenka" if x['lado'] == 'centro' else "", 'jugador': x['jugador'],
                     'portero': t['porteros'][1 if x['mio'] else 0]}, (x['jugador'], lado), lado, antes, d['mio'])
         p.update(lema="¡DEFINE LA TANDA!", en_tanda=True, fondo=d['amb'].panorama())
         d['plan'], d['fase'] = p, 'pagina'
@@ -745,7 +745,7 @@ def paso(screen, d: dict, estado: dict, teclas: list, clic, mouse_pos) -> bool:
         if ms >= SELLO - 120 and not d['sono']:
             d['sono'] = True
             if d['x']['res'] == 'gol':
-                sonidos.gol(d['x']['mio'])
+                sonidos.gol(d['x']['mio'], 'agonico' if T.terminada(t) else 'normal', getattr(d['reparto'], 'talla', ''))      # el que define, a grito roto
         if ms >= MS_TIRO or ((acepta or clic) and ms > SELLO + 350):
             _despues(d, animada)
             ms = 0

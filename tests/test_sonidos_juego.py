@@ -52,7 +52,7 @@ def test_no_se_amontonan():
 
 def _gol(tono, clase, animada=True, hasta=None):
     limpio()
-    S.gol = lambda mio=True: oidos.append('grito' if mio else 'grito_lejos')
+    S.gol = lambda mio=True, *_: oidos.append('grito' if mio else 'grito_lejos')
     plan = {'tono': tono, 'clase': clase, 'tiempos': GA.TIEMPOS[tono]}
     for ms in range(0, hasta or sum(plan['tiempos']), 16):
         PSO.gol(plan, ms, animada)

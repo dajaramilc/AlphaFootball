@@ -41,6 +41,7 @@ def aviso(estado: dict, tipo: str) -> None:
 
 def gol(plan: dict, ms: float, animada: bool) -> None:
     """La página del gol, en orden: patada, palo (si pega), red, el grito y el cohete del gol agónico."""
+    animada = GA.se_mueve(animada)
     antes, vuelo, impacto = plan['tiempos'][:3]
     mio, pega = plan['tono'] != 'rival', antes * GA.GOLPE
     if animada:
@@ -50,8 +51,10 @@ def gol(plan: dict, ms: float, animada: bool) -> None:
             sonidos.una_vez(plan, 'palo', 'palo')
         if ms >= antes + vuelo:
             sonidos.una_vez(plan, 'red', 'red', 1.0 if mio else .7)
-    if not plan.get('gritado') and (not animada or ms >= antes + vuelo):      # cuando la pelota toca la red
+    momento = plan.get('suena', 'normal' if mio else 'rival')
+    adelanto = sonidos.antesala(momento) if animada else 0               # el uuuh: para que explote con la red
+    if not plan.get('gritado') and (not animada or ms >= antes + vuelo - adelanto):      # cuando la pelota toca la red
         plan['gritado'] = True
-        sonidos.gol(mio)
+        sonidos.gol(mio, momento, plan.get('talla', ''))
     if animada and plan['tono'] == 'epico' and ms >= antes + vuelo + impacto + 300:
         sonidos.una_vez(plan, 'cohete', 'cohete', .8)

@@ -12,7 +12,7 @@ from typing import Any, Optional
 
 import pygame
 
-from alpha_football import capitan
+from alpha_football import capitan, sonidos
 from alpha_football.partido_ctx import clave, nota_en_vivo
 from alpha_football.ui import manga as M
 from alpha_football.ui import gol_animado as G
@@ -232,7 +232,8 @@ def plan_gol(estado: dict, ev: dict, mio: Optional[str] = None, antes: Optional[
     n = (int(ev.get('minuto', 0) or 0) * 7 + len(str(ev.get('detalle', '')))) % 12
     barrera = [x for x in (ctx.en_cancha.get(otro, []) if ctx is not None else []) if getattr(x, 'posicion', '') in ('DEF', 'MED')]
     return G.plan(ev, (j, _lado_de(ctx, j, otro if ev.get('en_contra') else lado)) if j is not None else None, lado,
-                  antes or (cuenta['l'], cuenta['v']), mio, int(estado.get('sim_velocidad_factor', 1) or 1), abajo, suyos, n, barrera)
+                  antes or (cuenta['l'], cuenta['v']), mio, int(estado.get('sim_velocidad_factor', 1) or 1), abajo, suyos, n, barrera, V.cancha_neutral(estado),
+                  estado.get('match_mode') == 'copa' and V.cancha_neutral(estado))
 
 
 def _marca_gol(plan: dict) -> tuple:
@@ -249,6 +250,7 @@ def _alistar_gol(p: dict, plan: dict) -> None:
     def pintar():
         try:
             G.preparar(plan, p['reparto'])
+            sonidos.alistar_gol(plan['suena'], p['reparto'].talla)
         finally:
             p['goles_hechos'].add(marca)
             V.descansar()             # si la página lo estaba esperando, que arranque sin competencia
@@ -258,6 +260,7 @@ def _alistar_gol(p: dict, plan: dict) -> None:
 def gol_listo(estado: dict, local, visitante, plan: dict) -> bool:
     """Si ya están pintadas las piezas de ese gol (si nadie las pidió, las pide)."""
     p = _partido(estado, local, visitante)
+    plan.setdefault('talla', p['reparto'].talla)
     _alistar_gol(p, plan)
     return _marca_gol(plan) in p['goles_hechos']
 
