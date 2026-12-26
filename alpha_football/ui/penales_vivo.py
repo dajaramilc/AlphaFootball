@@ -198,7 +198,7 @@ def _suena(d: dict, ms: float) -> None:
     if not amb.lista:
         return
     callados = ms < SELLO if x else ms > LISTO and tension >= 1
-    A.suena(d, f'murmullo {int(ms // 2700)}', 'penal_murmullo', .25 if callados else .55)
+    sonidos.ambiente('murmullo', .08 if callados else .22)
     if tension >= .5 and (ms > LISTO if not x else ms < PEGA):
         n = A.latido(ms, tension)[1]
         A.suena(d, f'latido {n}', 'latido', .4 + .5 * tension)
@@ -210,7 +210,7 @@ def _suena(d: dict, ms: float) -> None:
     if x['res'] == 'palo' and PEGA + VUELO <= ms < SELLO + 200:
         A.suena(d, 'palo', 'palo', .9)
     if ms >= SELLO and x['res'] != 'gol':                           # nadie grita gol, pero la tribuna ruge
-        A.suena(d, 'ruge', 'penal_murmullo', 1.0)
+        A.suena(d, 'ruge', 'aplauso', .8)
 
 
 # ════════════════════════════════════════════════════════════ dibujo

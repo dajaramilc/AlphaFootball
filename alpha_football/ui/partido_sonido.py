@@ -8,7 +8,7 @@ from __future__ import annotations
 from alpha_football import sonidos
 from alpha_football.ui import gol_animado as GA
 
-MURMULLO, MURMULLO_FINAL = .16, .32
+MURMULLO, MURMULLO_FINAL = .11, .24
 CABEZA = ('cabezazo', 'palomita')
 
 
@@ -19,7 +19,7 @@ def reloj(estado: dict, sim_estado: str, minuto: int, goles_l: int, goles_v: int
         sonidos.ambiente(None)
         return
     apretado = minuto >= int(estado.get('sim_fin', 90)) - 5 and abs(goles_l - goles_v) <= 1
-    sonidos.ambiente('murmullo', MURMULLO_FINAL if apretado else MURMULLO)
+    sonidos.ambiente('cantos' if apretado else 'murmullo', MURMULLO_FINAL if apretado else MURMULLO)
     sonidos.una_vez(estado.setdefault('sim_sonido', {}), sim_estado, 'silbato')
 
 

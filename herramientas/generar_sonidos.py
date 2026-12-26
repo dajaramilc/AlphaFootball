@@ -62,7 +62,7 @@ def sonidos() -> dict:
 
 # ════════════════════════════════════════════════════════════ los del partido y las animaciones (a 22050 Hz)
 BAJO = 22050
-JUEGO = ('latido', 'silbato', 'silbato_final', 'patada', 'red', 'palo', 'uy', 'aplauso', 'murmullo', 'tarjeta', 'flash',
+JUEGO = ('latido', 'silbato', 'silbato_final', 'patada', 'red', 'palo', 'tarjeta', 'flash',
          'sello', 'monedas', 'obra', 'cohete', 'fanfarria', 'papel')
 
 
@@ -116,39 +116,6 @@ def _silbido(dur: float) -> list:
     return _onda(dur, lambda t: math.sin(math.tau * 2350 * t + 5 * math.sin(math.tau * 34 * t)) * min(1, t * 60, (dur - t) * 22))
 
 
-def _palmas(dur: float, gente: int, semilla: int, forma) -> list:
-    """Muchas palmas sueltas, cada una un chasquido de ruido."""
-    r = random.Random(semilla)
-    moldes = [_ruido(.035, f, f * .8, _seco(130), semilla + i, 1.1) for i, f in enumerate((900, 1150, 1400, 1750, 2100, 2500))]
-    s = [0.0] * int(BAJO * dur)
-    for _ in range(gente):
-        en = r.uniform(0, dur - .04)
-        _pon(s, r.choice(moldes), en, r.uniform(.3, 1) * forma(en))
-    return s
-
-
-def _voces(dur: float, tonos: tuple, forma, semilla: int) -> list:
-    """Muchas gargantas a la vez: ruido en las bandas de la voz que se mueven con `tonos` (desde, hasta)."""
-    return _junta(dur, *[(_ruido(dur, a, b, forma, semilla + i, .22), v, 0)
-                         for i, ((a, b), v) in enumerate(zip(tonos, (1, .8, .35)))])
-
-
-def _murmullo() -> list:
-    """La tribuna de lejos, 6 s que se repiten sin costura: el último medio segundo se funde sobre el primero."""
-    dur, cruce, n = 6.0, int(BAJO * .6), int(BAJO * 6.0)
-    largo = dur + .6
-    s = [0.0] * int(BAJO * largo)
-    for i, (hz, v) in enumerate(((270, 1), (520, .75), (900, .35))):
-        c = _ruido(largo, hz, hz, lambda t: 1, 40 + i, .45)
-        for k in range(min(len(s), len(c))):
-            t = k / BAJO
-            s[k] += c[k] * v * (.75 + .17 * math.sin(math.tau * (i + 1) * t / dur) + .08 * math.sin(math.tau * (7 + 2 * i) * t / dur))
-    for k in range(cruce):
-        u = k / cruce
-        s[k] = s[k] * math.sqrt(u) + s[n + k] * math.sqrt(1 - u)
-    return s[:n]
-
-
 def _cohete() -> list:
     r = random.Random(9)
     sube = _ruido(.55, 700, 3600, lambda t: min(1, t * 8) * (.3 + t), 61, .25)
@@ -185,9 +152,6 @@ def sonidos_juego() -> dict:
                        (_cae(.12, 90, 30, 60), .35, 0)), .42),
         'palo': (_junta(.9, (_cae(.9, 612, 6), 1, 0), (_cae(.9, 1490, 7), .6, 0), (_cae(.7, 2710, 10), .4, 0),
                         (_ruido(.03, 3000, 2000, _seco(150), 23), 1.4, 0)), .42),
-        'uy': (_voces(1.3, ((640, 270), (1150, 620), (2500, 1900)), lambda t: min(1, t * 7) * math.exp(-max(0, t - .3) * 3.6), 30), .42),
-        'aplauso': (_palmas(2.1, 420, 80, lambda t: min(1, .25 + t * 3, (2.1 - t) * 1.3)), .45),
-        'murmullo': (_murmullo(), .45),
         'tarjeta': (_junta(.5, (_ruido(.09, 1500, 4200, lambda t: min(1, t * 30, (.09 - t) * 60), 24), .5, 0),
                            (_silbido(.34), .8, .1)), .30),
         'flash': (_junta(.45, (_ruido(.03, 4500, 3000, _seco(180), 25), 1, 0), (_ruido(.04, 2600, 1800, _seco(120), 26), .7, .06),
@@ -209,7 +173,7 @@ def guardar(nombre: str, s: list, nivel: float, hz: int = HZ) -> None:
     if hz == HZ:                                   # los de los menús
         fin = min(len(s), 200)
         s = [x * min(1, (len(s) - i) / fin) for i, x in enumerate(s)]
-    elif nombre != 'murmullo':                     # el de fondo se repite: ya cierra consigo mismo
+    else:
         fin = hz // 220
         s = [x * min(1, i / 8, (len(s) - 1 - i) / fin) for i, x in enumerate(s)]      # empieza y termina en cero: sin chasquido
     with wave.open(str(SALIDA / f'{nombre}.wav'), 'wb') as w:

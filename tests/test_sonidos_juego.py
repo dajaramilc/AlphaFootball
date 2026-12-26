@@ -18,6 +18,9 @@ _tocar, _ticks = S.tocar, pygame.time.get_ticks
 CARPETA = rutas.raiz_juego() / 'alpha_football/assets/sonidos'
 
 
+GRABADOS = ('murmullo', 'cantos', 'uy', 'aplauso')
+
+
 def limpio():
     S.reiniciar(); oidos.clear()
     S.tocar = lambda n, fuerza=1.0: oidos.append(n) or True
@@ -32,10 +35,19 @@ def test_archivos():
         assert (CARPETA / f'{n}.wav').stat().st_size < 350_000, n
         assert .1 < len(x) / hz <= 6.0, (n, len(x) / hz)
         assert .25 * 32767 <= max(map(abs, x)) <= .6 * 32767, n
-        if n == 'murmullo':                                   # se repite: la vuelta no puede saltar más que la señal
-            assert abs(x[0] - x[-1]) <= max(abs(b - a) for a, b in zip(x, x[1:])), n
-        else:
-            assert x[0] == 0 and x[-1] == 0, (n, x[0], x[-1])
+        assert x[0] == 0 and x[-1] == 0, (n, x[0], x[-1])
+
+
+def test_grabaciones():
+    creditos = (CARPETA / 'CREDITOS.txt').read_text(encoding='utf-8')
+    assert creditos.count('freesound.org/s/') == creditos.count('CC0\n') + creditos.count('CC BY'), 'cada grabación con su licencia'
+    for n in GRABADOS:
+        assert S.ruta_de(n).suffix == '.ogg' and S.ruta_de(n).stat().st_size < 350_000, n
+        x = array.array('h', pygame.mixer.Sound(str(S.ruta_de(n))).get_raw())
+        paso = max(abs(b - a) for a, b in zip(x[::2], x[2::2]))
+        assert .3 * 32767 <= max(map(abs, x)) <= .75 * 32767, n
+        if n in ('murmullo', 'cantos'):                       # se repiten: la vuelta no puede saltar más que la señal
+            assert abs(x[0] - x[-2]) <= paso, n
 
 
 def test_una_vez():
@@ -79,7 +91,7 @@ def test_murmullo():
     bajo = S._v['canal_amb'].get_volume()
     reloj[0] += 200; S.cuadro(); assert S._v['ambiente'], 'todavía lo acaban de pedir'
     reloj[0] += 300; S.cuadro(); assert S._v['ambiente'] is None, 'se salió del partido'
-    PSO.reloj(e, 'jugando', 88, 1, 0); assert S._v['ambiente'] == 'murmullo'
+    PSO.reloj(e, 'jugando', 88, 1, 0); assert S._v['ambiente'] == 'cantos', 'al final, apretado, la tribuna canta'
     PSO.reloj({**e, 'sim_pausado': True}, 'jugando', 88, 1, 0); assert S._v['ambiente'] is None, 'en pausa'
     PSO.reloj(e, 'medio_tiempo', 45, 0, 0); assert S._v['ambiente'] is None
     PSO.reloj(e, 'segundo_tiempo', 88, 1, 0); assert S._v['ambiente']
@@ -119,7 +131,7 @@ def test_la_tabla_de_momentos():
     assert len(set(SO.SONIDOS) - set(momentos_campeon.ESCENAS)) >= (len(MS.ESCENAS) - len(momentos_campeon.ESCENAS)) / 2
     for escena, lista in SO.SONIDOS.items():
         for ms, nombre, fuerza in lista:
-            assert 0 <= ms < MS.ESCENAS[escena][1] and nombre in GEN.JUEGO and 0 < fuerza <= 1, (escena, ms, nombre)
+            assert 0 <= ms < MS.ESCENAS[escena][1] and nombre in GEN.JUEGO + GRABADOS and 0 < fuerza <= 1, (escena, ms, nombre)
     limpio(); d = {}
     for t in range(0, 7000, 16):
         SO.avanzar(d, 0, 'foto', t)

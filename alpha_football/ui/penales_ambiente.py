@@ -9,12 +9,8 @@ tensión que se cierra y los sonidos. Las reglas están en tanda.py y los contro
 """
 from __future__ import annotations
 
-import array
-import io
 import logging
 import math
-import random
-import wave
 from types import SimpleNamespace as NS
 from typing import Optional
 
@@ -50,38 +46,6 @@ def peso(t: dict) -> tuple:
 
 
 # ════════════════════════════════════════════════════════════ sonidos
-HZ = 22050
-
-
-def _onda(dura: float, f) -> pygame.mixer.Sound:
-    datos = array.array('h', (int(32000 * max(-1, min(1, f(i / HZ)))) for i in range(int(HZ * dura))))
-    caja = io.BytesIO()
-    with wave.open(caja, 'wb') as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(HZ)
-        w.writeframes(datos.tobytes())
-    return pygame.mixer.Sound(file=io.BytesIO(caja.getvalue()))
-
-
-def _murmullo():
-    """La tribuna de lejos: ruido grave que sube y baja, sin un corte al empezar ni al acabar."""
-    az, v = random.Random(7), [0.0, 0.0]
-
-    def f(t):
-        v[0] += .09 * (az.uniform(-1, 1) - v[0])
-        v[1] += .05 * (v[0] - v[1])
-        return (v[0] - v[1]) * 1.5 * (.7 + .3 * math.sin(t * 5.1)) * min(1, t * 2, (3 - t) * 2)
-    return f
-
-
-def _hacer_sonidos() -> None:
-    """El murmullo de la tanda se arma aquí con ondas (dura menos que el del partido); los demás son .wav del juego."""
-    if not pygame.mixer.get_init() or 'penal_murmullo' in sonidos._sonidos:
-        return
-    receta = {'penal_murmullo': (3.0, _murmullo())}
-    for nombre, (dura, f) in receta.items():
-        sonidos._sonidos[nombre] = _onda(dura, f)
-
-
 suena = sonidos.una_vez                                     # una sola vez por turno: la clave dice cuál
 
 
@@ -148,7 +112,6 @@ class Ambiente:
 
     def _pintar_filas(self) -> None:
         try:
-            _hacer_sonidos()
             for k in range(FILA + 1):
                 for mio in (True, False):
                     if k >= len(self.gente[mio]):

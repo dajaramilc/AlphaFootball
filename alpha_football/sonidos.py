@@ -3,7 +3,7 @@
 ALPHA FOOTBALL — Efectos de sonido de los menús
 main.py llama a `eventos()` con lo que hizo el jugador en el cuadro y a `pantalla()` con lo que quedó dibujado; ninguna
 pantalla tiene que pedir su sonido. Suenan al volumen del juego y se apagan en OPCIONES (preferencia 'sonidos').
-Los .wav salen de herramientas/generar_sonidos.py.
+Los .wav salen de herramientas/generar_sonidos.py; los .ogg son grabaciones de hinchadas (assets/sonidos/CREDITOS.txt).
 El grito de gol lo pide el partido con `gol()`: hay tres, de herramientas/generar_goles.py.
 Las animaciones piden los suyos con `una_vez()`, y `ambiente()` es el murmullo de fondo: main.py llama a `cuadro()` una vez
 por cuadro, que lo calla si ya nadie lo pide.
@@ -47,9 +47,15 @@ def activar(si: bool) -> None:
 
 def _cargar(nombre: str):
     if nombre not in _sonidos:
-        ruta = rutas.raiz_juego() / 'alpha_football' / 'assets' / 'sonidos' / f'{nombre}.wav'
-        _sonidos[nombre] = pygame.mixer.Sound(str(ruta))
+        _sonidos[nombre] = pygame.mixer.Sound(str(ruta_de(nombre)))
     return _sonidos[nombre]
+
+
+def ruta_de(nombre: str):
+    """El archivo de ese sonido: la grabación .ogg si la hay; si no, el .wav."""
+    carpeta = rutas.raiz_juego() / 'alpha_football' / 'assets' / 'sonidos'
+    ogg = carpeta / f'{nombre}.ogg'
+    return ogg if ogg.exists() else carpeta / f'{nombre}.wav'
 
 
 def tocar(nombre: str, fuerza: float = 1.0) -> bool:
