@@ -772,7 +772,7 @@ def _pie_ficha(screen, estado: dict, sel: str, n: int, mouse_pos) -> None:
         return
     ayuda = C.ayuda_directiva(estado, sel)
     M.texto(screen, C.dinero(C.costo(estado, sel)), (x, y + 14), 30, 'titulo', M.TINTA, 'midleft', 160)
-    M.texto(screen, f"{C.dias(estado, sel)} días de obra", (r.right - 14, y + 14), 17, 'negrita', M.TINTA,
+    M.texto(screen, f"{C.texto_duracion(C.dias(estado, sel))} de obra", (r.right - 14, y + 14), 17, 'negrita', M.TINTA,
             'midright', 140)
     mant = C.mantenimiento_de(estado, sel, C.extra(estado, sel) + 1) - C.mantenimiento_de(estado, sel,
                                                                                          C.extra(estado, sel))
@@ -813,7 +813,7 @@ def _confirmacion(screen, estado: dict, conf: dict, mouse_pos) -> None:
     if ayuda:
         filas.append(("Pone la directiva", f"−{C.dinero(ayuda)}"))
     filas += [("Te queda en caja", C.dinero(saldo - precio + ayuda)),
-              ("Tiempo", f"{C.dias(estado, k)} días (si no llueve cemento)"),
+              ("Tiempo", f"{C.texto_duracion(C.dias(estado, k))} (si no llueve cemento)"),
               ("Mantenimiento extra", f"{C.dinero(mant)} al año")]
     for rotulo, valor in filas:
         M.texto(screen, rotulo, (x, y + 8), 17, 'texto', M.GRIS, 'midleft', 260)
