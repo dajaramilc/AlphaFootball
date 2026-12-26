@@ -41,13 +41,13 @@ ya entra; uno dibujado a mano necesita `navegacion.registrar(rect)`. Una pantall
 | league_screen | Dirección (en cada sección arranca en la tarjeta que manda: Formación, Noticias, Negociar o Resumen) | Barra, correo, tarjetas de Dirección, Oficina, Negociaciones y Finanzas, pestañas y tarjetas de noticias, VER COPA, historial, jugar, +1 día, jornadas, salir. Tab / LB RB cambian de pestaña | — |
 | match_screen | Dirección | Pausa (P), velocidad (V), táctica (T), rival (R), mentalidad, charla del descanso, tanda de penales, cambio por lesión, postpartido | El volumen |
 | copa_screen | Propio | Pestañas, fechas, selector de copa (C / X) | — |
-| career_screen | Propio | Historial, logros (L / X), rivales (R) y el libro de historias (B) | — |
+| career_screen | Propio | Historial, logros (L / X: secciones con ← →), rivales (R) y el libro de historias (B) | — |
 | rivales_screen | Propio | Lista de rivales y su historial, volver | — |
 | momento_screen | Propio | Enter o clic: siguiente acto; Esc: saltar | — |
 | momentos_screen | Dirección | Las páginas de tus momentos, volver | — |
 | album_screen | Dirección | Leyendas, jugadores, por temporada, años, volver | — |
 | tecnico_screen | Dirección | Rasgos y sus opciones, al azar (A), guardar (G), volver | — |
-| team_screen | Dirección | Jugadores, banco, reservas, ficha (V), comparar (X), formación, estilo, mentalidad, órdenes (P: 1 a 5 plan, papeles, marca, balón parado y zonas), auto, confirmar, cancelar | — |
+| team_screen | Dirección | Jugadores, banco, reservas, ficha (V), comparar (X), formación, estilo, mentalidad, órdenes (P: 1 a 5 plan, papeles, marca, balón parado y zonas), capitán (C: tarjetas de los candidatos, flechas, Enter o su número; Esc cierra), auto, confirmar, cancelar | — |
 | options_screen | Dirección | Volumen, pantalla completa, importar música y sus resultados, playlist, guardar, volver | — |
 | prepartido_screen | Propio; conferencia por dirección | Jugar, simular, dirección, rival, volver, prensa, charla de vestuario | — |
 | ofertas_screen | Dirección | Ofertas, aceptar, rechazar, contraofertar, monto (X), volver | — |
@@ -57,7 +57,8 @@ ya entra; uno dibujado a mano necesita `navegacion.registrar(rect)`. Una pantall
 | edit_screen | Dirección | Secciones, listas, campos (con teclado en pantalla), desplegables, archivo | Recorrer listas largas es fila a fila |
 | promo_releg_screen | Propio | Continuar | — |
 | otras_ligas_screen | Propio | País, división, copas (C / X), volver | — |
-| plantilla_screen | Dirección | Lista, columnas, orden, ficha, préstamos, liberar, dorsal (N) | — |
+| plantilla_screen | Dirección | Lista, columnas, orden, ficha, préstamos, liberar, dorsal (N), capitán (B) | — |
+| crecimiento_screen (El club) | Dirección | Pestañas Los pilares, La historia y Tu liga (Tab / LB RB), los cinco pilares, el botón que lleva a mejorar el elegido (Enter), volver | — |
 | cantera_screen | Dirección | Pestañas (Tab / LB RB), cartas, subir, plan (P), prestar (T), contrato (C), liberar, decidir (D, y 1 2 3 adentro), partido en viñetas (V), volver | — |
 | ciudad_screen | Propio | Las 10 instalaciones (flechas, Tab / LB RB); a la derecha del todo, los botones de la ficha (↑ ↓, Enter): especialidad (X), encargado (E), informe del rival (I), construir (Enter / C) y suceso (S). Ventanas: ← → o ↑ ↓, Enter, Esc. La inauguración se salta con cualquier tecla; volver | — |
 | calendario_screen | Dirección | Días (simular hasta ahí), meses, volver | — |

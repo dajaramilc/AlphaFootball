@@ -1,51 +1,74 @@
 # Cambios
 
-## 0.6.0.3
+## 0.6.0.3 (25 de diciembre de 2026)
 
-- Historias de la carrera: doce historias por capítulos con jugadores de tu plantel, 113 decisiones y 38 finales. Lo que eliges mueve el ánimo, la caja, la prensa y hasta el plantel. Quedan en Oficina › Historias.
-- Las historias se leen a color: cada una tiene el suyo y su emblema, las decisiones salen boca abajo hasta que terminan de hablar y dicen con fichas verdes y rojas qué mueven. El libro es una pila de doce libros; los que faltan se ven en sombra.
+### Tu club
+
 - Crea tu propio club (Nueva partida, al elegir división): siete historias, ciudad, nombre, escudo, uniforme, plaza, rivales, presupuesto, calidad, cantera, hinchada, exigencia y patrocinador. El club pobre siempre empieza en la última división. Cada paso se viste con los colores del club: escena a color de cada historia, tus jugadores con el uniforme que armas, carteles de «VS» con tus rivales y acta de fundación con sello.
 - Los clubes crecen y se achican: cinco escalones (De barrio, Modesto, Respetado, Grande y Gigante) sobre cinco pilares: vitrina, hinchada, chequera, ciudad deportiva y cantera. Gana varias veces con un club pequeño y será grande; descuida un pilar y ese le pone el techo a los demás. El escalón se decide al cerrar la temporada y sale en la portada.
 - El tamaño del club cuenta en todo: presupuesto, taquilla, camisetas, marcas que llaman, lo que pide la directiva, lo que duele una derrota, el techo de los juveniles, las preguntas de la prensa y las figuras, que miran el escalón antes de firmar. Los demás clubes del mundo también suben y bajan.
 - Pantalla «El club» (Oficina › Tu historia): los cinco pilares, con el más flojo agrietado; cómo ha cambiado el club temporada por temporada, y el tamaño de todos los de tu liga. El escalón también sale al elegir club, en rivales, en las ofertas, en los objetivos y en una página del cierre.
 - Las partidas empezadas arrancan con lo que el club ya es y lo que ya ganaste con él.
 - Ciudad deportiva (Dirección) a todo color, con hora, estación, clima, gente y obras que crecen. Diez instalaciones de cinco niveles, especialidades en los niveles 3 y 5, encargados con sus mañas, cinco parejas de edificios que se ayudan y veinte sucesos con decisión. La directiva pide algo de la ciudad cada temporada en Objetivos. Se ve en perspectiva: un bulevar que se angosta hasta el estadio, edificios con costado y techo, farolas, bruma a lo lejos y gente que se achica al alejarse.
-- Cantera con vida propia: cada chico tiene historia, carácter y ánimo, y su potencial se ve como un rango que se va aclarando. Planes, mentores, préstamos, contratos, liga y copa juvenil con partidos en viñetas, captación en el barrio, la región o el extranjero, veinte sucesos y el seguimiento de los que salieron de la casa.
-- Menús de la carrera distintos entre sí: Inicio en negro, Dirección es una cancha, Oficina un tablero de corcho, Negociaciones azul y Finanzas papel de diario. En el menú principal cada modo tiene su color y su dibujo.
-- Retos: catorce situaciones armadas con medallas de bronce, plata y oro, y un reto distinto cada día. No tocan tu carrera. Portada a color con el reto protagonista, y siempre se ve qué falta para cada medalla.
-- Copa Alpha: crea tu propio torneo personalizado, con los clubes, el formato, el color y las reglas que quieras y vista previa mientras lo armas, o juega una de las ocho plantillas listas.
-- Grandes momentos en escena: 83 escenas a color, con cámara, luces y público. Catorce celebraciones de campeón que no se repiten hasta agotarlas; el primer día en el club (cambia con su tamaño), la fundación del tuyo, ascensos, descensos, fichajes de peso, debuts, cifras redondas y despedidas. Se vuelven a ver en Oficina › Momentos.
-- Tácticas por bandas: por dónde atacas, qué banda cargas atrás, en qué zonas presionas y papeles nuevos para los de banda. El técnico rival también lo hace.
-- El pospartido cuenta «Por dónde» llegó cada equipo: llegadas, tiros y goles por carril.
-- Once tipos nuevos de noticia (racha, crisis, nuevo líder, partido de la fecha, muralla, goleador, regreso, sanción, revelación, veterano y club nuevo) y más de cien dibujos nuevos repartidos entre todos. El primer día ya hay noticias.
-- Noticias, porterías y charla de vestuario redibujadas, con fondos, luz y más jugadores.
-- El estadio se dibuja de su tamaño: cancha de barrio, estadio mediano o estadio grande, según el nivel que tenga en la ciudad deportiva. Se ve en el partido, los goles, los penales, las noticias y los grandes momentos, y crece cuando lo amplías. Las finales de copa se juegan en un estadio grande y neutral.
-- Cada liga y cada copa nacional tiene su propio trofeo, inspirado en el de verdad: la corona de Inglaterra, el plato de Alemania, el hexágono de Francia, el balón con alas de cóndor de Ecuador… También la segunda división y las internacionales. Es el que se levanta en las animaciones y el que sale, a color, en las noticias, las tablas y el resumen de temporada.
-- Campeón en el aeropuerto, de cero: el avión aterriza de madrugada, se abre la puerta, el plantel baja por la escalera detrás de la copa y los bomberos saludan con arcos de agua.
 - Cada club tiene un nivel de ciudad deportiva predeterminado, y se ve en su ficha al empezar. Las partidas ya empezadas conservan el suyo.
-- La tanda de penales, con ambiente: el estadio a color, las dos hinchadas detrás del arco, los compañeros abrazados en la mitad de la cancha, cámara y tensión en el tiro que define, y un festejo o un silencio distinto según quién la decida.
-- Charla al pitazo final cuando el descenso aprieta: con el agua al cuello, en la última fecha, al salvarte y al descender. Cuatro opciones distintas en cada una, y cada jugador reacciona a su manera.
+- Cantera con vida propia: cada chico tiene historia, carácter y ánimo, y su potencial se ve como un rango que se va aclarando. Planes, mentores, préstamos, contratos, liga y copa juvenil con partidos en viñetas, captación en el barrio, la región o el extranjero, veinte sucesos y el seguimiento de los que salieron de la casa.
+
+### El capitán
+
+- Capitán con cinta: eliges quién la lleva en Dirección (tecla C) o en la ficha del jugador, entre los que más liderazgo tienen. Un capitán líder en la cancha hace rendir un poco más a sus compañeros y aguanta mejor el ánimo en las derrotas; el que no es líder se hace con quince partidos de buena nota. Si lo vendes o lo cedes el plantel lo siente, y cambiar a cada rato también cuesta. Uno que mande de verdad convence figuras que buscaban un club un escalón más grande y calma al plantel cuando el club baja.
+- Rangos de líder: Líder 1, 2, 3, 4 y Líder ALPHA. Cuanto más alto, más rinden sus compañeros, más anima ganar y menos duele perder. Suben con partidos y copas con la cinta; el ALPHA es una estrella que manda o alguien con 40 partidos de capitán. Cada tamaño de club espera un rango: si el capitán no es líder o queda corto, el plantel pierde ánimo partido a partido y lo reclaman un compañero, el presidente (que además confía menos en ti) y la prensa.
+- El capitán levanta la copa primero, y el brazalete se ve en los partidos, los penales, la charla, las celebraciones y las noticias. En las partidas ya empezadas llega un correo para confirmarlo o elegir a otro.
+
+### Historias, momentos y logros
+
+- Historias de la carrera: doce historias por capítulos con jugadores de tu plantel, 113 decisiones y 38 finales. Lo que eliges mueve el ánimo, la caja, la prensa y hasta el plantel. Quedan en Oficina › Historias.
+- Las historias se leen a color: cada una tiene el suyo y su emblema, las decisiones salen boca abajo hasta que terminan de hablar y dicen con fichas verdes y rojas qué mueven. El libro es una pila de doce libros; los que faltan se ven en sombra.
+- Grandes momentos en escena: 83 escenas a color, con cámara, luces y público. Catorce celebraciones de campeón que no se repiten hasta agotarlas; el primer día en el club (cambia con su tamaño), la fundación del tuyo, ascensos, descensos, fichajes de peso, debuts, cifras redondas y despedidas. Se vuelven a ver en Oficina › Momentos.
+- Campeón en el aeropuerto, de cero: el avión aterriza de madrugada, se abre la puerta, el plantel baja por la escalera detrás de la copa y los bomberos saludan con arcos de agua.
 - El debut de un canterano muestra en el tablero los números de verdad: en rojo el del que sale y en verde el suyo.
 - La llegada a un club nuevo se rehízo y cambia con su tamaño, la camiseta de la despedida de una leyenda siempre va por delante, y en el grande caído en segunda el técnico espera de pie mientras el plantel entrena al fondo.
-- El vestuario, la oficina, la sala de prensa, la vitrina, la cancha de entrenamiento y la calle también son de barrio, medianos o de lujo según el club.
-- Los dorsales se editan en Plantilla con la tecla N.
-- Santos Dumont juega en la primera de Brasil, con Neymar Duro-en-fiesta (85), Coutinho, Gabigol, Cebollón y Rony. Baja Vasco da Goma, el de menos cartel de la división.
+- Treinta logros nuevos, ahora 61, en cinco grupos (títulos, partidos, plantel, club e historias), con cuánto te falta en los que se cuentan. En las partidas ya empezadas se reconoce lo que ya habías hecho, con una sola noticia.
+- La segunda división ya no cuenta como «Campeón de liga», «Bicampeón» ni «Tricampeón»; los logros ya obtenidos se conservan.
+
+### Partido
+
+- Tácticas por bandas: por dónde atacas, qué banda cargas atrás, en qué zonas presionas y papeles nuevos para los de banda. El técnico rival también lo hace.
+- El pospartido cuenta «Por dónde» llegó cada equipo: llegadas, tiros y goles por carril.
+- La tanda de penales, con ambiente: el estadio a color, las dos hinchadas detrás del arco, los compañeros abrazados en la mitad de la cancha, cámara y tensión en el tiro que define, y un festejo o un silencio distinto según quién la decida.
+- Charla al pitazo final cuando el descenso aprieta: con el agua al cuello, en la última fecha, al salvarte y al descender. Cuatro opciones distintas en cada una, y cada jugador reacciona a su manera.
 - La charla de vestuario sale solo en los partidos importantes (clásicos, enemigos, semifinales y finales, vueltas de copa, título, descenso y duelos con el que tienes al lado en la tabla). En los demás, el descanso sigue directo al segundo tiempo.
 - Los partidos van a la mitad de velocidad en x1, x2 y x5.
 - Muchos más clásicos en todas las ligas: un club ya puede tener varios.
 - El segundo entrenador pide cambios en su propio apartado: te avisa quién está fundido o con amarilla y quién debería entrar. La tecla 8 hace el cambio.
-- El Manchester Desunido ahora se llama City Rojo, también en las partidas ya empezadas.
-- Arreglos: el que se retira ya no queda en el álbum como vendido, la despedida de leyenda es solo para quien jugó de verdad contigo, las escenas esperan a que termine el avance de días y el nombre de la espalda ya no lo tapa la manga. El festejo de campeón ya no se pierde en carreras muy largas.
-- Animaciones más fluidas: las jugadas, los goles y los penales ya no saltan de una postura a otra ni salen cortados por el borde, y los dibujos guardados ya no se botan todos de golpe a mitad de una escena.
-- En la cantera nadie tiene barba, tampoco en las noticias de juveniles; a los 20 empieza a salir.
-- El Real Madriz ahora se llama Real Vardrid, también en las partidas ya empezadas.
-- Al técnico y a los presidentes ya no se les salen las rodillas del pantalón.
+
+### Retos y Copa Alpha
+
+- Retos: catorce situaciones armadas con medallas de bronce, plata y oro, y un reto distinto cada día. No tocan tu carrera. Portada a color con el reto protagonista, y siempre se ve qué falta para cada medalla.
+- Copa Alpha: crea tu propio torneo personalizado, con los clubes, el formato, el color y las reglas que quieras y vista previa mientras lo armas, o juega una de las ocho plantillas listas.
 - La Copa Alpha va aparte: no suma títulos, logros ni trofeos a tu carrera.
-- Treinta logros nuevos, ahora 61, en cinco grupos (títulos, partidos, plantel, club e historias), con cuánto te falta en los que se cuentan. En las partidas ya empezadas se reconoce lo que ya habías hecho, con una sola noticia.
-- La segunda división ya no cuenta como «Campeón de liga», «Bicampeón» ni «Tricampeón»; los logros ya obtenidos se conservan.
-- Capitán con cinta: eliges quién la lleva en Dirección (tecla C) o en la ficha del jugador, entre los que más liderazgo tienen. Un capitán líder en la cancha hace rendir un poco más a sus compañeros y aguanta mejor el ánimo en las derrotas; el que no es líder se hace con quince partidos de buena nota. Si lo vendes o lo cedes el plantel lo siente, y cambiar a cada rato también cuesta. Uno que mande de verdad convence figuras que buscaban un club un escalón más grande y calma al plantel cuando el club baja.
-- Rangos de líder: Líder 1, 2, 3, 4 y Líder ALPHA. Cuanto más alto, más rinden sus compañeros, más anima ganar y menos duele perder. Suben con partidos y copas con la cinta; el ALPHA es una estrella que manda o alguien con 40 partidos de capitán. Cada tamaño de club espera un rango: si el capitán no es líder o queda corto, el plantel pierde ánimo partido a partido y lo reclaman un compañero, el presidente (que además confía menos en ti) y la prensa.
-- El capitán levanta la copa primero, y el brazalete se ve en los partidos, los penales, la charla, las celebraciones y las noticias. En las partidas ya empezadas llega un correo para confirmarlo o elegir a otro.
+
+### Cómo se ve
+
+- Menús de la carrera distintos entre sí: Inicio en negro, Dirección es una cancha, Oficina un tablero de corcho, Negociaciones azul y Finanzas papel de diario. En el menú principal cada modo tiene su color y su dibujo.
+- Noticias, porterías y charla de vestuario redibujadas, con fondos, luz y más jugadores.
+- El estadio se dibuja de su tamaño: cancha de barrio, estadio mediano o estadio grande, según el nivel que tenga en la ciudad deportiva. Se ve en el partido, los goles, los penales, las noticias y los grandes momentos, y crece cuando lo amplías. Las finales de copa se juegan en un estadio grande y neutral.
+- Cada liga y cada copa nacional tiene su propio trofeo, inspirado en el de verdad: la corona de Inglaterra, el plato de Alemania, el hexágono de Francia, el balón con alas de cóndor de Ecuador… También la segunda división y las internacionales. Es el que se levanta en las animaciones y el que sale, a color, en las noticias, las tablas y el resumen de temporada.
+- El vestuario, la oficina, la sala de prensa, la vitrina, la cancha de entrenamiento y la calle también son de barrio, medianos o de lujo según el club.
+- Once tipos nuevos de noticia (racha, crisis, nuevo líder, partido de la fecha, muralla, goleador, regreso, sanción, revelación, veterano y club nuevo) y más de cien dibujos nuevos repartidos entre todos. El primer día ya hay noticias.
+- Animaciones más fluidas: las jugadas, los goles y los penales ya no saltan de una postura a otra ni salen cortados por el borde, y los dibujos guardados ya no se botan todos de golpe a mitad de una escena.
+
+### Clubes y jugadores
+
+- Santos Dumont juega en la primera de Brasil, con Neymar Duro-en-fiesta (85), Coutinho, Gabigol, Cebollón y Rony. Baja Vasco da Goma, el de menos cartel de la división.
+- El Manchester Desunido ahora se llama City Rojo, también en las partidas ya empezadas.
+- El Real Madriz ahora se llama Real Vardrid, también en las partidas ya empezadas.
+- Los dorsales se editan en Plantilla con la tecla N.
+
+### Arreglos
+
+- Arreglos: el que se retira ya no queda en el álbum como vendido, la despedida de leyenda es solo para quien jugó de verdad contigo, las escenas esperan a que termine el avance de días y el nombre de la espalda ya no lo tapa la manga. El festejo de campeón ya no se pierde en carreras muy largas.
+- En la cantera nadie tiene barba, tampoco en las noticias de juveniles; a los 20 empieza a salir.
+- Al técnico y a los presidentes ya no se les salen las rodillas del pantalón.
 
 ## 0.6.0.2 (24 de diciembre de 2026)
 

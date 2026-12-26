@@ -5,13 +5,15 @@
 # Alpha Football
 
 **Manager de fútbol de escritorio dibujado como un manga, con clubes de parodia.**
-Dirige un club de 12 países día a día: arma el once, negocia fichajes, responde a la prensa,
-cuida las finanzas y cumple (o no) lo que te pide la directiva.
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
-![Pygame](https://img.shields.io/badge/Pygame-2.6-B30024)
+[![Descargar](https://img.shields.io/badge/Descargar-Windows%20y%20Linux-B30024?style=for-the-badge)](https://github.com/dajaramilc/AlphaFootball/releases/latest)
+
 ![Versión](https://img.shields.io/badge/versión-0.6.0.3-000000)
+![Python](https://img.shields.io/badge/Python-3.10%2B-000000?logo=python&logoColor=white)
+![Pygame](https://img.shields.io/badge/Pygame-2.6-000000)
 ![Plataforma](https://img.shields.io/badge/plataforma-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
+
+[Guía del DT](docs/guia.md) · [Teclado y control](docs/navegacion.md) · [Novedades](CHANGELOG.md) · [Instalación](#instalación)
 
 <img src="docs/img/inicio.png" alt="Pantalla de inicio" width="820">
 
@@ -19,47 +21,86 @@ cuida las finanzas y cumple (o no) lo que te pide la directiva.
 
 ---
 
-## Qué es
+Eres el DT. Eliges club en una de 22 ligas de 12 países, o fundas el tuyo, y manejas todo: el once, los
+fichajes, la prensa, el vestuario, la plata y lo que pida la directiva. Los partidos se juegan en vivo, minuto a
+minuto, y los clubes y jugadores son parodias: *Manchester Billete*, *Pool de Higado*, *FC Farcelona*, *Narconal*…
 
-Alpha Football es un simulador de gestión futbolística hecho en **Python + Pygame**. Eres el DT:
-eliges club en una de 22 ligas de 12 países, avanzas por un calendario con
-fechas reales, juegas los partidos en vivo minuto a minuto y manejas todo lo que pasa fuera de la
-cancha: mercado, contratos, vestuario, prensa, directiva y dinero. Los clubes y jugadores son
-parodias (*Manchester Billete*, *Pool de Higado*, *FC Farcelona*, *Narconal*…).
+| Penales que pateas tú | Títulos que se celebran | Cifras que se festejan |
+|:---:|:---:|:---:|
+| <img src="docs/img/anim_penales.webp" alt="Un penal que define la tanda" width="270"> | <img src="docs/img/anim_campeones.webp" alt="El campeón baja del avión con la copa" width="270"> | <img src="docs/img/anim_cien_goles.webp" alt="Festejo de los cien goles de un jugador" width="270"> |
+
+## Lo nuevo de la 0.6.0.3
+
+- **Tu club crece o se achica.** Cinco pilares y cinco escalones, De barrio a Gigante. Un club pequeño que gana varias veces termina siendo grande, y todo el juego lo nota.
+- **Capitán con rangos de líder**, del Líder 1 al Líder ALPHA. Levanta la copa primero, y si no está a la altura del club, el plantel lo reclama.
+- **Crea tu club**, con siete historias, escudo, uniforme, estadio y rivales.
+- **Doce historias por capítulos** con jugadores de tu plantel.
+- **Ciudad deportiva y cantera** con vida propia.
+- **Retos y Copa Alpha**: catorce situaciones con medallas y torneos a tu medida.
+- **61 logros**, 83 escenas a color, un trofeo propio para cada liga y copa, y 182 técnicos con cara.
+
+La lista completa está en [CHANGELOG.md](CHANGELOG.md), y cómo funciona cada cosa, en la [guía del DT](docs/guia.md).
 
 ## Capturas
 
-| Partido en vivo | Dirección de equipo |
+### El partido
+
+| En vivo | Entrada de un clásico |
 |---|---|
-| <img src="docs/img/partido.png" alt="Partido en vivo" width="400"> | <img src="docs/img/direccion.png" alt="Dirección de equipo" width="400"> |
-| **Charla de vestuario** | **Tanda de penales** |
-| <img src="docs/img/charla.png" alt="Charla de vestuario" width="400"> | <img src="docs/img/penales.png" alt="Tanda de penales" width="400"> |
-| **Historias con decisiones** | **Ciudad deportiva** |
-| <img src="docs/img/historias.png" alt="Capítulo de una historia" width="400"> | <img src="docs/img/ciudad.png" alt="Ciudad deportiva" width="400"> |
-| **Retos** | **Crea tu club** |
-| <img src="docs/img/retos.png" alt="Galería de retos" width="400"> | <img src="docs/img/crear_club.png" alt="Creación de un club" width="400"> |
-| **Entrada de un clásico** | **Álbum del club** |
-| <img src="docs/img/clasico.png" alt="Entrada de un clásico" width="400"> | <img src="docs/img/album.png" alt="Álbum del club por temporada" width="400"> |
-| **Hub de la carrera** | **Plantilla** |
-| <img src="docs/img/hub.png" alt="Hub" width="400"> | <img src="docs/img/plantilla.png" alt="Plantilla" width="400"> |
-| **Copa Alpha** | **Cantera** |
-| <img src="docs/img/copa_alpha.png" alt="Portada de la Copa Alpha" width="400"> | <img src="docs/img/cantera.png" alt="Cantera" width="400"> |
-| **Campeones** | **Primer día en el club** |
-| <img src="docs/img/campeones.png" alt="Celebración de un título" width="400"> | <img src="docs/img/primer_dia.png" alt="Llegada al club" width="400"> |
+| <img src="docs/img/partido.png" alt="Partido en vivo con una tarjeta amarilla" width="400"> | <img src="docs/img/clasico.png" alt="Entrada de un clásico" width="400"> |
+| **Dirección de equipo** | **Charla de vestuario** |
+| <img src="docs/img/once.png" alt="El once sobre la cancha con la cara de cada titular" width="400"> | <img src="docs/img/charla.png" alt="Charla de vestuario al descanso" width="400"> |
+
+### Tu club
+
+| Los cinco pilares | ¿Quién lleva la cinta? |
+|---|---|
+| <img src="docs/img/el_club.png" alt="Pantalla El club con los cinco pilares" width="400"> | <img src="docs/img/capitan.png" alt="Elección del capitán con su rango de líder" width="400"> |
+| **Ciudad deportiva** | **Cantera** |
+| <img src="docs/img/ciudad.png" alt="Ciudad deportiva en perspectiva" width="400"> | <img src="docs/img/cantera.png" alt="Cantera" width="400"> |
+| **Crea tu club** | **Primer día en el club** |
+| <img src="docs/img/crear_club.png" alt="Acta de fundación de un club propio" width="400"> | <img src="docs/img/primer_dia.png" alt="Llegada del técnico al club" width="400"> |
+
+### La carrera
+
+| Historias con decisiones | Logros |
+|---|---|
+| <img src="docs/img/historias.png" alt="Capítulo de una historia con tres decisiones" width="400"> | <img src="docs/img/logros.png" alt="Álbum de logros" width="400"> |
+| **Inicio** | **Oficina** |
+| <img src="docs/img/hub.png" alt="Inicio de la carrera" width="400"> | <img src="docs/img/oficina.png" alt="Oficina como tablero de corcho" width="400"> |
+| **Retos** | **Copa Alpha** |
+| <img src="docs/img/retos.png" alt="Galería de retos" width="400"> | <img src="docs/img/copa_alpha.png" alt="Portada de la Copa Alpha" width="400"> |
+
+<details>
+<summary>Más capturas</summary>
+
+| Dirección | Negociaciones |
+|---|---|
+| <img src="docs/img/direccion.png" alt="Sección Dirección" width="400"> | <img src="docs/img/negociaciones.png" alt="Sección Negociaciones" width="400"> |
 | **Finanzas** | **Objetivos de la directiva** |
 | <img src="docs/img/finanzas.png" alt="Finanzas" width="400"> | <img src="docs/img/objetivos.png" alt="Objetivos" width="400"> |
+| **Plantilla** | **Álbum del club** |
+| <img src="docs/img/plantilla.png" alt="Plantilla y ficha de un jugador" width="400"> | <img src="docs/img/album.png" alt="Leyendas del álbum del club" width="400"> |
 
-Lo nuevo de cada versión está en [CHANGELOG.md](CHANGELOG.md).
+</details>
 
-## Características
+## Todo lo que trae
 
-**Formas de jugar**
+Abre el tema que te interese.
+
+<details>
+<summary><b>Formas de jugar</b></summary>
+
 - **Carrera** con un club de las 22 ligas o con el tuyo: historia, ciudad, escudo, uniforme, rivales, presupuesto, cantera y patrocinador. El club pobre empieza en la última división.
 - **Retos**: catorce situaciones armadas (remontadas, tandas, un once con poca plata…) con tres medallas cada una, y un reto distinto cada día.
 - **Copa Alpha**: crea tu propio torneo personalizado o juega una de las ocho plantillas listas.
 - **Amistosos** entre dos clubes cualquiera.
 
-**Mundo y calendario**
+</details>
+
+<details>
+<summary><b>Mundo y calendario</b></summary>
+
 - 12 países y 22 ligas de 12 equipos. Inglaterra, España, Italia, Alemania, Francia, Brasil, Argentina, Colombia, Uruguay y Ecuador tienen 1ª y 2ª división, con ascensos y descensos; Arabia Saudita y Estados Unidos, solo 1ª.
 - Una copa nacional por país, de eliminación directa y a partido único, desde La Taza de Té FA hasta la Copa Ladrones de Oro.
 - Calendario con fechas reales: avanzas día a día (**CONTINUAR** hasta el próximo evento o **+1 DÍA**). Europa juega de agosto a mayo y Sudamérica por año calendario, cada continente con su propio cierre de temporada.
@@ -67,7 +108,11 @@ Lo nuevo de cada versión está en [CHANGELOG.md](CHANGELOG.md).
 - Copa Intercontinental en diciembre entre el campeón de la Libertadores y el de Europa.
 - Las otras ligas y copas se juegan en paralelo y se siguen desde OTRAS LIGAS.
 
-**Partido y táctica**
+</details>
+
+<details>
+<summary><b>Partido y táctica</b></summary>
+
 - Simulación minuto a minuto con jugadas animadas y narración, velocidad x1/x2/x5, pausa con **P**, cambios y dirección en vivo. Cada gol se ve según cómo fue: cabezazo, chilena, panenka, vaselina, contragolpe y más, hasta 18 formas.
 - 17 formaciones (puedes usar una para atacar y otra para defender) y 9 estilos de DT con ventajas entre estilos de ±6 %.
 - Seis órdenes de equipo (línea, presión, ritmo, ancho, al robarla y entradas), papeles por jugador, marca al crack rival y balón parado. Una canchita animada muestra lo que ordenas y se guardan hasta tres planes.
@@ -82,11 +127,19 @@ Lo nuevo de cada versión está en [CHANGELOG.md](CHANGELOG.md).
 - Ficha completa y comparación de dos jugadores sin salir de la dirección de equipo.
 - Forma en 5 niveles, moral, energía, lesiones, tarjetas y sanciones por competición.
 
-**Entrenamiento**
+</details>
+
+<details>
+<summary><b>Entrenamiento</b></summary>
+
 - Tres intensidades, enfoque por línea y calendario semanal de entrenos y descansos. Entrenar duro la víspera deja las piernas pesadas.
 - Hasta tres jugadores a la vez en cursos para aprender un puesto o un rasgo. También se adaptan a un puesto cercano jugando en él; un curso de posición dura entre 45 y 150 días según lo lejos que esté.
 
-**Mercado**
+</details>
+
+<details>
+<summary><b>Mercado</b></summary>
+
 - Ventanas de fichajes por fechas; el último día de mercado se juega hora a hora.
 - Negociación con contraofertas y respuestas en días, cláusulas, préstamos con el sueldo repartido, agentes libres reales y remates de clubes en quiebra.
 - Liberar jugadores pagando su indemnización.
@@ -94,42 +147,65 @@ Lo nuevo de cada versión está en [CHANGELOG.md](CHANGELOG.md).
 - El jugador también decide: una figura casi nunca acepta bajar de nivel, y puede decirte que no o pedir más sueldo.
 - Precios según edad, posición y lesión; ojeador, favoritos e historial de pases.
 
-**Club y dinero**
+</details>
+
+<details>
+<summary><b>Club y dinero</b></summary>
+
 - Finanzas con taquilla, patrocinios (marcas de parodia), venta de camisetas, salarios, tope salarial y quiebra. Ningún club arranca una temporada con más de $350M.
 - Historial de transacciones con la fecha de cada movimiento.
 - Cantera con chicos que tienen historia, carácter y ánimo: planes, mentores, préstamos, liga y copa juvenil, captación y decisiones. Su potencial se ve como un rango que se va aclarando.
 - Ciudad deportiva con diez instalaciones de cinco niveles, especialidades, encargados y sucesos. Cada obra cuesta plata y días, y mejora taquilla, entrenos, cantera, lesiones, energía, ánimo, ventas u ojeadores.
 
-**Carrera del DT**
+</details>
+
+<details>
+<summary><b>Carrera del DT</b></summary>
+
 - Objetivos por secciones (liga, internacional, finanzas, marca, juveniles y ciudad deportiva) con premios, multas, advertencias y despido.
 - Técnico con la cara que tú armes (peinado, barba, forma de la cara, gafas y ropa): sale en las noticias de tu club y en las ruedas de prensa.
-- Tu club crece o se achica: cinco pilares (vitrina, hinchada, chequera, ciudad deportiva y cantera) y cinco escalones, De barrio a Gigante, que cambian presupuesto, marcas, exigencias y quién quiere venir. Los demás clubes también.
+- Tu club crece o se achica: cinco pilares (vitrina, hinchada, chequera, ciudad deportiva y cantera) y cinco escalones, De barrio a Gigante, que cambian presupuesto, marcas, exigencias y quién quiere venir. Los demás clubes también. Se ve en Oficina › El club.
 - Historial contra cada rival, con clásicos y enemigos.
 - Calificación de DT que te sigue entre clubes y ofertas de otros banquillos; los clubes de la IA también cambian de técnico.
 - Doce historias por capítulos con jugadores de tu plantel, 113 decisiones y 38 finales.
 - Grandes momentos en escena, con 83 escenas a color y catorce celebraciones de campeón: tu primer día, títulos, ascensos, fichajes, debuts y despedidas, guardados para volver a verlos.
+- Capitán con cinta y seis niveles de mando, desde el que no es líder hasta el Líder ALPHA: sube el rendimiento y el ánimo, y levanta la copa primero. Cada tamaño de club espera un rango.
 - Vestuario y moral, 61 eventos con decisiones y 61 logros.
 - Álbum del club: leyendas, goleadores, títulos y quién creció más contigo, y cada temporada con su figura, su mejor once, cómo te fue y quién llegó o se fue.
 
-**Noticias y prensa**
+</details>
+
+<details>
+<summary><b>Noticias y prensa</b></summary>
+
 - Sección NOTICIAS y feed en el hub: fichajes (ganga, pago generoso, traición y récord de traspaso), liberaciones, rumores, títulos al instante, Balón de Oro, Sudamericano del Año, equipo del año y récords.
 - Desde una noticia se abre la ficha del jugador y se le puede seguir en favoritos.
 - Ruedas de prensa en las que hablas tú, uno de tus jugadores o los dos, con 8 tonos y preguntas según la situación real del partido (grupos, ida y vuelta, pelea por el título, descenso).
 - Correo con acciones directas y resumen de fin de temporada.
 
-**Aspecto y sonido**
+</details>
+
+<details>
+<summary><b>Aspecto y sonido</b></summary>
+
 - Todo el juego en manga: negro, blanco y rojo, con tres intros animadas que se turnan.
 - Cada figura se parece al futbolista que parodia; el resto usa un set de caras genéricas. También tienen cara los 182 técnicos rivales. Los clubes tienen su color, su camiseta y un escudo reconocible.
 - 281 marcas de parodia con logo.
 - Efectos de sonido al moverse, elegir, entrar y volver. Se apagan en OPCIONES.
 
-**Calidad de vida**
+</details>
+
+<details>
+<summary><b>Calidad de vida</b></summary>
+
 - Se juega entero con teclado, con control o con ratón ([guía](docs/navegacion.md)); la tecla **H** abre la ayuda de cada pantalla y **Ctrl+K** salta a cualquier pantalla, jugador o club.
 - Lectura fácil: texto grande, colores para daltónicos y menos movimiento.
 - 5 ranuras de guardado con guardado atómico, checksum y las tres últimas copias.
 - Actualización automática: al abrir, el juego compara su versión con la de GitHub y se actualiza solo.
 - Editor de clubes, colores, camisetas, jugadores, técnicos, ligas, copas y marcas, con deshacer y vuelta a la base original.
 - Música propia, con aviso si no hay ninguna instalada.
+
+</details>
 
 ## Instalación
 
@@ -174,8 +250,9 @@ en el PATH).
 |---|---|
 | Cualquier pantalla | **flechas** mover · **Enter** elegir · **ESC** volver · **H** ayuda · **Ctrl+K** salto rápido · **+ −** volumen |
 | Hub | **J** jugar · **D** +1 día · **N** noticias · **← →** pestañas · **R** resultados · **M** correo · **O** opciones |
-| Dirección de equipo | **flechas** mover · **Espacio** cambiar · **[ ]** formación · **- =** estilo · **, .** mentalidad · **V** ficha · **X** comparar · **A** auto · **R** reservas · **T** tácticas · **P** órdenes |
-| Historial de carrera | **R** rivales · **L** logros |
+| Dirección de equipo | **flechas** mover · **Espacio** cambiar · **[ ]** formación · **- =** estilo · **, .** mentalidad · **V** ficha · **X** comparar · **C** capitán · **A** auto · **R** reservas · **T** tácticas · **P** órdenes |
+| Plantilla | **Enter** ficha · **X** comparar · **B** capitán · **N** dorsal · **C** curso · **R** renovar · **T** vender · **P** prestar · **L** liberar |
+| Historial de carrera | **R** rivales · **L** logros · **B** libro de historias |
 | Partido en vivo | **P** pausa · **V** velocidad · **T** táctica · **R** rival · **1-5** mentalidad · **6 7** consejos del segundo entrenador · **8** el cambio que pide · **Enter** saltar el gol o el aviso |
 | Finanzas | **T** historial de transacciones |
 | Ficha de un jugador ajeno | **F** agregar o quitar de favoritos |
@@ -202,6 +279,7 @@ alpha_football/
   incidentes_partido.py, ambiente.py   situaciones, árbitros y clima
   entrenamiento.py, voluntad.py, album.py   entrenos, decisión del jugador y álbum
   charla.py, rivalidades.py, tanda.py   charla de vestuario, historial de rivales y penales
+  crecimiento.py, capitan.py   tamaño del club por pilares, capitán y rangos de líder
   club_propio.py, ciudad.py, historias.py, momentos.py   tu club, instalaciones, historias y escenas
   retos.py, torneo_libre.py   modo Retos y Copa Alpha
   carriles.py           ataque, defensa y presión por bandas
@@ -216,7 +294,7 @@ alpha_football/
 tests/                  tests por versión (scripts ejecutables)
 empaquetado/            ejecutable e icono
 herramientas/           generadores de intro, inicio, ligas y sonidos
-docs/                   estilo de las pantallas, navegación e historial
+docs/                   guía del DT, navegación, estilo de las pantallas e historial
 docs/superpowers/       especificaciones y planes de los cambios grandes
 ```
 
