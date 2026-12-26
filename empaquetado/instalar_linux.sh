@@ -49,6 +49,8 @@ cp -- "$JUEGO/_internal/empaquetado/icono.png" "$ICONO"
 while IFS= read -r linea; do
     case "$linea" in
         Exec=*) printf 'Exec="%s"\n' "$ruta" ;;
+        # Ruta completa: con el nombre solo, una caché de iconos vieja lo deja sin icono
+        Icon=*) printf 'Icon=%s\n' "${ICONO//\\/\\\\}" ;;
         *) printf '%s\n' "$linea" ;;
     esac
 done < "$AQUI/AlphaFootball.desktop" > "$ACCESO"
