@@ -55,11 +55,11 @@ ATAJOS = {
     'finanzas_screen': "Tab Pestaña · T Movimientos · Enter Elegir · H Ayuda · ESC Volver",   # v0.4.27.0
     'patrocinios_screen': "Tab Pestaña · ← → Espacio · ↑ ↓ Oferta · F Firmar · P Prima · 1 2 Negociar · R Rechazar · X Rescindir · H Ayuda · ESC Volver",
     'negociacion_screen': "← → Tab Botón · Enter Pulsar · 0-9 Monto · V Ficha · F Favorito · H Ayuda · ESC Cancelar",
-    'contrato_dt_screen': "← → Oferta · Enter Aceptar · R Rechazar renovación · H Ayuda · ESC Volver",
+    'contrato_dt_screen': "↑ ↓ Oferta · Enter Aceptar · R Rechazar renovación · H Ayuda · ESC Volver",
     'veredicto_screen': "Enter Continuar · H Ayuda",
     'gala_balon_screen': "Enter Continuar · H Ayuda",   # v0.4.17.0
     'tecnico_screen': "Flechas Mover · Enter Elegir · A Al azar · G Guardar · H Ayuda · ESC Volver",
-    'ofertas_dt_screen': "↑ ↓ Botón · Enter Pulsar · H Ayuda · ESC Volver",
+    'ofertas_dt_screen': "↑ ↓ Oferta · ← → Botón · Enter Pulsar · V Ficha · H Ayuda · ESC Volver",
     'torneo_libre_screen': "Flechas Mover · Enter Elegir · H Ayuda · ESC Volver",
     'crear_club': "Flechas Mover · Enter Elegir · Tab Campo · S Sorpréndeme · F Fundar ya · H Ayuda · ESC Volver",
     'historia_screen': "Enter Ir a la decisión · ← → Elegir · 1 2 3 Decidir · H Ayuda · ESC Volver",

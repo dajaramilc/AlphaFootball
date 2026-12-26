@@ -120,10 +120,62 @@ def test_objetivos():
     print("  test_objetivos: OK")
 
 
+def _con_ofertas(e, n):
+    """`n` ofertas de banquillo, la primera de un club de nombre eterno."""
+    from alpha_football import entrenadores as EN
+    from alpha_football.ui import ofertas_dt_screen as OD
+    clubes = [q for q, _lg in EN.clubes(e) if q is not e['mi_equipo']][:n]
+    if clubes:
+        clubes[0].nombre, clubes[0].balance = LARGO, 845_000_000
+        max(clubes[0].jugadores, key=lambda j: j.overall).apellido = APELLIDO
+    OD.EN.ofertas_activas = lambda _e: [{'club_id': q.id, 'club': q.nombre, 'liga': "Premier League Parodia - Championship", 'jornadas': 1 + i,
+                                         'motivo': "va 11º y pedían 4º"} for i, q in enumerate(clubes)]
+    return clubes
+
+
+def test_contrato_y_ofertas():
+    from alpha_football import carrera_dt as CD, entrenadores as EN
+    from alpha_football.ui import contrato_dt_screen as CT, ofertas_dt_screen as OD
+    original = EN.ofertas_activas
+    try:
+        for n in (0, 1, 4):
+            e = carrera()
+            EN.asegurar_dts(e)
+            clubes = _con_ofertas(e, n)
+            abrir(e, 'ofertas_dt_screen')
+            limpia(e, f"{n} ofertas")
+            if n:
+                clic(e, OD.rect_figura(0).center)
+                con_ficha(e, "ofertas de DT")
+                tecla(e, pygame.K_v)
+                con_ficha(e, "ofertas de DT con V")
+        tecla(e, pygame.K_DOWN)
+        limpia(e, "la segunda oferta")
+        assert e['oferta_dt_sel'] == 1
+        clic(e, OD.rect_aceptar(1).center)
+        assert e['current_screen'] == 'contrato_dt_screen' and e['mi_equipo'] is clubes[1], "acepta la elegida, no la primera"
+    finally:
+        EN.ofertas_activas = original
+    for clubes in (None, [{'temporada': t, 'de': LARGO, 'a': LARGO} for t in range(1, 41)]):
+        for modo in ('alta', 'renovacion', 'ver'):
+            e = carrera()
+            e['mi_equipo'].nombre, e['mi_equipo'].balance, e['dt_nombre'] = LARGO, 900_000_000, f"Pierre-Emerick {APELLIDO}"
+            e['datos_carrera']['clubes_dirigidos'] = clubes
+            CD.firmar(e, e['mi_equipo'], {'anios': 9, 'sueldo': 145_000_000})
+            e['contrato_modo'] = modo
+            abrir(e, 'contrato_dt_screen')
+            limpia(e, f"contrato {modo}")
+    e['contrato_modo'] = 'alta'
+    abrir(e, 'contrato_dt_screen')
+    clic(e, CT._rects(3)[2].center)
+    assert CD.contrato(e)['hasta'] == CD.contrato(e)['desde'] + 2
+    print("  test_contrato_y_ofertas: OK")
+
+
 def test_velocidad():
     e = carrera()
     con_correo(e, 40)
-    for p in ('correo_screen', 'notificaciones_screen', 'noticias_screen', 'objetivos_screen'):
+    for p in ('correo_screen', 'notificaciones_screen', 'noticias_screen', 'objetivos_screen', 'contrato_dt_screen', 'ofertas_dt_screen'):
         abrir(e, p)
         for _ in range(40):
             tecla(e, pygame.K_F15)

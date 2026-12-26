@@ -1407,15 +1407,16 @@ def _ayuda_contrato_dt(estado: dict) -> list:
     m = C.modo(estado)
     if m == 'ver':
         return [
-            (R(24, 76, 600, 620), "Tu contrato", "Sueldo anual, temporadas del contrato, patrimonio y estado de la renovación."),
-            (R(636, 76, 620, 620), "Clubes dirigidos", "Tus cambios de club a lo largo de la carrera."),
+            (C.R_PAPEL, "Tu contrato", "Lo que ganas por temporada y las que cubre: en negro la de hoy, tachadas las cumplidas."),
+            (C.R_PLATA, "Tu alcancía", "Lo que has ganado en toda la carrera y cómo va tu renovación."),
+            (C.R_CLUBES, "Por donde pasaste", "Tus cambios de club a lo largo de la carrera."),
             (C.R_VOLVER, "Volver", "Regresa al hub (también ESC)."),
         ]
     rs = C._rects(3)
-    its = [(R(24, 10, 1070, 156), "Club y calificación", "Club que te contrata y tu calificación de DT (sube el sueldo que ofrecen).")]
-    its += [(rs[0], "1 año", "Más sueldo por temporada, menos estabilidad."),
-            (rs[1], "2 años", "Opción equilibrada."),
-            (rs[2], "3 años", "Más estabilidad, algo menos de sueldo. ← → y Enter, o clic en FIRMAR.")]
+    its = [(C.R_PAPEL, "El contrato", "Club, sueldo y temporadas de la versión elegida. Tu calificación sube el sueldo que ofrecen."),
+           (rs[0], "1 año", "Más sueldo por temporada, menos estabilidad."),
+           (rs[1], "2 años", "Opción equilibrada."),
+           (rs[2], "3 años", "Más estabilidad, algo menos de sueldo. Flechas y Enter, o clic: firma sin preguntar.")]
     if m == 'renovacion':
         its.append((C.R_RECHAZAR, "Rechazar", "No renuevas: dejarás el club al final de la temporada."))
     if m != 'alta':
@@ -1434,22 +1435,24 @@ def _ayuda_veredicto(estado: dict) -> list:
 
 # ---------------------------------------------------------------- ofertas de banquillo
 def _ayuda_ofertas_dt(estado: dict) -> list:
+    if estado.get('ficha_mercado'):
+        return _ayuda_ficha_mercado(estado)
     from alpha_football.ui import ofertas_dt_screen as O
     try:
         n = len(O.filas(estado))
     except Exception:
         n = 0
+    dejas = (O.R_DEJAS, "Lo que dejas", "Tu club de hoy: puesto, confianza y tu calificación, que es la que atrae ofertas.")
+    volver = (O.R_VOLVER, "Volver", "Regresa al hub (también ESC).")
     if not n:
-        return [
-            (O.R_VACIO, "Sin ofertas", "Si un club que va mal echa a su DT y tu calificación alcanza, te escribirá."),
-            (R(20, 14, 700, 62), "Ofertas de banquillo", "Aquí aparecen los clubes que te quieren como DT; duran 3 jornadas."),
-            (O.R_VOLVER, "Volver", "Regresa al hub (también ESC)."),
-        ]
+        return [(O.R_VACIO, "Sin ofertas", "Si un club que va mal echa a su DT y tu calificación alcanza, te escribirá."), dejas, volver]
     return [
-        (_union(O._fila(i) for i in range(n)), "Ofertas", "Club, liga, media, posición en la tabla y cuántas jornadas le quedan a la oferta."),
-        (_union(O.rect_aceptar(i) for i in range(n)), "Aceptar", "Dejas tu club y firmas con el nuevo."),
-        (_union(O.rect_rechazar(i) for i in range(n)), "Rechazar", "Descarta la oferta: contratan a otro."),
-        (O.R_VOLVER, "Volver", "Regresa al hub (también ESC)."),
+        (_union(O._fila(i) for i in range(n)), "Sobre la mesa", "↑ ↓ o clic para elegir. El número: las fechas que te quedan para decidir."),
+        (R(O.R_EXP.x, O.R_EXP.y, O.R_EXP.width, 300), "El club", "Ciudad, liga, estadio, puesto, media, plata para fichar y por qué te llaman."),
+        (R(O.R_EXP.x + 14, O.R_EXP.y + 318, 420, 200), "Qué piden y pagan", "La meta de liga y tu sueldo de allá (contrato de dos años) contra el de hoy."),
+        (O.R_FIGURAS, "Con quién contarías", "Sus tres mejores. Clic abre su ficha (V, la del primero)."),
+        (O.rect_aceptar(0), "Aceptar", "Dejas tu club y firmas con el nuevo."),
+        (O.rect_rechazar(0), "Rechazar", "Descarta la oferta: contratan a otro."), dejas, volver,
     ]
 
 

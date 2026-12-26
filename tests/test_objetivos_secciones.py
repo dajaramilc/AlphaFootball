@@ -234,9 +234,12 @@ def test_ofertas_dt_muestra_objetivo_y_presupuesto():
     S.M.texto = lambda s, t, *a, **k: (textos.append(str(t)), orig(s, t, *a, **k))[1]
     try:
         pygame.event.clear(); S.render(screen, e)
+        assert 'No descender' in textos and '$12.0M' in textos               # el expediente es el de la oferta elegida
+        textos.clear()
+        pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_DOWN, mod=0, unicode='')); S.render(screen, e)
+        assert fs[1]['pide'] and fs[1]['pide'].split()[0] in " ".join(textos), (fs[1]['pide'], textos)
     finally:
         S.M.texto = orig
-    assert sum('Objetivo:' in t for t in textos) == 2
     print("  test_ofertas_dt_muestra_objetivo_y_presupuesto: OK")
 
 

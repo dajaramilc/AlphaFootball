@@ -85,7 +85,7 @@ mensaje). Las teclas dibujadas de la barra y de los botones salen de `ui/teclas.
 | historia_screen | Propio | Leer los globos (A), elegir decisión (cruceta y A, o 1 2 3), saltar el diálogo y volver (B) | — |
 | libro_screen | Propio | Elegir historia (↑ ↓), pasar hoja (← →), volver | — |
 | gala_balon_screen | Propio | Continuar | — |
-| ofertas_dt_screen | Propio | Aceptar, rechazar, volver | — |
+| ofertas_dt_screen | Propio | ↑ ↓ oferta, ← → aceptar / rechazar / volver, V ficha del mejor | — |
 
 No se ha probado con un control físico: las pruebas simulan los eventos
 (`tests/test_control_mando.py`, `tests/test_control_pantallas.py`).
