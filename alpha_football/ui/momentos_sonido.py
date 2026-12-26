@@ -38,7 +38,8 @@ SONIDOS: dict = {
     # fichajes, debuts, goles, partidos y leyendas
     'fich_tunel': (_a(3300, 'flash'), _a(3550, 'flash', .7)),
     'fich_estadio': (_a(950, 'flash'), _a(1000, 'aplauso')),
-    'fich_aeropuerto': (_a(3700, 'flash'), _a(3800, 'aplauso', .7)),
+    'fich_aeropuerto': (_a(1480, 'patada', .85), _a(3560, 'flash'), _a(3780, 'flash', .75), _a(6020, 'aplauso', .65),
+                        _a(6480, 'fanfarria', .9), _a(6540, 'flash', .9), _a(6640, 'aplauso', .9)),
     'fich_prensa': (_a(700, 'papel'), _a(1400, 'sello'), _a(2500, 'flash')),
     'deb_entra': (_a(2650, 'aplauso'),),
     'deb_tablero': (_a(3700, 'aplauso', .7),),
