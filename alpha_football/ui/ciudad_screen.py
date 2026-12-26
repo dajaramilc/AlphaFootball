@@ -332,7 +332,15 @@ def _rotulo(screen, estado: dict, k: str, elegido: bool, pedido: Optional[dict],
     pygame.draw.rect(screen, M.TINTA, r, 3 if elegido else 2, border_radius=4)
     M.texto(screen, nombre, (cx, r.y + 11), 14, 'negrita', M.TINTA, 'center')
     _pips(screen, cx, r.bottom - 12, C.nivel(estado, k), 8, C.obra_de(estado, k) is not None)
-    if pedido and pedido['k'] == k and not C.obra_de(estado, k):          # en obra ya está concedida, y tapaba el avance
+    obra = C.obra_de(estado, k)
+    if obra:                                            # el avance va con el nombre: ni la grúa del vecino lo tapa
+        c = pygame.Rect(cx - 56, r.y - 33, 112, 34)
+        pygame.draw.rect(screen, AMARILLO, c, border_radius=4)
+        pygame.draw.rect(screen, M.TINTA, c, 3, border_radius=4)
+        parte, falta = obra['hechos'] / max(1, obra['total']), max(0, obra['total'] - obra['hechos'])
+        M.texto(screen, f"{round(parte * 100)}% · {falta} d", (cx, c.y + 13), 16, 'negrita', M.TINTA, 'center', 100, 14)
+        M.barra(screen, (c.x + 8, c.bottom - 12, c.w - 16, 7), parte, 1.0, M.ROJO, M.PAPEL)
+    elif pedido and pedido['k'] == k:
         M.etiqueta(screen, "LA PIDEN", (cx, r.y - 8), 14, M.ROJO, 'center')
     elif C.corte_libre(estado, k):
         x, y = r.right + 8, r.y + 4                     # una estrellita: hay especialidad por elegir

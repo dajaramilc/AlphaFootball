@@ -15,7 +15,7 @@ from dataclasses import replace
 
 import pygame
 
-from alpha_football import charla as CH
+from alpha_football import charla as CH, sonidos
 from alpha_football.ciudad import talla_estadio
 from alpha_football.ui import esqueleto as E, fondos, gol_animado as G, manga as M, marioneta, muneco as Y, navegacion, personajes as PJ, vineta_viva as VV, vinetas as V
 from alpha_football.ui.esqueleto import POSES
@@ -346,8 +346,46 @@ def _resultado(screen, d: dict, mouse_pos) -> None:
     M.boton(screen, R_SEGUIR, "Al bus" if d['momento'] == 'final' else "A la cancha", R_SEGUIR.collidepoint(mouse_pos), principal=True, px=26)
 
 
+# al vestuario se entra a oscuras: se apaga lo que había, una frase sobre negro y se prende la escena
+APAGA, FRASE, PRENDE, LISTO = 700, (520, 1850), 1750, 2550
+A_OSCURAS = {'previa': "Se cierra la puerta del vestuario.", 'descanso': "Quedan 45 minutos.", 'final': "Se acabó."}
+
+
+def _entrar(screen, d: dict, estado: dict, teclas: list, clic, mouse_pos) -> bool:
+    """Un cuadro de la entrada; True cuando ya se puede hablar. Cualquier tecla o clic la salta."""
+    e = d.setdefault('entrada', {'desde': pygame.time.get_ticks(), 'foto': screen.copy(), 'latidos': 0})
+    t = pygame.time.get_ticks() - e['desde']
+    if not estado.get('animaciones', True) or M.LECTURA['quieto'] or (t > 150 and (teclas or clic)) or t >= LISTO:
+        d['desde'], e['foto'] = pygame.time.get_ticks(), None
+        _dibujar(screen, d, estado, mouse_pos)
+        return True
+    navegacion.modal()
+    navegacion.propio()
+    if e['latidos'] < 2 and t >= (450, 1250)[e['latidos']]:
+        e['latidos'] += 1
+        sonidos.tocar('latido')
+    if t < PRENDE:
+        screen.blit(e['foto'], (0, 0))
+        velo = min(1.0, t / APAGA)
+    else:
+        _dibujar(screen, d, estado, mouse_pos)
+        velo = 1 - (t - PRENDE) / (LISTO - PRENDE)
+    negro = M.capa(('charla negro', screen.get_size()), lambda: pygame.Surface(screen.get_size()))
+    negro.set_alpha(round(255 * velo))
+    screen.blit(negro, (0, 0))
+    a, b = FRASE
+    luz = max(0.0, min(1.0, (t - a) / 300, (b - t) / 250))
+    if luz:
+        gris = round(255 * luz)
+        M.texto(screen, A_OSCURAS[d['momento']], (screen.get_width() // 2, screen.get_height() // 2), 58, 'titulo', (gris,) * 3, 'center', 1100)
+    return False
+
+
 def paso(screen, d: dict, estado: dict, teclas: list, clic, mouse_pos, decir) -> bool:
     """Un cuadro de la charla. `decir(tono)` aplica las reglas y devuelve lo que pasó (charla.dar)."""
+    if not d.get('adentro'):
+        d['adentro'] = _entrar(screen, d, estado, teclas, clic, mouse_pos)
+        return False
     elegido = None
     opciones = d.get('opciones', CH.TONOS)
     n = len(opciones)

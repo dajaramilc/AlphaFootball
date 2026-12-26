@@ -155,6 +155,7 @@ def test_charla_tras_el_partido():
         assert _final(e, lambda *a: 'peligro') is None
         d = e['sim_charla_final']
         assert d['opciones'] == CH.OPCIONES_FINAL['peligro'] and e['datos_carrera']['charla_descenso']['dichas'] == ['peligro']
+        d['adentro'] = True                               # la entrada a oscuras se prueba en test_charla_rivales_penales
         T.key(tecla)
         destino = MS.render(screen, e)
         if habla:

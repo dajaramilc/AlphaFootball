@@ -829,7 +829,7 @@ def _crudo(sp: dict) -> pygame.Surface:
     return sp['crudo']
 
 
-def _obra(screen, x, y, k: str, plano: int, nuevo: dict, falta: int, fraccion: float, t: float, hora: str) -> None:
+def _obra(screen, x, y, k: str, plano: int, nuevo: dict, fraccion: float, t: float, hora: str) -> None:
     """Encima del viejo va subiendo el nuevo según el porcentaje, con andamios, grúa, obreros y polvo."""
     e = ESCALA[plano]
     mw, alto = TAMANOS[k][0] * e, nuevo['img'].get_height()
@@ -894,13 +894,6 @@ def _obra(screen, x, y, k: str, plano: int, nuevo: dict, falta: int, fraccion: f
     for cx in range(cinta.x, cinta.right - 10, 16):
         pygame.draw.polygon(screen, T, [(cx + 5, cinta.y), (cx + 12, cinta.y), (cx + 7, cinta.bottom - 1), (cx, cinta.bottom - 1)])
     pygame.draw.rect(screen, T, cinta, 1)
-    r = pygame.Rect(0, 0, 104, 36)                                        # el letrero con lo que falta
-    r.center = (round(x - mw * .28), round(max(top + 74, y - sube * .62)))
-    r.bottom = min(r.bottom, round(y) - 4)                                # el nombre del edificio va justo debajo
-    pygame.draw.rect(screen, (255, 214, 60), r, border_radius=3)
-    pygame.draw.rect(screen, T, r, 3, border_radius=3)
-    M.texto(screen, f"{round(fraccion * 100)}% · {falta} d", (r.centerx, r.y + 13), 16, 'negrita', T, 'center', r.w - 8, 14)
-    M.barra(screen, (r.x + 8, r.bottom - 13, r.w - 16, 7), fraccion, 1.0, (232, 74, 82), P)
 
 
 # ════════════════════════════════════════════════════════════ el panorama
@@ -969,7 +962,7 @@ def panorama(screen, r: pygame.Rect, datos: dict, t: float, cam: float) -> None:
             o = obras.get(k)
             if o:
                 nuevo = sprite(k, o['a'], eq, uno, dos, ESCALA[plano], hora, datos['ramas'][k], hoja)
-                _obra(screen, x, y, k, plano, nuevo, max(0, o['total'] - o['hechos']), o['hechos'] / o['total'], t, hora)
+                _obra(screen, x, y, k, plano, nuevo, o['hechos'] / o['total'], t, hora)
             elif k not in ('entrenamiento', 'plaza'):
                 _llega(screen, x, y, TAMANOS[k][0] * ESCALA[plano] * (.6 if k == 'estadio' else 1), t, n, plano, camisas, hora)
             n += 1

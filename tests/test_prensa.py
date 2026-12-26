@@ -928,6 +928,7 @@ def test_prepartido_ofrece_el_overlay_en_un_clasico():
     assert PS.render(screen, e) is None and not PO.activo(e)             # CONTINUAR cierra el overlay
     _tecla(pygame.K_RETURN)
     assert PS.render(screen, e) is None and e.get('prepartido_charla')    # clásico: primero la charla
+    e['prepartido_charla']['adentro'] = True                             # sin la entrada a oscuras
     _tecla(pygame.K_1)
     assert PS.render(screen, e) is None
     for _ in range(3):

@@ -30,6 +30,7 @@ PISTA = (196, 196, 196)       # fondo de las barras de progreso
 GRIS = (84, 84, 84)           # texto secundario sobre papel
 APAGADO = (120, 120, 120)     # texto de un botón que no se puede pulsar
 ROJO = (179, 0, 36)
+ROJO_VIVO, ROJO_HONDO = (214, 14, 52), (126, 0, 26)      # el botón principal con el ratón encima y pulsado
 ROJO_CLARO = (255, 122, 138)  # el rojo como texto sobre tinta
 GRIS_CLARO = (205, 205, 205)  # texto secundario sobre tinta
 
@@ -502,22 +503,24 @@ def _pulsado(rect) -> bool:
 def boton(screen, rect, t: str, encima: bool = False, activo: bool = True, principal: bool = False,
           marcado: bool = False, px: int = 20, estilo: str = 'negrita', registrar: bool = True, **datos) -> pygame.Rect:
     """Botón con sus estados: normal, foco o ratón encima (tinta), pulsado (rojo), marcado (elegido en un grupo),
-    principal (rojo: uno por pantalla) y apagado. Se registra solo para teclado y control."""
+    principal (rojo siempre, con filo blanco al pasar por encima: uno por pantalla) y apagado. Se registra solo para teclado y control."""
     r = pygame.Rect(rect)
     if registrar:
         navegacion.registrar(r, t, **datos)
     if not activo:
         fondo, letra, borde = TONO, APAGADO, APAGADO
+    elif principal:                                     # siempre rojo: en negro se confundía con los fondos oscuros
+        fondo, letra, borde = (ROJO_HONDO if _pulsado(r) else ROJO_VIVO if encima else ROJO), PAPEL, TINTA
     elif _pulsado(r):
-        fondo, letra, borde = (TINTA if principal else ROJO), PAPEL, TINTA
-    elif principal:
-        fondo, letra, borde = (TINTA if encima else ROJO), PAPEL, TINTA
+        fondo, letra, borde = ROJO, PAPEL, TINTA
     elif marcado or encima:
         fondo, letra, borde = TINTA, PAPEL, TINTA
     else:
         fondo, letra, borde = PAPEL, TINTA, TINTA
     pygame.draw.rect(screen, fondo, r)
     pygame.draw.rect(screen, borde, r, BORDE_FINO)
+    if principal and activo and encima:                 # encima se nota por el filo blanco
+        pygame.draw.rect(screen, PAPEL, r.inflate(-2 * BORDE_FINO, -2 * BORDE_FINO), 3)
     if t:
         texto(screen, t, r.center, min(px, max(13, r.height - 8)), estilo, letra, 'center', r.width - 10, 12)
     return r

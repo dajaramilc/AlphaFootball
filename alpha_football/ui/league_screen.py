@@ -1064,7 +1064,7 @@ def _render_jugar(screen, estado, textos, foco: int, mouse_pos) -> None:
     M.texto(screen, l1, (r.x + 20, r.y + 40), 64, 'titulo', color, 'midleft', ancho, 30)
     M.texto(screen, l2, (r.x + 21, r.bottom - 17), 18, 'negrita', color, 'midleft', ancho, 14)
     if not sueltos and habilitado:                           # la flecha
-        x, y = r.right - 88, r.centery
+        x, y = r.right - (78 if encima else 88), r.centery
         pygame.draw.rect(screen, color, (x, y - 2, 46, 5))
         M.poligono(screen, [(x + 32, y - 17), (x + 48, y - 17), (x + 68, y), (x + 48, y + 17), (x + 32, y + 17), (x + 46, y)], color)
     for b, t in sueltos:

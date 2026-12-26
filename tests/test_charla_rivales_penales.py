@@ -165,6 +165,9 @@ def test_clasico_en_vivo_entrada_y_charla_del_descanso():
         e['sim_last_tick'] = -10 ** 9; e['sim_pausa_hasta'] = 0
         T.key(pygame.K_RETURN); MS.render(screen, e)
     assert e.get('sim_charla'), e.get('sim_estado')
+    MS.render(screen, e); d = e['sim_charla']; assert not d.get('adentro')       # primero se apaga la pantalla
+    d['entrada']['desde'] -= 800; pygame.event.clear(); MS.render(screen, e); assert screen.get_at((5, 5))[:3] == (0, 0, 0)
+    T.key(pygame.K_2); MS.render(screen, e); assert d['adentro'] and d['res'] is None      # la tecla solo salta la entrada
     T.key(pygame.K_2); MS.render(screen, e)
     assert any('Charla del descanso' in c for c in e['sim_comentarios'])
     for _ in range(6):
