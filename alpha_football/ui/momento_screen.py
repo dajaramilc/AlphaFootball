@@ -19,6 +19,7 @@ from alpha_football import capitan, identidad, momentos as MO, sonidos
 from alpha_football.ciudad import talla_estadio
 from alpha_football.ui import manga as M, navegacion
 from alpha_football.ui import momentos_campeon, momentos_carrera, momentos_color as C, momentos_inicio, momentos_motor as MM
+from alpha_football.ui import momentos_sonido
 from alpha_football.ui import vinetas as V
 from alpha_football.ui.gol_animado import _01, _acelera, _frena, _rebote
 from alpha_football.ui.momentos_inicio import FUNDACIONES, LLEGADAS  # noqa: F401  (los textos de cada club y de cada historia)
@@ -141,6 +142,7 @@ class Funcion:
         self.cierra0 = 0
         self.nacio: Optional[int] = None
         self.grito = -1
+        self.sonado: dict = {}                              # lo que ya sonó de momentos_sonido
         self.taller = [MM.preparar(self.e, f, ms + (2600 if i == len(self.e.actos) - 1 else 400)) for i, (ms, f, _n) in enumerate(self.e.actos)]
         self.capas: Any = MM.preparar_capas(self.e, [(f, ms) for ms, f, _n in self.e.actos])
         self.listas: set = set()
@@ -249,6 +251,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                     return 'momento_screen'
             return destino
         t = f.cuadro(screen, ahora, animada)
+        if animada and f.t0 is not None:
+            momentos_sonido.avanzar(f.sonado, f.acto, f.e.escenas[f.acto], t)
         suena = ESCENAS[f.e.escenas[f.acto]][2]
         if suena is not None and f.t0 is not None and t >= suena and f.grito != f.acto or (not animada and suena is not None and f.grito != f.acto):
             f.grito = f.acto

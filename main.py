@@ -701,6 +701,8 @@ def main():
             capas.dibujar(screen, estado)
             navegacion.terminar(screen, estado, current_screen)
             sonidos.pantalla(navegacion.clave())
+            sonidos.plantel(estado, current_screen)
+            sonidos.cuadro()
             capas.dibujar_avisos(screen, estado)
             teclado_virtual.dibujar(screen, estado)
 

@@ -74,26 +74,15 @@ def _murmullo():
 
 
 def _hacer_sonidos() -> None:
-    """Los que no traía el juego se arman aquí con ondas, como los de herramientas/generar_sonidos.py; suenan con `sonidos.tocar`."""
-    if not pygame.mixer.get_init() or 'penal_palo' in sonidos._sonidos:
+    """El murmullo de la tanda se arma aquí con ondas (dura menos que el del partido); los demás son .wav del juego."""
+    if not pygame.mixer.get_init() or 'penal_murmullo' in sonidos._sonidos:
         return
-    seno = lambda hz, t: math.sin(math.tau * hz * t)  # noqa: E731
-    receta = {
-        'penal_latido': (.34, lambda t: .9 * seno(52, t) * math.exp(-t * 16) + (.6 * seno(46, t - .16) * math.exp(-(t - .16) * 18) if t > .16 else 0)),
-        'penal_silbato': (.55, lambda t: .3 * math.sin(math.tau * 2350 * t + 5 * seno(34, t)) * min(1, t * 60, (.55 - t) * 14)),
-        'penal_golpe': (.16, lambda t: .9 * math.sin(math.tau * (70 * t + 4.4 * (1 - math.exp(-t * 34)))) * math.exp(-t * 24)),
-        'penal_murmullo': (3.0, _murmullo()),
-        'penal_palo': (.9, lambda t: .3 * (seno(612, t) + .6 * seno(1490, t) + .4 * seno(2710, t)) * math.exp(-t * 6)),
-    }
+    receta = {'penal_murmullo': (3.0, _murmullo())}
     for nombre, (dura, f) in receta.items():
         sonidos._sonidos[nombre] = _onda(dura, f)
 
 
-def suena(d: dict, clave: str, nombre: str, fuerza: float = 1.0) -> None:
-    """Una sola vez por turno: `clave` dice cuál."""
-    if nombre in sonidos._sonidos and clave not in d['oidos']:
-        d['oidos'].add(clave)
-        sonidos.tocar(nombre, fuerza)
+suena = sonidos.una_vez                                     # una sola vez por turno: la clave dice cuál
 
 
 # ════════════════════════════════════════════════════════════ los compañeros

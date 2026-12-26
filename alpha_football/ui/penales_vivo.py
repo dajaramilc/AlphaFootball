@@ -201,14 +201,14 @@ def _suena(d: dict, ms: float) -> None:
     A.suena(d, f'murmullo {int(ms // 2700)}', 'penal_murmullo', .25 if callados else .55)
     if tension >= .5 and (ms > LISTO if not x else ms < PEGA):
         n = A.latido(ms, tension)[1]
-        A.suena(d, f'latido {n}', 'penal_latido', .4 + .5 * tension)
+        A.suena(d, f'latido {n}', 'latido', .4 + .5 * tension)
     if not x:
         return
-    A.suena(d, 'silbato', 'penal_silbato', .5)
+    A.suena(d, 'silbato', 'silbato', .5)
     if PEGA <= ms < SELLO:
-        A.suena(d, 'golpe', 'penal_golpe', .9)
+        A.suena(d, 'golpe', 'patada', .9)
     if x['res'] == 'palo' and PEGA + VUELO <= ms < SELLO + 200:
-        A.suena(d, 'palo', 'penal_palo', .9)
+        A.suena(d, 'palo', 'palo', .9)
     if ms >= SELLO and x['res'] != 'gol':                           # nadie grita gol, pero la tribuna ruge
         A.suena(d, 'ruge', 'penal_murmullo', 1.0)
 

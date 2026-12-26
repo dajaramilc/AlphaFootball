@@ -14,6 +14,7 @@ import pygame
 from alpha_football import formaciones as F
 from alpha_football import sonidos
 from alpha_football.ui import gol_animado as GA
+from alpha_football.ui import partido_sonido as PSO
 from alpha_football.ui import manga, navegacion
 from alpha_football.ui import partido_aparte as PA
 from alpha_football.ui import partido_visual as PV
@@ -610,6 +611,7 @@ def _mostrar_aviso(estado: dict, aviso: dict) -> None:
         estado['sim_flash_goles'], estado['sim_gol_desde'], estado['sim_gol_vineta'] = 1, ahora, aviso['gol']
         estado['sim_gol_espera'] = ahora + MS_ESPERA_GOL
     estado['sim_pausa_hasta'] = ahora + ms
+    PSO.aviso(estado, aviso.get('tipo'))
 
 
 MINUTOS_VINETA = 5       # lo que dura en pantalla una jugada antes de volver al juego corrido
@@ -787,7 +789,7 @@ _CLAVES_SIM = ('sim_resultado', 'sim_eventos', 'sim_desarrollo', 'sim_desarrollo
                'sim_penales_secuencia', 'sim_penales_cobradores_l', 'sim_penales_cobradores_v',
                'sim_ment', 'sim_rival_abierto', 'sim_filas', 'sim_vineta', 'sim_gol_desde', 'sim_gol_vineta', 'sim_gol_espera', 'sim_banca', 'sim_cambio_pedido', 'sim_cambiaron', 'sim_descanso_equipo',
                'sim_penales_cursor', 'sim_charla', 'sim_charla_final', 'sim_entrada', 'sim_tanda', 'sim_pausado', 'sim_pausado_desde',
-               'sim_pausado_visto')   # la mentalidad de la IA no pasa al marcador del próximo partido
+               'sim_pausado_visto', 'sim_sonido')   # la mentalidad de la IA no pasa al marcador del próximo partido
 
 
 # ════════════════════════════════════════════════════════════ charla, clásico y tanda jugada
@@ -1318,6 +1320,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                         j_ev = e.get('jugador')
                         nombre_ev = getattr(j_ev, 'nombre_completo', None) or "Jugador"
                         _nueva_vineta(estado, e)
+                        PSO.jugada(estado, e)
 
                         if tipo == 'gol':
                             # v4.1.0: goleador y asistente vienen del motor (ya no se sortean aquí)
@@ -1392,6 +1395,8 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                     estado['sim_estado'] = 'finalizado'
                     sim_state = 'finalizado'
                     
+        PSO.reloj(estado, sim_state, minuto, goles_l, goles_v)
+
         # 3. Dibujar el partido
         mouse_pos = pygame.mouse.get_pos()
         ctx, animado = estado['sim_ctx'], bool(estado.get('animaciones', True))
@@ -1569,10 +1574,8 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 if saltado:                       # acaba de abrirse el siguiente de la cola
                     pasados = 0
                 plan = estado['sim_gol_vineta']
-                if not plan.get('gritado') and not estado.get('sim_gol_espera') and (
-                        not animado or pasados >= sum(plan['tiempos'][:2])):      # cuando la pelota toca la red
-                    plan['gritado'] = True
-                    sonidos.gol(plan['tono'] != 'rival')
+                if not estado.get('sim_gol_espera'):
+                    PSO.gol(plan, pasados, animado)
                 PV.pagina_gol(screen, estado, local, visitante, plan, pasados, animado)
             except Exception as e_gol:
                 logger.error(f"No se pudo dibujar el gol: {e_gol}", exc_info=True)
@@ -1634,6 +1637,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
 
         # D. Pantalla Finalizada
         elif sim_state == 'finalizado':
+            sonidos.una_vez(estado.setdefault('sim_sonido', {}), 'final', 'silbato_final')
             # v3.8.0: definición por penales si el motor lo pide (final empatada o global empatado).
             es_bracket_copa = False
             if match_mode == 'copa' and not estado.get('sim_penales_resuelto'):

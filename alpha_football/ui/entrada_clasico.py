@@ -10,7 +10,7 @@ import math
 
 import pygame
 
-from alpha_football import identidad, rivalidades as RV
+from alpha_football import identidad, rivalidades as RV, sonidos
 from alpha_football.ui import manga as M, marioneta, navegacion, vineta_viva as VV
 from alpha_football.ui.esqueleto import POSES, intermedia
 from alpha_football.ui.gol_animado import _01, _acelera, _estrella, _frena, _mix, _rayos, _rebote, _suave
@@ -81,6 +81,8 @@ def paso(screen, d: dict, estado: dict, teclas: list, clic) -> bool:
         return True
     if not estado.get('animaciones', True):
         t = 3000
+    elif t >= 700:                                                  # ya están los dos escudos
+        sonidos.una_vez(d, 'aplauso', 'aplauso')
     navegacion.modal()
     navegacion.propio()
     screen.blit(M.capa(('entrada', d['equipos'][0].nombre, d['equipos'][1].nombre), lambda: _telon(d)), (0, 0))

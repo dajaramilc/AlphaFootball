@@ -6,6 +6,7 @@ y permite avanzar de forma segura a la temporada 2 (reiniciando stats y fixtures
 """
 from __future__ import annotations
 
+from alpha_football import sonidos
 from alpha_football.ui import navegacion
 import logging
 import pygame
@@ -640,6 +641,9 @@ def _dibujar_campeon(screen, estado: dict, campeon, soy: bool, puesto: int, liga
     M.texto(screen, pie, (hoja.x + 14, hoja.bottom - 20), 19, 'negrita', ancla='midleft', ancho=hoja.width - 60)
 
 
+_sonado: dict = {}                      # temporadas cuyo resumen ya sonó
+
+
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
     navegacion.propio()      # esta pantalla mueve su propio foco
     try:
@@ -666,6 +670,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 click_pos = R_AVANZAR.center   # Enter / Espacio = empezar la temporada
 
         M.papel(screen)
+        if estado.get('animaciones', True):               # la hoja de las cuentas; si fuiste campeón, palmas
+            sonidos.una_vez(_sonado, f"{id(liga)}:{estado.get('temporada')}", 'aplauso' if puesto == 1 else 'papel', .8)
         _dibujar_campeon(screen, estado, campeon, campeon.id == mi_equipo.id, puesto, liga)
 
         r = M.vineta(screen, R_CLASIFICACION)
