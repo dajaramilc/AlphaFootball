@@ -2,8 +2,9 @@
 """
 ALPHA FOOTBALL — UN CAPÍTULO DE TU HISTORIA
 Página de manga a dos tintas (cada historia tiene su color y su emblema, historia_piezas.py): viñetas con globos que
-aparecen uno a uno y, abajo, las decisiones boca abajo hasta que se acaba de hablar. Al decidir, una viñeta con lo que pasó. Las reglas están en historias.py. Teclado: Enter sigue · ← → o 1 2 3 elegir · Esc salta el diálogo (con
-las tarjetas a la vista, deja la decisión para luego).
+salen solos uno a uno y, abajo, las decisiones boca abajo hasta que se acaba de hablar. Al decidir, una viñeta con lo que
+pasó. Las reglas están en historias.py. Mientras hablan, cualquier tecla o clic lleva a la decisión sin elegir nada.
+Después: ← → y Enter, o 1 2 3 · Esc la deja para luego.
 """
 from __future__ import annotations
 
@@ -29,6 +30,7 @@ R_LIBRO = pygame.Rect(440, 398, 400, 64)
 ANCHOS = {1: (1240,), 2: (664, 564), 3: (444, 384, 388)}
 SESGO = 16                                       # lo que se inclina el corte entre viñetas
 AL = (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE)
+CALMA = 450                                      # ms sordos al salir las cartas o el resultado: un doble toque no decide
 
 
 # ════════════════════════════════════════════════════════════ geometría
@@ -180,6 +182,9 @@ def _reverso(screen, rect, hid: str) -> None:
     tono = Z.color(hid)
     pygame.draw.rect(screen, M.TINTA, rect.move(5, 6))
     pygame.draw.rect(screen, D.oscuro(tono, .45), rect)
+    if rect.width < 60:                          # de canto, a media vuelta: no cabe nada adentro
+        pygame.draw.rect(screen, M.TINTA, rect, 4)
+        return
     M.trama(screen, rect.inflate(-20, -20), paso=12, radio=2.4, color=(*D.oscuro(tono, .1), 220))
     pygame.draw.rect(screen, M.TINTA, rect, 4)
     pygame.draw.rect(screen, D.claro(tono, .35), rect.inflate(-14, -14), 3)
@@ -195,7 +200,7 @@ def abrir(estado: dict, inst: dict) -> dict:
     cap = H.capitulo(estado, inst)
     total = sum(len(v['lineas']) for v in cap['vinetas'])
     inst['avisado'] = True
-    ui = estado['historia_ui'] = {'id': inst['id'], 'cap': inst['cap'], 'capitulo': cap, 'total': total, 'foco': 0,
+    ui = estado['historia_ui'] = {'id': inst['id'], 'cap': inst['cap'], 'capitulo': cap, 'total': total, 'foco': -1,
                                   'vistas': min(1, total) if _animado(estado) else total,
                                   'ms': pygame.time.get_ticks(), 'res': None, 'ms_cartas': None, 'entran': {}}
     return ui
@@ -259,44 +264,51 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         return _salir(estado)
 
 
+def _pausa(cap: dict, vistas: int) -> int:
+    """Lo que se queda solo el último globo antes de que salga el siguiente: lo que se tarda en leerlo."""
+    lineas = [t for v in cap['vinetas'] for _rol, t in v['lineas']]
+    return 700 + 42 * len(lineas[max(0, min(vistas, len(lineas)) - 1)])
+
+
 def _capitulo(screen, estado, ui, mouse, clic, teclas) -> Optional[str]:
     cap, inst = ui['capitulo'], H.activa(estado, ui['id'])
     ops = cap['opciones']
     listo = ui['vistas'] >= ui['total']
     if clic and M.R_VOLVER.collidepoint(clic):
         return _salir(estado)
+    ahora = pygame.time.get_ticks()
+    if not listo and (teclas or clic):                        # se salta lo que falta por hablar y no se elige nada
+        ui.update(vistas=ui['total'], ms=ahora - 999, sordo=ahora + CALMA, raton=mouse)
+        teclas, clic, listo = [], None, True
+    elif not listo and ahora - ui['ms'] >= _pausa(cap, ui['vistas']):
+        ui['vistas'], ui['ms'] = ui['vistas'] + 1, ahora      # el siguiente globo sale solo
+        if ui['vistas'] >= ui['total']:
+            ui.update(sordo=ahora + CALMA, raton=mouse)
+    elif ahora < ui.get('sordo', 0):
+        teclas, clic = [], None
     for k in teclas:
         if k == pygame.K_ESCAPE:
-            if listo:
-                return _salir(estado)
-            ui['vistas'], listo = ui['total'], True
-        elif not listo:
-            if k in AL or k == pygame.K_RIGHT:
-                ui['vistas'] += 1
-                ui['ms'] = pygame.time.get_ticks()
-                listo = ui['vistas'] >= ui['total']
+            return _salir(estado)
         elif k in (pygame.K_LEFT, pygame.K_UP):
-            ui['foco'] = (ui['foco'] - 1) % len(ops)
+            ui['foco'] = (max(0, ui['foco']) - 1) % len(ops)
         elif k in (pygame.K_RIGHT, pygame.K_DOWN):
             ui['foco'] = (ui['foco'] + 1) % len(ops)
         elif k in AL:
+            if ui['foco'] < 0:                                # sin nada elegido, Enter solo se para en la primera
+                ui['foco'] = 0
+                continue
             _decidir(estado, ui, ui['foco'])
             return None
         elif pygame.K_1 <= k < pygame.K_1 + len(ops):
             _decidir(estado, ui, k - pygame.K_1)
             return None
-    if clic:
-        if not listo:
-            ui['vistas'] += 1
-            ui['ms'] = pygame.time.get_ticks()
-        else:
-            for i in range(len(ops)):
-                if rect_carta(i, len(ops)).collidepoint(clic):
-                    _decidir(estado, ui, i)
-                    return None
+    for i in range(len(ops)) if clic else ():
+        if rect_carta(i, len(ops)).collidepoint(clic):
+            _decidir(estado, ui, i)
+            return None
     listo = ui['vistas'] >= ui['total']
 
-    hid, tono, ahora = ui['id'], Z.color(ui['id']), pygame.time.get_ticks()
+    hid, tono = ui['id'], Z.color(ui['id'])
     vivo = _animado(estado)
     if listo and ui.get('ms_cartas') is None:
         ui['ms_cartas'] = ahora if vivo and ui['total'] > 1 else -9999
@@ -327,7 +339,7 @@ def _capitulo(screen, estado, ui, mouse, clic, teclas) -> Optional[str]:
     if listo:
         for i, op in enumerate(ops):
             r = rect_carta(i, len(ops))
-            if r.collidepoint(mouse) and estado.get('nav_raton'):
+            if r.collidepoint(mouse) and estado.get('nav_raton') and mouse != ui.get('raton'):
                 ui['foco'] = i
             t = D.entre(ahora, ui['ms_cartas'] + i * 70, 240)
             if t < .5:
@@ -340,12 +352,14 @@ def _capitulo(screen, estado, ui, mouse, clic, teclas) -> Optional[str]:
         aviso = pygame.Rect(0, 0, 560, 42)
         aviso.midbottom = (R_CARTAS.centerx, R_CARTAS.bottom + 2)
         M.tira(screen, aviso, M.TINTA, 14, M.PAPEL)
-        M.texto(screen, "Enter: seguir leyendo   ·   Esc: ir a la decisión", aviso.center, 20, 'negrita', M.PAPEL, 'center', aviso.width - 40)
+        M.texto(screen, "Enter o clic: ir a la decisión", aviso.center, 20, 'negrita', M.PAPEL, 'center', aviso.width - 40)
     return None
 
 
 def _resultado(screen, estado, ui, mouse, clic, teclas) -> Optional[str]:
     res = ui['res']
+    if _animado(estado) and pygame.time.get_ticks() - ui['ms'] < CALMA:
+        clic, teclas = None, []
     if (clic and R_CONTINUAR.collidepoint(clic)) or any(k in AL or k == pygame.K_ESCAPE for k in teclas):
         estado.pop('historia_ui', None)
         return None if H.pendiente(estado) is not None and not estado.get('volver_notif') else 'league_screen'

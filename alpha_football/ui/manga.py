@@ -393,6 +393,8 @@ def _puntos(w: int, h: int, paso: int, radio: float, color) -> pygame.Surface:
 def trama(screen, rect, puntos: Optional[list] = None, paso: int = 8, radio: float = 1.3, color=TINTA) -> None:
     """Trama de puntos en `rect`; con `puntos` (relativos a `rect`) solo dentro de ese polígono."""
     r = pygame.Rect(rect)
+    if r.width <= 0 or r.height <= 0:                 # una carta de canto, a media vuelta
+        return
 
     def crear():
         s = _puntos(r.width, r.height, paso, radio, color)

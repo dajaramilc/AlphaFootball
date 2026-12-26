@@ -1235,7 +1235,7 @@ AYUDA['despido_screen'] = _ayuda_despido
 def _ayuda_historia(estado: dict) -> list:
     from alpha_football.ui import historia_screen as S
     return [
-        (S.R_PAGINA, "Las viñetas", "Lee el capítulo: Enter o clic sacan el siguiente globo; Esc los muestra todos."),
+        (S.R_PAGINA, "Las viñetas", "Los globos salen solos. Enter, clic o Esc los muestran todos y llevan a la decisión."),
         (S.R_CARTAS, "Tu decisión", "← → o 1 2 3 y Enter. Cambia lo que viene: moral, caja, directiva, hinchada..."),
         (pygame.Rect(manga.R_VOLVER), "Volver", "Con las tarjetas a la vista, Esc la deja para luego: se abre desde el Correo. "
                                              "A las 3 jornadas se decide sola."),

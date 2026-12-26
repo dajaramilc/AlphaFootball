@@ -68,7 +68,7 @@ ATAJOS = {
     'ofertas_dt_screen': "↑ ↓ Botón · Enter Pulsar · H Ayuda · ESC Volver",
     'torneo_libre_screen': "Flechas Mover · Enter Elegir · H Ayuda · ESC Volver",
     'crear_club': "Flechas Mover · Enter Elegir · Tab Campo · S Sorpréndeme · F Fundar ya · H Ayuda · ESC Volver",
-    'historia_screen': "Enter Seguir · ← → Elegir · 1 2 3 Decidir · H Ayuda · ESC Saltar diálogo / Volver",
+    'historia_screen': "Enter Ir a la decisión · ← → Elegir · 1 2 3 Decidir · H Ayuda · ESC Volver",
     'libro_screen': "↑ ↓ Historia · ← → Capítulo · H Ayuda · ESC Volver",
     'retos_screen': "Flechas Mover · Enter Elegir · H Ayuda · ESC Volver",
     'album_screen': "1 2 3 Pestaña · ↑ ↓ RePág AvPág Jugador · Enter Ficha · F Filtro · C Club · S Orden · ← → Cambiar · H Ayuda · ESC Volver",

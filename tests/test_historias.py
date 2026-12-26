@@ -304,6 +304,39 @@ def test_resultados_y_libro_sin_recortes():
         M.imagen_texto = original
 
 
+def test_saltar_no_cierra_ni_decide():
+    """Con un reloj de mentira, cuadro a cuadro: la vuelta de las cartas pasa por todos los anchos sin fallar, y un jugador que
+    machaca Enter o el clic mientras hablan llega a la decisión y ahí se queda."""
+    real, t = pygame.time.get_ticks, [100000]
+    pygame.time.get_ticks = lambda: t[0]
+    clic = lambda: pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=(200, 600))      # encima de la primera carta
+    import main as juego                                      # la pantalla lee los eventos que main guarda por cuadro
+    def toca(ev=None):
+        juego._cached_frame_events = [ev] if ev else []
+    try:
+        for con in (lambda: tecla(pygame.K_RETURN), clic, lambda: tecla(pygame.K_ESCAPE), None):
+            e = nueva(animaciones=True)
+            H.cierre_jornada(e, random.Random(4)); e['current_screen'] = 'historia_screen'
+            assert S.render(screen, e) is None
+            ui, saltos = e['historia_ui'], 0
+            for n in range(4000):
+                t[0] += 7
+                toca()
+                if con and n in (30, 45, 60):                     # tres toques seguidos en 0,2 s
+                    toca(con()); saltos += 1
+                assert S.render(screen, e) is None and e.get('historia_ui') is ui and not ui['res'] and ui['foco'] == -1, n
+                if ui.get('ms_cartas') and t[0] - ui['ms_cartas'] > 700:
+                    break
+            assert ui['vistas'] == ui['total'] and (saltos or not con), 'sin tocar nada, los globos salen solos'
+            toca(tecla(pygame.K_1)); S.render(screen, e); assert ui['res']
+            toca(tecla(pygame.K_RETURN)); assert S.render(screen, e) is None and ui['res'], 'el doble toque no cierra el resultado'
+            t[0] += 500; toca(tecla(pygame.K_RETURN)); assert S.render(screen, e) == 'league_screen'
+    finally:
+        pygame.time.get_ticks = real
+        toca()
+    print("  test_saltar_no_cierra_ni_decide: OK")
+
+
 def test_pantallas_con_teclado():
     e = nueva(animaciones=True)
     H.cierre_jornada(e, random.Random(4))
@@ -314,15 +347,17 @@ def test_pantallas_con_teclado():
     assert ui['vistas'] == 1 and ui['total'] >= 2
     assert abrir('league_screen', e) != 'historia_screen', 'solo una vez'
     e['current_screen'] = 'historia_screen'
-    cuadro(e, [tecla(pygame.K_RETURN, 'A')]); assert ui['vistas'] == 2
-    cuadro(e, [tecla(pygame.K_ESCAPE, 'B')]); assert ui['vistas'] == ui['total'], 'Esc salta el diálogo'
-    assert not ui['res'], 'pero no decide'
+    cuadro(e, [tecla(pygame.K_RETURN, 'A')]); assert ui['vistas'] == ui['total'], 'Enter va a la decisión'
+    assert not ui['res'] and ui['foco'] == -1, 'pero no elige nada'
+    ui['sordo'] = 0
+    cuadro(e, [tecla(pygame.K_RETURN)]); assert ui['foco'] == 0 and not ui['res'], 'sin nada elegido, Enter no decide'
     cuadro(e, [tecla(pygame.K_RIGHT)]); assert ui['foco'] == 1
     assert cuadro(e, [tecla(pygame.K_ESCAPE)]) == 'league_screen' and H.pendiente(e)     # decidir luego
     assert abrir('historia_screen', e) is None
-    cuadro(e, [tecla(pygame.K_ESCAPE)])
+    cuadro(e, [tecla(pygame.K_ESCAPE)]); e['historia_ui']['sordo'] = 0
     cuadro(e, [tecla(pygame.K_1)])
     assert e['historia_ui']['res'], 'decidido con el número'
+    e['historia_ui']['ms'] -= 9999
     assert cuadro(e, [tecla(pygame.K_RETURN)]) == 'league_screen'
     # sin nada pendiente: la pantalla ofrece el libro y Esc vuelve
     assert abrir('historia_screen', e) is None
