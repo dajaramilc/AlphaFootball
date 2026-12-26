@@ -100,6 +100,7 @@ def _abrir_contra(estado: dict, of: dict) -> None:
 def _cerrar_contra(estado: dict) -> None:
     estado['contra_abierta'] = False
     estado.pop('contra_monto', None)
+    estado.pop('contra_campo', None)
 
 
 def _aceptar_sel(estado: dict, of: dict) -> None:
@@ -263,8 +264,12 @@ def _dibujar_panel_contra(screen, estado: dict, of: dict, mouse_pos) -> None:
     pr, pide = of.get('prestamo'), int(estado.get('contra_monto', 0) or 0)
     M.texto(screen, f"Pagan el {pr['pct_ellos']}% de su sueldo. ¿Cuánto pides?" if pr else f"Ofrecen {_dinero(of.get('monto', 0))}. ¿Cuánto pides?",
             (R_MONTO.x, R_PANEL.y + 24), 19, 'negrita', ancla='midleft', ancho=R_PANEL.width - 48)
-    pygame.draw.rect(screen, M.TINTA, R_MONTO)
-    M.texto(screen, f"{pide}%" if pr else _dinero(pide), (R_MONTO.centerx, R_MONTO.centery + 1), 38, 'titulo', M.PAPEL, 'center', R_MONTO.width - 16)
+    campo = estado.get('contra_campo')
+    if campo and not pr:
+        campo.dibujar(screen, R_MONTO, pide, px=38)
+    else:
+        pygame.draw.rect(screen, M.TINTA, R_MONTO)
+        M.texto(screen, f"{pide}%" if pr else _dinero(pide), (R_MONTO.centerx, R_MONTO.centery + 1), 38, 'titulo', M.PAPEL, 'center', R_MONTO.width - 16)
     M.texto(screen, "← → ajusta" if pr else "o escríbela", (R_MONTO.right + 14, R_MONTO.centery), 18, 'negrita', ancla='midleft',
             ancho=R_PANEL.right - R_MONTO.right - 24)
     botones = (("+10", "+20", "+30") if pr else ("+5%", "+10%", "+25%"))
@@ -476,7 +481,7 @@ def _en_espera(estado: dict, ofertas: list) -> list:
 
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
     try:
-        from alpha_football.ui.entrada_monto import editar_valor
+        from alpha_football.ui.entrada_monto import CampoMonto
         mi_equipo = estado.get('mi_equipo')
         ofertas = estado.setdefault('ofertas_recibidas', [])
         mouse_pos = pygame.mouse.get_pos()
@@ -505,6 +510,11 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             _cerrar_contra(estado)
 
         # --- Teclado ---
+        campo = None
+        if estado.get('contra_abierta') and of is not None and not of.get('prestamo'):
+            campo = estado.setdefault('contra_campo', CampoMonto())
+            if not campo.activo:
+                campo.abrir(estado.get('contra_monto', 0))      # abre con la cifra elegida: el primer dígito la reemplaza
         for ev in key_events:
             if estado.get('contra_abierta') and of is not None:
                 if ev.key == pygame.K_ESCAPE:
@@ -516,7 +526,9 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                         paso = 10 if ev.key == pygame.K_RIGHT else -10
                         estado['contra_monto'] = max(10, min(100, int(estado.get('contra_monto', 0) or 0) + paso))
                 else:
-                    estado['contra_monto'] = editar_valor(estado.get('contra_monto', 0), ev)
+                    if campo:
+                        campo.tecla(ev)
+                        estado['contra_monto'] = campo.valor()
                 continue
             if ev.key == pygame.K_ESCAPE:
                 return "league_screen"
@@ -553,6 +565,9 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                             estado['contra_monto'] = min(100, int(estado.get('contra_monto', 0) or 0) + puntos)
                         else:
                             estado['contra_monto'] = int(estado.get('contra_monto', 0) or 0) + int(base * pct)
+                            campo.abrir(estado['contra_monto'], sel=False)
+                if campo and R_MONTO.collidepoint(click_pos):
+                    campo.pulsar(estado['contra_monto'])
                 if R_ENVIAR.collidepoint(click_pos):
                     _enviar_contra(estado, of)
             elif of is None:
