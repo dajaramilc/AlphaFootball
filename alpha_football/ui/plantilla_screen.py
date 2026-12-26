@@ -552,7 +552,7 @@ def _dibujar_lista(screen, estado, jugadores: list, orden: list, sel: int, scrol
         yc = r.centery
 
         # Dorsal clicable para cambiar número
-        M.texto(screen, j.dorsal or '', (xs['dorsal'] + 16, yc + 1), 26, 'titulo', DC.ACENTO if tinta else M.TINTA, 'center', 28, 16)
+        M.texto(screen, j.dorsal or '', (xs['dorsal'] + 18, yc + 1), 22, 'titulo', DC.ACENTO if tinta else M.TINTA, 'center', 21, 14)
         # Puesto
         FJ.chip_puesto(screen, (xs['pos'], yc - 13, 48, 26), PS.puesto_de(j))
         # Cara del jugador (clic en la cara abre la ficha completa)
