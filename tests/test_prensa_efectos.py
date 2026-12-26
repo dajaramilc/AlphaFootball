@@ -15,7 +15,7 @@ def _pre(e, jornada=1):
 
 def _poner(conf, *tonos):
     """La pregunta actual ofrece exactamente estos tonos."""
-    conf['pregunta'] = {'texto': conf['pregunta']['texto'], 'respuestas': {t: f"Digo en tono {t}" for t in tonos or P.TONOS}}
+    conf['pregunta'] = {'texto': conf['pregunta']['texto'], 'respuestas': {t: f"Vamos a ganar, en tono {t}" for t in tonos or P.TONOS}}
 
 
 def _decir(e, tono):
@@ -127,7 +127,6 @@ def test_promesa_ganada_empatada_perdida_una_sola_vez():
     for tono, resultado, moral, pop, confianza in casos:
         e = _estado(); mi = e['mi_equipo']
         conf, local, visit = _pre(e)
-        _jurar(conf)
         _decir(e, tono)
         P.saltar(e)
         promesa = P.vigente(e)
@@ -159,7 +158,6 @@ def test_la_rueda_posterior_recuerda_la_promesa():
     for gano, grupo in ((True, 'Y se cumpli'), (False, '')):
         e = _estado()
         conf, local, visit = _pre(e)
-        _jurar(conf)
         frase = _decir(e, 'motivador')['texto']
         P.saltar(e)
         post = _post(e, local, visit, gano)
@@ -374,7 +372,6 @@ def test_amistoso_no_cambia_nada():
 def test_ida_y_vuelta_por_json():
     e = _estado()
     conf, local, visit = _pre(e)
-    _jurar(conf)
     _decir(e, 'provocador')
     e['prensa_overlay'] = json.loads(json.dumps(conf))
     e['datos_carrera'] = json.loads(json.dumps(e['datos_carrera']))
