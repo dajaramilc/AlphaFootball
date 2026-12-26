@@ -94,6 +94,69 @@ def rect_slot(i: int) -> pygame.Rect:
     return pygame.Rect(40, 116 + i * 102, 1200, 94)
 
 
+def _fecha(hdr: dict) -> str:
+    from datetime import datetime
+    try:
+        f = datetime.fromisoformat(str(hdr.get('fecha_guardado')))
+    except ValueError:
+        return "Guardada"
+    meses = ('ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic')
+    return f"Guardada el {f.day} de {meses[f.month - 1]}, {f:%H:%M}"
+
+
+def _tapa_otra(estado: dict, hdr: dict | None) -> bool:
+    """¿Guardar ahí borra la carrera de otro club o de otro DT?"""
+    return bool(hdr) and (hdr.get('equipo_nombre') != getattr(estado.get('mi_equipo'), 'nombre', None)
+                          or str(hdr.get('dt_nombre') or '') != str(estado.get('dt_nombre') or ''))
+
+
+def _slot(screen, estado: dict, r: pygame.Rect, n: int, hdr: dict | None, foco: bool, encima: bool) -> None:
+    """Una casilla: el color del club con su escudo, quién va, cómo va y, si está elegida, qué pasa al guardar."""
+    from alpha_football import identidad, save
+    if not hdr:
+        pygame.draw.rect(screen, M.TONO if foco or encima else M.PAPEL, r)
+        pygame.draw.rect(screen, M.ROJO if foco else M.GRIS_CLARO, r, 4 if foco else 2)
+        M.texto(screen, n, (r.x + 40, r.centery), 58, 'titulo', M.TINTA if foco else M.GRIS, 'center')
+        M.texto(screen, "Espacio libre", (r.x + 240, r.centery - 14), 28, 'negrita', ancla='midleft')
+        M.texto(screen, "Aquí cabe otra gloria (u otro despido).", (r.x + 240, r.centery + 18), 18, 'texto', M.GRIS, 'midleft')
+        if foco:
+            M.boton(screen, (r.right - 236, r.centery - 24, 216, 48), "Guardar aquí", encima, principal=True)
+        return
+    club = hdr.get('equipo_nombre', '—')
+    ficha = identidad.de(club)
+    pygame.draw.rect(screen, M.TINTA, r)
+    corte = 34
+    base = [(r.x, r.y), (r.x + 176 + corte, r.y), (r.x + 176, r.bottom - 1), (r.x, r.bottom - 1)]
+    M.poligono(screen, base, ficha['principal'])
+    M.poligono(screen, [(r.x + 176 + corte, r.y), (r.x + 188 + corte, r.y), (r.x + 188, r.bottom - 1), (r.x + 176, r.bottom - 1)], ficha['secundario'])
+    claro = sum(k * v for k, v in zip((.3, .59, .11), ficha['principal'])) > 150
+    M.texto(screen, n, (r.x + 40, r.centery), 58, 'titulo', M.TINTA if claro else M.PAPEL, 'center')
+    M.insignia(screen, club, (r.x + 126, r.centery), 70)
+    x = r.x + 240
+    M.texto(screen, club, (x, r.y + 28), 30, 'titulo', M.PAPEL, 'midleft', 380, 20)
+    quien = str(hdr.get('dt_nombre') or '').strip(' —')
+    M.texto(screen, f"Dirige {quien}" if quien else "Sin nombre de DT", (x, r.y + 55), 18, 'negrita', M.PAPEL, 'midleft', 380)
+    M.texto(screen, "La que estás jugando" if estado.get('slot_activo') == n else _fecha(hdr), (x, r.y + 77), 16, 'texto', M.GRIS_CLARO, 'midleft', 380)
+    x = r.x + 640
+    res = save.resumen_de({**hdr, 'slot': n}) or {}
+    plata = f"${int(hdr.get('presupuesto', 0) or 0) / 1_000_000:.1f}M"
+    M.texto(screen, f"Temporada {hdr.get('temporada', 1)}, jornada {hdr.get('jornada', 1)}", (x, r.y + 28), 21, 'negrita', M.PAPEL, 'midleft', 290)
+    M.texto(screen, f"{res['puesto']}º de {res['equipos']}  ·  {plata} en caja" if res.get('puesto') else f"{plata} en caja", (x, r.y + 53), 18, 'texto',
+            M.PAPEL, 'midleft', 290)
+    for i, g in enumerate(str(res.get('forma') or '')):
+        q = pygame.Rect(x + i * 24, r.y + 68, 20, 18)
+        pygame.draw.rect(screen, M.PAPEL if g == 'G' else M.GRIS if g == 'E' else M.ROJO, q)
+        M.texto(screen, g, q.center, 14, 'negrita', M.TINTA if g == 'G' else M.PAPEL, 'center')
+    if foco:
+        tapa = _tapa_otra(estado, hdr)
+        M.boton(screen, (r.right - 236, r.y + (12 if tapa else 23), 216, 48), "Reemplazar" if tapa else "Guardar aquí", encima, principal=True)
+        if tapa:
+            M.texto(screen, "Se pierde esta carrera", (r.right - 128, r.bottom - 17), 16, 'negrita', M.ROJO_CLARO, 'center', 216)
+        pygame.draw.rect(screen, M.ROJO, r, 4)
+    elif encima:
+        pygame.draw.rect(screen, M.ROJO, r, 3)
+
+
 def render(screen: pygame.Surface, estado: dict) -> str | None:
     """
     Dibuja la interfaz de selección de slots para guardar partida.
@@ -170,9 +233,9 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
         # 1. Fondo y encabezado
         draw_gradient_bg(screen)
         volver_rect = R_VOLVER
-        M.cabecera(screen, "Guardar partida", mouse_pos, f"{mi_equipo.nombre}  ·  Jornada {liga.jornada_actual}",
+        M.cabecera(screen, "Guardar partida", mouse_pos, f"{mi_equipo.nombre}, temporada {estado.get('temporada', 1)}, jornada {liga.jornada_actual}",
                    mi_equipo, volver_rect)
-        M.texto(screen, "Guarda tu progreso en uno de los 5 slots. Sigues jugando después de guardar.", (24, 86), 20,
+        M.texto(screen, "Elige dónde guardar. Después sigues jugando donde ibas.", (40, 88), 20,
                 'negrita', ancla='midleft')
 
         # 4. Dibujar la lista de slots
@@ -181,31 +244,11 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
             slot_rect = rect_slot(i)
 
             hdr = cabeceras[i] if i < len(cabeceras) else None
-            es_activo = (estado.get('slot_activo') == slot_n)
 
             con_foco = i == foco and not navegacion.activa(estado)     # v3.6.0: foco de teclado
-            color, sec = M.franja(screen, slot_rect, i, con_foco, slot_rect.collidepoint(mouse_pos))
-            pygame.draw.rect(screen, M.TINTA, slot_rect, 2)
+            _slot(screen, estado, slot_rect, slot_n, hdr, con_foco, slot_rect.collidepoint(mouse_pos))
             navegacion.registrar(slot_rect, principal=i == foco,
                                  al_enfocar=lambda n=i: estado.__setitem__('slot_foco', n))
-            x, yc = slot_rect.x + 24, slot_rect.centery
-            M.texto(screen, slot_n, (x + 16, yc), 62, 'titulo', color, 'center')
-            if hdr:
-                club = hdr.get('equipo_nombre', '—')
-                M.insignia(screen, club, (x + 80, yc), 56)
-                M.texto(screen, hdr.get('nombre_partida', 'Partida'), (x + 120, yc - 16), 28, 'negrita', color,
-                        'midleft', 440)
-                M.texto(screen, "Partida activa" if es_activo else "Guardada", (x + 120, yc + 18), 18, 'texto', sec,
-                        'midleft')
-                M.texto(screen, f"DT: {hdr.get('dt_nombre', '—')}  ·  {club}", (R_DETALLES.x, yc - 16), 22, 'negrita',
-                        color, 'midleft', R_DETALLES.width - 20)
-                pres = int(hdr.get('presupuesto', 0) or 0)
-                M.texto(screen, f"Temporada {hdr.get('temporada', 1)}  ·  Jornada {hdr.get('jornada', 1)}  ·  "
-                                f"${pres / 1_000_000:.1f}M", (R_DETALLES.x, yc + 18), 19, 'texto', sec, 'midleft')
-            else:
-                M.texto(screen, "Slot libre", (x + 120, yc), 28, 'negrita', color, 'midleft')
-                M.texto(screen, "Espacio vacío: aquí cabe otra gloria (u otro despido).", (R_DETALLES.x, yc), 19,
-                        'texto', sec, 'midleft', R_DETALLES.width - 20)
 
             # Procesar el click en un slot para realizar el guardado
             if (click_pos and slot_rect.collidepoint(click_pos)) or elegido == i:

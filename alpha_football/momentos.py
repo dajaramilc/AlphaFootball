@@ -240,7 +240,7 @@ def _noticias_del_primer_dia(estado: dict, clase: str, figura: Any) -> None:
     if figura is not None:
         N.publicar(estado, 'declaracion', N.titular(corto.format(j=figura.nombre_completo), corto.format(j=figura.apellido), f"Habló {figura.apellido}"),
                    f"{N.negrita(figura.nombre_completo)}, la figura del plantel, recibió a {dt} con una frase: «{dice}»", importancia=4, equipos=[mi], jugadores=[figura])
-    N.publicar(estado, 'dt_cambio', N.titular(titular.format(dt=dt, club=mi.nombre), titular.format(dt=dt, club=getattr(mi, 'nombre_corto', '') or mi.nombre),
+    N.publicar(estado, 'dt_cambio', N.titular(titular.format(dt=dt, club=mi.nombre), titular.format(dt=dt, club=getattr(mi, 'corto', '') or mi.nombre),
                                               f"{mi.nombre} tiene técnico nuevo"),
                cuerpo.format(dt=dt, club=mi.nombre), importancia=5, equipos=[mi])
 

@@ -723,7 +723,7 @@ def _ayuda_guardar(estado: dict) -> list:
     from alpha_football.ui import save_slots_screen as G
     return [
         (_union(G.rect_slot(i) for i in range(5)), "Slots", "Clic o ↑ ↓ y Enter para guardar ahí. Supr borra el slot elegido."),
-        (G.R_DETALLES, "Detalles", "DT, club, temporada, jornada y presupuesto guardados en cada slot."),
+        (G.R_DETALLES, "Detalles", "Club, DT, temporada, puesto, caja y últimos cinco partidos de cada partida guardada."),
         (G.R_VOLVER, "Volver", "Regresa sin guardar (también ESC)."),
         (G.R_SALIR, "Salir al menú", "Deja la partida y vuelve al menú principal (sin guardar)."),
     ]
@@ -1496,8 +1496,9 @@ def _ayuda_veredicto(estado: dict) -> list:
     from alpha_football.ui import veredicto_screen as V
     seguir = (V.R_CONTINUAR, "Continuar", "Enter, Espacio o clic para seguir.")
     if int(estado.get('veredicto_paso', 0) or 0) == 0:
-        return [(V.R_CORREO, "Correo de la directiva", "Evaluación de tu temporada frente al objetivo que te pidieron."), seguir]
-    return [(V.R_VEREDICTO, "Veredicto", "Puesto final, premio o multa, calificación y confianza; debajo, los motivos y la meta."), seguir]
+        return [(V.R_CORREO, "Correo de la directiva", "La carta y tu boletín: cada objetivo superado, cumplido o perdido."),
+                (V.R_CIFRAS, "Tus cifras", "Puesto final, premio o multa, calificación de DT y confianza."), seguir]
+    return [(V.R_VEREDICTO, "Veredicto", "Lo que decidió la directiva, con los motivos y la meta."), seguir]
 
 
 # ---------------------------------------------------------------- ofertas de banquillo

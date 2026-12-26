@@ -360,6 +360,12 @@ def asegurar_ids_unicos(equipo) -> None:
         logger.error(f"No se pudieron normalizar los ids de {getattr(equipo, 'nombre', '?')}: {e}")
 
 
+_ENLACES = {'de', 'del', 'la', 'las', 'los', 'el', 'y', 'sin', 'con', '-'}
+_NOMBRES_DE_MUCHOS = {'atlético', 'atletico', 'club', 'deportivo', 'deportes', 'independiente', 'real', 'racing', 'sporting', 'universidad', 'unión',
+                      'union', 'san', 'santa', 'al', 'fc', 'cd', 'los', 'new', 'manchester', 'nacional', 'olympique', 'inter', 'american', 'borussia',
+                      'fortaleza', 'tigre', 'central', 'uruguay'}
+
+
 @dataclass
 class Equipo:
     """
@@ -428,10 +434,19 @@ class Equipo:
 
     @property
     def corto(self) -> str:
-        """Nombre corto para menús; si no se definió, recorta el nombre largo."""
-        if self.nombre_corto:
+        """Nombre corto para menús; si no se definió, las primeras palabras que quepan en 14 letras."""
+        if self.nombre_corto and (len(self.nombre) <= 14 or self.nombre_corto != self.nombre[:14]):   # mocho por letras no cuenta
             return self.nombre_corto
-        return self.nombre[:14]
+        if len(self.nombre) <= 14:
+            return self.nombre
+        palabras = self.nombre[:15].split(' ')[:-1]                 # la última quedó mocha
+        while palabras and palabras[-1].lower() in _ENLACES:
+            palabras.pop()
+        if not palabras or (len(palabras) == 1 and palabras[0].lower() in _NOMBRES_DE_MUCHOS):
+            todas, palabras = self.nombre.split(' '), []            # «Deportivo» a secas no dice cuál: van dos palabras de verdad
+            while todas and sum(p.lower() not in _ENLACES for p in palabras) < 2:
+                palabras.append(todas.pop(0))
+        return ' '.join(palabras).rstrip('-')
 
     @property
     def once_disponible(self) -> list[Jugador]:

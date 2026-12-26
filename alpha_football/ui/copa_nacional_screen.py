@@ -7,7 +7,7 @@ tuyo: próximo cruce, premios y lo que pide la directiva. Al ganarla, un cartel 
 """
 from __future__ import annotations
 
-from alpha_football.ui import manga as M, navegacion
+from alpha_football.ui import manga as M, mundo, navegacion
 import logging
 from typing import Optional
 
@@ -16,12 +16,9 @@ import pygame
 from alpha_football import competiciones as CP, copas_nacionales as NAC
 from alpha_football.paises import TIPOS_LIGA, pais_de
 
-try:
-    from alpha_football.ui.theme import draw_gradient_bg
-except Exception:
-    def draw_gradient_bg(screen): screen.fill((255, 255, 255))
-
 logger = logging.getLogger(__name__)
+
+SECCION = 'oficina'
 
 R_VOLVER = pygame.Rect(M.R_VOLVER)
 Y_PAISES = 62
@@ -107,8 +104,7 @@ def _previstos(c: dict, r: int, k: int) -> list:
 
 def _caja(screen, r: pygame.Rect, nombres: list, p: Optional[dict], user: str, equipos: dict) -> None:
     mio = user in nombres
-    pygame.draw.rect(screen, M.TINTA if mio else M.PAPEL, r)
-    pygame.draw.rect(screen, M.TINTA, r, M.BORDE_FINO)
+    mundo.hoja(screen, SECCION, r, M.TINTA if mio else M.PAPEL)
     if mio:
         pygame.draw.rect(screen, M.ROJO, (r.x, r.y, 5, r.height))
     medio = r.height // 2
@@ -137,7 +133,7 @@ def _linea(screen, a: pygame.Rect, b: pygame.Rect, hueco: int, fuerte: bool) -> 
     yb = b.y + b.height // 4 + hueco * b.height // 2
     xm = (a.right + b.x) // 2
     ancho = 4 if fuerte else 2
-    color = M.TINTA if fuerte else M.PISTA
+    color = M.TINTA if fuerte else mundo.SOMBRAS[SECCION]
     pygame.draw.lines(screen, color, False, [(a.right, ya), (xm, ya), (xm, yb), (b.x, yb)], ancho)
 
 
@@ -163,6 +159,28 @@ def _cuadro(screen, estado: dict, c: dict, equipos: dict) -> None:
             p = ronda['partidos'][k] if k < len(ronda['partidos']) else None
             nombres = [p['local'], p['visitante']] if p else _previstos(c, r, k)
             _caja(screen, rect, nombres, p, user, equipos)
+    if rects and rects[-1]:
+        _trofeo(screen, estado, c, c.get('pais') or pais_visto(estado), rects[-1][0], equipos)
+
+
+def _trofeo(screen, estado: dict, c: dict, pais: str, final: pygame.Rect, equipos: dict) -> None:
+    """La copa del país encima de la final y, debajo, quién la tiene hoy."""
+    from alpha_football import identidad
+    from alpha_football.ui import copas
+    antes = [h for h in NAC.historial(estado) if h.get('pais') == pais]
+    dueno = c.get('campeon') or (antes[-1]['campeon'] if antes else None)
+    club = equipos.get(dueno)
+    ropa = identidad.de(club or dueno) if dueno else {'principal': M.ROJO, 'secundario': M.PAPEL}
+    alto = min(208, final.y - R_CUADRO.y - 58)
+    if alto >= 90:
+        copa = copas.imagen(copas.codigo('nac', pais), alto, True, 5, ropa['principal'], ropa['secundario'])
+        screen.blit(copa, copa.get_rect(midbottom=(final.centerx, final.y - 8)))
+    r = pygame.Rect(final.x, final.bottom + 24, final.width, 74)
+    if dueno and r.bottom <= R_CUADRO.bottom:
+        mundo.hoja(screen, SECCION, r, mundo.NOTA)
+        M.insignia(screen, club or dueno, (r.x + 34, r.centery), 48)
+        M.texto(screen, "Campeón" if c.get('campeon') else "Defiende el título", (r.x + 66, r.y + 22), 16, 'texto', M.TINTA, 'midleft', r.width - 74)
+        M.texto(screen, dueno, (r.x + 66, r.y + 48), 22, 'negrita', M.TINTA, 'midleft', r.width - 74, 14)
 
 
 def _estado_copa(estado: dict, c: dict, pais: str) -> str:
@@ -170,14 +188,11 @@ def _estado_copa(estado: dict, c: dict, pais: str) -> str:
         return f"Campeón: {c['campeon']}"
     r = next((i for i, x in enumerate(c['rondas']) if not x['partidos'] or not all(p['jugado'] for p in x['partidos'])), 0)
     j = c['fechas_jornada'][r]
-    antes = [h for h in NAC.historial(estado) if h.get('pais') == pais]
-    ultimo = f"  ·  Último campeón: {antes[-1]['campeon']}" if antes else ""
-    return f"Sigue: {c['rondas'][r]['nombre'].lower()}, tras la jornada {j}{ultimo}"
+    return f"Sigue: {c['rondas'][r]['nombre'].lower()}, tras la jornada {j}"
 
 
 def _pie(screen, estado: dict, c: Optional[dict], pais: str) -> None:
-    pygame.draw.rect(screen, M.TONO, R_PIE)
-    pygame.draw.rect(screen, M.TINTA, R_PIE, M.BORDE_FINO)
+    mundo.hoja(screen, SECCION, R_PIE)
     x, y = R_PIE.x + 14, R_PIE.centery
     premios = (f"Ganar una ronda: desde {NAC._mm(NAC.premio_ronda(pais, 0))}  ·  Campeón: "
                f"{NAC._mm(NAC.premio_campeon(pais))}")
@@ -263,24 +278,24 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         pais = pais_visto(estado)
         c = NAC.copa(estado, pais)
         equipos = _equipos(estado)
-        draw_gradient_bg(screen)
+        mundo.fondo(screen, SECCION)
         mi = estado['mi_equipo']
-        M.cabecera(screen, "Copa nacional", mouse_pos,
-                   f"Cada país, su copa. Una derrota y a casa.  ·  Temporada {estado.get('temporada', 1)}", mi, R_VOLVER)
+        mundo.cabecera(screen, SECCION, "Copa nacional", mouse_pos,
+                   f"Cada país, su copa. Una derrota y a casa.  ·  Temporada {estado.get('temporada', 1)}", mi, r_volver=R_VOLVER)
         for k, p in enumerate(paises):
             r = rect_pais(k)
             M.boton(screen, r, (pais_de(p) or {}).get('nombre', p), r.collidepoint(mouse_pos), marcado=p == pais, px=15)
             if p == NAC.pais_user(estado):
                 pygame.draw.rect(screen, M.ROJO, (r.x, r.bottom, r.width, 4))
 
-        titulo = M.texto(screen, NAC.nombre(pais), (R_CABEZA.x, R_CABEZA.centery + 2), 40, 'titulo', M.TINTA,
+        titulo = M.texto(screen, NAC.nombre(pais), (R_CABEZA.x, R_CABEZA.centery + 2), 40, 'titulo', mundo.letra(SECCION),
                          'midleft', 520)
         if c is None:
             M.vacio(screen, R_CUADRO, 'copa', "Las bolillas siguen en la urna.",
                     "La copa de este país se sortea al empezar la próxima temporada.")
         else:
             x = titulo.right + 24
-            M.texto(screen, _estado_copa(estado, c, pais), (R_CABEZA.right, R_CABEZA.centery), 18, 'negrita', M.TINTA,
+            M.texto(screen, _estado_copa(estado, c, pais), (R_CABEZA.right, R_CABEZA.centery), 20, 'negrita', mundo.letra(SECCION),
                     'midright', R_CABEZA.right - x)
             _cuadro(screen, estado, c, equipos)
         _pie(screen, estado, c, pais)
