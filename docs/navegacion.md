@@ -47,17 +47,17 @@ mensaje). Las teclas dibujadas de la barra y de los botones salen de `ui/teclas.
 | league_screen | Dirección (en cada sección arranca en la tarjeta que manda: Formación, Noticias, Negociar o Resumen) | Barra, correo, tarjetas de Dirección, Oficina, Negociaciones y Finanzas, pestañas y tarjetas de noticias, VER COPA, historial, jugar, +1 día, jornadas, salir. Tab / LB RB cambian de pestaña | — |
 | match_screen | Dirección | Pausa (P), velocidad (V), táctica (T), rival (R), mentalidad, charla del descanso, tanda de penales, cambio por lesión, postpartido | El volumen |
 | copa_screen | Propio | Pestañas, fechas, selector de copa (C / X) | — |
-| career_screen | Propio | Historial, logros (L / X: secciones con ← →), rivales (R) y el libro de historias (B) | — |
-| rivales_screen | Propio | Lista de rivales y su historial, volver | — |
+| career_screen | Propio | Historial, logros (L / X: secciones con ← →), rivales (R), el libro de historias (B) y la ficha del último premiado (V) | — |
+| rivales_screen | Propio | Lista de rivales, las dos figuras (V, la del rival), volver | — |
 | momento_screen | Propio | Enter o clic: siguiente acto; Esc: saltar | — |
-| momentos_screen | Dirección | Las páginas de tus momentos, volver | — |
-| album_screen | Dirección | Leyendas, jugadores, por temporada, años, volver | — |
+| momentos_screen | Dirección | Las fotos de tus momentos, volver a verlo, su ficha (V), volver | — |
+| album_screen | Dirección | Leyendas, jugadores (V, ficha de hoy), por temporada, años, su historia, volver | — |
 | tecnico_screen | Dirección | Rasgos y sus opciones, al azar (A), guardar (G), volver | — |
 | team_screen | Dirección | Jugadores, banco, reservas, ficha (V), comparar (X), formación, estilo, mentalidad, órdenes (P: 1 a 5 plan, papeles, marca, balón parado y zonas), capitán (C: tarjetas de los candidatos, flechas, Enter o su número; Esc cierra), auto, confirmar, cancelar | — |
 | options_screen | Dirección | Volumen, pantalla completa, importar música y sus resultados, playlist, guardar, volver | — |
 | prepartido_screen | Propio; conferencia por dirección | Jugar, simular, dirección, rival, volver, prensa, charla de vestuario | — |
 | ofertas_screen | Dirección | Ofertas, ficha (V), aceptar, rechazar, contraofertar, monto (X), joyas sin oferta, volver | — |
-| stats_screen | Propio | Pestañas, liga / mi equipo, volver | — |
+| stats_screen | Dirección | Pestañas (Tab / LB RB), liga / mi equipo, lista (Enter o V, ficha), volver | — |
 | save_slots_screen | Dirección | Slots, volver, salir al menú, borrar (X) | — |
 | resumen_temporada_screen | Propio | Empezar temporada | — |
 | edit_screen | Dirección | Secciones, listas, campos (con teclado en pantalla), desplegables, archivo | Recorrer listas largas es fila a fila |

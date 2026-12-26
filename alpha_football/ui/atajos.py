@@ -25,14 +25,14 @@ ATAJOS = {
     'copa_screen': "1-4 Pestañas · ← → Fecha/Pestaña · C Copa · H Ayuda · ESC Volver",   # v3.8.0; v0.4.26.0: sin "R Simular resto"
     'copa_nacional_screen': "← → País · M Mi país · H Ayuda · ESC Volver",
     'momento_screen': "Enter Siguiente · ESC Saltar · H Ayuda",
-    'momentos_screen': "Flechas Elegir · Enter Volver a ver · RePág AvPág Página · H Ayuda · ESC Volver",
-    'rivales_screen': "↑ ↓ RePág AvPág Rival · H Ayuda · ESC Volver",
-    'career_screen': "↑ ↓ Desplazar · L Logros · R Rivales · B Libro · H Ayuda · ESC Volver",
+    'momentos_screen': "Flechas Elegir · Enter Volver a ver · V Ficha · RePág AvPág Página · H Ayuda · ESC Volver",
+    'rivales_screen': "↑ ↓ RePág AvPág Rival · V Ficha · H Ayuda · ESC Volver",
+    'career_screen': "↑ ↓ Desplazar · V Ficha · L Logros · R Rivales · B Libro · H Ayuda · ESC Volver",
     'team_screen': "Enter Elegir · T Tácticas · P Órdenes · C Capitán · A Auto · V Ficha · X Comparar · R Reservas · [ ] Dibujo · - = Estilo · , . Mentalidad · H Ayuda · ESC Atrás",
     'options_screen': "Flechas Mover · Enter Elegir · - = Volumen · H Ayuda · ESC Volver",
     'prepartido_screen': "1-4 Opción · 5-7 Táctica · ↑ ↓ Mover · Enter Elegir · H Ayuda · ESC Volver",
     'ofertas_screen': "Tab Sección · ↑ ↓ ← → Mover · A Aceptar · R Rechazar · Enter Elegir · H Ayuda · ESC Volver",
-    'stats_screen': "← → Pestañas · L Liga · T Mi equipo · Enter Elegir · H Ayuda · ESC Volver",
+    'stats_screen': "↑ ↓ RePág AvPág Jugador · Enter Ficha · Tab Tabla · L Liga · T Mi equipo · H Ayuda · ESC Volver",
     'save_slots_screen': "↑ ↓ Slot · Enter Guardar/Cargar · Supr Borrar · H Ayuda · ESC Volver",
     'resumen_temporada_screen': "Enter Empezar temporada · H Ayuda",
     'edit_screen': "Tab Pestaña · ↑ ↓ Lista · → Plantilla · ← Clubes · Ctrl+S Guardar · Ctrl+Z Deshacer · Enter Confirmar texto · H Ayuda · ESC Menú",
@@ -65,7 +65,7 @@ ATAJOS = {
     'historia_screen': "Enter Ir a la decisión · ← → Elegir · 1 2 3 Decidir · H Ayuda · ESC Volver",
     'libro_screen': "↑ ↓ Historia · ← → Capítulo · H Ayuda · ESC Volver",
     'retos_screen': "Flechas Mover · Enter Elegir · H Ayuda · ESC Volver",
-    'album_screen': "1 2 3 Pestaña · ↑ ↓ RePág AvPág Jugador · Enter Ficha · F Filtro · C Club · S Orden · ← → Cambiar · H Ayuda · ESC Volver",
+    'album_screen': "1 2 3 Pestaña · ↑ ↓ RePág AvPág Jugador · Enter Ficha · V Ficha de hoy · F Filtro · C Club · S Orden · ← → Cambiar · H Ayuda · ESC Volver",
 }
 
 # La plantilla cambia de atajos con su pestaña (y con la ficha o la ventana del curso abiertas)
