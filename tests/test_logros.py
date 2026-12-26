@@ -1,4 +1,4 @@
-"""0.4.23.0: logros del DT (cada uno publica una noticia) y su overlay en HISTORIAL DE CARRERA. 0.4.25.0: 29 hitos. 0.4.27.0: 31. 0.6.0.3: 61."""
+"""0.4.23.0: logros del DT (cada uno publica una noticia) y su overlay en HISTORIAL DE CARRERA. 0.4.25.0: 29 hitos. 0.4.27.0: 31. 0.6.0.3: 61. Trofeos: 62 (platino)."""
 import sys, os, copy, json, shutil, tempfile
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ['SDL_VIDEODRIVER'] = 'dummy'
@@ -84,9 +84,9 @@ def test_estructura_y_json():
     assert set(est['contadores']) >= {'pj', 'racha', 'clasicos_seguidos'} and est['obtenidos'] == {}
     json.dumps(d)
     assert G.logros({})['obtenidos'] == {}                               # sin datos_carrera (guardado viejo)
-    assert len(G.LOGROS) == 61 and {x[0] for x in G.LOGROS} == set(IDS) | set(IDS_NUEVOS) | set(IDS_0603)
+    assert len(G.LOGROS) == 62 and {x[0] for x in G.LOGROS} == set(IDS) | set(IDS_NUEVOS) | set(IDS_0603) | {'platino'}
     assert set(G.CATEGORIA) == {x[0] for x in G.LOGROS}
-    assert sum(len(v) for v in G._CATEGORIAS.values()) == 61
+    assert sum(len(v) for v in G._CATEGORIAS.values()) == 62
     assert set(G._CATEGORIAS) == {'titulos', 'partidos', 'plantel', 'club', 'historias'}
     assert len({x[0] for x in G.LOGROS}) == len(G.LOGROS)                # sin ids repetidos
     assert all(titulo and desc for _id, titulo, desc in G.LOGROS)

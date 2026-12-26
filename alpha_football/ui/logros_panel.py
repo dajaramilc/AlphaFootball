@@ -12,7 +12,9 @@ import math
 
 import pygame
 
+from alpha_football.logros import NOMBRE_METAL, metal
 from alpha_football.ui import manga as M, rueda
+from alpha_football.ui.trofeo_emergente import copa
 
 R_PANEL = pygame.Rect(50, 26, 1180, 668)
 SECCIONES = (('todos', "Todos"), ('titulos', "Títulos"), ('partidos', "Partidos"), ('plantel', "Plantel"), ('club', "Club"),
@@ -176,6 +178,9 @@ def _tarjeta(screen, r: pygame.Rect, f: dict) -> None:
         screen.set_clip(antes)
     lado = 88
     screen.blit(medalla(f['categoria'], ganado, lado), (r.x + 12, r.centery - lado // 2))
+    de_que = metal(f['id'])
+    screen.blit(copa(de_que, 36), (r.x + 68, r.bottom - 42))
+    nombre = NOMBRE_METAL[de_que]
     x, w = r.x + 112, r.w - 124
     M.texto(screen, f['titulo'], (x, r.y + 9), 25, 'titulo', M.PAPEL if ganado else M.TINTA, ancho=w)
     M.parrafo(screen, f['descripcion'], (x, r.y + 38, w, 40), 16, 'texto', M.GRIS_CLARO if ganado else M.GRIS)
@@ -185,14 +190,14 @@ def _tarjeta(screen, r: pygame.Rect, f: dict) -> None:
             t = f"Temporada {f['temporada']}" + (f", jornada {f['jornada']}" if f['jornada'] else '')
         else:
             t = "Conseguido"
-        M.texto(screen, t, (x, y + 7), 16, 'negrita', ORO, 'midleft', w)
+        M.texto(screen, f"{nombre}  ·  {t}", (x, y + 7), 16, 'negrita', ORO, 'midleft', w)
         return
     v = _avance(f)
     hecho, meta = f.get('progreso') or (0, 1)
     if meta <= 1:
-        M.texto(screen, "Pendiente", (x, y + 7), 16, 'negrita', M.GRIS, 'midleft', w)
+        M.texto(screen, f"{nombre}  ·  Pendiente", (x, y + 7), 16, 'negrita', M.GRIS, 'midleft', w)
         return
-    t = f"{_numero(hecho)} de {_numero(meta)}"
+    t = f"{nombre}  ·  {_numero(hecho)} de {_numero(meta)}"
     d = M.texto(screen, t, (r.right - 14, y + 7), 16, 'negrita', M.TINTA, 'midright').width
     M.barra(screen, (x, y + 2, w - d - 14, 10), v, 1, M.ROJO if v >= CERCA else M.TINTA)
     if v >= CERCA:
@@ -222,3 +227,10 @@ def dibujar(screen: pygame.Surface, estado: dict) -> None:
                  lambda n: estado.__setitem__('career_logros_scroll', n))
     M.texto(screen, "← → cambian de sección  ·  ↑ ↓ o la rueda bajan  ·  Esc cierra", (R_PANEL.x + 22, R_PANEL.bottom - 14), 16, 'texto',
             M.GRIS, 'midleft')
+    x = R_PANEL.right - 22                      # cuántos van de cada metal
+    for de_que, nombre in reversed(NOMBRE_METAL.items()):
+        suyos = [f['obtenido'] for f in todas if metal(f['id']) == de_que]
+        x = M.texto(screen, f"{nombre} {sum(suyos)}/{len(suyos)}", (x, R_PANEL.bottom - 16), 16, 'negrita',
+                    M.TINTA, 'midright').x - 6
+        screen.blit(copa(de_que, 24), (x - 24, R_PANEL.bottom - 28))
+        x -= 40

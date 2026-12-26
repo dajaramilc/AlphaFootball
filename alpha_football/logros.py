@@ -85,11 +85,31 @@ LOGROS = [
     ('cinco_pilares', "La mesa no cojea", "Toma un club que no sea grande y sube sus cinco pilares a 60."),
     ('historia_1', "Había una vez", "Termina una historia."),
     ('historias_12', "La biblioteca completa", "Termina las 12 historias."),
+    ('platino', "Ya no queda nada", "Consigue todos los demás logros."),
 ]
+NOMBRE_METAL = {'bronce': "Bronce", 'plata': "Plata", 'oro': "Oro", 'platino': "Platino"}      # de menor a mayor
+_METAL_IDS = {
+    'bronce': ('pj_50', 'victorias_50', 'racha_5', 'invicto_10', 'manita', 'muro_5', 'viajero_5', 'salvado', 'tanda_1',
+               'remontada', 'clasico_goleada', 'debut_canterano', 'canteranos_5', 'capitan_trofeo', 'sube_escalon',
+               'ciudad_3', 'historia_1', 'fichaje_84'),
+    'plata': ('titulo_liga', 'final_continental', 'pj_100', 'pj_200', 'victorias_100', 'racha_8', 'clasicos_3',
+              'clasicos_5', 'goleador_30', 'millonario', 'temporadas_5', 'ascenso', 'campeon_segunda', 'copa_nacional',
+              'tanda_5', 'canterano_80', 'capitan_50', 'capitan_formado', 'capitan_alpha', 'marcas_80'),
+    'oro': ('bicampeon', 'tricampeon', 'campeon_continental', 'rey_continental', 'el_alpha', 'balon_oro', 'pj_300',
+            'pj_500', 'pj_750', 'victorias_200', 'racha_12', 'invicto_20', 'doblete', 'triplete', 'invicto_liga',
+            'titulo_dos_clubes', 'temporadas_10', 'ciudad_5', 'estadio_5', 'club_grande', 'club_gigante',
+            'cinco_pilares', 'historias_12'),
+    'platino': ('platino',),
+}
+METALES = {i: m for m, ids in _METAL_IDS.items() for i in ids}
+
+
+def metal(logro_id: str) -> str:
+    return METALES.get(logro_id, 'bronce')
 _CATEGORIAS = {
     'titulos': ('titulo_liga', 'bicampeon', 'tricampeon', 'final_continental', 'campeon_continental', 'rey_continental',
                 'el_alpha', 'ascenso', 'campeon_segunda', 'copa_nacional', 'doblete', 'triplete', 'invicto_liga',
-                'titulo_dos_clubes'),
+                'titulo_dos_clubes', 'platino'),
     'partidos': ('pj_50', 'pj_100', 'pj_200', 'pj_300', 'pj_500', 'pj_750', 'victorias_50', 'victorias_100',
                  'victorias_200', 'racha_5', 'racha_8', 'racha_12', 'invicto_10', 'invicto_20', 'manita', 'muro_5',
                  'viajero_5', 'salvado', 'clasicos_3', 'clasicos_5', 'clasico_goleada', 'tanda_1', 'tanda_5',
@@ -164,20 +184,43 @@ def desbloquear(estado: dict, logro_id: str, temporada: Optional[int] = None,
     j = int(jornada if jornada is not None else (getattr(liga, 'jornada_actual', 0) or 0))
     est['obtenidos'][logro_id] = {'temporada': t, 'jornada': j}
     if not avisar:
+        _el_platino(estado, t, j, avisar)
         return {'tipo': 'logro', 'logro': logro_id}
     titulo, descripcion = info
+    _encolar(estado, logro_id, metal(logro_id), titulo, _con_copas(descripcion))
     try:
         from alpha_football import noticias
-        return noticias.publicar(estado, 'logro', f"Logro: {titulo}", descripcion, importancia=5,
-                                 accion=dict(_ACCION), clave=f"logro:{logro_id}", temporada=t, jornada=j)
+        noticia = noticias.publicar(estado, 'logro', f"Logro: {titulo}", descripcion, importancia=5,
+                                    accion=dict(_ACCION), clave=f"logro:{logro_id}", temporada=t, jornada=j)
     except Exception as e:
         # el logro ya quedó guardado: solo falta la noticia, que no debe tumbar el cierre del partido
         logger.error(f"logros: no se pudo publicar la noticia de {logro_id}: {e}", exc_info=True)
-        return {'tipo': 'logro', 'logro': logro_id}
+        noticia = {'tipo': 'logro', 'logro': logro_id}
+    _el_platino(estado, t, j, avisar)
+    return noticia
+
+
+def _todo_lo_demas(estado: dict) -> bool:
+    obtenidos = logros(estado)['obtenidos']
+    return all(i in obtenidos for i in _INFO if i != 'platino')
+
+
+def _el_platino(estado: dict, temporada: int, jornada: int, avisar: bool) -> None:
+    """El platino cae solo, justo después del último que faltaba."""
+    if 'platino' not in logros(estado)['obtenidos'] and _todo_lo_demas(estado):
+        desbloquear(estado, 'platino', temporada, jornada, avisar)
+
+
+def _encolar(estado: dict, logro_id: str, de_que: str, titulo: str, descripcion: str) -> None:
+    """La fila del trofeo emergente (ui/trofeo_emergente). Vive en el estado y no se guarda en la partida."""
+    estado.setdefault('trofeos_cola', []).append(
+        {'id': logro_id, 'metal': de_que, 'titulo': titulo, 'descripcion': descripcion})
 
 
 def _publicar_resumen(estado: dict, ids: list, temporada: Optional[int], jornada: Optional[int]) -> None:
     """Una sola noticia para los logros que se reconocen de golpe en una partida ya empezada."""
+    mejor = max((metal(i) for i in ids), key=list(NOMBRE_METAL).index)
+    _encolar(estado, 'retro', mejor, f"{len(ids)} trofeos reconocidos", "Lo que ya habías hecho ahora cuenta.")
     try:
         from alpha_football import noticias
         ob = logros(estado)['obtenidos'][ids[0]]
@@ -535,6 +578,7 @@ _HECHOS = {
     'club_grande': lambda e: any(a < 4 <= b for a, b in _escalones(e)),
     'club_gigante': lambda e: any(a <= 2 and b == 5 for a, b in _escalones(e)),
     'historia_1': lambda e: _historias_terminadas(e) >= 1,
+    'platino': _todo_lo_demas,
 }
 
 
@@ -560,6 +604,7 @@ def revisar(estado: dict, temporada: Optional[int] = None, jornada: Optional[int
         return nuevos
     est = logros(estado)
     primera = est.get('revision') != _REVISION
+    sin_platino = 'platino' not in est['obtenidos']
     for logro_id, _titulo, _desc in LOGROS:
         try:
             if (logro_id not in est['obtenidos'] and _cumplido(estado, logro_id)
@@ -567,6 +612,8 @@ def revisar(estado: dict, temporada: Optional[int] = None, jornada: Optional[int
                 nuevos.append(logro_id)
         except Exception as e:
             logger.error(f"logros: no se pudo revisar {logro_id}: {e}", exc_info=True)
+    if sin_platino and 'platino' in est['obtenidos'] and 'platino' not in nuevos:     # cayó solo con el último
+        nuevos.append('platino')
     if primera and estado.get('mi_equipo') is not None:
         est['revision'] = _REVISION
         if len(nuevos) == 1:
