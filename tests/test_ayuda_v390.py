@@ -79,9 +79,9 @@ def test_paginado():
         AY.dibujar(screen, '_prueba', e); assert e.get('ayuda_pagina', 0) == 0
         AY.manejar_evento(e, kd(pygame.K_RIGHT), '_prueba'); assert e['ayuda_pagina'] == 1
         AY.manejar_evento(e, kd(pygame.K_RIGHT), '_prueba'); AY.manejar_evento(e, kd(pygame.K_RIGHT), '_prueba')
-        assert e['ayuda_pagina'] == 2                      # 23 items / 10 = 3 páginas
+        assert e['ayuda_pagina'] == 3                      # 23 items / 10 = 3 páginas, y al final la de las teclas
         AY.dibujar(screen, '_prueba', e)
-        AY.manejar_evento(e, kd(pygame.K_LEFT), '_prueba'); assert e['ayuda_pagina'] == 1
+        AY.manejar_evento(e, kd(pygame.K_LEFT), '_prueba'); assert e['ayuda_pagina'] == 2
         AY.manejar_evento(e, kd(pygame.K_ESCAPE), '_prueba'); assert e['ayuda_pagina'] == 0
     finally:
         del AY.AYUDA['_prueba']

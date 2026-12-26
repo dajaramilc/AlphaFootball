@@ -330,7 +330,7 @@ def _tarjeta(screen, rect, j, estado_txt, extra, equipo, club, libre) -> int:
         if t in ("Media", "Potencial", "Forma"):
             EXP.registrar(caja, t.lower())
         if t == "Forma":
-            FF.poner(screen, j, (caja.right - 13, caja.bottom - 13), 17)
+            FF.poner(screen, j, (caja.right - 16, caja.bottom - 12), 15)
     y += 70
     nota = float(getattr(j, 'promedio_nota', 0.0) or 0.0)
     barras = _barras(j) + [("Nota", round(nota, 1), 10)]

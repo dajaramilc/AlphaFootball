@@ -288,8 +288,7 @@ def manejar_evento(estado: dict, ev) -> bool:
     """True si el evento es del salto (abrirlo, o cualquiera de teclas y clics mientras está abierto)."""
     v = estado.get('salto')
     if v is None:
-        if (ev.type == pygame.KEYDOWN and ev.key == pygame.K_k and ev.mod & pygame.KMOD_CTRL
-                and disponible(estado)):
+        if ev.type == pygame.KEYDOWN and ev.key == pygame.K_k and disponible(estado):       # K sola o con Ctrl
             abrir(estado)
             return True
         return False

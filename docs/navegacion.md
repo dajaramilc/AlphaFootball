@@ -16,6 +16,9 @@
 
 Con teclado, los atajos de siempre siguen. Cambia una cosa: en las pantallas con foco por dirección las
 flechas mueven el foco; si no hay nada en esa dirección, llegan a la pantalla como antes (mes, desplazamiento).
+**Espacio** pulsa el botón rojo de la pantalla desde cualquier parte. No hace nada si hay dos rojos, si estás escribiendo
+o si la pantalla compromete algo (contratos, ofertas, despidos, historias). **K** abre el salto rápido. En el hub, **1 a 5**
+cambian de sección, **E** abre el equipo, **P** la plantilla y **S** guarda en la casilla que estás jugando.
 El mouse, al moverse, oculta el foco y Enter vuelve a hacer lo de antes.
 
 ## Cómo está hecho
@@ -27,6 +30,9 @@ botones: una pantalla nueva no tiene que pedirlo.
 que se dibujan y `ui/teclado_virtual.py` es el teclado en pantalla. Un botón nuevo hecho con `draw_button`
 ya entra; uno dibujado a mano necesita `navegacion.registrar(rect)`. Una pantalla con foco propio llama a
 `navegacion.propio()` y un diálogo a `navegacion.modal()`.
+
+En una lista, `navegacion.fila(..., der=rect)` dice a qué botón lleva → (en el correo, a la decisión o al botón del
+mensaje). Las teclas dibujadas de la barra y de los botones salen de `ui/teclas.py`.
 
 ## Pantallas
 
@@ -67,7 +73,7 @@ ya entra; uno dibujado a mano necesita `navegacion.registrar(rect)`. Una pantall
 | historial_pases_screen | Dirección | Pestañas, columnas, desplazar, volver | — |
 | ojeador_screen | Propio | Fichar, favorito (F / X), volver | — |
 | objetivos_screen | Propio | Reglas (I / X), volver | — |
-| correo_screen | Dirección | Mensajes, texto largo, decisiones, acción, borrar | — |
+| correo_screen | Dirección | Mensajes; → va a la decisión o al botón rojo; al volver de otra pantalla sigues en el mismo mensaje; texto largo, borrar | — |
 | notificaciones_screen | Dirección | Mensajes, ver todos, volver | — |
 | noticias_screen | Propio | Lista, ficha, botón de la noticia, favorito | — |
 | despido_screen | Propio | Elegir club | — |

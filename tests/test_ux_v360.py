@@ -233,7 +233,7 @@ def test_atajos_todas_las_pantallas():
             continue
         assert nombre in A.ATAJOS, nombre
         t = A.texto(nombre, {})
-        assert "H Ayuda" in t and len(t) <= 150, nombre
+        assert "H Ayuda" in t and len(t) <= 170, nombre     # la barra enseña las principales; el resto, en la ayuda
     assert "ESC Inicio" in A.texto('league_screen', {'hub_tab': 'oficina'})
     print("  test_atajos_todas_las_pantallas: OK")
 

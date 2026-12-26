@@ -38,11 +38,15 @@ class _Cuadro:
         self.es_propio = False
         self.es_modal = False
         self.enter_pasa = False
+        self.rojos: list = []          # los botones principales (rojos): Espacio pulsa el único que haya
 
 
 _cuadro = _Cuadro()
 # Lo del cuadro ya dibujado: con esto se atienden los eventos del siguiente
-_vista = {'pantalla': None, 'blancos': [], 'propio': True, 'foco': None, 'enter_pasa': False}
+_vista = {'pantalla': None, 'blancos': [], 'propio': True, 'foco': None, 'enter_pasa': False, 'rojo': None}
+# Aquí el rojo gasta plata, firma o decide algo: Espacio sigue siendo como Enter, sobre lo que tenga el foco
+SIN_ESPACIO = {'menu', 'edit_screen', 'negociacion_screen', 'ofertas_screen', 'ofertas_dt_screen', 'contrato_dt_screen', 'despido_screen',
+               'historia_screen', 'torneo_libre_screen', 'retos_screen', 'options_screen', 'save_slots_screen', 'match_screen'}
 
 
 # ════════════════════════════════════════════════════════════ registro (mientras se dibuja)
@@ -50,7 +54,7 @@ _vista = {'pantalla': None, 'blancos': [], 'propio': True, 'foco': None, 'enter_
 def registrar(rect, texto: str = '', **datos) -> None:
     """Un botón dibujado. Datos: principal, forzar (el foco salta ahí al aparecer), fila=<lista>, sel,
     primera, ultima, enter (Enter llega a la pantalla), al_enfocar (en vez del clic al enfocar la fila),
-    pestana=<grupo>, activa, campo='texto'|'num', ok_enter."""
+    pestana=<grupo>, activa, campo='texto'|'num', ok_enter, der=<rect al que lleva →>."""
     try:
         r = pygame.Rect(rect)
         for b in _cuadro.blancos:
@@ -62,6 +66,21 @@ def registrar(rect, texto: str = '', **datos) -> None:
             _cuadro.blancos.append(dict(datos, rect=r, texto=texto or ''))
     except Exception as e:
         logger.error(f"No se pudo registrar el botón '{texto}': {e}")
+
+
+def rojo(rect, texto: str = '') -> None:
+    """Lo llama manga.boton con cada botón principal."""
+    r = pygame.Rect(rect)
+    if not any(q == r for q, _t in _cuadro.rojos):
+        _cuadro.rojos.append((r, texto or ''))
+
+
+def boton_rojo(estado: dict, pantalla: str) -> tuple | None:
+    """(rect, texto) del botón rojo que pulsa Espacio, si hay uno solo y no compromete nada."""
+    if pantalla in SIN_ESPACIO or _cuadro.es_propio or len(_cuadro.rojos) != 1 or estado.get('texto_activo'):
+        return None
+    r, t = _cuadro.rojos[0]
+    return r, t or next((b['texto'] for b in _cuadro.blancos if b['rect'] == r), '')
 
 
 def fila(rect, lista: str, indice: int, sel: int, total: int, **datos) -> None:
@@ -80,6 +99,7 @@ def modal() -> None:
     explicaciones.limpiar()
     rueda.bloquear()
     _cuadro.blancos = []
+    _cuadro.rojos = []
     _cuadro.es_modal = True
     _cuadro.es_propio = False      # el diálogo pide `propio()` otra vez si mueve su foco
     _cuadro.enter_pasa = False
@@ -100,6 +120,11 @@ def olvidar(estado: dict, pantalla: str) -> None:
     memoria = estado.get('nav_memoria') or {}
     for clave in [c for c in memoria if c.startswith(pantalla + '|')]:
         memoria.pop(clave)
+
+
+def con_ventana() -> bool:
+    """¿El cuadro que se está dibujando lleva un diálogo encima?"""
+    return _cuadro.es_modal
 
 
 def hay_ventana() -> bool:
@@ -246,11 +271,16 @@ def procesar(estado: dict, eventos: list, pantalla: str) -> list:
                     estado['nav_seguir'] = b['fila']
                     salida.append(ev)
                     continue
-                j = vecino(blancos, b['rect'], dx, dy)
+                j = _indice(blancos, b['der']) if dx > 0 and b.get('der') else None
+                if j is None:
+                    j = vecino(blancos, b['rect'], dx, dy)
                 if j is None:                      # nada en esa dirección: la tecla sigue a la pantalla
                     salida.append(ev)
                 else:
                     _enfocar(estado, blancos[j], salida)
+                continue
+            if ev.key == pygame.K_SPACE and _vista.get('rojo') and not estado.get('texto_activo') and not getattr(ev, 'mando', None):
+                salida.append(_clic(_vista['rojo'].center))        # Espacio: siempre el botón rojo
                 continue
             if ev.key in ACEPTAR:
                 pad = getattr(ev, 'mando', None)
@@ -323,11 +353,15 @@ def terminar(screen, estado: dict, pantalla: str) -> None:
                 i = _indice(nuevos, _vista['foco'])
             if i is None and not _cuadro.es_modal:
                 i = _indice(nuevos, memoria.get(clave))
+                if i is not None and nuevos[i].get('fila') and not nuevos[i].get('sel'):     # la lista se movió: manda lo elegido
+                    lista = nuevos[i]['fila']
+                    i = next((k for k, b in enumerate(nuevos) if b.get('fila') == lista and b.get('sel')), i)
             if i is None:
                 i = _principal(nuevos)
             rect = nuevos[i]['rect'].copy()
             memoria[clave] = rect
         _vista.update(pantalla=pantalla, clave=clave, blancos=nuevos, propio=es_propio, foco=rect,
+                      rojo=(boton_rojo(estado, pantalla) or (None,))[0],
                       enter_pasa=_cuadro.enter_pasa if not misma else (_cuadro.enter_pasa and _vista['enter_pasa']))
         estado['nav_activa'] = rect is not None
         if rect is not None and not estado.get('nav_raton') and not estado.get('ayuda_abierta'):
@@ -341,4 +375,4 @@ def reiniciar() -> None:
     rueda.reiniciar()
     empezar()
     _vista.clear()
-    _vista.update(pantalla=None, blancos=[], propio=True, foco=None, enter_pasa=False)
+    _vista.update(pantalla=None, blancos=[], propio=True, foco=None, enter_pasa=False, rojo=None)

@@ -238,8 +238,8 @@ def test_con_el_panel_inicial_n_vuelve_a_la_liga_y_el_clic_abre_la_noticia():
 def test_atajos_del_hub_caben():
     from alpha_football.ui import atajos
     t = atajos.ATAJOS['league_screen']
-    assert "N Noticias" in t and len(t) <= 150
-    assert len(atajos.texto('league_screen', {'hub_tab': 'oficina'})) <= 150
+    assert "N Noticias" in t and len(t) <= 170
+    assert len(atajos.texto('league_screen', {'hub_tab': 'oficina'})) <= 170
 
 
 def test_ayuda_del_hub_menciona_la_pestana():

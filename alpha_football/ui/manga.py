@@ -509,6 +509,8 @@ def boton(screen, rect, t: str, encima: bool = False, activo: bool = True, princ
     r = pygame.Rect(rect)
     if registrar:
         navegacion.registrar(r, t, **datos)
+    if principal and activo:
+        navegacion.rojo(r, t)
     if not activo:
         fondo, letra, borde = TONO, APAGADO, APAGADO
     elif principal:                                     # siempre rojo: en negro se confundía con los fondos oscuros
@@ -524,8 +526,24 @@ def boton(screen, rect, t: str, encima: bool = False, activo: bool = True, princ
     if principal and activo and encima:                 # encima se nota por el filo blanco
         pygame.draw.rect(screen, PAPEL, r.inflate(-2 * BORDE_FINO, -2 * BORDE_FINO), 3)
     if t:
-        texto(screen, t, r.center, min(px, max(13, r.height - 8)), estilo, letra, 'center', r.width - 10, 12)
+        _letrero_boton(screen, r, t, min(px, max(13, r.height - 8)), estilo, letra, activo)
     return r
+
+
+def _letrero_boton(screen, r: pygame.Rect, t: str, px: int, estilo: str, letra: tuple, activo: bool) -> None:
+    """El texto centrado; si termina en su tecla («VENDER (T)»), la tecla va dibujada al lado."""
+    from alpha_football.ui import teclas
+    t, tecla = teclas.separar(t)
+    if not tecla:
+        texto(screen, t, r.center, px, estilo, letra, 'center', r.width - 10, 12)
+        return
+    alto = max(15, min(22, r.height - 12, px + 2))
+    w = teclas.ancho(tecla, alto) + 7
+    libre = r.width - 12 - w
+    corto, px = caber(t, libre, px, estilo, 12)
+    x = r.centerx - (fuente(px, estilo).size(corto)[0] + w) // 2
+    d = texto(screen, corto, (x, r.centery), px, estilo, letra, 'midleft')
+    teclas.tecla(screen, tecla, d.right + 7, r.centery, alto, apagada=not activo)
 
 
 def pestanas(screen, opciones: list, elegida: str, mouse_pos, px: int = 17, grupo: Optional[str] = None) -> None:

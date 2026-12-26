@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ALPHA FOOTBALL — BARRA DE ATAJOS (footer global)
+v0.6.0.4: teclas dibujadas (ui/teclas.py), pocas por pantalla, y Espacio para el botón rojo; la lista entera sale en la ayuda.
 v3.6.0: registro central de los atajos de teclado de cada pantalla. main.py dibuja la barra
 al pie (franja de 22 px en y = 698) después del render de cada pantalla, salvo en las que
 tienen su propia ayuda (SIN_BARRA). Toda entrada incluye "H Ayuda" (overlay: sub-proyecto 8).
@@ -9,13 +10,6 @@ from __future__ import annotations
 
 import logging
 import pygame
-
-try:
-    from alpha_football.ui.theme import SCREEN_W, COLORS, get_font
-except Exception:
-    SCREEN_W = 1280
-    COLORS = {'azul': (0, 191, 255), 'blanco': (255, 255, 255)}
-    def get_font(size): return pygame.font.Font(None, 20)
 
 from alpha_football.mando import ACCION_X
 
@@ -27,14 +21,14 @@ POR_DEFECTO = "H Ayuda · ESC Volver"
 
 # v3.6.0: atajos reales de cada pantalla (leídos de sus KEYDOWN). Formato "Tecla Acción · ... · H Ayuda".
 ATAJOS = {
-    'league_screen': "Ctrl+K Saltar · Enter Elegir · Tab Pestaña · J Jugar · D +1 Día · C Cerrar · N Noticias · R Resultados · M Correo · O Opciones · H Ayuda · ESC Salir",
+    'league_screen': "1-5 Sección · E Equipo · P Plantilla · D +1 Día · K Ir a · N Noticias · M Correo · S Guardar · R Resultados · C Cerrar · O Opciones · J Jugar · H Ayuda · ESC Salir",
     'copa_screen': "1-4 Pestañas · ← → Fecha/Pestaña · C Copa · H Ayuda · ESC Volver",   # v3.8.0; v0.4.26.0: sin "R Simular resto"
     'copa_nacional_screen': "← → País · M Mi país · H Ayuda · ESC Volver",
     'momento_screen': "Enter Siguiente · ESC Saltar · H Ayuda",
     'momentos_screen': "Flechas Elegir · Enter Volver a ver · RePág AvPág Página · H Ayuda · ESC Volver",
     'rivales_screen': "↑ ↓ RePág AvPág Rival · H Ayuda · ESC Volver",
     'career_screen': "↑ ↓ Desplazar · L Logros · R Rivales · B Libro · H Ayuda · ESC Volver",
-    'team_screen': "Espacio Mover · Enter OK · V Ficha · X Comparar · A Auto · R Banco · T Táctica · C Capitán · P Órdenes · [ ] Dibujo · - = Estilo · H Ayuda · ESC Atrás",
+    'team_screen': "Enter Elegir · T Tácticas · P Órdenes · C Capitán · A Auto · V Ficha · X Comparar · R Reservas · [ ] Dibujo · - = Estilo · , . Mentalidad · H Ayuda · ESC Atrás",
     'options_screen': "Flechas Mover · Enter Elegir · - = Volumen · H Ayuda · ESC Volver",
     'prepartido_screen': "1-4 Opción · 5-7 Táctica · ↑ ↓ Mover · Enter Elegir · H Ayuda · ESC Volver",
     'ofertas_screen': "Tab Sección · ↑ ↓ ← → Mover · A Aceptar · R Rechazar · Enter Elegir · H Ayuda · ESC Volver",
@@ -54,7 +48,7 @@ ATAJOS = {
     'historial_pases_screen': "Tab Sección · ← → General/Propio · ↑ ↓ RePág AvPág Desplazar · H Ayuda · ESC Volver",
     'ojeador_screen': "Tab Sección · ← → Fichaje · Enter Fichar · F Favorito · M Notificaciones · H Ayuda · ESC Volver",
     'objetivos_screen': "Tab Pestaña · I Reglas · H Ayuda · ESC Volver",
-    'correo_screen': "↑ ↓ Mensaje · RePág AvPág Texto · Enter Ir · O Opciones · H Ayuda · ESC Volver",   # v0.4.27.0
+    'correo_screen': "↑ ↓ Mensaje · Enter Ir / Decidir · → Responder · RePág AvPág Texto · O Opciones · H Ayuda · ESC Volver",   # v0.4.27.0
     'notificaciones_screen': "← → Panel · ↑ ↓ Elegir · Enter Abrir · O Opciones · H Ayuda · ESC Volver",   # v0.4.10.0
     'noticias_screen': "↑ ↓ Noticia · RePág AvPág Saltar · Enter Ver ficha / Ir al botón · F Favorito (en la ficha) · O Opciones · H Ayuda · ESC Volver",   # v0.4.27.0
     'despido_screen': "← → Club · Enter Aceptar · H Ayuda",
@@ -187,20 +181,53 @@ def texto_mando(nombre_pantalla: str, estado: dict) -> str:
     return " · ".join(partes)
 
 
+MAX_BARRA = 5          # lo más útil de cada pantalla; el resto está en la última página de la ayuda (H)
+
+
+def partes(nombre_pantalla: str, estado: dict) -> list:
+    """[(teclas, qué hacen)] de la pantalla, en orden de utilidad."""
+    from alpha_football.ui import teclas
+    return [teclas.partir(p) for p in texto(nombre_pantalla, estado).split(" · ")]
+
+
+def _corto(t: str) -> str:
+    """El letrero del botón rojo, para la barra: «A LA CANCHA» -> «A la cancha»."""
+    from alpha_football.ui import teclas
+    t = teclas.separar(t)[0]
+    return (t[:1].upper() + t[1:].lower() if t.isupper() else t)[:26]
+
+
 def dibujar(screen, nombre_pantalla: str, estado: dict) -> None:
-    """v3.6.0: franja de tinta al pie con los atajos de la pantalla, texto centrado."""
+    """La franja de tinta del pie: Espacio con lo que hace el botón rojo, lo más útil de la pantalla, y a la derecha H y Esc."""
     try:
-        if nombre_pantalla == 'menu' and str((estado or {}).get('menu_step', '')).startswith('club_'):
+        from alpha_football.ui import manga as M, navegacion, teclas
+        estado = estado or {}
+        if nombre_pantalla == 'menu' and str(estado.get('menu_step', '')).startswith('club_'):
             nombre_pantalla = 'crear_club'       # los pasos de «crear mi club» sí llevan barra
         if nombre_pantalla in SIN_BARRA:
             return
         pygame.draw.rect(screen, (0, 0, 0), R_BARRA)
-        fuente = get_font('sm')
-        partes = texto(nombre_pantalla, estado).split(" · ")
-        # si no cabe, se quitan atajos intermedios (se conservan los dos últimos: H Ayuda / ESC)
-        while len(partes) > 2 and fuente.size(" · ".join(partes))[0] > R_BARRA.width - 16:
-            partes.pop(-3)
-        s = fuente.render(" · ".join(partes), True, (255, 255, 255))
-        screen.blit(s, s.get_rect(center=R_BARRA.center))
+        mando = estado.get('dispositivo') in NOMBRES_MANDO
+        todas = [p for p in partes(nombre_pantalla, estado) if p[0]]
+        if nombre_pantalla == 'league_screen' and navegacion.con_ventana() and not mando:      # un aviso encima: lo de abajo no responde
+            todas = [(['←', '→'], "Elegir"), (['Enter'], "Aceptar"), (['ESC'], "Cerrar")]
+        fijas = [p for p in todas if p[1].startswith("Ayuda") or p[0] == ['ESC']]
+        libres = [p for p in todas if p not in fijas]
+        rojo = None if mando or estado.get('ayuda_abierta') else navegacion.boton_rojo(estado, nombre_pantalla)
+        rojo = (['Espacio'], _corto(rojo[1])) if rojo and rojo[1] else None
+        if rojo:
+            libres = [p for p in libres if p[1].lower() != rojo[1].lower()]
+        px, hueco = 15, 20
+        ancho = lambda ps: sum(teclas.medir(k, t, 18, px, mando) + 3 + hueco for k, t in ps) - hueco if ps else 0
+        x_fijas = R_BARRA.right - 14 - ancho(fijas)
+        libres = libres[:MAX_BARRA if not mando else 8]
+        while libres and 14 + ancho(([rojo] if rojo else []) + libres) > x_fijas - 30:
+            libres.pop()
+        x, yc = 14, R_BARRA.centery
+        for k, t in ([rojo] if rojo else []) + libres:
+            x = teclas.pista(screen, k, t, x, yc, 18, px, M.PAPEL, rojo is not None and k == rojo[0], mando) + hueco
+        x = x_fijas
+        for k, t in fijas:
+            x = teclas.pista(screen, k, t, x, yc, 18, px, M.GRIS_CLARO, False, mando) + hueco
     except Exception as e:
         logger.error(f"No se pudo dibujar la barra de atajos: {e}")

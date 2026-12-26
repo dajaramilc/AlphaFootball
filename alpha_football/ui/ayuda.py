@@ -89,7 +89,8 @@ def manejar_evento(estado: dict, ev, nombre_pantalla: str) -> bool:
             if ev.key in (pygame.K_h, pygame.K_ESCAPE):
                 _cerrar(estado)
             elif ev.key in (pygame.K_RIGHT, pygame.K_LEFT):
-                total = _paginas(len(items(nombre_pantalla, estado)))
+                n = len(items(nombre_pantalla, estado))
+                total = _paginas(n) + (1 if n else 0)              # la última es la de las teclas
                 pag = int(estado.get('ayuda_pagina', 0) or 0) + (1 if ev.key == pygame.K_RIGHT else -1)
                 estado['ayuda_pagina'] = max(0, min(total - 1, pag))
         return True
@@ -190,11 +191,14 @@ def dibujar(screen, nombre_pantalla: str, estado: dict) -> None:
             _lineas(screen, lineas, fuente, panel.x + 20, panel.y + 20)
             return
 
-        total = _paginas(len(lista))
+        total = _paginas(len(lista)) + 1
         pag = max(0, min(total - 1, int(estado.get('ayuda_pagina', 0) or 0)))
         estado['ayuda_pagina'] = pag
         rueda.bloquear()
         rueda.zona(PANTALLA, pag, 1, total, lambda n: estado.__setitem__('ayuda_pagina', n), paso=1)
+        if pag == total - 1:
+            _pagina_teclas(screen, nombre_pantalla, estado, total)
+            return
         inicio = pag * POR_PAGINA
         pagina = lista[inicio:inicio + POR_PAGINA]
 
@@ -235,12 +239,50 @@ def dibujar(screen, nombre_pantalla: str, estado: dict) -> None:
                 break
             _lineas(screen, b, fuente, panel.x + 14, y)
             y += len(b) * alto_linea + 7
-        pie = "H / ESC cerrar" + (f" · ← → página {pag + 1}/{total}" if total > 1 else "")
-        s = _fuente(15).render(pie, True, AZUL)
-        screen.blit(s, (panel.x + 14, panel.bottom - 22))
+        _pie(screen, panel, pag, total)
     except Exception as e:
         logger.error(f"No se pudo dibujar la ayuda de {nombre_pantalla}: {e}", exc_info=True)
     return None
+
+
+def _pie(screen, panel: pygame.Rect, pag: int, total: int) -> None:
+    from alpha_football.ui import teclas
+    y = panel.bottom - 15
+    x = teclas.pista(screen, ['H'], "Cerrar", panel.x + 14, y, 17, 14, AZUL)
+    teclas.pista(screen, ['←', '→'], "Las teclas" if pag == total - 2 else f"Página {pag + 1} de {total}", x + 16, y, 17, 14, AZUL)
+
+
+SIEMPRE = ((['K'], "Ir a cualquier pantalla, club o jugador"), (['M'], "Correo"), (['O'], "Opciones"), (['H'], "Esta ayuda"), (['Esc'], "Volver"),
+           (['Flechas'], "Mover el foco"), (['Enter'], "Pulsar lo enfocado"))
+
+
+def _pagina_teclas(screen, nombre_pantalla: str, estado: dict, total: int) -> None:
+    """La última página: todas las teclas de la pantalla y las que sirven en todas."""
+    from alpha_football.ui import atajos, manga as M, navegacion, teclas
+    mando = estado.get('dispositivo') in atajos.NOMBRES_MANDO
+    aqui = [p for p in atajos.partes(nombre_pantalla, estado) if p[1] and not p[1].startswith("Ayuda") and p[0] != ['ESC']]
+    rojo = navegacion.boton_rojo(estado, nombre_pantalla)
+    if rojo and rojo[1] and not mando:
+        aqui.insert(0, (['Espacio'], atajos._corto(rojo[1])))
+    columnas = [("En esta pantalla", aqui)]
+    if not mando and estado.get('mi_equipo'):
+        ya = {tuple(k) for k, _t in aqui}
+        columnas.append(("En todas", [p for p in SIEMPRE if tuple(p[0]) not in ya]))
+    largo = max(len(ps) for _t, ps in columnas)
+    alto = min(620, 96 + largo * 34)
+    panel = pygame.Rect(0, 0, 430 * len(columnas) + 40, alto)
+    panel.center = ZONA_UTIL.center
+    _panel_fondo(screen, panel)
+    for i, (titulo, ps) in enumerate(columnas):
+        x = panel.x + 26 + i * 430
+        M.texto(screen, titulo, (x, panel.y + 30), 30, 'titulo', BLANCO, 'midleft')
+        paso = min(34, (alto - 96) // max(1, largo))
+        ancho = max([sum(teclas.ancho(k, 24, mando) + 3 for k in ks) for ks, _t in ps] + [0])
+        for n, (ks, t) in enumerate(ps):
+            y = panel.y + 72 + n * paso
+            fin = teclas.pista(screen, ks, '', x, y, 24, 17, BLANCO, ks == ['Espacio'], mando)
+            M.texto(screen, t, (x + ancho + 10 if ks else fin, y), 18, 'texto', BLANCO, 'midleft', 400 - ancho, 14)
+    _pie(screen, panel, total - 1, total)
 
 
 def _panel_fondo(screen, panel: pygame.Rect) -> None:

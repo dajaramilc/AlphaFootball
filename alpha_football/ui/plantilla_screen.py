@@ -531,8 +531,8 @@ def _dibujar_lista(screen, estado, jugadores: list, orden: list, sel: int, scrol
         M.texto(screen, pot_texto(j), (xs['pot'], yc + 1), 26, 'titulo', segundo, 'midleft', 62, 16)
         nivel = FO.nivel(j)
         mala = nivel in ('pesima', 'mala')
-        FF.poner(screen, j, (xs['forma'] + 9, yc), 19)
-        M.texto(screen, FO.TEXTO[nivel].capitalize(), (xs['forma'] + 23, yc), 16, 'texto' if nivel == 'normal' else 'negrita',
+        FF.poner(screen, j, (xs['forma'] + 8, yc), 18)
+        M.texto(screen, FO.TEXTO[nivel].capitalize(), (xs['forma'] + 24, yc), 16, 'texto' if nivel == 'normal' else 'negrita',
                 (M.ROJO_CLARO if tinta else M.ROJO) if mala else color, 'midleft', 58, 12)
         for clave_exp in EXPLICA_COLUMNA.values():
             c = next(k_ for k_, v_ in EXPLICA_COLUMNA.items() if v_ == clave_exp)

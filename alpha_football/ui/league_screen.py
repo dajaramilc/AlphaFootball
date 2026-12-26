@@ -438,6 +438,21 @@ def _toast(estado, texto: str, color: str = 'verde', ms: int = 3000) -> None:
     estado['hub_toast'] = (texto, pygame.time.get_ticks() + ms, color)
 
 
+def _guardar_rapido(estado) -> bool:
+    """Guarda en la casilla de siempre sin salir de aquí. False si la partida todavía no tiene casilla."""
+    slot = estado.get('slot_activo')
+    if not slot:
+        return False
+    try:
+        from alpha_football.ui.save_slots_screen import guardar_slot
+        guardar_slot(estado, slot)
+        _toast(estado, f"Partida guardada en la casilla {slot}")
+    except Exception as e:
+        logger.error(f"No se pudo guardar con la tecla S (casilla {slot}): {e}", exc_info=True)
+        _toast(estado, "No se pudo guardar la partida", color='rojo')
+    return True
+
+
 def _abrir(estado, destino: str) -> str:
     """Prepara el contexto que cada pantalla espera y devuelve su nombre."""
     if destino == 'team_screen':
@@ -1636,6 +1651,19 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             if ev.key == pygame.K_j:
                 _guardar_foco()
                 return _accion_jugar(estado, partido_usuario, esta_finalizada, fase_copa)
+            if pygame.K_1 <= ev.key < pygame.K_1 + len(PESTANAS):      # 1 a 5: directo a la sección
+                bar_foco = ev.key - pygame.K_1
+                tab, foco = PESTANAS[bar_foco], 0
+                navegacion.enfocar(_rects_barra()[bar_foco])
+                continue
+            if ev.key in (pygame.K_e, pygame.K_p):           # equipo y plantilla, desde cualquier sección
+                _guardar_foco()
+                return _abrir(estado, 'team_screen' if ev.key == pygame.K_e else 'plantilla_screen')
+            if ev.key == pygame.K_s and not ev.mod & pygame.KMOD_CTRL:
+                if _guardar_rapido(estado):
+                    continue
+                _guardar_foco()
+                return _abrir(estado, 'save_slots_screen')   # nunca se ha guardado: primero se elige dónde
             if ev.key == pygame.K_n and tab == 'inicio':     # v0.4.23.0: noticias ↔ tabla
                 alternar_noticias(estado)
                 continue

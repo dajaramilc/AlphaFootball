@@ -198,7 +198,7 @@ Abre el tema que te interese.
 <details>
 <summary><b>Calidad de vida</b></summary>
 
-- Se juega entero con teclado, con control o con ratón ([guía](docs/navegacion.md)); la tecla **H** abre la ayuda de cada pantalla y **Ctrl+K** salta a cualquier pantalla, jugador o club.
+- Se juega entero con teclado, con control o con ratón ([guía](docs/navegacion.md)); la tecla **H** abre la ayuda de cada pantalla y **K** salta a cualquier pantalla, jugador o club.
 - Lectura fácil: texto grande, colores para daltónicos y menos movimiento.
 - 5 ranuras de guardado con guardado atómico, checksum y las tres últimas copias.
 - Actualización automática: al abrir, el juego compara su versión con la de GitHub y se actualiza solo.
@@ -248,16 +248,16 @@ en el PATH).
 
 | Dónde | Tecla |
 |---|---|
-| Cualquier pantalla | **flechas** mover · **Enter** elegir · **ESC** volver · **H** ayuda · **Ctrl+K** salto rápido · **+ −** volumen |
-| Hub | **J** jugar · **D** +1 día · **N** noticias · **← →** pestañas · **R** resultados · **M** correo · **O** opciones |
-| Dirección de equipo | **flechas** mover · **Espacio** cambiar · **[ ]** formación · **- =** estilo · **, .** mentalidad · **V** ficha · **X** comparar · **C** capitán · **A** auto · **R** reservas · **T** tácticas · **P** órdenes |
+| Cualquier pantalla | **flechas** mover · **Enter** elegir · **ESC** volver · **Espacio** pulsa el botón rojo · **H** ayuda · **K** ir a cualquier parte · **+ −** volumen |
+| Hub | **Espacio** jugar · **1 a 5** secciones · **E** equipo · **P** plantilla · **D** +1 día · **M** correo · **N** noticias · **R** resultados · **S** guardar · **O** opciones |
+| Dirección de equipo | **flechas** mover · **Enter** cambiar · **Espacio** confirmar · **[ ]** formación · **- =** estilo · **, .** mentalidad · **V** ficha · **X** comparar · **C** capitán · **A** auto · **R** reservas · **T** tácticas · **P** órdenes |
 | Plantilla | **Enter** ficha · **X** comparar · **B** capitán · **N** dorsal · **C** curso · **R** renovar · **T** vender · **P** prestar · **L** liberar |
 | Historial de carrera | **R** rivales · **L** logros · **B** libro de historias |
 | Partido en vivo | **P** pausa · **V** velocidad · **T** táctica · **R** rival · **1-5** mentalidad · **6 7** consejos del segundo entrenador · **8** el cambio que pide · **Enter** saltar el gol o el aviso |
 | Finanzas | **T** historial de transacciones |
 | Ficha de un jugador ajeno | **F** agregar o quitar de favoritos |
 
-La barra al pie de cada pantalla muestra sus atajos. Los botones del control están en [docs/navegacion.md](docs/navegacion.md).
+La barra al pie de cada pantalla muestra las teclas principales y la última página de la ayuda (**H**) las trae todas. Los botones del control están en [docs/navegacion.md](docs/navegacion.md).
 
 ## Estructura
 
