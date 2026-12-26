@@ -247,9 +247,9 @@ def _caja_hero(screen: pygame.Surface, estado: dict, mi, c: dict) -> None:
 
     # Cifra protagonista: En caja hoy (animada al cambiar)
     saldo_vis = FC.contar(estado, 'saldo_caja', c['saldo'])
-    M.texto(screen, "EN ROJO" if c['saldo'] < 0 else "EN CAJA HOY", (x, r.y + 22), 16, 'negrita',
+    M.texto(screen, "EN ROJO" if c['saldo'] < 0 else "EN CAJA HOY", (x, r.y + 19), 16, 'negrita',
             M.ROJO if c['saldo'] < 0 else FC.SEPIA, 'midleft', ancho)
-    M.texto(screen, FC.dinero(saldo_vis), (x - 2, r.y + 68), 80, 'titulo',
+    M.texto(screen, FC.dinero(saldo_vis), (x - 2, r.y + 68), 72, 'titulo',
             M.ROJO if c['saldo'] < 0 else M.TINTA, 'midleft', ancho, 44)
     EXP.registrar((x, r.y + 10, ancho, 92), 'presupuesto')
 
@@ -399,7 +399,7 @@ def _libro(screen: pygame.Surface, estado: dict, mi, c: dict) -> None:
 
     for x0, titulo, filas, color_b in ((x, f"Entra ({FC.dinero(total_in)})", entradas, M.TINTA),
                                        (x1, f"Sale ({FC.dinero(total_out)})", salidas, M.ROJO)):
-        M.texto(screen, titulo, (x0, r.y + 82), 20, 'titulo', color_b, 'midleft', col, 16)
+        M.texto(screen, titulo, (x0, r.y + 80), 20, 'titulo', color_b, 'midleft', col, 16)
         # Cuando el club está en rojo se deja sitio abajo para la banda de advertencia
         paso = 22 if mi.balance < 0 else (26 if len(filas) <= 6 else 22)
         for i, (t, v) in enumerate(filas):
@@ -408,7 +408,7 @@ def _libro(screen: pygame.Surface, estado: dict, mi, c: dict) -> None:
                     FC.SEPIA if v == 0 else M.TINTA, 'midleft', col - 86, FC.minimo(14))
             M.texto(screen, FC.dinero(v), (x0 + col, fy), 17, 'negrita',
                     FC.SEPIA if v == 0 else (M.ROJO if color_b == M.ROJO else M.TINTA), 'midright', 82, FC.minimo(14))
-            M.barra(screen, (x0, fy + 9, col, 5), abs(v) * avance, mayor, color_b, FC.CREMA)
+            M.barra(screen, (x0, fy + 10, col, 3), abs(v) * avance, mayor, color_b, FC.CREMA)
 
     # Avisos extra debajo de Salidas (deuda del espaldarazo y sanción de la liga)
     deuda = int(c.get('deuda', 0) or 0)
