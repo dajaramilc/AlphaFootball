@@ -548,6 +548,11 @@ def cambiar_de_club(estado: dict, nuevo) -> None:
     dc.pop('objetivo_copa', None)
     dc['jornadas_en_rojo'] = 0
     dc['temporadas_en_rojo'] = 0          # v4.6.0: la quiebra era del club viejo
+    try:    # la deuda del rescate se queda con el club viejo; el nuevo arranca contador limpio
+        from alpha_football import rescate as _RES
+        _RES.al_cambiar_club(estado)
+    except Exception as e_res:
+        logger.error(f"cambiar_de_club: no se pudo actualizar el rescate: {e_res}")
     dc.pop('oferta_dt', None)             # v4.6.0: la oferta era para el DT del club viejo
     dc['confianza'] = CONFIANZA_INICIAL
     dc.setdefault('clubes_dirigidos', []).append(

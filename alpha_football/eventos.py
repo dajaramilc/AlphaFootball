@@ -610,7 +610,9 @@ POR_ID = {ev['id']: ev for ev in EVENTOS}
 
 # ---------------------------------------------------------------- sorteo y resolución
 def pendiente(estado: dict) -> Optional[dict]:
-    return next((m for m in C.bandeja(estado) if (m.get('evento') or {}).get('resuelto', 0) is None), None)
+    return next((m for m in C.bandeja(estado)
+                 if (m.get('evento') or {}).get('resuelto', 0) is None
+                 and (m.get('evento') or {}).get('id') != 'rescate_presidente'), None)
 
 
 def _candidatos(estado: dict, rng: random.Random, forzar: Optional[str] = None) -> list:
@@ -693,6 +695,9 @@ def resolver(estado: dict, msg_id: int, indice: int, rng: Optional[random.Random
     evd = (msg or {}).get('evento')
     if not evd or evd.get('resuelto') is not None:
         return []
+    if evd.get('id') == 'rescate_presidente':
+        from alpha_football import rescate as _RES
+        return _RES.responder(estado, msg, indice, rng)
     ev = POR_ID.get(evd.get('id'))
     ids = list(evd.get('protagonistas', []))
     por_id = {j.id: j for j in _plantel(estado)}
@@ -708,12 +713,18 @@ def resolver(estado: dict, msg_id: int, indice: int, rng: Optional[random.Random
     return lineas
 
 
-def resolver_pendientes(estado: dict, rng: Optional[random.Random] = None) -> int:
+def resolver_pendientes(estado: dict, rng: Optional[random.Random] = None, forzar_rescate: bool = False) -> int:
     """Los eventos sin responder se resuelven con su opción por defecto ("dejarlo pasar")."""
     n = 0
     for m in list(C.bandeja(estado)):
         evd = m.get('evento') or {}
         if evd and evd.get('resuelto') is None:
+            if evd.get('id') == 'rescate_presidente':
+                if forzar_rescate:
+                    from alpha_football import rescate as _RES
+                    if _RES.expirar_respuesta(estado, m, forzar=True):
+                        n += 1
+                continue
             resolver(estado, m['id'], (POR_ID.get(evd.get('id')) or {}).get('defecto', 0), rng)
             n += 1
     return n

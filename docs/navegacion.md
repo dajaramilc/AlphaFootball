@@ -68,7 +68,7 @@ mensaje). Las teclas dibujadas de la barra y de los botones salen de `ui/teclas.
 | cantera_screen | Dirección | Pestañas (Tab / LB RB), cartas, subir, plan (P), prestar (T), contrato (C), liberar, decidir (D, y 1 2 3 adentro), partido en viñetas (V), volver | — |
 | ciudad_screen | Propio | Las 10 instalaciones (flechas, Tab / LB RB); a la derecha del todo, los botones de la ficha (↑ ↓, Enter): especialidad (X), encargado (E), informe del rival (I), construir (Enter / C) y suceso (S). Ventanas: ← → o ↑ ↓, Enter, Esc. La inauguración se salta con cualquier tecla; volver | — |
 | calendario_screen | Dirección | Días (simular hasta ahí), meses, volver | — |
-| buscador_screen | Dirección | Nombre, filtros, orden, resultados, fichar, préstamo, favorito | — |
+| buscador_screen | Dirección | Nombre, filtros, en oferta, orden, resultados, fichar, préstamo, favorito | — |
 | favoritos_screen | Dirección | Buscar, tablero de tarjetas (↑ ↓ de a tres), propuestas (foto = ficha, seguir), fichar, préstamo, ficha, quitar | — |
 | historial_pases_screen | Dirección | Pestañas, filtros, columnas, los tres más caros, pases (↑ ↓; Enter abre la ficha), volver | — |
 | ojeador_screen | Propio | Fichar, ficha (V), favorito (F / X), volver; sin informes, las líneas flojas | — |
@@ -77,7 +77,7 @@ mensaje). Las teclas dibujadas de la barra y de los botones salen de `ui/teclas.
 | notificaciones_screen | Dirección | Lo más urgente, los demás papeles, los dos sobres, volver; V ficha | — |
 | noticias_screen | Propio | Lista, ficha, botón de la noticia, favorito | — |
 | despido_screen | Propio | Elegir club | — |
-| finanzas_screen | Dirección | Espaldarazo, historial, volver | — |
+| finanzas_screen | Dirección | Rescate (P: pagar todo), espaldarazo, historial, volver | — |
 | patrocinios_screen | Dirección | Espacios, ofertas, firmar, prima, negociar, rescindir | — |
 | negociacion_screen | Propio | Ofertar, cláusula, montos (X = teclado), contrato, ficha (V), favorito, volver | X abre el teclado solo en la oferta al club |
 | contrato_dt_screen | Propio | Ofertas, aceptar, rechazar (R / X), volver | — |

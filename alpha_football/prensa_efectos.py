@@ -201,6 +201,13 @@ def armar(estado: dict, conf: dict, ctx: dict, pregunta_motivo: dict, clave_banc
             if tratos[peor] <= TRATO_MALO:                                  # un medio molesto va a reclamar
                 q = rng.choice(BANCO_MEDIOS['mal_trato'])
                 agregar(_llenar(q, dict(marcas, medio=MEDIOS[peor]['nombre'])), medio=peor)
+            try:    # pregunta sobre la deuda del rescate mientras debas
+                from alpha_football import rescate as _RES
+                preg_res = _RES.preguntas_prensa(estado)
+                if preg_res:
+                    agregar(_llenar(rng.choice(preg_res), marcas))
+            except Exception as e_res:
+                logger.error(f"prensa: no se pudo agregar pregunta de rescate: {e_res}")
             propias = P.BANCO[motivo]['pre'] if fase == 'pre' else P._grupo_post(motivo, clave_banco)
             uno_de(propias, marcas)                                         # (b) otra del mismo motivo
             for grupo in _contextuales(estado, ctx_hoy, fase, resultado, motivo):     # (c) lo que también se cumple

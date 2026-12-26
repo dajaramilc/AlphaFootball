@@ -129,6 +129,8 @@ def ingresos_fin_temporada(estado: dict, rng: Optional[random.Random] = None, pa
         for eq in liga.equipos:
             for j in eq.jugadores:
                 j.remate = False          # el remate dura hasta la temporada siguiente
+                j.rebaja_pct = 0          # las rebajas por apuros también se limpian al cerrar
+                j.rebaja_motivo = ""
             if eq is mi_equipo:
                 continue  # el user cobra por jornada (finanzas.procesar_jornada)
             if ECO.realista(estado):
@@ -305,6 +307,12 @@ def cuentas(estado: dict, eq: Any, tipo: str, division: int) -> tuple[int, int, 
     gasto = ECO.masa_salarial_ia(estado, eq) + sueldo_dt(dt_de(estado, eq))
     margen = int(getattr(eq, 'balance', 0) or 0) + int(ingresos * VARIACION_INGRESOS_IA[0]) - gasto
     return ingresos, gasto, margen
+
+
+def en_apuros(estado: dict, eq: Any, tipo: str, div: int) -> bool:
+    """True si un club de la IA tiene caja negativa o margen negativo (con caché por jornada)."""
+    from alpha_football import rebajas as _REB
+    return _REB.en_apuros(estado, eq, tipo, div)
 
 
 @ECO.con_sueldos_ia
@@ -552,6 +560,11 @@ def _buscar_refuerzo(comprador: Any, tipo_c: str, div_c: int, equipos: list, mi_
                 continue
             if getattr(j, 'remate', False):    # v0.4.21.0: en remate: primero el user (resolver_remates)
                 continue
+            es_rebaja = int(getattr(j, 'rebaja_pct', 0) or 0) > 0
+            if es_rebaja:
+                from alpha_football import rebajas as _REB
+                if _REB.en_ventaja_usuario(estado, j):   # días de ventaja para el usuario antes de que la IA compre
+                    continue
             if traspasado_en_ventana(estado, j):   # ya cambió de club en esta ventana
                 continue
             if getattr(j, 'lesion_dias', 0) > 0:
@@ -566,9 +579,12 @@ def _buscar_refuerzo(comprador: Any, tipo_c: str, div_c: int, equipos: list, mi_
             if cambio_reciente(estado, j) and rng.random() >= FACTOR_CAMBIO_RECIENTE:
                 continue
             precio = precio_compra(j)
+            if es_rebaja:
+                from alpha_football import rebajas as _REB
+                precio = _REB.precio_con_rebaja(j, precio)
             if top3 is None:
                 top3 = sorted(vendedor.jugadores, key=lambda x: x.overall, reverse=True)[:3]
-            if any(j is t for t in top3):
+            if not es_rebaja and any(j is t for t in top3):
                 # v0.4.26.0: el club vende a sus 3 mejores con ×FACTOR_FIGURA_IA de la probabilidad
                 if rng.random() >= FACTOR_FIGURA_IA:
                     continue
@@ -619,6 +635,8 @@ def _traspasar(jugador: Any, vendedor: Any, comprador: Any, precio: int, tipo_c:
         from alpha_football.models import ajustar_goles_por_liga
         ajustar_goles_por_liga(jugador, estado, vendedor, comprador)
     jugador.salida_forzada = False      # v4.4.0: ya salió del club que descendió (no se revende)
+    jugador.rebaja_pct = 0              # al cambiar de club se borra la rebaja
+    jugador.rebaja_motivo = ""
     # Los índices de una alineación guardada ya no valen: la IA vuelve a su mejor once.
     for eq in (vendedor, comprador):
         if getattr(eq, 'alineacion_activa', None) is not None:
@@ -730,6 +748,8 @@ def ronda_fichajes_ia(estado: dict, modo: str = 'ventana',
             asegurar_minimo_ia(estado)
             resolver_remates(estado, azar)       # v0.4.21.0: sin reloj, los plazos vencen aquí
             saneo = sanear_ia(estado, azar)      # ya quedó en mercado_ia_log
+            from alpha_football import rebajas as _REB
+            _REB.actualizar_mercado(estado, azar)
     except Exception as e_san:
         logger.error(f"No se pudo sanear a la IA antes de la ronda: {e_san}")
     for comprador, tipo_c, div_c in compradores:

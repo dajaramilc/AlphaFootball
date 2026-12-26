@@ -398,6 +398,11 @@ def revisar_dia(estado: dict, fecha: date) -> Optional[str]:
         resolver_remates(estado)     # v0.4.21.0: vencido el plazo, los rematados que no fichaste se van
     except Exception as e:
         logger.error(f"dias: no se pudieron completar las plantillas de la IA: {e}", exc_info=True)
+    try:    # clubes de la IA en apuros: rebajas al abrir ventana, limpieza al cerrar o recuperarse
+        from alpha_football import rebajas as _REB
+        _REB.actualizar_mercado(estado)
+    except Exception as e:
+        logger.error(f"dias: no se pudieron actualizar las rebajas del mercado: {e}", exc_info=True)
     try:
         if T.es_dia_de_ronda(estado, fecha):
             from alpha_football.mercado_ia import ronda_fichajes_ia

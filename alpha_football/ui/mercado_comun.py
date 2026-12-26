@@ -123,6 +123,9 @@ def franja_estado(screen, estado: dict) -> None:
     mi, r = estado.get('mi_equipo'), R_ESTADO
     M.insignia(screen, mi, (r.x + 22, r.centery), 46)
     saldo = int(getattr(mi, 'balance', 0) or 0)
+    from alpha_football import rescate
+    if rescate.tiene_deuda(estado):          # debiéndole al presidente solo se ficha con lo que entró por ventas
+        saldo = min(saldo, rescate.bolsa_ventas(estado))
     d = M.texto(screen, M_dinero(contar(estado, 'caja', saldo)), (r.x + 54, r.centery + 2), 52, 'titulo',
                 M.ROJO_CLARO if saldo < 0 else M.PAPEL, 'midleft', 230)
     M.texto(screen, "para", (d.right + 12, r.centery - 9), 17, 'negrita', AZUL_CLARO, 'midleft')

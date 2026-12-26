@@ -405,6 +405,12 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                     accion = elegida.get('accion') if elegida else None
                     if accion and accion.get('pantalla'):
                         estado['noticias_sel'] = max(0, min(sel, total - 1))
+                        if accion.get('solo_ofertas') and accion['pantalla'] == 'buscador_screen':
+                            from alpha_football.ui import buscador_screen as _BS
+                            b = _BS._estado_busq(estado)
+                            b['filtros'] = dict(_BS.FILTROS_BASE, solo_ofertas=True)
+                            b['orden'], b['desc'], b['buscado'], b['sel'], b['scroll'] = 'ovr', True, True, 0, 0
+                            estado.pop('busq_resultados', None)
                         return accion['pantalla']
             elif ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
                 click = ev.pos
@@ -437,6 +443,12 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                     accion = elegida.get('accion') if elegida else None
                     if accion and accion.get('pantalla') and R_ACCION.collidepoint(click):
                         estado['noticias_sel'] = sel
+                        if accion.get('solo_ofertas') and accion['pantalla'] == 'buscador_screen':
+                            from alpha_football.ui import buscador_screen as _BS
+                            b = _BS._estado_busq(estado)
+                            b['filtros'] = dict(_BS.FILTROS_BASE, solo_ofertas=True)
+                            b['orden'], b['desc'], b['buscado'], b['sel'], b['scroll'] = 'ovr', True, True, 0, 0
+                            estado.pop('busq_resultados', None)
                         return accion['pantalla']
         estado['noticias_sel'] = sel
         if click:

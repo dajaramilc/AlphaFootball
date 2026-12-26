@@ -168,9 +168,14 @@ def ritmo_caja(estado: dict, c: dict) -> dict:
         aguante_min = max(0, (saldo - minimo_req) // gasto_j) if saldo >= minimo_req else 0
         aguante_cero = max(0, saldo // gasto_j) if saldo >= 0 else 0
 
-    if saldo < 0:
-        quedan_venta = max(0, F.JORNADAS_ROJO_VENTA - int(c.get('en_rojo', 0) or 0))
-        resumen = f"En rojo: queda{'n' if quedan_venta != 1 else ''} {quedan_venta} fecha{'s' if quedan_venta != 1 else ''} antes de venta forzada."
+    ult = (c.get('rescate') or {}).get('ultimatum')
+    if ult:
+        q = int(ult.get('restantes', 0) or 0)
+        resumen = f"Ultimátum financiero: queda{'n' if q != 1 else ''} {q} fecha{'s' if q != 1 else ''} para salir del rojo."
+        urgente = True
+    elif saldo < 0:
+        quedan_res = max(0, F.JORNADAS_ROJO_VENTA - int(c.get('en_rojo', 0) or 0))
+        resumen = f"En rojo: queda{'n' if quedan_res != 1 else ''} {quedan_res} fecha{'s' if quedan_res != 1 else ''} antes del rescate."
         urgente = True
     elif restantes == 0:
         resumen = "Temporada cerrada: no quedan jornadas de liga."
@@ -386,14 +391,25 @@ def cuentas(estado: dict) -> dict:
         sancion = SL.activa(estado)
     except Exception as e:
         logger.error(f"No se pudo leer la sanción de la liga: {e}")
+    rescate_info = {'activo': False, 'deuda': 0, 'cuota': 0, 'cuotas_restantes': 0,
+                    'bolsa_ventas': 0, 'pago_hoy': 0, 'sin_recargo': False, 'bloqueo_sueldo': False, 'ultimatum': None}
+    try:
+        from alpha_football import rescate as RES
+        rescate_info = RES.info(estado)
+    except Exception as e:
+        logger.error(f"No se pudo leer el estado de rescate: {e}")
     libre = tope - masa if tope else 0
     gastable = max(0, min(saldo - minimo, proyeccion - minimo))
+    if rescate_info.get('activo'):
+        gastable = min(gastable, int(rescate_info.get('bolsa_ventas', 0) or 0))
     if sancion:
         motivo = "La liga te prohíbe fichar esta temporada."
     elif saldo < 0:
         motivo = "Estás en rojo: primero vende."
     elif tope and libre <= 0:
         motivo = "No te cabe ni un sueldo más."
+    elif rescate_info.get('activo'):
+        motivo = f"Rescate ({dinero(rescate_info['deuda'])}): solo ventas ({dinero(rescate_info['bolsa_ventas'])})."
     elif not gastable:
         motivo = "Gastar ahora te deja bajo el saldo mínimo."
     else:
@@ -404,6 +420,7 @@ def cuentas(estado: dict) -> dict:
     return {'obj': obj, 'saldo': saldo, 'masa': masa, 'tope': tope, 'libre': libre, 'minimo': minimo, 'deuda': deuda,
             'jugados': jugados, 'restantes': restantes, 'puesto': puesto(liga, mi), 'meta': int(obj.get('pos_max', 99)),
             'proyeccion': proyeccion, 'gastable': gastable, 'motivo': motivo, 'sancion': sancion,
+            'rescate': rescate_info,
             'vencen': sum(1 for j in jugadores if int(getattr(j, 'contrato_anios', 2) or 0) <= 1
                           and not getattr(j, 'prestamo', None)),
             'patro_libres': libres, 'mantenimiento': mantenimiento, 'en_rojo': int((estado.get('datos_carrera') or {}).get('jornadas_en_rojo', 0) or 0)}
@@ -411,6 +428,11 @@ def cuentas(estado: dict) -> dict:
 
 def veredicto(estado: dict, c: dict) -> tuple:
     """(nivel 'bien'|'ojo'|'peligro', titular, por qué): qué pasaría si la temporada cerrara hoy."""
+    ult_fin = (c.get('rescate') or {}).get('ultimatum')
+    if ult_fin:
+        q = int(ult_fin.get('restantes', 0) or 0)
+        return ('peligro', "Peligro: ultimátum financiero.",
+                f"No hay más rescates. Te queda{'n' if q != 1 else ''} {q} jornada{'s' if q != 1 else ''} para salir del rojo o te echan.")
     ped = D.pedido_activo(estado)
     if ped and ped.get('tipo') == 'ultimatum':
         quedan = max(0, int(ped.get('hasta', 0)) - c['jugados'])
@@ -447,9 +469,17 @@ def veredicto(estado: dict, c: dict) -> tuple:
 def alertas(estado: dict, c: dict) -> list:
     """[(qué pasa, texto del botón, adónde)] de lo más urgente a lo menos. Siempre hay al menos una línea."""
     out = []
-    if c['saldo'] < 0:
-        out.append((f"En rojo: {c['en_rojo']} de {F.JORNADAS_ROJO_VENTA} jornadas. Al llegar, venden a tu mejor jugador.",
+    res = c.get('rescate') or {}
+    if res.get('ultimatum'):
+        q = int(res['ultimatum'].get('restantes', 0) or 0)
+        out.append((f"Ultimátum financiero: {q} jornada{'s' if q != 1 else ''} para salir del rojo o despido.",
                     "VENDER", 'contratos'))
+    elif c['saldo'] < 0:
+        out.append((f"En rojo: {c['en_rojo']} de {F.JORNADAS_ROJO_VENTA} jornadas. A la cuarta entra el rescate del presidente.",
+                    "VENDER", 'contratos'))
+    if res.get('activo'):
+        out.append((f"Rescate pendiente: debes {dinero(res['deuda'])} ({res['cuotas_restantes']} cuotas). Solo fichas con ventas.",
+                    "", ''))
     if c['sancion']:
         out.append(("La liga te sancionó: nada de fichajes, libres ni préstamos.", "", ''))
     if c['tope'] and c['masa'] > c['tope']:

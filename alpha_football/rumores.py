@@ -183,6 +183,8 @@ def _cumplir_user(estado: dict, r: dict) -> bool:
             or int(getattr(comprador, 'balance', 0) or 0) < precio):
         return False
     oferta = {'jugador': j, 'comprador': comprador, 'monto': precio}
+    from alpha_football import rebajas as _REB
+    _REB.aplicar_oferta_user(estado, oferta)
     estado.setdefault('ofertas_recibidas', []).append(oferta)
     try:
         from alpha_football.ui.match_screen import _correo_oferta

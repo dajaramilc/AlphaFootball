@@ -481,65 +481,6 @@ def quitar_de_plantilla(equipo, jugador) -> None:
         logger.error(f"No se pudo reindexar la alineación: {e}")
 
 
-def vender_mejor(estado: dict) -> Optional[str]:
-    """Venta forzada por la directiva: el más valioso al club más rico, al 80% del valor."""
-    mi = estado.get('mi_equipo')
-    if mi is None or not mi.jugadores:
-        return None
-    from alpha_football import traspasos_pendientes as TP
-    from alpha_football.mercado_ia import _ultimo_portero
-    vendibles = [j for j in mi.jugadores if TP.pendiente_de(estado, j) is None   # no vender dos veces al mismo
-                 and not getattr(j, 'prestamo', None)                           # a préstamo: no se toca
-                 and not _ultimo_portero(mi, j)]                                # ni al último portero
-    if not vendibles:
-        return None
-    estrella = max(vendibles, key=_valor)
-    rivales = [e for e in _todos_los_equipos(estado) if e is not mi and e.id != mi.id]
-    if not rivales:
-        return None
-    comprador = max(rivales, key=lambda e: int(getattr(e, 'balance', 0) or 0))
-    monto = int(_valor(estrella) * VENTA_FORZADA_FRAC)
-    if not TP.mercado_abierto(estado):
-        # la venta es inmediata (la plata entra ya), pero el jugador se va cuando abra el mercado
-        aviso = TP.diferir_venta(estado, estrella, comprador, monto)
-        comprador.balance = max(0, int(comprador.balance) - monto)
-        from alpha_football.contraofertas import acreditar_venta
-        acreditar_venta(estado, estrella, comprador, monto, extra=aviso)
-        texto = (f"Quiebra: la directiva vendió a {estrella.nombre_completo} a {comprador.nombre} "
-                 f"por ${monto / 1_000_000:.1f}M (se va {TP.texto_apertura(estado)})")
-        estado.setdefault('transfer_log', []).append(texto)
-        logger.info(texto)
-        return texto
-    quitar_de_plantilla(mi, estrella)
-    comprador.jugadores.append(estrella)
-    estrella.transferible = estrella.pide_salir = False     # v3.1.0
-    try:
-        from alpha_football.models import ajustar_goles_por_liga
-        ajustar_goles_por_liga(estrella, estado, mi, comprador)
-    except Exception as e_g:
-        logger.error(f"No se pudieron ajustar los goles por liga de {estrella.nombre_completo}: {e_g}")
-    try:  # v4.4.0: se borra la escalada de salida
-        from alpha_football.salidas import limpiar as _limpiar_salida
-        _limpiar_salida(estrella)
-    except Exception as e_lim:
-        logger.error(f"No se pudo limpiar la salida: {e_lim}")
-    comprador.balance = max(0, int(comprador.balance) - monto)
-    from alpha_football.contraofertas import acreditar_venta
-    acreditar_venta(estado, estrella, comprador, monto)     # v4.4.0: 25% para el club + correo
-    try:
-        from alpha_football.negociacion import registrar_pase
-        registrar_pase(estado, estrella, mi.nombre, comprador.nombre, monto, True)
-    except Exception as e:
-        logger.error(f"No se pudo registrar la venta forzada: {e}")
-    liga_u = estado.get('liga')
-    completar_plantilla(mi, str(getattr(liga_u, 'tipo', '') or ''), int(getattr(liga_u, 'division', 1) or 1))  # v2.9.1: nunca sin portero; reemplazos con contrato
-    texto = (f"Quiebra: la directiva vendió a {estrella.nombre_completo} a {comprador.nombre} "
-             f"por ${monto / 1_000_000:.1f}M")
-    estado.setdefault('transfer_log', []).append(texto)
-    logger.info(texto)
-    return texto
-
-
 def procesar_jornada(estado: dict, es_local: bool, gf: int, gc: int) -> dict:
     """Cobros y pagos de una jornada de liga del user + control de quiebra."""
     mi, liga = estado.get('mi_equipo'), estado.get('liga')
@@ -591,32 +532,12 @@ def procesar_jornada(estado: dict, es_local: bool, gf: int, gc: int) -> dict:
         ciudad.revisar_jornada(estado)
     except Exception as e_obra:
         logger.error(f"Error en el mantenimiento de la ciudad: {e_obra}")
-    dc = estado.setdefault('datos_carrera', {})
     estado.pop('aviso_finanzas', None)
-    from alpha_football import correo as C
-    ir = C.accion('finanzas_screen', "VER FINANZAS")
-    if mi.balance < 0:
-        dc['jornadas_en_rojo'] = n_rojo = int(dc.get('jornadas_en_rojo', 0)) + 1
-        if n_rojo >= JORNADAS_ROJO_VENTA:
-            dc['jornadas_en_rojo'] = 0
-            texto = vender_mejor(estado) or "Quiebra: no se pudo vender a nadie."
-            estado['aviso_finanzas'] = texto
-            C.enviar(estado, 'directiva', "Venta forzada por deudas",
-                     f"Tras {JORNADAS_ROJO_VENTA} jornadas consecutivas con saldo negativo, la directiva se ha "
-                     f"visto obligada a vender. {texto}", ir)
-        else:
-            faltan = JORNADAS_ROJO_VENTA - n_rojo
-            estado['aviso_finanzas'] = aviso = (f"Saldo negativo: en {faltan} jornada{'s' if faltan != 1 else ''} "
-                                                f"la directiva venderá a tu mejor jugador")
-            C.enviar(estado, 'directiva',
-                     "Saldo negativo" if n_rojo == 1 else f"Siguen los números rojos ({n_rojo}/{JORNADAS_ROJO_VENTA})",
-                     f"El saldo del club es de −${abs(mi.balance) / 1_000_000:.1f}M. {aviso}. Le rogamos que "
-                     "venda jugadores o reduzca la masa salarial para volver a números positivos.", ir)
-    else:
-        if int(dc.get('jornadas_en_rojo', 0) or 0) > 0:
-            C.enviar(estado, 'directiva', "Saldo recuperado",
-                     "El club ha vuelto a números positivos, por lo que se cancela la venta forzada.", ir)
-        dc['jornadas_en_rojo'] = 0
+    try:   # rescate del presidente (en vez de venta forzada) y cuotas de deuda
+        from alpha_football import rescate as _RES
+        _RES.procesar_jornada(estado)
+    except Exception as e_res:
+        logger.error(f"Error en el rescate financiero: {e_res}")
     return {'patrocinio': patrocinio, 'taquilla': taquilla, 'salarios': salarios, 'camisetas': camisetas,
             'mantenimiento': mantenimiento}
 
@@ -936,6 +857,11 @@ def cierre_temporada(estado: dict) -> list:
                              C.accion('finanzas_screen', "VER FINANZAS"))
         else:
             dc['temporadas_en_rojo'] = 0
+    try:    # la deuda del rescate pasa de temporada; caduca el perdón del recargo
+        from alpha_football import rescate as _RES
+        _RES.al_cerrar_temporada(estado)
+    except Exception as e_res:
+        logger.error(f"Error cerrando el rescate de la temporada: {e_res}")
     try:    # v0.4.11.0: presupuesto nuevo (+ ahorro); va después del control de números rojos
         aplicar_presupuesto_temporada(estado)
     except Exception as e_pres:

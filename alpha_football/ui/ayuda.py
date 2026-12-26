@@ -1017,6 +1017,7 @@ def _ayuda_buscador(estado: dict) -> list:
         (_union([r['buscar'], r['limpiar']]), "Buscar / limpiar", "BUSCAR aplica los filtros; LIMPIAR los borra todos."),
         (B.R_FILTROS, "Filtros", "Abre los rangos de edad, media, potencial y precio."),
         (B.R_SOLO_LIBRES, "Solo agentes libres", "Muestra solo jugadores sin club (se fichan sin pagar traspaso)."),
+        (B.R_EN_OFERTA, "En oferta", "Filtra jugadores rebajados por clubes en apuros y remates, ordenados por media."),
         (R(24, B.Y_FICHAS, 540, 28), "Notas", "Cada filtro puesto es una nota amarilla: un clic y se quita."),
         (_union(v for k, v in r.items() if k.startswith('orden_')), "Ordenar",
          "Clic en el título de la columna para ordenar; otro clic invierte."),
@@ -1410,18 +1411,27 @@ def _ayuda_finanzas(estado: dict) -> list:
             (F.R_LISTA, "Desplazar", "Rueda del ratón o ↑ ↓ RePág AvPág."),
             (F._volver(), "Volver", "Regresa a FINANZAS (también T o ESC)."),
         ]
-    return [
+    from alpha_football import rescate as RES
+    hay_rescate = RES.tiene_deuda(estado)
+    its = [
         _pestanas_finanzas(),
         (F.R_VEREDICTO, "¿Voy bien?", "Qué pasaría con tu puesto si la temporada cerrara hoy."),
         (F.R_SALDO, "En caja y gasto", "Tu caja de hoy en grande, cuánto puedes gastar sin bajar del mínimo, sueldos libres y valor."),
         (F.R_PROY, "Cómo cierras", "Curva de la temporada hasta el cierre, el mínimo pedido y cuántas fechas aguantas a este ritmo."),
-        (F.R_ALERTAS, "Qué hacer ahora", "Los problemas más urgentes, cada uno con su botón de acción directa."),
+        (F.R_ALERTAS, "Qué hacer ahora", "Los problemas más urgentes, cada uno con su botón de acción directa. A la cuarta en rojo entra el rescate."),
         (F.R_LIBRO, "Entradas y salidas", "Balanza y barras por concepto a la misma escala. Al inicio muestra el ritmo previsto."),
-        (F.R_ESPALDARAZO, "Espaldarazo", "Las tres ofertas lado a lado: te dan plata hoy, la meta sube y devuelves al cierre."),
-        (F.R_CAMISETAS, "Venta de camisetas",      # v0.4.26.0
+    ]
+    if hay_rescate:
+        its.append((F.R_RESCATE, "Préstamo del presidente",
+                    "Cuánto debes, cuota por jornada, cuotas restantes y botón PAGAR TODO (tecla P). Sin recargo antes del cierre."))
+    its += [
+        (F.R_ESPALDARAZO_COMPACTO if hay_rescate else F.R_ESPALDARAZO, "Espaldarazo",
+         "Las tres ofertas lado a lado: te dan plata hoy, la meta sube y devuelves al cierre."),
+        (F.R_CAM_COMPACTO if hay_rescate else F.R_CAMISETAS, "Venta de camisetas",      # v0.4.26.0
          "Popularidad 0-100: sube al superar la meta de la directiva, más tus tres marcas vigentes."),
         (F._volver(), "Volver", "Regresa al hub (también ESC)."),
     ]
+    return its
 
 
 # ---------------------------------------------------------------- negociación (por etapa)

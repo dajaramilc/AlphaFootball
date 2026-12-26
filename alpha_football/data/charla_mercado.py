@@ -128,6 +128,10 @@ CHARLA = {
     'sin_caja': (
         "Tu tesorero te patea bajo la mesa: no hay tanta plata.", "No alcanza. El tesorero se tapa la cara con la carpeta.", "Esa plata no existe. La buscamos hasta en la nevera.",
         "Tu caja dice que no. Y no lo dice bonito."),
+    # ---- el que te compra cuando estás en rojo
+    'tu_caja_roja': (
+        "Sabemos cómo está tu caja.", "Leemos los periódicos: necesitas vender.", "Con esos números rojos no estás para exigir.",
+        "Tu presidente ya nos llamó. Dos veces.", "¿Ese precio con esa deuda? Qué ternura.", "El banco te aprieta a ti, no a nosotros."),
 }
 
 

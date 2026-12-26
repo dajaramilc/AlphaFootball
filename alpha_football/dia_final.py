@@ -263,6 +263,11 @@ def cerrar(estado: dict, rng: Optional[random.Random] = None) -> dict:
         logger.error(f"dia_final: no se pudo hacer la ronda de cierre: {e}", exc_info=True)
     finally:
         _CERRANDO = False
+    try:    # al cerrar la ventana se borran las rebajas de clubes en apuros
+        from alpha_football import rebajas as _REB
+        _REB.limpiar_todo(estado)
+    except Exception as e:
+        logger.error(f"dia_final: no se pudieron limpiar las rebajas: {e}")
     b['horas'] = 0
     try:
         from alpha_football.ui import aviso_mercado as AM

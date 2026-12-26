@@ -65,7 +65,7 @@ def _borrar(estado: dict, m: dict) -> None:
     """v0.4.10.0: borrar un evento sin responder no esquiva la consecuencia: se aplica la de por defecto."""
     if _evento_pendiente(m):
         from alpha_football import eventos as EV
-        EV.resolver_pendientes(estado)
+        EV.resolver_pendientes(estado, forzar_rescate=True)
     C.borrar(estado, m['id'])
 
 
@@ -219,7 +219,7 @@ def _dibujar_carta(screen, estado: dict, m: dict, opc: int, mouse_pos) -> None:
         limite = _rect_accion().y - (104 if evd else 14)
     _dibujar_cuerpo(screen, estado, m, R_MSG.x + 20 + dx, limite, quien)
 
-    if acc.get('pantalla'):
+    if acc.get('pantalla') and not _evento_pendiente(m):
         M.boton(screen, _rect_accion(), acc.get('texto', 'IR'), _rect_accion().collidepoint(mouse_pos), principal=True)
     if _evento_pendiente(m):
         rs = rects_evento(len(evd['opciones']))

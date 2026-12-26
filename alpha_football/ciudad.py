@@ -497,6 +497,10 @@ def puede_construir(estado: dict, k: str) -> tuple:
         return False, "Ya está al máximo. No hay más que pedir."
     if len(c['obras']) >= MAX_OBRAS:
         return False, f"Ya hay {MAX_OBRAS} obras: el capataz no se parte en tres."
+    from alpha_football import rescate as _RES
+    bloqueo = _RES.motivo_bloqueo_obra(estado)
+    if bloqueo:
+        return False, bloqueo
     saldo = int(getattr(estado.get('mi_equipo'), 'balance', 0) or 0)
     falta = costo(estado, k) - ayuda_directiva(estado, k) - saldo
     if falta > 0:
