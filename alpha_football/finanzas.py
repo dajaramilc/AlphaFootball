@@ -16,6 +16,7 @@ from typing import Optional
 
 logger = logging.getLogger(__name__)
 from alpha_football.sanciones import sancionado as _sancionado  # noqa: E402  sanción de la competición que se juega
+from alpha_football import economia as ECO
 from alpha_football.paises import FACTOR_INGRESOS  # noqa: E402  por (liga, división); sin entrada = 1.0
 
 SALARIO_PCT_VALOR = 0.08        # v4.6.0: salario anual = 8% del valor (antes 5%: nadie quebraba)
@@ -544,6 +545,8 @@ def procesar_jornada(estado: dict, es_local: bool, gf: int, gc: int) -> dict:
     mi, liga = estado.get('mi_equipo'), estado.get('liga')
     if mi is None or liga is None:
         return {}
+    if ECO.realista(estado):
+        ECO.jornada_tv(estado)
     n = max(1, int(getattr(liga, 'num_jornadas', 10) or 10))
     medio = base_ingresos(mi, getattr(liga, 'tipo', ''), getattr(liga, 'division', 1) or 1)   # v4.6.0: según el club y su liga
     resultado = 'victoria' if gf > gc else 'derrota' if gf < gc else 'empate'
@@ -638,6 +641,9 @@ FONDO_ASCENSO_PCT = 0.50                     # del presupuesto medio de los tres
 def anotar_ascenso(estado: dict, ascendidos: list, salvados: list, tipo: str) -> None:
     """Deja anotado el fondo de cada ascendido (se entrega después de fijar los presupuestos nuevos, que
     si no lo pisarían). `salvados`: los tres últimos de 1ª que no bajaron."""
+    if ECO.realista(estado):
+        ECO.anotar_ascendidos(estado, ascendidos)
+        return
     if not salvados:
         return
     medio = sum(presupuesto_base(e, tipo, 1) for e in salvados) // len(salvados)
@@ -651,6 +657,8 @@ def anotar_ascenso(estado: dict, ascendidos: list, salvados: list, tipo: str) ->
 
 def entregar_fondo_ascenso(estado: dict, equipo) -> int:
     """Suma al saldo del club su fondo pendiente (bajo TECHO_PRESUPUESTO). Devuelve lo entregado."""
+    if ECO.realista(estado):
+        return 0
     f = ((estado.get('datos_carrera') or {}).get('fondos_ascenso') or {}).get(getattr(equipo, 'nombre', None))
     if not f or f.get('entregado'):
         return 0
@@ -678,6 +686,8 @@ def gasto_del_fondo(estado: dict, club: str, monto: int) -> None:
 def caducar_fondos_ascenso(estado: dict) -> None:
     """Pasado el cierre del mercado de inicio de su continente, el club pierde lo que no gastó del fondo
     (nunca más que su saldo positivo). Idempotente: se revisa cada día."""
+    if ECO.realista(estado):
+        return
     fondos = (estado.get('datos_carrera') or {}).get('fondos_ascenso')
     if not fondos:
         return
@@ -761,22 +771,27 @@ def aplicar_presupuesto_temporada(estado: dict) -> Optional[dict]:
     copas = (dc.get('campeones_copas') or [{}])[-1] or {}
     campeon_copa = int(copas.get('temporada', 0) or 0) == temporada - 1 and \
         mi.nombre in [v for k, v in copas.items() if k != 'temporada']
-    from alpha_football import crecimiento as CRE       # el pilar de la chequera
-    base = int(CRE.factor(estado, 'chequera') * presupuesto_base(mi, getattr(liga, 'tipo', 'betplay'), getattr(liga, 'division', 1) or 1))
-    info = presupuesto_temporada(base, int(getattr(mi, 'balance', 0) or 0),
-                                 reg.get('objetivo_resultado', '') if propio else '',
-                                 propio and reg.get('campeon_liga') == mi.nombre, campeon_copa)
     saldo_previo = int(getattr(mi, 'balance', 0) or 0)
-    ahorro = min(int(max(0, saldo_previo) * AHORRO_PCT), int(base * AHORRO_TOPE_PCT),
-                 TECHO_PRESUPUESTO - info['total'])
-    info['ahorro'] = ahorro
-    info['total'] += ahorro
-    from alpha_football import club_propio as CPR      # club creado por el user: lo que su historia pone o quita
-    extra, concepto = CPR.ajuste_presupuesto(estado, base, temporada, saldo_previo)
-    extra = min(extra, TECHO_PRESUPUESTO - info['total'])
-    info['total'] = max(0, info['total'] + extra)
+    if ECO.realista(estado):
+        info = ECO.presupuesto_usuario(estado, saldo_previo)
+        ahorro, extra, concepto = 0, info['extra'], info['concepto_extra']
+    else:
+        from alpha_football import crecimiento as CRE       # el pilar de la chequera
+        base = int(CRE.factor(estado, 'chequera') * presupuesto_base(mi, getattr(liga, 'tipo', 'betplay'), getattr(liga, 'division', 1) or 1))
+        info = presupuesto_temporada(base, int(getattr(mi, 'balance', 0) or 0),
+                                     reg.get('objetivo_resultado', '') if propio else '',
+                                     propio and reg.get('campeon_liga') == mi.nombre, campeon_copa)
+        ahorro = min(int(max(0, saldo_previo) * AHORRO_PCT), int(base * AHORRO_TOPE_PCT),
+                     TECHO_PRESUPUESTO - info['total'])
+        info['ahorro'] = ahorro
+        info['total'] += ahorro
+        from alpha_football import club_propio as CPR      # club creado por el user: lo que su historia pone o quita
+        extra, concepto = CPR.ajuste_presupuesto(estado, base, temporada, saldo_previo)
+        extra = min(extra, TECHO_PRESUPUESTO - info['total'])
+        info['total'] = max(0, info['total'] + extra)
     mi.balance = info['total']
-    anotar_movimiento(estado, f"Presupuesto de la temporada {temporada}" + (" (con ahorro)" if ahorro else ""),
+    anotar_movimiento(estado, (f"Aporte de la directiva de la temporada {temporada}" if ECO.realista(estado) else
+                       f"Presupuesto de la temporada {temporada}" + (" (con ahorro)" if ahorro else "")),
                       info['total'] - saldo_previo, 'presupuesto')      # v0.4.27.0: el reinicio también es un movimiento
     try:   # v0.4.26.0: la temporada que cierra deja huella en la popularidad de las camisetas
         resultado = reg.get('objetivo_resultado', '') if propio else ''
@@ -792,8 +807,10 @@ def aplicar_presupuesto_temporada(estado: dict) -> Optional[dict]:
         from alpha_football import correo as C
         # v0.4.14.1: sin la cuenta a la vista: solo el monto y por qué
         C.enviar(estado, 'directiva', f"Presupuesto de la temporada {temporada}",
-                 f"Este es su presupuesto para la nueva temporada, debido a sus resultados: "
-                 f"${info['total'] / 1_000_000:.1f}M."
+                 (f"La directiva aporta ${info['aporte'] / 1_000_000:.1f}M. Conservas tu caja del año anterior. "
+                  f"Caja nueva: ${info['total'] / 1_000_000:.1f}M." if ECO.realista(estado) else
+                  f"Este es su presupuesto para la nueva temporada, debido a sus resultados: "
+                  f"${info['total'] / 1_000_000:.1f}M.")
                  + (f" Incluye ${ahorro / 1_000_000:.1f}M de lo que ahorró el año pasado." if ahorro else "")
                  + (f" {concepto}: {'+' if extra > 0 else '-'}${abs(extra) / 1_000_000:.1f}M." if extra else ""),
                  C.accion('finanzas_screen', "VER FINANZAS"))
@@ -878,7 +895,8 @@ def cierre_temporada(estado: dict) -> list:
                     mult_eq = sueldo_liga(tipo_eq, div_eq)
                     if mult_eq != 1.0:
                         j.salario = salario_mercado(j, tipo_eq, div_eq)
-                    elif int(getattr(j, 'salario', 0) or 0) > int(salario_mercado(j) * 1.6):
+                    elif (int(getattr(j, 'salario', 0) or 0) > int(salario_mercado(j) * 1.6)
+                          and not (ECO.realista(estado) and id(j) in estado.get('_economia_salarios_movidos', set()))):
                         j.salario = salario_mercado(j)
                 except Exception as e_ren_ia:
                     logger.error(f"No se pudo actualizar el sueldo al renovar en la IA: {e_ren_ia}")

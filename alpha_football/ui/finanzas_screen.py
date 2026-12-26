@@ -467,6 +467,9 @@ def _motivo_sin_trato(estado: dict, obj: dict) -> str:
     from alpha_football import directiva as D, temporada as T
     if obj.get('espaldarazo'):
         return "Ya firmaste un trato esta temporada."
+    from alpha_football import economia as ECO
+    if ECO.bloqueado(estado):
+        return "No puedes firmar por incumplir el trato anterior."
     if T.segunda_mitad(estado):
         return "Solo se firma antes de la mitad de la temporada."
     if D.calif_dt(estado) < D.CALIF_ESPALDARAZO:
@@ -489,7 +492,9 @@ def _trato(screen: pygame.Surface, estado: dict, obj: dict, c: dict, mouse_pos, 
                        15, M.TINTA if calif >= D.CALIF_ESPALDARAZO else M.ROJO, 'midright')
     EXP.registrar(r_cal, 'calificacion_dt')
 
-    M.texto(screen, "Plata ahora, meta más alta y devuelves una parte al cierre.",
+    from alpha_football import economia as ECO
+    M.texto(screen, "Plata ahora, meta más alta y devolución al cierre." if ECO.realista(estado) else
+            "Plata ahora, meta más alta y devuelves una parte al cierre.",
             (x, r.y + 56), 16, 'negrita', M.TINTA, 'midleft', ancho, FC.minimo(14))
     EXP.registrar((x, r.y + 42, ancho, 28), 'espaldarazo')
 
@@ -582,7 +587,7 @@ def _ventana_trato(screen: pygame.Surface, estado: dict, obj: dict, c: dict, mou
             M.texto(screen, "ELEGIDO", (cab.right - 12, cab.centery), 16, 'negrita', M.ROJO_CLARO, 'midright')
 
         x, ancho = r.x + 16, r.width - 32
-        devuelve = int(op['monto'] * (1.0 if op['sin_subir'] else D.DEVOLUCION_ESPALDARAZO))
+        devuelve = op.get('devolucion_ok', int(op['monto'] * (1.0 if op['sin_subir'] else D.DEVOLUCION_ESPALDARAZO)))
         M.texto(screen, "Te dan ahora", (x, r.y + 62), 16, 'negrita', FC.SEPIA, 'midleft')
         M.texto(screen, f"+{FC.dinero(op['monto'])}", (x, r.y + 100), 54, 'titulo', M.TINTA, 'midleft', ancho, 30)
 
@@ -594,9 +599,11 @@ def _ventana_trato(screen: pygame.Surface, estado: dict, obj: dict, c: dict, mou
             M.texto(screen, linea, (x, r.y + 166 + k * 22), px, 'negrita', M.TINTA, 'midleft', ancho, FC.minimo(14))
 
         pygame.draw.line(screen, FC.LINEA, (x, r.y + 230), (x + ancho, r.y + 230), 1)
-        M.texto(screen, "Devuelves al cierre", (x, r.y + 246), 16, 'negrita', FC.SEPIA, 'midleft')
+        M.texto(screen, "Si cumples, devuelves" if 'devolucion_ok' in op else "Devuelves al cierre", (x, r.y + 246), 16, 'negrita', FC.SEPIA, 'midleft')
         M.texto(screen, FC.dinero(devuelve), (x, r.y + 280), 40, 'titulo', M.ROJO, 'midleft', ancho, 24)
-        if op['fase'] and not op['sin_subir']:
+        if 'devolucion_fallo' in op:
+            nota = f"Si fallas: {FC.dinero(op['devolucion_fallo'])}, -10 de calificación."
+        elif op['fase'] and not op['sin_subir']:
             nota = f"Si fallas la copa, devuelves {FC.dinero(op['monto'])}."
         elif op['sin_subir']:
             nota = "No queda meta que subir: se devuelve todo."
@@ -610,6 +617,8 @@ def _ventana_trato(screen: pygame.Surface, estado: dict, obj: dict, c: dict, mou
 
     pie = motivo or ("Toca una oferta y confirma. Nada se firma sin tu permiso." if sel is None
                      else "Revisa las cifras: el trato no se deshace.")
+    if 'devolucion_fallo' in op and not motivo:
+        pie = "Si fallas: sin aporte al cierre ni otro trato la próxima temporada."
     M.texto(screen, pie, (R_OVERLAY.x + 20, R_OVERLAY.bottom - 39), 18, 'negrita', M.ROJO if motivo else M.TINTA,
             'midleft', R_CANCELAR.x - R_OVERLAY.x - 36, FC.minimo(14))
     M.boton(screen, R_CANCELAR, "CERRAR (ESC)", R_CANCELAR.collidepoint(mouse_pos), px=18)
