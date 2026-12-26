@@ -7,6 +7,7 @@ Enter, Espacio o clic pasa a la siguiente gala o vuelve al hub.
 """
 from __future__ import annotations
 
+from alpha_football import sonidos
 from alpha_football.ui import navegacion
 import logging
 from datetime import date
@@ -83,6 +84,9 @@ def _con_balon(c, a, n) -> tuple:
     return 480, 290
 
 
+_sonado: dict = {}                      # premios que ya se anunciaron con fanfarria
+
+
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
     navegacion.propio()      # esta pantalla mueve su propio foco
     try:
@@ -113,6 +117,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         nombre = (PREMIOS.get(gala.get('premio')) or {}).get('nombre', "Premio de la temporada")
         mi = getattr(estado.get('mi_equipo'), 'nombre', None)
         M.papel(screen)
+        if estado.get('animaciones', True):
+            sonidos.una_vez(_sonado, f"{id(gala)}:{gala.get('premio')}", 'fanfarria')
         cab = R_PREMIO
         pygame.draw.rect(screen, M.TINTA, cab)
         M.texto(screen, nombre, (cab.x + 20, cab.centery + 3), 60, 'titulo', M.PAPEL, 'midleft', 780)

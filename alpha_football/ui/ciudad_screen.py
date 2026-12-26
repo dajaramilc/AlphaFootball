@@ -91,6 +91,8 @@ def _resolver(estado: dict, si: bool) -> None:
     conf = estado.pop('ciudad_confirma', None)
     if conf and si:
         ok, texto = C.construir(estado, conf['k'])
+        if ok and estado.get('animaciones', True):
+            sonidos.tocar('obra')
         _avisar(estado, texto, not ok)
 
 
@@ -874,6 +876,9 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             info, ms = C.INSTALACIONES[e['k']], pygame.time.get_ticks() - e['ini']
             E.estreno(screen, R_PANO, e['k'], e['a'], f"{info['nombre']} · nivel {e['a']}: {info['niveles'][e['a'] - 1]}", mi, uno, dos,
                       min(ms, E.MS_ESTRENO))
+            if not quieto and E.MS_CORTE <= ms < E.MS_ESTRENO:     # se corta la cinta (saltado, no suena)
+                sonidos.una_vez(e, 'aplauso', 'aplauso')
+                sonidos.una_vez(e, 'cohete', 'cohete', .8)
             if ms >= E.MS_ESTRENO:
                 M.etiqueta(screen, "Enter para seguir", (R_PANO.right - 14, R_PANO.bottom - 20), 16, M.TINTA, 'midright')
             return None

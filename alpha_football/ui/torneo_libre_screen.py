@@ -16,7 +16,7 @@ from typing import Optional
 
 import pygame
 
-from alpha_football import identidad, paises as P, plantillas_torneo as PT, torneo_libre as TL
+from alpha_football import identidad, paises as P, plantillas_torneo as PT, sonidos, torneo_libre as TL
 from alpha_football.ui import camiseta, copa_arte as A, dos_tintas as D, manga as M, navegacion, pantalla_carga, rueda
 
 logger = logging.getLogger(__name__)
@@ -738,6 +738,7 @@ def _vista_sorteo(screen, c: dict, estado: dict) -> None:
             else:
                 j = ui['marcado']
                 orden[i], orden[j] = orden[j], orden[i]
+                sonidos.tocar('papel')
                 ui['marcado'] = None
 
     if ui['formato'] == 'grupos':
