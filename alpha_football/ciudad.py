@@ -34,45 +34,45 @@ MAX_OBRAS = 2
 ORDEN_VIEJO = ('estadio', 'entrenamiento', 'academia', 'clinica', 'gimnasio', 'tienda', 'ojeadores')
 ORDEN = ORDEN_VIEJO + ('residencia', 'analisis', 'plaza')
 
-# nombre, corto, qué hace, peso del costo y del mantenimiento, peso de los días, nombre de cada nivel
+# nombre, corto, qué hace, peso del costo y del mantenimiento, nombre de cada nivel
 INSTALACIONES = {
-    'estadio': {'nombre': "Estadio", 'peso': 1.4, 'dias': 1.5,
+    'estadio': {'nombre': "Estadio", 'peso': 1.4,
                 'hace': "Más aforo: más taquilla y un empujón cuando juegas en casa.",
                 'niveles': ("Potrero con caseta", "Tribuna de madera", "Estadio de barrio", "Estadio techado",
                             "Coliseo de gala")},
-    'entrenamiento': {'nombre': "Campo de entrenamiento", 'peso': 1.0, 'dias': 1.0,
+    'entrenamiento': {'nombre': "Campo de entrenamiento", 'peso': 1.0,
                       'hace': "Los jugadores mejoran más rápido al entrenar y al jugar.",
                       'niveles': ("Lote con dos piedras", "Media cancha", "Cancha reglamentaria",
                                   "Dos canchas y gradería", "Centro de alto nivel")},
-    'academia': {'nombre': "Academia", 'peso': 1.0, 'dias': 1.0,
+    'academia': {'nombre': "Academia", 'peso': 1.0,
                  'hace': "La cantera trae pelados mejores y con más techo.",
                  'niveles': ("Escuelita de barrio", "Casa de juveniles", "Colegio de fútbol", "Campus juvenil",
                              "La fábrica de cracks")},
-    'clinica': {'nombre': "Clínica", 'peso': 0.7, 'dias': 0.9,
+    'clinica': {'nombre': "Clínica", 'peso': 0.7,
                 'hace': "Lesiones menos frecuentes y más cortas.",
                 'niveles': ("Carpa con botiquín", "Consultorio", "Clínica deportiva", "Centro médico",
                             "Hospital con helipuerto")},
-    'gimnasio': {'nombre': "Gimnasio", 'peso': 0.7, 'dias': 0.9,
+    'gimnasio': {'nombre': "Gimnasio", 'peso': 0.7,
                  'hace': "La plantilla recupera energía más rápido.",
                  'niveles': ("Llanta y dos tarros", "Cuartico de pesas", "Gimnasio", "Gimnasio con bóveda",
                              "Spa de campeones")},
-    'tienda': {'nombre': "Tienda y museo", 'peso': 0.9, 'dias': 1.0,
+    'tienda': {'nombre': "Tienda y museo", 'peso': 0.9,
                'hace': "Vende más camisetas y saca más a los patrocinadores.",
                'niveles': ("Carrito de camisetas", "Tiendita", "Tienda oficial", "Tienda y museo",
                            "Templo del hincha")},
-    'ojeadores': {'nombre': "Red de ojeadores", 'peso': 0.6, 'dias': 0.8,
+    'ojeadores': {'nombre': "Red de ojeadores", 'peso': 0.6,
                   'hace': "El ojeador informa más seguido y afina mejor el talento joven.",
                   'niveles': ("Un señor con binóculos", "Torre de observación", "Oficina con mapa",
                               "Central con antena", "Radar mundial")},
-    'residencia': {'nombre': "Residencia y comedor", 'peso': 0.7, 'dias': 0.9,
+    'residencia': {'nombre': "Residencia y comedor", 'peso': 0.7,
                    'hace': "Cada semana le sube la moral al que anda bajoneado.",
                    'niveles': ("Carpa y olla común", "Casa de huéspedes", "Residencia con comedor", "Hotel del club",
                                "Hotel con chef propio")},
-    'analisis': {'nombre': "Sala de análisis", 'peso': 0.6, 'dias': 0.8,
+    'analisis': {'nombre': "Sala de análisis", 'peso': 0.6,
                  'hace': "Estudia al próximo rival y da una pequeña ventaja en cada partido.",
                  'niveles': ("Un televisor prestado", "Cuarto de videos", "Sala con pizarra", "Centro de datos",
                              "Cerebro del club")},
-    'plaza': {'nombre': "Plaza del hincha", 'peso': 0.6, 'dias': 0.8,
+    'plaza': {'nombre': "Plaza del hincha", 'peso': 0.6,
               'hace': "La previa deja plata y la gente contenta calma a la directiva.",
               'niveles': ("Esquina con empanadas", "Parquecito", "Plaza con tarima", "Bulevar del hincha",
                           "Gran plaza con fuente")},
@@ -80,7 +80,12 @@ INSTALACIONES = {
 AFORO = (1_500, 9_000, 22_000, 42_000, 75_000)
 
 COSTO_NIVEL = {2: 0.05, 3: 0.08, 4: 0.12, 5: 0.16}     # × ingresos base del club × peso
-DIAS_NIVEL = {2: 45, 3: 60, 4: 90, 5: 120}             # × peso de días
+DIAS_OBRA = {
+    'estadio': {2: 90, 3: 150, 4: 230, 5: 320},
+    **{k: {2: 50, 3: 75, 4: 110, 5: 150} for k in ('entrenamiento', 'academia', 'tienda', 'residencia')},
+    **{k: {2: 40, 3: 60, 4: 90, 5: 125} for k in ('clinica', 'gimnasio')},
+    **{k: {2: 25, 3: 40, 4: 60, 5: 90} for k in ('ojeadores', 'analisis', 'plaza')},
+}
 MANTENIMIENTO = 0.004                                   # por temporada, por nivel extra, × base × peso
 
 PASO_TAQUILLA = 0.12
@@ -117,12 +122,12 @@ CONFIANZA_AYUDA, AYUDA_FRAC = 75, 0.25                  # directiva contenta: pa
 PROB_RETRASO = 0.12
 CAPATAZ = "Don Ramiro, el capataz"
 EXCUSAS = (
-    "El cemento llegó, pero llegó llorando: se nos mojó en el camino. Van {d} días más.",
-    "El maestro de obra se fue a ver un partido de la selección del barrio y volvió tres días después. {d} días más.",
-    "Encontramos un balón enterrado desde 1962. Lo estamos tratando como patrimonio. {d} días más.",
-    "La grúa se enamoró del poste de luz y no quiere soltarlo. {d} días más, mientras conversan.",
-    "Los ladrillos vinieron en talla pequeña. Ya pedimos los de adulto. {d} días más.",
-    "Un perro se apropió de la mezcladora y negociamos con él a punta de salchichón. {d} días más.",
+    "El cemento llegó, pero llegó llorando: se nos mojó en el camino. Van {d} más.",
+    "El maestro de obra se fue a ver un partido de la selección del barrio y volvió tres días después. {d} más.",
+    "Encontramos un balón enterrado desde 1962. Lo estamos tratando como patrimonio. {d} más.",
+    "La grúa se enamoró del poste de luz y no quiere soltarlo. {d} más, mientras conversan.",
+    "Los ladrillos vinieron en talla pequeña. Ya pedimos los de adulto. {d} más.",
+    "Un perro se apropió de la mezcladora y negociamos con él a punta de salchichón. {d} más.",
 )
 
 
@@ -310,6 +315,11 @@ def talla_estadio(estado: Optional[dict], equipo) -> str:
     return {1: 'p', 2: 'm'}.get(nivel_estadio(estado, equipo), '')
 
 
+def media_bandeja(estado: dict) -> float:
+    obra = next((o for o in _datos(estado).get('obras', []) if o.get('k') == 'estadio'), None)
+    return 0.5 if obra and obra['hechos'] * 2 >= obra['total'] else 0.0
+
+
 def suma(estado: dict, efecto: str) -> float:
     """Todo lo que la ciudad le agrega a un efecto: niveles construidos, especialidades, encargados y parejas.
     0 sin nada de eso."""
@@ -318,6 +328,8 @@ def suma(estado: dict, efecto: str) -> float:
         if not c:
             return 0.0
         total = sum(paso * (extra(estado, k) + _rasgo(c, k, 'nivel', 0.0)) for k, paso in PASOS.get(efecto, ()))
+        if efecto == 'taquilla':
+            total += PASO_TAQUILLA * media_bandeja(estado)
         for k, elegidas in (c.get('ramas') or {}).items():
             for corte, letra in elegidas.items():
                 if int(c['nivel'].get(k, 1)) >= int(corte):
@@ -395,7 +407,19 @@ def dias(estado: dict, k: str) -> int:
     n = nivel(estado, k) + 1
     if n > NIVEL_MAX:
         return 0
-    return int(round(DIAS_NIVEL[n] * INSTALACIONES[k]['dias'] * _rasgo(_datos(estado), k, 'dias', 1.0)))
+    return int(round(DIAS_OBRA[k][n] * _rasgo(_datos(estado), k, 'dias', 1.0)))
+
+
+def texto_duracion(dias: int) -> str:
+    if dias < 60:
+        return f"{dias} día{'s' if dias != 1 else ''}"
+    if dias < 365:
+        meses = dias // 30
+        return f"{meses} meses"
+    anos, resto = divmod(dias, 365)
+    meses = resto // 30
+    texto = f"{anos} año{'s' if anos != 1 else ''}"
+    return texto + (f" y {meses} mes{'es' if meses != 1 else ''}" if meses else '')
 
 
 def mantenimiento_de(estado: dict, k: str, niveles_extra: int) -> int:
@@ -509,7 +533,7 @@ def construir(estado: dict, k: str) -> tuple:
                            'costo': precio, 'retraso': retraso, 'avisado': False})
         c['empezadas'] = int(c.get('empezadas', 0) or 0) + 1
         extra_txt = f" La directiva puso {dinero(ayuda)}." if ayuda else ""
-        return True, f"¡Obra en marcha! {nombre} nivel {a}: {total} días.{extra_txt}"
+        return True, f"¡Obra en marcha! {nombre} nivel {a}: {texto_duracion(total)}.{extra_txt}"
     except Exception as e:
         logger.error(f"ciudad: no se pudo empezar la obra de {k}: {e}", exc_info=True)
         return False, "No se pudo empezar la obra."
@@ -537,7 +561,7 @@ def _terminar(estado: dict, c: dict, obra: dict) -> None:
             noticias.publicar(estado, 'club',
                               noticias.titular(f"{mi.nombre} estrena obra: {como.lower()}",
                                                f"{mi.nombre} estrena obra", "Se estrena obra"),
-                              f"El club entregó la obra de su {info['nombre'].lower()} (nivel {a}: {como}). "
+                              f"El club entregó la obra de su {info['nombre'].lower()} (nivel {a}: {como}) tras {texto_duracion(obra['total'])}. "
                               "El alcalde quiso salir en la foto y salió, de espaldas.",
                               importancia=4 if a >= NIVEL_MAX else 3, equipos=[mi],
                               **(estadios.lamina_noticia(estado, mi, c['nivel'][k]) if k == 'estadio' else {}))
@@ -554,6 +578,8 @@ def _avanzar_obras(estado: dict, c: dict) -> None:
             antes = date.fromisoformat(obra.get('ultimo') or h.isoformat())
         except ValueError:
             antes = h
+        hechos_antes = obra['hechos']
+        total_antes = obra['total']
         obra['ultimo'] = h.isoformat()
         obra['hechos'] += max(0, min(400, (h - antes).days))
         d = int(obra.get('retraso', 0) or 0)
@@ -562,7 +588,17 @@ def _avanzar_obras(estado: dict, c: dict) -> None:
             obra['avisado'] = True
             excusa = random.Random(f"excusa|{obra['k']}|{obra['a']}|{nombre_club(estado)}").choice(EXCUSAS)
             _correo(estado, 'club', f"Retraso en la obra: {INSTALACIONES[obra['k']]['nombre']}",
-                    excusa.format(d=d), CAPATAZ)
+                    excusa.format(d=texto_duracion(d)), CAPATAZ)
+        if obra['k'] == 'estadio':
+            avisos = obra.get('hitos', [p for p in (25, 50, 75) if hechos_antes * 100 >= total_antes * p])
+            frases = ("Ya va un cuarto: la grúa pidió abono de temporada.",
+                      "Vamos por la mitad: abrimos la primera bandeja. Traiga bufanda.",
+                      "Tres cuartos listos: hasta el cemento celebra los goles.")
+            for p, frase in zip((25, 50, 75), frases):
+                if p not in avisos and obra['hechos'] * 100 >= obra['total'] * p:
+                    _correo(estado, 'club', f"Estadio: {p}% de obra", frase, CAPATAZ)
+                    avisos.append(p)
+            obra['hitos'] = avisos
         if obra['hechos'] >= obra['total']:
             _terminar(estado, c, obra)
 
@@ -785,7 +821,7 @@ def avance_objetivo(estado: dict, oc: dict, al_cierre: bool = False) -> tuple:
         if f >= 1 and c['nivel'][k] >= meta:
             return 1.0, "¡Hecho!"
         if k in en_obra:
-            return f, f"En obra: faltan {dias_restantes(en_obra[k])} días."
+            return f, f"En obra: faltan {texto_duracion(dias_restantes(en_obra[k]))}."
         return f, f"Va en nivel {c['nivel'][k]}. Cuesta {dinero(costo(estado, k))}."
     if t == 'obra':
         hecho = int(c.get('empezadas', 0) or 0) > int(oc.get('hechas', 0) or 0)
@@ -905,8 +941,10 @@ def efectos(estado: dict, k: str, n: int) -> list:
         from alpha_football import finanzas as F
         liga = estado.get('liga')
         partidos = max(1, int(getattr(liga, 'num_jornadas', 10) or 10) / 2)
-        taq = int(_base(estado) * F.TAQUILLA_FRAC / partidos * (1 + PASO_TAQUILLA * x))
-        return [("Aforo", f"{AFORO[n - 1]:,}".replace(',', '.')), ("Taquilla por partido", dinero(taq)),
+        media = media_bandeja(estado) if n == nivel(estado, k) else 0
+        taq = int(_base(estado) * F.TAQUILLA_FRAC / partidos * (1 + PASO_TAQUILLA * (x + media)))
+        aforo = AFORO[n - 1] + (int((AFORO[n] - AFORO[n - 1]) * media) if n < NIVEL_MAX else 0)
+        return [("Aforo", f"{aforo:,}".replace(',', '.')), ("Taquilla por partido", dinero(taq)),
                 ("Empuje en casa", f"+{_pct(PASO_EMPUJE * x)}")]
     if k == 'entrenamiento':
         return [("Progreso de jugadores", f"+{_pct(PASO_DESARROLLO * x)}")]
