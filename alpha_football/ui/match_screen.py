@@ -862,7 +862,8 @@ def _abrir_charla(estado: dict, local: Any, visitante: Any, user_eq: Any) -> boo
         rival, ctx = visitante if lado == 'l' else local, estado['sim_ctx']
         dif = (estado['sim_goles_l'] - estado['sim_goles_v']) * (1 if lado == 'l' else -1)
         estado['sim_charla'] = CS.abrir(estado, 'descanso', ctx.en_cancha.get(lado, []), rival, dif, CH.favorito(user_eq, rival),
-                                        PV._partido(estado, local, visitante)['reparto'], lado)
+                                        PV._partido(estado, local, visitante)['reparto'], lado,
+                                        CH.contextos(estado, local, visitante, estado.get('match_mode') or 'liga'))
         return True
     except Exception as e:
         logger.error(f"No se pudo abrir la charla: {e}", exc_info=True)

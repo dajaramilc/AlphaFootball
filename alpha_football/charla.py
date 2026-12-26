@@ -6,6 +6,7 @@ En los partidos importantes, antes de salir y en el descanso, el técnico elige 
 
 - TONOS: calmar, exigir, motivar.
 - es_grande(estado, local, visitante, modo): ¿este partido merece charla? (clásicos, enemigos y MOTIVOS_GRANDES)
+- elegir_frases(estado, …): qué se puede decir hoy; no repite hasta agotar lo que hay (textos en data/charlas.py).
 - dar(estado, ctx, lado, tono, momento, dif, favorito, minuto): la aplica al partido y cuenta qué pasó.
 Repetir siempre el mismo tono cansa (datos_carrera['charlas']). Sin pygame.
 
@@ -17,6 +18,8 @@ import logging
 import random
 import zlib
 from typing import Optional
+
+from alpha_football.data import charlas as TX
 
 logger = logging.getLogger(__name__)
 
@@ -40,23 +43,6 @@ _CAE = {'previa_favorito': {'calmar': 0, 'exigir': 2, 'motivar': 1}, 'previa': {
         'empate_favorito': {'calmar': 0, 'exigir': 2, 'motivar': 1}, 'empate': {'calmar': 1, 'exigir': 0, 'motivar': 2},
         'perdiendo_favorito': {'calmar': -1, 'exigir': 3, 'motivar': 1}, 'perdiendo': {'calmar': 1, 'exigir': 0, 'motivar': 3},
         'goleados_favorito': {'calmar': 0, 'exigir': 2, 'motivar': 0}, 'goleados': {'calmar': 2, 'exigir': -2, 'motivar': 1}}
-
-FRASES = {
-    'previa': {'calmar': ("Respiren. Es una cancha y once tipos, igual que siempre.", "Hoy todos van a correr como locos. Nosotros, a pensar."),
-               'exigir': ("Partidos como este son los que se recuerdan. No acepto medias tintas.", "El que no quiera estar aquí, que se quite el uniforme ya."),
-               'motivar': ("Miren al de al lado. Con ese van a ganar hoy.", "Afuera hay gente que ahorró un mes para verlos. ¡Vamos por ellos!")},
-    'ganando': {'calmar': ("Vamos bien. La pelota al piso y que corran ellos.", "Nada de regalos. Esto se termina en el noventa."),
-                'exigir': ("¿Quién dijo que ya ganamos? Quiero otro gol.", "Al que se relaje lo saco. Ustedes verán."),
-                'motivar': ("¡Así, así! ¡Otro tiempo igual y lo cerramos!", "¡Los tienen contra las cuerdas, no los suelten!")},
-    'empate': {'calmar': ("Paciencia. El gol llega si no nos desordenamos.", "Tranquilos. Está para nosotros, pero sin afán."),
-               'exigir': ("Están jugando a no perder. Eso no me sirve.", "Con lo que mostraron no alcanza. Quiero el doble."),
-               'motivar': ("¡Están a un gol! ¡Uno solo!", "¡Ellos ya no dan más, se les nota! ¡A buscarlo!")},
-    'perdiendo': {'calmar': ("Cabeza arriba. Quedan cuarenta y cinco minutos, es una vida.", "Un error lo tiene cualquiera. Orden y volvemos."),
-                  'exigir': ("Eso de ahí afuera me dio vergüenza. Arréglenlo.", "¿Así quieren que los recuerden? ¡Salgan a jugar!"),
-                  'motivar': ("¡He visto remontar cosas peores con equipos peores!", "¡Un gol y se les cae el estadio encima! ¡Vamos!")},
-}
-_LE_GUSTA = {'calmar': "salió más tranquilo", 'exigir': "aceptó el reto", 'motivar': "salió encendido"}
-_LE_MOLESTA = {'calmar': "esperaba más sangre", 'exigir': "se tomó mal el regaño", 'motivar': "no le creyó nada"}
 
 
 def _datos(estado: dict) -> dict:
@@ -108,9 +94,67 @@ def situacion(momento: str, dif: int, fav: int) -> str:
     return base + ('_favorito' if fav == 1 else '')
 
 
-def frase(momento: str, dif: int, tono: str, n: int = 0) -> str:
-    fs = FRASES[grupo(momento, dif)][tono]
-    return fs[n % len(fs)]
+CONTEXTO_DE = {'copa_final': 'final', 'copa_semi': 'semi', 'clasico': 'clasico', 'titulo': 'titulo', 'titulo_cerca': 'titulo',
+               'descenso': 'descenso', 'vuelta_remontada': 'remontada'}
+TOPE_OIDAS = 400                 # frases que se recuerdan (las más viejas vuelven a servir)
+DEL_CASO = .6                    # de cada diez, seis hablan de lo que se juega hoy (si hay)
+
+
+def contextos(estado: dict, local, visitante, modo: str) -> list:
+    """De qué se puede hablar en este partido: 'final', 'clasico', 'casa', 'racha_mala'…"""
+    try:
+        from alpha_football import prensa, rivalidades
+        motivo = prensa.motivo_partido(estado, local, visitante, modo)
+        salen = [CONTEXTO_DE[motivo]] if motivo in CONTEXTO_DE else []
+        if 'clasico' not in salen and rivalidades.tipo(estado, local, visitante) == 'clasico':
+            salen.append('clasico')
+        if motivo != 'copa_final':
+            salen.append('casa' if getattr(local, 'id', None) == getattr(estado.get('mi_equipo'), 'id', -1) else 'visita')
+        racha = prensa.contexto(estado, local, visitante, modo)
+        if racha.get('racha', 0) >= prensa.RACHA_BUENA:
+            salen.append('racha_buena')
+        elif racha.get('derrotas', 0) >= prensa.RACHA_MALA or racha.get('sin_ganar', 0) >= prensa.SIN_GANAR:
+            salen.append('racha_mala')
+        return salen
+    except Exception as e:
+        logger.error(f"charla: no se pudo ver de qué hablar: {e}")
+        return []
+
+
+def _segun_marcador(momento: str, dif: int, fav: int) -> list:
+    if momento == 'previa':
+        return {1: ['favorito'], -1: ['chico']}.get(fav, [])
+    salen = ['goleando'] if dif >= 2 else ['goleados'] if dif <= -2 else []
+    if fav == 1 and -2 < dif <= 0:
+        salen.append('favorito_atascado')
+    elif fav == -1 and dif >= 0:
+        salen.append('chico_aguanta')
+    return salen
+
+
+def _id(t: str) -> str:
+    return f"{zlib.crc32(t.encode()):08x}"
+
+
+def elegir_frases(estado: dict, momento: str, dif: int = 0, fav: int = 0, de_que: list = (), rival: str = '',
+                  rng: Optional[random.Random] = None) -> dict:
+    """{tono: frase} para esta charla. Prefiere las que nadie ha oído; si ya se oyeron todas, la más vieja."""
+    azar, d = rng or random, _datos(estado)
+    oidas = [x for x in d.get('oidas') or [] if isinstance(x, str)]
+    orden = {x: i for i, x in enumerate(oidas)}
+    segun = TX.SEGUN['previa' if momento == 'previa' else 'descanso']
+    salida = {}
+    for tono in TONOS:
+        siempre = list(TX.FRASES[grupo(momento, dif)][tono])
+        caso = [f for k in dict.fromkeys(list(de_que) + _segun_marcador(momento, dif, fav)) for f in segun.get(k, {}).get(tono, ())
+                if rival or '{rival}' not in f]
+        bolsas = [caso, siempre] if azar.random() < DEL_CASO else [siempre, caso]
+        nuevas = next((n for n in ([f for f in b if _id(f) not in orden] for b in bolsas) if n), None)
+        t = azar.choice(nuevas) if nuevas else min(siempre + caso, key=lambda f: orden[_id(f)])
+        salida[tono] = t.replace('{rival}', rival)
+        oidas = [x for x in oidas if x != _id(t)] + [_id(t)]
+    d['oidas'] = oidas[-TOPE_OIDAS:]
+    return salida
 
 
 def caracter(j) -> str:
@@ -175,8 +219,8 @@ def dar(estado: dict, ctx, lado: str, tono: str, momento: str, dif: int = 0, fav
         efecto = "En la cancha no se nota."
     else:
         efecto = f"{' y '.join(donde).capitalize()} {parte * 100:+.0f} % durante {MINUTOS} minutos.".replace('+0 %', 'apenas mejor').replace('-0 %', 'apenas peor')
-    texto = ("Ya se saben esa charla de memoria." if cansado and media < 2 else "El vestuario salió hecho un volcán." if media >= 3 else
-             "La charla cayó bien." if media >= 1 else "Unos asintieron, otros miraron el piso." if media > -1 else "Se hizo un silencio feo.")
+    texto = (rng or random).choice(TX.BALANCE['memoria' if cansado and media < 2 else 'volcan' if media >= 3 else 'bien' if media >= 1
+                                              else 'tibio' if media > -1 else 'mal'])
     return {'tono': tono, 'reacciones': sorted(lista, key=lambda x: -x[1]), 'media': media, 'texto': texto, 'factor': 1 + f, 'efecto': efecto}
 
 
@@ -199,10 +243,11 @@ def aplicar_previa(estado: dict, ctx) -> None:
 
 
 def que_dijo(j, tono: str, r: int, n: int = 0) -> str:
-    """En la charla final, `n` reparte las variantes entre los jugadores."""
+    """`n` reparte las variantes entre los jugadores."""
     if tono in FINALES:
         return (FINALES[tono][3] if r > 0 else FINALES[tono][4] if r < 0 else _IGUAL)[n % 3]
-    return _LE_GUSTA[tono] if r > 0 else _LE_MOLESTA[tono] if r < 0 else "ni fu ni fa"
+    fs = TX.GUSTA[tono] if r > 0 else TX.MOLESTA[tono] if r < 0 else TX.IGUAL
+    return fs[n % len(fs)]
 
 
 # ════════════════════════════════════════════════════════════ al pitazo, con el descenso encima

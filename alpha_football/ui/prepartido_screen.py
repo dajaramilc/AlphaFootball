@@ -707,7 +707,8 @@ def _abrir_charla(estado: dict, local, visitante, controlado, match_mode: str, a
         mio = controlado.id == local.id
         rival, once = visitante if mio else local, _once_titular(controlado)
         estado['prepartido_charla'] = dict(charla_screen.abrir(estado, 'previa', once, rival, 0, charla.favorito(controlado, rival),
-                                                              vinetas.Reparto(local, visitante, estado), 'l' if mio else 'v'), accion=accion)
+                                                              vinetas.Reparto(local, visitante, estado), 'l' if mio else 'v',
+                                                              charla.contextos(estado, local, visitante, match_mode)), accion=accion)
         return True
     except Exception as e:
         logger.error(f"No se pudo abrir la charla previa: {e}", exc_info=True)
