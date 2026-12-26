@@ -85,8 +85,12 @@ def _texto_retiros(estado: dict) -> tuple:
     retiros = estado.get('retiros_ultimos') or []
     mios = [r for r in retiros if r.get('es_user')]
     if mios:
-        return "Se retiran de tu club", "\n".join(f"{r['nombre']} ({r['edad']}). Llega {r['regen']} ({r['regen_edad']}, potencial "
-                                                  f"{r['regen_pot']})" for r in mios[:2])
+        lineas = []
+        for r in mios[:2]:
+            destino = "llega a la cantera" if r.get('a_cantera') else "entra al primer equipo"
+            lineas.append(f"{r['nombre']} ({r['edad']}). {r['regen']} ({r['regen_edad']}, pot. "
+                          f"{r['regen_pot']}) {destino}")
+        return "Se retiran de tu club", "\n".join(lineas)
     if retiros:
         return f"{len(retiros)} retiros en el mundo", "Cuelgan los botines " + " y ".join(
             f"{r['nombre']} ({r['edad']}, {r['equipo']})" for r in retiros[:2]) + "."

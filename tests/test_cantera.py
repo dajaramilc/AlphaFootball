@@ -24,7 +24,10 @@ def test_generar_canterano_rangos():
         assert j.overall + 10 <= j.potencial <= min(99, j.overall + 20 + techo)           # v0.4.18.0: mínimo 10 (antes 8)
         assert j.posicion in ('POR', 'DEF', 'MED', 'DEL')
     joya = K.generar_canterano(e, mi, rng, joya=True)
-    assert joya.joya and 16 <= joya.edad <= 18 and nivel - 4 <= joya.overall <= nivel
+    # Techo nuevo de 72 para la joya a los 16-17 años
+    joya_tope = 72 if joya.edad in (16, 17) else nivel
+    joya_min = min(nivel - 4, joya_tope)
+    assert joya.joya and 16 <= joya.edad <= 18 and joya_min <= joya.overall <= joya_tope
     assert joya.overall + 10 <= joya.potencial <= min(99, joya.overall + 14 + techo)      # v0.4.18.0: antes +5 a +12
     ids = {K.generar_canterano(e, mi, rng).id for _ in range(5)}
     assert len(ids) == 5                                   # ids únicos (contador regen_id)
@@ -107,7 +110,10 @@ def test_joya_forzada_y_no_se_va_por_azar():
         res = K.renovar(e, random.Random(5))
         joya = res['joya']
         nivel = M.nivel_club(mi)
-        assert joya is not None and joya.joya and nivel - 4 <= joya.overall <= nivel
+        # Techo nuevo de 72 para la joya a los 16-17 años
+        joya_tope = 72 if joya.edad in (16, 17) else nivel
+        joya_min = min(nivel - 4, joya_tope)
+        assert joya is not None and joya.joya and joya_min <= joya.overall <= joya_tope
         assert sum(1 for j in res['llegan'] if j.joya) == 1            # máximo una por renovación
         K.PROB_JOYA_USER = 0.0
         for _ in range(10):
