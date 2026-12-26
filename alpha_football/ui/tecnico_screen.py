@@ -11,14 +11,15 @@ import logging
 import pygame
 
 from alpha_football import tecnico as T
-from alpha_football.ui import figuras_tinta as F, laminas as L, manga as M, navegacion
+from alpha_football.ui import figuras_tinta as F, laminas as L, manga as M, mercado_comun as MC, mundo, navegacion, oficina_comun as O
 
 logger = logging.getLogger(__name__)
 
-R_RETRATO = pygame.Rect(24, 66, 330, 392)
-R_AZAR = pygame.Rect(24, 470, 330, 44)
-R_ORIGINAL = pygame.Rect(24, 522, 330, 44)
-R_GUARDAR = pygame.Rect(24, 588, 330, 54)
+R_RETRATO = pygame.Rect(38, 82, 302, 340)               # la foto, dentro de su marco blanco
+R_MARCO = pygame.Rect(24, 68, 330, 414)
+R_AZAR = pygame.Rect(24, 500, 330, 42)
+R_ORIGINAL = pygame.Rect(24, 550, 330, 42)
+R_GUARDAR = pygame.Rect(24, 606, 330, 54)
 R_CAMPOS = pygame.Rect(372, 66, 268, 620)
 R_OPCIONES = pygame.Rect(658, 66, 598, 620)
 R_VOLVER = pygame.Rect(M.R_VOLVER)
@@ -36,7 +37,7 @@ def rect_campo(i: int) -> pygame.Rect:
 def rects_opciones(n: int) -> list:
     """La rejilla más grande en la que caben `n` opciones."""
     zona = pygame.Rect(R_OPCIONES.x, R_OPCIONES.y + 44, R_OPCIONES.width, R_OPCIONES.height - 44)
-    columnas = 2 if n <= 2 else 3 if n <= 9 else 4 if n <= 16 else 6 if n <= 36 else 8
+    columnas = 2 if n <= 2 else 3 if n <= 9 else 4 if n <= 16 else 5 if n <= 35 else 6 if n <= 36 else 8
     filas = max(2, -(-n // columnas))
     w, h = zona.width // columnas, min(zona.height // filas, round(zona.width / columnas * 1.12))
     return [pygame.Rect(zona.x + (i % columnas) * w, zona.y + (i // columnas) * h, w - 6, h - 6) for i in range(n)]
@@ -142,30 +143,31 @@ def render(screen, estado: dict):
         estado['tecnico_salir'] = True               # la primera vez avisa; la segunda sale sin guardar
 
     # ---- dibujo
-    screen.fill(M.PAPEL)
+    mundo.fondo(screen, O.SECCION)
     detalle = "Tienes cambios sin guardar: vuelve a pulsar para salir sin ellos" if estado.get('tecnico_salir') else nombre
-    M.cabecera(screen, "LA CARA DE TU TÉCNICO" if _al_crear(estado) else "MI TÉCNICO", mouse, detalle, None if _al_crear(estado) else estado.get('mi_equipo'))
+    mundo.cabecera(screen, O.SECCION, "La cara de tu técnico" if _al_crear(estado) else "Mi técnico", mouse, detalle,
+                   None if _al_crear(estado) else estado.get('mi_equipo'))
+    O.torcida(screen, R_MARCO.inflate(-6, -4), O.HUESO, -6)
+    mundo.hoja(screen, O.SECCION, R_MARCO)
     screen.blit(cara(f, *R_RETRATO.size), R_RETRATO)
-    M.tira(screen, (R_RETRATO.x + 10, R_RETRATO.bottom - 54, R_RETRATO.width - 20, 44), M.TINTA, 12)
-    M.texto(screen, nombre, (R_RETRATO.x + 30, R_RETRATO.bottom - 32), 23, 'negrita', M.PAPEL, 'midleft', R_RETRATO.width - 130, 14)
-    M.texto(screen, f"{f['edad']} años", (R_RETRATO.right - 28, R_RETRATO.bottom - 32), 19, 'texto', M.PAPEL, 'midright')
-    pygame.draw.rect(screen, M.TINTA, R_RETRATO, M.BORDE)
+    O.cinta_adhesiva(screen, R_MARCO.centerx, R_MARCO.y, 90, 5)
+    O.titular(screen, nombre, (R_RETRATO.x, R_RETRATO.bottom + 8, R_RETRATO.width - 84, 44), 30, 2, minimo=15)
+    M.texto(screen, f"{f['edad']} años", (R_RETRATO.right, R_RETRATO.bottom + 31), 20, 'negrita', O.CAFE, 'midright', 80)
     M.boton(screen, R_AZAR, "Al azar", R_AZAR.collidepoint(mouse))
     M.boton(screen, R_ORIGINAL, "Volver al original", R_ORIGINAL.collidepoint(mouse))
     M.boton(screen, R_GUARDAR, "Empezar carrera" if _al_crear(estado) else "Guardar", R_GUARDAR.collidepoint(mouse), principal=True, px=26)
-    M.texto(screen, "Luego la cambias en Oficina." if _al_crear(estado) else "Sale en las noticias y en las ruedas de prensa.", (R_GUARDAR.centerx, R_GUARDAR.bottom + 20), 15, 'texto', M.GRIS, 'center',
-            R_GUARDAR.width, 12)
+    M.texto(screen, "Luego la cambias en Oficina." if _al_crear(estado) else "Sale en las noticias y en las ruedas de prensa.", (R_GUARDAR.centerx, R_GUARDAR.bottom + 20), 16, 'negrita', M.TINTA, 'center',
+            R_GUARDAR.width, MC.minimo())
 
     for i, (c, r_campo, _v) in enumerate(T.CAMPOS):
         r, sel = rect_campo(i), c == campo
         encima = r.collidepoint(mouse)
         navegacion.registrar(r, r_campo)
-        pygame.draw.rect(screen, M.TINTA if sel else M.TONO if encima else M.PAPEL, r)
-        pygame.draw.rect(screen, M.TINTA, r, 1)
-        M.texto(screen, r_campo, (r.x + 10, r.centery), 16, 'negrita', M.PAPEL if sel else M.TINTA, 'midleft', 150, 12)
-        M.texto(screen, T.nombre_opcion(c, f[c]), (r.right - 10, r.centery), 15, 'texto', M.GRIS_CLARO if sel else M.GRIS, 'midright', 104, 11)
+        O.tira(screen, r, sel, encima, O.CREMA, 12)
+        d = M.texto(screen, r_campo, (r.x + 10, r.centery), 16, 'negrita', M.TINTA, 'midleft', 160, MC.minimo())
+        M.texto(screen, T.nombre_opcion(c, f[c]), (r.right - 8, r.centery), 15, 'texto', O.CAFE, 'midright', r.right - d.right - 16, MC.minimo())
 
-    M.texto(screen, rotulo, (R_OPCIONES.x, R_OPCIONES.y + 18), 28, 'titulo', ancla='midleft')
+    mundo.cinta(screen, rotulo, R_OPCIONES.x, R_OPCIONES.y, M.TINTA, 26)
     faltan = POR_CUADRO
     for (v, n), r in zip(valores, casillas):
         elegido, encima = f[campo] == v, r.collidepoint(mouse)
@@ -183,7 +185,7 @@ def render(screen, estado: dict):
         else:
             screen.blit(img, r)
         q = pygame.Rect(r.x, r.bottom - pie, r.width, pie)
-        pygame.draw.rect(screen, M.TINTA if elegido or encima else M.PAPEL, q)
-        M.texto(screen, n, q.center, 15, 'negrita', M.PAPEL if elegido or encima else M.TINTA, 'center', r.width - 6, 10)
+        pygame.draw.rect(screen, O.NOTA if elegido else M.TINTA if encima else O.CREMA, q)
+        M.texto(screen, n, q.center, 15, 'negrita', M.PAPEL if encima and not elegido else M.TINTA, 'center', r.width - 4, MC.minimo())
         pygame.draw.rect(screen, M.ROJO if elegido else M.TINTA, r, 4 if elegido else 2)
     return None
