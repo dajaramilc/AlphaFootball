@@ -600,7 +600,7 @@ def anotar(t: dict, ref: tuple, gl: int, gv: int, ctx=None, pen: Optional[tuple]
 
 def cobradores(e: Equipo, ctx) -> list:
     en_cancha = [j for l in 'lv' for j in (ctx.en_cancha.get(l, []) if ctx is not None else []) if j in e.jugadores]
-    return sorted(en_cancha or e.jugadores, key=lambda j: j.penales, reverse=True)[:5]
+    return sorted(en_cancha or e.jugadores, key=lambda j: j.penales, reverse=True)[:11]
 
 
 def tanda(local: Equipo, visitante: Equipo, ctx) -> tuple:

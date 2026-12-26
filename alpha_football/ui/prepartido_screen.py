@@ -149,9 +149,9 @@ def _simular_instantaneo(estado: dict, local: any, visitante: any) -> None:
             if _copa.necesita_penales(estado, gl, gv):
                 # Tanda simulada por atributos (final única empatada o global empatado)
                 from alpha_football.engine import tanda_penales_jugadores
-                from alpha_football.ui.match_screen import aptos_penales
-                cobradores_l = sorted(aptos_penales(local, ctx), key=lambda j: j.penales, reverse=True)[:5]
-                cobradores_v = sorted(aptos_penales(visitante, ctx), key=lambda j: j.penales, reverse=True)[:5]
+                from alpha_football.ui.match_screen import once_penales
+                cobradores_l = once_penales(local, ctx)
+                cobradores_v = once_penales(visitante, ctx)
                 _gana_local, penales_str, secuencia = tanda_penales_jugadores(cobradores_l, cobradores_v)
             # Desarrollo de AMBOS equipos sin tocar las estadísticas de liga + stats de copa
             rep_l = _copa.desarrollo_copa(local, gl, gv,
@@ -187,8 +187,8 @@ def _simular_instantaneo(estado: dict, local: any, visitante: any) -> None:
                 penales_payload = {
                     'marcador': penales_str,
                     'secuencia': secuencia or [],
-                    'cobrador_l': [getattr(j, 'apellido', '?') for j in cobradores_l],
-                    'cobrador_v': [getattr(j, 'apellido', '?') for j in cobradores_v],
+                    'cobrador_l': [getattr(j, 'apellido', '?') for j in cobradores_l[:len(secuencia)]],
+                    'cobrador_v': [getattr(j, 'apellido', '?') for j in cobradores_v[:len(secuencia)]],
                 }
             estado['prepartido_resultado'] = {
                 'titulo': f"{local.corto} {gl} - {gv} {visitante.corto}" + (f" ({penales_str} PEN)" if penales_str else ""),

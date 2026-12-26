@@ -727,6 +727,13 @@ def aptos_penales(equipo: Any, ctx: Any) -> list:
     return aptos or jugadores
 
 
+def once_penales(equipo: Any, ctx: Any) -> list:
+    """Los que patean la tanda, del mejor al peor: solo los que terminaron en la cancha (sin partido, los once mejores)."""
+    en_cancha = {id(j) for lado in getattr(ctx, 'en_cancha', {}).values() for j in lado}
+    aptos = aptos_penales(equipo, ctx)
+    return sorted([j for j in aptos if id(j) in en_cancha] or aptos, key=lambda j: getattr(j, 'penales', 0) or 0, reverse=True)[:11]
+
+
 def _menu_penales(screen: pygame.Surface, estado: dict, user_eq: Any,
                   mouse_pos: tuple, click_pos: Optional[tuple], teclas: Optional[list] = None,
                   equipos: tuple = (None, None)) -> Optional[list]:
@@ -736,9 +743,8 @@ def _menu_penales(screen: pygame.Surface, estado: dict, user_eq: Any,
     pulsar 'DEFINIR EN PENALES'.
     """
     jugadores = list(getattr(user_eq, 'jugadores', []) or [])
-    aptos = {id(j) for j in aptos_penales(user_eq, estado.get('sim_ctx'))}
-    orden = sorted((i for i in range(len(jugadores)) if id(jugadores[i]) in aptos),
-                   key=lambda i: getattr(jugadores[i], 'penales', 0), reverse=True)
+    lugar = {id(j): i for i, j in enumerate(jugadores)}
+    orden = [lugar[id(j)] for j in once_penales(user_eq, estado.get('sim_ctx'))]
 
     # Pre-selección por defecto: top-5
     if 'sim_penales_sel' not in estado:
@@ -939,10 +945,9 @@ def _abrir_tanda(estado: dict, local: Any, visitante: Any, user_eq: Any, cobrado
         from alpha_football.ui import penales_vivo
         ctx, lado = estado.get('sim_ctx'), _lado_user(local, user_eq)
         rival = visitante if lado == 'l' else local
-        mejores = lambda eq: sorted(aptos_penales(eq, ctx), key=lambda j: getattr(j, 'penales', 0), reverse=True)
-        mios = list(cobradores) + [j for j in mejores(user_eq) if not any(j is c for c in cobradores)]
+        mios = list(cobradores) + [j for j in once_penales(user_eq, ctx) if not any(j is c for c in cobradores)]
         portero = lambda l: next((j for j in ctx.en_cancha.get(l, []) if getattr(j, 'posicion', '') == 'POR'), None)
-        t = tanda.nueva(mios, mejores(rival), portero(lado), portero('v' if lado == 'l' else 'l'))
+        t = tanda.nueva(mios, once_penales(rival, ctx), portero(lado), portero('v' if lado == 'l' else 'l'))
         estado['sim_tanda'] = penales_vivo.abrir(estado, t, local, visitante, lado, PV._partido(estado, local, visitante)['reparto'])
         estado['sim_tanda']['lluvia'] = PV.llueve(estado)
         return True
@@ -1660,16 +1665,17 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                     try:
                         from alpha_football.engine import tanda_penales_jugadores
                         rival_eq = visitante if user_eq.id == local.id else local
-                        rivales_pen = sorted(aptos_penales(rival_eq, estado.get('sim_ctx')),
-                                             key=lambda j: getattr(j, 'penales', 0), reverse=True)[:5]
+                        ctx_pen = estado.get('sim_ctx')
+                        rivales_pen = once_penales(rival_eq, ctx_pen)
+                        cobradores += [j for j in once_penales(user_eq, ctx_pen) if not any(j is c for c in cobradores)]
                         # v0.8.7: la firma ahora devuelve (gana_user, marcador, secuencia)
                         gana_user, marcador, secuencia = tanda_penales_jugadores(cobradores, rivales_pen)
                         estado['sim_penales_resuelto'] = True
                         estado['sim_penales_marcador'] = marcador
                         estado['sim_penales_gana_user'] = gana_user
                         estado['sim_penales_secuencia'] = secuencia
-                        estado['sim_penales_cobradores_l'] = [getattr(j, 'apellido', '?') for j in cobradores]
-                        estado['sim_penales_cobradores_v'] = [getattr(j, 'apellido', '?') for j in rivales_pen]
+                        estado['sim_penales_cobradores_l'] = [getattr(j, 'apellido', '?') for j in cobradores[:len(secuencia)]]
+                        estado['sim_penales_cobradores_v'] = [getattr(j, 'apellido', '?') for j in rivales_pen[:len(secuencia)]]
                         estado.pop('sim_penales_sel', None)
                         estado['sim_comentarios'].append(f"¡Definición por penales {marcador}!")
                     except Exception as e_pen:

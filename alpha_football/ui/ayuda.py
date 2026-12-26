@@ -1662,7 +1662,7 @@ def _ayuda_partido(estado: dict) -> list:
             (R(M.R_PENALES.x, M.R_PENALES.y, M.R_PENALES.width, 90), "Definición por penales",
              "El partido terminó empatado y se define desde el punto penal."),
             (M.R_PENALES_LISTA, "Cobradores",
-             "Ordenados por penales. Clic para elegir o quitar (máx. 5); el número es el orden de tiro."),
+             "Elige a los cinco primeros, en orden. Nadie repite hasta que pateen todos los que están en la cancha."),
             (M.R_PENALES_DEFINIR, "Definir en penales", "Lanza la tanda con los cobradores elegidos."),
         ]
     if sim == 'finalizado':   # v4.1.0: post-partido

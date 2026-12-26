@@ -261,6 +261,6 @@ def en_vivo(screen, estado: dict) -> None:
         vivo = (gl, gv) if R.partido(t, info['ref'])['l'] == t['mio'] else (gv, gl)
         from alpha_football.ui import partido_visual as PV
         e = PV.R_ESCENA
-        tira_medallas(screen, (e.x - 40, e.bottom - 30, e.width + 40, 30), _estado_medallas(info, vivo), t['reto'])
+        tira_medallas(screen, (e.x + 6, e.bottom - 30, e.width - 6, 30), _estado_medallas(info, vivo), t['reto'])
     except Exception as e:
         logger.error(f"retos: sin tira de medallas: {e}")

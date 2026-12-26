@@ -355,12 +355,12 @@ def portero_de(e: Equipo):
 
 
 def nueva_tanda(t: dict, rng=None) -> dict:
-    """La tanda que toca: tus cinco mejores pateadores contra el portero de turno."""
+    """La tanda que toca: tus once mejores pateadores contra el portero de turno."""
     n = len(t['tandas'])
     rival = equipo(t, t['rivales'][n])
     mio = equipo(t, t['mio'])
     mejores = lambda e: sorted(e.jugadores, key=lambda j: (-j.penales, -j.overall))
-    return TD.nueva(mejores(mio), mejores(rival)[:11], portero_de(mio), portero_de(rival), rng)
+    return TD.nueva(mejores(mio)[:11], mejores(rival)[:11], portero_de(mio), portero_de(rival), rng)
 
 
 def anotar_tanda(t: dict, a: int, b: int) -> bool:

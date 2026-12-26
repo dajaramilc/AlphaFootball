@@ -123,6 +123,45 @@ def test_tanda_siempre_termina_y_es_justa():
     assert .3 < ganadas / 300 < .75, ganadas
 
 
+def test_nadie_repite_hasta_que_cobran_los_once():
+    from types import SimpleNamespace
+    from alpha_football import engine, torneo_libre
+    from alpha_football.ui import match_screen as MS
+    e = T.estado_carrera()
+    a, b = e['liga'].equipos[:2]
+    for q in (a, b):
+        for j in q.jugadores:
+            j.lesion_dias = 0
+    x, y = _once(a), _once(b)
+    ctx = SimpleNamespace(en_cancha={'l': x, 'v': y}, fuera=set())
+    for q, once in ((a, x), (b, y)):                       # patean los que terminaron el partido, no la banca
+        assert {id(j) for j in MS.once_penales(q, ctx)} == {id(j) for j in once}
+        assert {id(j) for j in torneo_libre.cobradores(q, ctx)} == {id(j) for j in once}
+    ctx.fuera.add(id(x[3]))
+    assert len(MS.once_penales(a, ctx)) == 10, "el expulsado no patea"
+    assert len(MS.once_penales(a, None)) == 11
+    ctx.fuera.clear()
+    mios, suyos = MS.once_penales(a, ctx), MS.once_penales(b, ctx)
+    largas = 0
+    for s in range(400):
+        t = TA.nueva(mios, suyos, None, None, random.Random(s), True)
+        TA.resolver(t)
+        for quien in (True, False):
+            fila = [id(k['jugador']) for k in t['tiros'] if k['mio'] is quien]
+            for i in range(0, len(fila), 11):
+                assert len(set(fila[i:i + 11])) == len(fila[i:i + 11]), "repite antes de que pasen los once"
+    for j in mios + suyos:
+        j.apellido = f"J{id(j)}"
+    for s in range(400):                                   # la simulada, igual
+        _g, _m, sec = engine.tanda_penales_jugadores(mios, suyos, random.Random(s))
+        largas += len(sec) > 5
+        for k in ('cobrador_local', 'cobrador_visitante'):
+            fila = [r[k] for r in sec]
+            for i in range(0, len(fila), 11):
+                assert len(set(fila[i:i + 11])) == len(fila[i:i + 11]), "la simulada repite cobrador"
+    assert largas > 40, "hace falta probar la muerte súbita"
+
+
 def test_tanda_jugada_con_teclado():
     e, a, b, t = _tanda(5)
     e['mi_equipo'] = a

@@ -249,6 +249,11 @@ curso = e['retos']['datos']['curso'].get('penales')
 assert (curso and len(curso['tandas']) == 1) or e['retos']['vista'] == 'final'
 intacta(e)
 
+# las medallas van dentro de la página del marcador, bajo «Continuar», sin pisar al protagonista ni salirse
+from alpha_football.ui import penales_vivo as _PV
+assert _PV.R_PIE_FINAL.x >= 540 + 90 and _PV.R_PIE_FINAL.right <= 1260 and _PV.R_PIE_FINAL.bottom <= 696
+assert not _PV.R_PIE_FINAL.colliderect(_PV.R_CERRAR)
+
 # el once de oferta: se arma, se juega simulado desde el prepartido y queda guardado
 random.seed(5)
 e = nuevo()

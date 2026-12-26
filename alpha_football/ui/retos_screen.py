@@ -880,8 +880,15 @@ def _vista_tanda(screen, c: dict, estado: dict) -> Optional[str]:
         ui['vista'] = 'reto'
         return None
     termino = penales_vivo.paso(screen, d, estado, [e.key for e in c['teclas']], c['clic'], c['mouse'])
-    r = penales_vivo.R_ARCO
-    A.tira_medallas(screen, (r.x, r.bottom - 30, r.width, 30), R.avance(t), 'penales')
+    if d['fase'] == 'fin':                                          # la página del marcador, contando la tanda que acaba de terminar
+        if pygame.time.get_ticks() - d['desde'] > 320 or not d['animada']:
+            va = R.avance(dict(t, tandas=t['tandas'] + [list(TD.marcador(d['t']))]))
+            if not TD.gane(d['t']):                                 # perder una cierra el reto
+                va = [x if x['va'] else {**x, 'posible': False, 'falta': "Se escapó"} for x in va]
+            A.tira_medallas(screen, penales_vivo.R_PIE_FINAL, va, 'penales')
+    elif d['fase'] != 'pagina':
+        r = penales_vivo.R_ARCO
+        A.tira_medallas(screen, (r.x, r.bottom - 30, r.width, 30), R.avance(t), 'penales')
     if termino:
         a, b = TD.marcador(d['t'])
         ui['tanda'] = None

@@ -29,6 +29,7 @@ R_ARCO = pygame.Rect(414, 114, 846, 420)
 R_ABAJO = pygame.Rect(20, 544, 1240, 164)
 R_SOLA = pygame.Rect(1010, 650, 236, 44)
 R_CERRAR = pygame.Rect(768, 580, 340, 56)
+R_PIE_FINAL = pygame.Rect(640, 650, 596, 36)                  # bajo «Continuar», dentro de la página del marcador
 # el arco se pinta en un lienzo propio con el piso donde lo quiere gol_animado._red
 ALTO_L, CX, Z = 660, 423, .6
 VER = 660 - 420
