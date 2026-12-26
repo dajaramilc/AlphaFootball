@@ -859,6 +859,8 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             if _po.activo(estado, 'pre'):
                 _po.manejar(estado, [ev.key for ev in key_events], click_pos)
                 key_events, click_pos = [], None
+                if _po.activo(estado, 'pre'):       # llena la pantalla (la dibuja render): lo de abajo no se ve
+                    return None
 
         # Tras una simulación instantánea, mostrar el resultado y los goleadores.
         if estado.get('prepartido_resultado'):

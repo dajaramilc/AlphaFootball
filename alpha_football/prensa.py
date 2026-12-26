@@ -13,6 +13,11 @@ import random
 import re
 from typing import Optional
 
+# v0.6.0.4: las consecuencias (varias preguntas, medios, promesas, topes) viven en prensa_efectos
+from alpha_football import prensa_efectos as _efectos
+from alpha_football.prensa_efectos import (MEDIOS, pistas, resolver_promesa, responder, saltar, siguiente,  # noqa: F401
+                                           trato, vigente)
+
 logger = logging.getLogger(__name__)
 
 # v0.4.25.0: ocho tonos; cada pregunta ofrece cuatro de ellos, los que encajan con el momento
@@ -45,9 +50,7 @@ MIN_LESIONADOS = 3
 MIN_GOLES_FIGURA = 5
 MOTIVO_TEXTO = {'copa_final': "Final de copa", 'copa_semi': "Semifinal de copa", 'clasico': "Clásico",
                 'titulo': "Pelea por el título", 'descenso': "Lucha por la permanencia", 'lider': "Líder de la liga"}
-_MORAL_PROPIA = {'motivador': 2, 'humilde': 1, 'ironico': 1, 'diplomatico': 1}
 _MORAL_RIVAL_IRONICO = -1             # el irónico pincha un poco al rival
-_MORAL_ELOGIO = 3                     # el elogio sube la moral de la figura de la pregunta
 _MORAL_RIVAL = -2                     # provocador
 _MORAL_POR_DT_RIVAL = -1              # el DT rival declara en la previa
 _IMPORTANCIA = {'provocador': 4, 'motivador': 3, 'agresivo': 3, 'humilde': 2, 'ironico': 3, 'diplomatico': 2,
@@ -1136,6 +1139,7 @@ def evaluar_pre(estado: dict, local, visitante, modo: str) -> Optional[dict]:
             return ov
         if estado.get('prensa_pre_visto') == clave:      # ya se vio que este partido no tiene motivo
             return None
+        _efectos.cerrar_pendiente(estado)
         estado.pop('prensa_overlay', None)               # una conferencia de otro partido que quedó colgada
         motivo = motivo_partido(estado, local, visitante, modo, fase='pre')
         if not motivo or not (BANCO.get(motivo) or {}).get('pre'):
@@ -1156,7 +1160,8 @@ def evaluar_pre(estado: dict, local, visitante, modo: str) -> Optional[dict]:
             'rival': nombre_rival, 'rival_id': str(getattr(rival, 'id', '')), 'club': club,
             'dt_rival': dt or f"El entrenador de {nombre_rival}", 'declaracion': frase,
             'resultado': None, 'marcador': None, 'respuesta': None}
-        return _sentar(estado, estado['prensa_overlay'], None)
+        conf = _sentar(estado, estado['prensa_overlay'], None)
+        return _efectos.armar(estado, conf, ctx, pregunta)
     except Exception as e:
         logger.error(f"prensa: no se pudo armar la conferencia previa: {e}", exc_info=True)
         return None
@@ -1209,6 +1214,15 @@ def _nota_cierre(cs: dict, motivo: Optional[str]) -> str:
 
 def evaluar_post(estado: dict, local, visitante, gl: int, gv: int, modo: str,
                  pos_antes: Optional[int] = None) -> Optional[dict]:
+    """La rueda posterior (o None). Una promesa resuelta que no salga en ella se publica como noticia corta."""
+    conf = _evaluar_post(estado, local, visitante, gl, gv, modo, pos_antes)
+    if modo != 'amistoso' and local is not None and visitante is not None:
+        _efectos.tras_postpartido(estado, _clave(estado, local, visitante, modo), conf)
+    return conf
+
+
+def _evaluar_post(estado: dict, local, visitante, gl: int, gv: int, modo: str,
+                  pos_antes: Optional[int] = None) -> Optional[dict]:
     """Conferencia de después del partido (el resultado ya está jugado). `pos_antes` = puesto de liga antes del partido."""
     try:
         if modo == 'amistoso' or local is None or visitante is None:
@@ -1236,6 +1250,7 @@ def evaluar_post(estado: dict, local, visitante, gl: int, gv: int, modo: str,
         club, nombre_rival = getattr(mi, 'nombre', 'tu club'), getattr(rival, 'nombre', 'el rival')
         pregunta = _pregunta(motivo, 'post', clave_banco, clave, club, nombre_rival, ctx)
         pregunta_jugador = bool(pregunta.get('usa_jugador'))
+        _efectos.cerrar_pendiente(estado)
         estado['prensa_overlay'] = {
             'fase': 'post', 'clave': clave, 'modo': modo, 'motivo': motivo,
             'pregunta': pregunta,
@@ -1245,7 +1260,8 @@ def evaluar_post(estado: dict, local, visitante, gl: int, gv: int, modo: str,
             'dt_rival': None, 'declaracion': None,
             'resultado': resultado, 'marcador': f"{gf}-{gc}", 'nota': _nota_cierre(cs, motivo),
             'respuesta': None}
-        return _sentar(estado, estado['prensa_overlay'], resultado)
+        conf = _sentar(estado, estado['prensa_overlay'], resultado)
+        return _efectos.armar(estado, conf, ctx, pregunta, clave_banco)
     except Exception as e:
         logger.error(f"prensa: no se pudo armar la conferencia posterior: {e}", exc_info=True)
         return None
@@ -1321,93 +1337,6 @@ def _jugador_de(estado: dict, conf: dict):
     if not jid or mi is None:
         return None
     return next((j for j in getattr(mi, 'jugadores', None) or [] if str(getattr(j, 'id', '')) == jid), None)
-
-
-def responder(estado: dict, conferencia: Optional[dict] = None, tono: str = 'humilde') -> dict:
-    """Aplica los efectos del tono elegido, publica la declaración y deja la respuesta en la conferencia.
-    Devuelve {'texto': lo que dijiste, 'efectos': [qué cambió]}. Responder dos veces no aplica nada más."""
-    vacio = {'texto': '', 'efectos': []}
-    try:
-        conf = conferencia if conferencia is not None else estado.get('prensa_overlay')
-        if not conf or tono not in TONOS or tono not in (conf.get('pregunta') or {}).get('respuestas', {}):
-            return vacio
-        if conf.get('respuesta'):
-            return conf['respuesta']
-        mi = estado.get('mi_equipo')
-        club, rival = conf.get('club') or getattr(mi, 'nombre', 'tu club'), conf.get('rival', 'el rival')
-        texto = conf['pregunta']['respuestas'][tono]
-        efectos, objetivo_nombre = [], rival
-        if conf['fase'] == 'pre' and conf.get('declaracion') and mi is not None:
-            if tono == 'diplomatico':             # responder con altura le quita el golpe a las palabras del DT rival
-                efectos.append(f"Respondes con calma: las palabras de {conf['dt_rival']} no afectan a tu vestuario")
-            else:
-                mover_moral(mi.jugadores, _MORAL_POR_DT_RIVAL)
-                efectos.append(f"Las palabras de {conf['dt_rival']} te cuestan {_MORAL_POR_DT_RIVAL} de moral")
-            from alpha_football import noticias as _n
-            _publicar(estado, _n.titular(f"{conf['dt_rival']} manda un mensaje antes del partido",
-                                         f"El DT de {rival} manda un mensaje"),
-                      f"{conf['dt_rival']}, entrenador de {rival}: «{conf['declaracion']}»", 2,
-                      f"prensa:{conf['clave']}:dt", [mi, conf.get('rival_id')])
-        if tono in _MORAL_PROPIA and mi is not None:
-            mover_moral(mi.jugadores, _MORAL_PROPIA[tono])
-            efectos.append(f"+{_MORAL_PROPIA[tono]} de moral en tu plantel")
-        if tono in ('provocador', 'ironico'):
-            delta = _MORAL_RIVAL if tono == 'provocador' else _MORAL_RIVAL_IRONICO
-            objetivo = (_buscar_equipo(estado, conf.get('rival_id')) if conf['fase'] == 'pre'
-                        else _siguiente_rival(estado))
-            if objetivo is not None and getattr(objetivo, 'jugadores', None):
-                _castigar(estado, objetivo, delta)
-                objetivo_nombre = objetivo.nombre
-                efectos.append(f"{delta} de moral en {objetivo.nombre} hasta que juegues contra ellos")
-            elif tono == 'provocador':
-                efectos.append("No te queda un rival al que provocar")
-        elif tono == 'agresivo':
-            _prensa(estado)['tension'] = FACTOR_TENSION
-            efectos.append("Más tarjetas en tu próximo partido, para los dos equipos")
-        elif tono == 'elogioso' and mi is not None:
-            figura = _jugador_de(estado, conf)
-            if figura is not None:
-                mover_moral([figura], _MORAL_ELOGIO)
-                nombre_figura = getattr(figura, 'apellido', '') or getattr(figura, 'nombre', '')
-                efectos.append(f"+{_MORAL_ELOGIO} de moral en {nombre_figura}")
-            else:
-                mover_moral(mi.jugadores, 1)
-                efectos.append("+1 de moral en tu plantel")
-        elif tono == 'evasivo':
-            efectos.append("No dices nada que pueda traerte problemas")
-        if conf['fase'] == 'pre':
-            cuando = f"Antes del partido ante {rival} ({MOTIVO_TEXTO[conf['motivo']].lower()})"
-        else:
-            verbo = {'gana': "ganar", 'empata': "empatar", 'pierde': "perder"}[conf['resultado']]
-            cuando = f"Tras {verbo} {conf['marcador']} ante {rival}"
-            if conf.get('nota'):                           # v0.4.27.0: cómo se definió la eliminatoria (penales / global)
-                cuando += f" {conf['nota']}"
-        en_sala, habla = orador(estado, conf), conf.get('habla') or 'dt'
-        if habla == 'jugador' and conf.get('orador'):
-            titular, quien = _titular_de_jugador(tono, club, objetivo_nombre, conf['orador']), f"{conf['orador']}, jugador de {club},"
-        else:
-            titular = _titular_de(tono, club, objetivo_nombre, conf.get('jugador') if tono == 'elogioso' else '')
-            quien = f"el DT de {club}"
-        _publicar(estado, titular, f"{cuando}, {quien} dijo: «{texto}»", _IMPORTANCIA[tono],
-                  f"prensa:{conf['clave']}:{conf['fase']}", [mi, conf.get('rival_id')], [en_sala] if en_sala is not None else (),
-                  lamina='rueda_prensa', habla=habla if en_sala is not None else 'dt')
-        _prensa(estado)['ultimo_en_hablar'] = habla
-        conf['respuesta'] = {'tono': tono, 'texto': texto, 'efectos': efectos}
-        _marcar_hecha(estado, conf['clave'], conf['fase'])
-        return conf['respuesta']
-    except Exception as e:
-        logger.error(f"prensa: no se pudo responder la conferencia: {e}", exc_info=True)
-        return vacio
-
-
-def saltar(estado: dict) -> None:
-    """Cierra la conferencia sin efectos (o, si ya respondiste, la cierra tras ver las consecuencias)."""
-    try:
-        ov = estado.pop('prensa_overlay', None)
-        if ov and ov.get('clave'):
-            _marcar_hecha(estado, ov['clave'], ov['fase'])
-    except Exception as e:
-        logger.error(f"prensa: no se pudo cerrar la conferencia: {e}")
 
 
 def factor_tarjetas(estado: dict) -> float:

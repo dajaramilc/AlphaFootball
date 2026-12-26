@@ -129,6 +129,7 @@ def test_la_noticia_dice_quien_hablo():
         e['prensa_overlay'] = conf; PO.dibujar(screen, e)
         gente = PO.quienes(e, conf); assert len(gente) == (2 if habla == 'dos' else 1)
         assert PR.responder(e, conf, 'humilde')['texto'] == 'd'; PO.dibujar(screen, e)
+        assert not PR.siguiente(e); PO.dibujar(screen, e)               # la noticia sale al cerrar la rueda
         n = N.lista(e)[0]
         assert n['lamina'] == 'rueda_prensa' and n['lamina_datos']['habla'] == habla
         assert (j.nombre_completo in n['cuerpo']) == (habla == 'jugador') and ('el DT de' in n['cuerpo']) == (habla != 'jugador')

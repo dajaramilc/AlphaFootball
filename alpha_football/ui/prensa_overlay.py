@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
 """
-ALPHA FOOTBALL — Conferencia de prensa (v0.4.23.0). Overlay modal sobre el prepartido (previa) y el postpartido.
-No es una pantalla: no tiene destino ni se registra en main. Quien lo usa le entrega las teclas y el clic de su
-cuadro (`manejar`, que los consume) y lo dibuja al final (`dibujar`). Teclado: 1-4 responder (cada pregunta
-ofrece cuatro tonos de los ocho: motivador, provocador, humilde, agresivo, irónico, diplomático, elogioso y
-"sin comentarios") · S o Esc saltar; tras responder, Enter / Espacio / Esc o CONTINUAR cierra.
-La lógica (efectos, noticias, tensión) vive en `prensa.py`.
+ALPHA FOOTBALL — RUEDA DE PRENSA. Pantalla completa sobre el prepartido (previa) y el postpartido.
+No es una pantalla de main: quien la usa le entrega las teclas y el clic de su cuadro (`manejar`, que los consume) y
+la dibuja al final (`dibujar`). Tres fases: la pregunta con sus cuatro respuestas, lo que movió cada respuesta y, al
+final, la portada del periódico (conf['cierre']).
+Teclado: 1-4 responden · flechas y Enter eligen · S o Esc salta · tras responder, Enter / Espacio sigue.
+La lógica (efectos, noticias, promesas) vive en `prensa.py`; la sala, en `prensa_sala.py`; la portada y el balance, en
+`prensa_portada.py`.
 """
 from __future__ import annotations
 
@@ -14,22 +15,26 @@ from typing import Optional
 
 import pygame
 
-from alpha_football import identidad, prensa
+from alpha_football import prensa, sonidos
 from alpha_football.ui import manga as M
 from alpha_football.ui import navegacion
+from alpha_football.ui import prensa_portada as PP
+from alpha_football.ui import prensa_sala as PS
 
 logger = logging.getLogger(__name__)
 
-R_PANEL = pygame.Rect(130, 40, 1020, 640)
-R_DT = pygame.Rect(R_PANEL.x + 18, R_PANEL.y + 62, 264, R_PANEL.height - 80)      # tú, delante de los micrófonos
-_X = R_DT.right + 20
-R_SALTAR = pygame.Rect(R_PANEL.right - 208, R_PANEL.bottom - 62, 190, 44)     # Saltar, y Continuar tras responder
-_Y_RESPUESTAS = R_PANEL.y + 250
+R_PANEL = pygame.Rect(0, 0, 1280, 720)
+R_SALTAR = pygame.Rect(M.R_VOLVER.right - 208, M.R_VOLVER.y, 208, M.R_VOLVER.height)
+R_SEGUIR = pygame.Rect(976, 634, 284, 62)
+R_CLAVE = pygame.Rect(976, 480, 284, 144)          # la consecuencia que más pesa, en grande
+_Y_RESPUESTAS = 480
 _TECLAS_RESPUESTA = {pygame.K_1: 0, pygame.K_KP1: 0, pygame.K_2: 1, pygame.K_KP2: 1,
                      pygame.K_3: 2, pygame.K_KP3: 2, pygame.K_4: 3, pygame.K_KP4: 3}
-_TECLAS_CERRAR = (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE, pygame.K_ESCAPE, pygame.K_BACKSPACE)
+_TECLAS_CERRAR = (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE, pygame.K_BACKSPACE)
 _ETIQUETA_TONO = {'motivador': "Motivador", 'provocador': "Provocador", 'humilde': "Humilde", 'agresivo': "Agresivo",
                   'ironico': "Irónico", 'diplomatico': "Diplomático", 'elogioso': "Elogioso", 'evasivo': "Evasivo"}
+# lo de esta pantalla que no va en la partida guardada: qué paso se ve, desde cuándo y qué respuesta está marcada
+_vista: dict = {'paso': None, 'desde': 0, 'cursor': None, 'raton': None, 'pistas': {}}
 
 
 def tonos_de(ov: dict) -> list:
@@ -38,45 +43,13 @@ def tonos_de(ov: dict) -> list:
 
 
 def rect_respuesta(i: int) -> pygame.Rect:
-    return pygame.Rect(_X, _Y_RESPUESTAS + i * 78, R_PANEL.right - 18 - _X, 70)
+    return pygame.Rect(20 + i * 313, _Y_RESPUESTAS, 301, 216)
 
 
 def activo(estado: dict, fase: Optional[str] = None) -> bool:
     """¿Hay una conferencia abierta (de esa fase, si se indica)?"""
     ov = estado.get('prensa_overlay')
     return bool(ov) and (fase is None or ov.get('fase') == fase)
-
-
-def manejar(estado: dict, teclas: list, click_pos) -> None:
-    """Modal: quien llama descarta sus propias teclas y su clic cuando el overlay está activo."""
-    ov = estado.get('prensa_overlay')
-    if not ov:
-        return
-    try:
-        if ov.get('respuesta') is not None:               # ya respondió: ver las consecuencias y cerrar
-            if any(k in _TECLAS_CERRAR for k in teclas or []) or (click_pos and R_SALTAR.collidepoint(click_pos)):
-                prensa.saltar(estado)
-            return
-        for k in teclas or []:
-            if k in _TECLAS_RESPUESTA:
-                tonos = tonos_de(ov)
-                if _TECLAS_RESPUESTA[k] < len(tonos):
-                    prensa.responder(estado, ov, tonos[_TECLAS_RESPUESTA[k]])
-                    return
-            if k in (pygame.K_ESCAPE, pygame.K_s):
-                prensa.saltar(estado)
-                return
-        if click_pos:
-            if R_SALTAR.collidepoint(click_pos):
-                prensa.saltar(estado)
-                return
-            for i, tono in enumerate(tonos_de(ov)):
-                if rect_respuesta(i).collidepoint(click_pos):
-                    prensa.responder(estado, ov, tono)
-                    return
-    except Exception as e:
-        logger.error(f"Error al manejar la conferencia de prensa: {e}", exc_info=True)
-        estado.pop('prensa_overlay', None)                # un overlay roto no debe dejar al usuario atrapado
 
 
 def quienes(estado: dict, ov: dict) -> list:
@@ -92,47 +65,130 @@ def quienes(estado: dict, ov: dict) -> list:
     return [(dt, boca), (jugador, 0)] if jugador is not None and ov.get('habla') == 'dos' else [(dt, boca)]
 
 
-def _sala(screen, estado: dict, ov: dict) -> None:
-    """La mesa con los micrófonos y, debajo, quién contesta."""
-    from alpha_football.ui import figuras_tinta as F, laminas as L
-    r, mio = R_DT, estado.get('mi_equipo')
-    club, gente = str(getattr(mio, 'nombre', '') or ov.get('club', '')), quienes(estado, ov)
+def _pregunta(ov: dict) -> dict:
+    """La entrada de la pregunta actual (vacía en una conferencia vieja, sin lista)."""
+    lista, i = ov.get('preguntas') or [], int(ov.get('i') or 0)
+    return lista[i] if i < len(lista) and isinstance(lista[i], dict) else {}
 
-    def pintar(c):
-        ficha = identidad.de(mio or club)
-        c.caja(0, 0, 300, 700, M.PAPEL)
-        for i in range(4):
-            for k in range(6):
-                F.escudo(c, 20 + i * 76 + (k % 2) * 38 - 19, 46 + k * 76, 34, tuple(ficha['principal']), tuple(ficha['secundario']), club=club)
-        if len(gente) == 1:
-            F.busto(c, 136, 210, .92, gente[0][0], boca=gente[0][1])
-        else:                                     # el que acompaña, un paso atrás
-            F.busto(c, 206, 176, .76, gente[1][0], espejo=True, boca=gente[1][1])
-            F.busto(c, 92, 270, .76, gente[0][0], boca=gente[0][1])
-        c.caja(-10, 418, 320, 300, M.TINTA)
-        c.caja(-10, 428, 320, 4, M.PAPEL)
-        for x, alto in ((62, 40), (108, 62), (156, 50), (204, 66)):
-            c.linea((x, 426), (x, 426 - alto), 8, M.TINTA)
-            c.elipse(x, 426 - alto, 14, 20, M.PAPEL)
-            c.elipse(x, 426 - alto, 10, 16, M.TINTA)
 
-    def crear():
-        c = F.Lienzo((r.width * 2, r.height * 2), (2, 0, 0, 2, 0, 0), 10)
-        c.s.fill((*M.PAPEL, 255))
-        pintar(c)
-        s = pygame.Surface(r.size)
-        s.blit(pygame.transform.smoothscale(c.s, r.size), (0, 0))
-        return s
-    screen.blit(M.capa(('sala', club, r.size) + tuple((p.clave, b) for p, b in gente), crear), r)
-    pygame.draw.rect(screen, M.TINTA, r, M.BORDE)
-    x, y = r.x + 16, r.y + 446
-    es_jugador = ov.get('habla') == 'jugador' and ov.get('orador')
-    nombre = ov['orador'] if es_jugador else str(estado.get('dt_nombre') or "Tu técnico")
-    M.texto(screen, "Contesta", (x, y + 8), 15, 'texto', M.GRIS_CLARO, 'midleft')
-    ls, px = M.lineas_que_caben(nombre, r.width - 32, 26, 'negrita', 2, 17)
+def _medio(ov: dict) -> str:
+    medio = _pregunta(ov).get('medio')
+    return medio if medio in prensa.MEDIOS else 'serio'
+
+
+def _al_dia(ov: dict) -> dict:
+    """Los datos de la vista; empiezan de cero con cada pregunta, respuesta o cierre."""
+    paso = (ov.get('clave'), ov.get('fase'), ov.get('i') or 0, ov.get('respuesta') is not None, bool(ov.get('cierre')))
+    if _vista['paso'] != paso:
+        _vista.update(paso=paso, desde=pygame.time.get_ticks(), cursor=None, raton=None, pistas={})
+    return _vista
+
+
+# ════════════════════════════════════════════════════════════ teclas y clics
+def manejar(estado: dict, teclas: list, click_pos) -> None:
+    """Modal: quien llama descarta sus propias teclas y su clic cuando el overlay está activo."""
+    ov = estado.get('prensa_overlay')
+    if not ov:
+        return
+    try:
+        v = _al_dia(ov)
+        teclas = teclas or []
+        if pygame.K_ESCAPE in teclas:
+            prensa.saltar(estado)
+            return
+        if ov.get('cierre'):
+            if any(k in _TECLAS_CERRAR for k in teclas) or (click_pos and PP.R_CERRAR.collidepoint(click_pos)):
+                prensa.saltar(estado)                     # con la portada ya hecha, solo cierra
+            return
+        if ov.get('respuesta') is not None:               # ya respondió: ver las consecuencias y seguir
+            if any(k in _TECLAS_CERRAR for k in teclas) or (click_pos and R_SEGUIR.collidepoint(click_pos)):
+                if not prensa.siguiente(estado):
+                    if ov.get('cierre'):
+                        sonidos.tocar('papel')
+                    else:
+                        prensa.saltar(estado)
+            return
+        tonos = tonos_de(ov)
+        for k in teclas:
+            i = None
+            if k in _TECLAS_RESPUESTA:
+                i = _TECLAS_RESPUESTA[k]
+            elif k == pygame.K_s:
+                prensa.saltar(estado)
+                return
+            elif k in (pygame.K_LEFT, pygame.K_RIGHT) and tonos:
+                paso = 1 if k == pygame.K_RIGHT else -1
+                v['cursor'] = (0 if paso > 0 else len(tonos) - 1) if v['cursor'] is None else (v['cursor'] + paso) % len(tonos)
+            elif k in navegacion.ACEPTAR:                 # sin nada marcado, Enter no contesta por ti
+                i = v['cursor']
+            if i is not None and i < len(tonos):
+                _responder(estado, ov, tonos[i])
+                return
+        if click_pos:
+            if R_SALTAR.collidepoint(click_pos):
+                prensa.saltar(estado)
+                return
+            for i, tono in enumerate(tonos):
+                if rect_respuesta(i).collidepoint(click_pos):
+                    _responder(estado, ov, tono)
+                    return
+    except Exception as e:
+        logger.error(f"Error al manejar la conferencia de prensa: {e}", exc_info=True)
+        estado.pop('prensa_overlay', None)                # un overlay roto no debe dejar al usuario atrapado
+
+
+def _responder(estado: dict, ov: dict, tono: str) -> None:
+    prensa.responder(estado, ov, tono)
+    if ov.get('respuesta') is not None:
+        sonidos.tocar('flash')
+
+
+# ════════════════════════════════════════════════════════════ piezas sobre la escena
+def _globo(screen, r: pygame.Rect, punta: tuple, base: int, borde=M.TINTA) -> None:
+    """Un globo de diálogo cuya cola sale de `base` (una x del borde de abajo) y termina en `punta`."""
+    cola = [(base - 20, r.bottom - 8), (base + 20, r.bottom - 8), punta]
+    pygame.draw.rect(screen, borde, r.inflate(8, 8), border_radius=26)
+    M.poligono(screen, [(cola[0][0] - 7, cola[0][1]), (cola[1][0] + 7, cola[1][1]), (punta[0], punta[1] + 9)], borde)
+    pygame.draw.rect(screen, M.PAPEL, r, border_radius=22)
+    M.poligono(screen, cola, M.PAPEL)
+
+
+def _lineas(screen, t: str, rect: pygame.Rect, px: int, estilo: str, maximo: int, color=M.TINTA, ancla: str = 'midleft', minimo: int = 15) -> None:
+    """`t` centrado de alto en `rect`, con la letra más grande que quepa en `maximo` líneas y en su alto."""
+    ls, px = M.lineas_que_caben(t, rect.width, px, estilo, maximo, minimo)
+    while px > minimo and len(ls) * px * 1.16 > rect.height:
+        px -= 1
+        ls = M.lineas(t, rect.width, px, estilo, maximo)
+    x = rect.x if ancla == 'midleft' else rect.centerx
     for i, ln in enumerate(ls):
-        M.texto(screen, ln, (x, y + 34 + i * round(px * 1.1)), px, 'negrita', M.PAPEL, 'midleft')
-    M.texto(screen, ("Jugador" if es_jugador else "Técnico") + f" de {club}", (x, r.bottom - 24), 15, 'texto', M.GRIS_CLARO, 'midleft', r.width - 32, 12)
+        M.texto(screen, ln, (x, rect.centery + round((i - (len(ls) - 1) / 2) * px * 1.16)), px, estilo, color, ancla)
+
+
+def _pregunta_en_globo(screen, ov: dict, medio: str) -> None:
+    e, q = PS.R_DENTRO, PS.PERIODISTAS[medio]
+    t = str((ov.get('pregunta') or {}).get('texto', ''))
+    ls, px = M.lineas_que_caben(t, 594, 27, 'negrita', 3, 16)
+    paso = round(px * 1.16)
+    r = pygame.Rect(e.x + 14, e.y + 12, 634, 58 + paso * len(ls))
+    x = e.x + q['x']
+    _globo(screen, r, (x - 30, max(r.bottom + 22, e.y + 162)), max(r.x + 50, x - 60))
+    m = prensa.MEDIOS[medio]
+    tira = pygame.Rect(r.x + 18, r.y + 10, 0, 30)
+    tira.width = M.fuente(22, 'negrita').size(m['nombre'])[0] + 28
+    pygame.draw.rect(screen, q['color'], tira)
+    M.texto(screen, m['nombre'], tira.center, 22, 'negrita', q['tinta'], 'center')
+    M.texto(screen, m['periodista'], (tira.right + 14, tira.centery), 17, 'texto', M.GRIS, 'midleft', r.right - tira.right - 30)
+    for i, ln in enumerate(ls):
+        M.texto(screen, ln, (r.x + 20, r.y + 48 + paso // 2 + i * paso), px, 'negrita', ancla='midleft')
+
+
+def _respuesta_en_globo(screen, estado: dict, ov: dict) -> None:
+    e, resp = PS.R_DENTRO, ov['respuesta']
+    cara = e.x + PS.asientos_de(len(PS.nombres(estado, ov)))[0]
+    r = pygame.Rect(cara - 640, e.y + 12, 540, 122)
+    _globo(screen, r, (cara - 54, e.y + 168), r.right - 50)
+    M.texto(screen, f"En tono {_ETIQUETA_TONO.get(resp.get('tono'), '').lower()}", (r.x + 22, r.y + 20), 17, 'texto', M.GRIS, 'midleft')
+    _lineas(screen, f"«{resp.get('texto', '')}»", pygame.Rect(r.x + 22, r.y + 34, r.width - 44, 86), 27, 'negrita', 3)
 
 
 def _cara_rival(estado: dict, ov: dict, w: int, h: int) -> pygame.Surface:
@@ -144,62 +200,165 @@ def _cara_rival(estado: dict, ov: dict, w: int, h: int) -> pygame.Surface:
     return L.retrato(L.tecnico_rival(dt, str(ov.get('rival') or '')), w, h)
 
 
-def _parrafo(screen, t: str, y: int, ancho: int, px: int, estilo: str, maximo: int, color=M.TINTA, x: int = _X) -> int:
-    """`t` en hasta `maximo` líneas, con la letra más grande que quepa; devuelve la y siguiente."""
-    ls, px = M.lineas_que_caben(t, ancho, px, estilo, maximo, 15)
-    for ln in ls:
-        M.texto(screen, ln, (x, y), px, estilo, color)
-        y += round(px * 1.2)
-    return y
+R_RINCON = pygame.Rect(PS.R_DENTRO.right - 420, PS.R_DENTRO.y + 10, 408, 96)     # el televisor o el recorte
+
+
+def _tele(screen, estado: dict, ov: dict) -> None:
+    """Lo que declaró el técnico rival, en el televisor de la sala."""
+    r = R_RINCON
+    pygame.draw.rect(screen, M.TINTA, r.inflate(10, 10), border_radius=8)
+    pygame.draw.rect(screen, (28, 34, 44), r, border_radius=4)
+    cara = pygame.Rect(r.x, r.y, 88, r.height)
+    screen.blit(_cara_rival(estado, ov, *cara.size), cara)
+    rival = PP.club_rival(estado, ov)
+    M.insignia(screen, rival, (r.right - 26, r.y + 24), 36)
+    M.texto(screen, str(ov.get('dt_rival') or ''), (cara.right + 12, r.y + 16), 17, 'negrita', M.PAPEL, 'midleft', r.right - cara.right - 64, 14)
+    _lineas(screen, f"«{ov['declaracion']}»", pygame.Rect(cara.right + 12, r.y + 28, r.right - cara.right - 62, 66), 17, 'texto', 4, M.PAPEL, minimo=14)
+
+
+def _recorte(screen, frase: str) -> None:
+    """La promesa que te recuerdan, recortada del periódico."""
+    def crear():
+        w, h = R_RINCON.width, R_RINCON.height + 6
+        s = pygame.Surface((w, h), pygame.SRCALPHA)
+        borde = [(4, 6), (70, 2), (150, 7), (240, 3), (330, 6), (w - 4, 2), (w - 8, 46), (w - 3, h - 6), (300, h - 2), (210, h - 7), (110, h - 3), (6, h - 6), (9, 52)]
+        M.poligono(s, borde, (240, 233, 214))
+        pygame.draw.polygon(s, M.TINTA, borde, 3)
+        M.texto(s, "Lo dijo antes del partido", (22, 20), 17, 'negrita', M.ROJO, 'midleft')
+        _lineas(s, f"«{frase}»", pygame.Rect(22, 32, w - 44, h - 42), 22, 'negrita', 3)
+        pygame.draw.rect(s, (214, 196, 140), (w - 96, 0, 70, 16))
+        return pygame.transform.rotozoom(s, 1.6, 1)
+    img = M.capa(('prensa recorte', frase), crear)
+    screen.blit(img, img.get_rect(center=R_RINCON.center))
+
+
+def _letreros(screen, estado: dict, medio: str) -> None:
+    """Delante de cada periodista, su medio y cómo se lleva contigo."""
+    tratos = prensa.trato(estado)
+    for k, q in PS.PERIODISTAS.items():
+        r = pygame.Rect(0, 0, 204, 40)
+        r.midbottom = (PS.R_DENTRO.x + q['x'], PS.R_DENTRO.bottom - 4)
+        pygame.draw.rect(screen, M.TINTA, r.inflate(4, 4))
+        pygame.draw.rect(screen, q['color'] if k == medio else (52, 52, 52), r)
+        letra = q['tinta'] if k == medio else M.PAPEL
+        PP.carita(screen, (r.x + 18, r.centery), 12, 1 if tratos[k] >= 70 else -1 if tratos[k] <= 30 else 0)
+        M.texto(screen, prensa.MEDIOS[k]['nombre'], (r.x + 38, r.y + 14), 17, 'negrita', letra, 'midleft', r.width - 46, 14)
+        b = pygame.Rect(r.x + 38, r.bottom - 13, r.width - 50, 8)
+        pygame.draw.rect(screen, M.TINTA, b.inflate(4, 4))
+        pygame.draw.rect(screen, (150, 150, 150), b)
+        pygame.draw.rect(screen, M.PAPEL, (b.x, b.y, round(b.width * tratos[k] / 100), b.height))
+
+
+def _progreso(screen, ov: dict, derecha: int) -> None:
+    """Las preguntas de la rueda, una casilla por cada una."""
+    n, i = max(1, len(ov.get('preguntas') or [])), int(ov.get('i') or 0)
+    y, x = M.R_CABECERA.centery, derecha - n * 26
+    for k in range(n):
+        q = pygame.Rect(x + k * 26, y - 9, 18, 18)
+        hecha = k < i or (k == i and ov.get('respuesta') is not None)
+        pygame.draw.rect(screen, M.PAPEL, q, 0 if hecha else 2)
+        if hecha:
+            M.signo(screen, '✓', q.inflate(-6, -7), M.TINTA)
+        elif k == i:
+            pygame.draw.rect(screen, M.PAPEL, q.inflate(-8, -8))
+    M.texto(screen, f"Pregunta {i + 1} de {n}", (x - 10, y), 18, 'negrita', M.PAPEL, 'midright')
+
+
+# ════════════════════════════════════════════════════════════ las respuestas
+def _marcada(estado: dict, tonos: list, mouse_pos, v: dict):
+    """La respuesta señalada: donde esté el foco de las flechas o del control, o donde se mueva el ratón."""
+    foco = navegacion.enfocado() if navegacion.activa(estado) and navegacion.hay_ventana() else None
+    for i in range(len(tonos)):
+        r = rect_respuesta(i)
+        if (foco and foco['rect'] == r) or (r.collidepoint(mouse_pos) and mouse_pos != v['raton']):
+            v['cursor'] = i
+    v['raton'] = mouse_pos
+    return v['cursor']
+
+
+def _tarjeta(screen, i: int, tono: str, frase: str, pistas: list, elegida: bool) -> None:
+    r = rect_respuesta(i)
+    M.vineta(screen, r, M.TINTA if elegida else M.PAPEL)
+    letra, suave = (M.PAPEL, M.GRIS_CLARO) if elegida else (M.TINTA, M.GRIS)
+    if elegida:
+        pygame.draw.rect(screen, M.ROJO, (r.x, r.y, 10, r.height))
+    navegacion.registrar(r, _ETIQUETA_TONO[tono], principal=i == 0)       # el foco arranca aquí, no en Saltar
+    M.texto(screen, i + 1, (r.right - 26, r.y + 27), 40, 'titulo', suave, 'center')
+    M.texto(screen, _ETIQUETA_TONO[tono], (r.x + 24, r.y + 27), 36, 'titulo', letra, 'midleft')
+    alto = 22 * len(pistas)
+    _lineas(screen, frase, pygame.Rect(r.x + 24, r.y + 48, r.width - 40, r.height - 66 - alto), 21, 'negrita', 5, letra)
+    if pistas:
+        pygame.draw.line(screen, suave, (r.x + 24, r.bottom - alto - 13), (r.right - 16, r.bottom - alto - 13), 1)
+    for k, p in enumerate(pistas):
+        y = r.bottom - alto + 22 * k + 2
+        cual = PP.tipo_de_pista(p)
+        malo = M.ROJO_CLARO if elegida else M.ROJO
+        PP.icono_pista(screen, cual, (r.x + 32, y), malo if cual == 'riesgo' else letra)
+        M.texto(screen, p, (r.x + 48, y), 16, 'texto', malo if cual == 'riesgo' else letra, 'midleft', r.width - 62, 14)
+
+
+def _opciones(screen, estado: dict, ov: dict, mouse_pos, v: dict) -> None:
+    tonos = tonos_de(ov)
+    cursor = _marcada(estado, tonos, mouse_pos, v)
+    for i, tono in enumerate(tonos):
+        if tono not in v['pistas']:
+            v['pistas'][tono] = prensa.pistas(estado, ov, tono)
+        _tarjeta(screen, i, tono, ov['pregunta']['respuestas'][tono], v['pistas'][tono], i == cursor)
+
+
+# ════════════════════════════════════════════════════════════ lo que movió
+def _lo_que_pesa(resp: dict, re: dict) -> str:
+    """De todos los efectos, el que más conviene recordar."""
+    efectos = [str(x) for x in resp.get('efectos') or []]
+    for si, palabra in ((re.get('contradice'), "contradices"), (re.get('promesa'), "promesa"), (re.get('cansado'), "siempre"), (re.get('tarjetas'), "tarjetas")):
+        hallado = next((x for x in efectos if si and palabra in x), None)
+        if hallado:
+            return hallado
+    return efectos[0] if efectos else "Nada. Los periodistas ya guardaron la grabadora."
+
+
+def _consecuencias(screen, estado: dict, ov: dict, mouse_pos, t: float) -> None:
+    re = ((ov.get('dadas') or [{}])[-1] or {}).get('reacciones') or {}
+    PP.balance(screen, estado, ov, re, pygame.Rect(20, _Y_RESPUESTAS, 942, 216), t)
+    M.vineta(screen, R_CLAVE, M.TINTA)
+    _lineas(screen, _lo_que_pesa(ov['respuesta'], re), R_CLAVE.inflate(-36, -20), 25, 'negrita', 5, M.PAPEL)
+    n, i = len(ov.get('preguntas') or []), int(ov.get('i') or 0)
+    M.boton(screen, R_SEGUIR, "Siguiente pregunta" if i + 1 < n else "Ver la portada", R_SEGUIR.collidepoint(mouse_pos), principal=True, px=24)
 
 
 def dibujar(screen, estado: dict, mouse_pos=(0, 0)) -> None:
-    """La conferencia: pregunta y cuatro respuestas; tras responder, lo que dijiste y las consecuencias."""
+    """Un cuadro de la rueda, en la fase en que esté."""
     ov = estado.get('prensa_overlay')
     if not ov:
         return
     try:
-        M.ventana(screen, R_PANEL, "Rueda de prensa: " + ("la previa" if ov.get('fase') == 'pre' else "después del partido"))
-        ancho = R_PANEL.right - 18 - _X
-        _sala(screen, estado, ov)
-        motivo = prensa.MOTIVO_TEXTO.get(ov.get('motivo'), "")
-        contra = f"{ov.get('club', '')} contra {ov.get('rival', '')}" + (f" ({ov['marcador']})" if ov.get('marcador') else "")
-        M.texto(screen, f"{motivo} · {contra}" if motivo else contra, (_X, R_PANEL.y + 76), 17, 'texto', M.GRIS, 'midleft', ancho, 14)
-        y = R_PANEL.y + 96
+        v, medio = _al_dia(ov), _medio(ov)
+        quieto = not estado.get('animaciones', True) or M.LECTURA['quieto']
+        t = 10_000 if quieto else pygame.time.get_ticks() - v['desde']
+        navegacion.modal()
+        M.papel(screen)
+        if ov.get('cierre'):
+            PP.dibujar(screen, estado, ov, quienes(estado, ov), mouse_pos, t)
+            return
         resp = ov.get('respuesta')
-        if ov.get('declaracion') and resp is None:
-            q = pygame.Rect(_X, y, 62, 62)
-            screen.blit(_cara_rival(estado, ov, q.width, q.height), q)
-            pygame.draw.rect(screen, M.TINTA, q, 2)
-            _parrafo(screen, f"{ov.get('dt_rival', '')}: «{ov['declaracion']}»", y + 8, ancho - 76, 18, 'texto', 2, M.GRIS, x=_X + 76)
-            y = q.bottom + 8
-        y = _parrafo(screen, ov.get('pregunta', {}).get('texto', ""), y, ancho, 27, 'negrita', 3)
+        contra = f"{ov.get('club', '')} contra {ov.get('rival', '')}" + (f" ({ov['marcador']})" if ov.get('marcador') else "")
+        motivo = prensa.MOTIVO_TEXTO.get(ov.get('motivo'), "")
+        fin = R_SALTAR.x - 14 if resp is None else M.R_CABECERA.right - 14
+        M.cabecera(screen, "Rueda de prensa", mouse_pos, f"{motivo}. {contra}" if motivo else contra, r_volver=R_SALTAR if resp is None else None,
+                   fin_detalle=fin - 240, t_volver="Saltar y quedar mal" if ov.get('grande') else "Saltar")
+        _progreso(screen, ov, fin)
+        PS.dibujar(screen, estado, ov, medio, t, quieto)
+        _letreros(screen, estado, medio)
         if resp is None:
-            for i, tono in enumerate(tonos_de(ov)):
-                r = rect_respuesta(i)
-                encima = r.collidepoint(mouse_pos)
-                M.boton(screen, r, "", encima)
-                navegacion.registrar(r, _ETIQUETA_TONO[tono])
-                color, suave = (M.PAPEL, M.GRIS_CLARO) if encima else (M.TINTA, M.GRIS)
-                q = pygame.Rect(r.x + 10, r.y + 12, 44, r.height - 24)
-                pygame.draw.rect(screen, M.PAPEL if encima else M.TINTA, q)
-                M.texto(screen, i + 1, (q.centerx, q.centery + 3), 36, 'titulo', M.TINTA if encima else M.PAPEL, 'center')
-                M.texto(screen, _ETIQUETA_TONO[tono], (r.x + 66, r.y + 14), 15, 'negrita', suave, 'midleft')
-                ls, px = M.lineas_que_caben(ov['pregunta']['respuestas'][tono], r.width - 80, 19, 'texto', 2, 15)
-                for k, ln in enumerate(ls):
-                    M.texto(screen, ln, (r.x + 66, r.y + 45 + round((k - (len(ls) - 1) / 2) * px * 1.08)), px, 'texto', color, 'midleft')
-            M.boton(screen, R_SALTAR, "Saltar", R_SALTAR.collidepoint(mouse_pos), px=21)
-            M.texto(screen, "1 a 4 responden · S o Esc salta", (_X, R_SALTAR.centery), 16, 'texto', M.GRIS, 'midleft')
+            recuerda = _pregunta(ov).get('recuerda')
+            if recuerda:
+                _recorte(screen, str(recuerda))
+            elif ov.get('declaracion') and not ov.get('i'):
+                _tele(screen, estado, ov)
+            _pregunta_en_globo(screen, ov, medio)
+            _opciones(screen, estado, ov, mouse_pos, v)
         else:
-            y = max(y + 14, R_PANEL.y + 200)
-            pygame.draw.line(screen, M.TINTA, (_X, y), (_X + ancho, y), 2)
-            M.texto(screen, ("Su respuesta" if ov.get('habla') == 'jugador' else "Tu respuesta") + f", en tono {_ETIQUETA_TONO.get(resp.get('tono'), '').lower()}", (_X, y + 12), 17, 'texto', M.GRIS)
-            y = _parrafo(screen, f"«{resp.get('texto', '')}»", y + 38, ancho, 25, 'negrita', 4)
-            M.texto(screen, "Lo que provoca", (_X, y + 18), 17, 'texto', M.GRIS)
-            y += 44
-            for efecto in resp.get('efectos') or ["Nada. Los periodistas ya guardaron la grabadora."]:
-                pygame.draw.rect(screen, M.TINTA, (_X, y + 7, 8, 8))
-                y = _parrafo(screen, efecto, y, ancho - 20, 19, 'texto', 2, x=_X + 20) + 4
-            M.boton(screen, R_SALTAR, "Continuar", R_SALTAR.collidepoint(mouse_pos), principal=True, px=22)
+            _respuesta_en_globo(screen, estado, ov)
+            _consecuencias(screen, estado, ov, mouse_pos, t)
     except Exception as e:
         logger.error(f"Error al dibujar la conferencia de prensa: {e}", exc_info=True)
