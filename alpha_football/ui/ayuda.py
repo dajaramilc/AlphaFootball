@@ -1503,7 +1503,7 @@ def _items_direccion(estado: dict, en_partido: bool) -> list:
          "Elige un jugador y márcalo para que cobre tiros libres o córners; sin marca, cobra el de mejor técnica."),
             (T._FICHA, "Ficha", "Datos y nota en vivo del jugador."),
             (T._FICHA, "Energía", "Negra bien; menos de 70 rinde menos; roja (<55) se cansa el doble."),
-            (T._FICHA, "Forma", "Pésima, mala, normal, buena o imparable (últimas 5 notas). El imparable titila en rojo en el campo."),   # v0.4.26.0
+            (T._FICHA, "Flecha de forma", "Arriba: juega mejor y progresa rápido. A la derecha: normal. Abajo: juega peor. Sale de sus notas y su moral."),
             (_union(T.rect_tarjeta_banco(n) for n in range(10)), "Banco",
              "Titular y luego suplente = cambio (máx. 5; el que sale no vuelve a entrar)."),
         ]
@@ -1520,7 +1520,7 @@ def _items_direccion(estado: dict, en_partido: bool) -> list:
         (T.R_CAPITAN, "Capitán", "La cinta (tecla C). A más rango de líder, más rinde el resto. En rojo: le queda grande la cinta."),
         (T._FICHA, "Ficha", "Atributos y estado del jugador."),
         (T._FICHA, "Energía", "Negra bien; menos de 70 rinde menos; roja (<55) se cansa el doble."),
-        (T._FICHA, "Forma", "Pésima, mala, normal, buena o imparable (últimas 5 notas). El imparable titila en rojo en el campo."),   # v0.4.26.0
+        (T._FICHA, "Flecha de forma", "Arriba: juega mejor y progresa rápido. A la derecha: normal. Abajo: juega peor. Sale de sus notas y su moral."),
         (_union(T.rect_tarjeta_banco(n) for n in range(10)), "Banco / reservas", "Los 10 convocados; con VER RESERVAS, el resto de la plantilla."),
         (T.R_BANCO_TOGGLE, "Ver reservas", "Alterna entre el banco y las reservas (tecla R); ◀ ▶ pasan de página."),
     ]
