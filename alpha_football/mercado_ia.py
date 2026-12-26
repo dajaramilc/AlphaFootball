@@ -269,16 +269,13 @@ def _sueldo_en_destino(jugador: Any, tipo_c: str, div_c: int = 1, estimado: bool
     try:
         from alpha_football.finanzas import salario_mercado
         from alpha_football.voluntad import sueldo_liga
+        from alpha_football.market import es_jugador_latam, TIPOS_LATAM
         actual = int(getattr(jugador, 'salario', 0) or 0)
         mult = sueldo_liga(tipo_c, div_c)
+        sube = 0.35 if estimado and es_jugador_latam(jugador) and tipo_c not in TIPOS_LATAM else 1.0
         if mult != 1.0:
-            sueldo = salario_mercado(jugador, tipo_c, div_c)
-            if estimado:
-                from alpha_football.market import es_jugador_latam
-                if es_jugador_latam(jugador):
-                    sueldo = int(sueldo / 0.35)
-            return sueldo
-        base = salario_mercado(jugador)
+            return int(salario_mercado(jugador, tipo_c, div_c) / sube)
+        base = int(salario_mercado(jugador) / sube)
         if actual > int(base * 1.6):
             return base
         return actual or base
@@ -581,23 +578,24 @@ def _buscar_refuerzo(comprador: Any, tipo_c: str, div_c: int, equipos: list, mi_
     return None
 
 
+def instalar_en_liga(jugador: Any, tipo_c: str, div_c: int = 1) -> None:
+    """Al llegar a otro club: vale y cobra lo de su liga nueva (Arabia y la MLS pagan más; al volver, lo normal)."""
+    from alpha_football.market import calcular_valor, registrar_region_jugador
+    registrar_region_jugador(jugador, tipo_c)
+    jugador.valor = calcular_valor(jugador)
+    try:
+        jugador.salario = _sueldo_en_destino(jugador, tipo_c, div_c)
+    except Exception as e_sal:
+        logger.debug(f"No se pudo ajustar el sueldo al cambiar de liga: {e_sal}")
+
+
 def _traspasar(jugador: Any, vendedor: Any, comprador: Any, precio: int, tipo_c: str,
                estado: Optional[dict] = None) -> None:
-    from alpha_football.market import calcular_valor, registrar_region_jugador
     comprador.balance -= precio
     vendedor.balance += precio
     vendedor.jugadores.remove(jugador)
     comprador.jugadores.append(jugador)
-    registrar_region_jugador(jugador, tipo_c)
-    jugador.valor = calcular_valor(jugador)
-    try:
-        from alpha_football.finanzas import salario_mercado
-        from alpha_football.voluntad import sueldo_liga
-        div_c = int(getattr(comprador, 'division', 1) or 1)
-        if sueldo_liga(tipo_c, div_c) != 1.0 or int(getattr(jugador, 'salario', 0) or 0) > int(salario_mercado(jugador) * 1.6):
-            jugador.salario = salario_mercado(jugador, tipo_c, div_c)
-    except Exception as e_sal:
-        logger.debug(f"No se pudo ajustar el sueldo en traspaso de la IA: {e_sal}")
+    instalar_en_liga(jugador, tipo_c, int(getattr(comprador, 'division', 1) or 1))
     if estado is not None:
         from alpha_football.models import ajustar_goles_por_liga
         ajustar_goles_por_liga(jugador, estado, vendedor, comprador)
@@ -832,7 +830,12 @@ def pago_clausulas(estado: dict, rng: Optional[random.Random] = None, prob: floa
             return None
         compradores = [(eq, tipo) for tipo, liga in (estado.get('primera_division') or {}).items()
                        if liga is not None for eq in liga.equipos if eq is not mi and eq.id != mi.id]
-        cands = []
+        cands, margenes = [], {}
+
+        def _margen(eq, t):
+            if id(eq) not in margenes:
+                margenes[id(eq)] = cuentas(estado, eq, t, 1)[2]
+            return margenes[id(eq)]
         from alpha_football.market import traspasado_en_ventana
         from alpha_football.market import cambio_reciente, FACTOR_CAMBIO_RECIENTE
         from alpha_football.voluntad import interesados
@@ -842,7 +845,8 @@ def pago_clausulas(estado: dict, rng: Optional[random.Random] = None, prob: floa
             if cambio_reciente(estado, j) and azar.random() >= FACTOR_CAMBIO_RECIENTE:
                 continue      # v0.4.26.0: llegó hace menos de un año: casi nadie paga su cláusula
             c = int(getattr(j, 'clausula', 0) or 0)
-            ricos = [(eq, t) for eq, t in compradores if c > 0 and eq.balance >= c]
+            ricos = [(eq, t) for eq, t in compradores if c > 0 and eq.balance >= c
+                     and _margen(eq, t) >= c + _sueldo_en_destino(j, t, 1, estimado=True)]      # la cláusula y su sueldo
             escucha = {id(eq) for eq in interesados(j, mi, [eq for eq, _t in ricos], estado)}
             ricos = [(eq, t) for eq, t in ricos if id(eq) in escucha]      # tú no puedes negarte; él sí
             if ricos:

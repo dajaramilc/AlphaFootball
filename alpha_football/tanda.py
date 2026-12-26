@@ -18,7 +18,6 @@ from typing import Optional
 LADOS = ('izq', 'centro', 'der')
 NOMBRE_LADO = {'izq': "izquierda", 'centro': "centro", 'der': "derecha"}
 RONDAS = 5
-MAX_TIROS = 60
 GUSTO = .52                     # cuánto se inclina un cobrador por su lado
 EXTRA_LIBRE = .17               # si el portero va a otro lado
 CENTRO_RIESGO = .07             # al medio se queda parada más de una
@@ -49,8 +48,6 @@ def _cuantos(t: dict, mio: bool) -> int:
 def terminada(t: dict) -> bool:
     a, b = marcador(t)
     na, nb = _cuantos(t, True), _cuantos(t, False)
-    if len(t['tiros']) >= MAX_TIROS:
-        return a != b
     if max(na, nb) <= RONDAS:
         return a > b + (RONDAS - nb) or b > a + (RONDAS - na)
     return na == nb and a != b

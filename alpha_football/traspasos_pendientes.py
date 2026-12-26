@@ -189,6 +189,9 @@ def _ejecutar_venta(estado: dict, p: dict) -> None:
         from alpha_football.models import ajustar_goles_por_liga
         ajustar_goles_por_liga(j, estado, origen, destino)
         destino.jugadores.append(j)
+        from alpha_football.mercado_ia import instalar_en_liga
+        from alpha_football.voluntad import liga_de
+        instalar_en_liga(j, *liga_de(estado, destino))
         destino.alineacion_activa = None
     try:
         from alpha_football.salidas import limpiar
@@ -196,7 +199,8 @@ def _ejecutar_venta(estado: dict, p: dict) -> None:
     except Exception as e:
         logger.error(f"No se pudo limpiar la salida de {p['jugador']}: {e}")
     if origen is estado.get('mi_equipo'):
-        completar_plantilla(origen)
+        from alpha_football.voluntad import liga_de
+        completar_plantilla(origen, *liga_de(estado, origen))
     try:
         from alpha_football.negociacion import registrar_pase
         registrar_pase(estado, j, p['origen'], p['destino'], p['monto'], origen is estado.get('mi_equipo'))
