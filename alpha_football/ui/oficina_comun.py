@@ -94,6 +94,27 @@ def hueco(screen, rect) -> pygame.Rect:
     return r
 
 
+def molde(screen, cual: str, centro: tuple, alto: int, fondo: tuple = (66, 66, 66), filo: tuple = (128, 128, 128)) -> None:
+    """El sitio vacío de una copa: su silueta."""
+    from alpha_football.ui import copas, trofeos
+
+    def crear():
+        s = (copas.imagen(cual, alto) if copas.de_quien(cual) else trofeos.imagen(cual, alto)).copy()
+        borde = pygame.mask.from_surface(s, 90)
+        img = borde.to_surface(setcolor=fondo, unsetcolor=(0, 0, 0, 0))
+        pts = borde.outline(3)
+        if len(pts) > 2:
+            pygame.draw.lines(img, filo, True, pts, 2)
+        return img
+    img = M.capa(('molde', cual, alto, fondo, filo), crear)
+    screen.blit(img, img.get_rect(center=centro))
+
+
+def cinta_adhesiva(screen, x: int, y: int, ancho: int = 64, sube: int = 8) -> None:
+    """Un trozo de cinta que sujeta una foto por arriba."""
+    M.poligono(screen, [(x - ancho // 2, y - 8 + sube), (x + ancho // 2, y - 8 - sube), (x + ancho // 2 + 4, y + 10 - sube), (x - ancho // 2 + 4, y + 10 + sube)], NOTA)
+
+
 # ════════════════════════════════════════════════════════════ quién escribe
 def _indice(estado: dict) -> dict:
     """{'jugadores': {nombre: (jugador, club)}, 'clubes': {nombre: Equipo}, 'de': lo ya averiguado}; vale una jornada."""

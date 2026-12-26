@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 """
 ALPHA FOOTBALL — TUS RIVALES. OFICINA > HISTORIAL DE CARRERA > RIVALES.
-A la izquierda todos los clubes con tu historial contra cada uno (clásicos y enemigos primero); a la derecha, el elegido.
-Teclado: ↑ ↓ RePág AvPág club · Esc volver. Los datos salen de rivalidades.py.
+Cara a cara con el elegido: tu figura contra la suya, quién ha ganado más y los últimos partidos. A la izquierda, todos los clubes
+(clásicos y enemigos primero).
+Teclado: ↑ ↓ RePág AvPág club · V ficha de su figura · Esc volver. Los datos salen de rivalidades.py.
 """
 from __future__ import annotations
 
@@ -12,19 +13,26 @@ from typing import Optional
 import pygame
 
 from alpha_football import crecimiento as CR, rivalidades as RV
-from alpha_football.ui import manga as M, navegacion
+from alpha_football.ui import manga as M, mercado_comun as MC, mundo, navegacion, oficina_comun as O
 
 logger = logging.getLogger(__name__)
 
-R_LISTA = pygame.Rect(20, 64, 760, 642)
-R_FICHA = pygame.Rect(794, 64, 466, 642)
-ALTO_CAB, ALTO_FILA, FILAS = 32, 38, 16
-COLUMNAS = (("Rival", R_LISTA.x + 58, 'midleft'), ("PJ", 484, 'center'), ("G", 534, 'center'), ("E", 580, 'center'), ("P", 626, 'center'), ("Goles", 708, 'center'))
+R_LISTA = pygame.Rect(24, 66, 404, 630)
+R_FICHA = pygame.Rect(452, 66, 804, 630)
+R_DUELO = pygame.Rect(R_FICHA.x, R_FICHA.y, R_FICHA.width, 330)
+R_MIO = pygame.Rect(R_DUELO.x, R_DUELO.y, 300, 268)                        # tu figura y la suya: clic, su ficha
+R_SUYO = pygame.Rect(R_DUELO.right - 300, R_DUELO.y, 300, 268)
+ALTO_FILA, FILAS = 63, 10
 COMP = {'liga': "Liga", 'copa': "Copa"}
 
 
 def _fila(i: int) -> pygame.Rect:
-    return pygame.Rect(R_LISTA.x + 3, R_LISTA.y + ALTO_CAB + i * ALTO_FILA, R_LISTA.width - 18, ALTO_FILA)
+    return pygame.Rect(R_LISTA.x, R_LISTA.y + i * ALTO_FILA, R_LISTA.width - 26, ALTO_FILA - 7)
+
+
+def figura(eq):
+    """El mejor de un club, o None."""
+    return max(getattr(eq, 'jugadores', None) or [None], key=lambda j: getattr(j, 'overall', 0))
 
 
 def _elegir(estado: dict, n: int, total: int) -> None:
@@ -33,93 +41,154 @@ def _elegir(estado: dict, n: int, total: int) -> None:
     estado['rivales_sel'], estado['rivales_scroll'] = n, max(n - FILAS + 1, min(s, n))
 
 
+def _reparto(screen, r: pygame.Rect, h: dict) -> None:
+    """Ganados, empatados y perdidos en una barra."""
+    x = r.x
+    for k, color in (('g', M.TINTA), ('e', O.SOMBRA), ('p', M.ROJO)):
+        w = round(r.width * h[k] / h['pj'])
+        pygame.draw.rect(screen, color, (x, r.y, w, r.height))
+        if k == 'p' and w and M.LECTURA['daltonicos']:
+            M.rayas(screen, (x, r.y, w, r.height))
+        x += w
+
+
 def _dibujar_lista(screen, estado: dict, filas: list, mouse_pos) -> None:
     total = len(filas)
     sel = estado['rivales_sel'] = max(0, min(int(estado.get('rivales_sel', 0) or 0), total - 1))
     scroll = estado['rivales_scroll'] = max(0, min(int(estado.get('rivales_scroll', 0) or 0), max(0, total - FILAS)))
-    M.vineta(screen, R_LISTA)
-    M.encabezados(screen, (R_LISTA.x, R_LISTA.y, R_LISTA.width, ALTO_CAB), list(COLUMNAS))
     for i, (nombre, h, tipo, eq) in enumerate(filas[scroll:scroll + FILAS]):
         idx, r = scroll + i, _fila(i)
-        color, suave = M.franja(screen, r, idx, idx == sel, r.collidepoint(mouse_pos))
         navegacion.fila(r, 'rivales', idx, sel, total, al_enfocar=lambda n=idx: _elegir(estado, n, total))
-        M.insignia(screen, eq, (r.x + 30, r.centery), 28)
-        M.texto(screen, nombre, (COLUMNAS[0][1], r.centery), 18, 'negrita' if tipo else 'texto', color, 'midleft', 280 if tipo else 380, 13)
+        O.tira(screen, r, idx == sel, r.collidepoint(mouse_pos), O.CREMA if h['pj'] or tipo else O.HUESO)
+        M.insignia(screen, eq or nombre, (r.x + 34, r.centery), 44)
+        x, fin = r.x + 68, r.right - 12
         if tipo:
-            M.etiqueta(screen, RV.NOMBRE_TIPO[tipo], (462, r.centery), 13, M.ROJO if tipo == 'enemigo' else M.GRIS, 'midright')
-        for (_t, x, a), v in zip(COLUMNAS[1:], (h['pj'], h['g'], h['e'], h['p'], f"{h['gf']}-{h['gc']}")):
-            M.texto(screen, v if h['pj'] else "·", (x, r.centery), 18, 'negrita' if _t == "PJ" else 'texto', color if h['pj'] else suave, a)
-    M.deslizador(screen, (R_LISTA.right - 11, R_LISTA.y + ALTO_CAB, 6, FILAS * ALTO_FILA), scroll, FILAS, total, R_LISTA,
+            fin = M.etiqueta(screen, RV.NOMBRE_TIPO[tipo], (fin, r.y + 17), 15, M.ROJO if tipo == 'enemigo' else M.TINTA, 'midright').x - 8
+        MC.nombre(screen, nombre, (x, r.y + 18), 19, 'negrita', M.TINTA, 'midleft', fin - x, MC.minimo())
+        if h['pj']:
+            _reparto(screen, pygame.Rect(x, r.y + 36, 150, 10), h)
+            M.texto(screen, f"{h['pj']} partido{'s' if h['pj'] != 1 else ''}", (x + 160, r.y + 41), 16, 'texto', O.CAFE, 'midleft', r.right - x - 172, MC.minimo())
+        else:
+            M.texto(screen, "Sin estrenar", (x, r.y + 41), 16, 'texto', O.CAFE, 'midleft', minimo=MC.minimo())
+    M.deslizador(screen, (R_LISTA.right - 7, R_LISTA.y, 6, FILAS * ALTO_FILA - 7), scroll, FILAS, total, R_LISTA,
                  lambda v: estado.__setitem__('rivales_scroll', v))
 
 
-def _dibujar_ficha(screen, estado: dict, fila: tuple) -> None:
+def _lado(screen, estado: dict, r: pygame.Rect, eq, nombre: str, k: float, izquierda: bool, mouse_pos) -> None:
+    """Media pantalla para cada club: su figura sobre su color y el escudo delante."""
+    j = figura(eq)
+    antes = screen.get_clip()
+    screen.set_clip(r.clip(antes))
+    if j is not None:
+        MC.cara(screen, r, estado, j, eq, 1.0, round((1 - k) * (-60 if izquierda else 60)))
+    else:
+        pygame.draw.rect(screen, O.HUESO, r)
+        M.insignia(screen, eq or nombre, r.center, 170)
+    screen.set_clip(antes)
+    if j is not None:
+        M.insignia(screen, eq, (r.x + 52 if izquierda else r.right - 52, r.y + 54), 80)
+        pie = pygame.Rect(r.x, r.bottom - 30, r.width, 30)
+        pygame.draw.rect(screen, M.ROJO if r.collidepoint(mouse_pos) else M.TINTA, pie)
+        MC.nombre(screen, j.nombre_completo, (pie.x + 12 if izquierda else pie.right - 12, pie.centery), 18, 'negrita', M.PAPEL, 'midleft' if izquierda else 'midright',
+                  r.width - 60, MC.minimo())
+        M.texto(screen, j.overall, (pie.right - 10 if izquierda else pie.x + 10, pie.centery + 1), 24, 'titulo', M.PAPEL, 'midright' if izquierda else 'midleft')
+
+
+def _dibujar_ficha(screen, estado: dict, fila: tuple, mouse_pos) -> None:
     nombre, h, tipo, eq = fila
-    r = R_FICHA
-    M.vineta(screen, r)
-    M.insignia(screen, eq, (r.x + 62, r.y + 62), 84)
-    M.texto(screen, nombre, (r.x + 120, r.y + 40), 34, 'titulo', ancla='midleft', ancho=r.width - 136, minimo=20)
+    mi, r = estado.get('mi_equipo'), R_FICHA
+    k = MC.entrada(estado, 'duelo', nombre, 220)
+    mundo.hoja(screen, O.SECCION, r, O.CREMA)
+    pygame.draw.rect(screen, M.TINTA, R_DUELO)
+    _lado(screen, estado, R_MIO, mi, getattr(mi, 'nombre', ''), k, True, mouse_pos)
+    _lado(screen, estado, R_SUYO, eq, nombre, k, False, mouse_pos)
+    medio = pygame.Rect(R_MIO.right, R_DUELO.y, R_SUYO.x - R_MIO.right, 268)
+    if h['pj']:                                                       # el marcador de toda la vida: tus victorias y las suyas
+        for v, x, color in ((h['g'], medio.x + 54, M.PAPEL), (h['p'], medio.right - 54, M.ROJO_CLARO if h['p'] > h['g'] else M.PAPEL)):
+            M.texto(screen, MC.contar(estado, f'duelo{x}', v), (x, medio.y + 106), 104, 'titulo', color, 'center', 98)
+        pygame.draw.rect(screen, M.PAPEL, (medio.centerx - 9, medio.y + 102, 18, 8))
+        M.texto(screen, "Victorias", (medio.centerx, medio.y + 34), 24, 'titulo', M.PAPEL, 'center', medio.width - 16)
+        M.texto(screen, f"{h['e']} empate{'s' if h['e'] != 1 else ''}", (medio.centerx, medio.y + 184), 21, 'negrita', M.PAPEL, 'center', medio.width - 16)
+        M.texto(screen, f"Goles: {h['gf']} a {h['gc']}", (medio.centerx, medio.y + 214), 19, 'negrita', M.GRIS_CLARO, 'center', medio.width - 16)
+    else:
+        M.texto(screen, "VS", medio.move(0, -8).center, 120, 'titulo', M.PAPEL, 'center')
+    if tipo:
+        O.sello(screen, RV.NOMBRE_TIPO[tipo], (medio.centerx, medio.bottom - 22), 22, M.ROJO_CLARO)
+    MC.nombre(screen, nombre, (R_DUELO.x + 18, R_DUELO.bottom - 30), 38, 'titulo', M.PAPEL, 'midleft', 480, 20)
+    if eq is not None:
+        M.texto(screen, f"Club {CR.texto(eq).lower()}, media {round(eq.ovr_promedio)}", (R_DUELO.right - 18, R_DUELO.bottom - 30), 20, 'negrita', M.GRIS_CLARO, 'midright', 270)
+    x, w, y = r.x + 20, r.width - 40, R_DUELO.bottom + 16
     que = {'clasico': "Es tu clásico: más tarjetas, más faltas y charla obligada.", 'enemigo': "Se la tienen jurada: más tarjetas y más faltas.",
            '': "Sin cuentas pendientes. Por ahora."}[tipo]
-    M.texto(screen, que, (r.x + 120, r.y + 74), 16, 'texto', M.GRIS, 'midleft', r.width - 136, 14)
-    if eq is not None:
-        M.texto(screen, f"Club {CR.texto(eq).lower()}, {CR.tamano(eq):.0f} sobre 100 de tamaño", (r.x + 120, r.y + 99), 17, 'negrita', ancla='midleft', ancho=r.width - 136)
-    x, w = r.x + 18, r.width - 36
     if not h['pj']:
-        M.vacio(screen, (r.x, r.y + 130, r.width, 420), 'balon', "Todavía no se han cruzado.", "Cuando jueguen, aquí queda todo anotado.")
+        O.titular(screen, "Todavía no se han cruzado", (x, y + 6, w, 54), 48, 1)
+        O.renglones(screen, que + " Cuando jueguen, aquí queda anotado cada marcador.", x, y + 72, w, 21, 'texto')
+        for i in range(6):
+            q = O.hueco(screen, (x + i * 129, y + 142, 119, 122))
+            M.texto(screen, "?", q.center, 56, 'titulo', O.SOMBRA, 'center')
         return
-    y, x0 = r.y + 126, x
-    for k, color, letra in (('g', M.TINTA, M.PAPEL), ('e', M.PISTA, M.TINTA), ('p', M.ROJO, M.PAPEL)):
-        if h[k]:
-            q = pygame.Rect(x0, y, round(w * h[k] / h['pj']), 46)
-            pygame.draw.rect(screen, color, q)
-            M.texto(screen, h[k], q.center, 28, 'negrita', letra, 'center')
-            x0 = q.right
-    pygame.draw.rect(screen, M.TINTA, (x, y, x0 - x, 46), 2)
-    for t, xx, a in (("Ganaste", x, 'midleft'), ("Empates", r.centerx, 'center'), ("Perdiste", r.right - 18, 'midright')):
-        M.texto(screen, t, (xx, y + 60), 16, 'texto', M.GRIS, a)
-    M.parrafo(screen, RV.frase(estado, nombre), (x, y + 80, w, 54), 19, 'negrita')
-    y += 146
-    M.titulo_bloque(screen, (r.x, y, r.width, 34), "Los últimos", "", 34)
-    for i, u in enumerate(reversed(h['ultimos'][-8:])):
-        q = pygame.Rect(r.x + 3, y + 36 + i * 40, r.width - 6, 40)
-        color, suave = M.franja(screen, q, i)
-        c = pygame.Rect(q.x + 12, q.y + 7, 28, 26)
-        pygame.draw.rect(screen, {'G': M.TINTA, 'E': M.PISTA, 'P': M.ROJO}[u['r']], c)
-        M.texto(screen, u['r'], c.center, 17, 'negrita', M.TINTA if u['r'] == 'E' else M.PAPEL, 'center')
-        pen = f" ({u['penales'][0]}-{u['penales'][1]} en penales)" if u.get('penales') else ""
-        M.texto(screen, f"{u['gf']}-{u['gc']}{pen}", (q.x + 54, q.centery), 20, 'negrita', color, 'midleft', 220)
-        M.texto(screen, f"{COMP.get(u['comp'], 'Liga')}, {'en casa' if u['casa'] else 'afuera'}. Temporada {u['temporada']}", (q.right - 12, q.centery), 15, 'texto', suave, 'midright', 210, 12)
+    y = O.renglones(screen, RV.frase(estado, nombre) if h['racha'][1] >= 2 else que, x, y, w, 21, 'negrita', maximo=2)
+    y = R_DUELO.bottom + 74
+    M.texto(screen, "Los últimos", (x, y + 14), 28, 'titulo', ancla='midleft')
+    pygame.draw.rect(screen, M.TINTA, (x, y + 32, w, 4))
+    for i in range(len(h['ultimos']), 5):
+        O.hueco(screen, (x + i * 154, y + 46, 146, 78))
+    for i, u in enumerate(reversed(h['ultimos'][-10:])):              # diez marcadores en dos filas, el más nuevo primero
+        q = pygame.Rect(x + (i % 5) * 154, y + 46 + (i // 5) * 86, 146, 78)
+        color, letra = {'G': (M.TINTA, M.PAPEL), 'E': (O.MANILA, M.TINTA), 'P': (M.ROJO, M.PAPEL)}[u['r']]
+        pygame.draw.rect(screen, color, q)
+        M.texto(screen, f"{u['gf']}-{u['gc']}", (q.x + 12, q.y + 26), 38, 'titulo', letra, 'midleft', 84)
+        M.texto(screen, f"T{u['temporada']}", (q.right - 10, q.y + 24), 17, 'negrita', letra, 'midright')
+        pen = u.get('penales')
+        M.texto(screen, f"Penales {pen[0]}-{pen[1]}" if pen else f"{COMP.get(u['comp'], 'Liga')}, {'en casa' if u['casa'] else 'afuera'}", (q.x + 12, q.y + 60), 16,
+                'negrita', letra, 'midleft', 126, MC.minimo())
 
 
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
     try:
         filas = RV.lista(estado)
         total = len(filas)
-        for ev in pygame.event.get():
+        eventos = pygame.event.get()
+        if estado.get('ficha_mercado'):
+            if MC.atender_ficha(estado, eventos):
+                return 'menu'
+            eventos = []
+        elegido = filas[max(0, min(int(estado.get('rivales_sel', 0) or 0), total - 1))][3] if filas else None
+        for ev in eventos:
             if ev.type == pygame.QUIT:
                 return 'menu'
             if ev.type == pygame.KEYDOWN:
                 paso = {pygame.K_UP: -1, pygame.K_DOWN: 1, pygame.K_PAGEUP: -FILAS, pygame.K_PAGEDOWN: FILAS}.get(ev.key)
                 if ev.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE):
                     return 'career_screen'
+                if ev.key == pygame.K_v and figura(elegido) is not None:
+                    MC.abrir_ficha(estado, figura(elegido), elegido)
                 if paso and total:
                     _elegir(estado, int(estado.get('rivales_sel', 0) or 0) + paso, total)
             elif ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
                 if M.R_VOLVER.collidepoint(ev.pos):
                     return 'career_screen'
+                for q, eq in ((R_MIO, estado.get('mi_equipo')), (R_SUYO, elegido)):
+                    if q.collidepoint(ev.pos) and figura(eq) is not None:
+                        MC.abrir_ficha(estado, figura(eq), eq)
                 for i in range(min(FILAS, total)):
                     if _fila(i).collidepoint(ev.pos):
                         _elegir(estado, int(estado.get('rivales_scroll', 0) or 0) + i, total)
         mouse_pos = pygame.mouse.get_pos()
-        M.papel(screen)
+        mundo.fondo(screen, O.SECCION)
         malos = sum(1 for f in filas if f[2])
-        M.cabecera(screen, "Rivales", mouse_pos, f"{malos} con cuentas pendientes" if malos else "Nadie te odia todavía", estado.get('mi_equipo'))
+        mundo.cabecera(screen, O.SECCION, "Rivales", mouse_pos, f"{malos} con cuentas pendientes" if malos else "Nadie te odia todavía", estado.get('mi_equipo'))
         if not filas:
-            M.vacio(screen, (20, 64, 1240, 640), 'balon', "Aún no tienes rivales.", "")
+            hoja = mundo.hoja(screen, O.SECCION, (240, 200, 800, 280), O.CREMA)
+            O.titular(screen, "Nadie contra quien jugar", (hoja.x + 40, hoja.y + 50, 720, 90), 70, 1)
+            O.renglones(screen, "Cuando tu liga tenga clubes, aquí estarán todos esperándote.", hoja.x + 40, hoja.y + 170, 720, 24, 'texto')
             return None
         _dibujar_lista(screen, estado, filas, mouse_pos)
-        _dibujar_ficha(screen, estado, filas[estado['rivales_sel']])
+        _dibujar_ficha(screen, estado, filas[estado['rivales_sel']], mouse_pos)
+        navegacion.registrar(R_MIO, "Tu figura")
+        if figura(filas[estado['rivales_sel']][3]) is not None:
+            navegacion.registrar(R_SUYO, "Su figura")
+        MC.dibujar_ficha(screen, estado, mouse_pos)
         return None
     except Exception as e:
         logger.error(f"Error en rivales_screen: {e}", exc_info=True)
