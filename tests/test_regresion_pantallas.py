@@ -39,7 +39,7 @@ def test_cancelar_deshace_el_estilo():
     print("  test_cancelar_deshace_el_estilo: OK")
 
 
-def _rueda(modulo, estado, datos):
+def _rueda(modulo, estado, datos, por_fila=1):
     real = pygame.mouse.get_pos
     pygame.mouse.get_pos = lambda: modulo.R_LISTA.center if hasattr(modulo, 'R_LISTA') else (400, 400)
     try:
@@ -48,7 +48,7 @@ def _rueda(modulo, estado, datos):
         for _ in range(3):
             girar(5)
         assert datos()['scroll'] == 3
-        assert datos()['sel'] == 3                     # la selección queda a la vista
+        assert datos()['sel'] == 3 * por_fila                     # la selección queda a la vista
         girar(4)
         assert datos()['scroll'] == 2
     finally:
@@ -69,10 +69,10 @@ def test_rueda_desplaza_favoritos():
     from alpha_football.ui import favoritos_screen as F
     from alpha_football import negociacion as N
     e = estado_carrera()
-    for j, _club, _et in N.pool_buscador(e)[:F.FILAS_VISIBLES + 6]:
+    for j, _club, _et in N.pool_buscador(e)[:(F.FILAS_VISIBLES + 6) * F.COLUMNAS]:
         N.alternar_favorito(e, j)
     cuadro(F, e)
-    _rueda(F, e, lambda: e['fav'])
+    _rueda(F, e, lambda: e['fav'], F.COLUMNAS)               # tablero: la rueda baja una fila de tarjetas
     print("  test_rueda_desplaza_favoritos: OK")
 
 

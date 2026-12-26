@@ -5,30 +5,18 @@ ALPHA FOOTBALL — Bandeja de Ofertas Recibidas (Pygame).
 Sección propia para gestionar TODAS las ofertas pendientes por jugadores del usuario
 (IA local + clubes del exterior). Cada oferta es un dict {jugador, comprador, monto, exterior?}.
 Aceptar traspasa al jugador y cobra; rechazar la descarta.
-v3.5.0: lista a la izquierda, ficha del jugador a la derecha y CONTRAOFERTAR (contraofertas.py).
+A la izquierda, las llamadas en espera; a la derecha manda la elegida: quién llama (su escudo), por quién (la cara), cuánto pone frente a lo
+que vale y quién taparía el hueco. Sin ofertas, el teléfono mudo y tus joyas sin pretendiente. CONTRAOFERTAR: contraofertas.py.
 """
 from __future__ import annotations
 
-from alpha_football.ui import rueda
-from alpha_football.ui import manga as M, mercado_comun as MC, navegacion
 import logging
 from typing import Optional
+
 import pygame
 
-try:
-    from alpha_football.ui.theme import (
-        SCREEN_W, SCREEN_H, COLORS, get_font, draw_gradient_bg, draw_panel, draw_button, draw_text
-    )
-except Exception:
-    SCREEN_W, SCREEN_H = 1280, 720
-    COLORS = {'bg': (10, 14, 26), 'verde': (0, 255, 136), 'dorado': (255, 215, 0),
-              'rojo': (255, 68, 68), 'azul': (0, 191, 255), 'blanco': (255, 255, 255), 'panel': (20, 26, 46)}
-    def get_font(size): return pygame.font.Font(None, 24)
-    def draw_gradient_bg(screen): screen.fill((10, 14, 26))
-    def draw_panel(screen, rect): pygame.draw.rect(screen, (20, 26, 46), rect, border_radius=8)
-    def draw_button(screen, rect, text, hover): pygame.draw.rect(screen, (20, 26, 46), rect, border_radius=6); return rect
-    def draw_text(screen, text, pos, size='md', color='blanco', shadow=True): pass
-from alpha_football.posiciones import texto_puestos  # noqa: E402
+from alpha_football.posiciones import puesto_de
+from alpha_football.ui import escenas_menu as E, figuras_tinta as F, laminas as L, manga as M, mercado_comun as MC, mundo, navegacion, rueda
 
 logger = logging.getLogger(__name__)
 
@@ -61,26 +49,36 @@ def _aceptar(estado: dict, of: dict) -> bool:
 
 MAX_VISIBLES = 5
 R_VOLVER = pygame.Rect(M.R_VOLVER)
-R_LISTA = pygame.Rect(24, 104, 756, 592)
-R_FICHA = pygame.Rect(792, 104, 464, 440)
-R_MSG = pygame.Rect(792, 552, 464, 84)
-R_ACEPTAR = pygame.Rect(792, 644, 136, 50)       # anchos según el texto (CONTRAOFERTAR es el largo)
-R_RECHAZAR = pygame.Rect(938, 644, 140, 50)
-R_CONTRA = pygame.Rect(1088, 644, 168, 50)
-R_PANEL = pygame.Rect(680, 300, 560, 264)
-R_MONTO = pygame.Rect(704, 360, 360, 48)
-R_MAS5 = pygame.Rect(704, 424, 120, 44)
-R_MAS10 = pygame.Rect(838, 424, 120, 44)
-R_MAS25 = pygame.Rect(972, 424, 120, 44)
-R_ENVIAR = pygame.Rect(892, 494, 240, 48)
-R_VACIO = pygame.Rect(24, 104, 756, 592)         # v3.9.0: aviso sin ofertas
-R_COTIZADOS = pygame.Rect(792, 104, 464, 592)
+R_LISTA = pygame.Rect(24, 116, 364, 580)
+R_LLAMADA = pygame.Rect(408, 116, 848, 580)      # la oferta elegida
+R_CLUB = pygame.Rect(408, 116, 296, 250)         # quién llama
+R_FICHA = pygame.Rect(690, 116, 566, 250)        # por quién: un clic abre su ficha
+R_TRATO = pygame.Rect(408, 366, 848, 220)        # cuánto y qué pierdes
+R_MSG = pygame.Rect(424, 592, 816, 42)
+R_ACEPTAR = pygame.Rect(424, 642, 256, 44)
+R_RECHAZAR = pygame.Rect(692, 642, 256, 44)
+R_CONTRA = pygame.Rect(960, 642, 280, 44)
+R_PANEL = pygame.Rect(680, 336, 560, 250)
+R_MONTO = pygame.Rect(704, 380, 360, 48)
+R_MAS5 = pygame.Rect(704, 444, 120, 44)
+R_MAS10 = pygame.Rect(838, 444, 120, 44)
+R_MAS25 = pygame.Rect(972, 444, 120, 44)
+R_ENVIAR = pygame.Rect(976, 520, 240, 48)
+R_VACIO = pygame.Rect(24, 116, 748, 580)         # sin ofertas: el teléfono mudo
+R_VENDER = pygame.Rect(48, 632, 300, 46)
+R_COTIZADOS = pygame.Rect(792, 150, 464, 546)
+N_JOYAS = 6
 _COLOR_RESULTADO = {'aceptada': 'verde', 'analizando': 'azul', 'rechazada': 'rojo', 'invalida': 'rojo'}
 
 
 def rect_oferta(i: int) -> pygame.Rect:
     """Tarjeta visible i de la lista (0 = primera)."""
-    return pygame.Rect(24, 104 + i * 119, 742, 114)
+    return pygame.Rect(24, 116 + i * 116, 350, 108)
+
+
+def rect_joya(i: int) -> pygame.Rect:
+    """Tus más cotizados cuando nadie llama."""
+    return pygame.Rect(R_COTIZADOS.x + 10, R_COTIZADOS.y + 10 + i * 89, R_COTIZADOS.width - 20, 82)
 
 
 def _dinero(v) -> str:
@@ -145,20 +143,25 @@ def _valor_de(jug) -> int:
     return int(getattr(jug, 'valor', 0) or calcular_valor(jug))
 
 
-def hueco_en_once(estado: dict, jug) -> str:
-    """Qué le pasa a tu once si se va: quién entra en su sitio y cuánta media pierdes."""
+def _relevo(estado: dict, jug) -> tuple:
+    """(si es titular, quién entraría en su sitio o None)."""
     titulares = MC.once(estado)
     if not any(t is jug for t in titulares):
-        return "Es suplente: el once ni se entera."
-    mi = estado.get('mi_equipo')
-    banca = [x for x in getattr(mi, 'jugadores', []) or []
+        return False, None
+    banca = [x for x in getattr(estado.get('mi_equipo'), 'jugadores', []) or []
              if x.posicion == jug.posicion and not any(x is t for t in titulares)
              and not getattr(x, 'lesion_dias', 0)]
-    if not banca:
+    return True, max(banca, key=lambda x: x.overall, default=None)
+
+
+def hueco_en_once(estado: dict, jug) -> str:
+    """Qué le pasa a tu once si se va: quién entra en su sitio y cuánta media pierdes."""
+    titular, entra = _relevo(estado, jug)
+    if not titular:
+        return "Es suplente: el once ni se entera."
+    if entra is None:
         return "Titular sin relevo: suerte con eso."
-    entra = max(banca, key=lambda x: x.overall)
-    d = entra.overall - jug.overall
-    return f"Titular: entra {entra.apellido or entra.nombre} ({entra.overall}, {d:+d})"
+    return f"Titular: entra {entra.apellido or entra.nombre} ({entra.overall}, {entra.overall - jug.overall:+d})"
 
 
 def texto_vence(estado: dict) -> str:
@@ -177,10 +180,10 @@ def texto_vence(estado: dict) -> str:
 
 
 def _datos_tarjeta(estado: Optional[dict], of: dict) -> tuple:
-    """(valor, hueco, vence), una vez por oferta mientras no cambie la plantilla."""
+    """(valor, hueco, vence, quién entra), una vez por oferta mientras no cambie la plantilla."""
     jug = of['jugador']
     if estado is None:
-        return _valor_de(jug), "", ""
+        return _valor_de(jug), "", "", None
     mi = estado.get('mi_equipo')
     alin = getattr(mi, 'alineacion_activa', None) or estado.get('alineacion_activa')
     clave = (id(jug), len(mi.jugadores), tuple(getattr(alin, 'titulares', None) or ()),
@@ -190,55 +193,48 @@ def _datos_tarjeta(estado: Optional[dict], of: dict) -> tuple:
     if r is None:
         if len(cache) > 60:
             cache.clear()
-        r = cache[clave] = (_valor_de(jug), hueco_en_once(estado, jug), texto_vence(estado))
+        r = cache[clave] = (_valor_de(jug), hueco_en_once(estado, jug), texto_vence(estado), _relevo(estado, jug)[1])
     return r
+
+
+def _tu_club(estado: Optional[dict]):
+    return (estado or {}).get('mi_equipo')
+
+
+def _frente_al_valor(monto: int, valor: int, corto: bool = False) -> str:
+    pct = round(monto / max(1, valor) * 100)
+    if corto and pct >= 300:
+        return f"{round(pct / 100)} × su valor"
+    return f"{pct}% de su valor" if pct < 300 else f"{round(pct / 100)} veces lo que vale"
+
+
+def _monto_corto(of: dict) -> str:
+    pr = of.get('prestamo')
+    return f"{pr['meses']} meses" if pr else MC.M_dinero(of.get('monto', 0))
 
 
 def _dibujar_tarjeta(screen, r: pygame.Rect, of: dict, seleccionada: bool, mouse_pos, i: int = 0,
                      estado: Optional[dict] = None) -> None:
-    jug, comp, monto = of.get('jugador'), of.get('comprador'), of.get('monto', 0)
+    """Una llamada en espera: la cara de tu jugador, el escudo de quien llama y lo que pone."""
+    jug, comp = of.get('jugador'), of.get('comprador')
     if not jug or not comp:
         return
-    color, sec = M.franja(screen, r, 0, seleccionada, r.collidepoint(mouse_pos))
-    pygame.draw.rect(screen, M.TINTA, r, M.BORDE)
-    foto = pygame.Rect(r.x + 14, r.y + 8, 88, r.height - 16)
-    MC.figura(screen, foto, estado or {}, jug, (estado or {}).get('mi_equipo'))
-    x = foto.right + 14
+    MC.fila_de_lista(screen, r, seleccionada, r.collidepoint(mouse_pos), MC.entrada(estado, 'llamada', id(of), 140) if seleccionada and estado else 1)
+    MC.cara(screen, (r.x, r.y, 86, r.height), estado or {}, jug, _tu_club(estado), 1.3)
+    M.insignia(screen, comp, (r.x + 118, r.y + 34), 48)
+    x, w = r.x + 150, r.right - r.x - 160
+    MC.nombre(screen, jug.apellido or jug.nombre, (x, r.y + 22), 26, 'titulo', ancla='midleft', ancho=w, minimo=17)
+    M.texto(screen, comp.nombre, (x, r.y + 46), 16, 'negrita', ancla='midleft', ancho=w, minimo=MC.minimo() - 1)
     pr = of.get('prestamo')
-    valor, hueco, vence = _datos_tarjeta(estado, of)
-    M.texto(screen, jug.nombre_completo, (x, r.y + 18), 23, 'negrita', color, 'midleft', 350)
-    M.texto(screen, f"préstamo {pr['meses']} meses, paga {pr['pct_ellos']}%" if pr else _dinero(monto),
-            (r.right - 14, r.y + 22), 20 if pr else 38, 'negrita' if pr else 'titulo', color, 'midright', 260)
-    donde = "Exterior" if of.get('exterior') else "Local"
-    M.insignia(screen, comp, (x + 12, r.y + 43), 24)
-    M.texto(screen, f"{'Lo pide' if pr else 'Ofrece'} {comp.nombre}, {donde.lower()}", (x + 30, r.y + 43), 17, 'texto',
-            sec, 'midleft', 340)
-    M.texto(screen, f"{texto_puestos(jug)}, media {jug.overall}, {jug.edad} años", (r.right - 14, r.y + 50), 16, 'texto',
-            sec, 'midright', 240)
-    # frente a su valor: la marca es el 100 %
-    pct = round(int(monto or 0) / max(1, valor) * 100)
-    if pr:
-        M.texto(screen, f"Vale {_dinero(valor)}: se va un rato y vuelve.", (x, r.y + 68), 16, 'texto', sec,
-                'midleft', r.right - x - 14)
-    else:
-        barra = pygame.Rect(x, r.y + 61, 260, 14)
-        pygame.draw.rect(screen, M.PISTA, barra)
-        pygame.draw.rect(screen, M.ROJO if pct < 100 else M.GRIS, (barra.x, barra.y, min(260, pct * 260 // 200),
-                                                                   barra.height))
-        pygame.draw.rect(screen, color, barra, 1)
-        pygame.draw.rect(screen, color, (barra.centerx - 1, barra.y - 3, 3, barra.height + 6))
-        M.texto(screen, f"{pct}% de su valor ({MC.M_dinero(valor)})", (barra.right + 14, barra.centery), 17,
-                'negrita', color, 'midleft', r.right - barra.right - 26)
-    fin = r.right - 12
-    if getattr(jug, 'transferible', False):     # v4.7.0: la oferta es por un jugador que pusiste en venta
-        fin = M.etiqueta(screen, "TRANSFERIBLE", (fin, r.y + 96), 14, M.ROJO, 'midright').x - 8
-    c = of.get('contra') or {}
-    pie = hueco
-    if c.get('estado') == 'analizando':
-        pedido = f"{c.get('pedido', 0)}%" if pr else _dinero(c.get('pedido', 0))
-        pie = f"Analizando: pediste {pedido}"
-    d = M.texto(screen, vence, (fin, r.y + 96), 15, 'texto', sec, 'midright', 220) if vence else None
-    M.texto(screen, pie, (x, r.y + 96), 17, 'negrita', color, 'midleft', (d.x if d else fin) - x - 12)
+    pie = f"a préstamo, paga {pr['pct_ellos']}%" if pr else ""
+    d = M.texto(screen, _monto_corto(of), (r.x + 98, r.y + 78), 38 if not pr else 28, 'titulo', ancla='midleft', ancho=130)
+    if _en_analisis(of):
+        pie = "Se lo está pensando"
+    elif not pr:
+        pie = _frente_al_valor(int(of.get('monto', 0) or 0), _datos_tarjeta(estado, of)[0], True)
+    M.texto(screen, pie, (d.right + 10, r.y + 72), 16, 'negrita', ancla='midleft', ancho=r.right - d.right - 14, minimo=MC.minimo())
+    if getattr(jug, 'transferible', False):     # la oferta es por un jugador que pusiste en venta
+        M.texto(screen, "TRANSFERIBLE", (d.right + 10, r.y + 92), 14, 'negrita', M.ROJO, 'midleft', r.right - d.right - 18, 14)
 
 
 def _en_analisis(of: Optional[dict]) -> bool:
@@ -263,48 +259,219 @@ def _texto_respuesta_club(of: dict) -> str:
 def _dibujar_panel_contra(screen, estado: dict, of: dict, mouse_pos) -> None:
     navegacion.modal()
     M.velo(screen, 120)
-    M.vineta(screen, R_PANEL)
-    pr = of.get('prestamo')
-    titulo = (f"Contraoferta de préstamo (pagan {pr['pct_ellos']}%)" if pr
-              else f"Contraoferta (ofrecen {_dinero(of.get('monto', 0))})")
-    M.titulo_bloque(screen, R_PANEL, titulo)
-    pygame.draw.rect(screen, M.TONO, R_MONTO)
-    pygame.draw.rect(screen, M.TINTA, R_MONTO, 2)
-    valor = f"{estado.get('contra_monto', 0)}%" if pr else _dinero(estado.get('contra_monto', 0))
-    M.texto(screen, valor, R_MONTO.center, 32, 'titulo', ancla='center', ancho=R_MONTO.width - 16)
-    M.texto(screen, "← → ajusta" if pr else "Escribe la cifra", (R_MONTO.right + 14, R_MONTO.centery), 17, 'texto',
-            M.GRIS, 'midleft', R_PANEL.right - R_MONTO.right - 24)
+    mundo.carpeta(screen, MC.SECCION, R_PANEL, "Tu contraoferta")
+    pr, pide = of.get('prestamo'), int(estado.get('contra_monto', 0) or 0)
+    M.texto(screen, f"Pagan el {pr['pct_ellos']}% de su sueldo. ¿Cuánto pides?" if pr else f"Ofrecen {_dinero(of.get('monto', 0))}. ¿Cuánto pides?",
+            (R_MONTO.x, R_PANEL.y + 24), 19, 'negrita', ancla='midleft', ancho=R_PANEL.width - 48)
+    pygame.draw.rect(screen, M.TINTA, R_MONTO)
+    M.texto(screen, f"{pide}%" if pr else _dinero(pide), (R_MONTO.centerx, R_MONTO.centery + 1), 38, 'titulo', M.PAPEL, 'center', R_MONTO.width - 16)
+    M.texto(screen, "← → ajusta" if pr else "o escríbela", (R_MONTO.right + 14, R_MONTO.centery), 18, 'negrita', ancla='midleft',
+            ancho=R_PANEL.right - R_MONTO.right - 24)
     botones = (("+10", "+20", "+30") if pr else ("+5%", "+10%", "+25%"))
     for r, t in zip((R_MAS5, R_MAS10, R_MAS25), botones):
-        draw_button(screen, r, t, r.collidepoint(mouse_pos))
-    M.texto(screen, "Esc cierra", (R_PANEL.x + 24, R_ENVIAR.centery), 17, 'texto', M.GRIS, 'midleft')
+        M.boton(screen, r, t, r.collidepoint(mouse_pos))
+    if not pr:
+        M.texto(screen, f"{_frente_al_valor(pide, _valor_de(of['jugador']))}. Si te pasas, cuelgan.", (R_MONTO.x, R_ENVIAR.y + 12), 17,
+                'negrita', ancla='midleft', ancho=R_ENVIAR.x - R_MONTO.x - 12, minimo=14)
+    M.texto(screen, "Esc cierra", (R_MONTO.x, R_ENVIAR.y + 36), 17, ancla='midleft')
     M.boton(screen, R_ENVIAR, "ENVIAR (Enter)", R_ENVIAR.collidepoint(mouse_pos), principal=True)
 
 
 def _cotizados(estado: dict) -> list:
-    mi = estado.get('mi_equipo')
-    clave = (id(mi), len(getattr(mi, 'jugadores', []) or []), getattr(estado.get('liga'), 'jornada_actual', 0))
+    """Tus jugadores más caros sin oferta encima: [(jugador, valor)]."""
+    mi, pedidos = estado.get('mi_equipo'), {id(o.get('jugador')) for o in estado.get('ofertas_recibidas') or []}
+    clave = (id(mi), len(getattr(mi, 'jugadores', []) or []), getattr(estado.get('liga'), 'jornada_actual', 0), tuple(sorted(pedidos)))
     cache = estado.get('_ofertas_cotizados')
     if not cache or cache[0] != clave:
-        filas = sorted(((j, _valor_de(j)) for j in getattr(mi, 'jugadores', []) or []), key=lambda x: -x[1])[:7]
+        filas = sorted(((j, _valor_de(j)) for j in getattr(mi, 'jugadores', []) or [] if id(j) not in pedidos), key=lambda x: -x[1])[:N_JOYAS]
         cache = estado['_ofertas_cotizados'] = (clave, filas)
     return cache[1]
 
 
-def _dibujar_vacio(screen, estado: dict) -> None:
-    M.vineta(screen, R_VACIO)
-    M.vacio(screen, R_VACIO, 'dormido', "Nadie quiere a tus jugadores. Todavía.",
-            "Pon alguno como transferible en la plantilla y que suene el teléfono.")
-    M.vineta(screen, R_COTIZADOS)
-    y = M.titulo_bloque(screen, R_COTIZADOS, "Tus joyas sin pretendiente", "", 40)
-    for i, (j, valor) in enumerate(_cotizados(estado)):
-        r = pygame.Rect(R_COTIZADOS.x + 3, y + 3 + i * 76, R_COTIZADOS.width - 6, 76)
-        M.franja(screen, r, i)
-        MC.figura(screen, (r.x + 10, r.y + 6, 58, 64), estado, j, estado.get('mi_equipo'))
-        M.texto(screen, j.nombre_completo, (r.x + 82, r.y + 26), 20, 'negrita', ancla='midleft', ancho=240)
-        M.texto(screen, f"{texto_puestos(j)}, media {j.overall}, {j.edad} años", (r.x + 82, r.y + 52), 16, 'texto', M.GRIS,
-                'midleft', 240)
-        M.texto(screen, MC.M_dinero(valor), (r.right - 14, r.centery), 30, 'titulo', ancla='midright')
+# ════════════════════════════════════════════════════════════ dibujo
+ROJO_TELEFONO = (179, 0, 36)
+
+
+def _mudo(dt):
+    """Tú, de noche, mirando un teléfono que no suena (ya le salió telaraña)."""
+    def pintar(c):
+        E._fondo(c, 'oficina', (6, 18, 40), (112, 158, 214), 1.1, .7, .3)
+        L._aura(c, 290, 250, 330, 90)
+        F.busto(c, 290, 236, 1.3, dt)
+        c.mancha([(-10, 470), (970, 470), (970, 620), (-10, 620)], (24, 44, 78), 0)
+        c.mancha([(-10, 462), (970, 462), (970, 482), (-10, 482)], (70, 108, 160), 5)
+        with c.en(690, 432, 0, 1.75):
+            c.mancha([(-84, 24), (84, 24), (60, -40), (-60, -40)], ROJO_TELEFONO, 7)
+            c.elipse(0, -8, 28, 22, M.PAPEL, 5)
+            c.elipse(0, -8, 11, 9, M.TINTA)
+            c.tubo([(-84, -50), (-58, -66), (58, -66), (84, -50)], [19, 12, 12, 19], ROJO_TELEFONO, 7)
+        for a, b in (((838, 340), (930, 470)), ((800, 330), (948, 400)), ((838, 340), (960, 330)), ((862, 372), (892, 336)), ((884, 402), (926, 332)),
+                     ((906, 434), (956, 332))):
+            c.linea(a, b, 3, (206, 222, 244))
+        return 500, 300
+    return pintar
+
+
+def _telefono(tam: int):
+    """El teléfono rojo con el auricular en el aire."""
+    def crear():
+        c = F.Lienzo((tam * 2, tam * 2), (tam / 120, 0, 0, tam / 120, 0, 0))
+        with c.en(120, 176, 0, 1.0):
+            c.mancha([(-84, 24), (84, 24), (60, -44), (-60, -44)], ROJO_TELEFONO, 8)
+            c.elipse(0, -8, 27, 22, M.PAPEL, 6)
+            c.elipse(0, -8, 10, 8, M.TINTA)
+        with c.en(120, 104, -12):
+            c.tubo([(-84, 22), (-56, 0), (56, 0), (84, 22)], [21, 13, 13, 21], ROJO_TELEFONO, 8)
+        return pygame.transform.smoothscale(c.s, (tam, tam))
+    return M.capa(('telefono_rojo', tam), crear)
+
+
+def _suena(screen, estado: dict, of: dict, centro: tuple) -> None:
+    """El teléfono, con sus rayas; al llegar a una llamada tiembla un momento y se calla."""
+    k = MC.entrada(estado, 'suena', id(of), 900)
+    s = _telefono(88)
+    if k < 1:
+        s = pygame.transform.rotate(s, 9 * (1 - k) * (1 if pygame.time.get_ticks() // 55 % 2 else -1))
+    x, y = centro
+    screen.blit(s, s.get_rect(center=centro))
+    for lado in (-1, 1):
+        for i, (dx, dy) in enumerate(((38, -46), (50, -28), (52, -6))):
+            pygame.draw.line(screen, M.PAPEL, (x + lado * dx, y + dy), (x + lado * (dx + 13), y + dy - 9 + i * 5), 4)
+
+
+def _barra_valor(screen, r: pygame.Rect, pct: int, valor: int) -> None:
+    """Lo que ponen frente a lo que vale: la raya del medio es el precio justo."""
+    pygame.draw.rect(screen, M.TONO, r)
+    lleno = pygame.Rect(r.x, r.y, min(r.width, pct * r.width // 200), r.height)
+    pygame.draw.rect(screen, M.ROJO if pct < 100 else MC.CELESTE, lleno)
+    if pct < 100 and M.LECTURA['daltonicos']:
+        M.rayas(screen, lleno)
+    pygame.draw.rect(screen, M.TINTA, (r.centerx - 2, r.y - 6, 4, r.height + 12))
+    M.texto(screen, f"vale {MC.M_dinero(valor)}", (r.centerx, r.bottom + 17), 18, 'negrita', ancla='center')
+    M.texto(screen, "regalado", (r.x, r.bottom + 17), 17, 'texto', M.GRIS, 'midleft')
+    M.texto(screen, "el doble", (r.right, r.bottom + 17), 17, 'texto', M.GRIS, 'midright')
+
+
+def _dibujar_llamada(screen, estado: dict, of: dict, mouse_pos) -> None:
+    """La oferta elegida, en grande."""
+    jug, comp, mi, pr = of['jugador'], of['comprador'], estado.get('mi_equipo'), of.get('prestamo')
+    monto = int(of.get('monto', 0) or 0)
+    valor, hueco, vence, entra = _datos_tarjeta(estado, of)
+    k = MC.entrada(estado, 'escena_oferta', id(of), 240)
+    mundo.hoja(screen, MC.SECCION, R_LLAMADA)
+    # por quién: la foto y, en tinta, lo que es
+    foto = pygame.Rect(R_FICHA.x, R_FICHA.y, 280, R_FICHA.height)
+    MC.cara(screen, foto, estado, jug, mi, 1.04, round((1 - k) * 40))
+    navegacion.registrar(R_FICHA, "VER FICHA")
+    y0, y1, der = R_FICHA.y, R_FICHA.bottom - 1, R_FICHA.right - 1
+    M.poligono(screen, [(956, y0), (der, y0), (der, y1), (914, y1)], M.TINTA)
+    M.poligono(screen, [(946, y0), (956, y0), (914, y1), (904, y1)], M.PAPEL)
+    x, w = 974, der - 988
+    M.etiqueta(screen, "FICHA (V)", (der - 11, y0 + 10), 15, M.ROJO if R_FICHA.collidepoint(mouse_pos) else MC.AZUL, 'topright')
+    M.texto(screen, jug.nombre, (x, y0 + 24), 19, 'negrita', M.GRIS_CLARO, 'midleft', w - 92)
+    MC.nombre(screen, jug.apellido or jug.nombre, (x, y0 + 58), 44, 'titulo', M.PAPEL, 'midleft', w, 22)
+    M.texto(screen, f"{puesto_de(jug)}, {jug.edad} años", (x, y0 + 94), 20, 'negrita', MC.CELESTE, 'midleft', w)
+    d = M.texto(screen, jug.overall, (x - 22, y0 + 172), 112, 'titulo', M.PAPEL, 'midleft')
+    M.texto(screen, "de media", (d.right + 12, y0 + 190), 19, 'negrita', M.PAPEL, 'midleft')
+    if getattr(jug, 'transferible', False):
+        M.etiqueta(screen, "TRANSFERIBLE", (d.right + 12, y0 + 208), 15, M.ROJO)
+    # quién llama
+    color = MC.color_club(comp)
+    pts = [(R_CLUB.x, y0), (R_CLUB.right + 14, y0), (R_CLUB.right - 28, y1), (R_CLUB.x, y1)]
+    M.poligono(screen, pts, color)
+    M.poligono(screen, [(R_CLUB.right + 4, y0), (R_CLUB.right + 14, y0), (R_CLUB.right - 28, y1), (R_CLUB.right - 38, y1)], M.PAPEL)
+    M.insignia(screen, comp, (R_CLUB.x + 88, y0 + 100), round(136 * (.8 + .2 * k)))
+    _suena(screen, estado, of, (R_CLUB.x + 202, y0 + 142))
+    pie = pygame.Rect(R_CLUB.x, y1 - 49, 256, 50)
+    M.poligono(screen, [pie.topleft, (R_CLUB.right - 28 + 8, pie.y), (R_CLUB.right - 28, y1), (pie.x, y1)], M.TINTA)
+    M.texto(screen, comp.nombre, (pie.x + 14, pie.y + 17), 21, 'negrita', M.PAPEL, 'midleft', 238, 15)
+    M.texto(screen, ("lo pide prestado" if pr else "lo quiere") + (", llama del exterior" if of.get('exterior') else ", llama de aquí nomás"), (pie.x + 14, pie.y + 37), 16,
+            'negrita', MC.AZUL_CLARO, 'midleft', 238, 14)
+    # cuánto
+    x, w, y = R_TRATO.x + 16, R_TRATO.width - 32, R_TRATO.y
+    if pr:
+        d = M.texto(screen, f"{pr['meses']} meses", (x, y + 38), 62, 'titulo', ancla='midleft')
+        M.texto(screen, f"Pagan el {pr['pct_ellos']}% de su sueldo", (d.right + 20, y + 28), 24, 'negrita', ancla='midleft', ancho=x + w - d.right - 20)
+        M.texto(screen, f"Vale {MC.M_dinero(valor)}: se va un rato y vuelve.", (d.right + 20, y + 54), 18, 'texto', ancla='midleft', ancho=x + w - d.right - 20)
+        barra = pygame.Rect(x, y + 80, w, 20)
+        pygame.draw.rect(screen, M.TONO, barra)
+        pygame.draw.rect(screen, MC.CELESTE, (barra.x, barra.y, barra.width * int(pr['pct_ellos']) // 100, barra.height))
+        M.texto(screen, "lo que pagan ellos", (barra.x, barra.bottom + 17), 17, 'texto', M.GRIS, 'midleft')
+        M.texto(screen, "lo que sigues pagando tú", (barra.right, barra.bottom + 17), 17, 'texto', M.GRIS, 'midright')
+    else:
+        pct = round(monto / max(1, valor) * 100)
+        d = M.texto(screen, _dinero(monto), (x, y + 38), 62, 'titulo', ancla='midleft', ancho=460)
+        frase = "Se burlan de ti" if pct < 70 else "Tiran a la baja" if pct < 95 else "Precio justo" if pct <= 110 else "Pagan de más" if pct < 150 else "Se volvieron locos"
+        M.texto(screen, f"{frase}: {_frente_al_valor(monto, valor)}", (d.right + 20, y + 28), 24, 'negrita', M.ROJO if pct < 95 else M.TINTA, 'midleft', x + w - d.right - 20)
+        try:
+            from alpha_football.contraofertas import retencion_venta
+            ret = retencion_venta(estado, jug)
+            neto = f"A tu caja entran {MC.M_dinero(monto - int(monto * ret))}: el club se queda el {round(ret * 100)}%"
+        except Exception as e:
+            logger.error(f"No se pudo saber cuánto retiene el club: {e}")
+            neto = ""
+        M.texto(screen, neto, (d.right + 20, y + 54), 18, 'texto', ancla='midleft', ancho=x + w - d.right - 20)
+        _barra_valor(screen, pygame.Rect(x, y + 80, w, 20), pct, valor)
+    # qué pierdes y hasta cuándo
+    y += 140
+    cara = pygame.Rect(x, y, 72, 72)
+    MC.cara(screen, cara, estado, jug, mi, 1.5)
+    pygame.draw.line(screen, M.ROJO, cara.topleft, cara.bottomright, 5)
+    titular = not hueco.startswith("Es suplente")
+    xt = cara.right + 16
+    if titular:
+        M.signo(screen, '→', pygame.Rect(cara.right + 12, cara.centery - 14, 34, 28), M.TINTA)
+        MC.cara(screen, cara.move(130, 0), estado, entra, mi, 1.5)
+        xt = cara.x + 130 + 72 + 16
+    M.texto(screen, "Si se va" if titular else "Si se va, nada", (xt, cara.y + 20), 28, 'titulo', ancla='midleft')
+    M.texto(screen, hueco, (xt, cara.y + 50), 19, 'negrita', ancla='midleft', ancho=R_TRATO.right - 250 - xt, minimo=14)
+    if vence:
+        r = pygame.Rect(R_TRATO.right - 236, cara.y + 6, 220, 60)
+        pygame.draw.rect(screen, mundo.NOTA, r)
+        partes = vence.split(': ')
+        M.texto(screen, partes[-1] if len(partes) > 1 else vence, (r.centerx, r.y + 20), 26, 'titulo', ancla='center', ancho=r.width - 16)
+        M.texto(screen, "para responder" if len(partes) > 1 else "tú decides", (r.centerx, r.y + 44), 16, 'negrita', ancla='center', ancho=r.width - 16)
+
+
+def _dibujar_vacio(screen, estado: dict, mouse_pos) -> None:
+    r, dt = R_VACIO, L.dt_de(estado)
+    mundo.hoja(screen, MC.SECCION, r, M.TINTA)
+    E.poner(screen, (r.x, r.y, r.width, 420), ('telefono_mudo', dt.clave), _mudo(dt), mundo.color(MC.SECCION), MC.quieto(estado))
+    M.texto(screen, "Nadie llama. Ofende.", (r.x + 24, r.y + 454), 52, 'titulo', M.PAPEL, 'midleft', r.width - 48)
+    M.texto(screen, "Pon a alguno como transferible y que suene el teléfono.", (r.x + 24, r.y + 492), 20, 'negrita', MC.AZUL_CLARO, 'midleft', r.width - 48)
+    M.boton(screen, R_VENDER, "PONER EN VENTA", R_VENDER.collidepoint(mouse_pos))
+    c = mundo.carpeta(screen, MC.SECCION, R_COTIZADOS, "Tus joyas sin pretendiente")
+    joyas = _cotizados(estado)
+    tope = max((v for _j, v in joyas), default=1) or 1
+    for i, (j, valor) in enumerate(joyas):
+        _dibujar_joya(screen, rect_joya(i), estado, j, valor, tope, mouse_pos)
+    if not joyas:
+        M.texto(screen, "Sin plantilla no hay joyas.", c.center, 24, 'negrita', ancla='center')
+
+
+def _dibujar_joya(screen, r: pygame.Rect, estado: dict, j, valor: int, tope: int, mouse_pos, fondo=M.PAPEL, letra=M.TINTA) -> None:
+    navegacion.registrar(r, f"FICHA {j.apellido}")
+    encima = r.collidepoint(mouse_pos)
+    pygame.draw.rect(screen, MC.CELESTE if encima else fondo, r)
+    letra = M.TINTA if encima else letra
+    cara = pygame.Rect(r.x, r.y, 78, r.height)
+    MC.cara(screen, cara, estado, j, estado.get('mi_equipo'), 1.35)
+    x = cara.right + 12
+    d = M.texto(screen, MC.M_dinero(valor), (r.right - 12, r.y + 24), 32, 'titulo', letra, 'midright')
+    MC.nombre(screen, j.apellido or j.nombre, (x, r.y + 24), 26, 'titulo', letra, 'midleft', d.x - x - 10, 16)
+    M.texto(screen, f"{puesto_de(j)}, {j.edad} años, media {j.overall}", (x, r.y + 47), 16, 'negrita', letra, 'midleft', r.right - x - 12, 14)
+    pygame.draw.rect(screen, M.PISTA if letra == M.TINTA else MC.AZUL, (x, r.bottom - 17, r.right - 12 - x, 7))
+    pygame.draw.rect(screen, letra, (x, r.bottom - 17, round((r.right - 12 - x) * valor / tope), 7))
+
+
+def _ver_ficha(estado: dict, j) -> None:
+    MC.abrir_ficha(estado, j, estado.get('mi_equipo'))
+
+
+def _en_espera(estado: dict, ofertas: list) -> list:
+    """Con pocas ofertas, tus más cotizados ocupan los huecos de la lista: [(sitio, (jugador, valor))]."""
+    n = len(ofertas)
+    return [] if n > 3 else [(i, x) for i, x in zip(range(n + 1, MAX_VISIBLES), _cotizados(estado))]
 
 
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
@@ -316,7 +483,11 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         click_pos = None
         key_events = []
         eventos = list(pygame.event.get())
-        if not estado.get('contra_abierta'):
+        if estado.get('ficha_mercado'):
+            if MC.atender_ficha(estado, eventos):
+                return "menu"
+            eventos = []
+        elif not estado.get('contra_abierta'):
             destino, eventos = MC.atender(estado, 'ofertas_screen', eventos)
             if destino:
                 return destino
@@ -353,7 +524,9 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 if ev.key in (pygame.K_RETURN, pygame.K_SPACE):
                     return "league_screen"
                 continue
-            if ev.key == pygame.K_DOWN:
+            if ev.key == pygame.K_v:
+                _ver_ficha(estado, of['jugador'])
+            elif ev.key == pygame.K_DOWN:
                 sel = min(len(ofertas) - 1, sel + 1)
             elif ev.key == pygame.K_UP:
                 sel = max(0, sel - 1)
@@ -382,6 +555,15 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                             estado['contra_monto'] = int(estado.get('contra_monto', 0) or 0) + int(base * pct)
                 if R_ENVIAR.collidepoint(click_pos):
                     _enviar_contra(estado, of)
+            elif of is None:
+                if R_VENDER.collidepoint(click_pos):
+                    estado['plantilla_tab'] = 'jugadores'
+                    return 'plantilla_screen'
+                for i, (j, _v) in enumerate(_cotizados(estado)):
+                    if rect_joya(i).collidepoint(click_pos):
+                        _ver_ficha(estado, j)
+            elif not estado.get('contra_abierta') and R_FICHA.collidepoint(click_pos):
+                _ver_ficha(estado, of['jugador'])
             elif of is not None and R_ACEPTAR.collidepoint(click_pos) and not _en_analisis(of):
                 _aceptar_sel(estado, of)
             elif of is not None and R_RECHAZAR.collidepoint(click_pos) and not _en_analisis(of):
@@ -391,9 +573,15 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                     _abrir_contra(estado, of)
             else:
                 for i in range(min(MAX_VISIBLES, len(ofertas) - inicio)):
-                    if rect_oferta(i).collidepoint(click_pos) and inicio + i != sel:
-                        sel = inicio + i
-                        _cerrar_contra(estado)
+                    if rect_oferta(i).collidepoint(click_pos):
+                        if inicio + i == sel and not estado.get('contra_abierta'):       # otro clic en la elegida: la ficha
+                            _ver_ficha(estado, of['jugador'])
+                        elif inicio + i != sel:
+                            sel = inicio + i
+                            _cerrar_contra(estado)
+                for i, (j, _v) in _en_espera(estado, ofertas):
+                    if rect_oferta(i).collidepoint(click_pos) and not estado.get('contra_abierta'):
+                        _ver_ficha(estado, j)
             ofertas = estado.get('ofertas_recibidas') or []
             sel = max(0, min(sel, len(ofertas) - 1))
             of = ofertas[sel] if ofertas else None
@@ -401,36 +589,36 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         estado['oferta_sel'] = sel
 
         # --- Dibujo ---
-        draw_gradient_bg(screen)
         MC.cabecera(screen, estado, 'ofertas_screen', mouse_pos, R_VOLVER)
         msg = estado.get('oferta_msg')
 
         def mensaje(r):
-            ls, px = M.lineas_que_caben(str(msg[0]), r.width - 28, 19, 'negrita', 3, 14)
+            ls, px = M.lineas_que_caben(str(msg[0]), r.width - 28, 19, 'negrita', 2, 14)
             pygame.draw.rect(screen, M.ROJO if msg[1] == 'rojo' else M.TINTA, r)
             for k, t in enumerate(ls):
-                M.texto(screen, t, (r.x + 14, r.centery + (k * 2 - len(ls) + 1) * 11), px, 'negrita', M.PAPEL,
-                        'midleft')
+                M.texto(screen, t, (r.x + 14, r.centery + round((k * 2 - len(ls) + 1) * 9)), px, 'negrita', M.PAPEL, 'midleft')
 
         if of is None:
             navegacion.registrar(R_VOLVER, "VOLVER", principal=True)   # sin ofertas, Enter se va
-            _dibujar_vacio(screen, estado)
+            _dibujar_vacio(screen, estado, mouse_pos)
             if msg:
-                mensaje(pygame.Rect(R_VACIO.x + 20, R_VACIO.bottom - 80, R_VACIO.width - 40, 62))
+                mensaje(pygame.Rect(R_VENDER.right + 16, R_VENDER.y, R_VACIO.right - R_VENDER.right - 40, R_VENDER.height))
+            MC.dibujar_ficha(screen, estado, mouse_pos)
             return None
 
         for i, o in enumerate(ofertas[inicio:inicio + MAX_VISIBLES]):
             _dibujar_tarjeta(screen, rect_oferta(i), o, inicio + i == sel, mouse_pos, i, estado)
             navegacion.fila(rect_oferta(i), 'ofertas', inicio + i, sel, len(ofertas))
-        M.deslizador(screen, (R_LISTA.right - 8, rect_oferta(0).y, 6, rect_oferta(MAX_VISIBLES - 1).bottom - rect_oferta(0).y),
+        espera = _en_espera(estado, ofertas)
+        if espera:
+            r = rect_oferta(espera[0][0] - 1)
+            M.texto(screen, "También podrían llamar por", (r.x, r.bottom - 38), 28, 'titulo', M.PAPEL, 'midleft', r.width)
+            M.texto(screen, "si se enteran de que los tienes", (r.x, r.bottom - 12), 17, 'negrita', MC.AZUL_CLARO, 'midleft', r.width)
+            for i, (j, v) in espera:
+                _dibujar_joya(screen, rect_oferta(i), estado, j, v, max(1, espera[0][1][1]), mouse_pos, (40, 72, 118), M.PAPEL)
+        M.deslizador(screen, (R_LISTA.x - 12, rect_oferta(0).y, 6, rect_oferta(MAX_VISIBLES - 1).bottom - rect_oferta(0).y),
                      inicio, MAX_VISIBLES, len(ofertas), R_LISTA, lambda n: estado.__setitem__('ofertas_ini', n))
-
-        try:
-            from alpha_football.ui.ficha_jugador import dibujar_ficha
-            dibujar_ficha(screen, R_FICHA, of['jugador'], f"Oferta de {getattr(of.get('comprador'), 'nombre', '?')}"[:34],
-                          None, mi_equipo)     # con el club a mano no lo busca en todas las ligas cada cuadro
-        except Exception as e_ficha:
-            logger.error(f"No se pudo dibujar la ficha de la oferta: {e_ficha}")
+        _dibujar_llamada(screen, estado, of, mouse_pos)
         if msg:
             mensaje(R_MSG)
         if _en_analisis(of):
@@ -440,13 +628,15 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         else:
             M.boton(screen, R_ACEPTAR, "ACEPTAR", R_ACEPTAR.collidepoint(mouse_pos),
                     principal=not estado.get('contra_abierta'))
-            draw_button(screen, R_RECHAZAR, "RECHAZAR", R_RECHAZAR.collidepoint(mouse_pos))
+            M.boton(screen, R_RECHAZAR, "RECHAZAR", R_RECHAZAR.collidepoint(mouse_pos))
         if of.get('contra'):
-            draw_button(screen, R_CONTRA, "EN ANÁLISIS", False)
+            M.boton(screen, R_CONTRA, "EN ANÁLISIS", activo=False)
         else:
-            draw_button(screen, R_CONTRA, "CONTRAOFERTAR", R_CONTRA.collidepoint(mouse_pos))
+            M.boton(screen, R_CONTRA, "CONTRAOFERTAR", R_CONTRA.collidepoint(mouse_pos))
         if estado.get('contra_abierta'):
             _dibujar_panel_contra(screen, estado, of, mouse_pos)
+        else:
+            MC.dibujar_ficha(screen, estado, mouse_pos)
         return None
     except Exception as e:
         logger.error(f"Error en ofertas_screen: {e}", exc_info=True)

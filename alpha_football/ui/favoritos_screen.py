@@ -1,50 +1,55 @@
 # -*- coding: utf-8 -*-
 """
 ALPHA FOOTBALL — NEGOCIACIONES > FAVORITOS (Pygame)
-Lista de los jugadores que marcaste en NEGOCIAR para ficharlos después: búsqueda por nombre,
-su ficha, NEGOCIAR (fichaje con su club y con el jugador) y QUITAR DE FAVORITOS.
-Teclado: ↑ ↓ elegir · Enter negociar · Supr quitar · clic en la caja para escribir · Esc volver.
+El tablero de seguimiento: una tarjeta con foto por cada jugador que marcaste, y en ella qué cambió desde que lo sigues (media,
+precio, club). Abajo, lo que puedes hacer con el elegido. Con pocos seguidos, el ojeador rellena los huecos con propuestas.
+Teclado: flechas elegir · Enter negociar · V ficha · Supr quitar · clic en la caja para escribir · Esc volver.
 """
 from __future__ import annotations
 
-from alpha_football.ui import manga as M, mercado_comun as MC, navegacion
 import logging
 from typing import Optional
 
 import pygame
 
 from alpha_football import negociacion as N
-from alpha_football.ui import buscador_screen as B
-from alpha_football.ui.buscador_screen import (
-    SCREEN_W, draw_gradient_bg, draw_button,
-    R_LISTA, R_FICHA, FILA_H, dibujar_boton_favorito,
-)
-from alpha_football.posiciones import texto_puestos  # noqa: E402
+from alpha_football.posiciones import puesto_de
+from alpha_football.ui import buscador_screen as B, ficha_jugador as FJ, manga as M, mercado_comun as MC, mundo, navegacion
 
 logger = logging.getLogger(__name__)
 
 R_VOLVER = pygame.Rect(M.R_VOLVER)
-R_NOMBRE = pygame.Rect(24, 104, 400, 36)
-N_PROPUESTAS = 3
-FILA_Y0 = B.FILA_Y0
-FILAS_VISIBLES = B.FILAS_VISIBLES
-COLUMNAS = B.COLUMNAS
+R_NOMBRE = pygame.Rect(24, 116, 360, 36)
+N_PROPUESTAS = COLUMNAS = 3
+FILAS_VISIBLES = 2                                 # filas de tarjetas a la vista
+R_LISTA = pygame.Rect(24, 164, 1232, 460)
+ALTO = 224
+R_PIE = pygame.Rect(24, 636, 1232, 58)             # el elegido y lo que puedes hacer con él
+R_IR = pygame.Rect(956, 124, 300, 48)
 
 
-def _rect_fila(i: int) -> pygame.Rect:
-    return B._rect_fila(i)
+def rect_tarjeta(i: int) -> pygame.Rect:
+    """El sitio `i` del tablero (0 arriba a la izquierda)."""
+    return pygame.Rect(24 + i % COLUMNAS * 414, R_LISTA.y + i // COLUMNAS * (ALTO + 12), 404, ALTO)
 
 
-def rects_propuestas() -> list:
-    """Las tarjetas de «para empezar a seguir» (sin favoritos)."""
-    return [pygame.Rect(40 + i * 408, 236, 384, 372) for i in range(N_PROPUESTAS)]
+def rects_propuestas(vacia: bool = True) -> list:
+    """Las propuestas: grandes si aún no sigues a nadie; si no, en la segunda fila del tablero."""
+    if not vacia:
+        return [rect_tarjeta(COLUMNAS + i) for i in range(N_PROPUESTAS)]
+    return [pygame.Rect(24 + i * 414, 192, 404, 500) for i in range(N_PROPUESTAS)]
 
 
-def rects_seguir() -> list:
-    return [pygame.Rect(r.x + 16, r.bottom - 60, r.width - 32, 46) for r in rects_propuestas()]
+def rects_seguir(vacia: bool = True) -> list:
+    if vacia:
+        return [pygame.Rect(r.x + 16, r.bottom - 56, r.width - 32, 44) for r in rects_propuestas()]
+    return [pygame.Rect(r.x + 162, r.bottom - 54, r.width - 174, 42) for r in rects_propuestas(False)]
 
 
-R_IR = pygame.Rect(490, 632, 300, 48)
+def _rects() -> dict:
+    y = R_PIE.y + 7
+    return {'fichar': pygame.Rect(720, y, 178, 44), 'prestamo': pygame.Rect(908, y, 122, 44), 'ficha': pygame.Rect(1040, y, 104, 44),
+            'favorito': pygame.Rect(1154, y, 94, 44)}
 
 
 def cambios(estado: dict, items: list) -> dict:
@@ -72,21 +77,22 @@ def cambios(estado: dict, items: list) -> dict:
 
 
 def propuestas(estado: dict) -> list:
-    """Sin favoritos: los del ojeador para esta ventana (o, si no encontró nada, los mejores que puedes pagar)."""
+    """Sin favoritos: los del ojeador para esta ventana y, si no alcanzan, los mejores que puedes pagar; nunca uno que ya sigues."""
     mi = estado.get('mi_equipo')
     clave = (tuple(N._clave_ventana(estado)), int(mi.balance), len(mi.jugadores))
     cache = estado.get('_fav_prop')
     if not cache or cache[0] != clave:
         try:
             lista_ = [(j, c, e) for j, c, e, _p, _m in N.recomendaciones_ojeador(estado)]
-            if not lista_:
-                pool = [x for x in N.pool_buscador(estado) if N.precio_fichaje(x[0]) <= mi.balance]
-                lista_ = N.mejores(pool, N_PROPUESTAS)
+            if len(lista_) < N_PROPUESTAS * 2:
+                ya = {id(x[0]) for x in lista_}
+                pool = [x for x in N.pool_buscador(estado) if N.precio_fichaje(x[0]) <= mi.balance and id(x[0]) not in ya]
+                lista_ += N.mejores(pool, N_PROPUESTAS * 2)
         except Exception as e:
             logger.error(f"No se pudieron armar las propuestas de favoritos: {e}")
             lista_ = []
-        cache = estado['_fav_prop'] = (clave, lista_[:N_PROPUESTAS])
-    return cache[1]
+        cache = estado['_fav_prop'] = (clave, lista_)
+    return [x for x in cache[1] if not N.es_favorito(estado, x[0])][:N_PROPUESTAS]
 
 
 def _estado(estado: dict) -> dict:
@@ -95,11 +101,41 @@ def _estado(estado: dict) -> dict:
 
 def lista(estado: dict) -> list:
     """Favoritos vigentes filtrados por el texto de búsqueda (sin tildes ni mayúsculas)."""
-    f = _estado(estado)
-    favs = N.favoritos(estado)
+    f, ahora = _estado(estado), pygame.time.get_ticks()        # buscarlos recorre todas las ligas: una vez por segundo basta
+    mi = estado.get('mi_equipo')
+    clave = (tuple(N._favs(estado)), id(mi), len(getattr(mi, 'jugadores', []) or []), str(estado.get('fecha')), getattr(estado.get('liga'), 'jornada_actual', 0))
+    cache = estado.get('_fav_lista')
+    if not cache or cache[0] != clave or not 0 <= ahora - cache[1] < 1000:
+        cache = estado['_fav_lista'] = (clave, ahora, N.favoritos(estado))
+    favs = cache[2]
     if not f['nombre'].strip():
         return favs
     return N.filtrar(favs, {'nombre': f['nombre']})
+
+
+PASOS = {pygame.K_LEFT: -1, pygame.K_RIGHT: 1, pygame.K_UP: -COLUMNAS, pygame.K_DOWN: COLUMNAS}
+
+
+def _filas(n: int) -> int:
+    return -(-n // COLUMNAS)
+
+
+def _rodar(f: dict, fila: int, n: int) -> None:
+    """Mueve el tablero y se lleva la selección para que siga a la vista."""
+    f['scroll'] = max(0, min(fila, _filas(n) - FILAS_VISIBLES))
+    f['sel'] = max(f['scroll'] * COLUMNAS, min(f['sel'], (f['scroll'] + FILAS_VISIBLES) * COLUMNAS - 1, n - 1))
+
+
+def hay_huecos(estado: dict) -> bool:
+    """¿Sobra la segunda fila del tablero? Ahí van las propuestas."""
+    return len(N._favs(estado)) <= COLUMNAS and not _estado(estado)['nombre'].strip()
+
+
+def _resumen(estado: dict, res: list) -> str:
+    movidos = sum(1 for frases in cambios(estado, res).values() if frases)
+    if not res:
+        return ""
+    return f"{movidos} con novedades desde que los sigues" if movidos > 1 else "Uno trae novedades" if movidos else "Sin novedades: siguen igual que cuando los marcaste"
 
 
 def _mensaje(estado, texto, color='verde') -> None:
@@ -125,28 +161,145 @@ def _quitar(estado: dict, item) -> None:
     _mensaje(estado, f"{item[0].nombre_completo} quitado de favoritos")
 
 
-def _dibujar_propuestas(screen, estado: dict, mouse_pos) -> None:
-    M.texto(screen, "Todavía no le echas el ojo a nadie.", (40, 148), 40, 'titulo', ancla='midleft')
-    M.texto(screen, "Estos te convienen: síguelos y aquí verás si suben, bajan o se mudan.", (40, 196), 20, 'texto',
-            M.GRIS, 'midleft', 1200)
-    lista_ = propuestas(estado)
-    for (j, club, etiqueta), r, bs in zip(lista_, rects_propuestas(), rects_seguir()):
-        M.vineta(screen, r)
-        foto = pygame.Rect(r.x + 16, r.y + 16, 140, 168)
-        MC.figura(screen, foto, estado, j, club)
-        x, w = foto.right + 14, r.right - foto.right - 28
-        M.texto(screen, j.nombre, (x, r.y + 30), 18, 'negrita', M.GRIS, 'midleft', w)
-        M.texto(screen, j.apellido or j.nombre, (x, r.y + 58), 32, 'titulo', ancla='midleft', ancho=w, minimo=20)
-        M.texto(screen, f"{texto_puestos(j)}, {j.edad} años", (x, r.y + 90), 18, ancla='midleft', ancho=w)
-        M.insignia(screen, club, (x + 14, r.y + 128), 30)
-        M.texto(screen, getattr(club, 'nombre', 'Agente libre'), (x + (36 if club else 0), r.y + 128), 17,
-                'negrita', ancla='midleft', ancho=w - 36)
-        M.texto(screen, f"Media {j.overall}", (r.x + 16, r.y + 214), 34, 'titulo', ancla='midleft')
-        M.texto(screen, B._dinero(N.precio_fichaje(j)), (r.right - 16, r.y + 214), 34, 'titulo', ancla='midright')
-        M.texto(screen, MC.comparacion(estado, j)[0], (r.x + 16, r.y + 258), 20, 'negrita', ancla='midleft',
-                ancho=r.width - 32)
-        M.boton(screen, bs, "SEGUIR", bs.collidepoint(mouse_pos))
-    M.boton(screen, R_IR, "IR A NEGOCIAR", R_IR.collidepoint(mouse_pos), principal=True)
+# ════════════════════════════════════════════════════════════ dibujo
+def _quien(screen, x: int, y: int, w: int, j, club, color=M.TINTA, chico=M.GRIS, escudo: bool = True) -> None:
+    """Nombre, apellido y su club con escudo, en 74 px de alto."""
+    M.texto(screen, j.nombre, (x, y + 8), 17, 'negrita', chico, 'midleft', w, 14)
+    MC.nombre(screen, j.apellido or j.nombre, (x, y + 33), 34, 'titulo', color, 'midleft', w, 20)
+    corre = 32 if club is not None and escudo else 0
+    if corre:
+        M.insignia(screen, club, (x + 13, y + 64), 28)
+    M.texto(screen, getattr(club, 'nombre', 'Agente libre'), (x + corre, y + 64), 17, 'negrita', color, 'midleft', w - corre, MC.minimo())
+
+
+def _foto(screen, r: pygame.Rect, estado: dict, j, club) -> None:
+    MC.cara(screen, r, estado, j, club, 1.02)
+    chip = pygame.Rect(r.x, r.bottom - 28, r.width, 28)
+    pygame.draw.rect(screen, M.TINTA, chip)
+    M.texto(screen, f"{puesto_de(j)}, {j.edad} años", (chip.x + 10, chip.centery), 17, 'negrita', M.PAPEL, 'midleft', chip.width - 16)
+
+
+def _sello(screen, t: str, centro: tuple) -> None:
+    """El sello rojo de lo que no puede pasar de largo."""
+    def crear():
+        w = M.fuente(22, 'titulo').size(t)[0] + 20
+        s = pygame.Surface((w, 34), pygame.SRCALPHA)
+        s.fill(M.PAPEL)
+        pygame.draw.rect(s, M.ROJO, s.get_rect(), 3)
+        M.texto(s, t, (w // 2, 18), 22, 'titulo', M.ROJO, 'center')
+        return pygame.transform.rotozoom(s, 7, 1)
+    s = M.capa(('sello_fav', t), crear)
+    screen.blit(s, s.get_rect(center=centro))
+
+
+def _novedad(j, club, antes: dict) -> str:
+    ahora = getattr(club, 'nombre', '') or ''
+    if antes.get('club') and ahora != antes['club']:
+        return "¡SE MUDÓ!" if ahora else "QUEDÓ LIBRE"
+    if club is not None and 0 < int(getattr(j, 'contrato_anios', 0) or 0) <= 1:
+        return "ÚLTIMO AÑO"
+    return ''
+
+
+def _dibujar_tarjeta(screen, r: pygame.Rect, estado: dict, item, elegida: bool, encima: bool) -> None:
+    """Un seguido: la foto y, al lado, cómo estaba cuando empezaste a mirarlo y cómo está hoy."""
+    j, club, _et = item
+    antes = N.fotos_favoritos(estado).get(j.nombre_completo) or N.foto_favorito(j, club)
+    mundo.hoja(screen, MC.SECCION, r, M.PAPEL if elegida or encima else mundo.MANILA)
+    foto = pygame.Rect(r.x, r.y, 150, r.height)
+    _foto(screen, foto, estado, j, club)
+    sello = _novedad(j, club, antes)
+    if sello:
+        _sello(screen, sello, (foto.centerx, foto.bottom - 52))
+    x, w = foto.right + 14, r.right - foto.right - 26
+    _quien(screen, x, r.y + 10, w, j, club, chico=(92, 70, 30) if not (elegida or encima) else M.GRIS)
+
+    era = int(antes.get('media', j.overall) or j.overall)
+    d = M.texto(screen, j.overall, (x, r.y + 122), 62, 'titulo', ancla='midleft')
+    dif = j.overall - era
+    tinta = M.ROJO if dif < 0 else M.TINTA
+    if dif:
+        MC.triangulo(screen, d.right + 19, r.y + 110, dif > 0, tinta)
+    M.texto(screen, f"{abs(dif)} de media" if dif else "la misma media", (d.right + (32 if dif else 12), r.y + 111), 18, 'negrita', tinta, 'midleft',
+            r.right - d.right - 40, 14)
+    M.texto(screen, f"era {era} al seguirlo" if dif else "desde que lo sigues", (d.right + 12, r.y + 132), 16, 'texto', ancla='midleft',
+            ancho=r.right - d.right - 22, minimo=14)
+
+    precio, costaba = N.precio_fichaje(j), int(antes.get('precio', 0) or 0)      # la línea sube o baja con su precio
+    cambio = (precio - costaba) / max(1, costaba) if abs(precio - costaba) >= 100_000 else 0
+    y0 = r.y + 184
+    y1 = y0 - round(max(-1.0, min(1.0, cambio * 2)) * 16)
+    if cambio:
+        x0, x1 = x + 8, x + 78
+        pygame.draw.line(screen, M.TINTA, (x0, y0), (x1, y1), 4)
+        pygame.draw.circle(screen, M.TINTA, (x0, y0), 5)
+        pygame.draw.circle(screen, M.PAPEL, (x0, y0), 2)
+        pygame.draw.circle(screen, M.ROJO if cambio > 0 else MC.AZUL, (x1, y1), 8)
+        M.texto(screen, B._dinero(precio), (x1 + 18, r.y + 175), 30, 'titulo', ancla='midleft', ancho=r.right - x1 - 26)
+        M.texto(screen, f"antes {B._dinero(costaba)}", (x1 + 18, r.y + 200), 16, 'texto', ancla='midleft', ancho=r.right - x1 - 26)
+    else:
+        M.texto(screen, B._dinero(precio), (x, r.y + 175), 34, 'titulo', ancla='midleft', ancho=w)
+        M.texto(screen, "cuesta lo mismo", (x, r.y + 201), 16, 'texto', ancla='midleft', ancho=w)
+    if elegida:
+        g = 2 + round(3 * MC.entrada(estado, 'fav_sel', id(j), 140))
+        pygame.draw.rect(screen, MC.CELESTE, r.inflate(g * 2, g * 2), g)
+
+
+def _dibujar_propuestas(screen, estado: dict, mouse_pos, vacia: bool = True) -> None:
+    """Los que te convienen y aún no sigues: tres afiches si la lista está vacía; si no, tarjetas azules en los huecos del tablero."""
+    if vacia:
+        M.texto(screen, "Todavía no le echas el ojo a nadie", (24, 138), 46, 'titulo', M.PAPEL, 'midleft', 900)
+        M.texto(screen, "Estos te convienen. Síguelos y aquí verás si suben, si bajan o si se mudan sin avisar.", (24, 172), 19, 'negrita', MC.AZUL_CLARO,
+                'midleft', 900)
+        M.boton(screen, R_IR, "BUSCAR EN NEGOCIAR", R_IR.collidepoint(mouse_pos), principal=True)
+    for i, ((j, club, _et), r, bs) in enumerate(zip(propuestas(estado), rects_propuestas(vacia), rects_seguir(vacia))):
+        navegacion.registrar(rect_mirar(r, vacia), "VER FICHA")
+        if vacia:
+            k = MC.entrada(estado, f'afiche{i}', id(j), 220 + i * 90)
+            mundo.hoja(screen, MC.SECCION, r, mundo.MANILA)
+            foto = pygame.Rect(r.x, r.y, r.width, 300)
+            MC.cara(screen, foto, estado, j, club, 1.06, round((1 - k) * 60))
+            M.insignia(screen, club, (r.right - 44, r.y + 46), 64)
+            chip = pygame.Rect(r.x, foto.bottom - 30, 130, 30)
+            pygame.draw.rect(screen, M.TINTA, chip)
+            M.texto(screen, f"{puesto_de(j)}, {j.edad} años", (chip.x + 12, chip.centery), 18, 'negrita', M.PAPEL, 'midleft', 112)
+            _quien(screen, r.x + 16, foto.bottom + 8, 250, j, club, chico=(92, 70, 30), escudo=False)
+            M.texto(screen, j.overall, (r.right - 16, foto.bottom + 46), 84, 'titulo', ancla='midright')
+            M.texto(screen, B._dinero(N.precio_fichaje(j)), (r.x + 16, foto.bottom + 110), 36, 'titulo', ancla='midleft', ancho=150)
+            M.texto(screen, MC.comparacion(estado, j)[0], (r.right - 16, foto.bottom + 110), 19, 'negrita', ancla='midright', ancho=214, minimo=14)
+        else:
+            pygame.draw.rect(screen, (40, 72, 118), r)
+            pygame.draw.rect(screen, MC.AZUL, r, 3)
+            _foto(screen, pygame.Rect(r.x, r.y, 150, r.height), estado, j, club)
+            x, w = r.x + 164, r.width - 176
+            _quien(screen, x, r.y + 10, w, j, club, M.PAPEL, MC.AZUL_CLARO)
+            d = M.texto(screen, j.overall, (x, r.y + 122), 56, 'titulo', M.PAPEL, 'midleft')
+            M.texto(screen, B._dinero(N.precio_fichaje(j)), (d.right + 14, r.y + 112), 22, 'negrita', M.PAPEL, 'midleft', r.right - d.right - 22)
+            M.texto(screen, "te convendría", (d.right + 14, r.y + 134), 16, 'negrita', MC.CELESTE, 'midleft', r.right - d.right - 22)
+        M.boton(screen, bs, "☆ SEGUIR", bs.collidepoint(mouse_pos))
+
+
+def rect_mirar(r: pygame.Rect, vacia: bool) -> pygame.Rect:
+    """La foto de una propuesta: un clic abre su ficha."""
+    return pygame.Rect(r.x, r.y, r.width, 300) if vacia else pygame.Rect(r.x, r.y, 150, r.height)
+
+
+def _dibujar_pie(screen, estado: dict, item, mouse_pos) -> None:
+    """El elegido frente a tu titular, si te alcanza y si vendría; a la derecha, los botones."""
+    j, club, _et = item
+    pygame.draw.rect(screen, M.TINTA, R_PIE)
+    pygame.draw.rect(screen, MC.CELESTE, (R_PIE.x, R_PIE.y, 8, R_PIE.height))
+    trato = B._trato(estado, j, club)
+    falta = N.precio_fichaje(j) - int(getattr(estado['mi_equipo'], 'balance', 0) or 0)
+    comparado, delta = MC.comparacion(estado, j)
+    x, w = R_PIE.x + 22, _rects()['fichar'].x - R_PIE.x - 36
+    M.texto(screen, f"{j.apellido or j.nombre}: {comparado[0].lower() + comparado[1:]}, " + (f"te faltan {B._dinero(falta)}" if falta > 0 else "te alcanza"),
+            (x, R_PIE.y + 19), 22, 'negrita', M.PAPEL, 'midleft', w, 15)
+    M.texto(screen, f"Pide {B._dinero(trato['sueldo'])} al año. {trato['texto']}", (x, R_PIE.y + 42), 17, 'texto',
+            MC.AZUL_CLARO if trato['quiere'] else M.ROJO_CLARO, 'midleft', w, 14)
+    for clave, t in (('fichar', "NEGOCIAR (Enter)"), ('prestamo', "PRÉSTAMO"), ('ficha', "FICHA (V)"), ('favorito', "QUITAR")):
+        r = _rects()[clave]
+        M.boton(screen, r, t, r.collidepoint(mouse_pos), principal=clave == 'fichar', activo=clave != 'prestamo' or club is not None, px=18)
 
 
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
@@ -158,13 +311,18 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         f = _estado(estado)
         estado['texto_activo'] = bool(f['texto_activo'])     # H y los atajos no se comen las letras
         res = lista(estado)
-        rects = B._rects()
+        rects = _rects()
         mouse_pos = pygame.mouse.get_pos()
         click_pos = None
-        ficha_grande, teclas_ficha = bool(estado.get('ficha_mercado')), []
+        ficha = estado.get('ficha_mercado')
+        ficha_grande, teclas_ficha = ficha is True, []
 
         eventos = list(pygame.event.get())
-        if not ficha_grande:
+        if isinstance(ficha, tuple):                     # la ficha de una propuesta
+            if MC.atender_ficha(estado, eventos):
+                return 'menu'
+            eventos = []
+        elif not ficha_grande:
             destino, eventos = MC.atender(estado, 'favoritos_screen', eventos)
             if destino:
                 return destino
@@ -182,10 +340,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 if ev.button == 1:
                     click_pos = ev.pos
                 elif ev.button in (4, 5) and R_LISTA.collidepoint(mouse_pos):
-                    tope = max(0, len(res) - FILAS_VISIBLES)
-                    f['scroll'] = max(0, min(f['scroll'] + (-1 if ev.button == 4 else 1), tope))
-                    # la selección acompaña a la rueda; si no, el ajuste de abajo deshace el desplazamiento
-                    f['sel'] = max(f['scroll'], min(f['sel'], f['scroll'] + FILAS_VISIBLES - 1))
+                    _rodar(f, f['scroll'] + (-1 if ev.button == 4 else 1), len(res))
             elif ev.type == pygame.KEYDOWN:
                 if f['texto_activo']:
                     if ev.key == pygame.K_BACKSPACE:
@@ -203,10 +358,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                     return 'buscador_screen'
                 if ev.key == pygame.K_v and res:
                     estado['ficha_mercado'] = True
-                elif ev.key == pygame.K_UP:
-                    f['sel'] = max(0, f['sel'] - 1)
-                elif ev.key == pygame.K_DOWN:
-                    f['sel'] = min(max(0, len(res) - 1), f['sel'] + 1)
+                elif ev.key in PASOS and res:
+                    f['sel'] = max(0, min(len(res) - 1, f['sel'] + PASOS[ev.key]))
                 elif ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER) and res:
                     destino = _negociar(estado, res[min(f['sel'], len(res) - 1)])
                     if destino:
@@ -216,19 +369,23 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                     res = lista(estado)
 
         if ficha_grande:
-            click_pos = B.atender_ficha(estado, res[min(f['sel'], len(res) - 1)] if res else None, teclas_ficha, click_pos)
+            click_pos = B.atender_ficha(estado, res[min(f['sel'], len(res) - 1)] if res else None, teclas_ficha,
+                                        click_pos, rects)
         if click_pos:
             f['texto_activo'] = R_NOMBRE.collidepoint(click_pos)
             if R_VOLVER.collidepoint(click_pos):
                 estado['texto_activo'] = False
                 return 'league_screen'
-            if vacia:
-                if R_IR.collidepoint(click_pos):
-                    return 'buscador_screen'
-                for (j, _c, _e), r in zip(propuestas(estado), rects_seguir()):
-                    if r.collidepoint(click_pos):
+            if vacia and R_IR.collidepoint(click_pos):
+                return 'buscador_screen'
+            if hay_huecos(estado) and not ficha_grande:
+                for (j, club, et), r, bs in zip(propuestas(estado), rects_propuestas(vacia), rects_seguir(vacia)):
+                    if bs.collidepoint(click_pos):
                         N.alternar_favorito(estado, j)
                         _mensaje(estado, f"Ahora sigues a {j.nombre_completo}")
+                    elif rect_mirar(r, vacia).collidepoint(click_pos):
+                        MC.abrir_ficha(estado, j, club, f"Precio {B._dinero(N.precio_fichaje(j))}, {et}")
+            if vacia:
                 res = lista(estado)
             elif res and rects['fichar'].collidepoint(click_pos):
                 destino = _negociar(estado, res[min(f['sel'], len(res) - 1)])
@@ -242,58 +399,60 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 else:
                     estado['texto_activo'] = False
                     return N.iniciar_negociacion(estado, j, club, 'prestamo', 'favoritos_screen')
-            elif res and B.rect_ver_ficha().collidepoint(click_pos):
+            elif res and rects['ficha'].collidepoint(click_pos):
                 estado['ficha_mercado'] = True
             elif res and rects['favorito'].collidepoint(click_pos):
                 estado.pop('ficha_mercado', None)        # el que se veía ya no está en la lista
                 _quitar(estado, res[min(f['sel'], len(res) - 1)])
                 res = lista(estado)
             else:
-                for i in range(FILAS_VISIBLES):
-                    if f['scroll'] + i < len(res) and _rect_fila(i).collidepoint(click_pos):
-                        f['sel'] = f['scroll'] + i
+                for i in range(FILAS_VISIBLES * COLUMNAS):
+                    k = f['scroll'] * COLUMNAS + i
+                    if k < len(res) and rect_tarjeta(i).collidepoint(click_pos):
+                        if k == f['sel']:                # otro clic en el elegido: su ficha
+                            estado['ficha_mercado'] = True
+                        f['sel'] = k
 
         f['sel'] = max(0, min(f['sel'], len(res) - 1))
-        if f['sel'] < f['scroll']:
-            f['scroll'] = f['sel']
-        elif f['sel'] >= f['scroll'] + FILAS_VISIBLES:
-            f['scroll'] = f['sel'] - FILAS_VISIBLES + 1
-        f['scroll'] = max(0, min(f['scroll'], max(0, len(res) - FILAS_VISIBLES)))
+        fila = f['sel'] // COLUMNAS
+        f['scroll'] = max(fila - FILAS_VISIBLES + 1, min(f['scroll'], fila))
+        f['scroll'] = max(0, min(f['scroll'], _filas(len(res)) - FILAS_VISIBLES))
 
         # --- Dibujo ---
-        draw_gradient_bg(screen)
         MC.cabecera(screen, estado, 'favoritos_screen', mouse_pos, R_VOLVER)
-        item = None
-        if not N._favs(estado):
+        item, vacia = None, not N._favs(estado)
+        if vacia:
             _dibujar_propuestas(screen, estado, mouse_pos)
         else:
+            total = len(N._favs(estado))
             navegacion.registrar(R_NOMBRE, campo='texto', ok_enter=True)
-            M.campo(screen, R_NOMBRE, f['nombre'], f['texto_activo'], "Buscar entre tus favoritos...",
-                    registrar=False)
-            M.texto(screen, f"{len(N._favs(estado))} en la mira. Enter negocia, Supr lo olvida.", (24, 160), 18,
-                    'texto', M.GRIS, 'midleft', 800)
-            nuevos = cambios(estado, res)
-            titulos = [c[0] for c in B.COLUMNAS]
-            titulos[6] = "CAMBIOS"
-            B.dibujar_tabla(screen, estado, res, f['sel'], f['scroll'], mouse_pos, 'favoritos', titulos,
-                            extra={k: (v[0] if v else "igual") for k, v in nuevos.items()}, enter=True)
-            M.deslizador(screen, (B.R_LISTA.right - 10, FILA_Y0, 6, FILAS_VISIBLES * FILA_H), f['scroll'],
-                         FILAS_VISIBLES, len(res), B.R_LISTA,
-                         lambda n: f.update(scroll=n, sel=max(n, min(f['sel'], n + FILAS_VISIBLES - 1))))
+            M.campo(screen, R_NOMBRE, f['nombre'], f['texto_activo'], "Buscar entre tus favoritos...", registrar=False)
+            M.texto(screen, f"{total} en la mira", (R_NOMBRE.right + 18, R_NOMBRE.centery), 30, 'titulo', M.PAPEL, 'midleft')
+            M.texto(screen, _resumen(estado, res), (R_LISTA.right, R_NOMBRE.centery), 19, 'negrita', MC.AZUL_CLARO, 'midright', 640)
+            for i, x in enumerate(res[f['scroll'] * COLUMNAS:(f['scroll'] + FILAS_VISIBLES) * COLUMNAS]):
+                k, r = f['scroll'] * COLUMNAS + i, rect_tarjeta(i)
+                navegacion.registrar(r, x[0].apellido, fila='favoritos', sel=k == f['sel'], primera=k < COLUMNAS,
+                                     ultima=k // COLUMNAS == (len(res) - 1) // COLUMNAS, enter=True)
+                _dibujar_tarjeta(screen, r, estado, x, k == f['sel'], r.collidepoint(mouse_pos))
+            if hay_huecos(estado):
+                _dibujar_propuestas(screen, estado, mouse_pos, False)
+            M.deslizador(screen, (1264, R_LISTA.y, 6, R_LISTA.height), f['scroll'], FILAS_VISIBLES, _filas(len(res)), R_LISTA,
+                         lambda n: _rodar(f, n, len(res)))
             if not res:
-                M.vacio(screen, B.R_LISTA, 'lupa', "Ese nombre no está en tu lista negra ni en la rosa.",
-                        "Borra la búsqueda para ver todos.")
+                M.texto(screen, "Ese nombre no está ni en tu lista negra", (640, 340), 46, 'titulo', M.PAPEL, 'center', 1100)
+                M.texto(screen, "Borra la búsqueda para ver a todos los que sigues.", (640, 390), 21, 'negrita', MC.AZUL_CLARO, 'center')
             item = res[f['sel']] if res else None
-            frases = nuevos.get(id(item[0])) if item else None
-            B._dibujar_ficha(screen, estado, item, mouse_pos,
-                             ("Desde que lo sigues", ", ".join(frases) if frases else "todo igual") if item else None)
+            if item:
+                _dibujar_pie(screen, estado, item, mouse_pos)
 
-        if estado.get('ficha_mercado'):
+        if estado.get('ficha_mercado') is True:
             B.dibujar_ficha_grande(screen, estado, item, mouse_pos)
+        else:
+            MC.dibujar_ficha(screen, estado, mouse_pos)
 
         msg = estado.get('fav_msg')
         if msg and pygame.time.get_ticks() < msg[1]:
-            M.aviso(screen, msg[0], (SCREEN_W // 2, 668), msg[2] == 'rojo')
+            M.aviso(screen, msg[0], (M.ANCHO // 2, 612), msg[2] == 'rojo')
         return None
     except Exception as e:
         logger.error(f"Error en favoritos_screen: {e}", exc_info=True)
