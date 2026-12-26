@@ -280,6 +280,17 @@ def _dibujar_jugador(screen, estado: dict, neg: dict, mouse_pos) -> None:
         pygame.draw.rect(screen, MC.AZUL if k < anios else M.TONO, (d.x - 116 + k * 21, y - 8, 17, 16))
 
 
+def _agente(estado: dict, neg: dict, anios: int) -> tuple:
+    """En economía estricta: (rótulo con lo que cobra el agente y cómo queda la plantilla, color). ('', TINTA) en las demás."""
+    from alpha_football import economia as ECO
+    op = 'renovacion' if neg['modo'] == 'renovar' else 'compra' if neg['club'] is not None and int(neg.get('monto') or 0) > 0 else 'libre'
+    v = ECO.antes_de_firmar(estado, op, neg['jugador'], int(neg.get('monto') or 0) if op == 'compra' else 0, int(neg.get('salario') or 0), anios)
+    if not v:
+        return '', M.TINTA
+    tope = round(ECO.TOPE_COSTO_PLANTILLA * 100)
+    return f"Agente {_m(v[0])}, plantilla al {v[1]:.0f} % (tope {tope} %)", M.ROJO if v[1] > tope else M.TINTA
+
+
 def _regla(screen, r: pygame.Rect, neg: dict, precio: int, caja: int) -> None:
     """Tu oferta sobre una regla de plata, con el precio, la cláusula y lo que pidieron marcados; en rojo, lo que tu caja no paga."""
     oferta, clau, contra = int(neg['monto'] or 0), int(neg['jugador'].clausula or 0), int(neg.get('contra_club') or 0)
@@ -564,7 +575,10 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                         rects['clausula'].collidepoint(mouse_pos))
         elif etapa == 'club':
             paso(f"Paso 1 de 2: oferta a {club.nombre}", "Tu turno")
-            linea("Tu oferta: haz clic y escribe la cifra (15.5 son millones)", (mx, my + 62))
+            agente, tinta = _agente(estado, neg, 5)
+            linea("Tu oferta: haz clic y escribe la cifra (15.5 son millones)", (mx, my + 62), *((16, 'texto', M.TINTA, 380) if agente else ()))
+            if agente:
+                M.texto(screen, agente, (R_JUG.right - 20, my + 62), 17, 'negrita', tinta, 'midright', 420)
             CM = neg.setdefault('_campos', {}).setdefault('monto', CampoMonto())
             CM.dibujar(screen, rects['monto'], neg['monto'], rects['monto'].collidepoint(mouse_pos))
             pasos('monto_menos', 'monto_mas', MC.M_dinero(paso_monto))
@@ -605,8 +619,9 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                         rects['clau_ciclo'].collidepoint(mouse_pos))
             M.boton(screen, rects['proponer'], "PROPONER CONTRATO", rects['proponer'].collidepoint(mouse_pos),
                     principal=True)
+            agente, tinta = _agente(estado, neg, neg['anios'])
             linea("Cláusula más alta = pide más sueldo.", (mx + 500, my + 172), 16)
-            linea("Con 32 o más firma hasta 2 años.", (mx + 500, my + 196), 16)
+            linea(agente or "Con 32 o más firma hasta 2 años.", (mx + 500, my + 196), 16, 'negrita' if agente else 'texto', tinta, 330)
             linea("Costo total del contrato", (mx + 500, my + 230), 16)
             linea(_m(neg['salario'] * neg['anios']), (mx + 500, my + 256), 24, 'negrita', M.TINTA)
         else:

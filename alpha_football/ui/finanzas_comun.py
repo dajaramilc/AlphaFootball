@@ -407,8 +407,8 @@ def cuentas(estado: dict) -> dict:
     gastable = max(0, min(saldo - minimo, proyeccion - minimo))
     if rescate_info.get('activo'):
         gastable = min(gastable, int(rescate_info.get('bolsa_ventas', 0) or 0))
+    ce = ECO.cuentas_estrictas(estado) if es_est else {}
     if es_est:
-        ce = ECO.cuentas_estrictas(estado)
         margen_70 = int(ce.get('margen_fichar', 0) or 0)
         if sancion:
             motivo = "La liga te prohíbe fichar esta temporada."
@@ -426,7 +426,7 @@ def cuentas(estado: dict) -> dict:
             if rescate_info.get('activo'):
                 motivo = f"Rescate ({dinero(rescate_info['deuda'])}): solo ventas ({dinero(rescate_info['bolsa_ventas'])})."
             elif not gastable:
-                motivo = "Gastar ahora te deja bajo el saldo mínimo o sobre el 70 %."
+                motivo = "Te dejaría bajo el mínimo o sobre el 70 %."
             else:
                 motivo = "Incluye 10 % de comisión y respeta el límite del 70 %."
     else:
@@ -448,7 +448,7 @@ def cuentas(estado: dict) -> dict:
     return {'obj': obj, 'saldo': saldo, 'masa': masa, 'tope': tope, 'libre': libre, 'minimo': minimo, 'deuda': deuda,
             'jugados': jugados, 'restantes': restantes, 'puesto': puesto(liga, mi), 'meta': int(obj.get('pos_max', 99)),
             'proyeccion': proyeccion, 'gastable': gastable, 'motivo': motivo, 'sancion': sancion,
-            'rescate': rescate_info,
+            'rescate': rescate_info, 'estricta': ce,
             'vencen': sum(1 for j in jugadores if int(getattr(j, 'contrato_anios', 2) or 0) <= 1
                           and not getattr(j, 'prestamo', None)),
             'patro_libres': libres, 'mantenimiento': mantenimiento, 'en_rojo': en_rojo}

@@ -937,6 +937,21 @@ def cobrar_comision(estado, equipo, operacion: str, jugador, precio: int = 0,
     return com
 
 
+def antes_de_firmar(estado, operacion: str, jugador, precio: int = 0, salario: int = 0, anios: int = 1) -> tuple:
+    """(comisión del agente, % de los ingresos en que quedaría la plantilla) para verlo antes de firmar. () si no es estricta."""
+    if not estricta(estado) or not _carrera(estado):
+        return ()
+    mi, liga = estado['mi_equipo'], estado['liga']
+    com = comision_agente(estado, operacion, precio=precio, salario=salario, anios=anios)
+    _limite, base, _ = limite_70_club(estado, mi, liga.tipo, liga.division)
+    costo = costo_plantilla_club(estado, mi)[0] + int(salario) + com
+    if operacion == 'renovacion':
+        costo -= int(getattr(jugador, 'salario', 0) or 0)
+    elif operacion == 'compra':
+        costo += int(precio) // max(1, min(AMORT_MAX_ANIOS, int(anios or 1)))
+    return com, costo / max(1, base) * 100
+
+
 # --- Bloqueos de Regla 2 (70 %) y Regla 5 (caja en rojo) ----------------------
 
 def motivo_bloqueo_rojo(estado) -> str | None:

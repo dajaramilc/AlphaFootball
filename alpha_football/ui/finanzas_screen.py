@@ -277,10 +277,18 @@ def _caja_hero(screen: pygame.Surface, estado: dict, mi, c: dict) -> None:
     x_der = x + col_w + 16
     pygame.draw.line(screen, FC.LINEA, (x_der - 8, r.y + 184), (x_der - 8, r.bottom - 12), 1)
 
-    M.texto(screen, "Libre p/ sueldos", (x, r.y + 190), 15, 'negrita', FC.SEPIA, 'midleft', col_w, FC.minimo(14))
-    M.texto(screen, FC.dinero(c['libre']), (x, r.y + 213), 26, 'titulo',
-            M.ROJO if c['libre'] < 0 else M.TINTA, 'midleft', col_w, 18)
-    if c['tope'] > 0:
+    ce = c.get('estricta')
+    if ce:                                    # estricta: lo que manda es el tope del 70 %
+        from alpha_football import economia as ECO
+        pasado = ce['costo_plantilla'] > ce['limite']
+        M.texto(screen, f"Plantilla (tope {ECO.TOPE_COSTO_PLANTILLA * 100:.0f} %)", (x, r.y + 190), 15, 'negrita', FC.SEPIA, 'midleft', col_w, FC.minimo(14))
+        M.texto(screen, f"{ce['porcentaje']:.0f} %", (x, r.y + 213), 26, 'titulo', M.ROJO if pasado else M.TINTA, 'midleft', col_w, 18)
+        M.barra(screen, (x, r.bottom - 14, col_w, 6), ce['costo_plantilla'], ce['limite'], M.ROJO if pasado else M.TINTA, FC.SALMON_SUAVE)
+    else:
+        M.texto(screen, "Libre p/ sueldos", (x, r.y + 190), 15, 'negrita', FC.SEPIA, 'midleft', col_w, FC.minimo(14))
+        M.texto(screen, FC.dinero(c['libre']), (x, r.y + 213), 26, 'titulo',
+                M.ROJO if c['libre'] < 0 else M.TINTA, 'midleft', col_w, 18)
+    if c['tope'] > 0 and not ce:
         M.barra(screen, (x, r.bottom - 14, col_w, 6), c['masa'], c['tope'],
                 M.ROJO if c['masa'] > c['tope'] else M.TINTA, FC.SALMON_SUAVE)
     EXP.registrar((x, r.y + 180, col_w, 58), 'sueldo_libre')
