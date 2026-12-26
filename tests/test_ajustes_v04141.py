@@ -144,7 +144,8 @@ def test_notificaciones_y_correo_muestran_la_fecha():
     C.enviar(e, 'club', "Hola", "x")
     assert [t for t in _dibujado(NS, e) if "mié 1 jul 2026" in t]
     e['correo_canal'], e['correo_sel'] = 'correo', 0
-    assert len([t for t in _dibujado(CS, e) if "mié 1 jul 2026" in t]) >= 2   # en la lista y en el mensaje
+    dib = _dibujado(CS, e)
+    assert "mié 1 jul 2026" in dib and all(t in dib for t in ("1", "jul", "2026"))   # en la bandeja y en el matasellos de la carta
 
 
 # --- Pedido de la directiva: los puntos dependen del nivel del club ───────────

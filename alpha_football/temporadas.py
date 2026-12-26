@@ -130,6 +130,9 @@ def ascensos_descensos(estado: dict, paises: Optional[Iterable[str]] = None,
     'user_asc', 'user_des', 'premio_ascenso_user', 'payload_user' (los de tu país, para la pantalla)}."""
     from alpha_football.ui.resumen_temporada_screen import _swap_promocion
     from alpha_football.mercado_ia import aplicar_ascenso, aplicar_descenso
+    from alpha_football import economia as ECO
+    if ECO.realista(estado):
+        ECO.preparar_salarios_division(estado)
     primeras = estado.setdefault('primera_division', {})
     segunda = estado.setdefault('segunda_division', {})
     mi_equipo = estado.get('mi_equipo')
@@ -149,6 +152,8 @@ def ascensos_descensos(estado: dict, paises: Optional[Iterable[str]] = None,
             continue
         if not ascenden and not descienden:
             continue
+        if ECO.realista(estado):
+            ECO.titulo_segunda(estado, ascenden)
         try:   # tras el intercambio, los que se salvaron son los de 1ª que no acaban de subir: los tres últimos
             from alpha_football.finanzas import anotar_ascenso
             salvados = sorted((e for e in l1.equipos if e not in ascenden), key=_clave_tabla)[:3]
@@ -165,8 +170,9 @@ def ascensos_descensos(estado: dict, paises: Optional[Iterable[str]] = None,
                     res['premio_ascenso_user'] = premio
                     try:   # el premio de ascenso también va al libro de finanzas de la temporada
                         from alpha_football.finanzas import registrar
-                        registrar(estado, 'premios', int(premio or 0), temporada_libro,
-                                  concepto="Premio de ascenso")       # v0.4.27.0
+                        if not ECO.realista(estado):
+                            registrar(estado, 'premios', int(premio or 0), temporada_libro,
+                                      concepto="Premio de ascenso")       # v0.4.27.0
                     except Exception as e_lib_asc:
                         logger.error(f"No se pudo registrar el premio de ascenso: {e_lib_asc}")
             except Exception as e_asc:
@@ -194,6 +200,8 @@ def ascensos_descensos(estado: dict, paises: Optional[Iterable[str]] = None,
             }
         logger.info(f"Promo/releg {tipo_x}: ascendieron {[e.nombre for e in ascenden]} "
                     f"/ descendieron {[e.nombre for e in descienden]}")
+    if ECO.realista(estado):
+        ECO.cerrar_salarios_division(estado)
     return res
 
 
@@ -426,6 +434,8 @@ def cerrar_continente(estado: dict, cont: str) -> dict:
     paso("ingresos de sus clubes", lambda: MIA.ingresos_fin_temporada(estado, paises=paises))
     paso("objetivos de la IA", lambda: NT.foto_objetivos_ia(estado, paises=paises))
     m.setdefault('anio', {})[cont] = anio_cerrado + 1          # fuera de `paso`: sube pase lo que pase
+    from alpha_football import patrocinios as P
+    paso("patrocinios de sus clubes", lambda: P.mundo_nueva_temporada(estado, continente=cont))
     paso("sortear su copa nueva", _anio_y_copa_nuevos)
     paso("noticias del cierre", lambda: _noticias_cierre(estado, cont, res, anio_cerrado))
     logger.info(f"Cerró la temporada {anio_cerrado} de {cont}: copa {res['copa']}, {len(res['movimientos'])} países con ascensos.")

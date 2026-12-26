@@ -7,53 +7,38 @@ v4.6.0: objetivos financieros con barras (masa salarial y saldo), reglas en un o
 barra de calificación de DT, espaldarazo financiero (deuda) y ofertas de otros clubes.
 v4.7.0: secciones Local/Internacional/Finanzas/Marca/Juveniles; sin historial ni ofertas (van en OFERTAS DT).
 v4.7.0: el botón del espaldarazo se movió a FINANZAS.
-Ahora: un veredicto arriba, OBLIGATORIOS (liga y finanzas, cuestan el puesto) y EXTRA (solo calificación), cada uno
-con cómo vas, cuánto falta, qué ganas o pierdes y un botón que lleva a arreglarlo.
+Ahora manda la confianza: la cara del presidente, la cifra y qué pasaría si cerrara hoy. A la derecha, los OBLIGATORIOS (la liga
+con los escudos en su puesto y las finanzas; cuestan el puesto) y los EXTRA (solo calificación), cada uno con su avance
+dibujado, qué ganas o pierdes y un botón que lleva a arreglarlo.
 """
 from __future__ import annotations
 
-from alpha_football.ui import manga as M, navegacion
 import logging
 from typing import Optional
+
 import pygame
 
-try:
-    from alpha_football.ui.theme import (
-        SCREEN_W, SCREEN_H, COLORS, get_font, draw_gradient_bg, draw_panel, draw_button, draw_text
-    )
-except Exception:
-    SCREEN_W, SCREEN_H = 1280, 720
-    COLORS = {'bg': (10, 14, 26), 'verde': (0, 255, 136), 'dorado': (255, 215, 0),
-              'rojo': (255, 68, 68), 'azul': (0, 191, 255), 'blanco': (255, 255, 255), 'panel': (20, 26, 46)}
-    def get_font(size): return pygame.font.Font(None, 24)
-    def draw_gradient_bg(screen): screen.fill((10, 14, 26))
-    def draw_panel(screen, rect): pygame.draw.rect(screen, (20, 26, 46), rect, border_radius=8)
-    def draw_button(screen, rect, text, hover): pygame.draw.rect(screen, (20, 26, 46), rect, border_radius=6); return rect
-    def draw_text(screen, text, pos, size='md', color='blanco', shadow=True): pass
-
 from alpha_football import directiva as D
-
-from alpha_football.ui import explicaciones as EXP
-from alpha_football.ui import finanzas_comun as FC
+from alpha_football.ui import explicaciones as EXP, finanzas_comun as FC, manga as M, mercado_comun as MC, mundo, oficina_comun as O
 
 logger = logging.getLogger(__name__)
 
-# veredicto arriba; OBLIGATORIOS en dos tarjetas grandes; EXTRA en cinco; termina en y=696 (barra de atajos)
-R_TOP = pygame.Rect(24, 104, 1232, 120)
-R_LOCAL = pygame.Rect(24, 258, 610, 232)
-R_FIN = pygame.Rect(646, 258, 610, 232)
-R_INTER, R_NAC, R_MARCA, R_JUV, R_CIUDAD = (pygame.Rect(24 + i * 248, 518, 240, 178) for i in range(5))
-R_AYUDA_META = pygame.Rect(R_LOCAL.right - 48, R_LOCAL.y + 4, 36, 32)
-R_REGLAS = pygame.Rect(SCREEN_W // 2 - 380, 150, 760, 368)   # v0.4.11.0: una fila más (antes 330)
+# la confianza a la izquierda; a la derecha, los obligatorios en dos hojas y los extra en cinco tiras; termina en y=696
+R_TOP = pygame.Rect(24, 110, 380, 584)
+R_LOCAL = pygame.Rect(428, 148, 406, 252)
+R_FIN = pygame.Rect(850, 148, 406, 252)
+R_INTER, R_NAC, R_MARCA, R_JUV, R_CIUDAD = (pygame.Rect(428, 450 + i * 49, 828, 45) for i in range(5))
+R_AYUDA_META = pygame.Rect(R_LOCAL.right - 46, R_LOCAL.y + 10, 34, 32)
+R_REGLAS = pygame.Rect(260, 150, 760, 368)   # v0.4.11.0: una fila más (antes 330)
 # v0.4.17.0: pasarse del tope además trae la sanción de la liga (sancion_liga.py)
 TEXTO_REGLA_TOPE = "Pasar el tope o el saldo mínimo = objetivo fallado; el tope, además, un año sin fichar"
 
 
 def rect_boton(tarjeta: pygame.Rect) -> pygame.Rect:
-    """El botón «arréglalo» de una tarjeta: abajo a la derecha."""
+    """El botón «arréglalo» de una hoja (abajo a la derecha) o de una tira (al final)."""
     if tarjeta.width > 500:
-        return pygame.Rect(tarjeta.right - 202, tarjeta.bottom - 44, 190, 34)
-    return pygame.Rect(tarjeta.right - 142, tarjeta.bottom - 42, 130, 32)
+        return pygame.Rect(tarjeta.right - 154, tarjeta.y + 5, 146, tarjeta.height - 10)
+    return pygame.Rect(tarjeta.right - 184, tarjeta.bottom - 46, 170, 34)
 
 
 def _volver() -> pygame.Rect:
@@ -98,136 +83,183 @@ def color_barra_tope(frac: float) -> str:
     return 'verde' if frac < 0.85 else 'dorado' if frac <= 1.0 else 'rojo'
 
 
-def _lineas(screen, t: str, x: int, y: int, ancho: int, px: int, estilo: str, maximo: int = 2, color=M.TINTA,
-            paso: int = 22) -> None:
-    ls, px = M.lineas_que_caben(t, ancho, px, estilo, maximo)
-    for i, linea in enumerate(ls):
-        M.texto(screen, linea, (x, y + i * paso), px, estilo, color, 'midleft', ancho)
-
-
 def _veredicto(screen, estado, liga, mi, c) -> None:
+    """La hoja negra de la directiva: la cara del presidente, la confianza en grande y qué pasaría si cerrara hoy."""
+    from alpha_football.ui import laminas as L
+    r = R_TOP
     nivel, titular, porque = FC.veredicto(estado, c)
-    pygame.draw.rect(screen, M.TINTA, R_TOP)
-    x, ancho = R_TOP.x + 22, 740
-    M.texto(screen, titular, (x, R_TOP.y + 34), 44, 'titulo', M.PAPEL if nivel == 'bien' else M.ROJO_CLARO,
-            'midleft', ancho, 28)
-    _lineas(screen, porque, x, R_TOP.y + 70, ancho, 19, 'negrita', 1, M.PAPEL)
-    ped = D.pedido_activo(estado)
-    M.texto(screen, texto_pedido(ped, D._jugadas(liga, mi), mi.puntos) if ped else "Sin pedido urgente de la directiva.",
-            (x, R_TOP.y + 98), 17, 'texto', M.GRIS_CLARO, 'midleft', ancho, 14)
     conf, cal = D.confianza(estado), D.calif_dt(estado)
-    x, ancho = R_TOP.x + 800, R_TOP.right - R_TOP.x - 820
-    for y, rotulo, valor, sirve, frac, malo, clave in (
-            (R_TOP.y + 20, "Confianza", f"{conf}/100 · {D.texto_confianza(conf)}", "Si toca fondo, a la calle.",
-             conf / 100, conf < 45, 'confianza'),
-            (R_TOP.y + 74, "Calificación de DT", f"{cal}/100", "Tu fama: atrae clubes.", cal / 100, cal < 40,
-             'calificacion_dt')):
-        M.texto(screen, rotulo, (x, y), 18, 'negrita', M.PAPEL, 'midleft')
-        M.texto(screen, valor, (x + ancho, y), 18, 'negrita', M.ROJO_CLARO if malo else M.PAPEL, 'midright', ancho - 150)
-        M.barra(screen, (x, y + 12, ancho, 9), frac, 1.0, M.ROJO_CLARO if malo else M.PAPEL, M.GRIS)
-        M.texto(screen, sirve, (x, y + 33), 14, 'texto', M.GRIS_CLARO, 'midleft', ancho)
-        EXP.registrar((x, y - 12, ancho, 52), clave)
+    malo = conf < 45
+    mundo.hoja(screen, O.SECCION, r, M.TINTA)
+    foto = pygame.Rect(r.x + 10, r.y + 10, r.width - 20, 186)
+    O.persona(screen, foto, L.presidente(estado), MC.color_club(mi))
+    O.chincheta(screen, r.centerx, r.y + 6, radio=9)
+    x, ancho = r.x + 22, r.width - 44
+    letra = M.ROJO_CLARO if malo else M.PAPEL
+    d = M.texto(screen, MC.contar(estado, 'confianza', conf), (x, r.y + 262), 132, 'titulo', letra, 'midleft')
+    M.texto(screen, "Confianza", (d.right + 16, r.y + 238), 34, 'titulo', M.PAPEL, 'midleft', r.right - d.right - 36)
+    M.texto(screen, D.texto_confianza(conf), (d.right + 16, r.y + 272), 26, 'negrita', O.ACENTO if not malo else M.ROJO_CLARO, 'midleft')
+    paso = ancho / 10
+    for i in range(10):                                        # diez tacos: el que va a medias, a medias
+        q = pygame.Rect(round(x + i * paso), r.y + 318, round(paso) - 5, 18)
+        pygame.draw.rect(screen, (70, 70, 70), q)
+        lleno = max(0.0, min(1.0, conf / 10 - i))
+        pygame.draw.rect(screen, M.ROJO_CLARO if malo else O.ACENTO, (q.x, q.y, round(q.width * lleno), q.height))
+    EXP.registrar((x, r.y + 204, ancho, 136), 'confianza')
+    y = O.titular(screen, titular, (x, r.y + 350, ancho, 74), 38, 2, M.PAPEL if nivel == 'bien' else M.ROJO_CLARO, 22, False)
+    O.renglones(screen, porque, x, y + 6, ancho, 18, 'negrita', M.GRIS_CLARO)
+    ped = D.pedido_activo(estado)
+    q = pygame.Rect(r.x + 12, r.y + 474, r.width - 24, 48)
+    if ped:
+        pygame.draw.rect(screen, O.NOTA, q)
+        O.renglones(screen, texto_pedido(ped, D._jugadas(liga, mi), mi.puntos), q.x + 12, q.y + 4, q.width - 24, 18, 'negrita', M.TINTA)
+    else:
+        M.texto(screen, "Sin pedido urgente. Respira.", (x, q.centery), 18, 'negrita', M.GRIS_CLARO, 'midleft', ancho)
+    y = r.y + 542
+    M.texto(screen, "Calificación de DT", (x, y), 19, 'negrita', M.PAPEL, 'midleft')
+    M.texto(screen, cal, (x + ancho, y - 1), 32, 'titulo', M.ROJO_CLARO if cal < 40 else M.PAPEL, 'midright')
+    M.barra(screen, (x, y + 17, ancho, 10), cal / 100, 1.0, M.ROJO_CLARO if cal < 40 else M.PAPEL, (70, 70, 70))
+    EXP.registrar((x, y - 16, ancho, 46), 'calificacion_dt')
 
 
-def _marcador(screen, rect: pygame.Rect, total: int, pos: int, meta: int, jugado: bool) -> None:
-    """La tabla en casillas: en gris las que cumplen; en tinta (o rojo), dónde vas."""
-    ancho = rect.width / max(1, total)
-    for i in range(total):
-        r = pygame.Rect(rect.x + round(i * ancho), rect.y, max(4, round(ancho) - 3), rect.height)
-        mio = jugado and i + 1 == pos
-        pygame.draw.rect(screen, (M.TINTA if pos <= meta else M.ROJO) if mio else M.PISTA if i < meta else M.PAPEL, r)
-        pygame.draw.rect(screen, M.TINTA, r, 1)
-        M.texto(screen, i + 1, r.center, 14, 'negrita', M.PAPEL if mio else M.TINTA, 'center')
-    fin = rect.x + round(meta * ancho) - 2
-    pygame.draw.line(screen, M.TINTA, (fin, rect.y - 5), (fin, rect.bottom + 4), 4)
+def _marcador(screen, rect: pygame.Rect, liga, pos: int, meta: int, jugado: bool, mi) -> None:
+    """La tabla de hoy en una fila de escudos: sobre papel oscuro los puestos que cumplen, tú en alto y la raya de la meta."""
+    orden = sorted(liga.equipos, key=lambda e: (e.puntos, e.gf - e.gc, e.gf), reverse=True)
+    ancho = rect.width / max(1, len(orden))
+    alto = min(30, round(ancho) - 3)
+    pygame.draw.rect(screen, O.MANILA, (rect.x - 4, rect.y, round(ancho * meta) + 4, rect.height))
+    for i, eq in enumerate(orden):
+        x, mio = rect.x + ancho * (i + .5), eq is mi or eq.id == mi.id
+        if mio:
+            pygame.draw.rect(screen, (M.TINTA if pos <= meta or not jugado else M.ROJO), (x - ancho / 2, rect.y - 6, ancho, rect.height + 12))
+        if alto >= 14:
+            M.insignia(screen, eq, (x, rect.centery), alto)
+        else:
+            pygame.draw.rect(screen, M.PAPEL if mio else M.APAGADO, (x - 4, rect.centery - 5, 8, 10))
+    fin = rect.x + round(meta * ancho)
+    pygame.draw.line(screen, M.ROJO, (fin, rect.y - 8), (fin, rect.bottom + 8), 4)
 
 
-def _liga(screen, estado, liga, c) -> None:
+def _liga(screen, estado, liga, mi, c) -> None:
     r, obj = R_LOCAL, c['obj']
-    M.vineta(screen, r)
-    M.titulo_bloque(screen, r, "Local: liga", "", 36)
-    x, ancho = r.x + 18, r.width - 36
-    _lineas(screen, f"Te piden: {obj.get('texto', '—')}", x, r.y + 54, ancho, 22, 'negrita', 1)
+    mundo.hoja(screen, O.SECCION, r, O.CREMA)
+    x, ancho = r.x + 16, r.width - 32
+    pos, meta, jugado = c['puesto'], c['meta'], c['jugados'] > 0
+    M.texto(screen, "Local: la liga", (x, r.y + 27), 30, 'titulo', ancla='midleft')
+    M.boton(screen, R_AYUDA_META, "?", R_AYUDA_META.collidepoint(pygame.mouse.get_pos()))
+    y = O.renglones(screen, obj.get('texto', 'Sin meta'), x, r.y + 46, ancho, 20, maximo=1, minimo=14)
     if obj.get('escalon'):
         from alpha_football.crecimiento import nombre_escalon
         nombre = nombre_escalon(obj['escalon']).lower()
-        M.texto(screen, f"Piden por el nombre, no por el plantel: un club {nombre} no tiene excusas." if obj.get('por_tamano')
-                else f"La directiva pide según el tamaño del club: {nombre}.", (x, r.y + 77), 17, 'texto', M.GRIS, 'midleft', ancho, 14)
-    pos, meta, jugado = c['puesto'], c['meta'], c['jugados'] > 0
-    total = len(liga.equipos)
-    if not jugado:
-        cifra, que = "", f"La liga aún no empezó. Meta: puesto {meta} o mejor."
-    else:
-        cifra = f"{pos}º"
+        O.renglones(screen, f"Piden por el nombre: un club {nombre} no tiene excusas." if obj.get('por_tamano')
+                    else f"Piden según el tamaño del club: {nombre}.", x, y - 1, ancho, 16, 'texto', O.CAFE, 1)
+    if jugado:
+        d = M.texto(screen, f"{pos}º", (x, r.y + 112), 54, 'titulo', M.ROJO if pos > meta else M.TINTA, 'midleft')
         faltan = pos - meta
-        que = (f"Te faltan {faltan} puesto{'s' if faltan != 1 else ''} para llegar al {meta}º." if faltan > 0
-               else f"Dentro de la meta (puesto {meta} o mejor).")
-    d = M.texto(screen, cifra, (x, r.y + 107), 48, 'titulo', M.ROJO if jugado and pos > meta else M.TINTA, 'midleft')
-    M.texto(screen, que, (d.right + 14 if cifra else x, r.y + 106), 18, 'negrita', ancla='midleft', ancho=r.right - (d.right if cifra else x) - 32)
-    _marcador(screen, pygame.Rect(x, r.y + 134, ancho, 22), total, pos, meta, jugado)
+        que = (f"Te falta{'n' if faltan != 1 else ''} {faltan} puesto{'s' if faltan != 1 else ''} para el {meta}º." if faltan > 0
+               else f"Dentro de la meta: {meta}º o mejor.")
+        M.texto(screen, que, (d.right + 12, r.y + 112), 19, 'negrita', M.ROJO if faltan > 0 else M.TINTA, 'midleft', r.right - d.right - 28)
+    else:
+        M.texto(screen, f"Aún no rueda. La raya es el {meta}º.", (x, r.y + 112), 24, 'titulo', ancla='midleft', ancho=ancho)
+    _marcador(screen, pygame.Rect(x, r.y + 150, ancho, 34), liga, pos, meta, jugado, mi)
     ref = int(obj.get('presupuesto_ref', 0) or 0)
-    ancho = rect_boton(r).x - x - 12
-    M.texto(screen, f"Cumplir: +{FC.dinero(ref * D.PREMIO['cumplido'])}. Superar: +{FC.dinero(ref * D.PREMIO['superado'])}.",
-            (x, r.bottom - 42), 17, ancla='midleft', ancho=ancho)
+    ancho = rect_boton(r).x - x - 8
+    M.texto(screen, f"Cumples: +{FC.dinero(ref * D.PREMIO['cumplido'])}", (x, r.bottom - 38), 17, 'negrita', ancla='midleft', ancho=ancho)
     previa = (estado.get('datos_carrera') or {}).get('advertencia_dt')
-    M.texto(screen, f"Fallar: −{FC.dinero(abs(ref * D.PREMIO['fallado']))} y " + ("TE ECHAN." if previa else "advertencia."),
-            (x, r.bottom - 20), 17, 'negrita', M.ROJO if previa else M.TINTA, 'midleft', ancho)
-    M.boton(screen, R_AYUDA_META, "?", R_AYUDA_META.collidepoint(pygame.mouse.get_pos()))
+    M.texto(screen, f"Fallas: −{FC.dinero(abs(ref * D.PREMIO['fallado']))} y " + ("a la calle" if previa else "aviso"),
+            (x, r.bottom - 17), 17, 'negrita', M.ROJO, 'midleft', ancho, MC.minimo())
 
 
 def _finanzas(screen, estado, c) -> None:
     r = R_FIN
-    M.vineta(screen, r)
-    M.titulo_bloque(screen, r, "Finanzas: sueldos y caja", "", 36)
-    x, ancho = r.x + 18, r.width - 36
+    mundo.hoja(screen, O.SECCION, r, O.CREMA)
+    x, ancho = r.x + 16, r.width - 32
+    M.texto(screen, "Finanzas: sueldos y caja", (x, r.y + 27), 30, 'titulo', ancla='midleft', ancho=ancho)
 
-    def dato(y, rotulo, valor, frac, malo, estado_txt, clave):
-        M.texto(screen, rotulo, (x, y), 19, 'negrita', ancla='midleft')
-        M.texto(screen, valor, (x + ancho, y), 19, 'negrita', M.ROJO if malo else M.TINTA, 'midright', ancho - 190)
-        M.barra(screen, (x, y + 13, ancho, 12), frac, 1.0, M.ROJO if malo else M.TINTA)
-        M.texto(screen, estado_txt, (x, y + 40), 17, 'negrita' if malo else 'texto', M.ROJO if malo else M.TINTA,
-                'midleft', ancho)
-        for k, (clave_exp, alto) in enumerate(clave):
-            EXP.registrar((x, y - 12 + 34 * k, ancho, alto), clave_exp)
+    def dato(y, rotulo, valor, frac, raya, malo, t, claves):
+        M.texto(screen, rotulo, (x, y), 18, 'negrita', ancla='midleft')
+        M.texto(screen, valor, (x + ancho, y), 24, 'titulo', M.ROJO if malo else M.TINTA, 'midright', ancho - 120)
+        q = pygame.Rect(x, y + 15, ancho, 14)
+        M.barra(screen, q, frac, 1.0, M.ROJO if malo else M.TINTA, (214, 204, 184))
+        if raya is not None:
+            xx = q.x + round(q.width * raya)
+            pygame.draw.line(screen, M.ROJO, (xx, q.y - 2), (xx, q.bottom + 5), 4)
+        O.renglones(screen, t, x, y + 34, ancho, 16, 'negrita' if malo else 'texto', M.ROJO if malo else O.CAFE, 1, 14)
+        for i, (clave, alto) in enumerate(claves):
+            EXP.registrar((x, y - 12 + 34 * i, ancho, alto), clave)
 
     masa, tope = c['masa'], c['tope']
-    pasado = bool(tope and masa > tope)
-    dato(r.y + 52, "Sueldos al año", f"{FC.dinero(masa)} de {FC.dinero(tope)} de tope", masa / tope if tope else 0.0,
-         pasado, f"Te pasas por {FC.dinero(masa - tope)}: vende o no renueves." if pasado
-         else f"Bien: te quedan {FC.dinero(c['libre'])} para sueldos.", (('tope_salarial', 60),))
+    pasado, cabe = bool(tope and masa > tope), max(tope, masa, 1) * 1.08
+    dato(r.y + 62, "Sueldos al año", FC.dinero(masa), masa / cabe, tope / cabe if tope else None, pasado,
+         f"Tope {FC.dinero(tope)}: te pasas por {FC.dinero(masa - tope)}." if pasado
+         else f"Tope {FC.dinero(tope)}: te quedan {FC.dinero(c['libre'])}." if tope else "Sin tope de sueldos.", (('tope_salarial', 60),))
     saldo, minimo, deuda = c['saldo'], c['minimo'], c['deuda']
     neto = saldo - deuda
-    corto = neto < minimo
-    frac = neto / minimo if minimo > 0 else (1.0 if neto >= 0 else 0.0)
-    if corto:
-        txt = f"Hoy te faltan {FC.dinero(minimo - neto)}."
-        if c['proyeccion'] >= minimo:
-            txt += f" Al cierre llegarías con {FC.dinero(c['proyeccion'])}."
-    else:
-        txt = f"Bien: te sobran {FC.dinero(neto - minimo)}."
-    if deuda:
-        txt += f" (Ya descontada la deuda de {FC.dinero(deuda)}.)"
-    dato(r.y + 116, "Caja hoy", f"{FC.dinero(saldo)}, al cierre mínimo {FC.dinero(minimo)}", frac, corto, txt, (('presupuesto', 34), ('saldo_minimo', 26)))
-    ancho = rect_boton(r).x - x - 12
-    M.texto(screen, "Fallar: advertencia o despido.", (x, r.bottom - 42), 17, ancla='midleft', ancho=ancho)
-    M.texto(screen, "Pasar el tope: además, un año sin fichar.", (x, r.bottom - 20), 17, ancla='midleft', ancho=ancho)
+    corto, cabe = neto < minimo, max(neto, minimo, 1) * 1.08
+    t = (f"Debes {FC.dinero(deuda)}. " if deuda else "") + f"Mínimo al cierre {FC.dinero(minimo)}: "
+    t += f"te faltan {FC.dinero(minimo - neto)}." if corto else f"te sobran {FC.dinero(neto - minimo)}."
+    if corto and c['proyeccion'] >= minimo:
+        t += f" Llegarías con {FC.dinero(c['proyeccion'])}."
+    dato(r.y + 134, "Caja hoy", FC.dinero(saldo), max(0, neto) / cabe, max(0, minimo) / cabe, corto, t, (('presupuesto', 34), ('saldo_minimo', 26)))
+    ancho = rect_boton(r).x - x - 8
+    M.texto(screen, "Fallas: aviso o a la calle", (x, r.bottom - 38), 17, 'negrita', M.ROJO, 'midleft', ancho, MC.minimo())
+    M.texto(screen, "Pasas el tope: un año sin fichar", (x, r.bottom - 17), 17, 'negrita', M.ROJO, 'midleft', ancho, MC.minimo())
 
 
-def _extra(screen, r, titulo: str, oc, derecha: str, frac: float, como: str, premio: str, vacio: str) -> None:
-    M.vineta(screen, r)
-    pygame.draw.rect(screen, M.TINTA, (r.x, r.y, r.width, 34))
-    hueco = M.fuente(15, 'negrita').size(derecha)[0] + 10 if derecha else 0
-    M.texto(screen, titulo, (r.x + 12, r.y + 18), 22, 'titulo', M.PAPEL, 'midleft', r.width - 24 - hueco, 15)
-    if derecha:
-        M.texto(screen, derecha, (r.right - 10, r.y + 18), 15, 'negrita', M.PAPEL, 'midright')
-    x, ancho = r.x + 12, r.width - 24
+def _camino(screen, x: int, y: int, ancho: int, pasos: int, va: int, fuera: bool) -> None:
+    """Las rondas hasta la meta: las andadas, llenas; la meta, con su banderita."""
+    paso = ancho / max(1, pasos)
+    pygame.draw.line(screen, O.SOMBRA, (x, y), (x + ancho, y), 4)
+    if va:
+        pygame.draw.line(screen, M.TINTA, (x, y), (x + round(paso * min(va, pasos)), y), 6)
+    for i in range(pasos + 1):
+        c = (round(x + i * paso), y)
+        pygame.draw.circle(screen, (M.ROJO if fuera and i == va else M.TINTA) if i <= va else O.SOMBRA, c, 9 if i == va else 7)
+        if i > va:
+            pygame.draw.circle(screen, O.CREMA, c, 4)
+    xx = x + ancho
+    pygame.draw.line(screen, M.TINTA, (xx, y - 6), (xx, y - 20), 3)
+    M.poligono(screen, [(xx, y - 21), (xx + 16, y - 16), (xx, y - 10)], M.ROJO)
+
+
+def _tacos(screen, x: int, y: int, ancho: int, frac: float) -> None:
+    n = 8
+    paso = ancho / n
+    for i in range(n):
+        q = pygame.Rect(round(x + i * paso), y - 7, round(paso) - 4, 14)
+        pygame.draw.rect(screen, (214, 204, 184), q)
+        lleno = max(0.0, min(1.0, frac * n - i))
+        pygame.draw.rect(screen, M.TINTA, (q.x, q.y, round(q.width * lleno), q.height))
+
+
+def _extra(screen, r, titulo: str, oc, situacion: str, avance, como: str, calif: tuple, vacio: str) -> None:
+    """Una tira: qué piden, por dónde vas y qué se juega tu fama. `avance`: fracción o (rondas, por cuál va, eliminado)."""
+    hecho, fuera = situacion == "CUMPLIDO", situacion == "FALLADO"
+    O.tira(screen, r, False, False, O.CREMA if oc else O.HUESO)
+    pygame.draw.rect(screen, O.VERDE if hecho else M.ROJO if fuera else M.TINTA if oc else O.SOMBRA, (r.x, r.y, 8, r.height))
+    M.texto(screen, titulo, (r.x + 20, r.centery + 1), 23, 'titulo', M.TINTA if oc else O.CAFE, 'midleft', 134, 16)
     if not oc:
-        M.parrafo(screen, vacio, (x, r.y + 46, ancho, r.height - 54), 17, 'negrita', M.GRIS)
+        M.texto(screen, vacio, (r.x + 162, r.centery), 17, 'negrita', O.CAFE, 'midleft', r.width - 180, MC.minimo())
         return
-    _lineas(screen, oc['texto'], x, r.y + 50, ancho, 17, 'negrita', 2, paso=20)
-    M.barra(screen, (x, r.y + 86, ancho, 10), frac, 1.0, M.TINTA)
-    _lineas(screen, como, x, r.y + 108, ancho, 15, 'texto', 2, paso=17)
-    M.texto(screen, premio, (x, r.bottom - 26), 15, 'texto', M.GRIS, 'midleft', rect_boton(r).x - x - 8)
+    ls, px = M.lineas_que_caben(oc['texto'], 212, 16, 'negrita', 2, MC.minimo())
+    for i, ln in enumerate(ls):
+        M.texto(screen, ln, (r.x + 162, r.centery + (i - (len(ls) - 1) / 2) * 18), px, 'negrita', M.TINTA, 'midleft', 216, MC.minimo())
+    x = r.x + 392
+    if hecho or fuera:
+        O.sello(screen, "HECHO" if hecho else "FALLADO", (x + 56, r.centery), 22, O.VERDE if hecho else M.ROJO)
+        x, ancho = x + 122, 84
+    elif isinstance(avance, tuple):
+        _camino(screen, x + 10, r.centery + 6, 74, *avance)
+        x, ancho = x + 114, 92
+    else:
+        _tacos(screen, x, r.centery, 98, avance)
+        x, ancho = x + 108, 98
+    ls, px = M.lineas_que_caben(como, ancho, 15, 'texto', 2, MC.minimo())
+    for i, ln in enumerate(ls):
+        M.texto(screen, ln, (x, r.centery + (i - (len(ls) - 1) / 2) * 17), px, 'texto', O.CAFE, 'midleft', ancho + 4, MC.minimo())
+    x = rect_boton(r).x - 12
+    M.texto(screen, f"+{calif[0]}", (x, r.centery - 9), 17, 'negrita', O.VERDE, 'midright')
+    M.texto(screen, f"−{calif[1]}", (x, r.centery + 10), 17, 'negrita', M.ROJO, 'midright')
 
 
 def _avance_nacional(estado, oc) -> tuple:
@@ -242,53 +274,54 @@ def _avance_nacional(estado, oc) -> tuple:
 
 
 def _extras(screen, estado) -> None:
-    premio = f"+{D.CALIF_SECUNDARIO['cumplido']} / −{abs(D.CALIF_SECUNDARIO['fallado'])} calif."
+    from alpha_football import copas_nacionales as NAC
     oc = D.definir_objetivo_copa(estado)
-    frac, como, derecha = 0.0, "", ""
+    avance, como, situacion = 0.0, "", ""
     if oc:
         fase = estado.get('copa_mejor_fase_temp') or 'Fase de liga'
         ia, im = D._indice_fase_copa(fase), D._indice_fase_copa(oc['fase'])
-        frac = min(1.0, ia / im) if im else 1.0
-        como = f"Vas en: {fase}. " + (f"Faltan {im - ia} ronda{'s' if im - ia != 1 else ''}." if ia < im else "¡Hecho!")
-        derecha = "CUMPLIDO" if ia >= im else "En curso"
-    _extra(screen, R_INTER, "Internacional", oc, derecha, frac, como,
-           f"+{D.CALIF_COPA['cumplido']} / −{abs(D.CALIF_COPA['fallado'])} calif.",
+        avance, como, situacion = (max(1, im), ia, False), f"Vas en: {fase.lower()}.", "CUMPLIDO" if ia >= im else "En curso"
+    _extra(screen, R_INTER, "Internacional", oc, situacion, avance, como, (D.CALIF_COPA['cumplido'], abs(D.CALIF_COPA['fallado'])),
            "Este año, copa por televisión. Clasifica en tu liga para jugar la próxima.")
-    oc, (frac, como, derecha) = D.definir_objetivo_nacional(estado), (0.0, "", "")
+    oc = D.definir_objetivo_nacional(estado)
+    avance, como, situacion = 0.0, "", ""
     if oc:
-        frac, como, derecha = _avance_nacional(estado, oc)
-    _extra(screen, R_NAC, "Copa nacional", oc, derecha, frac, como,
-           f"+{D.CALIF_COPA_NAC['cumplido']} / −{abs(D.CALIF_COPA_NAC['fallado'])} calif.", "Tu país no tiene copa este año.")
+        _frac, como, situacion = _avance_nacional(estado, oc)
+        fase, im = NAC.fase_user(estado), max(1, NAC.ORDEN_FASES.index(oc['fase']))
+        avance = (im, NAC.ORDEN_FASES.index(fase) if fase else 0, situacion == "FALLADO")
+    _extra(screen, R_NAC, "Copa nacional", oc, situacion, avance, como, (D.CALIF_COPA_NAC['cumplido'], abs(D.CALIF_COPA_NAC['fallado'])),
+           "Tu país no tiene copa este año.")
     for r, titulo, oc2 in ((R_MARCA, "Marca", D.definir_objetivo_marca(estado)),
                            (R_JUV, "Juveniles", D.definir_objetivo_juveniles(estado)),
                            (R_CIUDAD, "Ciudad deportiva", D.definir_objetivo_ciudad(estado))):
-        frac, como, derecha = 0.0, "", ""
+        frac, como, situacion = 0.0, "", ""
         if oc2:
             hecho = D.cumplido_secundario(estado, oc2)
-            frac, derecha = D.progreso_secundario(estado, oc2), "CUMPLIDO" if hecho else "En curso"
-            como = "¡Hecho!" if hecho else f"Llevas el {round(frac * 100)} %."
+            frac, situacion = D.progreso_secundario(estado, oc2), "CUMPLIDO" if hecho else "En curso"
+            como = "Ya cuenta." if hecho else f"Llevas el {round(frac * 100)} %."
             tipo = oc2.get('tipo')
             try:
-                if r is R_CIUDAD:
+                if hecho:
+                    pass
+                elif r is R_CIUDAD:
                     from alpha_football import ciudad
-                    como = "¡Hecho!" if hecho else ciudad.avance_objetivo(estado, oc2)[1]
+                    como = ciudad.avance_objetivo(estado, oc2)[1]
                 elif tipo == 'camisetas':     # v0.4.27.0: la venta de camisetas, a la vista en Marca
                     from alpha_football.finanzas import cobrado_camisetas
-                    como = (f"Llevas {FC.dinero(cobrado_camisetas(estado, oc2.get('temporada')))} de "
-                            f"{FC.dinero(oc2.get('meta', 0))} en camisetas")
+                    como = f"Llevas {FC.dinero(cobrado_camisetas(estado, oc2.get('temporada')))}"
                 elif tipo == 'valor':
                     from alpha_football.finanzas import valor_club
-                    valor = valor_club(estado['mi_equipo'], estado) - D.deuda_espaldarazo(estado)
-                    como = "¡Hecho!" if hecho else f"Vale {FC.dinero(valor)}; faltan {FC.dinero(oc2['meta'] - valor)}."
+                    como = f"Vale {FC.dinero(valor_club(estado['mi_equipo'], estado) - D.deuda_espaldarazo(estado))} de {FC.dinero(oc2['meta'])}"
                 elif tipo == 'partidos_u21':
-                    como = f"Llevan {round(frac * oc2['meta'])} de {oc2['meta']} partidos."
+                    como = f"Llevan {round(frac * oc2['meta'])} de {oc2['meta']}."
                 elif tipo == 'edad':
-                    como = f"Edad media hoy: {D._edad_media(estado['mi_equipo'])}. Meta: {oc2['meta']}."
-                elif not hecho:
-                    como = "Todavía no llega el fichaje."
+                    como = f"Hoy: {D._edad_media(estado['mi_equipo'])}. Meta: {oc2['meta']}."
+                else:
+                    como = "Falta el fichaje."
             except Exception as e:
                 logger.error(f"No se pudo resumir el objetivo de {titulo}: {e}")
-        _extra(screen, r, titulo, oc2, derecha, frac, como, premio, "La directiva no pide nada aquí. Aprovecha.")
+        _extra(screen, r, titulo, oc2, situacion, frac, como, (D.CALIF_SECUNDARIO['cumplido'], abs(D.CALIF_SECUNDARIO['fallado'])),
+               "La directiva no pide nada aquí. Aprovecha.")
 
 
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
@@ -325,24 +358,23 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                     if rect_boton(_RECTS[clave]).collidepoint(clic):
                         return 'ciudad_screen' if adonde == 'ciudad' else FC.abrir(estado, adonde)
 
-        draw_gradient_bg(screen)
-        M.cabecera(screen, "Objetivos", mouse_pos,
-                   f"Lo que exige la directiva  ·  {liga.nombre}  ·  Temporada {estado.get('temporada', 1)}", mi, _volver())
+        mundo.fondo(screen, O.SECCION)
+        mundo.cabecera(screen, O.SECCION, "Objetivos", mouse_pos, f"{liga.nombre}, temporada {estado.get('temporada', 1)}", mi, r_volver=_volver())
         FC.dibujar_pestanas(screen, 'objetivos', mouse_pos)
         _veredicto(screen, estado, liga, mi, c)
-        d = M.texto(screen, "Obligatorios", (24, 241), 30, 'titulo', ancla='midleft')
-        M.texto(screen, "Te pueden costar el puesto.", (d.right + 14, 241), 17, 'texto', M.GRIS, 'midleft')
-        _liga(screen, estado, liga, c)
+        d = mundo.cinta(screen, "Obligatorios", R_LOCAL.x, 110, M.ROJO, 24)
+        M.texto(screen, "Te pueden costar el puesto", (d.right + 14, d.centery), 19, 'negrita', ancla='midleft')
+        _liga(screen, estado, liga, mi, c)
         _finanzas(screen, estado, c)
-        d = M.texto(screen, "Extra", (24, 504), 30, 'titulo', ancla='midleft')
-        M.texto(screen, "Solo suben o bajan tu calificación.", (d.right + 14, 504), 17, 'texto', M.GRIS, 'midleft')
+        d = mundo.cinta(screen, "Extra", R_LOCAL.x, 412, M.TINTA, 24)
+        M.texto(screen, "Solo mueven tu calificación", (d.right + 14, d.centery), 19, 'negrita', ancla='midleft')
         _extras(screen, estado)
         # el rojo, para lo primero que hay que arreglar
         urgente = ('fin' if (c['tope'] and c['masa'] > c['tope']) or c['saldo'] - c['deuda'] < c['minimo']
                    else 'local' if c['jugados'] and c['puesto'] > c['meta'] else None)
         for clave, (t, _adonde) in botones.items():
             rb = rect_boton(_RECTS[clave])
-            M.boton(screen, rb, t, rb.collidepoint(mouse_pos), principal=clave == urgente and not reglas, px=18)
+            M.boton(screen, rb, t, rb.collidepoint(mouse_pos), principal=clave == urgente and not reglas, px=17)
 
         if reglas:      # v4.6.0: reglas del objetivo (antes ocupaban el panel)
             M.ventana(screen, R_REGLAS, "Reglas del objetivo")

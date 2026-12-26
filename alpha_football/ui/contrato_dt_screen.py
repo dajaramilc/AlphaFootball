@@ -3,39 +3,34 @@
 ALPHA FOOTBALL — Contrato del DT (Pygame)
 v3.2.0: firma estilo FIFA al llegar a un club ('alta'), oferta de renovación ('renovacion')
 y consulta del contrato vigente ('ver', tarjeta MI CONTRATO en OFICINA).
+El contrato es un papel: lo que se firma, con el presidente y tú abajo y vuestras firmas. A la derecha, las tres versiones (la
+elegida cambia el papel) o, si ya firmaste, lo que has ganado y los clubes por donde pasaste.
 """
 from __future__ import annotations
 
-from alpha_football.ui import manga as M, navegacion
 import logging
 from typing import Optional
-import pygame
 
-try:
-    from alpha_football.ui.theme import (
-        SCREEN_W, SCREEN_H, COLORS, get_font, draw_gradient_bg, draw_panel, draw_button, draw_text
-    )
-except Exception:
-    SCREEN_W, SCREEN_H = 1280, 720
-    COLORS = {'bg': (10, 14, 26), 'verde': (0, 255, 136), 'dorado': (255, 215, 0),
-              'rojo': (255, 68, 68), 'azul': (0, 191, 255), 'blanco': (255, 255, 255), 'panel': (20, 26, 46)}
-    def get_font(size): return pygame.font.Font(None, 24)
-    def draw_gradient_bg(screen): screen.fill((10, 14, 26))
-    def draw_panel(screen, rect): pygame.draw.rect(screen, (20, 26, 46), rect, border_radius=8)
-    def draw_button(screen, rect, text, hover): pygame.draw.rect(screen, (20, 26, 46), rect, border_radius=6); return rect
-    def draw_text(screen, text, pos, size='md', color='blanco', shadow=True): pass
+import pygame
 
 from alpha_football import carrera_dt as CD
 from alpha_football import directiva as D
+from alpha_football import estadios as ES
+from alpha_football.ui import manga as M, mercado_comun as MC, mundo, navegacion, oficina_comun as O, torneo
 
 logger = logging.getLogger(__name__)
 
-R_RECHAZAR = pygame.Rect(24, 628, 360, 52)
+R_PAPEL = pygame.Rect(24, 72, 740, 616)
+R_VERSIONES = pygame.Rect(796, 72, 460, 616)
+R_PLATA = pygame.Rect(796, 72, 460, 218)
+R_CLUBES = pygame.Rect(796, 314, 460, 374)
+R_RECHAZAR = pygame.Rect(796, 640, 460, 48)
+MAX_CLUBES = 5
 R_VOLVER = pygame.Rect(M.R_VOLVER)
 
 
 def _rects(n: int) -> list:
-    return [pygame.Rect(24 + i * 418, 176, 396, 430) for i in range(n)]
+    return [pygame.Rect(796, 122 + i * 170, 460, 156) for i in range(n)]
 
 
 def modo(estado: dict) -> str:
@@ -50,7 +45,8 @@ def modo(estado: dict) -> str:
 
 
 def _m(v) -> str:
-    return f"${int(v) / 1_000_000:.2f}M"
+    v = int(v or 0)
+    return f"${v / 1_000_000:.2f}M" if abs(v) < 100_000_000 else f"${v / 1_000_000:.0f}M"
 
 
 def _salir(estado: dict, m: str, firmo: bool = False) -> str:
@@ -80,6 +76,109 @@ def _rechazar(estado: dict) -> None:
     CD.rechazar_renovacion(estado)
 
 
+def _papel(screen, estado: dict, mi, sueldo: int, desde: int, hasta: int, firmado: bool, k: float = 1.0) -> None:
+    """El contrato: membrete, lo que dice y las dos firmas. `k`: la tuya, a medio hacer."""
+    from alpha_football.ui import laminas as L
+    r = R_PAPEL
+    O.torcida(screen, r.inflate(-14, -10), O.HUESO, -6)
+    mundo.hoja(screen, O.SECCION, r, O.CREMA)
+    O.chincheta(screen, r.centerx, r.y + 6, radio=9)
+    x, ancho = r.x + 32, r.width - 64
+    M.insignia(screen, mi, (x + 50, r.y + 76), 100)
+    O.titular(screen, mi.nombre, (x + 124, r.y + 26, ancho - 124, 58), 50, 1, minimo=22)
+    M.texto(screen, f"{mi.ciudad}. {ES.nombre(estado, mi)}", (x + 124, r.y + 102), 19, 'texto', O.CAFE, 'midleft', ancho - 124, MC.minimo())
+    pygame.draw.rect(screen, M.TINTA, (x, r.y + 138, ancho, 4))
+    anios = hasta - desde + 1
+    nombre = str(estado.get('dt_nombre') or "El míster")
+    O.renglones(screen, f"{nombre} dirigirá al equipo {f'de la temporada {desde} a la {hasta}' if anios > 1 else f'en la temporada {desde}'}"
+                ", ganará a veces, perderá otras y no discutirá con el utilero.", x, r.y + 158, ancho, 22, 'texto', M.TINTA, 2)
+    M.texto(screen, "Por cada temporada", (x, r.y + 240), 20, 'negrita', O.CAFE, 'midleft')
+    M.texto(screen, _m(sueldo), (x, r.y + 306), 94, 'titulo', ancla='midleft', ancho=390)
+    # las temporadas que cubre, una casilla por cada una; la de hoy, en negro
+    hoy = int(estado.get('temporada', 1) or 1)
+    n = min(anios, 6)
+    lado = min(74, (r.right - 32 - (x + 420)) // max(1, n) - 8)
+    M.texto(screen, "Temporadas" if n > 1 else "Temporada", (r.right - 32, r.y + 240), 20, 'negrita', O.CAFE, 'midright')
+    for i in range(n):
+        t = hasta - n + 1 + i
+        q = pygame.Rect(r.right - 32 - (n - i) * (lado + 8) + 8, r.y + 262, lado, 74)
+        pygame.draw.rect(screen, M.TINTA if t == hoy else O.CREMA, q)
+        pygame.draw.rect(screen, M.TINTA, q, 3)
+        M.texto(screen, t, (q.centerx, q.centery + 2), 44, 'titulo', M.PAPEL if t == hoy else M.TINTA, 'center', lado - 8)
+        if t < hoy:                                              # ya cumplida
+            pygame.draw.line(screen, M.ROJO, (q.x + 8, q.bottom - 10), (q.right - 9, q.y + 9), 5)
+    for i, (p, quien, cargo) in enumerate(((L.presidente(estado), "El presidente", "Firmó sin leer"),
+                                           (L.dt_de(estado), nombre, "Tu firma" if firmado else "Falta tu firma"))):
+        q = pygame.Rect(x + i * (ancho // 2 + 8), r.y + 372, 130, 156)
+        O.persona(screen, q, p, MC.color_club(mi) if i == 0 else O.ACENTO)
+        pygame.draw.rect(screen, M.TINTA, q, 3)
+        lx, fin = q.right + 14, q.x + ancho // 2 - 8
+        if i == 0:
+            O.firma(screen, lx + 6, q.y + 74, fin - lx - 20, mi.nombre)
+        elif firmado:
+            O.firma(screen, lx + 6, q.y + 74, fin - lx - 20, nombre, k)
+        else:
+            O.hueco(screen, (lx, q.y + 34, fin - lx, 62))
+            M.texto(screen, "Aquí", ((lx + fin) // 2, q.y + 66), 24, 'titulo', M.ROJO, 'center')
+        pygame.draw.line(screen, M.TINTA, (lx, q.y + 106), (fin, q.y + 106), 3)
+        MC.nombre(screen, quien, (lx, q.y + 122), 19, 'negrita', M.TINTA, 'midleft', fin - lx)
+        M.texto(screen, cargo, (lx, q.y + 144), 17, 'texto', O.CAFE if firmado or i == 0 else M.ROJO, 'midleft', fin - lx, MC.minimo())
+    M.texto(screen, "Romperlo sale caro. Sobre todo si lo rompe el equipo.", (x, r.bottom - 34), 18, 'texto', O.CAFE, 'midleft', ancho, MC.minimo())
+
+
+def _versiones(screen, ofertas: list, rects: list, sel: int, mouse_pos) -> None:
+    mundo.cinta(screen, "Elige cuánto te quedas", R_VERSIONES.x, 72, M.TINTA, 26)
+    mayor = max(of['sueldo'] * of['anios'] for of in ofertas) or 1
+    for i, (of, r) in enumerate(zip(ofertas, rects)):
+        n, activo = of['anios'], i == sel
+        O.tira(screen, r, activo, r.collidepoint(mouse_pos), O.CREMA, 0)
+        M.texto(screen, n, (r.x + 52, r.centery + 3), 116, 'titulo', ancla='center')
+        x = r.x + 104
+        M.texto(screen, "año" if n == 1 else "años", (x, r.y + 30), 28, 'titulo', ancla='midleft')
+        M.texto(screen, "Más sueldo" if n == 1 else "Más calma" if n == 3 else "Ni tan tan", (r.right - 18, r.y + 30), 20, 'negrita', O.CAFE, 'midright', 200)
+        ancho, total = r.right - x - 18, of['sueldo'] * n
+        for a in range(n):                                       # un taco por año: así se ve cuánto suma el total
+            w = ancho * of['sueldo'] / mayor
+            pygame.draw.rect(screen, M.TINTA, (round(x + a * w), r.y + 54, round(w) - 4, 18))
+        M.texto(screen, f"{_m(total)} en total", (x, r.y + 92), 20, 'negrita', ancla='midleft', ancho=ancho)
+        M.boton(screen, pygame.Rect(x, r.bottom - 46, ancho, 36), "FIRMAR", r.collidepoint(mouse_pos), principal=activo, px=18)
+
+
+def _ya_firmado(screen, estado: dict, mi) -> None:
+    """A la derecha del contrato vigente: tu plata, cómo va la renovación y por dónde has pasado."""
+    dc = estado.get('datos_carrera') or {}
+    r = mundo.hoja(screen, O.SECCION, R_PLATA, M.TINTA)
+    x, ancho = r.x + 24, r.width - 48
+    M.texto(screen, "Tu alcancía", (x, r.y + 34), 28, 'titulo', M.PAPEL, 'midleft')
+    M.texto(screen, _m(CD.patrimonio(estado)), (x, r.y + 100), 88, 'titulo', O.ACENTO, 'midleft', ancho)
+    ren = (dc.get('renovacion_dt') or {}).get('estado')
+    t = {'ofrecida': "Hay oferta de renovación esperando.", 'aceptada': "Renovación firmada. Hay míster para rato.",
+         'rechazada': "Rechazaste renovar: te vas al final."}.get(str(ren), "De renovar, nadie ha dicho nada.")
+    pygame.draw.line(screen, (90, 90, 90), (x, r.y + 156), (x + ancho, r.y + 156), 2)
+    O.renglones(screen, t, x, r.y + 170, ancho, 20, 'negrita', M.PAPEL, 1)
+    clubes = dc.get('clubes_dirigidos') or []
+    q = R_CLUBES
+    if not clubes:
+        mundo.hoja(screen, O.SECCION, q, O.CREMA)
+        M.insignia(screen, mi, (q.centerx, q.y + 126), 176)
+        O.titular(screen, "Hombre de un solo club", (q.x + 24, q.y + 226, q.width - 48, 50), 42, 1)
+        O.renglones(screen, "Acepta una oferta de banquillo y aquí se irán pegando los escudos.", q.x + 24, q.y + 286, q.width - 48, 20, 'texto')
+        return
+    d = mundo.cinta(screen, "Por donde pasaste", q.x, q.y, M.TINTA, 26)
+    resto = len(clubes) - MAX_CLUBES
+    if resto > 0:
+        M.texto(screen, f"y {resto} más", (q.right, d.centery), 19, 'negrita', ancla='midright')
+    for i, c in enumerate(clubes[-MAX_CLUBES:]):
+        f = pygame.Rect(q.x, q.y + 48 + i * 65, q.width, 58)
+        mundo.hoja(screen, O.SECCION, f, O.CREMA)
+        M.insignia(screen, torneo.club(estado, str(c.get('de') or '')), (f.x + 36, f.centery), 44)
+        M.insignia(screen, torneo.club(estado, str(c.get('a') or '')), (f.x + 100, f.centery), 44)
+        pygame.draw.polygon(screen, M.ROJO, [(f.x + 62, f.centery - 8), (f.x + 62, f.centery + 8), (f.x + 74, f.centery)])
+        MC.nombre(screen, str(c.get('a') or ''), (f.x + 136, f.y + 20), 20, 'negrita', M.TINTA, 'midleft', f.width - 150)
+        M.texto(screen, f"T{c.get('temporada', '?')}, desde {c.get('de') or 'casa'}", (f.x + 136, f.y + 42), 16, 'texto', O.CAFE, 'midleft',
+                f.width - 150, MC.minimo())
+
+
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
     navegacion.propio()      # esta pantalla mueve su propio foco
     try:
@@ -96,9 +195,9 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             if ev.type == pygame.QUIT:
                 return 'menu'
             if ev.type == pygame.KEYDOWN:
-                if ev.key == pygame.K_LEFT:
+                if ev.key in (pygame.K_LEFT, pygame.K_UP):
                     sel = max(0, sel - 1)
-                elif ev.key == pygame.K_RIGHT:
+                elif ev.key in (pygame.K_RIGHT, pygame.K_DOWN):
                     sel = min(max(0, len(ofertas) - 1), sel + 1)
                 elif ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER) and ofertas:
                     elegido = sel
@@ -121,65 +220,30 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             CD.firmar(estado, mi, ofertas[elegido], renovacion=(m == 'renovacion'))
             return _salir(estado, m, firmo=True)
 
-        draw_gradient_bg(screen)
+        mundo.fondo(screen, O.SECCION)
         titulo = {'alta': "Contrato de DT", 'renovacion': "Renovación", 'ver': "Mi contrato"}[m]
-        M.cabecera(screen, titulo, mouse_pos,
-                   f"{getattr(estado.get('liga'), 'nombre', '')}  ·  Calificación de DT {D.calif_dt(estado)}", mi,
-                   R_VOLVER if m != 'alta' else None)
+        mundo.cabecera(screen, O.SECCION, titulo, mouse_pos, f"Tu calificación: {D.calif_dt(estado)}", mi, r_volver=R_VOLVER if m != 'alta' else None)
+        temporada = int(estado.get('temporada', 1) or 1)
+        c = CD.contrato(estado) or {}
         if m == 'ver':
-            c = CD.contrato(estado) or {}
-            ren = (estado.get('datos_carrera') or {}).get('renovacion_dt') or {}
-            ficha = pygame.Rect(24, 76, 600, 620)
-            M.vineta(screen, ficha)
-            M.titulo_bloque(screen, ficha, mi.nombre, "Tu contrato", 44)
-            M.insignia(screen, mi, (ficha.x + 66, ficha.y + 116), 110)
-            M.texto(screen, "Sueldo anual", (ficha.x + 144, ficha.y + 84), 20, 'texto', M.GRIS, 'midleft')
-            M.texto(screen, _m(c.get('sueldo', 0)), (ficha.x + 144, ficha.y + 134), 76, 'titulo', ancla='midleft',
-                    ancho=420)
-            filas = [("Temporadas", f"{c.get('desde', '?')} a {c.get('hasta', '?')}"),
-                     ("Patrimonio personal", _m(CD.patrimonio(estado))),
-                     ("Renovación", str(ren.get('estado', 'sin novedades')).capitalize())]
-            for i, (t, v) in enumerate(filas):
-                r_f = pygame.Rect(ficha.x + 3, ficha.y + 200 + i * 56, ficha.width - 6, 56)
-                M.franja(screen, r_f, i + 1)
-                M.texto(screen, t, (r_f.x + 20, r_f.centery), 22, ancla='midleft')
-                M.texto(screen, v, (r_f.right - 20, r_f.centery), 26, 'negrita', ancla='midright', ancho=320)
-            hist = pygame.Rect(636, 76, 620, 620)
-            M.vineta(screen, hist)
-            M.titulo_bloque(screen, hist, "Clubes dirigidos", "", 44)
-            clubes = (estado.get('datos_carrera') or {}).get('clubes_dirigidos') or []
-            if not clubes:
-                M.vacio(screen, (hist.x, hist.y + 44, hist.width, hist.height - 44), 'balon',
-                        "Fiel como pocos: solo has tenido este club.", "Acepta una oferta de banquillo y aparecerá aquí.")
-            for i, cd in enumerate(clubes[-10:]):
-                r_f = pygame.Rect(hist.x + 3, hist.y + 44 + i * 52, hist.width - 6, 52)
-                M.franja(screen, r_f, i)
-                M.texto(screen, f"T{cd.get('temporada')}", (r_f.x + 18, r_f.centery), 26, 'titulo', ancla='midleft')
-                M.texto(screen, f"{cd.get('de')} → {cd.get('a')}", (r_f.x + 80, r_f.centery), 21, 'negrita',
-                        ancla='midleft', ancho=r_f.width - 100)
+            desde = int(c.get('desde', temporada) or temporada)
+            _papel(screen, estado, mi, int(c.get('sueldo', 0) or 0), desde, max(desde, int(c.get('hasta', temporada) or temporada)), bool(c),
+                   MC.entrada(estado, 'firma', 'ver', 700))
+            _ya_firmado(screen, estado, mi)
             return None
-        M.texto(screen, "Elige tu contrato: ← → y Enter, o clic.", (24, 100), 24, 'negrita', ancla='midleft')
-        M.texto(screen, "Más años, más estabilidad; menos años, más sueldo. La firma no se deshace.", (24, 134), 19,
-                'texto', M.GRIS, 'midleft')
-        for i, (of, r) in enumerate(zip(ofertas, rects)):
-            activo = i == sel or r.collidepoint(mouse_pos)
-            M.vineta(screen, r)
-            M.titulo_bloque(screen, r, "Más estabilidad" if of['anios'] == 3 else "Más sueldo" if of['anios'] == 1
-                            else "Equilibrado", "", 40)
-            if activo:
-                pygame.draw.rect(screen, M.ROJO, r, 6)
-            M.texto(screen, f"{of['anios']} AÑO{'S' if of['anios'] > 1 else ''}", (r.centerx, r.y + 110), 92, 'titulo',
-                    ancla='center')
-            pygame.draw.line(screen, M.TINTA, (r.x + 24, r.y + 176), (r.right - 24, r.y + 176), 2)
-            M.texto(screen, "Sueldo anual", (r.centerx, r.y + 202), 20, 'texto', M.GRIS, 'center')
-            M.texto(screen, _m(of['sueldo']), (r.centerx, r.y + 248), 56, 'titulo', ancla='center')
-            M.texto(screen, f"Total del contrato {_m(of['sueldo'] * of['anios'])}", (r.centerx, r.y + 300), 20, 'negrita',
-                    ancla='center')
-            M.boton(screen, pygame.Rect(r.x + 20, r.bottom - 68, r.width - 40, 48), "FIRMAR", activo and i != sel,
-                    principal=i == sel)
+        encima = next((i for i, r in enumerate(rects) if r.collidepoint(mouse_pos)), sel)       # con el ratón encima, el papel la muestra
+        of = ofertas[encima]
+        if m == 'renovacion' and c:
+            desde = int(c['hasta']) + 1
+        else:
+            desde = temporada
+        _papel(screen, estado, mi, of['sueldo'], desde, desde + of['anios'] - 1, False)
+        _versiones(screen, ofertas, rects, sel, mouse_pos)
         if m == 'renovacion':
-            draw_button(screen, R_RECHAZAR, "RECHAZAR (ver otras ofertas)" if estado.get('renovacion_tardia')
-                        else "RECHAZAR (me voy al final)", R_RECHAZAR.collidepoint(mouse_pos))
+            M.boton(screen, R_RECHAZAR, "RECHAZAR (ver otras ofertas)" if estado.get('renovacion_tardia')
+                    else "RECHAZAR (me voy al final)", R_RECHAZAR.collidepoint(mouse_pos))
+        else:
+            M.texto(screen, "La firma no se deshace.", (R_RECHAZAR.x, R_RECHAZAR.centery), 20, 'negrita', ancla='midleft')
         return None
     except Exception as e:
         logger.error(f"Error en contrato_dt_screen: {e}", exc_info=True)

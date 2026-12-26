@@ -17,6 +17,7 @@ import logging
 import random
 from typing import Any, Optional
 from alpha_football.posiciones import puesto_de
+from alpha_football import economia as ECO
 
 logger = logging.getLogger(__name__)
 
@@ -94,10 +95,13 @@ def asignar_presupuestos_realistas(estado: dict, incluir_usuario: bool,
                 continue
             try:
                 eq.balance = presupuesto_realista(tipo, division, getattr(eq, 'estrellas', 3.0), rng)
+                if ECO.realista(estado):
+                    ECO.inicial(eq, tipo, estado)
             except Exception as e_bal:
                 logger.error(f"No se pudo fijar el presupuesto de {getattr(eq, 'nombre', '?')}: {e_bal}")
 
 
+@ECO.con_sueldos_ia
 def ingresos_fin_temporada(estado: dict, rng: Optional[random.Random] = None, paises=None) -> list:
     """
     v4.6.0: al empezar la temporada cada club de la IA cobra sus ingresos (patrocinio + taquilla,
@@ -107,7 +111,7 @@ def ingresos_fin_temporada(estado: dict, rng: Optional[random.Random] = None, pa
     mala); la quiebra se decide antes, con el saldo real.
     Devuelve los nombres de los clubes que quebraron.
     """
-    from alpha_football.finanzas import (ingresos_esperados, masa_salarial, presupuesto_nuevo_ia,
+    from alpha_football.finanzas import (ingresos_esperados, presupuesto_nuevo_ia,
                                          entregar_fondo_ascenso)
     from alpha_football.entrenadores import dt_de, sueldo as sueldo_dt
     azar = rng or random.Random()
@@ -127,8 +131,10 @@ def ingresos_fin_temporada(estado: dict, rng: Optional[random.Random] = None, pa
                 j.remate = False          # el remate dura hasta la temporada siguiente
             if eq is mi_equipo:
                 continue  # el user cobra por jornada (finanzas.procesar_jornada)
+            if ECO.realista(estado):
+                ECO.liquidar_tv(estado, eq)
             ingreso = int(ingresos_esperados(eq, tipo, division) * azar.uniform(*VARIACION_INGRESOS_IA))
-            eq.balance = (int(getattr(eq, 'balance', 0) or 0) + ingreso - masa_salarial(eq)
+            eq.balance = (int(getattr(eq, 'balance', 0) or 0) + ingreso - ECO.masa_salarial_ia(estado, eq)
                           - sueldo_dt(dt_de(estado, eq)))          # v4.6.0: + el sueldo de su DT
             if eq.balance < -COLCHON_QUIEBRA_IA * ingreso:
                 quebrados.append(eq)
@@ -136,7 +142,10 @@ def ingresos_fin_temporada(estado: dict, rng: Optional[random.Random] = None, pa
                 resultado, campeon = resultados.pop(eq.nombre, ('', False))
                 ing_esp, gasto, _margen = cuentas(estado, eq, tipo, division)
                 hueco = max(0, gasto - int(ing_esp * VARIACION_INGRESOS_IA[0]))    # sueldos de una temporada mala
-                eq.balance = presupuesto_nuevo_ia(eq, tipo, division, resultado, bool(campeon), cobertura=hueco)
+                if ECO.realista(estado):
+                    eq.balance = ECO.presupuesto_ia(estado, eq, tipo, ing_esp, resultado, campeon, hueco)
+                else:
+                    eq.balance = presupuesto_nuevo_ia(eq, tipo, division, resultado, bool(campeon), cobertura=hueco)
             except Exception as e_pres:
                 logger.error(f"No se pudo reajustar el presupuesto de {getattr(eq, 'nombre', '?')}: {e_pres}")
             entregar_fondo_ascenso(estado, eq)     # recién ascendido: aparte del presupuesto
@@ -290,14 +299,15 @@ def _sueldo_en_destino(jugador: Any, tipo_c: str, div_c: int = 1, estimado: bool
 def cuentas(estado: dict, eq: Any, tipo: str, division: int) -> tuple[int, int, int]:
     """(ingresos esperados, sueldos del año con el DT, margen). El margen es lo que le queda tras pagar
     los sueldos en una temporada mala (el piso de VARIACION_INGRESOS_IA): solo con eso ficha."""
-    from alpha_football.finanzas import ingresos_esperados, masa_salarial
+    from alpha_football.finanzas import ingresos_esperados
     from alpha_football.entrenadores import dt_de, sueldo as sueldo_dt
     ingresos = ingresos_esperados(eq, tipo, division)
-    gasto = masa_salarial(eq) + sueldo_dt(dt_de(estado, eq))
+    gasto = ECO.masa_salarial_ia(estado, eq) + sueldo_dt(dt_de(estado, eq))
     margen = int(getattr(eq, 'balance', 0) or 0) + int(ingresos * VARIACION_INGRESOS_IA[0]) - gasto
     return ingresos, gasto, margen
 
 
+@ECO.con_sueldos_ia
 def sanear_ia(estado: dict, rng: Optional[random.Random] = None, paises=None) -> list[str]:
     """
     El club de la IA que no llega a pagar sus sueldos (más sueldos que ingresos, o sin margen para una
@@ -450,18 +460,24 @@ def _mover_media(jugador: Any, delta: int) -> None:
 
 def aplicar_ascenso(equipo: Any, tipo: str, estado: Optional[dict] = None) -> int:
     """v4.4.0: +3 a +6 según rendimiento (techo 83, nivel_temporada) y premio por ascenso."""
+    if ECO.realista(estado):
+        ECO.salarios_division(estado, equipo, True)
     try:
         from alpha_football.nivel_temporada import aplicar
         aplicar(equipo, 'ascenso', estado)
     except Exception as e_niv:
         logger.error(f"Error aplicando el ascenso de {getattr(equipo, 'nombre', '?')}: {e_niv}")
     premio = int(_rango(tipo, 1)[0] * BONO_ASCENSO_FRACCION)
+    if ECO.realista(estado):
+        return ECO.ascenso(estado, equipo, premio)
     equipo.balance = int(getattr(equipo, 'balance', 0) or 0) + premio
     return premio
 
 
 def aplicar_descenso(equipo: Any, estado: Optional[dict] = None) -> None:
     """v4.4.0: −2 a −5 según rendimiento (nivel_temporada)."""
+    if ECO.realista(estado):
+        ECO.salarios_division(estado, equipo, False)
     try:
         from alpha_football.nivel_temporada import aplicar
         aplicar(equipo, 'descenso', estado)
@@ -680,6 +696,7 @@ def _fichar_libre(estado: dict, club: Any, tipo_c: str, div_c: int, rng: random.
     return f"{club.nombre} ficha a {j.nombre_completo} ({puesto_de(j)} {j.overall}), que estaba libre"
 
 
+@ECO.con_sueldos_ia
 def ronda_fichajes_ia(estado: dict, modo: str = 'ventana',
                       rng: Optional[random.Random] = None) -> list[str]:
     """

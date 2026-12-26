@@ -95,7 +95,7 @@ def _ciudad(estado, mi):
     for k in ciudad.ORDEN:
         o = ciudad.obra_de(estado, k)
         if o:
-            filas.append((f"Obra: {ciudad.INSTALACIONES[k]['nombre']}", f"{ciudad.dias_restantes(o)} días"))
+            filas.append((f"Obra: {ciudad.INSTALACIONES[k]['nombre']}", ciudad.texto_duracion(ciudad.dias_restantes(o))))
     p = ciudad.pedido(estado)
     if p:
         filas.append(("La directiva pide", ciudad.INSTALACIONES[p['k']]['nombre']))

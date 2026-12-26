@@ -1,65 +1,64 @@
 # -*- coding: utf-8 -*-
 """
 ALPHA FOOTBALL — Correo (v3.1.0). OFICINA > CORREO.
-Lista a la izquierda (no leídos en dorado), mensaje a la derecha y botón de acción que lleva a
-la pantalla donde se resuelve. Teclado: ↑/↓ elegir, Enter = acción, Esc = volver.
+La bandeja clavada en el corcho (cada mensaje con la cara o el escudo de quien escribe; encima, lo que espera tu
+respuesta) y la carta abierta, con su foto, su sello y el botón que lleva a donde se resuelve.
+Teclado: ↑/↓ elegir, Enter = acción, V = ficha del jugador, Esc = volver.
 """
 from __future__ import annotations
 
-from alpha_football.ui import manga as M, navegacion, rueda
 import logging
 from typing import Optional
+
 import pygame
 
-try:
-    from alpha_football.ui.theme import SCREEN_W, COLORS, get_font, draw_gradient_bg, draw_panel, draw_button, draw_text
-except Exception:
-    SCREEN_W = 1280
-    COLORS = {'blanco': (255, 255, 255)}
-    def get_font(size): return pygame.font.Font(None, 24)
-    def draw_gradient_bg(screen): screen.fill((10, 14, 26))
-    def draw_panel(screen, rect): pygame.draw.rect(screen, (20, 26, 46), rect)
-    def draw_button(screen, rect, text, hover): return rect
-    def draw_text(screen, text, pos, size='md', color='blanco', shadow=True): pass
-
 from alpha_football import correo as C
-from alpha_football.ui import noticias_visual as V      # v0.4.27.0: ajuste y dibujo con negrita
-from alpha_football.posiciones import texto_puestos  # noqa: E402
+from alpha_football.posiciones import texto_puestos
+from alpha_football.ui import manga as M, mercado_comun as MC, mundo, navegacion, noticias_visual as V, oficina_comun as O, rueda
+from alpha_football.ui.theme import get_font
 
 logger = logging.getLogger(__name__)
 
-R_LISTA = pygame.Rect(24, 64, 552, 632)        # v3.6.0: terminan en y=696 (barra de atajos)
-R_MSG = pygame.Rect(588, 64, 668, 632)
-ALTO_FILA = 56
-FILAS = (R_LISTA.height - 44) // ALTO_FILA
+R_CARTA = pygame.Rect(474, 66, 782, 630)       # el papel; termina en y=696 (barra de atajos)
+R_MSG = R_CARTA.inflate(-24, 0)                # lo escrito
+R_LISTA = pygame.Rect(24, 66, 428, 630)
+R_FOTO = pygame.Rect(R_CARTA.x + 30, R_CARTA.y + 22, 132, 148)
+R_AVISO = pygame.Rect(R_LISTA.x, R_LISTA.y, R_LISTA.width - 14, 60)       # lo que espera respuesta, encima de la bandeja
+ALTO_FILA = 70
+Y_CUERPO = R_CARTA.y + 200
+
+
+def _visibles(hay_aviso: bool) -> int:
+    return (R_LISTA.height - (R_AVISO.height + 10 if hay_aviso else 0)) // ALTO_FILA
+
+
+def _rect_fila(i: int, hay_aviso: bool = False) -> pygame.Rect:
+    return pygame.Rect(R_LISTA.x, R_LISTA.y + (R_AVISO.height + 10 if hay_aviso else 0) + i * ALTO_FILA, R_LISTA.width - 14, ALTO_FILA - 7)
 
 
 def _volver() -> pygame.Rect:
     return pygame.Rect(M.R_VOLVER)
 
 
-def _rect_fila(i: int) -> pygame.Rect:
-    return pygame.Rect(R_LISTA.x + 3, R_LISTA.y + 40 + i * ALTO_FILA, R_LISTA.width - 14, ALTO_FILA)
-
-
 def _rect_accion() -> pygame.Rect:
-    return pygame.Rect(R_MSG.x + 20, R_MSG.bottom - 70, 360, 50)
+    return pygame.Rect(R_MSG.x + 20, R_MSG.bottom - 70, 400, 50)
 
 
 R_BORRAR = pygame.Rect(R_MSG.right - 200, R_MSG.bottom - 70, 180, 50)   # v4.7.0
-LINEAS_CUERPO = 18
+LINEAS_CUERPO = 15
+ALTO_LINEA = 23
 SALTO_CUERPO = 9            # v0.4.27.0: líneas que mueve RePág / AvPág en un mensaje largo (la rueda mueve 3)
-ALTO_OPCION = 46            # v0.4.10.0: botones de decisión de un evento (uno por opción, apilados)
+ALTO_OPCION = 50            # v0.4.10.0: botones de decisión de un evento (uno por opción, apilados)
 
 
 def rects_evento(n: int) -> list:
     base = _rect_accion()
-    return [pygame.Rect(base.x, base.y - (n - 1 - i) * ALTO_OPCION, 420, ALTO_OPCION - 6) for i in range(n)]
+    return [pygame.Rect(base.x, base.y - (n - 1 - i) * ALTO_OPCION, 480, ALTO_OPCION - 6) for i in range(n)]
 
 
 def _evento_pendiente(m: dict) -> Optional[dict]:
     ev = m.get('evento')
-    return ev if ev and ev.get('resuelto') is None else None
+    return ev if O.pendiente(m) else None
 
 
 def _borrar(estado: dict, m: dict) -> None:
@@ -118,6 +117,192 @@ def _mensajes(estado: dict) -> list:
     return C.de_canal(estado, cual) if cual else C.bandeja(estado)
 
 
+def _abrir_ficha(estado: dict, m: dict) -> None:
+    j, club, _ajeno = O.de_quien(estado, m)
+    MC.abrir_ficha(estado, j, club)
+
+
+def _boton_derecho(m: dict, opc: int) -> pygame.Rect:
+    """A dónde lleva → desde la bandeja: a la decisión o al botón del mensaje."""
+    pend = _evento_pendiente(m)
+    if pend:
+        return rects_evento(len(pend['opciones']))[max(0, min(opc, len(pend['opciones']) - 1))]
+    return _rect_accion() if (m.get('accion') or {}).get('pantalla') else R_BORRAR
+
+
+# ════════════════════════════════════════════════════════════ la bandeja
+def _dibujar_aviso(screen, estado: dict, esperan: list, mouse_pos) -> None:
+    """El papel rojo que tapa la bandeja mientras alguien espere respuesta."""
+    n, m = len(esperan), esperan[0]
+    encima = R_AVISO.collidepoint(mouse_pos)
+    pygame.draw.rect(screen, O.SOMBRA, R_AVISO.move(4, 5))
+    pygame.draw.rect(screen, (206, 14, 52) if encima else M.ROJO, R_AVISO)
+    O.remitente(screen, (R_AVISO.x + 6, R_AVISO.y + 6, 48, 48), estado, m, 1.5)
+    M.texto(screen, "Espera tu respuesta" if n == 1 else f"{n} esperan tu respuesta", (R_AVISO.x + 68, R_AVISO.y + 20), 28, 'titulo', M.PAPEL,
+            'midleft', R_AVISO.width - 80)
+    M.texto(screen, "Si no decides, se decide solo. Y mal.", (R_AVISO.x + 68, R_AVISO.y + 44), 16, 'negrita', M.PAPEL, 'midleft', R_AVISO.width - 80,
+            MC.minimo())
+    navegacion.registrar(R_AVISO, "Espera tu respuesta")
+    O.chincheta(screen, R_AVISO.right - 16, R_AVISO.y + 6, M.TINTA)
+
+
+def _dibujar_fila(screen, estado: dict, m: dict, r: pygame.Rect, elegida: bool, encima: bool) -> None:
+    nuevo = not m.get('leido')
+    O.tira(screen, r, elegida, encima, O.CREMA if nuevo else O.HUESO)
+    O.remitente(screen, (r.x + 8, r.y + 7, 49, 49), estado, m, 1.5)
+    if nuevo:
+        pygame.draw.circle(screen, M.ROJO, (r.x + 57, r.y + 9), 7)
+        pygame.draw.circle(screen, M.PAPEL, (r.x + 57, r.y + 9), 7, 2)
+    x, ancho = r.x + 72, r.right - r.x - 80
+    if _evento_pendiente(m):
+        ancho -= M.etiqueta(screen, "Decide", (r.right - 6, r.y + 6), 15, M.ROJO, 'topright').width + 8
+    ls, px = M.lineas_que_caben(str(m['asunto']), ancho, 18, 'negrita', 2, MC.minimo(15))
+    y = r.y + (12 if len(ls) > 1 else 20)
+    for i, ln in enumerate(ls):
+        M.texto(screen, ln, (x, y + i * 18), px, 'negrita', M.TINTA, 'midleft', ancho + 4, MC.minimo())
+    M.texto(screen, C.texto_fecha(m), (x, r.bottom - 13), 15, 'texto', O.CAFE, 'midleft', ancho, MC.minimo())
+
+
+def _dibujar_bandeja(screen, estado: dict, mensajes: list, sel: int, opc: int, inicio: int, esperan: list, mouse_pos) -> None:
+    hay, n = bool(esperan), _visibles(bool(esperan))
+    if hay:
+        _dibujar_aviso(screen, estado, esperan, mouse_pos)
+    der, arriba = _boton_derecho(mensajes[sel], opc), _rect_fila(0, hay).y
+    M.deslizador(screen, (R_LISTA.right - 7, arriba, 6, R_LISTA.bottom - arriba - 7), inicio, n, len(mensajes), R_LISTA,
+                 lambda v: estado.__setitem__('correo_inicio', v))
+    for i, m in enumerate(mensajes[inicio:inicio + n]):
+        r = _rect_fila(i, hay)
+        navegacion.fila(r, 'correo', inicio + i, sel, len(mensajes), enter=True, der=der)
+        _dibujar_fila(screen, estado, m, r, inicio + i == sel, r.collidepoint(mouse_pos))
+
+
+# ════════════════════════════════════════════════════════════ la carta
+def _papel_de_carta(screen, dx: int = 0) -> pygame.Rect:
+    O.torcida(screen, R_CARTA.move(-3, 0).inflate(-14, -10), O.HUESO, 5)
+    r = mundo.hoja(screen, O.SECCION, R_CARTA.move(dx, 0), O.CREMA)
+    O.chincheta(screen, r.centerx, r.y + 10)
+    return r
+
+
+def _dibujar_carta(screen, estado: dict, m: dict, opc: int, mouse_pos) -> None:
+    k = MC.entrada(estado, 'carta', m.get('id'))
+    dx = round((1 - k) * 22)
+    r = _papel_de_carta(screen, dx)
+    j, _club, _ajeno = O.de_quien(estado, m)
+    foto = R_FOTO.move(dx, 0)
+    pygame.draw.rect(screen, O.SOMBRA, foto.inflate(12, 12).move(3, 4))
+    pygame.draw.rect(screen, M.PAPEL, foto.inflate(12, 12))
+    O.remitente(screen, foto, estado, m)
+    if j is not None:
+        navegacion.registrar(R_FOTO, "Ficha")
+        encima = R_FOTO.collidepoint(mouse_pos)
+        pie = pygame.Rect(foto.x, foto.bottom - 24, foto.width, 24)
+        pygame.draw.rect(screen, M.ROJO if encima else M.TINTA, pie)
+        M.texto(screen, "Ficha (V)", pie.center, 16, 'negrita', M.PAPEL, 'center', pie.width - 6, MC.minimo())
+    # membrete: quién, el sello con la fecha y el asunto en grande
+    x, fin = foto.right + 28, r.right - 30
+    O.matasellos(screen, C.texto_fecha(m), (fin - 80, r.y + 46), 34)
+    quien = O.nombre_remitente(estado, m)
+    MC.nombre(screen, quien, (x, r.y + 36), 22, 'negrita', M.TINTA, 'midleft', fin - 150 - x)
+    cargo = C.REMITENTES.get(m.get('remitente'), '')
+    if m.get('remitente') == 'jugador' and j is not None:
+        cargo = f"{texto_puestos(j)} · {j.overall}"
+    if cargo and cargo != quien:
+        M.texto(screen, cargo, (x, r.y + 60), 17, 'texto', O.CAFE, 'midleft', fin - 150 - x, MC.minimo())
+    O.titular(screen, m['asunto'], (x, r.y + 90, fin - x, 88), 42, 2, minimo=20)
+    pygame.draw.line(screen, M.TINTA, (R_MSG.x + 20 + dx, r.y + 187), (R_MSG.right - 20 + dx, r.y + 187), 3)
+
+    acc, evd = m.get('accion') or {}, m.get('evento')
+    if _evento_pendiente(m):
+        limite = rects_evento(len(evd['opciones']))[0].y - 30
+    else:
+        limite = _rect_accion().y - (104 if evd else 14)
+    _dibujar_cuerpo(screen, estado, m, R_MSG.x + 20 + dx, limite, quien)
+
+    if acc.get('pantalla'):
+        M.boton(screen, _rect_accion(), acc.get('texto', 'IR'), _rect_accion().collidepoint(mouse_pos), principal=True)
+    if _evento_pendiente(m):
+        rs = rects_evento(len(evd['opciones']))
+        M.texto(screen, "Tú decides:", (rs[0].x, rs[0].y - 14), 18, 'negrita', M.ROJO, 'midleft')
+        for i, q in enumerate(rs):
+            M.boton(screen, q, evd['opciones'][i], q.collidepoint(mouse_pos), marcado=i == opc)
+            navegacion.registrar(q, al_enfocar=lambda i=i: estado.__setitem__('correo_opc', i))
+    elif evd:
+        elegido = evd['opciones'][evd['resuelto']] if 0 <= int(evd['resuelto']) < len(evd['opciones']) else "nada"
+        x, y = R_MSG.x + 20, _rect_accion().y - 92
+        pygame.draw.rect(screen, O.HUESO, (x, y, R_MSG.width - 40, 80))
+        pygame.draw.rect(screen, M.ROJO, (x, y, 6, 80))
+        M.texto(screen, f"Decidiste: {elegido}", (x + 20, y + 18), 20, 'negrita', M.TINTA, 'midleft', R_MSG.width - 70)
+        for i, ln in enumerate(M.lineas(", ".join(evd.get('resumen') or []), R_MSG.width - 70, 17, maximo=2)):
+            M.texto(screen, ln, (x + 20, y + 42 + i * 21), 17, 'texto', O.CAFE, 'midleft')
+    M.boton(screen, R_BORRAR, "BORRAR (Supr)", R_BORRAR.collidepoint(mouse_pos), px=18)
+    aviso = estado.get('correo_aviso_vis')     # v3.5.0: acuerdo de compra que ya no vale
+    if aviso and aviso[0] == m.get('id') and aviso[1]:
+        x = _rect_accion().right + 14
+        for i, ln in enumerate(M.lineas_que_caben(str(aviso[1]), R_BORRAR.x - x - 12, 16, 'negrita', 3, 14)[0]):
+            M.texto(screen, ln, (x, _rect_accion().y + 8 + i * 18), 16, 'negrita', M.ROJO, 'midleft', R_BORRAR.x - x - 8, 14)
+
+
+def _dibujar_cuerpo(screen, estado: dict, m: dict, x: int, limite: int, quien: str) -> None:
+    """El texto: el corto, con letra cómoda y firmado; el largo se recorre con RePág / AvPág o la rueda."""
+    texto, ancho = C.formatear(estado, m), R_MSG.width - 40
+    grande = _envolver(texto, ancho, 'md')
+    paso = get_font('md').get_linesize()
+    if Y_CUERPO + len(grande) * paso <= limite:
+        for i, ln in enumerate(grande):
+            V.dibujar_linea(screen, ln, (x, Y_CUERPO + i * paso), size='md')
+        y = Y_CUERPO + len(grande) * paso + 34
+        if y + 24 <= limite:
+            O.firma(screen, x + 8, y, 150, quien)
+        estado['correo_scroll'] = 0
+        return
+    cuerpo = _envolver(texto, ancho)
+    paso = max(ALTO_LINEA, get_font('sm').get_linesize())
+    cupo = max(1, (limite - Y_CUERPO) // paso)
+    if len(cuerpo) > cupo:
+        cupo -= 1
+    scroll = estado['correo_scroll'] = max(0, min(int(estado.get('correo_scroll', 0) or 0), max(0, len(cuerpo) - cupo)))
+    M.deslizador(screen, (R_CARTA.right - 14, Y_CUERPO, 6, cupo * paso), scroll, cupo, len(cuerpo),
+                 R_MSG, lambda n: estado.__setitem__('correo_scroll', n))
+    for i, ln in enumerate(cuerpo[scroll:scroll + cupo]):
+        V.dibujar_linea(screen, ln, (x, Y_CUERPO + i * paso), size='sm')
+    if len(cuerpo) > cupo:
+        resto = len(cuerpo) - scroll - cupo
+        M.texto(screen, f"Sigue {resto} renglones más abajo: rueda o AvPág" if resto else "Fin de la carta", (x, Y_CUERPO + cupo * paso + 10), 16,
+                'negrita', M.ROJO if resto else O.CAFE, 'midleft')
+
+
+def _dibujar_vacia(screen, estado: dict, mouse_pos) -> None:
+    """Sin correo: el sitio que tiene guardado cada uno en el corcho y una carta del propio buzón."""
+    mejor = max(getattr(estado.get('mi_equipo'), 'jugadores', None) or [None], key=lambda j: getattr(j, 'overall', 0))
+    huecos = (({'remitente': 'presidente'}, "El presidente", "Escribe cuando ganas tres. O cuando pierdes dos."),
+              ({'remitente': 'jugador', 'asunto': getattr(mejor, 'nombre_completo', '')}, "El que quiere aumento", "Suele ser el mejor. Suele tener razón."),
+              ({'remitente': 'medico'}, "El médico", "Nunca trae buenas noticias."),
+              ({'remitente': 'club'}, "Los que te quieren comprar", "Llaman el último día, a última hora."))
+    alto = R_LISTA.height // len(huecos)
+    for i, (m, t, chiste) in enumerate(huecos):
+        q = O.hueco(screen, (R_LISTA.x, R_LISTA.y + i * alto, R_LISTA.width, alto - 14))
+        foto = pygame.Rect(q.x + 18, q.y + 18, 90, q.height - 36)
+        pygame.draw.rect(screen, M.PAPEL, foto.inflate(10, 10))
+        O.remitente(screen, foto, estado, m, 1.1)
+        O.chincheta(screen, foto.centerx, foto.y - 4)
+        M.texto(screen, t, (foto.right + 22, q.centery - 26), 26, 'titulo', M.TINTA, 'midleft', q.right - foto.right - 34, 18)
+        O.renglones(screen, chiste, foto.right + 22, q.centery - 6, q.right - foto.right - 38, 18)
+    r = _papel_de_carta(screen)
+    M.texto(screen, "Ni una carta. Ni una factura.", (r.x + 40, r.y + 78), 58, 'titulo', M.TINTA, 'midleft', r.width - 80, 30)
+    pygame.draw.line(screen, M.TINTA, (r.x + 40, r.y + 126), (r.right - 40, r.y + 126), 3)
+    nombre = str(estado.get('dt_nombre') or '').split()
+    for i, ln in enumerate((f"Estimado míster{' ' + nombre[-1] if nombre else ''}:", "", "Hoy no hay nada para usted. Avance el día y ya le",
+                            "contarán quién se lesionó y quién pide aumento.", "", "Atentamente,", "El buzón")):
+        M.texto(screen, ln, (r.x + 40, r.y + 170 + i * 34), 26, 'texto', M.TINTA, 'midleft')
+    O.firma(screen, r.x + 48, r.y + 430, 170, 'El buzón')
+    M.boton(screen, _rect_accion(), "IR AL CALENDARIO", _rect_accion().collidepoint(mouse_pos), principal=True)
+
+
+def _elegir(estado: dict, mensajes: list, m: dict) -> int:
+    return next((i for i, x in enumerate(mensajes) if x is m), 0)
+
+
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
     try:
         mensajes = _mensajes(estado)
@@ -131,7 +316,12 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         scroll = int(estado.get('correo_scroll', 0) or 0)            # v0.4.27.0: primera línea visible del cuerpo
         mouse_pos = pygame.mouse.get_pos()
         click = None
-        for ev in pygame.event.get():
+        eventos = pygame.event.get()
+        if estado.get('ficha_mercado'):                    # la ficha abierta se queda con todo
+            if MC.atender_ficha(estado, eventos):
+                return 'menu'
+            eventos = []
+        for ev in eventos:
             if ev.type == pygame.QUIT:
                 return 'menu'
             if ev.type == pygame.MOUSEWHEEL:
@@ -141,6 +331,9 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                     return 'notificaciones_screen'
                 if ev.key in (pygame.K_PAGEUP, pygame.K_PAGEDOWN):
                     scroll += SALTO_CUERPO if ev.key == pygame.K_PAGEDOWN else -SALTO_CUERPO
+                    continue
+                if ev.key == pygame.K_v and mensajes:
+                    _abrir_ficha(estado, mensajes[sel])
                     continue
                 if ev.key in navegacion.FLECHAS and not estado.get('nav_raton') and \
                         not (navegacion.enfocado() or {'fila': 1}).get('fila'):
@@ -155,7 +348,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                     opc = 0
                     continue
                 if ev.key == pygame.K_DOWN:
-                    sel = min(len(mensajes) - 1, sel + 1)
+                    sel = max(0, min(len(mensajes) - 1, sel + 1))
                     opc = 0
                 elif ev.key == pygame.K_UP:
                     sel = max(0, sel - 1)
@@ -164,34 +357,47 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                     _borrar(estado, mensajes[sel])
                     mensajes = _mensajes(estado)
                     sel = max(0, min(sel, len(mensajes) - 1))
-                elif ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER) and mensajes:
+                elif ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                    if not mensajes:
+                        return 'calendario_screen'
                     destino = _ir(estado, mensajes[sel])
                     if destino:
                         return destino
             if ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
                 click = ev.pos
-        inicio = rueda.seguir(estado, 'correo_inicio', sel, FILAS, len(mensajes))
+        esperan = [m for m in mensajes if _evento_pendiente(m)]
+        inicio = rueda.seguir(estado, 'correo_inicio', sel, _visibles(bool(esperan)), len(mensajes))
         if click:
             if _volver().collidepoint(click):
                 return 'notificaciones_screen'
-            for i in range(min(FILAS, len(mensajes) - inicio)):
-                if _rect_fila(i).collidepoint(click):
+            if not mensajes and _rect_accion().collidepoint(click):
+                return 'calendario_screen'
+            for i in range(min(_visibles(bool(esperan)), len(mensajes) - inicio)):
+                if _rect_fila(i, bool(esperan)).collidepoint(click):
                     sel = inicio + i
                     opc = 0
+            if esperan and R_AVISO.collidepoint(click):       # de uno en uno por los que esperan
+                n = next((i for i, m in enumerate(esperan) if m is mensajes[sel]), -1)
+                sel, opc = _elegir(estado, mensajes, esperan[(n + 1) % len(esperan)]), 0
+                estado['nav_seguir'] = 'correo'
+                click = None
+            if click and mensajes and R_FOTO.collidepoint(click):
+                _abrir_ficha(estado, mensajes[sel])
+                click = None
             pend = _evento_pendiente(mensajes[sel]) if (click and mensajes) else None
             if pend:                                          # v0.4.10.0: clic en una opción de la decisión
                 for i, r in enumerate(rects_evento(len(pend['opciones']))):
                     if r.collidepoint(click):
                         from alpha_football import eventos as EV
                         EV.resolver(estado, mensajes[sel]['id'], i)
-                        opc = 0
-                click = None            # con decisión pendiente no hay botón de acción
+                        opc, click = 0, None                  # con decisión pendiente no hay botón de acción
+                        break
             if click and mensajes and R_BORRAR.collidepoint(click):     # v4.7.0
                 _borrar(estado, mensajes[sel])
                 mensajes = _mensajes(estado)
                 sel = max(0, min(sel, len(mensajes) - 1))
                 click = None
-            if click and mensajes and _rect_accion().collidepoint(click):
+            if click and not pend and mensajes and _rect_accion().collidepoint(click):
                 destino = _ir(estado, mensajes[sel])
                 if destino:
                     return destino
@@ -204,82 +410,20 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             C.marcar_leido(estado, mensajes[sel]['id'])
         estado['correo_scroll'] = max(0, scroll)
 
-        draw_gradient_bg(screen)
         cual = estado.get('correo_canal')
-        M.cabecera(screen, {'mensaje': "Mensajes", 'correo': "Correo"}.get(cual, "Correo"), mouse_pos,
-                   f"{len(mensajes)} en total  ·  {C.no_leidos(estado, cual)} sin leer",
-                   estado.get('mi_equipo'), _volver())
-        M.vineta(screen, R_LISTA)
-        M.titulo_bloque(screen, R_LISTA, "Bandeja", "Supr borra", 40)
-        M.vineta(screen, R_MSG)
+        mundo.fondo(screen, O.SECCION)
+        total, nuevos = len(mensajes), C.no_leidos(estado, cual)
+        detalle = "" if not total else (f"{total} carta{'s' if total != 1 else ''}, " + (f"{nuevos} sin leer" if nuevos else "todas leídas"))
+        mundo.cabecera(screen, O.SECCION, {'mensaje': "Mensajes", 'correo': "Correo"}.get(cual, "Correo"), mouse_pos, detalle,
+                       estado.get('mi_equipo'), r_volver=_volver())
         if not mensajes:
-            M.vacio(screen, R_LISTA, 'sobre', "Ni una carta. Ni una factura.", "Avanza el día y ya llegarán.")
-            M.vacio(screen, R_MSG, 'dormido', "Nada que leer: aprovecha y entrena.")
+            _dibujar_vacia(screen, estado, mouse_pos)
             return None
-        pend = _evento_pendiente(mensajes[sel])        # → desde la lista: a la decisión o al botón del mensaje
-        der = rects_evento(len(pend['opciones']))[max(0, min(opc, len(pend['opciones']) - 1))] if pend else \
-            _rect_accion() if (mensajes[sel].get('accion') or {}).get('pantalla') else R_BORRAR
-        for i, m in enumerate(mensajes[inicio:inicio + FILAS]):
-            r = _rect_fila(i)
-            navegacion.fila(r, 'correo', inicio + i, sel, len(mensajes), enter=True, der=der)
-            color, sec = M.franja(screen, r, i, inicio + i == sel, r.collidepoint(mouse_pos))
-            x = r.x + 16
-            if not m.get('leido'):
-                pygame.draw.circle(screen, M.ROJO, (x + 3, r.y + 38), 5)
-                x += 16
-            M.texto(screen, f"{C.REMITENTES.get(m['remitente'], m['remitente'])}  ·  {C.texto_fecha(m)}",   # v0.4.14.1
-                    (r.x + 16, r.y + 15), 15, 'texto', sec, 'midleft', r.width - 24, 14)
-            M.texto(screen, m['asunto'], (x, r.y + 38), 19, 'negrita' if not m.get('leido') else 'texto', color,
-                    'midleft', r.right - x - 8, 16)
-        M.deslizador(screen, (R_LISTA.right - 9, R_LISTA.y + 40, 6, FILAS * ALTO_FILA), inicio, FILAS, len(mensajes),
-                     R_LISTA, lambda n: estado.__setitem__('correo_inicio', n))
-        m = mensajes[sel]
-        x, y = R_MSG.x + 20, R_MSG.y + 16
-        M.texto(screen, f"{C.REMITENTES.get(m['remitente'], m['remitente'])}  ·  {C.texto_fecha(m)}", (x, y), 17,
-                'negrita', M.GRIS)
-        ancho_ficha = 0                 # v0.4.14.1: el que escribe, con su posición y su media de hoy
-        j_msg = C.jugador_de(estado, m) if m.get('remitente') == 'jugador' else None
-        if j_msg is not None:
-            d = M.etiqueta(screen, f"{texto_puestos(j_msg)} · {j_msg.overall}", (R_MSG.right - 16, y - 2), 18, M.TINTA, 'topright')
-            ancho_ficha = d.width + 16
-        for k, linea in enumerate(_envolver(m['asunto'], R_MSG.width - 40 - ancho_ficha, 'md')[:2]):
-            draw_text(screen, linea, (x, y + 26 + k * 30), size='md', color='dorado')
-        pygame.draw.line(screen, M.TINTA, (x, y + 88), (R_MSG.right - 20, y + 88), 2)
-        # v0.4.27.0: los mensajes largos (listas de jugadores con línea en blanco) se recorren con RePág / AvPág o la
-        # rueda; con texto de más, la última fila del cuerpo lleva el indicador
-        cuerpo = _envolver(C.formatear(estado, m), R_MSG.width - 40)
-        cupo = LINEAS_CUERPO - (6 if m.get('evento') else 0)
-        if len(cuerpo) > cupo:
-            cupo -= 1
-        scroll = max(0, min(int(estado.get('correo_scroll', 0) or 0), max(0, len(cuerpo) - cupo)))
-        estado['correo_scroll'] = scroll
-        M.deslizador(screen, (R_MSG.right - 12, y + 100, 6, cupo * 23), scroll, cupo, len(cuerpo),
-                     R_MSG, lambda n: estado.__setitem__('correo_scroll', n))
-        for k, linea in enumerate(cuerpo[scroll:scroll + cupo]):
-            V.dibujar_linea(screen, linea, (x, y + 100 + k * 23), size='sm', color='blanco', shadow=True)
-        if len(cuerpo) > cupo:
-            M.texto(screen, f"Líneas {scroll + 1}-{min(len(cuerpo), scroll + cupo)} de {len(cuerpo)}  ·  "
-                            f"RePág / AvPág o rueda del ratón para seguir", (x, y + 100 + cupo * 23), 16, 'texto', M.GRIS)
-        acc = m.get('accion') or {}
-        evd = m.get('evento')                              # v0.4.10.0: decisión o su resultado
-        if acc.get('pantalla'):
-            M.boton(screen, _rect_accion(), acc.get('texto', 'IR'), _rect_accion().collidepoint(mouse_pos),
-                    principal=True)
-        if evd and evd.get('resuelto') is None:
-            for i, r in enumerate(rects_evento(len(evd['opciones']))):
-                M.boton(screen, r, evd['opciones'][i], r.collidepoint(mouse_pos), marcado=i == opc)
-                navegacion.registrar(r, al_enfocar=lambda i=i: estado.__setitem__('correo_opc', i))
-        elif evd:
-            elegido = evd['opciones'][evd['resuelto']] if 0 <= int(evd['resuelto']) < len(evd['opciones']) else "—"
-            y0 = _rect_accion().y - 4 * 24
-            M.texto(screen, f"Decidiste: {elegido}", (x, y0), 19, 'negrita', ancho=R_MSG.width - 40)
-            for k, linea in enumerate(M.lineas(" · ".join(evd.get('resumen') or []), R_MSG.width - 40, 17, maximo=2)):
-                M.texto(screen, linea, (x, y0 + 26 + k * 21), 17, 'texto', M.GRIS)
-        draw_button(screen, R_BORRAR, "BORRAR", R_BORRAR.collidepoint(mouse_pos))
-        aviso = estado.get('correo_aviso_vis')     # v3.5.0: acuerdo de compra que ya no vale
-        if aviso and aviso[0] == m.get('id') and aviso[1]:
-            M.texto(screen, str(aviso[1]), (_rect_accion().right + 16, _rect_accion().centery), 16, 'negrita', M.ROJO,
-                    'midleft', R_BORRAR.x - _rect_accion().right - 28, 14)
+        esperan = [m for m in mensajes if _evento_pendiente(m)]
+        inicio = rueda.seguir(estado, 'correo_inicio', sel, _visibles(bool(esperan)), total)
+        _dibujar_carta(screen, estado, mensajes[sel], opc, mouse_pos)
+        _dibujar_bandeja(screen, estado, mensajes, sel, opc, inicio, esperan, mouse_pos)
+        MC.dibujar_ficha(screen, estado, mouse_pos)
         return None
     except Exception as e:
         logger.error(f"Error en correo_screen: {e}", exc_info=True)

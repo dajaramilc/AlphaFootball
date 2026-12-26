@@ -546,14 +546,16 @@ AYUDA['league_screen'] = _ayuda_hub
 
 # ---------------------------------------------------------------- historial de carrera
 def _ayuda_carrera(estado: dict) -> list:
+    if estado.get('ficha_mercado'):
+        return _ayuda_ficha_mercado(estado)
     from alpha_football.ui import career_screen as C
     return [
         (C.R_VOLVER, "Volver", "Regresa al hub (también ESC, Retroceso o Enter)."),
         (C.R_LOGROS, "Logros", "Hitos del DT: los obtenidos con su temporada y jornada, y los que faltan (tecla L)."),
         (C.R_RIVALES, "Rivales", "Cómo te ha ido contra cada club, clásicos y enemigos primero (tecla R)."),
-        (C.R_TOTALES, "Totales", "Resumen de toda tu carrera: temporadas, títulos, puntos, goles y récord."),
-        (C.R_BALON_ORO, "Premios", "Balón de Oro y Sudamericano del Año de cada temporada; en negrita si es de tu club."),
-        (C.R_TEMPORADAS, "Temporada por temporada", "Posición, puntos, goles y campeones de cada año. ↑ ↓ o rueda para desplazar."),
+        (C.R_TOTALES, "La vitrina", "Una copa por clase y las veces que la ganaste. La medalla también abre los logros. Abajo, tus números."),
+        (C.R_BALON_ORO, "Premios", "Balón de Oro y Sudamericano del Año. Clic en la cara (o V) abre la ficha; en rojo, si es de los tuyos."),
+        (C.R_TEMPORADAS, "Temporada por temporada", "Puntos, puesto, goles, quién ganó la liga y hasta dónde llegaste en la copa. ↑ ↓ o rueda."),
     ]
 
 
@@ -561,10 +563,13 @@ AYUDA['career_screen'] = _ayuda_carrera
 
 
 def _ayuda_rivales(estado: dict) -> list:
+    if estado.get('ficha_mercado'):
+        return _ayuda_ficha_mercado(estado)
     from alpha_football.ui import manga as M, rivales_screen as R
     return [
-        (R.R_LISTA, "Los rivales", "Clásicos y enemigos arriba; después, los que más has enfrentado con este club. ↑ ↓ o rueda."),
-        (R.R_FICHA, "El elegido", "Cuántas ganaste, empataste y perdiste, y los últimos partidos contra él."),
+        (R.R_LISTA, "Los rivales", "Clásicos y enemigos arriba. La barra: ganados en negro, empates en café y perdidos en rojo."),
+        (R.R_DUELO, "Cara a cara", "Tus victorias contra las suyas. Clic en una figura abre su ficha (V, la del rival)."),
+        (pygame.Rect(R.R_FICHA.x, R.R_DUELO.bottom, R.R_FICHA.width, R.R_FICHA.bottom - R.R_DUELO.bottom), "Los últimos", "Los últimos diez partidos contra él, el más nuevo primero."),
         (M.R_VOLVER, "Volver", "Regresa al historial de carrera (también ESC)."),
     ]
 
@@ -573,10 +578,12 @@ AYUDA['rivales_screen'] = _ayuda_rivales
 
 
 def _ayuda_momentos(estado):
+    if estado.get('ficha_mercado'):
+        return _ayuda_ficha_mercado(estado)
     from alpha_football.ui import manga as M, momentos_screen as MS
     return [
-        (pygame.Rect(20, 66, MS.COLS * 312 - 12, 608), "Las páginas", "Títulos, ascensos, fichajes, debuts, cifras redondas y despedidas. Enter o clic vuelve a contarlos."),
-        (pygame.Rect(20, 12, 620, 46), "Tu carrera en escenas", "Las más nuevas van primero. Av Pág y Re Pág pasan de página."),
+        (MS.R_GRANDE, "La foto elegida", "Clic, Enter o el botón la vuelven a contar. Si el protagonista sigue jugando, V abre su ficha."),
+        (_union(MS._carta(i) for i in range(MS.POR_PAGINA)), "Tus fotos", "Títulos, fichajes, debuts, cifras y despedidas, lo nuevo primero. Av Pág y Re Pág pasan de página."),
         (M.R_VOLVER, "Volver", "Regresa a la oficina (también ESC)."),
     ]
 
@@ -694,12 +701,15 @@ AYUDA['ofertas_screen'] = _ayuda_ofertas
 
 # ---------------------------------------------------------------- estadísticas
 def _ayuda_stats(estado: dict) -> list:
+    if estado.get('ficha_mercado'):
+        return _ayuda_ficha_mercado(estado)
     from alpha_football.ui import stats_screen as S
     return [
         (_union([S.R_ALCANCE_LIGA, S.R_ALCANCE_MI]), "Alcance", "Toda la liga o solo tu equipo (teclas L y T)."),
         (_union(S.rect_tab(i) for i in range(len(S.TABS))), "Pestañas",
-         "Goleadores, asistencias, vallas invictas y mejores notas. ← → para cambiar."),
-        (S.R_TABLA, "Ranking", "Los mejores de la categoría elegida: jugador, club, posición y partidos."),
+         "Goleadores, asistencias, vallas invictas y mejores notas (Tab, o LB / RB con el control)."),
+        (S.R_ELEGIDO, "El elegido", "Su cifra, a cuánto está del primero y cómo va en lo demás. Clic abre su ficha."),
+        (S.R_TABLA, "La lista", "↑ ↓ o rueda; clic, Enter o V abre la ficha. En negro, los tuyos. La barra se mide contra el primero."),
         (S.R_VOLVER, "Volver", "Regresa al hub (también ESC)."),
     ]
 
@@ -872,6 +882,8 @@ def _ayuda_plantilla(estado: dict) -> list:
                 (P.rect_cerrar_dorsal(), "Cancelar", "Cierra sin cambiar nada (Esc).")]
     if estado.get('plantilla_ficha'):
         return _ayuda_ficha_grande(FJ, 7)
+    if isinstance(estado.get('plantilla_ficha_ext'), tuple):
+        return _ayuda_ficha_grande(FJ, 1)
     if T.ventana_abierta(estado):
         objetivos, rs = T.rects_objetivos(), T.rects_ventana()
         return [(_union(T.rect_fila_curso(i) for i in range(T.FILAS_CURSO)), "1. Alumno",
@@ -893,21 +905,23 @@ def _ayuda_plantilla(estado: dict) -> list:
              "Teclas 1, 2 y 3. Más cuadritos = más crecen, más se cansan y más se lesionan."),
             (_union(T.rect_dia(i) for i in range(7)), "Día por día",
              "Clic o Enter: suave, fuerte, descanso. Se repite cada semana; los días de partido no se tocan."),
-            (T.R_BALANCE, "Qué ganas y qué arriesgas",
-             "Media extra al mes, energía de la semana y riesgo de lesión de tu plantel. En rojo, sobrecarga."),
+            (T.R_BALANCE, "Impacto y plantel",
+             "Media al mes, energía, riesgo, quién mejora y quién está fundido. Clic en una cara abre su ficha."),
             (T.R_ENFOQUE, "Enfoque por línea", "Cada 60 días un punto pasa a ese atributo; la media no cambia."),
-            (T.R_CURSOS, "Cursos especiales", "Hasta 3 alumnos a la vez. Un puesto cercano tarda 45 días; uno lejano, hasta 150. QUITAR pide confirmar y pierde lo avanzado."),
+            (T.R_CURSOS, "Cursos especiales",
+             "Hasta 3 alumnos a la vez (45 a 150 días). Clic en un alumno abre su ficha; QUITAR pide confirmar."),
             volver]
     if tab == 'contratos':
         c = P._rects_contratos()
         return [
             pestanas,
-            (P.R_LISTA, "Contratos", "Arriba, los que antes se quedan sin contrato. En rojo, los que se van gratis en verano."),
+            (P.R_LISTA, "Contratos",
+             "Arriba, los que vencen antes. Sueldo contra lo que piden; clic en la cara o Enter abre la ficha."),
             (R(P.R_FICHA.x, P.R_FICHA.y, P.R_FICHA.width, c['renovar'].y - P.R_FICHA.y - 6), "Nómina y detalle",
-             "Lo que pagas al año (con préstamos) y el contrato del elegido frente a lo que vale."),
-            (c['renovar'], "Renovar contrato", "Abre la negociación para extender su contrato (tecla R)."),
+             "Sueldos al año contra el tope, cara del elegido y su sueldo frente a lo que pide para renovar."),
+            (c['renovar'], "Renovar contrato", "Abre la negociación para extender su contrato (tecla R o botón en la fila)."),
             (c['transferible'], "Vender", "Lo pone en venta (o lo quita) sin salir de aquí (tecla T)."),
-            (c['ficha'], "Ver ficha", "La ficha completa del jugador (Enter)."),
+            (c['ficha'], "Ver ficha", "La ficha completa del jugador (Enter, V o clic en su foto)."),
             (P.R_COMPARAR, "Comparar", "El elegido contra otro de tu plantilla o de favoritos, lado a lado (tecla X)."),
             (c['liberar'], "Liberar jugador", "Queda libre y pagas la mitad de sus sueldos pendientes (tecla L; antes confirmas)."),
             volver]
@@ -1067,7 +1081,9 @@ def _ayuda_historial_pases(estado: dict) -> list:
 
 # ---------------------------------------------------------------- cantera (v4.8.0)
 def _ayuda_cantera(estado: dict) -> list:
-    from alpha_football.ui import cantera_screen as CS
+    from alpha_football.ui import cantera_screen as CS, ficha_jugador as FJ
+    if isinstance(estado.get('cantera_ficha'), tuple):
+        return _ayuda_ficha_grande(FJ, 1)
     r, tab = CS._rects(), estado.get('cantera_tab', 'chicos')
     volver = (r['volver'], "Volver", "Regresa al hub (también ESC).")
     pestanas = (_union([CS.rect_pestana(i) for i in range(4)]), "Pestañas", "Tab, LB / RB o clic: chicos, equipo juvenil, captación y los que ya salieron.")
@@ -1078,12 +1094,12 @@ def _ayuda_cantera(estado: dict) -> list:
         return [pestanas, (pygame.Rect(24, 104, 1232, 466), "Captación", "Una salida por temporada: eliges zona y puesto, llegan seis a los 21 días y te quedas con uno o dos."),
                 (pygame.Rect(24, 580, 1232, 60), "Puesto y envío", "El resultado es incierto: el ojeador acierta más con mejores Ojeadores en la ciudad deportiva."), volver]
     if tab == 'casa':
-        return [pestanas, (pygame.Rect(24, 104, 792, 592), "Los que salieron", "Dónde andan y cómo les va. ↑ ↓ para recorrerlos."),
-                (pygame.Rect(826, 104, 430, 592), "Su historia", "Con V vuelves a ver el debut, si ya debutó."), volver]
+        return [pestanas, (pygame.Rect(24, 104, 792, 592), "Los que salieron", "Dónde andan y cómo les va. ↑ ↓ para recorrerlos; Enter abre su ficha si sigue activo."),
+                (pygame.Rect(826, 104, 430, 592), "Su historia", "Con V vuelves a ver el debut, si ya debutó; clic en la escena abre su ficha."), volver]
     return [
         pestanas,
-        (CS.R_LISTA, "Canteranos", "Cada 6 meses llegan nuevos, algunos se van y el resto mejora. Su potencial es un rango: se afina jugando."),
-        (CS.R_FICHA, "Ficha", "Quién es, cómo va y qué tanto se sabe de su techo (la franja de la gráfica)."),
+        (CS.R_LISTA, "Canteranos", "Cada 6 meses llegan nuevos y aquí caen los relevos de retirados. Clic en foto o V abre su ficha."),
+        (CS.R_FICHA, "Ficha", "Quién es, relevo si aplica, evolución y qué tanto se sabe de su techo (franja de la gráfica)."),
         (r['subir'], "Subir", "Lo pasa al primer equipo con contrato nuevo (tecla S). Necesita cupo en la plantilla."),
         (r['plan'], "Plan y mentor", "En qué trabaja y qué veterano lo apadrina, hasta 3 parejas (tecla P). Un mal ejemplo le quita."),
         (r['prestar'], "Prestar", "Firma y se va cedido al club que elijas (tecla T)."),
@@ -1156,7 +1172,9 @@ def _ayuda_calendario(estado: dict) -> list:
     from alpha_football.ui import calendario_screen as KS
     r = KS._rects()
     return [
-        (KS.R_GRILLA, "Mes", "Clic en un día futuro simula hasta ahí. Franja negra: mercado abierto; en rojo, el cierre; borde grueso: hoy."),
+        (KS.R_PROXIMO, "Próximo partido", "Tu siguiente cruce con escudos, estadio y botón para simular hasta ese día."),
+        (KS.R_CAMINO, "Camino de la temporada", "Resultados recientes y próximos cruces. Clic en uno salta a su mes."),
+        (KS.R_GRILLA, "Mes", "Clic en un día futuro simula hasta ahí. Franja verde: mercado abierto; rojo: cierre; marco doble: hoy."),
         (r['prev'], "Mes anterior", "También con la flecha izquierda."),
         (r['next'], "Mes siguiente", "También con la flecha derecha."),
         (r['volver'], "Volver", "Regresa al hub (también ESC)."),
@@ -1177,7 +1195,7 @@ def _ayuda_patrocinios(estado: dict) -> list:
         _pestanas_finanzas(),
         (r['reputacion'], "Reputación", "Sube al cumplir objetivos y baja al fallarlos, descender o rescindir. Mejora las ofertas."),
         (_union([PS._rect_espacio(i) for i in range(3)]), "Espacios",
-         "Camiseta, manga y estadio: marca, fijo, bono, objetivo y años. ← → o clic para elegir."),
+         "Camiseta, manga y estadio (con su letrero): marca, paga, avance y años. ← → o clic para elegir."),
         (PS.R_OFERTAS, "Ofertas", "Firma (F), firma con prima (P), pide +10% o +20% (1, 2) o rechaza (R). Vencen con la ventana."),
         (r['volver'], "Volver", "Regresa al hub (también ESC)."),
     ]
@@ -1215,10 +1233,10 @@ def _ayuda_objetivos(estado: dict) -> list:
     return [      # v4.7.0: por secciones
         _pestanas_finanzas(),
         (O.R_TOP, "Directiva", "Qué pasaría si la temporada cerrara hoy, tu confianza, calificación y pedido."),
-        (O.R_LOCAL, "Local", "Obligatorio: meta de liga, dónde vas y qué te juegas. El botón va al once."),
+        (O.R_LOCAL, "Local", "Obligatorio. La fila de escudos es la tabla de hoy: tú, en negro; la raya roja, el último puesto que cumple."),
         (O.R_AYUDA_META, "Reglas", "Qué pasa si superas, cumples o fallas (tecla I)."),
-        (O.R_FIN, "Finanzas", "Obligatorio: tope de sueldos y saldo mínimo al cierre."),
-        (O.R_INTER, "Internacional", "Extra: meta de copa y fase alcanzada (solo calificación)."),
+        (O.R_FIN, "Finanzas", "Obligatorio. Las rayas rojas: el tope de sueldos y la caja mínima al cierre."),
+        (O.R_INTER, "Internacional", "Extra: el camino de rondas hasta la bandera. En verde y rojo, lo que gana o pierde tu calificación."),
         (O.R_MARCA, "Marca", "Extra: meta de marca de la temporada: +4 / −3 de calificación."),
         (O.R_JUV, "Juveniles", "Extra: meta de juveniles de la temporada: +4 / −3 de calificación."),
         (O.R_CIUDAD, "Ciudad deportiva", "Extra: la obra que pide la directiva: +4 / −3 de calificación. El botón te lleva."),
@@ -1228,35 +1246,40 @@ def _ayuda_objetivos(estado: dict) -> list:
 
 # ---------------------------------------------------------------- correo
 def _ayuda_correo(estado: dict) -> list:
+    if estado.get('ficha_mercado'):
+        return _ayuda_ficha_mercado(estado)
     from alpha_football.ui import correo_screen as C
-    its = [
-        (C.R_LISTA, "Bandeja", "Mensajes recibidos; los no leídos resaltados. Clic o ↑ ↓ para abrir uno."),
-        (R(C.R_MSG.x, C.R_MSG.y, C.R_MSG.width, C._rect_accion().y - C.R_MSG.y - 6), "Mensaje",
-         "Texto completo del mensaje elegido: directiva, jugadores u otros clubes."),
-    ]
-    try:                                   # el botón de acción solo existe si el mensaje elegido lo trae
-        from alpha_football import correo as CO
-        msgs = CO.bandeja(estado)
-        m = msgs[max(0, min(int(estado.get('correo_sel', 0) or 0), len(msgs) - 1))] if msgs else {}
-        if (m.get('accion') or {}).get('pantalla'):
-            its.append((C._rect_accion(), "Acción", "Te lleva a lo que pide el mensaje (negociar, renovar, ofertas...). Enter."))
-    except Exception:
-        pass
-    its.append((C._rect_accion(), "Decisiones", "Algunos mensajes piden decidir: clic o ← → y Enter. Sin responder, se deja pasar."))   # v0.4.10.0
-    its.append((R(C.R_MSG.x, C.R_MSG.y, C.R_MSG.width, C._rect_accion().y - C.R_MSG.y - 6), "Mensajes largos",   # v0.4.27.0
-                "En las listas, el jugador va en negrita. Si no cabe: RePág / AvPág o la rueda del ratón."))
-    its.append((C.R_LISTA, "Forma de tus jugadores",      # v0.4.26.0
-                "Los jugadores de tu club avisan al entrar en racha imparable y al terminarla (con lo que avanzaron)."))
-    its.append((C._volver(), "Volver", "Regresa a NOTIFICACIONES (también ESC)."))
+    msgs = C._mensajes(estado)
+    volver = (C._volver(), "Volver", "Regresa a NOTIFICACIONES (también ESC).")
+    if not msgs:
+        return [(C.R_CARTA, "Sin cartas", "Las cartas llegan con los días. El botón (Enter) te lleva al calendario para avanzarlos."),
+                (C.R_LISTA, "Quién escribirá", "Presidente, jugadores, médico, cantera y otros clubes: cada uno con su cara o su escudo."), volver]
+    m = msgs[max(0, min(int(estado.get('correo_sel', 0) or 0), len(msgs) - 1))]
+    its = [(C.R_LISTA, "Bandeja", "↑ ↓, clic o rueda. Papel claro y punto rojo: sin leer. Arriba, en rojo, lo que espera tu respuesta."),
+           (C.R_MSG, "La carta", "RePág / AvPág o la rueda la bajan si es larga. En las listas, el jugador va en negrita."),
+           (C.R_FOTO, "Quién escribe", "Si la carta trata de un jugador, clic en la foto o V abre su ficha.")]
+    n = len((C._evento_pendiente(m) or {}).get('opciones') or [])
+    if n:
+        its.append((_union(C.rects_evento(n)), "Tú decides", "Clic, o → y Enter. Sin responder, se deja pasar."))   # v0.4.10.0
+    elif (m.get('accion') or {}).get('pantalla'):
+        its.append((C._rect_accion(), "Acción", "Te lleva a lo que pide el mensaje (negociar, renovar, ofertas...). Enter."))
+    its.append((C.R_BORRAR, "Borrar", "Tira la carta (Supr). Si esperaba respuesta, se da por dejada pasar."))
+    its.append(volver)
     return its
 
 
 def _ayuda_notificaciones(estado: dict) -> list:     # v0.4.10.0
+    if estado.get('ficha_mercado'):
+        return _ayuda_ficha_mercado(estado)
     from alpha_football.ui import notificaciones_screen as NS
-    return [(NS.R_MENSAJES, "Mensajes", "Lo personal: lo que te escriben tus jugadores y el presidente."),
-            (NS.R_CORREO, "Correo", "Lo institucional: directiva, secretaría, médicos, cantera, patrocinadores y prensa."),
-            (NS.rect_todos(0), "Ver todos", "Abre la lista completa de ese lado. Clic en un mensaje lo abre directo."),
-            (NS._volver(), "Volver", "Regresa al hub (también ESC).")]
+    sobres = [(NS.rect_todos(0), "Mensajes", "Lo personal: jugadores y presidente. Abre la lista completa."),
+              (NS.rect_todos(1), "Correo del club", "Directiva, secretaría, médicos, cantera, patrocinadores y prensa."),
+              (NS._volver(), "Volver", "Regresa al hub (también ESC).")]
+    if not NS.en_orden(estado):
+        return [(NS.R_PRIMERO, "Nadie escribe", "Avanza el día para que llegue correo, o mira qué te pide la directiva.")] + sobres
+    return [(NS.R_PRIMERO, "Lo más urgente", "Primero lo que decides tú; si no hay, lo que tiene arreglo. Clic o Enter lo abre."),
+            (NS.rect_ficha(), "Quién escribe", "Si trata de un jugador, clic en la foto o V abre su ficha."),
+            (NS.R_GRUPOS, "Lo demás", "Por grupos: decides tú, tiene arreglo, sin leer y lo último. Clic abre cada uno.")] + sobres
 
 
 def _ayuda_noticias(estado: dict) -> list:     # v0.4.23.0
@@ -1268,7 +1291,7 @@ def _ayuda_noticias(estado: dict) -> list:     # v0.4.23.0
                 (_union([rs['anterior'], rs['siguiente']]), "Otro jugador", "Con varios jugadores en la noticia: ← → pasan de uno a otro."),
                 (rs['cerrar'], "Cerrar", "Vuelve a la noticia (Esc o Enter).")]
     return [(NS.R_LISTA, "Lista", "Noticias vigentes, las más recientes primero (mismo día: las importantes). Punto rojo = sin leer."),
-            (NS.R_DETALLE, "Detalle", "Imagen, titular, fecha y cuerpo de la noticia elegida. Al verla queda leída."),
+            (NS.R_DETALLE, "Detalle", "Imagen, titular, fecha y cuerpo de la noticia elegida. Clic en la foto o V: la ficha del jugador."),
             (NS.R_ACCION, "Botón", "Algunas noticias traen un atajo (por ejemplo ver los remates): clic o Enter."),
             (NS.rect_ver_ficha(), "Ver ficha",     # v0.4.27.0
              "Si la noticia trata de un jugador, abre su ficha (Enter). Con varios, ← → pasan de uno a otro."),
@@ -1292,6 +1315,8 @@ def _ayuda_despido(estado: dict) -> list:
 
 
 def _ayuda_album(estado: dict) -> list:
+    if estado.get('ficha_mercado'):
+        return _ayuda_ficha_mercado(estado)
     from alpha_football.ui import album_screen as AL
     from alpha_football.ui import manga as M
     volver = (M.R_VOLVER, "Volver", "Regresa al hub (también ESC).")
@@ -1301,21 +1326,27 @@ def _ayuda_album(estado: dict) -> list:
                 (AL.R_TEMPS, "Temporadas", "Liga y copas juntas; la columna Copa muestra la parte de copa. ↑ ↓ o rueda."),
                 (AL.R_VITRINA, "Vitrina", "Títulos ganados estando en la plantilla y premios personales."),
                 (_union([AL.R_ANTERIOR, AL.R_SIGUIENTE]), "Otro jugador", "← → pasan por la lista."),
+                (AL.R_HOY, "Ficha de hoy", "Si sigue jugando, su ficha completa: atributos, contrato y estadísticas (V)."),
                 (AL.R_CERRAR, "Cerrar", "Vuelve al álbum (también ESC)."), volver]
     tabs = (_union([AL.rect_tab(i) for i in range(3)]), "Pestañas", "Leyendas, todos los jugadores o año por año (1 2 3).")
     tab = estado.get('album_tab')
     if tab == 'jugadores':
         return [tabs, (_union([AL.rect_filtro(i) for i in range(4)]), "Filtros", "Todos, los que siguen, los que se fueron o la cantera (F)."),
                 (AL.R_CLUB, "Club", "Solo los que jugaron contigo en ese club (C)."),
-                (AL.R_TABLA, "Lista", "Clic en un título de columna ordena (S). Clic o Enter abre la ficha; rueda para bajar."),
-                volver]
+                (AL.R_TABLA, "Lista", "Clic en un título de columna ordena (S). Clic o Enter abre su historia; rueda para bajar."),
+                (AL.R_CROMO, "Su cromo", "El elegido: cómo llegó y dónde acabó. V abre su ficha de hoy, si sigue jugando."), volver]
+    from alpha_football import album as A
+    datos = AL._datos(estado)
+    if AL._anio_elegido(estado) is None or (tab != 'temporadas' and not A.hay_historia(datos['lista'])):
+        return [tabs, (AL.rect_podio(0), "En blanco", "Con el primer partido se pega el primer cromo. El botón te lleva al calendario."), volver]
     if tab == 'temporadas':
         return [tabs, (_union([AL.R_ANIO_ANT, AL.R_ANIO_SIG]), "Los años", "Clic en un año o ← →. La cinta roja marca los años con título."),
-                (AL.R_FIGURA, "Figura", "Quien más pesó ese año. Clic abre su ficha."),
+                (AL.R_FIGURA, "Figura", "Quien más pesó ese año. Clic abre su historia."),
                 (AL.R_ONCE, "Mejor once", "Los once con mejor temporada entre nota, partidos y goles."),
                 (AL.R_CAMPANA, "Cómo te fue", "Puesto, puntos, goles y títulos de ese año."),
-                (_union([AL.R_MEJORES, AL.R_MOVIMIENTOS]), "Mejores y movimientos", "Quién mandó en cada cosa, quién llegó y quién se fue."), volver]
-    return [tabs, (AL.R_CONTENIDO, "Podios", "Los tres primeros de cada récord contigo. Clic abre su ficha."), volver]
+                (_union([AL.R_MEJORES, AL.R_MOVIMIENTOS]), "Mejores y movimientos", "Quién mandó en cada cosa, quién llegó y quién se fue. Clic en un nombre: su historia."), volver]
+    return [tabs, (AL.R_CONTENIDO, "Podios", "Los tres primeros de cada récord contigo. Clic abre su historia."),
+            (AL.R_TODOS, "Todos los cromos", "Cuántos has tenido. Clic los muestra en lista."), volver]
 
 
 AYUDA['album_screen'] = _ayuda_album
@@ -1382,13 +1413,13 @@ def _ayuda_finanzas(estado: dict) -> list:
     return [
         _pestanas_finanzas(),
         (F.R_VEREDICTO, "¿Voy bien?", "Qué pasaría con tu puesto si la temporada cerrara hoy."),
-        (F.R_SALDO, "Puedes gastar hoy", "Sin bajar del saldo mínimo ni pasar el tope salarial. Debajo, caja, sueldos y valor."),
-        (F.R_PROY, "Cómo cierras", "La caja de hoy, la prevista al cierre y el mínimo que piden."),
-        (F.R_ALERTAS, "Qué hacer ahora", "Los problemas más urgentes, cada uno con su botón."),
-        (F.R_LIBRO, "Entradas y salidas", "Lo que entró y salió esta temporada, con barras a la misma escala."),
-        (F.R_ESPALDARAZO, "Espaldarazo", "Las tres ofertas lado a lado: te dan, la meta sube y devuelves."),
+        (F.R_SALDO, "En caja y gasto", "Tu caja de hoy en grande, cuánto puedes gastar sin bajar del mínimo, sueldos libres y valor."),
+        (F.R_PROY, "Cómo cierras", "Curva de la temporada hasta el cierre, el mínimo pedido y cuántas fechas aguantas a este ritmo."),
+        (F.R_ALERTAS, "Qué hacer ahora", "Los problemas más urgentes, cada uno con su botón de acción directa."),
+        (F.R_LIBRO, "Entradas y salidas", "Balanza y barras por concepto a la misma escala. Al inicio muestra el ritmo previsto."),
+        (F.R_ESPALDARAZO, "Espaldarazo", "Las tres ofertas lado a lado: te dan plata hoy, la meta sube y devuelves al cierre."),
         (F.R_CAMISETAS, "Venta de camisetas",      # v0.4.26.0
-         "Popularidad 0-100: sube fuerte al superar la meta de la directiva y baja despacio."),
+         "Popularidad 0-100: sube al superar la meta de la directiva, más tus tres marcas vigentes."),
         (F._volver(), "Volver", "Regresa al hub (también ESC)."),
     ]
 
@@ -1432,15 +1463,16 @@ def _ayuda_contrato_dt(estado: dict) -> list:
     m = C.modo(estado)
     if m == 'ver':
         return [
-            (R(24, 76, 600, 620), "Tu contrato", "Sueldo anual, temporadas del contrato, patrimonio y estado de la renovación."),
-            (R(636, 76, 620, 620), "Clubes dirigidos", "Tus cambios de club a lo largo de la carrera."),
+            (C.R_PAPEL, "Tu contrato", "Lo que ganas por temporada y las que cubre: en negro la de hoy, tachadas las cumplidas."),
+            (C.R_PLATA, "Tu alcancía", "Lo que has ganado en toda la carrera y cómo va tu renovación."),
+            (C.R_CLUBES, "Por donde pasaste", "Tus cambios de club a lo largo de la carrera."),
             (C.R_VOLVER, "Volver", "Regresa al hub (también ESC)."),
         ]
     rs = C._rects(3)
-    its = [(R(24, 10, 1070, 156), "Club y calificación", "Club que te contrata y tu calificación de DT (sube el sueldo que ofrecen).")]
-    its += [(rs[0], "1 año", "Más sueldo por temporada, menos estabilidad."),
-            (rs[1], "2 años", "Opción equilibrada."),
-            (rs[2], "3 años", "Más estabilidad, algo menos de sueldo. ← → y Enter, o clic en FIRMAR.")]
+    its = [(C.R_PAPEL, "El contrato", "Club, sueldo y temporadas de la versión elegida. Tu calificación sube el sueldo que ofrecen."),
+           (rs[0], "1 año", "Más sueldo por temporada, menos estabilidad."),
+           (rs[1], "2 años", "Opción equilibrada."),
+           (rs[2], "3 años", "Más estabilidad, algo menos de sueldo. Flechas y Enter, o clic: firma sin preguntar.")]
     if m == 'renovacion':
         its.append((C.R_RECHAZAR, "Rechazar", "No renuevas: dejarás el club al final de la temporada."))
     if m != 'alta':
@@ -1459,22 +1491,24 @@ def _ayuda_veredicto(estado: dict) -> list:
 
 # ---------------------------------------------------------------- ofertas de banquillo
 def _ayuda_ofertas_dt(estado: dict) -> list:
+    if estado.get('ficha_mercado'):
+        return _ayuda_ficha_mercado(estado)
     from alpha_football.ui import ofertas_dt_screen as O
     try:
         n = len(O.filas(estado))
     except Exception:
         n = 0
+    dejas = (O.R_DEJAS, "Lo que dejas", "Tu club de hoy: puesto, confianza y tu calificación, que es la que atrae ofertas.")
+    volver = (O.R_VOLVER, "Volver", "Regresa al hub (también ESC).")
     if not n:
-        return [
-            (O.R_VACIO, "Sin ofertas", "Si un club que va mal echa a su DT y tu calificación alcanza, te escribirá."),
-            (R(20, 14, 700, 62), "Ofertas de banquillo", "Aquí aparecen los clubes que te quieren como DT; duran 3 jornadas."),
-            (O.R_VOLVER, "Volver", "Regresa al hub (también ESC)."),
-        ]
+        return [(O.R_VACIO, "Sin ofertas", "Si un club que va mal echa a su DT y tu calificación alcanza, te escribirá."), dejas, volver]
     return [
-        (_union(O._fila(i) for i in range(n)), "Ofertas", "Club, liga, media, posición en la tabla y cuántas jornadas le quedan a la oferta."),
-        (_union(O.rect_aceptar(i) for i in range(n)), "Aceptar", "Dejas tu club y firmas con el nuevo."),
-        (_union(O.rect_rechazar(i) for i in range(n)), "Rechazar", "Descarta la oferta: contratan a otro."),
-        (O.R_VOLVER, "Volver", "Regresa al hub (también ESC)."),
+        (_union(O._fila(i) for i in range(n)), "Sobre la mesa", "↑ ↓ o clic para elegir. El número: las fechas que te quedan para decidir."),
+        (R(O.R_EXP.x, O.R_EXP.y, O.R_EXP.width, 300), "El club", "Ciudad, liga, estadio, puesto, media, plata para fichar y por qué te llaman."),
+        (R(O.R_EXP.x + 14, O.R_EXP.y + 318, 420, 200), "Qué piden y pagan", "La meta de liga y tu sueldo de allá (contrato de dos años) contra el de hoy."),
+        (O.R_FIGURAS, "Con quién contarías", "Sus tres mejores. Clic abre su ficha (V, la del primero)."),
+        (O.rect_aceptar(0), "Aceptar", "Dejas tu club y firmas con el nuevo."),
+        (O.rect_rechazar(0), "Rechazar", "Descarta la oferta: contratan a otro."), dejas, volver,
     ]
 
 
@@ -1488,7 +1522,7 @@ AYUDA['ofertas_dt_screen'] = _ayuda_ofertas_dt
 def _ayuda_tecnico(estado: dict) -> list:
     from alpha_football.ui import tecnico_screen as T
     return [
-        (T.R_RETRATO, "Tu técnico", "Cómo va quedando. Es quien sale en las noticias de tu club y en las ruedas de prensa."),
+        (T.R_MARCO, "Tu técnico", "Cómo va quedando. Es quien sale en las noticias de tu club y en las ruedas de prensa."),
         (T.R_CAMPOS, "Qué cambiar", "Elige una parte: a la derecha salen todas sus opciones."),
         (T.R_OPCIONES, "Opciones", "Cada una dibujada sobre la cara de tu técnico. Pulsa la que quieras."),
         (_union((T.R_AZAR, T.R_ORIGINAL)), "Al azar y original", "Una cara cualquiera, o la que tenía antes de editarla."),
