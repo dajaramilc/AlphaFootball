@@ -303,7 +303,7 @@ def test_v238_retiros_y_regens():
     for eq in (user, estado['primera_division']['premier'].equipos[0]):
         for i, j in enumerate(eq.jugadores):
             j.edad = 40
-            viejos[(id(eq), i)] = (j.posicion, j.overall)
+            viejos[(id(eq), i)] = (j.posicion, max(j.potencial, j.overall))
     retiros = procesar_retiros(estado, random.Random(9))
     assert len(retiros) >= 30, len(retiros)
     # En el club del usuario los relevos van a la cantera hasta el mínimo de plantilla (18)

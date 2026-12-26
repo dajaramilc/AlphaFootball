@@ -37,6 +37,7 @@ _PERFIL = {
 }
 _ATRIBUTOS = ("ataque", "defensa", "fisico", "tecnica", "mental")
 # Rango de media inicial de un regen según su edad (siempre al menos 12 por debajo de su potencial).
+BAJO_LA_CIMA = 4            # lo más común: 4 puntos menos de techo que el retirado en su mejor momento
 _RANGO_OVR_REGEN = {16: (48, 60), 17: (50, 62), 18: (52, 65)}
 
 
@@ -114,15 +115,13 @@ def generar_regen(retirado: Any, rng: random.Random, id_nuevo: int, nombres_usad
         nombre, apellido = nombre_unico(pais, rng)
     nombres_usados.add(f"{nombre} {apellido}")
     reservar(nombre, apellido)
-    # Potencial: 1 de cada 12 iguala al retirado; el resto cae con triángulo hacia abajo entre 62 y media+1
-    # (lo normal: 6 a 12 menos que el retirado). Nunca pasa de 92 salvo 1 de cada 100.
-    media_ret = int(getattr(retirado, 'overall', 62) or 62)
+    # Potencial, según el mejor nivel del retirado (su media de hoy ya viene en bajada): 1 de cada 12 lo iguala; el
+    # resto cae entre 62 y uno más, casi siempre algo por debajo. Nunca pasa de 92 salvo 1 de cada 100.
+    cima = max(62, int(getattr(retirado, 'potencial', 0) or 0), int(getattr(retirado, 'overall', 62) or 62))
     if rng.random() < 1 / 12:
-        potencial = max(62, media_ret)
+        potencial = cima
     else:
-        hi = max(62, media_ret + 1)
-        moda = max(62, min(hi, media_ret - 9))
-        potencial = max(62, min(hi, round(rng.triangular(62, hi, moda))))
+        potencial = round(rng.triangular(max(62, cima - 14), cima + 1, max(62, cima - BAJO_LA_CIMA)))
     if potencial > 92 and rng.random() >= 1 / 100:
         potencial = 92
     potencial = min(99, potencial)

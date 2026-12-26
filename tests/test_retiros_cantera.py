@@ -175,7 +175,7 @@ def test_topes_5000_regens_por_edad():
                       id=i + 1, edad=37, potencial=max(media, 95), nacionalidad='España')
         rg = R.generar_regen(ret, rng, 750000 + i, usados, pais_club='España')
         lo, hi = por_edad[rg.edad]
-        assert 62 <= rg.potencial <= min(99, max(62, media + 1))
+        assert 62 <= rg.potencial <= 99
         assert rg.overall <= rg.potencial - 12
         assert rg.overall <= hi
         if rg.potencial - 12 >= lo:

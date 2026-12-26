@@ -309,6 +309,10 @@ def desarrollar_plantilla_post_partido(
 # `progresar_pasivo` cierra eso: aplica una temporada (o varias) de envejecimiento y
 # deriva el OVR según la edad. Pura y testeable (acepta rng con semilla).
 
+# v0.6.0.4: hasta esa edad, +1 de media al año por cada PASO_ESTIRON puntos de techo que pasen de BRECHA_ESTIRON
+EDAD_ESTIRON, BRECHA_ESTIRON, PASO_ESTIRON = 23, 6, 4
+
+
 def _delta_ovr_por_edad(edad: int, rng: random.Random) -> int:
     """Cambio neto de OVR para UNA temporada según la edad (curva de carrera)."""
     # v2.3.6 (nerf): menos subida gratis; a los 31+ tienden a bajar.
@@ -423,6 +427,8 @@ def progresar_pasivo(equipo: Any, anios: int = 1, rng: Optional[random.Random] =
 
             # Delta por la curva base de carrera
             delta = _delta_ovr_por_edad(edad, azar)
+            if edad <= EDAD_ESTIRON:       # v0.6.0.4: el juvenil llega más verde, pero con mucho techo da el estirón
+                delta += max(0, _pot_actual - int(j.overall) - BRECHA_ESTIRON) // PASO_ESTIRON
 
             # Regla de veterano + temporada destacada. Solo aplica cuando el jugador
             # realmente rindió esta temporada (promedio_nota > 0). Las ligas/pools de
