@@ -771,9 +771,11 @@ def fichar(estado: dict, jugador, club, precio: Optional[int] = None) -> tuple[b
     if getattr(jugador, 'prestamo', None):   # préstamos: no se compra a uno que está a préstamo
         return False, f"{jugador.nombre_completo} está a préstamo: no se puede fichar."
     from alpha_football.market import traspasado_en_ventana
-    if club is not None and traspasado_en_ventana(estado, jugador):
-        return False, f"{jugador.nombre_completo} ya fue traspasado en esta ventana: solo a préstamo."
     precio = precio_fichaje(jugador) if precio is None else int(precio)
+    if club is not None and traspasado_en_ventana(estado, jugador):
+        clausula = _clausula(jugador)
+        if club is mi or not (precio >= clausula > 0):
+            return False, f"{club.nombre} lo acaba de fichar: solo por la cláusula de {dinero_exacto(clausula)} o a préstamo."
     try:
         from alpha_football.market import puede_fichar
         ok, motivo = puede_fichar(mi, jugador, precio)
@@ -1054,6 +1056,14 @@ UMBRAL_ANALISIS = 0.85
 MORAL_BAJA = 40
 
 
+def _clausula(jugador) -> int:
+    from alpha_football.finanzas import asegurar_contrato, contrato_inicial
+    asegurar_contrato(jugador)
+    if int(getattr(jugador, 'clausula', 0) or 0) <= 0:
+        jugador.clausula = contrato_inicial(jugador)[2]
+    return int(jugador.clausula or 0)
+
+
 def buscar_en_club(estado: dict, club_id, jugador_id) -> tuple:
     """(club, jugador) por id en las ligas vivas; (None, None) o (club, None) si no está."""
     for clave in ('primera_division', 'segunda_division'):
@@ -1105,9 +1115,9 @@ def evaluar_compra(estado: dict, jugador, club, monto: int) -> tuple:
     if club is None:
         return 'acepta', "Agente libre: no hay club con quien negociar.", 0
     from alpha_football.market import traspasado_en_ventana
-    if traspasado_en_ventana(estado, jugador):
-        return 'rechaza', f"{jugador.nombre_completo} llegó a {club.nombre} en esta ventana: solo a préstamo.", 0
-    clausula = int(jugador.clausula or 0)
+    clausula = _clausula(jugador)
+    if traspasado_en_ventana(estado, jugador) and (club is estado.get('mi_equipo') or monto < clausula or clausula <= 0):
+        return 'rechaza', f"{club.nombre} lo acaba de fichar: solo por la cláusula de {dinero_exacto(clausula)} o a préstamo.", clausula
     if monto >= clausula > 0:
         return 'acepta', f"Pagas la cláusula: {club.nombre} no puede negarse.", 0
     if plantilla_corta(estado, club) and not getattr(jugador, 'remate', False):     # v0.4.20.0 (v0.4.21.0: un remate no se frena)
@@ -1257,6 +1267,11 @@ def iniciar_negociacion(estado: dict, jugador, club, modo: str, volver: str) -> 
     }
     if modo == 'prestamo':
         estado['neg'].update({'meses': 6, 'pct': 50})    # duración y % del sueldo que pagas tú
+    if modo == 'fichaje' and club is not None:
+        from alpha_football.market import traspasado_en_ventana
+        if club is not estado.get('mi_equipo') and traspasado_en_ventana(estado, jugador):
+            clausula = _clausula(jugador)
+            estado['neg']['msg'] = (f"{club.nombre} lo acaba de fichar: solo por la cláusula de {dinero_exacto(clausula)} o a préstamo.", 'azul')
     if modo in ('fichaje', 'prestamo'):                 # v0.4.17.0: sancionado por la liga: se ve al abrir
         from alpha_football import sancion_liga as SL
         bloqueo = SL.motivo_bloqueo(estado)

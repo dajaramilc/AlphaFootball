@@ -63,22 +63,24 @@ def test_ia_no_revende_en_la_misma_ventana():
     print("  test_ia_no_revende_en_la_misma_ventana: OK")
 
 
-def test_user_no_compra_recien_traspasado_pero_si_en_otra_ventana():
+def test_user_compra_recien_traspasado_solo_por_clausula():
     e = estado_carrera()
     e['liga'].jornada_actual = 2
     club = e['liga'].equipos[3]
     j = club.jugadores[5]
     N.registrar_pase(e, j, 'Otro', club.nombre, 1000, False)
     assert traspasado_en_ventana(e, j)
-    resp, msg, _ = N.evaluar_compra(e, j, club, 10**9)
-    assert resp == 'rechaza' and 'préstamo' in msg
+    N._clausula(j)
+    resp, msg, contra = N.evaluar_compra(e, j, club, j.clausula - 1)
+    assert resp == 'rechaza' and 'préstamo' in msg and contra == j.clausula
     e['mi_equipo'].balance = 10**10
     ok, msg = N.fichar(e, j, club, 1000)
     assert not ok and j in club.jugadores
+    assert N.evaluar_compra(e, j, club, j.clausula)[0] == 'acepta'
     e['liga'].jornada_actual = 11                              # invierno: ya puede
     assert not traspasado_en_ventana(e, j)
     assert N.evaluar_compra(e, j, club, 10**9)[0] == 'acepta'
-    print("  test_user_no_compra_recien_traspasado_pero_si_en_otra_ventana: OK")
+    print("  test_user_compra_recien_traspasado_solo_por_clausula: OK")
 
 
 def test_recien_llegado_no_recibe_ofertas():
