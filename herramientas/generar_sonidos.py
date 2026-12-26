@@ -63,7 +63,8 @@ def sonidos() -> dict:
 # ════════════════════════════════════════════════════════════ los del partido y las animaciones (a 22050 Hz)
 BAJO = 22050
 JUEGO = ('latido', 'silbato', 'silbato_final', 'patada', 'red', 'palo', 'tarjeta', 'flash',
-         'sello', 'monedas', 'obra', 'cohete', 'fanfarria', 'papel')
+         'sello', 'monedas', 'obra', 'cohete', 'fanfarria', 'papel',
+         'trofeo_bronce', 'trofeo_plata', 'trofeo_oro', 'trofeo_platino')
 
 
 def _onda(dur: float, f) -> list:
@@ -137,6 +138,18 @@ def _fanfarria() -> list:
                   (nota(659.25, 1.45), .6, .62), (nota(783.99, 1.45), .55, .62), (_ruido(.5, 4200, 3000, _seco(7), 71), .5, .62))
 
 
+# las notas del trofeo emergente, una campanita cada 85 ms
+TINTIN = {'bronce': (784, 1047), 'plata': (784, 988, 1175), 'oro': (659, 880, 1109, 1319),
+          'platino': (659, 831, 988, 1319, 1661)}
+
+
+def _tintin(notas: tuple, cola: float = 1.1) -> list:
+    def campana(hz):
+        return _onda(cola, lambda t: sum(math.sin(math.tau * hz * k * t) * v * (.0004 / v) ** (t / cola)
+                                         for k, v in ((1, .16), (2.01, .05), (3.98, .02))) * min(1, t / .008))
+    return _junta(cola + .085 * (len(notas) - 1), *[(campana(hz), 1, i * .085) for i, hz in enumerate(notas)])
+
+
 def sonidos_juego() -> dict:
     """{nombre: (muestras a 22050 Hz, nivel máximo)}."""
     moneda = lambda hz: _junta(.3, *[(_cae(.3, hz * m, c), v, 0) for m, v, c in ((1, 1, 16), (1.51, .7, 20), (2.27, .4, 28))])  # noqa: E731
@@ -144,6 +157,7 @@ def sonidos_juego() -> dict:
                     (_cae(.22, 1240, 26), .25, 0), (_cae(.2, 870, 30), .2, 0))
     silbato = _silbido(.55)
     return {
+        **{f'trofeo_{m}': (_tintin(n, 1.6 if m == 'platino' else 1.1), .42) for m, n in TINTIN.items()},
         'latido': (_junta(.5, (_cae(.24, 52, 17, 30), 1, 0), (_cae(.24, 46, 19, 24), .7, .19)), .55),
         'silbato': (silbato, .30),
         'silbato_final': (_junta(1.75, (_silbido(.28), 1, 0), (_silbido(.28), 1, .38), (_silbido(.95), 1, .78)), .32),

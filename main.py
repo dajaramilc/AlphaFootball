@@ -795,6 +795,11 @@ def main():
                 audio.start_music()
 
             manga.dibujar_transicion(screen)
+            try:     # el trofeo emergente va encima de cualquier pantalla
+                from alpha_football.ui import trofeo_emergente
+                trofeo_emergente.dibujar(screen, estado)
+            except Exception as e_trofeo:
+                logger.error(f"No se pudo mostrar el trofeo: {e_trofeo}")
             pygame.display.flip()
             clock.tick(FPS)
             
