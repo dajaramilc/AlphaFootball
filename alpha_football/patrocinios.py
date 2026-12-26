@@ -221,6 +221,28 @@ def inicial_de(nombre_club: str, editados: Optional[dict], espacio: str, validas
     return real.get(espacio) or (SIN_PATROCINIO if espacio == 'estadio' else None)
 
 
+def mundo(estado: Any) -> dict:
+    """{club: {espacio: marca}}: lo que cambió durante la carrera en clubes que no son el tuyo."""
+    d = ((estado or {}).get('datos_carrera') or {}).get('patrocinios_mundo')
+    return d if isinstance(d, dict) else {}
+
+
+def marca_vigente(estado: Any, equipo: Any, espacio: str, validas=None) -> Optional[str]:
+    """La marca de un club sin contrato tuyo: la del editor; si no, la que tomó durante la carrera; si no, la real.
+    Devuelve el nombre del catálogo, SIN_PATROCINIO o None (sin dato)."""
+    nombre, editados = str(getattr(equipo, 'nombre', '')), getattr(equipo, 'patrocinios', None)
+    nueva = (mundo(estado).get(nombre) or {}).get(espacio)
+    if nueva and not (editados or {}).get(espacio):
+        return nueva
+    return inicial_de(nombre, editados, espacio, validas)
+
+
+def marca_de(estado: Any, equipo: Any, espacio: str) -> str:
+    """El nombre visible de `marca_vigente`; '' si ese espacio está vacío."""
+    marca = marca_vigente(estado, equipo, espacio)
+    return str(nombre_marca(marca)) if marca and marca != SIN_PATROCINIO else ''
+
+
 def _nuevo(estado: dict, rng: Optional[random.Random] = None) -> dict:
     """Los contratos con los que llega el club. Si es de 1ª y tiene patrocinios reales, arranca con
     esos (pueden repetir rubro, y el estadio sin naming queda vacío); lo que no tenga dato se rellena
@@ -233,7 +255,7 @@ def _nuevo(estado: dict, rng: Optional[random.Random] = None) -> dict:
         return propios
     disponibles = {m[0]: m for m in marcas_para(estado)}
     originales = {m[0] for m in marcas_base(region_de(estado))}     # el editor guarda el nombre del catálogo
-    iniciales = {esp: nombre_marca(inicial_de(mi.nombre, getattr(mi, 'patrocinios', None), esp, originales))
+    iniciales = {esp: nombre_marca(marca_vigente(estado, mi, esp, originales))
                  for esp, _peso in ESPACIOS}
     elegidas = {esp: disponibles.get(v) for esp, v in iniciales.items()}
     marcas = list(disponibles.values())
@@ -264,8 +286,19 @@ def datos(estado: dict) -> dict:
     dc = _dc(estado)
     p = dc.get('patrocinios')
     if not _valido(p, estado.get('mi_equipo')):
+        mi = estado.get('mi_equipo')
+        if isinstance(p, dict) and p.get('club') and p['club'] != getattr(mi, 'nombre', None):
+            _dejar_en_el_club(dc, p)       # cambiaste de club: el que dejas se queda con sus marcas
         p = dc['patrocinios'] = _nuevo(estado)
     return p
+
+
+def _dejar_en_el_club(dc: dict, p: dict) -> None:
+    try:
+        marcas = {esp: (c['marca'] if c else SIN_PATROCINIO) for esp, c in p['contratos'].items()}
+        dc.setdefault('patrocinios_mundo', {})[p['club']] = marcas
+    except Exception as e:
+        logger.error(f"No se pudieron dejar las marcas en el club anterior: {e}")
 
 
 def cobro_jornada(estado: dict) -> int:
@@ -371,6 +404,12 @@ def firmar(estado: dict, oferta_id: int, con_prima: bool = False) -> tuple:
             registrar(estado, 'patrocinio', prima, concepto=f"Prima de firma de {c['marca']}")   # v0.4.27.0
             extra = f" Prima de firma: {_m(prima)}."
         p['contratos'][espacio] = c
+        salio = (p.get('salio') or {}).pop(espacio, None)
+        antes = salio['marca'] if salio else ''
+        if o.get('renovacion') or antes == c['marca']:
+            _noticia(estado, 'renueva', espacio, c['marca'], c['marca'])
+        else:
+            _noticia(estado, 'cambia' if antes else 'firma', espacio, c['marca'], antes)
         if espacio == 'estadio':
             _letrero(estado, '')
         p['ofertas'] = [x for x in p['ofertas'] if x.get('espacio') != espacio]
@@ -445,6 +484,8 @@ def rescindir(estado: dict, espacio: str, rng: Optional[random.Random] = None) -
         mi.balance = int(mi.balance) - multa
         registrar(estado, 'patrocinio', -multa, concepto=f"Multa por rescindir con {c['marca']}")   # v0.4.27.0
         p['contratos'][espacio] = None
+        p.setdefault('salio', {})[espacio] = {'marca': c['marca']}
+        _noticia(estado, 'rescinde', espacio, '', c['marca'])
         if espacio == 'estadio':
             _letrero(estado, c['marca'])
         _rep(p, REP_RESCISION)
@@ -460,6 +501,151 @@ def _letrero(estado: dict, marca_antes: str) -> None:
         estadios.cambio_letrero(estado, marca_antes)
     except Exception as e:
         logger.error(f"No se pudo anunciar el letrero del estadio: {e}")
+
+
+# --- noticias ------------------------------------------------------------------------------
+
+LUGAR = {'camiseta': "la camiseta", 'manga': "la manga", 'estadio': "el estadio"}
+
+
+def _texto_cambio(club: str, cambio: list) -> tuple:
+    """(titular largo, titular corto, frase) de un cambio [tipo, espacio, marca, la anterior]."""
+    tipo, espacio, marca, antes = cambio
+    lugar = LUGAR[espacio]
+    if tipo == 'firma':
+        return (f"{marca} llega a {lugar} de {club}", f"{club} firma con {marca}",
+                f"{marca} pone su nombre en {lugar} de {club}. La utilería ya pidió hilo nuevo.")
+    if tipo == 'cambia':
+        return (f"{club} cambia {antes} por {marca}", f"{marca} llega a {club}",
+                f"En {lugar} de {club} ahora dice {marca}. {antes} recoge sus vallas.")
+    if tipo == 'renueva':
+        return (f"{marca} sigue en {lugar} de {club}", f"{marca} sigue con {club}",
+                f"{marca} renueva {lugar} de {club}. Nadie tiene que aprender un logo nuevo.")
+    if tipo == 'rescinde':
+        return (f"{club} rompe con {antes}", f"Adiós a {antes}",
+                f"{club} pagó la multa y sacó a {antes} de {lugar}. Salió caro, pero salió.")
+    return (f"{club} se queda sin {antes} en {lugar}", f"{antes} deja a {club}",
+            f"Se venció el contrato de {antes} por {lugar} de {club}. El hueco se ve desde la tribuna.")
+
+
+def _noticia(estado: dict, tipo: str, espacio: str, marca: str, antes: str = '') -> None:
+    """Noticia de un movimiento en tus patrocinios. Los del mismo día comparten una sola. El estadio tiene la suya
+    (estadios.cambio_letrero)."""
+    if espacio == 'estadio' or estado.get('torneo_libre') or estado.get('reto_partido'):
+        return
+    try:
+        from alpha_football import noticias as N
+        mi = estado['mi_equipo']
+        t, j = N._ahora(estado)
+        clave = f"patro:{t}:{N._hoy(estado) or j}"
+        vieja = next((n for n in N.lista(estado) if n.get('clave') == clave), None)
+        cambios = [c for c in (vieja or {}).get('cambios') or [] if c[1] != espacio] + [[tipo, espacio, marca, antes]]
+        if vieja is not None:
+            N.retirar(estado, vieja['id'])
+        textos = [_texto_cambio(mi.nombre, c) for c in cambios]
+        if len(textos) == 1:
+            titular, cuerpo = N.titular(*textos[0][:2]), textos[0][2]
+        else:
+            titular = N.titular(f"Movida de patrocinadores en {mi.nombre}", f"{mi.nombre} mueve sus marcas")
+            cuerpo = "\n".join(x[2] for x in textos)
+        N.publicar(estado, 'economia', titular, cuerpo, importancia=3, equipos=[mi], clave=clave, cambios=cambios)
+    except Exception as e:
+        logger.error(f"No se pudo contar el cambio de patrocinador: {e}", exc_info=True)
+
+
+def _anunciar_salidas(estado: dict, p: dict) -> None:
+    """Los contratos que vencieron con renovación sobre la mesa y que nadie firmó."""
+    for espacio, salio in list((p.get('salio') or {}).items()):
+        if salio.get('pendiente'):
+            salio['pendiente'] = False
+            if not p['contratos'].get(espacio):
+                _noticia(estado, 'vence', espacio, '', salio['marca'])
+
+
+# --- patrocinios de los demás --------------------------------------------------------------
+
+CAMBIOS_TU_CONTINENTE, CAMBIOS_RESTO = 2, 1
+MAS_SONADAS, MAX_NOTICIAS_MUNDO = 3, 4
+
+
+def _cambiar_marca(estado: dict, club: Any, tipo_liga: str, azar: random.Random) -> Optional[dict]:
+    """Le pone al club una marca nueva en la camiseta o en el estadio, de su región y sin repetir rubro."""
+    from alpha_football import estadios
+    espacio = azar.choice(('camiseta', 'estadio'))
+    rubros = {nombre_marca(m[0]): m[1] for m in MARCAS}
+    actuales = {esp: marca_de(estado, club, esp) for esp, _w in ESPACIOS}
+    ocupados = {rubros.get(m) for esp, m in actuales.items() if esp != espacio and m} | {'ropa deportiva'}
+    candidatas = [m[0] for m in marcas_base(region_de_liga(tipo_liga))
+                  if m[1] not in ocupados and nombre_marca(m[0]) not in actuales.values()]
+    if not candidatas:
+        return None
+    estadio_antes = estadios.nombre(estado, club)
+    marca = azar.choice(candidatas)
+    _dc(estado).setdefault('patrocinios_mundo', {}).setdefault(club.nombre, {})[espacio] = marca
+    return {'club': club, 'liga': tipo_liga, 'espacio': espacio, 'antes': actuales[espacio],
+            'marca': nombre_marca(marca), 'estadio_antes': estadio_antes, 'estadio': estadios.nombre(estado, club)}
+
+
+def _texto_mundo(c: dict, i: int) -> tuple:
+    """(titular largo, titular corto, cuerpo) del cambio de un club ajeno."""
+    club, marca, antes = c['club'].nombre, c['marca'], c['antes']
+    if c['espacio'] == 'estadio':
+        viejo, nuevo = c['estadio_antes'], c['estadio']
+        cuerpos = (f"{viejo} ahora se llama {nuevo}. {marca} puso la plata y {club} el letrero.",
+                   f"Adiós a {viejo}: desde esta temporada {club} juega en {nuevo}.",
+                   f"{marca} compró el apellido del estadio de {club}. Donde decía {viejo} ahora dice {nuevo}.")
+        return f"{club} cambia el nombre de su estadio", f"Estadio nuevo de nombre en {club}", cuerpos[i % 3]
+    deja = f" Se acabó lo de {antes}." if antes else ""
+    cuerpos = (f"{club} estrena a {marca} en el pecho.{deja}",
+               f"La camiseta de {club} viene con {marca}.{deja} Los que compraron la vieja ya reclaman.",
+               f"{marca} es el nuevo patrocinador de {club}.{deja}")
+    return f"{marca} es la nueva camiseta de {club}", f"{club} firma con {marca}", cuerpos[i % 3]
+
+
+def mundo_nueva_temporada(estado: dict, rng: Optional[random.Random] = None) -> int:
+    """Al empezar la temporada algunos clubes de primera cambian de marca. Devuelve cuántos. Nunca lanza."""
+    try:
+        from alpha_football import calendario as CAL, noticias as N, temporadas as TS
+        from alpha_football.market import nivel_club
+        mi, liga = estado.get('mi_equipo'), estado.get('liga')
+        temporada = int(estado.get('temporada', 1) or 1)
+        dc = _dc(estado)
+        if mi is None or liga is None or dc.get('patrocinios_mundo_temporada') == temporada:
+            return 0
+        dc['patrocinios_mundo_temporada'] = temporada
+        azar = rng or random.Random()
+        ligas = dict(estado.get('primera_division') or {})
+        tuya = getattr(liga, 'tipo', '') if int(getattr(liga, 'division', 1) or 1) == 1 else None
+        if tuya:
+            ligas[tuya] = liga
+        cercanos = set(TS.paises_de(CAL.continente(estado)))
+        cambios = []
+        for tipo, lg in ligas.items():
+            cupo = CAMBIOS_TU_CONTINENTE if tipo in cercanos else CAMBIOS_RESTO
+            clubes = [e for e in getattr(lg, 'equipos', None) or []
+                      if e.nombre != mi.nombre and not getattr(e, 'patrocinios', None)]
+            azar.shuffle(clubes)
+            for club in clubes:
+                if not cupo:
+                    break
+                c = _cambiar_marca(estado, club, tipo, azar)
+                if c:
+                    cambios.append(c)
+                    cupo -= 1
+        propios = [c for c in cambios if c['liga'] == tuya]
+        ajenos = sorted((c for c in cambios if c['liga'] != tuya), key=lambda c: -nivel_club(c['club']))[:MAS_SONADAS]
+        juntas = propios if len(propios) + len(ajenos) > MAX_NOTICIAS_MUNDO else []
+        for i, c in enumerate(ajenos + ([] if juntas else propios)):
+            largo, corto, cuerpo = _texto_mundo(c, temporada + i)
+            N.publicar(estado, 'economia', N.titular(largo, corto), cuerpo, importancia=3, equipos=[c['club']])
+        if juntas:
+            N.publicar(estado, 'economia', N.titular(f"Marcas nuevas en {liga.nombre}", "Marcas nuevas en tu liga"),
+                       "\n".join(_texto_mundo(c, temporada + i)[2] for i, c in enumerate(juntas)),
+                       importancia=3, equipos=[c['club'] for c in juntas])
+        return len(cambios)
+    except Exception as e:
+        logger.error(f"Error cambiando las marcas de los demás clubes: {e}", exc_info=True)
+        return 0
 
 
 # --- ciclo de temporada --------------------------------------------------------------------
@@ -569,6 +755,11 @@ def cierre_contratos(estado: dict, rng: Optional[random.Random] = None) -> Optio
             else:
                 lineas.append(f"Ninguna marca presentó oferta para {NOMBRE_ESPACIO[espacio].lower()}.")
         p['ultima_ventana'] = f"{int(estado.get('temporada', 1) or 1)}-inicio"
+        for espacio, c in vencidos.items():     # con renovación sobre la mesa se espera al cierre de la ventana
+            renueva = any(o.get('renovacion') for o in ofertas_de(estado, espacio))
+            p.setdefault('salio', {})[espacio] = {'marca': c['marca'], 'pendiente': renueva}
+            if not renueva:
+                _noticia(estado, 'vence', espacio, '', c['marca'])
         if p['ofertas']:
             lineas.append("Tiene hasta el cierre de la ventana de pases para responder; un espacio vacío no cobra.")
         if lineas:
@@ -587,6 +778,8 @@ def revisar_jornada(estado: dict, rng: Optional[random.Random] = None) -> None:
             return
         p = datos(estado)
         ventana = _ventana(estado)
+        if ventana is None:
+            _anunciar_salidas(estado, p)
         vacios = [esp for esp, _w in ESPACIOS if not p['contratos'].get(esp)]
         nombres = ", ".join(NOMBRE_ESPACIO[esp].lower() for esp in vacios)
         if ventana == 'invierno':

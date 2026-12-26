@@ -64,8 +64,7 @@ def _marca(estado: Any, equipo: Any) -> str:
     if _es_mio(estado, equipo) and estado.get('liga') is not None:
         contrato = P.datos(estado)['contratos'].get('estadio')
         return str(contrato['marca']) if contrato else ''
-    marca = P.inicial_de(_nombre_club(equipo), getattr(equipo, 'patrocinios', None), 'estadio')
-    return str(P.nombre_marca(marca)) if marca and marca != P.SIN_PATROCINIO else ''
+    return P.marca_de(estado, equipo, 'estadio')
 
 
 def partes(estado: Any, equipo: Any) -> tuple:
@@ -84,6 +83,32 @@ def partes(estado: Any, equipo: Any) -> tuple:
 
 def nombre(estado: Any, equipo: Any) -> str:
     return ' '.join(p for p in partes(estado, equipo) if p)
+
+
+_CON_EL = frozenset("Estadio Parque Muelle Hipódromo Monumental Monumentalito Coliseo Coloso Techo Nuevo Olímpico Complejo "
+                    "Campus Campo Templo Municipal Velódromo Cementerio Patio Reino Oasis Domo Gigante Gran Bosque Paraíso "
+                    "Centenario Cilindro Infierno Banco Postre".split())
+_CON_LA = frozenset("Arena Isla Ciudad Casa Fossa República".split())
+
+
+def con_articulo(estadio: str) -> str:
+    """El nombre listo para ir después de «en»: «el Parque de los Principitos», «la Arena Averiada», «Old Trasto»."""
+    primera = estadio.split(' ', 1)[0]
+    return f"el {estadio}" if primera in _CON_EL else f"la {estadio}" if primera in _CON_LA else estadio
+
+
+def en(estado: Any, equipo: Any) -> str:
+    """El estadio de `equipo` como se dice en una frase (con artículo si lo pide)."""
+    return con_articulo(nombre(estado, equipo))
+
+
+def de(estadio: str) -> str:
+    """«de Old Trasto», «del Parque…», «del Emirato Frío» (recibe lo que devuelve `en`)."""
+    return f"del {estadio[3:]}" if estadio.startswith(('el ', 'El ')) else f"de {estadio}"
+
+
+def a(estadio: str) -> str:
+    return f"al {estadio[3:]}" if estadio.startswith(('el ', 'El ')) else f"a {estadio}"
 
 
 def puede_renombrar(estado: Any, equipo: Any) -> bool:
