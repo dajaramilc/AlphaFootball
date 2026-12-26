@@ -495,7 +495,7 @@ def _pinta(g, club, nivel, partes, yaw, t, sube, chico, zoom):
     n = max(1, min(5, int(nivel)))
     f, s, cy, sy = _camara(w, h, yaw, zoom)
     lw = max(.6, min(2.0, s * .14))
-    montes = bool(P.ANILLOS.get(k_forma, {}).get('montes'))
+    montes = bool((P.ANILLOS.get(k_forma) or P.CUENCOS.get(k_forma, {})).get('montes'))
     g.blit(_fondo(w, h, tuple(cl['c'][0]), tuple(cl['c'][1]), montes), (0, 0))
     _suelo(g, w, h, yaw, zoom, k_forma, n, lw)
     geo = _geometria(k_forma, n, cl, partes, chico)
@@ -661,7 +661,12 @@ def _pinta(g, club, nivel, partes, yaw, t, sube, chico, zoom):
 
 
 # las formas más anchas que las del ejemplo se miran un poco más de lejos
-ZOOM = {'pista': .9, 'abierta': .9, 'kop': .93, 'torres': .93, 'mastiles': .93, 'amarillo': .93, 'ladrillo': .95}
+ZOOM = {'pista': .9, 'abierta': .9, 'kop': .93, 'torres': .93, 'mastiles': .93, 'amarillo': .93, 'ladrillo': .95,
+        'leicester': .9, 'urraca': .77, 'villa': .9, 'guarderia': .8, 'caramelo': .87, 'leon': .84, 'manque': .81,
+        'mosaico': .86, 'murcielago': .82, 'membrana': .88, 'rueda': .88, 'cubo': .9, 'columnas': .84, 'tapa': .89,
+        'acero': .82, 'imperio': .87, 'violeta': .87, 'cuatro_torres': .81, 'olas': .81, 'arcos': .76,
+        'puerto': .84, 'disco': .86, 'celtico': .8, 'tambor': .86, 'palmeral': .88, 'cerro': .87, 'cemento': .83,
+        'diablo': .81}
 
 
 def dibujar(surface, rect, club, nivel, partes, yaw, t, sube=1.0, chico=False, zoom=None):
