@@ -1280,6 +1280,25 @@ def total_dropdown_generico(drop: str, estado: dict, s: dict) -> int:
     return 1 + len(campo.get('opciones') or ()) if campo else 0
 
 
+def saltar_a(estado: dict, s: dict, drop: str, letra: str) -> None:
+    """Con la lista abierta, escribir lleva el foco a la primera opción que empieza así (o que lo contiene)."""
+    from alpha_football.aspecto import normal
+    campo = _campo_por_clave(estado, s, drop[3:])
+    if campo is None:
+        return
+    ahora, antes = pygame.time.get_ticks(), estado.get('_edit_salto') or ('', '', 0)
+    escrito = (antes[1] if antes[0] == drop and ahora - antes[2] < 1200 else '') + letra
+    estado['_edit_salto'] = (drop, escrito, ahora)
+    textos = [normal(t) for _v, t in campo.get('opciones') or ()]
+    busca = normal(escrito)
+    i = next((i for i, t in enumerate(textos) if t.startswith(busca)), None)
+    if i is None:
+        i = next((i for i, t in enumerate(textos) if busca in t), None)
+    if i is not None:
+        estado['edit_drop_foco'] = i + 1                     # la fila 0 es «automático»
+        estado['edit_drop_off'] = max(0, i + 1 - MAX_VISIBLE_DROP // 2)
+
+
 def aplicar_dropdown_generico(estado: dict, s: dict, drop: str, valor) -> bool:
     """Aplica la elección del dropdown `ed:<clave>`. Devuelve True si debe mantenerse abierto (lista)."""
     clave = drop[3:]

@@ -156,6 +156,19 @@ def _clubes(db: dict) -> list:
             for e in lst if isinstance(e, dict) and 'jugadores' in e]
 
 
+def _rivales_posibles(db: dict, ficha: dict) -> list:
+    """Los demás clubes: primero los de su país (su división delante) y después el resto, cada grupo por orden alfabético."""
+    pais, _div = _liga_de(db, ficha)
+    cerca = {}
+    for orden, clave in ((1, pais), (1, 'segunda_' + pais), (0, _clave_de(db, ficha))):
+        cerca.update({str(e.get('nombre', '')): orden for e in db.get(clave) or () if isinstance(e, dict)})
+    return sorted((n for n in _clubes(db) if n != ficha.get('nombre')), key=lambda n: (cerca.get(n, 2), n))
+
+
+def _clave_de(db: dict, ficha: dict) -> str:
+    return next((k for k, lista in db.items() if isinstance(lista, list) and any(e is ficha for e in lista)), '')
+
+
 def _opciones_jugadores(ficha: dict) -> list:
     return [(j.get('id'), f"{j.get('nombre', '')} {j.get('apellido', '')}".strip())
             for j in ficha.get('jugadores') or []]
@@ -205,9 +218,8 @@ def _campos_club(db, pagina, ficha) -> list:
                              ayuda="El clima que más suele tocar cuando juega en casa."))
         return salida
     if pagina == 'rivales':
-        propios = {ficha.get('nombre')}
-        return [_campo('rivales', "Clásicos", 'lista', sorted((n, n) for n in _clubes(db) if n not in propios),
-                       maximo=MAX_RIVALES, vacio="Los de siempre", ayuda="El clásico vale para los dos clubes.")]
+        return [_campo('rivales', "Clásicos", 'lista', [(n, n) for n in _rivales_posibles(db, ficha)],
+                       maximo=MAX_RIVALES, vacio="Los de siempre", ayuda="El clásico vale para los dos clubes. Con la lista abierta, escribe el nombre para saltar a él.")]
     if pagina == 'escudo':
         from alpha_football import identidad
         from alpha_football.ui import escudos

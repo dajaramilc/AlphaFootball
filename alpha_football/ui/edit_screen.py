@@ -1398,7 +1398,8 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
     try:
         db = _iniciar(estado)
         s = _resolver(estado)
-        estado['texto_activo'] = bool(estado.get('edit_input_activo') or estado.get('edit_modal'))
+        estado['texto_activo'] = bool(estado.get('edit_input_activo') or estado.get('edit_modal')
+                                      or str(estado.get('edit_dropdown_activo') or '').startswith('ed:'))
         mouse = pygame.mouse.get_pos()
         click, rueda = None, 0
         eventos = list(pygame.event.get())
@@ -1441,6 +1442,8 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                             estado['edit_drop_off'] = foco
                         elif foco >= off + F.MAX_VISIBLE_DROP:
                             estado['edit_drop_off'] = foco - F.MAX_VISIBLE_DROP + 1
+                elif es_gen and (getattr(ev, 'unicode', '') or '').isalnum():
+                    F.saltar_a(estado, s, drop, ev.unicode)
                 elif ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE) and ops:
                     off = int(estado.get('edit_drop_off', 0) or 0) if es_gen else 0
                     idx_vis = max(0, min(len(ops) - 1, foco - off))
