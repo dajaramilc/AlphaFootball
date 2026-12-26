@@ -23,7 +23,7 @@ TEXTOS = {
                                "los que se le acercan."),
     'moral': ("Moral", "Cuánto quiere estar aquí. Sube jugando, ganando y cobrando lo justo; en el banco se pudre "
                        "y acaba pidiendo salir."),
-    'forma': ("Forma", "Sale de sus últimas notas: de pésima a imparable. Mejora jugando bien; dale partidos."),
+    'forma': ("Forma", "Sale de sus notas y de su moral. Flecha arriba: juega mejor y progresa rápido. Abajo: juega peor y se estanca."),
     'energia': ("Energía", "La gasolina. Con menos de 70 rinde menos y con menos de 55 está fundido. Descansa "
                            "rotando y entrenando suave."),
     'confianza': ("Confianza", "Cuánto te aguanta la directiva. Sube ganando y cumpliendo objetivos; si toca fondo, "

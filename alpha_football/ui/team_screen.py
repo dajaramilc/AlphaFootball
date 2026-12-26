@@ -34,7 +34,7 @@ except ImportError as error_pygame:
     logger.critical(f"Error crítico al importar pygame en team_screen: {error_pygame}.")
     raise error_pygame
 
-from alpha_football.ui import manga as M, navegacion, personajes  # noqa: E402
+from alpha_football.ui import flecha_forma as FF, manga as M, navegacion, personajes  # noqa: E402
 from alpha_football.ui.theme import draw_gradient_bg              # noqa: E402
 from alpha_football.ui import capitan_ventana as CV, comparar, explicaciones as EXP, ficha_jugador as FJ, ordenes_panel as OP, tacticas_ventana as TV   # noqa: E402
 
@@ -243,11 +243,17 @@ def _dibujar_titular(screen, j, puesto: str, r: pygame.Rect, equipo=None, sel=Fa
     baja_o_tarjeta = baja or ('amarilla' if amarilla else None)       # amonestado: cuidado con la 2ª
     holgada = placa.y - num.bottom >= 26
     y = num.bottom + 9 if holgada else r.y + 15
+    flecha = 0
+    if not baja:                                             # la forma, en el blanco de debajo de la media
+        abajo = placa.y - (8 if energia is not None else 0)
+        FF.poner(screen, j, (r.x + 19, (num.bottom + abajo) // 2) if holgada else (num.right + 15, r.y + 19), 25 if holgada else 22)
+        if holgada:
+            flecha, y = 30, (num.bottom + abajo) // 2
     if baja_o_tarjeta:
-        _icono_baja(screen, baja_o_tarjeta, (r.x + 16 if holgada else r.right - 14, y))
+        _icono_baja(screen, baja_o_tarjeta, (r.x + 16 + flecha if holgada else r.right - 14, y))
     if aviso:                                                # fuera de puesto
         corre = 24 if baja_o_tarjeta else 0
-        M.etiqueta(screen, FALLA_PUESTO[aviso], (r.x + 6 + corre, y) if holgada else (r.right - 3 - corre, y), 15, M.ROJO,
+        M.etiqueta(screen, FALLA_PUESTO[aviso], (r.x + 6 + flecha + corre, y) if holgada else (r.right - 3 - corre, y), 15, M.ROJO,
                    'midleft' if holgada else 'midright')
     if nota:                                                 # v3.6.0: nota en vivo
         debajo = not holgada and (aviso or baja_o_tarjeta)
@@ -367,8 +373,10 @@ def _dibujar_ficha(screen, estado, mi_equipo, alin, jsel, sel, en_partido: bool,
     M.texto(screen, f"{jsel.nombre} {jsel.apellido}", (x, r.y + 23), 28, 'titulo', ancla='midleft', ancho=d.x - x - 10, minimo=18)
     d = M.texto(screen, f"{'/'.join([PS.puesto_de(jsel)] + PS.secundarios_de(jsel))}, media {jsel.overall}. ", (x, r.y + 48), 17,
                 'negrita', ancla='midleft')
-    f = M.texto(screen, f"Forma: {FORMA.texto_forma(jsel)}", (d.right + 4, r.y + 48), 17, color=FORMA.COLOR[FORMA.nivel(jsel)],
-                ancla='midleft', ancho=r.right - 14 - d.right - 4)      # v0.4.26.0
+    f = FF.poner(screen, jsel, (d.right + 14, r.y + 47), 20)
+    quedan = FORMA.partidos_restantes(jsel)
+    M.texto(screen, FORMA.lo_que_dice(jsel) + (f" ({quedan} p.)" if quedan else ''), (f.right + 3, r.y + 48), 17, color=FORMA.COLOR[FORMA.nivel(jsel)],
+            ancla='midleft', ancho=r.right - 14 - f.right - 3, minimo=13)
     ancho_puesto = M.fuente(17, 'negrita').size('/'.join([PS.puesto_de(jsel)] + PS.secundarios_de(jsel)))[0]
     EXP.registrar((d.x, d.y, ancho_puesto, d.height), 'puesto')
     EXP.registrar((d.x + ancho_puesto, d.y, d.width - ancho_puesto, d.height), 'media')
@@ -529,7 +537,8 @@ def _dibujar_tarjeta(screen, rect, j, seleccionada, hover, sustituido=False, ene
     pygame.draw.rect(screen, fondo, rect)
     M.texto(screen, j.overall, (rect.x + 20, rect.centery - 2), 27, 'titulo', color if not fuera or seleccionada else M.GRIS, 'center')
     pygame.draw.line(screen, M.TINTA, (rect.x + 39, rect.y), (rect.x + 39, rect.bottom - 1), 2)
-    x, ancho = rect.x + 47, rect.width - 47 - (28 if baja or amarilla else 6) - (22 if capitan else 0)
+    flecha = 0 if baja or getattr(j, 'lesion_dias', 0) > 0 else 24
+    x, ancho = rect.x + 47, rect.width - 47 - (28 if baja or amarilla else 6) - (22 if capitan else 0) - flecha
     M.texto(screen, getattr(j, 'apellido', '') or j.nombre, (x, rect.y + 9), 16, 'negrita', color, 'midleft', ancho)
     if baja == 'roja':
         from alpha_football.sanciones import partidos_sancion as _ps
@@ -548,7 +557,9 @@ def _dibujar_tarjeta(screen, rect, j, seleccionada, hover, sustituido=False, ene
     if baja or amarilla:
         _icono_baja(screen, baja or 'amarilla', (rect.right - 14, rect.y + 13))
     if capitan:
-        M.letra_c(screen, (rect.right - (36 if baja or amarilla else 13), rect.y + 12))
+        M.letra_c(screen, (rect.right - (36 if baja or amarilla else 13) - flecha, rect.y + 12))
+    if flecha:
+        FF.poner(screen, j, (rect.right - (38 if amarilla else 14), rect.centery - 1), 19)
 
 
 SUBS_MAX_PARTIDO = 5

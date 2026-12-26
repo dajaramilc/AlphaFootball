@@ -2,7 +2,8 @@
 """
 ALPHA FOOTBALL — Forma de los jugadores (v0.4.26.0)
 Cinco niveles (pésima, mala, normal, buena, imparable) que salen de las últimas 5 notas del jugador
-(`notas_recientes`) y multiplican su progreso de media y de potencial (desarrollo.py).
+(`notas_recientes`) y multiplican su progreso de media y de potencial (desarrollo.py) y lo que rinde en el partido.
+- En la pantalla se ve como una flecha (ui/flecha_forma.py): `flecha` junta la forma y la moral.
 - Imparable: 3 notas seguidas >= 7.7. Dura 5 partidos y luego pasa a buena; para activarse otra vez hacen
   falta 3 notas altas nuevas DESPUÉS de terminar la racha.
 - Sin UI y sin importar models: los campos (`forma`, `imparable_partidos`, `racha_notas_altas`, `forma_datos`)
@@ -33,6 +34,8 @@ NOTAS_IMPARABLE = 3          # notas seguidas que la activan
 PARTIDOS_IMPARABLE = 5       # partidos que dura (luego pasa a buena)
 
 MULT_PROGRESO = {'pesima': 0.5, 'mala': 0.75, 'normal': 1.0, 'buena': 1.5, 'imparable': 2.0}
+RINDE = {'pesima': .95, 'mala': .975, 'normal': 1.0, 'buena': 1.025, 'imparable': 1.05}      # cómo juega (models.poder_*)
+MORAL_BAJA = 45              # por debajo, la flecha baja un paso
 MORAL_ALTA = 85              # con esta moral o más, el progreso suma ×1.25
 MULT_MORAL_ALTA = 1.25
 TOPE_MULT = 3.0              # tope del multiplicador total (forma × moral × canterano)
@@ -106,6 +109,31 @@ def multiplicador_progreso(j, nivel_forma: Optional[str] = None) -> float:
     except Exception as e:
         logger.error(f"forma: no se pudo calcular el multiplicador de {getattr(j, 'apellido', '?')}: {e}")
         return 1.0
+
+
+def flecha(j) -> int:
+    """Hacia dónde apunta su flecha: 0 abajo, 1, 2 a la derecha (normal), 3, 4 arriba. Es la forma; la moral por las nubes o
+    por el piso la corre un paso."""
+    try:
+        moral = int(getattr(j, 'moral', 70) or 0)
+        paso = 1 if moral >= MORAL_ALTA else -1 if moral < MORAL_BAJA else 0
+        return max(0, min(4, NIVELES.index(nivel(j)) + paso))
+    except Exception as e:
+        logger.error(f"forma: no se pudo leer la flecha de {getattr(j, 'apellido', '?')}: {e}")
+        return 2
+
+
+def factor_juego(j) -> float:
+    """Lo que rinde de más o de menos en el partido por su forma. Lo de la moral va aparte (energia.factor_moral)."""
+    return RINDE[nivel(j)]
+
+
+def lo_que_dice(j) -> str:
+    """La flecha en palabras, para la tarjeta del jugador."""
+    juega = round((factor_juego(j) * (1.0 + (int(getattr(j, 'moral', 70) or 0) - 70) * .004) - 1) * 100)
+    m = multiplicador_progreso(j)
+    a = "Juega a lo suyo" if juega == 0 else f"Juega {abs(juega)} % {'mejor' if juega > 0 else 'peor'}"
+    return a + (", progresa normal" if m == 1 else f", progresa ×{m:.2f}".rstrip('0').rstrip('.').replace('.', ','))
 
 
 def texto_forma(j) -> str:

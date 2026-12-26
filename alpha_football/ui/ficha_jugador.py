@@ -16,7 +16,7 @@ import pygame
 
 from alpha_football import posiciones as PS
 from alpha_football.cantera_vida import pot_texto
-from alpha_football.ui import explicaciones as EXP, manga as M, navegacion, personajes
+from alpha_football.ui import explicaciones as EXP, flecha_forma as FF, manga as M, navegacion, personajes
 from alpha_football.ui.theme import draw_text, get_font
 
 logger = logging.getLogger(__name__)
@@ -329,6 +329,8 @@ def _tarjeta(screen, rect, j, estado_txt, extra, equipo, club, libre) -> int:
         _casilla(screen, caja, v, t, tinta=i == 0)
         if t in ("Media", "Potencial", "Forma"):
             EXP.registrar(caja, t.lower())
+        if t == "Forma":
+            FF.poner(screen, j, (caja.right - 13, caja.bottom - 13), 17)
     y += 70
     nota = float(getattr(j, 'promedio_nota', 0.0) or 0.0)
     barras = _barras(j) + [("Nota", round(nota, 1), 10)]
@@ -410,6 +412,8 @@ def _grande(screen, rect, j, estado_txt, extra, equipo, club, libre, hueco_cab: 
         _casilla(screen, caja, v, t, i == 0, 46 if i < 2 else 34)
         if i < 3:
             EXP.registrar(caja, ('media', 'potencial', 'forma')[i])
+        if i == 2:
+            FF.poner(screen, j, (caja.right - 17, caja.bottom - 17), 22)
 
     # qué sabe hacer y cómo le va
     x, ancho = a.right + 26, 440

@@ -18,7 +18,7 @@ from alpha_football.cantera_vida import pot_orden, pot_texto
 from alpha_football.energia import texto_lesion
 from alpha_football import capitan as K
 from alpha_football.ui import capitan_ventana as CV, comparar, entrenamiento_screen as ENT, explicaciones as EXP, ficha_jugador as FJ
-from alpha_football.ui import manga as M, navegacion
+from alpha_football.ui import flecha_forma as FF, manga as M, navegacion
 from alpha_football.ui.theme import draw_gradient_bg
 
 logger = logging.getLogger(__name__)
@@ -531,8 +531,9 @@ def _dibujar_lista(screen, estado, jugadores: list, orden: list, sel: int, scrol
         M.texto(screen, pot_texto(j), (xs['pot'], yc + 1), 26, 'titulo', segundo, 'midleft', 62, 16)
         nivel = FO.nivel(j)
         mala = nivel in ('pesima', 'mala')
-        M.texto(screen, FO.TEXTO[nivel].capitalize(), (xs['forma'], yc), 17, 'texto' if nivel == 'normal' else 'negrita',
-                (M.ROJO_CLARO if tinta else M.ROJO) if mala else color, 'midleft', 78)
+        FF.poner(screen, j, (xs['forma'] + 9, yc), 19)
+        M.texto(screen, FO.TEXTO[nivel].capitalize(), (xs['forma'] + 23, yc), 16, 'texto' if nivel == 'normal' else 'negrita',
+                (M.ROJO_CLARO if tinta else M.ROJO) if mala else color, 'midleft', 58, 12)
         for clave_exp in EXPLICA_COLUMNA.values():
             c = next(k_ for k_, v_ in EXPLICA_COLUMNA.items() if v_ == clave_exp)
             EXP.registrar((xs[c], r.y + 8, rect_columna(c).width - 8, r.height - 16), clave_exp)

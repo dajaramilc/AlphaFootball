@@ -224,6 +224,32 @@ def test_los_campos_de_forma_se_guardan_y_cargan():
     assert FO.nivel(r) == 'imparable' and FO.partidos_restantes(r) == 3
 
 
+# --- la flecha (v0.6.0.4) -------------------------------------------------------------------------
+
+def test_flecha_junta_forma_y_moral():
+    notas = {'pesima': [5.0] * 5, 'mala': [5.7] * 5, 'normal': [6.3] * 5, 'buena': [7.2] * 5}
+    for i, n in enumerate(('pesima', 'mala', 'normal', 'buena')):
+        assert FO.flecha(jug(notas_recientes=notas[n], moral=70)) == i, n
+        assert FO.flecha(jug(notas_recientes=notas[n], moral=90)) == i + 1, n        # la moral alta la sube un paso
+        assert FO.flecha(jug(notas_recientes=notas[n], moral=30)) == max(0, i - 1), n
+    assert FO.flecha(jug(forma='imparable', imparable_partidos=1, moral=95)) == 4
+    assert FO.flecha(types.SimpleNamespace()) == 2                                     # sin datos: a la derecha
+
+
+def test_la_forma_se_nota_en_el_partido():
+    def poder(**kw):
+        j = jug(moral=70, **kw)
+        return j.poder_ataque_efectivo(), j.poder_defensa_efectivo()
+    base = poder()
+    for kw, f in (({'notas_recientes': [5.0] * 5}, .95), ({'notas_recientes': [7.2] * 5}, 1.025),
+                  ({'forma': 'imparable', 'imparable_partidos': 1}, 1.05)):
+        for a, b in zip(poder(**kw), base):
+            assert abs(a / b - f) < 1e-6, (kw, a / b)
+    assert "mejor" in FO.lo_que_dice(jug(notas_recientes=[7.2] * 5, moral=70))
+    assert "peor" in FO.lo_que_dice(jug(notas_recientes=[5.0] * 5, moral=70))
+    assert FO.lo_que_dice(jug(moral=70)) == "Juega a lo suyo, progresa normal"
+
+
 if __name__ == '__main__':
     from arranque import correr
     correr(globals())
