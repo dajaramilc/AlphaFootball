@@ -28,7 +28,7 @@ def _estado():
         L.inicializar_calendario_liga(_BASE['liga'])
         for x in _BASE['liga'].equipos:
             x.rival = ''
-        for j in _BASE['mi_equipo'].jugadores:      # v0.4.28.0: cada personalidad reacciona distinto (test_prensa_efectos)
+        for j in _BASE['mi_equipo'].jugadores:      # v0.6.0.4: cada personalidad reacciona distinto (test_prensa_efectos)
             j.personalidad = 'normal'
     return copy.deepcopy(_BASE)
 
@@ -807,7 +807,7 @@ def test_elogioso_sube_la_moral_de_la_figura_nombrada():
     assert cap is not None and cap is not figura
     r = P.responder(e, conf, 'elogioso')
     assert figura.moral == 40 + 3 - 1                                    # +3 al elogiado y -1 del mensaje del DT rival
-    assert cap.moral == 40 + 1 - 1                                       # v0.4.28.0: el capitán también se suma
+    assert cap.moral == 40 + 1 - 1                                       # v0.6.0.4: el capitán también se suma
     assert all(j.moral == 39 for j in mi.jugadores if j is not figura and j is not cap)
     assert any(figura.apellido in x for x in r['efectos'])
     P.saltar(e)

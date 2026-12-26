@@ -9,6 +9,7 @@ from __future__ import annotations
 import copy
 import logging
 import random
+import re
 from typing import Optional
 
 from alpha_football.prensa_banco_medios import BANCO_MEDIOS
@@ -34,6 +35,9 @@ _PRUDENTES, _BRAVOS = ('humilde', 'diplomatico'), ('provocador', 'agresivo')
 # al resolver la promesa: (moral, popularidad, confianza)
 _PROMESA = {('motivador', 'gana'): (2, .6, 0), ('provocador', 'gana'): (3, 1.0, 0),
             ('motivador', 'pierde'): (-1, -.4, 0), ('provocador', 'pierde'): (-3, -1.2, -2)}
+# lo que suena a «vamos a ganar»: solo esas frases se cobran después
+_COMPROMISO = re.compile(r"^ganar|a ganar\b|para ganar|vamos a por|vamos con todo|ir con todo|por la copa|el título|la final es|vuelta a esto|dar la vuelta|una alegría|la sorpresa|cerrar el trabajo"
+                         r"|nos pare|ser mejores|imponer|en ridículo|callarse|acabar el cuento|sufrir como|quien nos|son para nosotros", re.I)
 # titulares de un medio que te trata mal o bien ({q} = quien habló)
 _TORCIDOS = {'motivador': "{q} vende ilusión y habrá que verlo", 'provocador': "{q} habla de más antes de demostrar",
              'humilde': "{q} se achica ante el micrófono", 'agresivo': "{q} pierde las formas",
@@ -78,6 +82,11 @@ def trato(estado: dict) -> dict:
 
 def _nombre_corto(j) -> str:
     return str(getattr(j, 'apellido', '') or getattr(j, 'nombre', '?'))
+
+
+def promete(fase: str, tono: str, texto: str) -> bool:
+    """¿Esta respuesta deja una promesa? Solo en la previa, motivando o provocando, y si la frase habla de ganar."""
+    return fase == 'pre' and tono in ('motivador', 'provocador') and bool(_COMPROMISO.search(texto or ''))
 
 
 # ------------------------------------------------------------------ armar las preguntas
@@ -479,8 +488,8 @@ def responder(estado: dict, conferencia: Optional[dict] = None, tono: str = 'hum
         if movido:
             efectos.append(f"{MEDIOS[medio]['nombre']} queda {'más' if movido > 0 else 'menos'} a gusto contigo")
 
-        # promesa: en la previa, motivar o provocar obliga a ganar ese partido
-        promesa = fase == 'pre' and tono in ('motivador', 'provocador')
+        # promesa: en la previa, si la frase dice que se va a ganar, hay que ganar ese partido
+        promesa = promete(fase, tono, texto)
         if promesa:
             previa = pr.get('promesa')
             if not (isinstance(previa, dict) and previa.get('clave') == conf['clave'] and previa.get('tono') == 'provocador'):
@@ -733,7 +742,7 @@ def pistas(estado: dict, conf: dict, tono: str) -> list:
         dichos = [d['tono'] for d in conf.get('dadas') or []]
         anteriores = [t for rueda in _datos(estado)['tonos'] for t in rueda]
         res, riesgos = [], []
-        if fase == 'pre' and tono in ('motivador', 'provocador'):
+        if promete(fase, tono, ((conf.get('pregunta') or {}).get('respuestas') or {}).get(tono, '')):
             res.append("Prometes ganar")
         if (tono in _BRAVOS and any(t in _PRUDENTES for t in dichos)) or \
                 (tono in _PRUDENTES and any(t in _BRAVOS for t in dichos)):

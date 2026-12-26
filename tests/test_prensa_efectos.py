@@ -1,4 +1,4 @@
-"""0.4.28.0: consecuencias de la rueda de prensa (prensa_efectos): varias preguntas, medios, promesas, topes."""
+"""0.6.0.4: consecuencias de la rueda de prensa (prensa_efectos): varias preguntas, medios, promesas, topes."""
 import sys, os, copy, json, random
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_prensa import _estado, _situar, _clasico, _tabla, _rival, _declaraciones, _morales   # noqa: E402 (arma pygame)
@@ -22,6 +22,11 @@ def _decir(e, tono):
     conf = e['prensa_overlay']
     _poner(conf)
     return P.responder(e, conf, tono)
+
+
+def _jurar(conf):
+    """Deja en la pregunta dos respuestas que sí prometen ganar."""
+    conf['pregunta']['respuestas'].update(motivador="Vamos a ganar este partido.", provocador="Hoy no hay quien nos pare.")
 
 
 def _rueda(e, *tonos):
@@ -122,6 +127,7 @@ def test_promesa_ganada_empatada_perdida_una_sola_vez():
     for tono, resultado, moral, pop, confianza in casos:
         e = _estado(); mi = e['mi_equipo']
         conf, local, visit = _pre(e)
+        _jurar(conf)
         _decir(e, tono)
         P.saltar(e)
         promesa = P.vigente(e)
@@ -153,6 +159,7 @@ def test_la_rueda_posterior_recuerda_la_promesa():
     for gano, grupo in ((True, 'Y se cumpli'), (False, '')):
         e = _estado()
         conf, local, visit = _pre(e)
+        _jurar(conf)
         frase = _decir(e, 'motivador')['texto']
         P.saltar(e)
         post = _post(e, local, visit, gano)
@@ -367,6 +374,7 @@ def test_amistoso_no_cambia_nada():
 def test_ida_y_vuelta_por_json():
     e = _estado()
     conf, local, visit = _pre(e)
+    _jurar(conf)
     _decir(e, 'provocador')
     e['prensa_overlay'] = json.loads(json.dumps(conf))
     e['datos_carrera'] = json.loads(json.dumps(e['datos_carrera']))
@@ -384,7 +392,20 @@ def test_pistas():
         ps = P.pistas(e, conf, tono)
         assert 0 < len(ps) <= 3 and len(set(ps)) == len(ps), tono
         assert all(len(x) <= 40 and not any(c.isdigit() for c in x) for x in ps), (tono, ps)
+    _jurar(conf)
     assert "Prometes ganar" in P.pistas(e, conf, 'motivador')
+
+
+def test_solo_promete_quien_habla_de_ganar():
+    assert E.promete('pre', 'motivador', "Vamos a salir a ganar sin miedos.") and E.promete('pre', 'provocador', "Hoy no hay quien nos pare.")
+    assert not E.promete('post', 'motivador', "Vamos a ganar.") and not E.promete('pre', 'humilde', "Vamos a ganar.")
+    for frase in ("El sueño me lo quita mi vecino.", "Con orgullo y con los pies en el suelo.", "Que disfruten: se ganaron estar aquí."):
+        assert not E.promete('pre', 'motivador', frase), frase
+    e = _estado()
+    conf, _l, _v = _pre(e)
+    conf['pregunta']['respuestas']['motivador'] = "Con orgullo y con los pies en el suelo."
+    P.responder(e, conf, 'motivador')
+    assert P.vigente(e) is None and "Prometes ganar" not in P.pistas(e, conf, 'motivador')
 
 
 def simulacion(n: int = 300) -> tuple:
