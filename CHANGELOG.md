@@ -1,6 +1,6 @@
 # Cambios
 
-## Sin publicar
+## 0.6.0.5 (26 de diciembre de 2026)
 
 ### Mac
 

@@ -6,9 +6,9 @@
 
 **Manager de fútbol de escritorio dibujado como un manga, con clubes de parodia.**
 
-[![Descargar](https://img.shields.io/badge/Descargar-Windows%20y%20Linux-B30024?style=for-the-badge)](https://github.com/dajaramilc/AlphaFootball/releases/latest)
+[![Descargar](https://img.shields.io/badge/Descargar-Windows%2C%20Mac%20y%20Linux-B30024?style=for-the-badge)](https://github.com/dajaramilc/AlphaFootball/releases/latest)
 
-![Versión](https://img.shields.io/badge/versión-0.6.0.4-000000)
+![Versión](https://img.shields.io/badge/versión-0.6.0.5-000000)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-000000?logo=python&logoColor=white)
 ![Pygame](https://img.shields.io/badge/Pygame-2.6-000000)
 ![Plataforma](https://img.shields.io/badge/plataforma-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
@@ -29,19 +29,23 @@ minuto, y los clubes y jugadores son parodias: *Manchester Billete*, *Pool de Hi
 |:---:|:---:|:---:|
 | <img src="docs/img/anim_penales.webp" alt="Un penal que define la tanda" width="270"> | <img src="docs/img/anim_campeones.webp" alt="El campeón baja del avión con la copa" width="270"> | <img src="docs/img/anim_cien_goles.webp" alt="Festejo de los cien goles de un jugador" width="270"> |
 
-## Lo nuevo de la 0.6.0.4
+## Lo nuevo de la 0.6.0.5
+
+- **36 estadios más.** Ya son [87 clubes con el suyo](docs/estadios.md), y se ve el mismo en la ciudad deportiva.
+- **Versión para Mac**, con Apple Silicon o Intel.
+- **Copas sin clubes repetidos**: cada club está una sola vez, en su liga.
+
+<img src="docs/img/estadios.png" alt="Nueve estadios con forma propia" width="810">
+
+### De la 0.6.0.4
 
 - **Se juega entero con control.** El juego reconoce si es de Xbox o de PlayStation y dibuja sus botones en cada pantalla. Todos los atajos del teclado tienen el suyo.
 - **La plata, más realista.** Tres economías al empezar carrera: holgada, realista y estricta. Si la caja se hunde, el presidente pide un préstamo con condiciones en vez de vender a tu mejor jugador.
-- **Estadios en 3D** con nombre propio, de una grada de barrio a un coliseo. 51 clubes tienen la forma del suyo.
+- **Estadios en 3D** con nombre propio, de una grada de barrio a un coliseo.
 - **Rueda de prensa con tres medios** que recuerdan lo que dices y lo que prometes.
 - **Todas las secciones rediseñadas**, con las teclas dibujadas en los botones y los escudos en resultados y tablas.
 - **Música y ambiente**: tres canciones incluidas, público grabado y 18 gritos de gol.
 - **Fichajes con firma**: escribes el precio a mano, el club contesta con frases distintas y el contrato se firma en pantalla.
-
-**En el código y todavía sin versión publicada:** 36 estadios más, con lo que ya son [87 clubes con el suyo](docs/estadios.md), y copas sin clubes repetidos.
-
-<img src="docs/img/estadios.png" alt="Nueve estadios con forma propia" width="810">
 
 La lista completa está en [CHANGELOG.md](CHANGELOG.md), y cómo funciona cada cosa, en la [guía del DT](docs/guia.md).
 
@@ -231,7 +235,7 @@ abre `AlphaFootball` (`AlphaFootball.exe` en Windows) con doble clic.
 
 - **Linux:** ejecuta una vez `instalar_linux.sh` (viene en la carpeta) para verlo en el menú de
   aplicaciones; `instalar_linux.sh --quitar` lo saca.
-- **Mac** (desde la próxima versión): `Mac-Apple-Silicon` para los M1 en adelante y `Mac-Intel` para los anteriores.
+- **Mac:** `Mac-Apple-Silicon` para los M1 en adelante y `Mac-Intel` para los anteriores.
   Pasa `AlphaFootball` a Aplicaciones. La app no tiene la firma de pago de Apple, así que la primera vez el Mac no
   la deja abrir: ve a *Ajustes del Sistema → Privacidad y seguridad* y pulsa **Abrir igualmente**.
 - **Steam:** *Juegos → Añadir un juego que no es de Steam* y elige Alpha Football.
