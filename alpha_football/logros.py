@@ -78,6 +78,7 @@ LOGROS = [
     ('ciudad_3', "Ya no huele a potrero", "Lleva la ciudad deportiva al nivel 3."),
     ('ciudad_5', "La envidia del barrio", "Lleva la ciudad deportiva al nivel 5."),
     ('estadio_5', "Coloso con goteras nuevas", "Lleva el estadio al nivel 5."),
+    ('padrino_cemento', "Padrino de cemento", "Ponle tu nombre a tu estadio."),
     ('marcas_80', "Hasta las ollas patrocinan", "Alcanza 80 de reputación comercial."),
     ('sube_escalon', "Ya no cabemos en el bus", "Haz que tu club suba un escalón de tamaño."),
     ('club_grande', "El barrio nos queda chico", "Lleva a Grande a un club que tomaste más abajo."),
@@ -96,7 +97,8 @@ _CATEGORIAS = {
                  'remontada'),
     'plantel': ('balon_oro', 'fichaje_84', 'goleador_30', 'debut_canterano', 'canteranos_5', 'canterano_80',
                 'capitan_trofeo', 'capitan_50', 'capitan_formado', 'capitan_alpha'),
-    'club': ('millonario', 'temporadas_5', 'temporadas_10', 'ciudad_3', 'ciudad_5', 'estadio_5', 'marcas_80',
+    'club': ('millonario', 'temporadas_5', 'temporadas_10', 'ciudad_3', 'ciudad_5', 'estadio_5', 'padrino_cemento',
+             'marcas_80',
              'sube_escalon', 'club_grande', 'club_gigante', 'cinco_pilares'),
     'historias': ('historia_1', 'historias_12'),
 }

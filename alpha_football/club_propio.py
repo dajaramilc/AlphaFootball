@@ -815,7 +815,7 @@ def anunciar(estado: dict) -> None:
     cp = activo(estado)
     if not cp:
         return
-    from alpha_football import correo as C, noticias as N
+    from alpha_football import correo as C, estadios, noticias as N
     mi = estado['mi_equipo']
     h = HISTORIAS[cp['historia']]
     viejo, liga = cp['reemplazado'], estado.get('liga')
@@ -826,7 +826,7 @@ def anunciar(estado: dict) -> None:
                                          f"{mi.nombre_corto} toma la plaza de {viejo}",
                                          f"Club nuevo en la plaza de {viejo}"),
                    f"Se firmó el acta en {mi.ciudad}: {N.negrita(mi.nombre)} debuta en {getattr(liga, 'nombre', 'la liga')} "
-                   f"y ocupa el puesto que deja {viejo}. Jugará en {cp['estadio'] or 'su propio estadio'}. "
+                   f"y ocupa el puesto que deja {viejo}. Jugará en {estadios.nombre(estado, mi)}. "
                    f"Los jugadores del club saliente ya se repartieron por otros camerinos.",
                    importancia=5, categoria='club', equipos=[mi, viejo_obj])
         if rivales:
@@ -863,7 +863,7 @@ def anunciar(estado: dict) -> None:
                  f"Míster, esto es {mi.nombre}: {h['lema'].lower().rstrip('.')}.\n\n{h['texto']}\n\n"
                  "Nuestra manera de hacer las cosas:\n" + "".join(f"· {p}.\n" for p in h['puntos'])
                  + (f"\nY el clásico es contra {cp['rivales'][0]}. Ese no se negocia." if cp['rivales'] else "")
-                 + f"\nLa casa es {cp['estadio'] or 'nuestro estadio'}. Cuídela.")
+                 + f"\nLa casa es {estadios.nombre(estado, mi)}. Cuídela.")
     except Exception as e:
         logger.error(f"club propio: no se pudo anunciar la fundación: {e}", exc_info=True)
 
@@ -911,13 +911,14 @@ def generar_jornada(estado: dict, rng=None) -> int:
         total += _hito(estado, cp, 'clasico', f"Se estrenó el clásico: {mi.nombre} y {rival}",
                        f"El club recién nacido ya jugó su primer clásico y {como}. Desde hoy, contra {rival} "
                        "nada es un amistoso.")
+    from alpha_football import estadios
     temporada = int(estado.get('temporada', 1) or 1)
     if temporada > 1:
         anios = temporada - 1
         total += _hito(estado, cp, f"aniversario{anios}",
                        f"{mi.nombre} cumple {anios} {'año' if anios == 1 else 'años'}",
                        f"Hace {anios} {'año' if anios == 1 else 'años'} {mi.nombre} no existía: hoy {mi.ciudad} "
-                       f"sopla las velas en {cp['estadio'] or 'su estadio'} y ya casi nadie pregunta por "
+                       f"sopla las velas en {estadios.nombre(estado, mi)} y ya casi nadie pregunta por "
                        f"{cp['reemplazado']}.", importancia=3)
     return total
 

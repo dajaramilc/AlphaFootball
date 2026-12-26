@@ -199,6 +199,9 @@ def _publicar_resultado(estado: dict, liga, c: dict, importancia: int) -> int:
         from alpha_football import rivalidades as RV
         otro = c['vis'] if c['loc'].id == mi.id else c['loc']
         cuerpo += f" El historial contigo al mando de {mi.nombre}: {RV.frase(estado, otro.nombre)}"
+    if mi is not None and mi.id in (c['loc'].id, c['vis'].id):
+        from alpha_football import estadios
+        cuerpo += f" Se jugó en {estadios.nombre(estado, c['loc'])}."
     N.publicar(estado, 'resultado', titular, cuerpo, importancia=importancia, equipos=[c['loc'], c['vis']], clave=clave)
     return 1
 
