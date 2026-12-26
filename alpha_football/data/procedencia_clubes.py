@@ -315,17 +315,8 @@ LIGAS = {
     },
 }
 
-# banco internacional: clubes de copa sin liga en el juego (los alemanes y franceses solo para copas viejas)
+# banco internacional: clubes de copa cuyo país no tiene liga en el juego
 BANCO = {
-    'Bayerna de Munich': 'FC Bayern Munich',
-    'Borussia Dormund': 'Borussia Dortmund',
-    'Paris Saint-Germain Sin Champions': 'Paris Saint-Germain FC',
-    'Bayer Neverkusen': 'Bayer 04 Leverkusen',
-    'Lata Bull Leipzig': 'RB Leipzig',
-    'Salchicha de Frankfurt': 'Eintracht Frankfurt',
-    'Olympique Bullabesa': 'Olympique de Marseille',
-    'AS Paraiso Fiscal': 'AS Monaco FC',
-    'Lille Frio': 'Lille OSC',
     'Benfica Maldito': 'S.L. Benfica',
     'Puerto FC': 'FC Porto',
     'Sporting Sin Gyokeres': 'Sporting CP',

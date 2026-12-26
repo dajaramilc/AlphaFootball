@@ -7,7 +7,11 @@ import re
 from typing import Any
 
 CLUBES = {"Manchester Desunido": "City Rojo", "Man Desunido": "City Rojo", "Santos Dumont B": "Santos Dumont",
-          "Real Madriz": "Real Vardrid", "Real Vadrid": "Real Vardrid", "R. Madriz": "R. Vardrid"}
+          "Real Madriz": "Real Vardrid", "Real Vadrid": "Real Vardrid", "R. Madriz": "R. Vardrid",
+          # clubes que solo existían de relleno en las copas: hoy son el de su liga
+          "Paris Saint-Germain Sin Champions": "Paris Saint-Gayman", "Lata Bull Leipzig": "Leipzig Te Da Alas",
+          "Olympique Bullabesa": "Olympique Marsellesa", "AS Paraiso Fiscal": "Mónaco Casino", "Lille Frio": "Lila",
+          "Peñaroloso": "Penarol Roto", "Boca Amargo": "Boca Grande", "Palmeirras": "Palmerinha"}
 
 
 def _codigo(nombre: str) -> str:

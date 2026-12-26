@@ -21,14 +21,14 @@ _POR_PAIS: dict[str, list[str]] = {
         "Mario Gotzilla", "Jérôme Boatengo", "Bastian Esvainestáiguer", "Stefan Ortegon", "Kai Gol-fantasma",
         "Timo Werner-fallon", "Malick Thiawaii", "Nick Woltemadera", "Brajan Grudazo", "Merlin Rolito",
         "Antonio Lokiger", "Marc Estatua", "Yann Bisseck", "Malick Thiaw", "Robin Gosenazo", "Marc-Oliver Kempfito",
-        "Nicolas Kuhnetico", "Jonathan Klinsmanncito", "Mesut Ozil-retirado", "Thilo Kehrer-quehacer",
+        "Nicolas Kuhnetico", "Jonathan Klinsmanncito", "Mesut Ozil-retirado",
         "Ilkay Gundogan-gundo", "Julian Brandy", "Tjark Seriote", "Mika Barroco", "Leroy Sane-luz",
         "Frans Kratzig-rasguno", "Umut Tu Humo", "Christian Frutilla", "Leandro Morralla", "Tim Drexler Jorge",
         "Nicolo Tresoldi-tres",
     ],
     "Argelia": [
-        "Ramy Bensebaini", "Fares Ghedjemito", "Ibrahim Maza-mazo", "Fares Chaibi-chai", "Amine Gouiri-guiri",
-        "Aissa Mandi-mandarina", "Nabil Bentaleb-talento", "Anis Hadj Moussa-musaka",
+        "Fares Ghedjemito",
+        "Anis Hadj Moussa-musaka",
     ],
     "Argentina": [
         "Juan Martín Lucerito", "Tomás Pochoclo", "Pol Fernet", "Eros Mansedumbre", "Alejandro Martillazo",
@@ -51,8 +51,7 @@ _POR_PAIS: dict[str, list[str]] = {
         "Gaston Benavidez Benavente", "Flaco López", "Anibal Moreno", "Jose Flaco-Lopez", "Hector Villalba-flecha",
         "Emiliano Rigoni-ancla", "Facundo Bonifazi-pase", "Tiago Palacios-pared", "Facundo Waller-muralla",
         "Milton Celiz-celoso", "Lautaro Diaz-rayo", "Claudio Spinelli-espina", "Juan Manuel Tevez-primo",
-        "Maximiliano Barreiro-barro", "Mauro Icardi-flojo", "Enzo Barrenechea-barreno", "Exequiel Palacios-palacete",
-        "Equi Fernandez-equis", "Geronimo Rulli-rulo", "Leonardo Balerdi-balero", "Facundo Medina-zurdito",
+        "Maximiliano Barreiro-barro", "Mauro Icardi-flojo", "Enzo Barrenechea-barreno",
         "Gianluca Prestado", "Alan Varelazo", "Nehuén Perezinho", "Maher Carrizo Carrusel", "Can Buen Güer",
         "Javier Correa de Perro", "Juan Alfarero", "Caín Faraón", "Matías Bendito Seas", "Héctor Fértil",
         "Juan Requemado", "Lisandro Azúcar Gris",
@@ -65,8 +64,8 @@ _POR_PAIS: dict[str, list[str]] = {
         "Nestory Irá Cunda",
     ],
     "Austria": [
-        "Konrad Laimer-corre", "Marcel Sabitzer", "Stefan Poschito", "Michael Svobodita", "Valentino Lazarillo",
-        "Xaver Schlager-cancion", "Christoph Baumgartner-jardinero", "Nicolas Seiwald-selva", "Paul Wanner-wanabi",
+        "Stefan Poschito", "Michael Svobodita", "Valentino Lazarillo",
+        "Paul Wanner-wanabi",
         "Stefan Lainer-lana", "Nikolas Verás Nieve", "Christian Zawieschitzky-zeta", "Justin O More Yo",
     ],
     "Bolivia": [
@@ -91,11 +90,10 @@ _POR_PAIS: dict[str, list[str]] = {
         "Samuel Lino-rapido", "Eder Limitado", "Ficticius Jr", "Rodryguito Pase", "Endricki Bebe", "Raphinhazo Dias",
         "Luiz Felipon", "Alemao Aleman", "John Victorioso", "Leonardo Coelho", "Ricardo Ade", "Helton Leitecito",
         "Gleison Bremer-muro", "Danilo Capitano", "Douglas Luiz", "Carlos Augusto", "Emerson Royal",
-        "Marquinhos Capitano", "Yan Couto", "David Nereseta", "Wesley Wesleyano", "Ederson Motorcito", "Dodo Dodotis",
+        "David Nereseta", "Wesley Wesleyano", "Ederson Motorcito", "Dodo Dodotis",
         "Diego Carlos-tanque", "Junior Messiasnico", "Gabriel Verón", "Willian Bigode", "Leonai Souza-samba",
-        "Neymar Duro-en-fiesta", "Marcelo Gordito", "Alex Sandropastoso", "Lucas Beraldo-beraldito",
-        "Arthur Augusto-carrilero", "Romulo Cardoso-remo", "Kaua Santos-santito", "Vanderson Lateral-lujo",
-        "Caio Henrique-banquero", "Igor Paixao-pasion", "Lucas Rosa-rosado", "Mauro Junior-junior",
+        "Neymar Duro-en-fiesta", "Marcelo Gordito", "Alex Sandropastoso",
+        "Lucas Rosa-rosado", "Mauro Junior-junior",
         "Gabriel Sara-sarita", "Pedro Henrique-enrique", "Vinicius Tobias-tobi", "Marlon Gomes-goma",
         "Pedrinho Pedrito-shakhtar", "Eguinaldo Eguinaldo-ego", "Newerton Newerton-nuevo", "Kauan Elias-elias",
         "Pepê Pepino", "William Gomina", "Luis Guillermito", "Marcos Da Vinci", "Caio Caído Enrique", "Marlon Brando",
@@ -105,15 +103,14 @@ _POR_PAIS: dict[str, list[str]] = {
         "Ilia Gruevski", "Petko Hristovito",
     ],
     "Burkina Faso": [
-        "Issa Kaboré", "Edmond Tapsoba-tapon", "Lassina Traore-tractor",
+        "Issa Kaboré", "Lassina Traore-tractor",
     ],
     "Bélgica": [
         "Kevin De Bronca", "Jeremy Doku-palo", "Leandro Trossardito", "Romeo Lavanda", "Youri Tielemaniaco",
         "Amadou Onanana", "Matz Selfie", "Maxim De Cuypercito", "Thibaut Murois", "Axel Peluca", "Koni De Winterfell",
         "Romelu Lukakazo", "Charles De Ketchupere", "Ignace Van der Brempito", "Eden Hazarrica",
-        "Maarten Vandevoordt-vocal", "Johan Bakayoko-bacalao", "Arthur Theate-teatro", "Michy Batshuayi-batido",
-        "Arthur Vermeeren-verbena", "Arnaud Bodart-bodega", "Nathan Ngoy-ngoyo", "Thomas Meunier-molinero",
-        "Ngalayel Mukau-maullido", "Zeno Debast-debate", "Yorbe Vertessen-vertice", "Dodi Lucas Bacalao",
+
+        "Zeno Debast-debate", "Yorbe Vertessen-vertice", "Dodi Lucas Bacalao",
         "Noah Fernandeau", "Charles van Jugo", "Hans Vanaken-capitan", "Brandon Mechele-mechon", "Joaquin Seys-seis",
         "Romeo Vermant-vermut", "Kyriani Sabbe-sabio", "Hugo Síquico", "Nordin Jackers-jaque", "Jorne Espinilleras",
         "Lynnt Olor", "Matteo Damas Chinas",
@@ -123,10 +120,10 @@ _POR_PAIS: dict[str, list[str]] = {
     ],
     "Camerún": [
         "Andre Manosflojas", "Carlos Balebalazo", "Yvan Neyoucito", "Frank Anguisazo", "Cyril Ngongeado",
-        "Emmanuel Ekongazo", "Christian Kofane-cafe",
+        "Emmanuel Ekongazo",
     ],
     "Canadá": [
-        "Tajon Buchananas", "Alphonso Davies-cohete", "Ali Ahmedito", "Jonathan Davidazo",
+        "Tajon Buchananas", "Ali Ahmedito", "Jonathan Davidazo",
         "Alistair Johnston-juanito", "Stephen San Eustaquio",
     ],
     "Chile": [
@@ -150,21 +147,21 @@ _POR_PAIS: dict[str, list[str]] = {
         "Alvaro Montero Montaña", "Jaminton Campaz Campeon", "Jhojan Julio", "Jorman Campuzano", "Juan Cabalito",
         "Jhon Lucumiedo", "Duvan Zapatazo", "Carlos Terán Terco", "Steven Mendoza Mandioca", "Sebastian Gomez Coxa",
         "Jherson Mosquera", "Wilmar Barrios", "Richard Rios", "Diego Herazo-cumbiambero", "James Rodriguez-vidrio",
-        "Luis Diaz-guajiro", "Davinson Sanchez-tumaco", "Luis Suarez-el-otro", "Jhon Duranazo Raso",
+        "Davinson Sanchez-tumaco", "Luis Suarez-el-otro", "Jhon Duranazo Raso",
         "Dairon Asperilla",
     ],
     "Congo RD": [
         "Yannick Bolasie Bolsa",
     ],
     "Corea del Sur": [
-        "Heung-min Hijo", "Kim Minjae-roto", "Lee Kang-in", "Hwang Bien Bueno", "Lee Han Solo", "Yang Sin Yin",
+        "Heung-min Hijo", "Hwang Bien Bueno", "Lee Han Solo", "Yang Sin Yin",
     ],
     "Costa Rica": [
         "Keylor Navas-banca",
     ],
     "Costa de Marfil": [
         "Didier Drogbado", "Yaya Turé", "Ibrahim Sangarage", "Nicolas Pepetazo", "Evan Ndickazo", "Odilon Kossounote",
-        "Issa Doumbiazo", "Yan Diomande-diamantito", "Hamed Traore-tractor", "Wilfried Singo-cingo", "Karim Con Té",
+        "Issa Doumbiazo", "Wilfried Singo-cingo", "Karim Con Té",
     ],
     "Croacia": [
         "Josko Pasaporte", "Mateo Pasecito", "Borna Sosaso", "Luka Viejic", "Luka Sucic", "Ante Crnacazo",
@@ -183,14 +180,13 @@ _POR_PAIS: dict[str, list[str]] = {
         "Martin Braithwaite Vikingo", "Mads Andersen", "Jannik Vestergaardian", "Victor Kristiansenado",
         "Emiliano Marcondesito", "Oscar Schwartauer", "Mathias Kvistgaardito", "Mads Roerslevita",
         "Rasmus Hojlundito", "Oliver Provstgaardia", "Gustav Isaksenado", "Jens Odgaardito", "Morten Frendrupazo",
-        "Albert Gronbaekito", "Christian Gytkjaerito", "Victor Froholdt-danes", "Rasmus Kristensen-cristal",
-        "Oscar Hojlund-hermanito", "Pierre-Emile Hojbjerg-hielo", "Matt ORiley-irlandes", "Mika Biereth-cerveza",
-        "Marius Broholm-brocoli", "Anton Gaaei-gaita", "Kasper Dolberg-dolar", "Conrad Harder-duro",
+        "Albert Gronbaekito", "Christian Gytkjaerito", "Victor Froholdt-danes",
+        "Anton Gaaei-gaita", "Kasper Dolberg-dolar",
         "Alexander Bah Humbug", "Silas Patito Feo", "Kasper Jogo Bonito", "Victor Almirante Nelson",
     ],
     "Ecuador": [
         "Arboleda Arbolito", "Felix Torres Gemelas", "Jhonny Quinonez", "Enner Valencia Naranja",
-        "Hernan Galindez Galan", "Jordy Caicedo Cacao", "Willian Pacho", "John Yeboahcito", "Cazares Equator",
+        "Hernan Galindez Galan", "Jordy Caicedo Cacao", "John Yeboahcito", "Cazares Equator",
         "Djorkaeff Reasco", "Joel Ordonez-ordenado", "Xavier Arriaga Arriba", "Billy Arcén",
     ],
     "Egipto": [
@@ -207,27 +203,27 @@ _POR_PAIS: dict[str, list[str]] = {
         "Marek Hamsikito", "Stanislav Lobotomka",
     ],
     "Eslovenia": [
-        "Jan Muroblak", "Andres Vombergar", "Kevin Kampl-campo", "Miha Conejo", "Aleks Estoy Acá", "Sven Sunita",
+        "Jan Muroblak", "Andres Vombergar", "Miha Conejo", "Aleks Estoy Acá", "Sven Sunita",
     ],
     "España": [
         "Santi Cazorlita", "Jesús Navajas", "Pedro Rodrigüez-suplente", "Diego Costalazo", "David Silvato",
         "Andrés Iniestita", "David Rayamuro", "Mikel Merino-oro", "Robert Manitos", "Marc Peluca", "Pedro Porrito",
-        "Pau Torreta", "Yeremy Pinito", "Iker Muniain Navarro", "Josep Martinez", "Fabian Ruiz", "Alvaro Morata",
+        "Pau Torreta", "Yeremy Pinito", "Iker Muniain Navarro", "Josep Martinez", "Alvaro Morata",
         "Miguel Gutierrito", "Mario Hermosillo", "Angelino Angelote", "Mario Gilazo", "Pedro Pedrito Viejo",
         "David De Gea-mas", "Juan Mirandita", "Aaron Martincito", "Jacobo Ramonazo", "Alex Vallecito",
         "Alberto Morenazo", "Sergi Robertazo", "Jesus Rodriguito", "Gerard Yepesito", "David De Gea-silla",
-        "Sergio Ramos-pega", "Gabri Veiga-gallego", "Alejandro Grimaldo-zurdazo", "Lucas Vazquez-exmadridista",
-        "Aleix Garcia-metronomo", "Matias Fernandez-Pardo-pardo", "Ansu Fati-fatiga", "Sergi Dominguez-domingo",
+        "Sergio Ramos-pega", "Gabri Veiga-gallego",
+        "Sergi Dominguez-domingo",
         "Samu Rayo Samu", "Borja Saínete", "Altimira Mira Alto", "Fresneda Fresnedal", "Yarek Yarekipa",
         "Mika Mármol Frío", "Nacho Ferri Boat", "Jan Virgilio",
     ],
     "Estados Unidos": [
         "Chris Riquezas", "Weston McKennie", "Timothy Weah", "Yunus Musah", "Christian Pulisic-USA", "Josh Sargento",
-        "Daryl Dikezazo", "Gianluca Busioso", "Malik Tillman-till", "Folarin Balogun-globo", "Sergino Dest-destello",
+        "Daryl Dikezazo", "Gianluca Busioso", "Sergino Dest-destello",
         "Ricardo Pepi-pepino", "Cameron Carter-Vickers-cartero", "Auston Trusty-confiable", "Joshua Windows",
     ],
     "Finlandia": [
-        "Marcus Forssy", "Jesse Joronenazo", "Lukas Hradecky-lento", "Viljami Sinisalo-sinsal",
+        "Marcus Forssy", "Jesse Joronenazo", "Viljami Sinisalo-sinsal",
     ],
     "Francia": [
         "Raphaël Varanda", "Blaise Matuidín", "Olivier Giroudo", "Hugo Llorón", "Franck Riberito", "William Salivazo",
@@ -237,21 +233,19 @@ _POR_PAIS: dict[str, list[str]] = {
         "Aurelien Chuminas", "Eduardo Camavingazo", "Ferland Tronky", "Kylian Mbappenal", "Jules Kouture",
         "Clement Lengletazo", "Thomas Limonier", "Antoine Hombregris", "Dimitri Foulquierda", "Baptiste Santamarina",
         "Florian Lejeunito", "Randy Ntekazo", "Tanguy Nianzouzou", "Lucien Agoumetralla", "Dimitri Payet Jubilado",
-        "Dayot Upamecano", "Kingsley Coman-fino", "Michael Olise-mago", "Pierre Kalulu", "Khephren Thuram",
+        "Kingsley Coman-fino", "Pierre Kalulu", "Khephren Thuram",
         "Benjamin Pavard", "Marcus Thuram", "Mike Maignan-muro", "Theo Hernandez-cohete", "Youssouf Fofana",
-        "Lucas Hernandez", "Ousmane Dembele-mago", "Bradley Barcola", "Desire Doue", "Warren Zaire-Emery",
         "Clement Michelines", "Julien Ponceaudo", "Wilson Odobert", "Illan Mesliercito", "Georginio Rutterd",
         "Pierre Ekwat", "Isaac Lihadji", "Boubakary Soumarecito", "Gonalons Tabique", "Luca Zidanito",
         "Lejeune Clavo", "Jonathan Dubasinazo", "Lucas Perrinazo", "Ange-Yoan Bonnyto", "Adrien Rabiotazo",
         "Christopher Nkunkuazo", "Manu Konecta", "Samuel Gigotazo", "Adrien Tamezazo", "Jean Butezazo",
         "Lucas Da Cunhado", "Maxence Caqueretazo", "Mehdi Dorvalito", "Gregoire Defrelito", "Paul Pogbanned",
-        "Karim Benzemóvil", "Antoine Griezman-mediocre", "Sacha Boey-buey", "Jeanuel Belocian-veloz",
-        "Loic Bade-bache", "Martin Terrier-perrito", "Castello Lukeba-castillo", "El Chadaille Bitshiabu-bicho",
-        "Tidiam Gomis-gomita", "Jean-Matteo Bahoya-bahia", "Elye Wahi-wifi", "Alassane Plea-pleito",
-        "Paul Pogba-regreso", "Félix Mariscal", "Lesley Hugo Chuky",
+        "Karim Benzemóvil", "Antoine Griezman-mediocre",
+        "Alassane Plea-pleito",
+        "Félix Mariscal", "Lesley Hugo Chuky",
     ],
     "Gabón": [
-        "Pierre-Emerick Auba-viejo", "Pierre-Emerick Aubameyang-antifaz", "Mario Lemina-lamina",
+        "Pierre-Emerick Auba-viejo", "Mario Lemina-lamina",
     ],
     "Gales": [
         "Ben Davies-comodin", "Neco Williamsito", "Brennan Johnsonazo", "Aaron Ramseyram", "Ethan Ampadu",
@@ -262,12 +256,12 @@ _POR_PAIS: dict[str, list[str]] = {
         "Yankuba Mintehado", "Dawda Camarada", "Abubakr Barril",
     ],
     "Georgia": [
-        "Georges Mikautadzito", "Khvicha Kvaratskhelia-magia", "Saba Goglichidzito", "Giorgi Kvernadzito",
+        "Georges Mikautadzito", "Saba Goglichidzito", "Giorgi Kvernadzito",
         "Irakli Azarovi-azar",
     ],
     "Ghana": [
         "Thomas Fiesta", "Inaki Billiams", "Joseph Aidoodoo", "Jordan Ayewcito", "Abdul Fatawuau",
-        "Kamaldeen Sulemanita", "Caleb Ekubanana", "Alfred Duncanazo", "Mohammed Salisu-salsa", "Edmund Baidoo-baile",
+        "Kamaldeen Sulemanita", "Caleb Ekubanana", "Alfred Duncanazo", "Edmund Baidoo-baile",
     ],
     "Grecia": [
         "Stefanos Tzimasas", "Odysseas Vlachodormido", "Kostas Tsimikaos", "Christos Mandarina",
@@ -275,13 +269,13 @@ _POR_PAIS: dict[str, list[str]] = {
         "Fotis Ioannidis-griego", "Vangelis Pavo Lidia", "Georgios Vago Anís",
     ],
     "Guinea": [
-        "Mouctar Diakhabyte", "Ilaix Moribundo", "Serhou Guirassy-gol", "Seydouba Cissecito", "Amadou Diawarazo",
+        "Mouctar Diakhabyte", "Ilaix Moribundo", "Seydouba Cissecito", "Amadou Diawarazo",
     ],
     "Guinea Ecuatorial": [
         "Saul Cocotero",
     ],
     "Hungría": [
-        "Dominik Impronunciable", "Callum Stylesito", "Adam Nagyito", "Peter Gulacsi-guante", "Willi Orban-urbano",
+        "Dominik Impronunciable", "Callum Stylesito", "Adam Nagyito",
         "Roland Sallai-salami", "Damir Redecilla",
     ],
     "Indonesia": [
@@ -289,10 +283,9 @@ _POR_PAIS: dict[str, list[str]] = {
     ],
     "Inglaterra": [
         "Jesse Linternard", "Phil Jonesgesto", "Joe Jarrón", "Ashley Joven", "Jamie Vardy-party", "Wayne Runi",
-        "Jude Bellin-gol", "Conor Correlotodo", "Harry Kane-gol", "Lloyd Kelly", "Fikayo Tomori",
+        "Jude Bellin-gol", "Conor Correlotodo", "Lloyd Kelly", "Fikayo Tomori",
         "Ruben Loftus-Cheek", "Tammy Abraham", "Jonathan Rowecito", "Brooke Norton-Cuffito", "Dele Alli-triste",
-        "Carney Chukwuemeka-trabalenguas", "CJ Egan-Riley-egano", "Angel Gomes-goma", "Mason Greenwood-bosque",
-        "Eric Dier-diario", "Freddie Potaje", "Andre Garciola", "Alex Ox Buey", "Jesse Derribado",
+        "Freddie Potaje", "Andre Garciola", "Alex Ox Buey", "Jesse Derribado",
     ],
     "Irlanda": [
         "Caoimhin Kelleherazo", "Mark Traversura", "Jake O'Brienazo", "Seamus Colemanazo", "Gavin Bazunu",
@@ -309,7 +302,7 @@ _POR_PAIS: dict[str, list[str]] = {
     ],
     "Islandia": [
         "Orri Oskarsson", "Jóhann Bergur", "Albert Gudmundssonrisa", "Mikael Ellertssonito", "Bjarki Bjarkasonito",
-        "Hakon Haraldsson-vikingo",
+
     ],
     "Israel": [
         "Weissman Punta", "Oscar Gloukh-glu",
@@ -317,15 +310,15 @@ _POR_PAIS: dict[str, list[str]] = {
     "Italia": [
         "Andrea Pirlito", "Gianluigi Bufón", "Giorgio Chielindro", "Leonardo Bonuchi", "Riccardo Calafiori-roto",
         "Jorginho Abuelo", "Guglielmo Paratodo", "Destiny Udogazo", "Sandro Tonalidad", "Nicolo Savonata",
-        "Olivier Boscaglio", "Gianluigi Donnarumma-muro", "Luca Koleosho", "Wilfried Gnontoy", "Caleb Okolito",
-        "Mario Balotellin", "Emerson Palmieri-palmera", "Issa Dumbo",
+        "Olivier Boscaglio", "Luca Koleosho", "Wilfried Gnontoy", "Caleb Okolito",
+        "Mario Balotellin", "Issa Dumbo",
     ],
     "Jamaica": [
         "Bobby De Cordova-Rojo", "Leon Bailongo",
     ],
     "Japón": [
         "Takehiro Tomiyaso", "Wataru Endo-viejo", "Kaoru Mitomate", "Daichi Kamadita", "Take Kubo-rubik",
-        "Kuryu Matsukito", "Ritsu Doan-don", "Takumi Minamino-minimo", "Tsuyoshi Watanabe-wasabi",
+        "Kuryu Matsukito", "Tsuyoshi Watanabe-wasabi",
         "Reo Hatate-hatatito", "Sota Kitano-quitano", "Kodai Sano y Salvo", "Anrie Persecución",
     ],
     "Kosovo": [
@@ -341,14 +334,13 @@ _POR_PAIS: dict[str, list[str]] = {
         "Bojan Miov", "Stole Dimitrievsky", "Eljif Elmasao",
     ],
     "Mali": [
-        "Yves Bissumazo", "Hamari Moto", "Amadou Haidara-jaiba", "Gaoussou Diarquía", "Gaoussou Día Quité",
+        "Yves Bissumazo", "Hamari Moto", "Gaoussou Diarquía", "Gaoussou Día Quité",
         "Soumaila Diabate-diablo",
     ],
     "Marruecos": [
         "Noussair Mazraouito", "Yasin Ayarigato", "Nayef Aguardiente", "Sofyan Amrabatido", "Abde Ezzalzoulito",
-        "Ilias Akhomachito", "Brahim Diazazo", "Achraf Hakimi-flecha", "Haitam Abaidazo", "Yasser Larouch",
+        "Ilias Akhomachito", "Brahim Diazazo", "Haitam Abaidazo", "Yasser Larouch",
         "Munir El Haddadito", "Neil El Aynaoui-ay", "Adam Masinota", "Zakaria Aboukhlalito",
-        "Eliesse Ben Seghir-segundero", "Nayef Aguerd-aguardiente", "Osame Sahraoui-sahara", "Hamza Igamane-iman",
         "Oussama Targhalline-tarjeta", "Abdellah Guasón",
     ],
     "Montenegro": [
@@ -363,20 +355,20 @@ _POR_PAIS: dict[str, list[str]] = {
     "Nigeria": [
         "Ola Aina-hola", "Christantus Uchepa", "Umar Sadiqaco", "Tani Oluwaseyito", "Chidera Ejukebox",
         "Akor Adamsito", "Samuel Chukwueze", "Joe Aribobo", "Josh Majazo", "Fisayo Dele-Bashirulo",
-        "Ademola Lookmanazo", "Tyronne Ebuehito", "Nathan Tella-tela", "George Ilenikhena-ilegible",
+        "Ademola Lookmanazo", "Tyronne Ebuehito",
         "Victor Osimhen-mascara", "Zaidu Sinusitis", "Tolu Aro de Oro", "Prosper Próspero Año",
     ],
     "Noruega": [
-        "Erling Gasoland", "Martin Odegol", "Orjan Nylandia", "Alexander Gigantoth", "Julian Ryerson",
+        "Erling Gasoland", "Martin Odegol", "Orjan Nylandia", "Alexander Gigantoth",
         "Aune Heggeboso", "Torbjorn Heggemonia", "Marcus Pedersenito", "Leo Ostigardazo", "Morten Thorsbyte",
-        "Antonio Nusa-nube", "Oliver Edvardsen-eduardo", "Hugo Vetlesen-veleta", "Fredrik Aurículas",
+        "Oliver Edvardsen-eduardo", "Hugo Vetlesen-veleta", "Fredrik Aurículas",
         "Andreas Chile de Rup",
     ],
     "Nueva Zelanda": [
         "Chris Troncoso", "Tommy Smithy", "Tim Sin Peine",
     ],
     "Panamá": [
-        "Luis Mejia", "Jose Cordobazo", "Cecilio Waterman-aguado", "Ismael Diaz-panameno", "Amir Murillo-murcielago",
+        "Luis Mejia", "Jose Cordobazo", "Cecilio Waterman-aguado", "Ismael Diaz-panameno",
     ],
     "Paraguay": [
         "Diego Vieira de Mar", "Jorge Recalde Recalentado", "Diego Gomezclado", "Gustavo Gominola",
@@ -394,11 +386,11 @@ _POR_PAIS: dict[str, list[str]] = {
         "Ryan Graven-banco", "Cody Gakpazo", "Matthijs De Tronco", "Joshua Zirkzeazo", "Micky Veloz",
         "Sven Botmanazo", "Bart Verbruguesa", "Jan Paul Van Heckerito", "Joel Veltmano", "Mats Wiefferino",
         "Marco Bizcocho", "Ian Maatsenado", "Donyell Malentendido", "Frenkie De Vidrio", "Daley Cegato",
-        "Donny Van de Banco", "Arnaut Danjumo", "Arnaut Danjumanji", "Memphis Depaycito", "Donyell Malen",
+        "Donny Van de Banco", "Arnaut Danjumo", "Arnaut Danjumanji", "Memphis Depaycito",
         "Teun Koopmeiners", "Stefan de Vrij", "Denzel Dumfries", "Tijjani Reijnders", "Zian Flemming", "Joël Piroe",
         "Crysencio Summervill", "Jenson Seeltz", "Tim Krulazo", "Tahith Chong", "Azor Matusiwazo", "Sam Beukemazo",
-        "Noa Langosta", "Marten De Roonco", "Tijjani Noslinea", "Thijs Dallingazo", "Mark Flekken-flan",
-        "Ernest Poku-poquito", "Jeffrey de Lange-langosta", "Calvin Verdonk-verdura", "Youri Baas-jefe",
+        "Noa Langosta", "Marten De Roonco", "Tijjani Noslinea", "Thijs Dallingazo",
+        "Youri Baas-jefe",
         "Davy Klaassen-clasico", "Steven Casa del Monte", "Owen Vino y Dal", "Dies Diez Gansos",
         "Aaron Bouwman-obrero", "Jerdy Schouten-escudo", "Guus Til-tilde", "Lutsharel Trufa", "Sven Mi Mansión",
         "Ryan Flamingo-flamenco", "Nick Oliva", "Ruben van Bombón", "Isaac Bobadilla", "Luciano Valente-valiente",
@@ -420,10 +412,10 @@ _POR_PAIS: dict[str, list[str]] = {
         "Rafael Racimos", "Gonçalo Paciencia Poca", "João Silbido", "Ricardo Cuaresma", "Pepe Patadón",
         "Ruben Murallas", "Bernardo Bosquecito", "Matheus Nuñito", "Diogo Corredor", "Bruno Penaldes",
         "Joao Felixazo", "Pedro Neto-rapido", "Renato Veigarrote", "Alvaro Djalito", "Thierry Correita",
-        "Andre Almeidita", "Nuno Moreira Portugues", "Raphael Guerreirito", "Joao Palhinha-tractor",
-        "Rafael Leao-turbo", "Nuno Mendes-cohete", "Vitinha Motor", "Joao Neves", "Goncalo Ramos", "Bebé Muela",
+        "Andre Almeidita", "Nuno Moreira Portugues",
+        "Rafael Leao-turbo", "Bebé Muela",
         "Ricardo Pereirita", "Francisco Conceicaozinho", "Nuno Tavaresco", "Vitinha Vitinhazo", "Pedro Pereirazo",
-        "Dany Motazo", "Fabio Silva-portugues", "Tiago Santos-santon", "Andre Gomes-abrigado", "Felix Correia-correa",
+        "Dany Motazo",
         "Rafa Raya Fina", "Tomás Arañazo", "Bruma Neblina", "Manu Silbido", "Samuel Sudoroso", "Gonçalo Mora Entera",
         "Diogo Costa-muro", "Alberto Acantilado", "Francisco Morocho", "Martim Fernandiño", "Cláudio Ramillete",
         "Rui Silva-leon", "Goncalo Inacio-zurdo", "Eduardo Quaresma-cuaresma", "Nuno Santos Pecados",
@@ -434,7 +426,7 @@ _POR_PAIS: dict[str, list[str]] = {
         "Jorthy Mokasín",
     ],
     "Rep. Checa": [
-        "Petr Chequeado", "Ladislav Paquetazo", "Ales Mateju-ju", "Patrik Schick-chic", "Matej Kovar-kovacho",
+        "Petr Chequeado", "Ladislav Paquetazo", "Ales Mateju-ju", "Matej Kovar-kovacho",
     ],
     "República Dominicana": [
         "Pablo Padrenuestro",
@@ -443,12 +435,12 @@ _POR_PAIS: dict[str, list[str]] = {
         "Radu Dragusin", "Ionut Raduloso", "Andrei Ratiuuu", "Adrian Berbecito", "Dennis Man-hombre",
     ],
     "Rusia": [
-        "Arsen Zakhariano", "Matvey Safonov", "Aleksandr Golovin-golondrina",
+        "Arsen Zakhariano",
     ],
     "Senegal": [
         "Ismaila Sarrampion", "Idrissa Gueyeperro", "Iliman Ndiayeah", "Pape Sarr-rapido", "Pape Gueyeton",
         "Pathe Cissterna", "Nico Fallon", "Amath Ndiayecito", "Amadou Coundoulazo", "Boulaye Diamante",
-        "Cher Ndourmido", "Assane Diaorama", "Demba Thiamazo", "Keita Baldazo", "Lamine Camara-camarita",
+        "Cher Ndourmido", "Assane Diaorama", "Demba Thiamazo", "Keita Baldazo",
         "Ibrahima Babieca", "Ismail Jakobs-jacobo", "Mamadou Diakhon-diacono",
     ],
     "Serbia": [
@@ -459,29 +451,29 @@ _POR_PAIS: dict[str, list[str]] = {
     "Suecia": [
         "Dejan Pelusa", "Lucas Bergvall", "Anthony Elangosta", "Victor Lindelento", "Carl Starfeltro",
         "Williot Swedbergamota", "Isak Hienazo", "Emil Holmsito", "Noel Tornquistito", "Zlatan Ibrahimo-viejito",
-        "Samuel Dahl-sueco", "Hugo Larsson-largo", "Benjamin Nygren-negro", "Matteo Vino Lof",
+        "Samuel Dahl-sueco", "Benjamin Nygren-negro", "Matteo Vino Lof",
     ],
     "Suiza": [
         "Dylan Guiso", "Manuel Alkansio", "Fabian Schartazo", "Dan Ndoyito", "Ricardo Rodriguezuela",
-        "Eray Comercial", "Ruben Vargasolina", "Djibril Sowtware", "Gregor Kobel-muro", "Yann Sommer-gato",
-        "Zeki Amdounidos", "Simon Sohmnoliento", "Remo Freulerazo", "Benjamin Siegristo", "Aurele Amenda-enmienda",
-        "Philipp Kohn-cono", "Denis Zakaria-zanahoria", "Jordan Lo Tumba", "Andrej Vaso Lleno", "Dominik Schmidcito",
+        "Eray Comercial", "Ruben Vargasolina", "Djibril Sowtware", "Yann Sommer-gato",
+        "Zeki Amdounidos", "Simon Sohmnoliento", "Remo Freulerazo", "Benjamin Siegristo",
+        "Jordan Lo Tumba", "Andrej Vaso Lleno", "Dominik Schmidcito",
     ],
     "Togo": [
         "Kévin Bomba",
     ],
     "Turquía": [
         "Altay Bayindirazo", "Ferdi Kadiogluten", "Arda Gülercito", "Kenan Yildiz-joya", "Hakan Calhanoglu",
-        "Zeki Celiko", "Emirhan Ilkhanazo", "Salih Ozcan-ozono", "Can Uzun-usted", "Berke Ozer-ozono",
+        "Zeki Celiko", "Emirhan Ilkhanazo",
         "Baris Alper Yilmaz-baron", "Ugurcan Cakir-cakiri", "Yunus Akgun-yunque", "Abdulkerim Bardakci-bardo",
         "Eren Elmali-manzana", "Gunay Guvenc-guante", "Kazımcan Karate", "Berat Luz Tenue",
     ],
     "Túnez": [
-        "Hannibal Mejbriri", "Anis Ben Slimanito", "Ellyes Skhiri-esqui", "Sebastian Tounekti-tunecino", "Alaa Gramo",
+        "Hannibal Mejbriri", "Anis Ben Slimanito", "Sebastian Tounekti-tunecino", "Alaa Gramo",
     ],
     "Ucrania": [
         "Oleksandr Zinchenco", "Vitalii Mykolenkito", "Misha Tronco", "Andriy Lunito", "Viktor Chiguanki",
-        "Nazariy Rusnak", "Artem Dovbykazo", "Ruslan Malinovskazo", "Ilya Zabarnyi-ucraniano", "Anatoliy Turbina",
+        "Nazariy Rusnak", "Artem Dovbykazo", "Ruslan Malinovskazo", "Anatoliy Turbina",
         "Georgiy Sudoku", "Mykola Matviyenko-matador", "Valeriy Bondar-bondad", "Dmytro Riznyk-riesgo",
         "Oleksandr Caravana", "Dmytro Kryskiv-crisis", "Yehor Nazarena", "Maryan Sueco Falso", "Kiril Fesyun-fiesta",
     ],
@@ -518,13 +510,8 @@ PAIS_CLUB: dict[str, str] = {
     "Bayerna de Munich": "Alemania",
     "Borussia Dormund": "Alemania",
     "Bayer Neverkusen": "Alemania",
-    "Lata Bull Leipzig": "Alemania",
     "Salchicha de Frankfurt": "Alemania",
-    "Paris Saint-Germain Sin Champions": "Francia",
     "Paris Saint-Gayman": "Francia",
-    "Olympique Bullabesa": "Francia",
-    "AS Paraiso Fiscal": "Francia",
-    "Lille Frio": "Francia",
     "Benfica Maldito": "Portugal",
     "Puerto FC": "Portugal",
     "Sporting Sin Gyokeres": "Portugal",

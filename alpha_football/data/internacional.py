@@ -223,89 +223,11 @@ DATOS_LIBERTADORES = {
     # v3.7.0: Boca y Palmeiras viven en sus ligas (Boca Grande, Palmerinha); fuera del banco.
 }
 
+# Solo clubes cuyo país no tiene liga en el juego: los alemanes y franceses viven en la suya.
 DATOS_CHAMPIONS = {
-    "Bayerna de Munich": {
-        "pais": "Alemania", "ciudad": "Munich", "estrellas": 4.8, "estilo_dt": "flickismo", "balance": 50000000,
-        "jugadores": [
-            ("Manuel", "Neuer-muro", "POR", 86, "lider", 38),
-            ("Sven", "Ulreich", "POR", 75, None, 36),
-            ("Dayot", "Upamecano", "DEF", 84, "rustico", 26),
-            ("Kim", "Minjae-roto", "DEF", 84, "rustico", 28),
-            ("Alphonso", "Davies-cohete", "DEF", 85, "pulmon_de_hierro", 24),
-            ("Joshua", "Kimmichismo", "DEF", 87, "lider", 29),
-            ("Raphael", "Guerreirito", "DEF", 80, None, 31),
-            ("Konrad", "Laimer-corre", "DEF", 80, "pulmon_de_hierro", 27),
-            ("Jamal", "Musialazo", "MED", 87, "regateador", 22),
-            ("Leon", "Goretzka-gym", "MED", 83, None, 29),
-            ("Aleksandar", "Pavlovic", "MED", 80, None, 21),
-            ("Joao", "Palhinha-tractor", "MED", 83, "rustico", 29),
-            ("Harry", "Kane-gol", "DEL", 89, "lider", 31),
-            ("Serge", "Gnabry", "DEL", 83, None, 29),
-            ("Michael", "Olise-mago", "DEL", 84, "regateador", 23),
-            # v3.7.0 relleno copas: plantel a 20+
-            ("Jonathan", "Tah-muralla", "DEF", 84, "rustico", 29),
-            ("Sacha", "Boey-buey", "DEF", 78, None, 24),
-            ("Tom", "Bischof-obispo", "MED", 79, None, 20),
-            ("Lennart", "Karl-wunderkind", "MED", 76, "regateador", 17),
-            ("Luis", "Diaz-guajiro", "DEL", 85, "regateador", 28),
-        ],
-    },
-    "Borussia Dormund": {
-        "pais": "Alemania", "ciudad": "Dortmund", "estrellas": 4.3, "estilo_dt": "cruyffismo", "balance": 35000000,
-        "jugadores": [
-            ("Gregor", "Kobel-muro", "POR", 85, None, 27),
-            ("Alexander", "Meyer", "POR", 72, None, 34),
-            ("Nico", "Schlotterbeck", "DEF", 83, "rustico", 25),
-            ("Niklas", "Sule-tanque", "DEF", 82, "rustico", 29),
-            ("Julian", "Ryerson", "DEF", 79, "pulmon_de_hierro", 27),
-            ("Waldemar", "Anton", "DEF", 80, None, 28),
-            ("Ramy", "Bensebaini", "DEF", 79, None, 29),
-            ("Yan", "Couto", "DEF", 79, None, 22),
-            ("Emre", "Can-capitan", "MED", 81, "lider", 30),
-            ("Marcel", "Sabitzer", "MED", 81, None, 30),
-            ("Felix", "Nmecha", "MED", 79, None, 24),
-            ("Pascal", "Gross", "MED", 80, None, 33),
-            ("Julian", "Brandt-mago", "MED", 83, "regateador", 28),
-            ("Serhou", "Guirassy-gol", "DEL", 84, "pulmon_de_hierro", 28),
-            ("Karim", "Adeyemi-rayo", "DEL", 81, "regateador", 23),
-            ("Donyell", "Malen", "DEL", 80, None, 26),
-            ("Maximilian", "Beier", "DEL", 78, None, 22),
-            # v3.7.0 relleno copas: plantel a 20+
-            ("Salih", "Ozcan-ozono", "MED", 75, None, 27),
-            ("Carney", "Chukwuemeka-trabalenguas", "MED", 77, None, 21),
-            ("Fabio", "Silva-portugues", "DEL", 77, None, 23),
-        ],
-    },
     # v3.7.0: Juventus (Piamonte Calcio), Inter y Milan pasaron a data/seriea.py (Serie A).
-    "Paris Saint-Germain Sin Champions": {
-        "pais": "Francia", "ciudad": "Paris", "estrellas": 4.7, "estilo_dt": "cruyffismo", "balance": 60000000,
-        "jugadores": [
-            ("Gianluigi", "Donnarumma-muro", "POR", 87, None, 25),
-            ("Matvey", "Safonov", "POR", 78, None, 25),
-            ("Marquinhos", "Capitano", "DEF", 86, "lider", 30),
-            ("Willian", "Pacho", "DEF", 82, "rustico", 23),
-            ("Lucas", "Hernandez", "DEF", 82, None, 28),
-            ("Nuno", "Mendes-cohete", "DEF", 84, "pulmon_de_hierro", 22),
-            ("Achraf", "Hakimi-flecha", "DEF", 85, "pulmon_de_hierro", 26),
-            ("Vitinha", "Motor", "MED", 85, None, 24),
-            ("Warren", "Zaire-Emery", "MED", 82, None, 18),
-            ("Joao", "Neves", "MED", 84, None, 20),
-            ("Fabian", "Ruiz", "MED", 83, None, 28),
-            ("Lee", "Kang-in", "MED", 80, "regateador", 23),
-            ("Ousmane", "Dembele-mago", "DEL", 85, "regateador", 27),
-            ("Bradley", "Barcola", "DEL", 83, "regateador", 22),
-            ("Khvicha", "Kvaratskhelia-magia", "DEL", 86, "regateador", 23),
-            ("Goncalo", "Ramos", "DEL", 81, None, 23),
-            ("Desire", "Doue", "DEL", 80, "regateador", 19),
-            # v3.7.0 relleno copas: plantel a 20+
-            ("Lucas", "Chevalier-caballero", "POR", 82, None, 24),
-            ("Ilya", "Zabarnyi-ucraniano", "DEF", 81, "rustico", 23),
-            ("Lucas", "Beraldo-beraldito", "DEF", 78, None, 21),
-            ("Senny", "Mayulu-joya", "MED", 75, None, 19),
-        ],
-    },
     "Benfica Maldito": {
-        "pais": "Portugal", "ciudad": "Lisboa", "estrellas": 4.0, "estilo_dt": "flickismo", "balance": 25000000,
+        "lugar": 3, "pais": "Portugal", "ciudad": "Lisboa", "estrellas": 4.0, "estilo_dt": "flickismo", "balance": 25000000,
         "jugadores": [
             ("Vangelis", "Pavo Lidia", "DEL", 82, None, 28),
             ("Fredrik", "Aurículas", "MED", 81, None, 31),
@@ -332,7 +254,7 @@ DATOS_CHAMPIONS = {
         ],
     },
     "Puerto FC": {
-        "pais": "Portugal", "ciudad": "Oporto", "estrellas": 4.0, "estilo_dt": "haramball", "balance": 22000000,
+        "lugar": 4, "pais": "Portugal", "ciudad": "Oporto", "estrellas": 4.0, "estilo_dt": "haramball", "balance": 22000000,
         "jugadores": [
             ("Diogo", "Costa-muro", "POR", 86, "lider", 27),
             ("Victor", "Froholdt-danes", "MED", 82, None, 20),
@@ -359,158 +281,8 @@ DATOS_CHAMPIONS = {
         ],
     },
     # ── v3.7.0 relleno copas: clubes europeos para completar la Champions (RELLENO_CHAMPIONS) ──
-    "Bayer Neverkusen": {
-        "pais": "Alemania", "ciudad": "Leverkusen", "estrellas": 4.2, "estilo_dt": "fullbackismo", "balance": 30000000,
-        "jugadores": [
-            ("Mark", "Flekken-flan", "POR", 81, None, 32),
-            ("Janis", "Blaswich", "POR", 74, None, 34),
-            ("Edmond", "Tapsoba-tapon", "DEF", 82, "rustico", 26),
-            ("Jeanuel", "Belocian-veloz", "DEF", 73, None, 20),
-            ("Loic", "Bade-bache", "DEF", 80, None, 25),
-            ("Alejandro", "Grimaldo-zurdazo", "DEF", 84, "regateador", 30),
-            ("Lucas", "Vazquez-exmadridista", "DEF", 78, "pulmon_de_hierro", 34),
-            ("Arthur", "Augusto-carrilero", "DEF", 75, None, 22),
-            ("Exequiel", "Palacios-palacete", "MED", 82, None, 27),
-            ("Robert", "Andrich-cresta", "MED", 80, "rustico", 31),
-            ("Aleix", "Garcia-metronomo", "MED", 80, None, 28),
-            ("Malik", "Tillman-till", "MED", 79, "regateador", 23),
-            ("Ibrahim", "Maza-mazo", "MED", 76, None, 19),
-            ("Equi", "Fernandez-equis", "MED", 77, None, 23),
-            ("Patrik", "Schick-chic", "DEL", 82, None, 29),
-            ("Christian", "Kofane-cafe", "DEL", 74, None, 19),
-            ("Martin", "Terrier-perrito", "DEL", 78, None, 28),
-            ("Nathan", "Tella-tela", "DEL", 77, "regateador", 26),
-            ("Eliesse", "Ben Seghir-segundero", "DEL", 78, "regateador", 20),
-            ("Ernest", "Poku-poquito", "DEL", 75, None, 21),
-        ],
-    },
-    "Lata Bull Leipzig": {
-        "pais": "Alemania", "ciudad": "Leipzig", "estrellas": 4.0, "estilo_dt": "kloppismo", "balance": 28000000,
-        "jugadores": [
-            ("Peter", "Gulacsi-guante", "POR", 79, "lider", 35),
-            ("Maarten", "Vandevoordt-vocal", "POR", 76, None, 23),
-            ("Willi", "Orban-urbano", "DEF", 81, "lider", 32),
-            ("Castello", "Lukeba-castillo", "DEF", 81, None, 22),
-            ("El Chadaille", "Bitshiabu-bicho", "DEF", 74, None, 20),
-            ("David", "Raum-espacio", "DEF", 80, "pulmon_de_hierro", 27),
-            ("Lukas", "Klostermann-claustro", "DEF", 77, None, 29),
-            ("Ridle", "Baku-bakalao", "DEF", 78, None, 27),
-            ("Xaver", "Schlager-cancion", "MED", 80, "rustico", 27),
-            ("Amadou", "Haidara-jaiba", "MED", 77, None, 27),
-            ("Christoph", "Baumgartner-jardinero", "MED", 79, None, 26),
-            ("Kevin", "Kampl-campo", "MED", 76, None, 34),
-            ("Nicolas", "Seiwald-selva", "MED", 78, "pulmon_de_hierro", 24),
-            ("Assan", "Ouedraogo-ouija", "MED", 75, None, 19),
-            ("Antonio", "Nusa-nube", "DEL", 79, "regateador", 20),
-            ("Romulo", "Cardoso-remo", "DEL", 76, None, 23),
-            ("Johan", "Bakayoko-bacalao", "DEL", 79, "regateador", 22),
-            ("Conrad", "Harder-duro", "DEL", 76, None, 20),
-            ("Tidiam", "Gomis-gomita", "DEL", 73, None, 19),
-            ("Yan", "Diomande-diamantito", "DEL", 76, "regateador", 18),
-        ],
-    },
-    "Salchicha de Frankfurt": {
-        "pais": "Alemania", "ciudad": "Frankfurt", "estrellas": 3.8, "estilo_dt": "flickismo", "balance": 22000000,
-        "jugadores": [
-            ("Michael", "Zetterer-zeta", "POR", 77, None, 30),
-            ("Kaua", "Santos-santito", "POR", 74, None, 22),
-            ("Robin", "Koch-cocinero", "DEF", 80, "lider", 29),
-            ("Arthur", "Theate-teatro", "DEF", 79, "rustico", 25),
-            ("Nathaniel", "Brown-marron", "DEF", 77, "pulmon_de_hierro", 22),
-            ("Rasmus", "Kristensen-cristal", "DEF", 77, None, 28),
-            ("Aurele", "Amenda-enmienda", "DEF", 74, None, 22),
-            ("Nnamdi", "Collins-coctel", "DEF", 74, None, 21),
-            ("Mario", "Gotze-gotita", "MED", 78, "regateador", 33),
-            ("Ellyes", "Skhiri-esqui", "MED", 79, "pulmon_de_hierro", 30),
-            ("Hugo", "Larsson-largo", "MED", 79, None, 21),
-            ("Oscar", "Hojlund-hermanito", "MED", 74, None, 20),
-            ("Fares", "Chaibi-chai", "MED", 77, "regateador", 22),
-            ("Can", "Uzun-usted", "MED", 78, None, 19),
-            ("Jonathan", "Burkardt-burka", "DEL", 80, None, 25),
-            ("Michy", "Batshuayi-batido", "DEL", 76, None, 32),
-            ("Jean-Matteo", "Bahoya-bahia", "DEL", 76, "regateador", 20),
-            ("Ritsu", "Doan-don", "DEL", 79, "regateador", 27),
-            ("Elye", "Wahi-wifi", "DEL", 75, None, 22),
-            ("Ansgar", "Knauff-knock", "DEL", 76, "pulmon_de_hierro", 23),
-        ],
-    },
-    "Olympique Bullabesa": {
-        "pais": "Francia", "ciudad": "Marsella", "estrellas": 4.0, "estilo_dt": "dezerbismo", "balance": 26000000,
-        "jugadores": [
-            ("Geronimo", "Rulli-rulo", "POR", 81, "lider", 33),
-            ("Jeffrey", "de Lange-langosta", "POR", 72, None, 27),
-            ("Leonardo", "Balerdi-balero", "DEF", 80, "rustico", 26),
-            ("Facundo", "Medina-zurdito", "DEF", 79, None, 26),
-            ("Nayef", "Aguerd-aguardiente", "DEF", 80, None, 29),
-            ("CJ", "Egan-Riley-egano", "DEF", 74, None, 22),
-            ("Emerson", "Palmieri-palmera", "DEF", 76, None, 31),
-            ("Amir", "Murillo-murcielago", "DEF", 77, "pulmon_de_hierro", 29),
-            ("Pierre-Emile", "Hojbjerg-hielo", "MED", 81, "lider", 30),
-            ("Geoffrey", "Kondogbia-condor", "MED", 78, "rustico", 32),
-            ("Arthur", "Vermeeren-verbena", "MED", 77, None, 20),
-            ("Angel", "Gomes-goma", "MED", 78, "regateador", 25),
-            ("Matt", "ORiley-irlandes", "MED", 79, None, 24),
-            ("Bilal", "Nadir-nadie", "MED", 73, None, 21),
-            ("Mason", "Greenwood-bosque", "DEL", 83, "regateador", 24),
-            ("Pierre-Emerick", "Aubameyang-antifaz", "DEL", 80, None, 36),
-            ("Igor", "Paixao-pasion", "DEL", 79, "regateador", 25),
-            ("Amine", "Gouiri-guiri", "DEL", 79, None, 25),
-            ("Neal", "Maupay-maullido", "DEL", 73, None, 29),
-            ("Hamed", "Traore-tractor", "DEL", 75, None, 25),
-        ],
-    },
-    "AS Paraiso Fiscal": {
-        "pais": "Francia", "ciudad": "Mónaco", "estrellas": 3.9, "estilo_dt": "cruyffismo", "balance": 25000000,
-        "jugadores": [
-            ("Lukas", "Hradecky-lento", "POR", 80, "lider", 35),
-            ("Philipp", "Kohn-cono", "POR", 76, None, 27),
-            ("Thilo", "Kehrer-quehacer", "DEF", 78, None, 28),
-            ("Mohammed", "Salisu-salsa", "DEF", 78, "rustico", 26),
-            ("Vanderson", "Lateral-lujo", "DEF", 80, "pulmon_de_hierro", 24),
-            ("Caio", "Henrique-banquero", "DEF", 78, None, 28),
-            ("Kassoum", "Ouattara-guatemala", "DEF", 72, None, 21),
-            ("Eric", "Dier-diario", "DEF", 77, None, 31),
-            ("Christian", "Mawissa-mayonesa", "DEF", 74, None, 20),
-            ("Denis", "Zakaria-zanahoria", "MED", 80, "lider", 28),
-            ("Lamine", "Camara-camarita", "MED", 79, None, 21),
-            ("Aleksandr", "Golovin-golondrina", "MED", 80, "regateador", 29),
-            ("Paul", "Pogba-regreso", "MED", 77, None, 32),
-            ("Maghnes", "Akliouche-joyero", "MED", 80, "regateador", 23),
-            ("Takumi", "Minamino-minimo", "MED", 78, None, 30),
-            ("Mamadou", "Coulibaly-coliflor", "MED", 74, None, 21),
-            ("Folarin", "Balogun-globo", "DEL", 80, None, 24),
-            ("Ansu", "Fati-fatiga", "DEL", 76, "regateador", 22),
-            ("George", "Ilenikhena-ilegible", "DEL", 74, None, 19),
-            ("Mika", "Biereth-cerveza", "DEL", 77, None, 22),
-        ],
-    },
-    "Lille Frio": {
-        "pais": "Francia", "ciudad": "Lille", "estrellas": 3.7, "estilo_dt": "anchelottismo", "balance": 20000000,
-        "jugadores": [
-            ("Berke", "Ozer-ozono", "POR", 78, None, 25),
-            ("Arnaud", "Bodart-bodega", "POR", 72, None, 27),
-            ("Aissa", "Mandi-mandarina", "DEF", 77, "lider", 34),
-            ("Nathan", "Ngoy-ngoyo", "DEF", 77, None, 22),
-            ("Thomas", "Meunier-molinero", "DEF", 77, None, 33),
-            ("Romain", "Perraud-perro", "DEF", 76, None, 28),
-            ("Tiago", "Santos-santon", "DEF", 77, "pulmon_de_hierro", 23),
-            ("Calvin", "Verdonk-verdura", "DEF", 75, None, 28),
-            ("Benjamin", "Andre-capitan", "MED", 79, "lider", 35),
-            ("Nabil", "Bentaleb-talento", "MED", 77, None, 30),
-            ("Ayyoub", "Bouaddi-bodoque", "MED", 78, None, 18),
-            ("Hakon", "Haraldsson-vikingo", "MED", 79, "regateador", 22),
-            ("Ngalayel", "Mukau-maullido", "MED", 75, None, 21),
-            ("Osame", "Sahraoui-sahara", "MED", 76, "regateador", 24),
-            ("Andre", "Gomes-abrigado", "MED", 75, None, 32),
-            ("Olivier", "Giroud-girasol", "DEL", 78, "lider", 38),
-            ("Hamza", "Igamane-iman", "DEL", 77, None, 22),
-            ("Matias", "Fernandez-Pardo-pardo", "DEL", 77, "regateador", 20),
-            ("Felix", "Correia-correa", "DEL", 75, None, 24),
-            ("Marius", "Broholm-brocoli", "DEL", 72, None, 20),
-        ],
-    },
     "Sporting Sin Gyokeres": {
-        "pais": "Portugal", "ciudad": "Lisboa", "estrellas": 4.0, "estilo_dt": "flickismo", "balance": 24000000,
+        "lugar": 11, "pais": "Portugal", "ciudad": "Lisboa", "estrellas": 4.0, "estilo_dt": "flickismo", "balance": 24000000,
         "jugadores": [
             ("Rodrigo", "Zalamero", "MED", 82, None, 27),
             ("Luis", "Suarez-el-otro", "DEL", 82, None, 29),
@@ -537,7 +309,7 @@ DATOS_CHAMPIONS = {
         ],
     },
     "Ajax de Amsterdamnada": {
-        "pais": "Países Bajos", "ciudad": "Amsterdam", "estrellas": 3.8, "estilo_dt": "cruyffismo", "balance": 18000000,
+        "lugar": 12, "pais": "Países Bajos", "ciudad": "Amsterdam", "estrellas": 3.8, "estilo_dt": "cruyffismo", "balance": 18000000,
         "jugadores": [
             ("Marc", "Estatua", "POR", 82, None, 34),
             ("Julian", "Brandy", "MED", 82, None, 30),
@@ -563,7 +335,7 @@ DATOS_CHAMPIONS = {
         ],
     },
     "PSV Eindhofen": {
-        "pais": "Países Bajos", "ciudad": "Eindhoven", "estrellas": 3.9, "estilo_dt": "flickismo", "balance": 20000000,
+        "lugar": 13, "pais": "Países Bajos", "ciudad": "Eindhoven", "estrellas": 3.9, "estilo_dt": "flickismo", "balance": 20000000,
         "jugadores": [
             ("Ivan", "Perisic-veterano", "DEL", 81, "pulmon_de_hierro", 37),
             ("Mauro", "Junior-junior", "DEF", 81, None, 27),
@@ -590,7 +362,7 @@ DATOS_CHAMPIONS = {
         ],
     },
     "Feyenoord de Rottendam": {
-        "pais": "Países Bajos", "ciudad": "Rotterdam", "estrellas": 3.8, "estilo_dt": "kloppismo", "balance": 17000000,
+        "lugar": 14, "pais": "Países Bajos", "ciudad": "Rotterdam", "estrellas": 3.8, "estilo_dt": "kloppismo", "balance": 17000000,
         "jugadores": [
             ("Tsuyoshi", "Watanabe-wasabi", "DEF", 78, "rustico", 29),
             ("Luciano", "Valente-valiente", "MED", 77, "regateador", 23),
@@ -618,7 +390,7 @@ DATOS_CHAMPIONS = {
         ],
     },
     "Club Brujas": {
-        "pais": "Bélgica", "ciudad": "Brujas", "estrellas": 3.6, "estilo_dt": "anchelottismo", "balance": 15000000,
+        "lugar": 15, "pais": "Bélgica", "ciudad": "Brujas", "estrellas": 3.6, "estilo_dt": "anchelottismo", "balance": 15000000,
         "jugadores": [
             ("Yann", "Sommer-gato", "POR", 84, None, 38),
             ("Hans", "Vanaken-capitan", "MED", 81, "lider", 34),
@@ -645,7 +417,7 @@ DATOS_CHAMPIONS = {
         ],
     },
     "Celtic de Glasgow Lluvioso": {
-        "pais": "Escocia", "ciudad": "Glasgow", "estrellas": 3.6, "estilo_dt": "artetismo", "balance": 16000000,
+        "lugar": 16, "pais": "Escocia", "ciudad": "Glasgow", "estrellas": 3.6, "estilo_dt": "artetismo", "balance": 16000000,
         "jugadores": [
             ("Alistair", "Johnston-juanito", "DEF", 78, "pulmon_de_hierro", 28),
             ("Cameron", "Carter-Vickers-cartero", "DEF", 78, "rustico", 28),
@@ -672,7 +444,7 @@ DATOS_CHAMPIONS = {
         ],
     },
     "Galatasaray Kebab": {
-        "pais": "Turquía", "ciudad": "Estambul", "estrellas": 4.0, "estilo_dt": "anchelottismo", "balance": 24000000,
+        "lugar": 17, "pais": "Turquía", "ciudad": "Estambul", "estrellas": 4.0, "estilo_dt": "anchelottismo", "balance": 24000000,
         "jugadores": [
             ("Victor", "Osimhen-mascara", "DEL", 85, "pulmon_de_hierro", 27),
             ("Lucas", "Torreira-torrija", "MED", 81, "rustico", 30),
@@ -698,7 +470,7 @@ DATOS_CHAMPIONS = {
         ],
     },
     "Lata Bull Salzburgo": {
-        "pais": "Austria", "ciudad": "Salzburgo", "estrellas": 3.4, "estilo_dt": "kloppismo", "balance": 13000000,
+        "lugar": 18, "pais": "Austria", "ciudad": "Salzburgo", "estrellas": 3.4, "estilo_dt": "kloppismo", "balance": 13000000,
         "jugadores": [
             ("Haris", "Tabaquito", "DEL", 76, None, 32),
             ("Dominik", "Schmidcito", "DEF", 75, None, 28),
@@ -725,7 +497,7 @@ DATOS_CHAMPIONS = {
         ],
     },
     "Dinamo de Zagreb Ajedrez": {
-        "pais": "Croacia", "ciudad": "Zagreb", "estrellas": 3.3, "estilo_dt": "anchelottismo", "balance": 11000000,
+        "lugar": 19, "pais": "Croacia", "ciudad": "Zagreb", "estrellas": 3.3, "estilo_dt": "anchelottismo", "balance": 11000000,
         "jugadores": [
             ("Dion", "Beljo-bello", "DEL", 78, None, 24),
             ("Mislav", "Orsai", "DEL", 75, None, 33),
@@ -752,7 +524,7 @@ DATOS_CHAMPIONS = {
         ],
     },
     "Shakhtar Donetsko": {
-        "pais": "Ucrania", "ciudad": "Donetsk", "estrellas": 3.4, "estilo_dt": "dezerbismo", "balance": 12000000,
+        "lugar": 20, "pais": "Ucrania", "ciudad": "Donetsk", "estrellas": 3.4, "estilo_dt": "dezerbismo", "balance": 12000000,
         "jugadores": [
             ("Mykola", "Matviyenko-matador", "DEF", 77, "lider", 30),
             ("Valeriy", "Bondar-bondad", "DEF", 75, "rustico", 27),
@@ -792,9 +564,6 @@ RELLENO_CHAMPIONS: list[str] = [
     "Club Brujas", "Celtic de Glasgow Lluvioso", "Galatasaray Kebab", "Lata Bull Salzburgo",
     "Dinamo de Zagreb Ajedrez", "Shakhtar Donetsko",
 ]
-# Alemania y Francia tienen liga propia (data/alemania.py, data/francia.py): sus clubes del banco quedan en
-# DATOS_CHAMPIONS solo para las copas ya sorteadas de partidas viejas.
-EN_LIGA_PROPIA = frozenset(n for n, d in DATOS_CHAMPIONS.items() if d.get('pais') in ('Alemania', 'Francia'))
 RELLENO_LIBERTADORES: list[str] = [
     "Colo Colo Roto", "Olimpia Abuelo", "Universitario de la U", "Bolivar Sin Aire",
 ]
@@ -803,12 +572,8 @@ RELLENO_LIBERTADORES: list[str] = [
 _NOMBRES_CORTOS_INTL = {
     "Colo Colo Roto": "Colo Colo", "Olimpia Abuelo": "Olimpia",
     "Bolivar Sin Aire": "Bolívar", "Universitario de la U": "Universitario",
-    "Bayerna de Munich": "Bayerna", "Borussia Dormund": "Dormund",
-    "Paris Saint-Germain Sin Champions": "PSG",   # v3.7.0: sin italianos (Serie A)
     "Benfica Maldito": "Benfica", "Puerto FC": "Puerto",
     # v3.7.0 relleno copas
-    "Bayer Neverkusen": "Neverkusen", "Lata Bull Leipzig": "Leipzig", "Salchicha de Frankfurt": "Frankfurt",
-    "Olympique Bullabesa": "Marsella", "AS Paraiso Fiscal": "Monaco", "Lille Frio": "Lille",
     "Sporting Sin Gyokeres": "Sporting", "Ajax de Amsterdamnada": "Ajax", "PSV Eindhofen": "PSV",
     "Feyenoord de Rottendam": "Feyenoord", "Club Brujas": "Brujas", "Celtic de Glasgow Lluvioso": "Celtic",
     "Galatasaray Kebab": "Galatasaray", "Lata Bull Salzburgo": "Salzburgo",
@@ -831,7 +596,7 @@ def _construir_pool(datos_dict: dict, id_base: int) -> list[Equipo]:
     equipos = []
     for idx, (nombre, meta) in enumerate(datos_dict.items()):
         try:
-            team_id = id_base + idx * 60
+            team_id = id_base + meta.get("lugar", idx) * 60   # 'lugar': su puesto de siempre, para no cambiarle el código a sus jugadores
             jugadores = _construir_jugadores(meta.get("jugadores", []), team_id)
             eq = Equipo(
                 nombre=nombre,

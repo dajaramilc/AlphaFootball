@@ -541,7 +541,10 @@ def _pinta(g, club, nivel, partes, yaw, t, sube, chico, zoom):
             d = (D[ini] + D[ini + 1] + D[ini + 2] + D[ini + 3]) / 4
         else:
             d = sum(D[ini:ini + nv]) / nv
-        items.append((d - c['cerca'], 0, c))
+        q = c['cerca']
+        if d < 0 and -30 < q < 0:             # los cerros y muros del fondo, vistos desde atrás, quedan delante
+            q = -q
+        items.append((d - q, 0, c))
     for a in _ARB:
         items.append((a[1] * cy * _CP - a[0] * sy * _CP - 2 * _SP, 1, a))
     if not chico:
@@ -669,7 +672,20 @@ ZOOM = {'pista': .9, 'abierta': .9, 'kop': .93, 'torres': .93, 'mastiles': .93, 
         'mosaico': .86, 'murcielago': .82, 'membrana': .88, 'rueda': .88, 'cubo': .9, 'columnas': .84, 'tapa': .89,
         'acero': .82, 'imperio': .87, 'violeta': .87, 'cuatro_torres': .81, 'olas': .81, 'arcos': .76,
         'puerto': .84, 'disco': .86, 'celtico': .8, 'tambor': .86, 'palmeral': .88, 'cerro': .87, 'cemento': .83,
-        'diablo': .81}
+        'diablo': .81,
+        **dict.fromkeys(('general', 'camp', 'arena', 'bombo', 'lamas', 'corona', 'ola', 'vidrio', 'muro_vidrio', 'aletas', 'redonda'), 1.0)}
+
+
+def _zoom_de(club) -> float:
+    """Lo que hay que alejarse para que el nivel 5 quepa entero: lo pone la tabla o, si no está, se mide."""
+    k = _clave_forma(club)
+    if k not in ZOOM:
+        pts = _geometria(k, 5, colores(club), ('', 'A'), True)['pts']
+        f, _s, _c, _y = _camara(92, 71, yaw_de(club), 1.0)
+        q = [f(*p) for p in pts]
+        ZOOM[k] = min(1.0, 36 / max(1, 71 * .53 - min(p[1] for p in q)), 32 / max(1, max(p[1] for p in q) - 71 * .53),
+                      45 / max(abs(p[0] - 46) for p in q))
+    return ZOOM[k]
 
 
 def dibujar(surface, rect, club, nivel, partes, yaw, t, sube=1.0, chico=False, zoom=None):
@@ -677,7 +693,7 @@ def dibujar(surface, rect, club, nivel, partes, yaw, t, sube=1.0, chico=False, z
     rect = pygame.Rect(rect)
     if rect.w < 2 or rect.h < 2:
         return
-    zoom = (zoom or (1.15 if chico else 1.0)) * ZOOM.get(_clave_forma(club), 1.0)
+    zoom = (zoom or (1.15 if chico else 1.0)) * _zoom_de(club)
     dentro = surface.get_rect().contains(rect)
     g = surface.subsurface(rect) if dentro else pygame.Surface(rect.size, 0, surface)
     _pinta(g, club, nivel, partes, yaw, t, sube, chico, zoom)

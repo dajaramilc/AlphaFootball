@@ -753,8 +753,7 @@ def clasificados(estado: dict, tipo: str) -> list:
         en_ligas.add(club_real(club_propio.reemplazado(estado)))
     relleno, datos = _datos_intl(tipo)
     pool = _pool(estado, tipo)
-    from alpha_football.data.internacional import EN_LIGA_PROPIA
-    extra = sorted((n for n in pool if n not in relleno and n not in EN_LIGA_PROPIA), key=lambda n: -_ovr(pool[n]))
+    extra = sorted((n for n in pool if n not in relleno), key=lambda n: -_ovr(pool[n]))
     for nombre in relleno + extra:
         if nombre in pool and club_real(nombre) not in en_ligas:
             agregar(nombre, _ovr(pool[nombre]), (datos.get(nombre) or {}).get('pais', ''), 'internacional')

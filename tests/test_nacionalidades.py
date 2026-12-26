@@ -81,8 +81,7 @@ def test_pool_internacional_nacionalizado():
     from alpha_football import competiciones as CP
     e = estado_carrera('premier')
     pool = CP._pool(e, 'champions')
-    kane = next(j for eq in pool.values() for j in eq.jugadores if j.nombre_completo == "Harry Kane-gol")
-    assert kane.nacionalidad == "Inglaterra"
+    assert "Bayerna de Munich" not in pool          # los que tienen liga viven solo en ella
     assert all(j.nacionalidad for eq in pool.values() for j in eq.jugadores)
 
 

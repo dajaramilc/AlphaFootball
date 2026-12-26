@@ -661,7 +661,7 @@ def _cuenca_estadio(k, n, cl, nom, ancho):
     techo_ = d.get('techo')
     if techo_ and n > 3:
         r += _techo_cuenco(F, techo_, n, H, borde, pista)
-    c = dict(F=F, n=n, H=H, borde=borde, cl=cl, pista=pista, o=max(q[1] for q in usados))
+    c = dict(ancho=ancho, F=F, n=n, H=H, borde=borde, cl=cl, pista=pista, o=max(q[1] for q in usados))
     for extra in d.get('x', ()):
         r += extra(c)
     if n == 1:
@@ -671,7 +671,7 @@ def _cuenca_estadio(k, n, cl, nom, ancho):
     z0, z1 = max(.4, hf * .16), max(4.6, hf * .7)
     if d.get('letras'):
         z0, z1 = d['letras'][0] * hf, max(4.4, d['letras'][1] * hf)
-    L = letrero(F, o, z0, z1, nom, 21, ancho)
+    L = letrero(F, o, z0, z1, nom, d.get('ancho_letras', 21), ancho)
     for q in L:
         q['cerca'] = d.get('cerca_letras', 4)
     return r + L
@@ -1479,3 +1479,15 @@ NIVELES = {
     'diablo': ['Una grada con tridente', 'El óvalo bajo', 'Segundo piso y faroles',
         'Los techos curvos', 'Faroles para verlo desde el cielo'],
 }
+
+
+# ════════════════════════════════════════════════════════════ la tercera tanda (estadio_piezas_a, _b, _c y _d)
+def _sumar():
+    from alpha_football.ui import estadio_piezas_mas as X
+    X.reunir()
+    for destino, nuevos in ((CLUBES, X.CLUBES), (FIG, X.FIG), (CUENCOS, X.CUENCOS), (TITULOS, X.TITULOS), (NIVELES, X.NIVELES)):
+        destino.update(nuevos)
+    ARMA.update({k: (lambda n, cl, nom, ancho, _k=k: _cuenca_estadio(_k, n, cl, nom, ancho)) for k in X.CUENCOS})
+
+
+_sumar()

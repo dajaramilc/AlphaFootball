@@ -91,15 +91,14 @@ def correr_scroll(estado: dict, clave_off: str, idx: int, visibles: int, total: 
 
 def _backfill_internacionales(db: dict) -> None:
     """
-    v0.8.8: asegura que la DB del editor tenga las "ligas" internacionales editables
-    ('libertadores' y 'champions'). Útil para bases editadas viejas que no las traían.
+    v0.8.8: las "ligas" internacionales editables ('libertadores' y 'champions') tienen solo los clubes de
+    relleno, los que no juegan ninguna liga. Los que ya viven en una (Bayerna, Piamonte…) se editan allá.
     """
     try:
         from alpha_football.data.internacional import get_pool_libertadores, get_pool_champions
-        if not db.get('libertadores'):
-            db['libertadores'] = [eq.to_dict() for eq in get_pool_libertadores()]
-        if not db.get('champions'):
-            db['champions'] = [eq.to_dict() for eq in get_pool_champions()]
+        for clave, pool in (('libertadores', get_pool_libertadores), ('champions', get_pool_champions)):
+            propios = {edicion.nombre_de_fabrica(c): c for c in db.get(clave) or [] if isinstance(c, dict)}
+            db[clave] = [propios.get(eq.nombre) or eq.to_dict() for eq in pool()]
     except Exception as e_intl:
         logger.error(f"Error al inicializar equipos internacionales en editor: {e_intl}")
 

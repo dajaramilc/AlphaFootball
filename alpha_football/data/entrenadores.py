@@ -65,7 +65,6 @@ DT_REALES: dict[str, tuple[str, str]] = {
     # ── Champions (data/internacional.py) ──
     "Bayerna de Munich": ("Vincent Compañía", "flickismo"),
     "Borussia Dormund": ("Niko Kovacho", "choloismo"),
-    "Paris Saint-Germain Sin Champions": ("Luis Enriquito", "cruyffismo"),
     "Benfica Maldito": ("Marco Silbato", "anchelottismo"),
     "Puerto FC": ("Francesco Farolillo", "dezerbismo"),
     # v3.7.0 Europa: clubes nuevos de las 1ª de 12 (Premier, LaLiga, Serie A).

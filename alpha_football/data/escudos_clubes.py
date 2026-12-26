@@ -301,11 +301,6 @@ ESCUDOS = {
     'Colón Perdido': ('redondo', 'ajedrez', 'iniciales'),
 
     # ── Banco internacional (clubes de copa)
-    'Paris Saint-Germain Sin Champions': ('anillo', 'franja', 'eiffel'),
-    'Lata Bull Leipzig': ('apaisado', 'mitades', 'toro'),
-    'Olympique Bullabesa': ('redondo', 'liso', 'iniciales', 'estrellas1'),
-    'AS Paraiso Fiscal': ('clasico', 'sesgo', 'iniciales', 'corona'),
-    'Lille Frio': ('octogono', 'jefe', 'lirio'),
     'Benfica Maldito': ('redondo', 'mitades', 'aguila'),                     # águila sobre la rueda
     'Puerto FC': ('suizo', 'bastones', 'dragon'),                            # el dragón
     'Sporting Sin Gyokeres': ('clasico', 'aros', 'leon'),
@@ -336,7 +331,7 @@ SIN_LETRAS = {
     'Emelec Sin Luz': 'rayo', 'Independiente del Valle de Lagrimas': 'montana',
     'Borussia Dormund': 'abeja', 'Músicos de Bremen': 'gallo', 'Schalke Cero Puntos': 'martillos', 'Hannover 69': 'caballo',
     'Dinamo Dresdentista': 'engranaje', 'Karlsruido': 'castillo',
-    'Olympique Marsellesa': 'ancla', 'Olympique Bullabesa': 'ancla', 'Montepelado': 'montana',
+    'Olympique Marsellesa': 'ancla', 'Montepelado': 'montana',
     'Ángeles Caídos': 'aguila', 'Nueva York Cheesecake': 'puente', 'Feyenoord de Rottendam': 'barco',
     'Universitario de la U': 'buho',
 }

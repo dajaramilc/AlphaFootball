@@ -5,6 +5,7 @@ os.environ['SDL_VIDEODRIVER'] = 'dummy'
 os.environ['SDL_AUDIODRIVER'] = 'dummy'
 import pygame; pygame.init()
 random.seed(13)
+SEMILLA_SIN_CAMBIOS = 2
 screen = pygame.display.set_mode((1280, 720))
 
 from alpha_football import energia as E
@@ -486,6 +487,7 @@ def _test_final_ids_duplicados_no_cruzan_energia():
     liga = _liga(); a, b = liga.equipos[0], liga.equipos[1]
     for j in a.jugadores: j.id, j.energia = 0, 100          # como los reemplazos generados (id 0)
     once = engine._once_titular(a)
+    random.seed(SEMILLA_SIN_CAMBIOS)      # si el azar mete un cambio, el que entra sí gasta energía
     engine.simular_partido(a, b)
     assert all(j.energia == 100 for j in a.jugadores if j not in once), "un suplente con id repetido gastó energía"
     assert len({j.id for j in a.jugadores}) == len(a.jugadores)

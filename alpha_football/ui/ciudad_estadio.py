@@ -144,7 +144,10 @@ def pintar(g: pygame.Surface, cam, x: Solido) -> None:
         a = b = z = 0.0
         for p in pts[ini:ini + nv]:
             a, b, z = a + p[0], b + p[1], z + p[2]
-        items.append((c['cerca'] * k - (h0 * a + i0 * b + j0 * z) / nv, i))
+        lejos_, q = (h0 * a + i0 * b + j0 * z) / nv, c['cerca']
+        if lejos_ < 0 and -30 < q < 0:        # el cerro del fondo, visto desde atrás, queda delante
+            q = -q
+        items.append((q * k - lejos_, i))
     items.sort()
 
     tonos: dict = {}

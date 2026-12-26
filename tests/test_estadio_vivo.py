@@ -38,6 +38,18 @@ def formas_y_niveles():
         E.dibujar(s, s.get_rect(), 'FC Farcelona', 4, ('', 'Camp Noob'), .3, 1.0, sube=sube)
 
 
+def cada_club_el_suyo():
+    """Los 36 de la última tanda: club que existe, forma que no usa nadie más, título y niveles propios."""
+    from alpha_football.data.estadios_nombres import NOMBRES
+    from alpha_football.ui import estadio_piezas_mas as X
+    assert len(X.CLUBES) == 36 and len(set(X.CLUBES.values())) == 36 and len(P.CLUBES) == 89
+    viejas = {k for c, k in P.CLUBES.items() if c not in X.CLUBES}
+    for club, k in X.CLUBES.items():
+        assert club in NOMBRES and k not in viejas, club
+        assert k in P.FIG and k in P.ARMA and P.TITULOS[k] and len(set(P.NIVELES[k])) == 5, k
+        assert '—' not in P.TITULOS[k] + ''.join(P.NIVELES[k]), k
+
+
 def dentro_del_rect():
     s = pygame.Surface((900, 500))
     for rect in (pygame.Rect(100, 80, 500, 300), pygame.Rect(600, 300, 500, 300)):
@@ -74,6 +86,6 @@ def tiempo():
 
 
 if __name__ == '__main__':
-    for prueba in (formas_y_niveles, dentro_del_rect, cache, tiempo):
+    for prueba in (formas_y_niveles, cada_club_el_suyo, dentro_del_rect, cache, tiempo):
         prueba()
         print('ok', prueba.__name__)

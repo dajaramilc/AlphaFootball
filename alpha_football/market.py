@@ -1050,9 +1050,8 @@ def pool_internacional(estado: Any) -> list:
             if fuerza_liga("libertadores") > user_fuerza:
                 for j in getattr(eq, "jugadores", []):
                     candidatos.append((j, eq, "libertadores"))
-        from alpha_football.data.internacional import EN_LIGA_PROPIA
         for eq in POOL_CHAMPIONS:
-            if eq.nombre not in EN_LIGA_PROPIA and fuerza_liga("champions") > user_fuerza:
+            if fuerza_liga("champions") > user_fuerza:
                 for j in getattr(eq, "jugadores", []):
                     candidatos.append((j, eq, "champions"))
     except Exception as e_pool:
