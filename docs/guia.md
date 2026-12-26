@@ -1,12 +1,14 @@
 # Guía del DT
 
-Cómo funciona Alpha Football por dentro, con los números que usa el juego. Las teclas de cada pantalla están en
-[navegacion.md](navegacion.md), y dentro del juego la tecla **H** abre la ayuda de donde estés.
+Cómo funciona Alpha Football por dentro, con los números que usa el juego. Las teclas y los botones del control están en
+[navegacion.md](navegacion.md), y dentro del juego la tecla **H** (L3 en el control) abre la ayuda de donde estés.
 
 - [Tu primera temporada](#tu-primera-temporada)
 - [El tamaño del club](#el-tamaño-del-club)
 - [El capitán y sus rangos](#el-capitán-y-sus-rangos)
+- [El dinero](#el-dinero)
 - [El partido](#el-partido)
+- [La prensa](#la-prensa)
 - [Ciudad deportiva y cantera](#ciudad-deportiva-y-cantera)
 - [Historias, momentos y logros](#historias-momentos-y-logros)
 - [Fuera de la carrera](#fuera-de-la-carrera)
@@ -86,6 +88,27 @@ partido. Al tercero te lo reclama un compañero; al sexto, el presidente, que ad
 
 El capitán levanta la copa primero.
 
+## El dinero
+
+<img src="img/economia.png" alt="Elección de la economía de la carrera" width="760">
+
+Al llegar a la oficina eliges cómo se maneja la plata, y queda fijo para toda la carrera:
+
+- **Holgada**, para jugar tranquilo. La directiva te da presupuesto nuevo cada temporada según tus resultados, y los agentes no cobran.
+- **Realista**, la recomendada. La caja pasa de un año al otro y la directiva aporta entre el 15 y el 25 % de los ingresos. Al ascender cobras la televisión (20 % al inicio y el resto por jornada) y los sueldos suben un 40 %. El espaldarazo es del 15, 30 o 50 % de los ingresos: si fallas, devuelves el 125 % y pierdes 10 puntos de calificación.
+- **Estricta**, para sufrir. Suma a la realista lo que pasa en la vida real:
+  - Mantener el club cuesta el 25 % de los ingresos al año.
+  - Sueldos, fichajes y agentes (10 % por compra) no pueden pasar del 70 % de los ingresos.
+  - Perder mucho en tres años quita 6 puntos. Cerrar en rojo quita 12 y te deja sin fichar.
+  - El banco presta hasta el 30 % de los ingresos, con 10 % de interés, o 25 % si fallas.
+
+**Si la caja se hunde**, la directiva avisa tres jornadas seguidas. A la cuarta en rojo, el presidente pide un préstamo a
+nombre del club: puedes asumir la culpa, prometer un plan o culpar a otro. La deuda se paga en cuotas por jornada, y la mitad
+de cada venta va para allá. También la puedes pagar antes en **Finanzas** (tecla **P**).
+
+**Quien está en rojo vende barato.** Las ofertas que te llegan bajan al 80, 70 y 60 % según las jornadas que lleves así.
+A los demás clubes les pasa lo mismo: los que tienen problemas de caja rebajan a sus jugadores entre un 15 y un 30 %.
+
 ## El partido
 
 <img src="img/partido.png" alt="Partido en vivo" width="760">
@@ -95,8 +118,16 @@ El capitán levanta la copa primero.
 - **Tu segundo entrenador** lee al rival. Las teclas 6 y 7 aceptan sus consejos y la 8 hace el cambio que pide.
 - **Tácticas por bandas**: por dónde atacas, qué banda cargas atrás y dónde presionas. El rival también lo hace, y el pospartido cuenta por dónde llegó cada uno.
 - **Charla de vestuario** en los partidos importantes. Calmar, exigir o motivar, y cada jugador reacciona según su carácter. Repetir siempre el mismo tono cansa.
-- **Penales**: eliges quién patea, a qué lado y a dónde se lanza tu portero.
+- **Penales**: eliges quién patea, a qué lado y a dónde se lanza tu portero. Nadie repite hasta que hayan pateado los once.
+- **Forma**: la flecha de cada jugador dice cómo llega, y cuenta en su rendimiento.
 - **Clásicos y enemigos**: más faltas, más tarjetas y entrada propia.
+
+## La prensa
+
+<img src="img/prensa.png" alt="Rueda de prensa" width="760">
+
+Te preguntan tres medios, y cada uno tiene su opinión de ti. Debajo de cada respuesta dice a quién le gusta y qué
+mueve: el ánimo del plantel, la directiva o el rival. Si prometes algo, te lo recuerdan cuando toque cumplirlo.
 
 ## Ciudad deportiva y cantera
 
@@ -105,6 +136,11 @@ El capitán levanta la copa primero.
 Hay diez instalaciones de cinco niveles: estadio, campo de entrenamiento, academia, clínica, gimnasio, tienda, red de
 ojeadores, residencia, sala de análisis y plaza del hincha. En los niveles 3 y 5 eliges una especialidad, cada edificio admite
 un encargado con sus mañas y hay parejas de edificios que se ayudan. El estadio que construyes es el que se ve en los partidos.
+Las obras tardan meses de verdad: el estadio, entre 3 y 11 según el nivel.
+
+<img src="img/estadio.png" alt="Estadio en 3D" width="760">
+
+Desde la ciudad deportiva, **V** abre tu estadio en 3D, donde también le pones nombre.
 
 En la **cantera** cada chico tiene historia, carácter y ánimo. Su potencial empieza como un rango ancho y se aclara
 con el tiempo. Puedes ponerle plan y mentor, prestarlo o subirlo, y buscar más en el barrio, la región o el extranjero.
@@ -113,7 +149,7 @@ con el tiempo. Puedes ponerle plan y mentor, prestarlo o subirlo, y buscar más 
 
 - **Historias:** doce, por capítulos, con jugadores de tu plantel. Las fichas verdes y rojas dicen qué mueve cada decisión. Quedan en el libro de tu carrera (Oficina › Historias).
 - **Momentos:** 83 escenas para títulos, ascensos, fichajes, debuts y despedidas. Se vuelven a ver en Oficina › Momentos.
-- **Logros:** 61, en cinco grupos. Los que se cuentan muestran cuánto te falta. Están en el historial de carrera (tecla **L**).
+- **Logros:** 63, en cinco grupos. Los que se cuentan muestran cuánto te falta. Están en el historial de carrera (tecla **L**).
 
 ## Fuera de la carrera
 

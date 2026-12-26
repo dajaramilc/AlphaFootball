@@ -1,5 +1,70 @@
 # Cambios
 
+## 0.6.0.4 (26 de diciembre de 2026)
+
+### Control de Xbox y PlayStation
+
+- El juego reconoce el control y dibuja sus botones donde antes salían las teclas: botones, barra inferior, ayudas, avisos y teclado en pantalla. Con el teclado o el ratón vuelven las teclas.
+- Todos los atajos del teclado tienen botón. X, Y y RT (□, △ y R2) hacen los principales de cada pantalla, y con LT (L2) mantenido salen los demás.
+- En el partido: LB y RB cambian la mentalidad, X la velocidad, Y abre la táctica, RT mira al rival y Start pausa.
+- La palanca derecha desplaza, L3 abre la ayuda y R3 el salto a cualquier parte.
+- Opciones › Botones del control permite elegir Xbox o PlayStation a mano. El control inalámbrico de Xbox ya no se confunde con uno de PlayStation.
+- En la táctica en vivo, volver sin haber cambiado nada regresa al partido.
+
+### Dinero
+
+- Tres economías a elegir al llegar a la oficina, también en las carreras ya empezadas. **Holgada**, la de siempre. **Realista**: la caja pasa de un año a otro, la directiva aporta entre 15 y 25 % de los ingresos, y al ascender llega la televisión y los sueldos suben un 40 %. **Estricta**: mantener el club cuesta el 25 % de los ingresos, la plantilla no puede pasar del 70 %, los agentes cobran el 10 %, y perder tres años o cerrar en rojo quita puntos.
+- Tras cuatro jornadas en rojo, el presidente pide un préstamo que se paga en cuotas. Ya no te obliga a vender a tu mejor jugador.
+- El que está en rojo vende barato: a ti te ofrecen menos, y los clubes con problemas de caja rebajan a sus jugadores entre un 15 y un 30 %.
+- Los clubes de Arabia y Estados Unidos pagan sueldos más altos.
+
+### Mercado
+
+- El precio de un traspaso se puede escribir a mano.
+- 207 frases nuevas en las negociaciones.
+- Al fichar, vender o ceder, el contrato se firma en pantalla con su sonido.
+- Un recién fichado solo sale por su cláusula o cedido.
+- Aparecen juveniles nuevos en el mundo cuando se retiran los veteranos.
+
+### Estadios y ciudad deportiva
+
+- Estadios en 3D de cinco niveles, con pantalla propia y nombre a tu gusto. Unos 80 clubes tienen la forma del suyo.
+- La ciudad deportiva se recorre desde el aire, con los colores del club.
+- Las obras tardan meses: el estadio, entre 3 y 11 según el nivel.
+- Las figuras que fichas llegan en avión.
+
+### Partido
+
+- La forma se ve con una flecha de color y cuenta en el rendimiento.
+- En la tanda de penales nadie repite hasta que hayan pateado los once.
+- La charla de vestuario tiene 269 frases y la pantalla se oscurece antes de empezar.
+
+### Prensa
+
+- Sala de prensa nueva con tres medios, cada uno con su opinión de ti. Lo que contestas mueve al plantel, a la directiva y al rival, y las promesas se cobran.
+- Los cambios de patrocinador salen en las noticias.
+
+### Pantallas
+
+- Menú principal con vida y resumen de tu partida.
+- Negociaciones, Oficina, Dirección, Finanzas, Copa nacional, Guardar y la evaluación de fin de temporada, rediseñadas.
+- Espacio pulsa el botón rojo, 1 a 5 cambian de sección, K salta a cualquier parte y S guarda. Las teclas se ven dibujadas en cada botón.
+- Escudos en los resultados y las tablas.
+- Los logros, ahora 63, saltan en pantalla al ganarlos.
+- El editor alcanza todo lo nuevo, y los clásicos se eligen por cercanía o escribiendo el nombre.
+- En Copa nacional, «Mi país» pasa a la tecla P: la M abría el correo.
+
+### Música y sonido
+
+- Tres canciones incluidas, con sus créditos y una presentación al sonar.
+- 18 gritos de gol, público grabado y más efectos.
+
+### Arreglos
+
+- Decisiones del correo que no abrían su pantalla con Enter.
+- Historias que se quedaban trabadas.
+- Letreros encimados y nombres cortos de clubes mal recortados.
+
 ## 0.6.0.3 (25 de diciembre de 2026)
 
 ### Tu club

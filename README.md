@@ -8,7 +8,7 @@
 
 [![Descargar](https://img.shields.io/badge/Descargar-Windows%20y%20Linux-B30024?style=for-the-badge)](https://github.com/dajaramilc/AlphaFootball/releases/latest)
 
-![Versión](https://img.shields.io/badge/versión-0.6.0.3-000000)
+![Versión](https://img.shields.io/badge/versión-0.6.0.4-000000)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-000000?logo=python&logoColor=white)
 ![Pygame](https://img.shields.io/badge/Pygame-2.6-000000)
 ![Plataforma](https://img.shields.io/badge/plataforma-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
@@ -29,15 +29,15 @@ minuto, y los clubes y jugadores son parodias: *Manchester Billete*, *Pool de Hi
 |:---:|:---:|:---:|
 | <img src="docs/img/anim_penales.webp" alt="Un penal que define la tanda" width="270"> | <img src="docs/img/anim_campeones.webp" alt="El campeón baja del avión con la copa" width="270"> | <img src="docs/img/anim_cien_goles.webp" alt="Festejo de los cien goles de un jugador" width="270"> |
 
-## Lo nuevo de la 0.6.0.3
+## Lo nuevo de la 0.6.0.4
 
-- **Tu club crece o se achica.** Cinco pilares y cinco escalones, De barrio a Gigante. Un club pequeño que gana varias veces termina siendo grande, y todo el juego lo nota.
-- **Capitán con rangos de líder**, del Líder 1 al Líder ALPHA. Levanta la copa primero, y si no está a la altura del club, el plantel lo reclama.
-- **Crea tu club**, con siete historias, escudo, uniforme, estadio y rivales.
-- **Doce historias por capítulos** con jugadores de tu plantel.
-- **Ciudad deportiva y cantera** con vida propia.
-- **Retos y Copa Alpha**: catorce situaciones con medallas y torneos a tu medida.
-- **61 logros**, 83 escenas a color, un trofeo propio para cada liga y copa, y 182 técnicos con cara.
+- **Se juega entero con control.** El juego reconoce si es de Xbox o de PlayStation y dibuja sus botones en cada pantalla. Todos los atajos del teclado tienen el suyo.
+- **La plata, más realista.** Tres economías al empezar carrera: holgada, realista y estricta. Si la caja se hunde, el presidente pide un préstamo con condiciones en vez de vender a tu mejor jugador.
+- **Estadios en 3D** con nombre propio, de una grada de barrio a un coliseo. Unos 80 clubes tienen la forma del suyo.
+- **Rueda de prensa con tres medios** que recuerdan lo que dices y lo que prometes.
+- **Todas las secciones rediseñadas**, con las teclas dibujadas en los botones y los escudos en resultados y tablas.
+- **Música y ambiente**: tres canciones incluidas, público grabado y 18 gritos de gol.
+- **Fichajes con firma**: escribes el precio a mano, el club contesta con frases distintas y el contrato se firma en pantalla.
 
 La lista completa está en [CHANGELOG.md](CHANGELOG.md), y cómo funciona cada cosa, en la [guía del DT](docs/guia.md).
 
@@ -50,6 +50,8 @@ La lista completa está en [CHANGELOG.md](CHANGELOG.md), y cómo funciona cada c
 | <img src="docs/img/partido.png" alt="Partido en vivo con una tarjeta amarilla" width="400"> | <img src="docs/img/clasico.png" alt="Entrada de un clásico" width="400"> |
 | **Dirección de equipo** | **Charla de vestuario** |
 | <img src="docs/img/once.png" alt="El once sobre la cancha con la cara de cada titular" width="400"> | <img src="docs/img/charla.png" alt="Charla de vestuario al descanso" width="400"> |
+| **Rueda de prensa** | **Con control** |
+| <img src="docs/img/prensa.png" alt="Rueda de prensa con tres medios y cuatro respuestas" width="400"> | <img src="docs/img/control.png" alt="Plantilla con los botones de PlayStation dibujados" width="400"> |
 
 ### Tu club
 
@@ -60,6 +62,8 @@ La lista completa está en [CHANGELOG.md](CHANGELOG.md), y cómo funciona cada c
 | <img src="docs/img/ciudad.png" alt="Ciudad deportiva en perspectiva" width="400"> | <img src="docs/img/cantera.png" alt="Cantera" width="400"> |
 | **Crea tu club** | **Primer día en el club** |
 | <img src="docs/img/crear_club.png" alt="Acta de fundación de un club propio" width="400"> | <img src="docs/img/primer_dia.png" alt="Llegada del técnico al club" width="400"> |
+| **Tu estadio** | **La economía de la carrera** |
+| <img src="docs/img/estadio.png" alt="Estadio del club en 3D" width="400"> | <img src="docs/img/economia.png" alt="Elección entre economía holgada, realista y estricta" width="400"> |
 
 ### La carrera
 
@@ -81,6 +85,8 @@ La lista completa está en [CHANGELOG.md](CHANGELOG.md), y cómo funciona cada c
 | <img src="docs/img/finanzas.png" alt="Finanzas" width="400"> | <img src="docs/img/objetivos.png" alt="Objetivos" width="400"> |
 | **Plantilla** | **Álbum del club** |
 | <img src="docs/img/plantilla.png" alt="Plantilla y ficha de un jugador" width="400"> | <img src="docs/img/album.png" alt="Leyendas del álbum del club" width="400"> |
+| **Firma de un contrato** | **Copa nacional** |
+| <img src="docs/img/firma.png" alt="Contrato firmándose tras un fichaje" width="400"> | <img src="docs/img/copa_nacional.png" alt="Copa nacional" width="400"> |
 
 </details>
 
@@ -120,12 +126,12 @@ Abre el tema que te interese.
 - El DT rival cambia su plan durante el partido; tu segundo entrenador te lo cuenta, te aconseja y te pide sacar al que está fundido o con amarilla.
 - 40 situaciones de partido con efecto real y animación propia, doce árbitros con carácter, clima y clubes enemigos.
 - Charla de vestuario en los partidos importantes, antes de salir y al descanso: calmar, exigir o motivar. Cada jugador reacciona según su carácter.
-- Tandas de penales jugables: eliges quién patea, a qué lado y a dónde se lanza tu portero.
+- Tandas de penales jugables: eliges quién patea, a qué lado y a dónde se lanza tu portero. Nadie repite hasta que hayan pateado los once.
 - Más de 200 clásicos dentro de las ligas, con entrada propia, más faltas y más tarjetas. Un club puede tener varios.
 - Si el partido es con lluvia, llueve también en las jugadas, los goles y los penales.
 - Quince posiciones, con un puesto natural y hasta cuatro secundarios por jugador. El puesto exacto sale también en el mercado, las negociaciones y los filtros.
 - Ficha completa y comparación de dos jugadores sin salir de la dirección de equipo.
-- Forma en 5 niveles, moral, energía, lesiones, tarjetas y sanciones por competición.
+- Forma en 5 niveles con su flecha, que cuenta en el partido; moral, energía, lesiones, tarjetas y sanciones por competición.
 
 </details>
 
@@ -141,8 +147,10 @@ Abre el tema que te interese.
 <summary><b>Mercado</b></summary>
 
 - Ventanas de fichajes por fechas; el último día de mercado se juega hora a hora.
-- Negociación con contraofertas y respuestas en días, cláusulas, préstamos con el sueldo repartido, agentes libres reales y remates de clubes en quiebra.
+- Negociación con el precio escrito a mano, contraofertas y respuestas en días, cláusulas, préstamos con el sueldo repartido, agentes libres reales y remates de clubes en quiebra.
 - Liberar jugadores pagando su indemnización.
+- Los clubes con problemas de caja rebajan a sus jugadores entre un 15 y un 30 %. En Arabia y Estados Unidos se pagan sueldos más altos.
+- Un recién fichado solo sale por su cláusula o cedido.
 - La IA compra y vende con criterio: cuida su saldo, protege a sus figuras y no revende a quien acaba de llegar.
 - El jugador también decide: una figura casi nunca acepta bajar de nivel, y puede decirte que no o pedir más sueldo.
 - Precios según edad, posición y lesión; ojeador, favoritos e historial de pases.
@@ -152,10 +160,13 @@ Abre el tema que te interese.
 <details>
 <summary><b>Club y dinero</b></summary>
 
+- Tres economías: holgada, realista (la caja pasa de un año a otro y los sueldos suben al ascender) y estricta (mantenimiento, tope de gasto, agentes, sanciones y préstamos con interés).
 - Finanzas con taquilla, patrocinios (marcas de parodia), venta de camisetas, salarios, tope salarial y quiebra. Ningún club arranca una temporada con más de $350M.
+- Préstamo del presidente tras cuatro jornadas en rojo: se paga en cuotas y sin vender a la figura.
 - Historial de transacciones con la fecha de cada movimiento.
 - Cantera con chicos que tienen historia, carácter y ánimo: planes, mentores, préstamos, liga y copa juvenil, captación y decisiones. Su potencial se ve como un rango que se va aclarando.
-- Ciudad deportiva con diez instalaciones de cinco niveles, especialidades, encargados y sucesos. Cada obra cuesta plata y días, y mejora taquilla, entrenos, cantera, lesiones, energía, ánimo, ventas u ojeadores.
+- Estadio en 3D con cinco niveles y el nombre que le pongas.
+- Ciudad deportiva con diez instalaciones de cinco niveles, especialidades, encargados y sucesos. Cada obra cuesta plata y tarda meses, y mejora taquilla, entrenos, cantera, lesiones, energía, ánimo, ventas u ojeadores.
 
 </details>
 
@@ -170,7 +181,7 @@ Abre el tema que te interese.
 - Doce historias por capítulos con jugadores de tu plantel, 113 decisiones y 38 finales.
 - Grandes momentos en escena, con 83 escenas a color y catorce celebraciones de campeón: tu primer día, títulos, ascensos, fichajes, debuts y despedidas, guardados para volver a verlos.
 - Capitán con cinta y seis niveles de mando, desde el que no es líder hasta el Líder ALPHA: sube el rendimiento y el ánimo, y levanta la copa primero. Cada tamaño de club espera un rango.
-- Vestuario y moral, 61 eventos con decisiones y 61 logros.
+- Vestuario y moral, 61 eventos con decisiones y 63 logros, que saltan en pantalla al ganarlos.
 - Álbum del club: leyendas, goleadores, títulos y quién creció más contigo, y cada temporada con su figura, su mejor once, cómo te fue y quién llegó o se fue.
 
 </details>
@@ -180,7 +191,7 @@ Abre el tema que te interese.
 
 - Sección NOTICIAS y feed en el hub: fichajes (ganga, pago generoso, traición y récord de traspaso), liberaciones, rumores, títulos al instante, Balón de Oro, Sudamericano del Año, equipo del año y récords.
 - Desde una noticia se abre la ficha del jugador y se le puede seguir en favoritos.
-- Ruedas de prensa en las que hablas tú, uno de tus jugadores o los dos, con 8 tonos y preguntas según la situación real del partido (grupos, ida y vuelta, pelea por el título, descenso).
+- Ruedas de prensa en las que hablas tú, uno de tus jugadores o los dos, ante tres medios con su propia opinión de ti. Las preguntas salen de la situación real del partido y las promesas se cobran.
 - Correo con acciones directas y resumen de fin de temporada.
 
 </details>
@@ -191,19 +202,19 @@ Abre el tema que te interese.
 - Todo el juego en manga: negro, blanco y rojo, con tres intros animadas que se turnan.
 - Cada figura se parece al futbolista que parodia; el resto usa un set de caras genéricas. También tienen cara los 182 técnicos rivales. Los clubes tienen su color, su camiseta y un escudo reconocible.
 - 281 marcas de parodia con logo.
-- Efectos de sonido al moverse, elegir, entrar y volver. Se apagan en OPCIONES.
+- Tres canciones incluidas, público grabado, 18 gritos de gol y efectos de sonido. Todo se ajusta en OPCIONES.
 
 </details>
 
 <details>
 <summary><b>Calidad de vida</b></summary>
 
-- Se juega entero con teclado, con control o con ratón ([guía](docs/navegacion.md)); la tecla **H** abre la ayuda de cada pantalla y **K** salta a cualquier pantalla, jugador o club.
+- Se juega entero con teclado, con ratón o con control de Xbox o PlayStation, con sus botones dibujados ([guía](docs/navegacion.md)); la tecla **H** abre la ayuda de cada pantalla y **K** salta a cualquier pantalla, jugador o club.
 - Lectura fácil: texto grande, colores para daltónicos y menos movimiento.
 - 5 ranuras de guardado con guardado atómico, checksum y las tres últimas copias.
 - Actualización automática: al abrir, el juego compara su versión con la de GitHub y se actualiza solo.
 - Editor de clubes, colores, camisetas, jugadores, técnicos, ligas, copas y marcas, con deshacer y vuelta a la base original.
-- Música propia, con aviso si no hay ninguna instalada.
+- Puedes sumar tu propia música a la que trae el juego.
 
 </details>
 
@@ -240,7 +251,7 @@ python main.py
 
 Las versiones nuevas llegan solas: al abrir el juego aparece el aviso de actualización.
 
-Música: copia tus pistas (`.mp3`, `.wav`, `.ogg`, `.m4a`) en la carpeta `music/` o impórtalas
+Más música: copia tus pistas (`.mp3`, `.wav`, `.ogg`, `.m4a`) en la carpeta `music/` o impórtalas
 desde YouTube en OPCIONES (necesita `yt-dlp`, que el juego intenta instalar solo, y `ffmpeg`
 en el PATH).
 
@@ -257,7 +268,25 @@ en el PATH).
 | Finanzas | **T** historial de transacciones |
 | Ficha de un jugador ajeno | **F** agregar o quitar de favoritos |
 
-La barra al pie de cada pantalla muestra las teclas principales y la última página de la ayuda (**H**) las trae todas. Los botones del control están en [docs/navegacion.md](docs/navegacion.md).
+La barra al pie de cada pantalla muestra las teclas principales y la última página de la ayuda (**H**) las trae todas. 
+
+### Con control
+
+| Xbox | PlayStation | Hace |
+|:---:|:---:|---|
+| Cruceta o palanca izquierda | Cruceta o palanca izquierda | Mover |
+| A | ✕ | Elegir |
+| B | ○ | Volver |
+| X, Y, RT | □, △, R2 | Los atajos principales de la pantalla |
+| LT + otro botón | L2 + otro botón | Los demás atajos |
+| LB RB | L1 R1 | Cambiar de pestaña; en el partido, la mentalidad |
+| Palanca derecha | Palanca derecha | Desplazar |
+| L3 | L3 o panel táctil | Ayuda |
+| R3 | R3 | Ir a cualquier parte |
+| Menú / Vista | Options / Share | Opciones (pausa en el partido) / correo |
+
+Cada botón de la pantalla enseña cuál le toca. Si el juego no reconoce bien tu control, elige Xbox o PlayStation en
+**Opciones › Botones del control**. El detalle está en [docs/navegacion.md](docs/navegacion.md).
 
 ## Estructura
 
@@ -272,7 +301,8 @@ alpha_football/
   finanzas.py           ingresos, gastos, camisetas, historial de transacciones, quiebra
   market.py, negociacion.py, prestamos.py, mercado_ia.py, dia_final.py   mercado
   noticias.py, noticias_gen.py, rumores.py   noticias
-  prensa.py             ruedas de prensa
+  prensa.py, prensa_efectos.py   ruedas de prensa, medios y promesas
+  economia.py, contraofertas.py   economía de la carrera y respuestas de los clubes
   logros.py, premios.py logros y premios individuales
   copas_nacionales.py   copa de cada país
   ordenes.py, posiciones.py, tacticas_guardadas.py   táctica fina
@@ -285,7 +315,7 @@ alpha_football/
   carriles.py           ataque, defensa y presión por bandas
   aspecto.py, identidad.py   caras de jugadores y técnicos y colores de los clubes
   sonidos.py, audio.py  efectos de los menús y música
-  mando.py              control de juego
+  mando.py, ui/botones_mando.py   control de juego y sus botones dibujados
   forma.py, desarrollo.py, vestuario.py   rendimiento y progreso de los jugadores
   actualizador.py       actualización automática desde GitHub
   save.py               guardado por ranuras
@@ -313,9 +343,19 @@ En Windows con consola cp1252, usa `PYTHONIOENCODING=utf-8` para evitar errores 
 
 ## Créditos
 
-Música de la intro: [Metal Song - Energetic](https://opengameart.org/content/metal-song-energetic), CC0 (dominio
-público), de OpenGameArt. Detalle en `alpha_football/assets/intro/CREDITOS.txt`.
-Los dibujos y los efectos de sonido son propios. Fuentes Teko y Archivo Narrow, con licencia OFL.
+Música, toda CC0 (dominio público), de OpenGameArt:
+
+- [Metal Song - Energetic](https://opengameart.org/content/metal-song-energetic), de The Real Monoton Artist
+- [Race of the Wasp](https://opengameart.org/content/race-of-the-wasp), de OwlishMedia
+- [Hammer of the Berserker](https://opengameart.org/content/rock-music-pack), de Ragnar Random
+
+Público, de freesound.org, recortado y filtrado:
+
+- [Goal!](https://freesound.org/s/189821/) y [Chance](https://freesound.org/s/189823/), de blaukreuz, y [Crowd Cheer](https://freesound.org/s/397434/), de FoolBoyMedia (CC0)
+- [Football-crowd-GOAL](https://freesound.org/s/196461/) y [Football-crowd-chanting](https://freesound.org/s/196284/), de paulw2k ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))
+- [Football Crowd - Near miss ooh 2](https://freesound.org/s/237684/), de Quistard ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/))
+
+Los dibujos y el resto de los efectos de sonido son propios. Fuentes Teko y Archivo Narrow, con licencia OFL.
 
 ## Licencia
 

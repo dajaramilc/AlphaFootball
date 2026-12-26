@@ -2,17 +2,38 @@
 
 ## Botones
 
-| Control (Xbox / PlayStation) | Hace | Tecla |
-|---|---|---|
-| Cruceta, palanca izquierda | Mover el foco (mantener = repite) | Flechas |
-| A / Cruz | Elegir | Enter |
-| B / Círculo | Volver o cerrar el diálogo | Esc |
-| X / Cuadrado | Acción secundaria de la pantalla (la dice la barra) | según pantalla |
-| Y / Triángulo | Ayuda | H |
-| LB RB / L1 R1 | Pestaña anterior / siguiente | ← → donde no hay pestañas dibujadas |
-| LT RT / L2 R2 | Página. En el hub: noticias / cerrar mercado | RePág / AvPág (hub: N, C) |
-| Start / Options | Opciones (en carrera) | O |
-| Select / Share | Correo (en carrera) | M |
+El juego mira qué control conectaste y dibuja sus botones en vez de las teclas: en los botones de la pantalla, la
+barra inferior, las ayudas y los avisos. Al tocar el teclado o mover el ratón vuelven las teclas. Si no acierta,
+**Opciones › Botones del control** deja elegir Xbox o PlayStation.
+
+| Xbox | PlayStation | Hace | Tecla |
+|:---:|:---:|---|---|
+| Cruceta, palanca izquierda | Igual | Mover el foco (mantener = repite) | Flechas |
+| A | ✕ | Elegir | Enter |
+| B | ○ | Volver o cerrar el diálogo | Esc |
+| X, Y, RT | □, △, R2 | Los atajos principales de la pantalla | Según la pantalla |
+| LT mantenido + botón | L2 mantenido + botón | Los demás atajos; la barra los enseña mientras lo mantienes | Según la pantalla |
+| LB RB | L1 R1 | Pestaña anterior / siguiente | Tab |
+| Palanca derecha | Igual | Desplazar listas y textos | Rueda, RePág / AvPág |
+| LT, RT | L2, R2 | Página, donde la pantalla no los usa para otra cosa | RePág / AvPág |
+| L3 | L3, panel táctil | Ayuda | H |
+| R3 | R3 | Ir a cualquier parte | K |
+| Menú | Options | Opciones (en carrera) | O |
+| Vista | Share | Correo (en carrera) | M |
+
+**En el partido**
+
+| Xbox | PlayStation | Hace |
+|:---:|:---:|---|
+| X | □ | Velocidad |
+| Y | △ | Táctica |
+| RT | R2 | Mirar al rival |
+| Menú | Options | Pausa |
+| LB RB | L1 R1 | Mentalidad, más atrás o más adelante |
+| LT + X, LT + Y | L2 + □, L2 + △ | Primer y segundo consejo del segundo entrenador |
+| LT + A | L2 + ✕ | El cambio que pide |
+
+La ficha del jugador está siempre en Y (△). La última página de la ayuda trae todos los botones de la pantalla.
 
 Con teclado, los atajos de siempre siguen. Cambia una cosa: en las pantallas con foco por dirección las
 flechas mueven el foco; si no hay nada en esa dirección, llegan a la pantalla como antes (mes, desplazamiento).
@@ -27,7 +48,9 @@ El sonido de moverse, elegir, entrar y volver lo pone `alpha_football/sonidos.py
 botones: una pantalla nueva no tiene que pedirlo.
 
 `alpha_football/mando.py` traduce el control a teclas, `ui/navegacion.py` mueve el foco sobre los botones
-que se dibujan y `ui/teclado_virtual.py` es el teclado en pantalla. Un botón nuevo hecho con `draw_button`
+que se dibujan y `ui/teclado_virtual.py` es el teclado en pantalla.
+`ui/botones_mando.py` reparte los atajos de `ui/atajos.py` entre los botones y cambia los nombres de teclas por su dibujo
+en cualquier texto: un atajo nuevo solo hay que anotarlo en `atajos.py` y ponerlo en el botón como «VENDER (T)». Un botón nuevo hecho con `draw_button`
 ya entra; uno dibujado a mano necesita `navegacion.registrar(rect)`. Una pantalla con foco propio llama a
 `navegacion.propio()` y un diálogo a `navegacion.modal()`.
 
@@ -46,8 +69,8 @@ mensaje). Las teclas dibujadas de la barra y de los botones salen de `ui/teclas.
 | retos_screen | Dirección (la tanda, propio) | Portada con el protagonista (el foco o la rueda sobre los 14 tomos lo cambia; Enter en el elegido abre su página), JUGAR directo, filtros, página del reto, once de oferta, tanda de penales, final con medallas; el partido usa prepartido y en vivo | ESC en la tanda la abandona sin anotarla |
 | league_screen | Dirección (en cada sección arranca en la tarjeta que manda: Formación, Noticias, Negociar o Resumen) | Barra, correo, tarjetas de Dirección, Oficina, Negociaciones y Finanzas, pestañas y tarjetas de noticias, VER COPA, historial, jugar, +1 día, jornadas, salir. Tab / LB RB cambian de pestaña | — |
 | match_screen | Dirección | Pausa (P), velocidad (V), táctica (T), rival (R), mentalidad, charla del descanso, tanda de penales, cambio por lesión, postpartido | El volumen |
-| copa_screen | Propio | Pestañas, fechas, selector de copa (C / X) | — |
-| career_screen | Propio | Historial, logros (L / X: secciones con ← →), rivales (R), el libro de historias (B) y la ficha del último premiado (V) | — |
+| copa_screen | Propio | Pestañas, fechas, selector de copa (C) | — |
+| career_screen | Propio | Historial, logros (L: secciones con ← →), rivales (R), el libro de historias (B) y la ficha del último premiado (V) | — |
 | rivales_screen | Propio | Lista de rivales, las dos figuras (V, la del rival), volver | — |
 | momento_screen | Propio | Enter o clic: siguiente acto; Esc: saltar | — |
 | momentos_screen | Dirección | Las fotos de tus momentos, volver a verlo, su ficha (V), volver | — |
@@ -56,13 +79,13 @@ mensaje). Las teclas dibujadas de la barra y de los botones salen de `ui/teclas.
 | team_screen | Dirección | Jugadores, banco, reservas, ficha (V), comparar (X), formación, estilo, mentalidad, órdenes (P: 1 a 5 plan, papeles, marca, balón parado y zonas), capitán (C: tarjetas de los candidatos, flechas, Enter o su número; Esc cierra), auto, confirmar, cancelar | — |
 | options_screen | Dirección | Volumen, pantalla completa, importar música y sus resultados, playlist, guardar, volver | — |
 | prepartido_screen | Propio; conferencia por dirección | Jugar, simular, dirección, rival, volver, prensa, charla de vestuario | — |
-| ofertas_screen | Dirección | Ofertas, ficha (V), aceptar, rechazar, contraofertar, monto (X), joyas sin oferta, volver | — |
+| ofertas_screen | Dirección | Ofertas, ficha (V), aceptar, rechazar, contraofertar, monto, joyas sin oferta, volver | — |
 | stats_screen | Dirección | Pestañas (Tab / LB RB), liga / mi equipo, lista (Enter o V, ficha), volver | — |
-| save_slots_screen | Dirección | Slots, volver, salir al menú, borrar (X) | — |
+| save_slots_screen | Dirección | Slots, volver, salir al menú, borrar (Supr) | — |
 | resumen_temporada_screen | Propio | Empezar temporada | — |
 | edit_screen | Dirección | Secciones, listas, campos (con teclado en pantalla), desplegables, archivo | Recorrer listas largas es fila a fila |
 | promo_releg_screen | Propio | Continuar | — |
-| otras_ligas_screen | Propio | País, división, copas (C / X), volver | — |
+| otras_ligas_screen | Propio | País, división, copas (C), volver | — |
 | plantilla_screen | Dirección | Lista, columnas, orden, ficha, préstamos, liberar, dorsal (N), capitán (B) | — |
 | crecimiento_screen (El club) | Dirección | Pestañas Los pilares, La historia y Tu liga (Tab / LB RB), los cinco pilares, el botón que lleva a mejorar el elegido (Enter), volver | — |
 | cantera_screen | Dirección | Pestañas (Tab / LB RB), cartas, subir, plan (P), prestar (T), contrato (C), liberar, decidir (D, y 1 2 3 adentro), partido en viñetas (V), volver | — |
@@ -71,19 +94,22 @@ mensaje). Las teclas dibujadas de la barra y de los botones salen de `ui/teclas.
 | buscador_screen | Dirección | Nombre, filtros, en oferta, orden, resultados, fichar, préstamo, favorito | — |
 | favoritos_screen | Dirección | Buscar, tablero de tarjetas (↑ ↓ de a tres), propuestas (foto = ficha, seguir), fichar, préstamo, ficha, quitar | — |
 | historial_pases_screen | Dirección | Pestañas, filtros, columnas, los tres más caros, pases (↑ ↓; Enter abre la ficha), volver | — |
-| ojeador_screen | Propio | Fichar, ficha (V), favorito (F / X), volver; sin informes, las líneas flojas | — |
-| objetivos_screen | Propio | Reglas (I / X), volver | — |
+| ojeador_screen | Propio | Fichar, ficha (V), favorito (F), volver; sin informes, las líneas flojas | — |
+| objetivos_screen | Propio | Reglas (I), volver | — |
 | correo_screen | Dirección | Mensajes; → va a la decisión o al botón rojo; al volver de otra pantalla sigues en el mismo mensaje; V ficha; texto largo, borrar | — |
 | notificaciones_screen | Dirección | Lo más urgente, los demás papeles, los dos sobres, volver; V ficha | — |
 | noticias_screen | Propio | Lista, ficha, botón de la noticia, favorito | — |
 | despido_screen | Propio | Elegir club | — |
 | finanzas_screen | Dirección | Rescate (P: pagar todo), espaldarazo, historial, volver | — |
 | patrocinios_screen | Dirección | Espacios, ofertas, firmar, prima, negociar, rescindir | — |
-| negociacion_screen | Propio | Ofertar, cláusula, montos (X = teclado), contrato, ficha (V), favorito, volver | X abre el teclado solo en la oferta al club |
-| contrato_dt_screen | Propio | Ofertas, aceptar, rechazar (R / X), volver | — |
+| negociacion_screen | Propio | Ofertar, cláusula, montos (se escriben), contrato, ficha (V), favorito, volver | — |
+| contrato_dt_screen | Propio | Ofertas, aceptar, rechazar (R), volver | — |
 | veredicto_screen | Propio | Continuar | — |
 | historia_screen | Propio | Leer los globos (A), elegir decisión (cruceta y A, o 1 2 3), saltar el diálogo y volver (B) | — |
 | libro_screen | Propio | Elegir historia (↑ ↓), pasar hoja (← →), volver | — |
+| economia_screen | Dirección | Las tres economías, aceptar, volver | — |
+| estadio_screen | Dirección | El estadio en 3D, renombrar (R), volver | — |
+| copa_nacional_screen | Dirección | Países, cuadro, mi país (P), volver | — |
 | gala_balon_screen | Propio | Continuar | — |
 | ofertas_dt_screen | Propio | ↑ ↓ oferta, ← → aceptar / rechazar / volver, V ficha del mejor | — |
 
