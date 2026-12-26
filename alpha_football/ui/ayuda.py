@@ -1186,10 +1186,10 @@ def _ayuda_objetivos(estado: dict) -> list:
     return [      # v4.7.0: por secciones
         _pestanas_finanzas(),
         (O.R_TOP, "Directiva", "Qué pasaría si la temporada cerrara hoy, tu confianza, calificación y pedido."),
-        (O.R_LOCAL, "Local", "Obligatorio: meta de liga, dónde vas y qué te juegas. El botón va al once."),
+        (O.R_LOCAL, "Local", "Obligatorio. La fila de escudos es la tabla de hoy: tú, en negro; la raya roja, el último puesto que cumple."),
         (O.R_AYUDA_META, "Reglas", "Qué pasa si superas, cumples o fallas (tecla I)."),
-        (O.R_FIN, "Finanzas", "Obligatorio: tope de sueldos y saldo mínimo al cierre."),
-        (O.R_INTER, "Internacional", "Extra: meta de copa y fase alcanzada (solo calificación)."),
+        (O.R_FIN, "Finanzas", "Obligatorio. Las rayas rojas: el tope de sueldos y la caja mínima al cierre."),
+        (O.R_INTER, "Internacional", "Extra: el camino de rondas hasta la bandera. En verde y rojo, lo que gana o pierde tu calificación."),
         (O.R_MARCA, "Marca", "Extra: meta de marca de la temporada: +4 / −3 de calificación."),
         (O.R_JUV, "Juveniles", "Extra: meta de juveniles de la temporada: +4 / −3 de calificación."),
         (O.R_CIUDAD, "Ciudad deportiva", "Extra: la obra que pide la directiva: +4 / −3 de calificación. El botón te lleva."),
@@ -1199,35 +1199,40 @@ def _ayuda_objetivos(estado: dict) -> list:
 
 # ---------------------------------------------------------------- correo
 def _ayuda_correo(estado: dict) -> list:
+    if estado.get('ficha_mercado'):
+        return _ayuda_ficha_mercado(estado)
     from alpha_football.ui import correo_screen as C
-    its = [
-        (C.R_LISTA, "Bandeja", "Mensajes recibidos; los no leídos resaltados. Clic o ↑ ↓ para abrir uno."),
-        (R(C.R_MSG.x, C.R_MSG.y, C.R_MSG.width, C._rect_accion().y - C.R_MSG.y - 6), "Mensaje",
-         "Texto completo del mensaje elegido: directiva, jugadores u otros clubes."),
-    ]
-    try:                                   # el botón de acción solo existe si el mensaje elegido lo trae
-        from alpha_football import correo as CO
-        msgs = CO.bandeja(estado)
-        m = msgs[max(0, min(int(estado.get('correo_sel', 0) or 0), len(msgs) - 1))] if msgs else {}
-        if (m.get('accion') or {}).get('pantalla'):
-            its.append((C._rect_accion(), "Acción", "Te lleva a lo que pide el mensaje (negociar, renovar, ofertas...). Enter."))
-    except Exception:
-        pass
-    its.append((C._rect_accion(), "Decisiones", "Algunos mensajes piden decidir: clic o ← → y Enter. Sin responder, se deja pasar."))   # v0.4.10.0
-    its.append((R(C.R_MSG.x, C.R_MSG.y, C.R_MSG.width, C._rect_accion().y - C.R_MSG.y - 6), "Mensajes largos",   # v0.4.27.0
-                "En las listas, el jugador va en negrita. Si no cabe: RePág / AvPág o la rueda del ratón."))
-    its.append((C.R_LISTA, "Forma de tus jugadores",      # v0.4.26.0
-                "Los jugadores de tu club avisan al entrar en racha imparable y al terminarla (con lo que avanzaron)."))
-    its.append((C._volver(), "Volver", "Regresa a NOTIFICACIONES (también ESC)."))
+    msgs = C._mensajes(estado)
+    volver = (C._volver(), "Volver", "Regresa a NOTIFICACIONES (también ESC).")
+    if not msgs:
+        return [(C.R_CARTA, "Sin cartas", "Las cartas llegan con los días. El botón (Enter) te lleva al calendario para avanzarlos."),
+                (C.R_LISTA, "Quién escribirá", "Presidente, jugadores, médico, cantera y otros clubes: cada uno con su cara o su escudo."), volver]
+    m = msgs[max(0, min(int(estado.get('correo_sel', 0) or 0), len(msgs) - 1))]
+    its = [(C.R_LISTA, "Bandeja", "↑ ↓, clic o rueda. Papel claro y punto rojo: sin leer. Arriba, en rojo, lo que espera tu respuesta."),
+           (C.R_MSG, "La carta", "RePág / AvPág o la rueda la bajan si es larga. En las listas, el jugador va en negrita."),
+           (C.R_FOTO, "Quién escribe", "Si la carta trata de un jugador, clic en la foto o V abre su ficha.")]
+    n = len((C._evento_pendiente(m) or {}).get('opciones') or [])
+    if n:
+        its.append((_union(C.rects_evento(n)), "Tú decides", "Clic, o → y Enter. Sin responder, se deja pasar."))   # v0.4.10.0
+    elif (m.get('accion') or {}).get('pantalla'):
+        its.append((C._rect_accion(), "Acción", "Te lleva a lo que pide el mensaje (negociar, renovar, ofertas...). Enter."))
+    its.append((C.R_BORRAR, "Borrar", "Tira la carta (Supr). Si esperaba respuesta, se da por dejada pasar."))
+    its.append(volver)
     return its
 
 
 def _ayuda_notificaciones(estado: dict) -> list:     # v0.4.10.0
+    if estado.get('ficha_mercado'):
+        return _ayuda_ficha_mercado(estado)
     from alpha_football.ui import notificaciones_screen as NS
-    return [(NS.R_MENSAJES, "Mensajes", "Lo personal: lo que te escriben tus jugadores y el presidente."),
-            (NS.R_CORREO, "Correo", "Lo institucional: directiva, secretaría, médicos, cantera, patrocinadores y prensa."),
-            (NS.rect_todos(0), "Ver todos", "Abre la lista completa de ese lado. Clic en un mensaje lo abre directo."),
-            (NS._volver(), "Volver", "Regresa al hub (también ESC).")]
+    sobres = [(NS.rect_todos(0), "Mensajes", "Lo personal: jugadores y presidente. Abre la lista completa."),
+              (NS.rect_todos(1), "Correo del club", "Directiva, secretaría, médicos, cantera, patrocinadores y prensa."),
+              (NS._volver(), "Volver", "Regresa al hub (también ESC).")]
+    if not NS.en_orden(estado):
+        return [(NS.R_PRIMERO, "Nadie escribe", "Avanza el día para que llegue correo, o mira qué te pide la directiva.")] + sobres
+    return [(NS.R_PRIMERO, "Lo más urgente", "Primero lo que decides tú; si no hay, lo que tiene arreglo. Clic o Enter lo abre."),
+            (NS.rect_ficha(), "Quién escribe", "Si trata de un jugador, clic en la foto o V abre su ficha."),
+            (NS.R_GRUPOS, "Lo demás", "Por grupos: decides tú, tiene arreglo, sin leer y lo último. Clic abre cada uno.")] + sobres
 
 
 def _ayuda_noticias(estado: dict) -> list:     # v0.4.23.0
@@ -1239,7 +1244,7 @@ def _ayuda_noticias(estado: dict) -> list:     # v0.4.23.0
                 (_union([rs['anterior'], rs['siguiente']]), "Otro jugador", "Con varios jugadores en la noticia: ← → pasan de uno a otro."),
                 (rs['cerrar'], "Cerrar", "Vuelve a la noticia (Esc o Enter).")]
     return [(NS.R_LISTA, "Lista", "Noticias vigentes, las más recientes primero (mismo día: las importantes). Punto rojo = sin leer."),
-            (NS.R_DETALLE, "Detalle", "Imagen, titular, fecha y cuerpo de la noticia elegida. Al verla queda leída."),
+            (NS.R_DETALLE, "Detalle", "Imagen, titular, fecha y cuerpo de la noticia elegida. Clic en la foto o V: la ficha del jugador."),
             (NS.R_ACCION, "Botón", "Algunas noticias traen un atajo (por ejemplo ver los remates): clic o Enter."),
             (NS.rect_ver_ficha(), "Ver ficha",     # v0.4.27.0
              "Si la noticia trata de un jugador, abre su ficha (Enter). Con varios, ← → pasan de uno a otro."),

@@ -48,8 +48,8 @@ ATAJOS = {
     'historial_pases_screen': "Tab Sección · ← → General/Propio · ↑ ↓ RePág AvPág Pase · V o Enter Ficha · H Ayuda · ESC Volver",
     'ojeador_screen': "Tab Sección · ← → Informe · Enter Fichar · V Ficha · F Favorito · H Ayuda · ESC Volver",
     'objetivos_screen': "Tab Pestaña · I Reglas · H Ayuda · ESC Volver",
-    'correo_screen': "↑ ↓ Mensaje · Enter Ir / Decidir · → Responder · RePág AvPág Texto · O Opciones · H Ayuda · ESC Volver",   # v0.4.27.0
-    'notificaciones_screen': "← → Panel · ↑ ↓ Elegir · Enter Abrir · O Opciones · H Ayuda · ESC Volver",   # v0.4.10.0
+    'correo_screen': "↑ ↓ Mensaje · Enter Ir / Decidir · → Responder · V Ficha · RePág AvPág Texto · O Opciones · H Ayuda · ESC Volver",   # v0.4.27.0
+    'notificaciones_screen': "Flechas Elegir · Enter Abrir · V Ficha · O Opciones · H Ayuda · ESC Volver",   # v0.4.10.0
     'noticias_screen': "↑ ↓ Noticia · RePág AvPág Saltar · Enter Ver ficha / Ir al botón · F Favorito (en la ficha) · O Opciones · H Ayuda · ESC Volver",   # v0.4.27.0
     'despido_screen': "← → Club · Enter Aceptar · H Ayuda",
     'finanzas_screen': "Tab Pestaña · T Movimientos · Enter Elegir · H Ayuda · ESC Volver",   # v0.4.27.0

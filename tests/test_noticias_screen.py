@@ -193,23 +193,23 @@ def test_muestra_la_fecha_real_y_no_temporada_jornada():
     for n in N.lista(e):
         n['fecha_creacion'] = '2026-09-12'
     dibujado = []
-    original = NS.draw_text
-    NS.draw_text = lambda scr, texto, *a, **k: dibujado.append(str(texto))
+    original = NS.M.texto
+    NS.M.texto = lambda scr, texto, *a, **k: (dibujado.append(str(texto)), original(scr, texto, *a, **k))[1]
     try:
         assert _frame(e) is None
     finally:
-        NS.draw_text = original
+        NS.M.texto = original
     assert "sáb 12 sep 2026" in dibujado                        # detalle de la noticia elegida
     assert "sáb 12 sep" in dibujado                             # filas de la lista
     assert not any(t.startswith("Temporada ") for t in dibujado)
     for n in N.lista(e):
         n['fecha_creacion'] = None
     dibujado.clear()
-    NS.draw_text = lambda scr, texto, *a, **k: dibujado.append(str(texto))
+    NS.M.texto = lambda scr, texto, *a, **k: (dibujado.append(str(texto)), original(scr, texto, *a, **k))[1]
     try:
         _frame(e)
     finally:
-        NS.draw_text = original
+        NS.M.texto = original
     assert any(t.startswith("Temporada ") for t in dibujado)    # sin fecha real: respaldo
 
 

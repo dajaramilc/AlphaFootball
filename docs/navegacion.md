@@ -73,8 +73,8 @@ mensaje). Las teclas dibujadas de la barra y de los botones salen de `ui/teclas.
 | historial_pases_screen | Dirección | Pestañas, filtros, columnas, los tres más caros, pases (↑ ↓; Enter abre la ficha), volver | — |
 | ojeador_screen | Propio | Fichar, ficha (V), favorito (F / X), volver; sin informes, las líneas flojas | — |
 | objetivos_screen | Propio | Reglas (I / X), volver | — |
-| correo_screen | Dirección | Mensajes; → va a la decisión o al botón rojo; al volver de otra pantalla sigues en el mismo mensaje; texto largo, borrar | — |
-| notificaciones_screen | Dirección | Mensajes, ver todos, volver | — |
+| correo_screen | Dirección | Mensajes; → va a la decisión o al botón rojo; al volver de otra pantalla sigues en el mismo mensaje; V ficha; texto largo, borrar | — |
+| notificaciones_screen | Dirección | Lo más urgente, los demás papeles, los dos sobres, volver; V ficha | — |
 | noticias_screen | Propio | Lista, ficha, botón de la noticia, favorito | — |
 | despido_screen | Propio | Elegir club | — |
 | finanzas_screen | Dirección | Espaldarazo, historial, volver | — |
