@@ -1,5 +1,22 @@
 # Cambios
 
+## Sin publicar
+
+### Estadios
+
+- 36 clubes más tienen estadio con forma propia, entre ellos tres de Ecuador y tres de Uruguay. Van 87: la lista está en [docs/estadios.md](docs/estadios.md).
+- El estadio de la ciudad deportiva es el mismo que se ve con la tecla V.
+
+### Copas
+
+- Ningún club aparece repetido entre una copa y su liga. En el editor, Champions muestra 12 clubes y Libertadores 4, los que no tienen liga en el juego. Los demás clasifican desde la suya.
+- Las bases editadas y las partidas de antes se arreglan solas al abrirlas: el club repetido pasa al nombre que tiene en su liga.
+
+### Pantallas
+
+- La cancha de balón parado es verde.
+- En Opciones, el botón de la música dice «Ver playlist».
+
 ## 0.6.0.4 (26 de diciembre de 2026)
 
 ### Control de Xbox y PlayStation
@@ -28,7 +45,7 @@
 
 ### Estadios y ciudad deportiva
 
-- Estadios en 3D de cinco niveles, con pantalla propia y nombre a tu gusto. Unos 80 clubes tienen la forma del suyo.
+- Estadios en 3D de cinco niveles, con pantalla propia y nombre a tu gusto. 51 clubes tienen la forma del suyo.
 - La ciudad deportiva se recorre desde el aire, con los colores del club.
 - Las obras tardan meses: el estadio, entre 3 y 11 según el nivel.
 - Las figuras que fichas llegan en avión.

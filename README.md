@@ -33,11 +33,15 @@ minuto, y los clubes y jugadores son parodias: *Manchester Billete*, *Pool de Hi
 
 - **Se juega entero con control.** El juego reconoce si es de Xbox o de PlayStation y dibuja sus botones en cada pantalla. Todos los atajos del teclado tienen el suyo.
 - **La plata, más realista.** Tres economías al empezar carrera: holgada, realista y estricta. Si la caja se hunde, el presidente pide un préstamo con condiciones en vez de vender a tu mejor jugador.
-- **Estadios en 3D** con nombre propio, de una grada de barrio a un coliseo. Unos 80 clubes tienen la forma del suyo.
+- **Estadios en 3D** con nombre propio, de una grada de barrio a un coliseo. 51 clubes tienen la forma del suyo.
 - **Rueda de prensa con tres medios** que recuerdan lo que dices y lo que prometes.
 - **Todas las secciones rediseñadas**, con las teclas dibujadas en los botones y los escudos en resultados y tablas.
 - **Música y ambiente**: tres canciones incluidas, público grabado y 18 gritos de gol.
 - **Fichajes con firma**: escribes el precio a mano, el club contesta con frases distintas y el contrato se firma en pantalla.
+
+**En el código y todavía sin versión publicada:** 36 estadios más, con lo que ya son [87 clubes con el suyo](docs/estadios.md), y copas sin clubes repetidos.
+
+<img src="docs/img/estadios.png" alt="Nueve estadios con forma propia" width="810">
 
 La lista completa está en [CHANGELOG.md](CHANGELOG.md), y cómo funciona cada cosa, en la [guía del DT](docs/guia.md).
 
@@ -110,7 +114,7 @@ Abre el tema que te interese.
 - 12 países y 22 ligas de 12 equipos. Inglaterra, España, Italia, Alemania, Francia, Brasil, Argentina, Colombia, Uruguay y Ecuador tienen 1ª y 2ª división, con ascensos y descensos; Arabia Saudita y Estados Unidos, solo 1ª.
 - Una copa nacional por país, de eliminación directa y a partido único, desde La Taza de Té FA hasta la Copa Ladrones de Oro.
 - Calendario con fechas reales: avanzas día a día (**CONTINUAR** hasta el próximo evento o **+1 DÍA**). Europa juega de agosto a mayo y Sudamérica por año calendario, cada continente con su propio cierre de temporada.
-- Champions (36 clubes) y Libertadores (32) intercaladas con la liga: fase de grupos o de liga, eliminatorias de ida y vuelta y penales. El campeón vigente entra a la edición siguiente.
+- Champions (36 clubes) y Libertadores (32) intercaladas con la liga: fase de grupos o de liga, eliminatorias de ida y vuelta y penales. El campeón vigente entra a la edición siguiente. Casi todos los participantes clasifican desde su liga; 16 clubes de países sin liga en el juego completan el cuadro.
 - Copa Intercontinental en diciembre entre el campeón de la Libertadores y el de Europa.
 - Las otras ligas y copas se juegan en paralelo y se siguen desde OTRAS LIGAS.
 
@@ -165,7 +169,7 @@ Abre el tema que te interese.
 - Préstamo del presidente tras cuatro jornadas en rojo: se paga en cuotas y sin vender a la figura.
 - Historial de transacciones con la fecha de cada movimiento.
 - Cantera con chicos que tienen historia, carácter y ánimo: planes, mentores, préstamos, liga y copa juvenil, captación y decisiones. Su potencial se ve como un rango que se va aclarando.
-- Estadio en 3D con cinco niveles y el nombre que le pongas.
+- Estadio en 3D con cinco niveles y el nombre que le pongas. [87 clubes](docs/estadios.md) tienen uno con forma propia, que se ve igual en la ciudad deportiva.
 - Ciudad deportiva con diez instalaciones de cinco niveles, especialidades, encargados y sucesos. Cada obra cuesta plata y tarda meses, y mejora taquilla, entrenos, cantera, lesiones, energía, ánimo, ventas u ojeadores.
 
 </details>
@@ -324,7 +328,7 @@ alpha_football/
 tests/                  tests por versión (scripts ejecutables)
 empaquetado/            ejecutable e icono
 herramientas/           generadores de intro, inicio, ligas y sonidos
-docs/                   guía del DT, navegación, estilo de las pantallas e historial
+docs/                   guía del DT, estadios, navegación, estilo de las pantallas e historial
 docs/superpowers/       especificaciones y planes de los cambios grandes
 ```
 

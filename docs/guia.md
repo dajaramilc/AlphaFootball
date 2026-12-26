@@ -140,7 +140,8 @@ Las obras tardan meses de verdad: el estadio, entre 3 y 11 según el nivel.
 
 <img src="img/estadio.png" alt="Estadio en 3D" width="760">
 
-Desde la ciudad deportiva, **V** abre tu estadio en 3D, donde también le pones nombre.
+Desde la ciudad deportiva, **V** abre tu estadio en 3D, donde también le pones nombre. Es el mismo
+que se ve en la ciudad. 87 clubes tienen uno con forma propia: están todos en [Los estadios](estadios.md).
 
 En la **cantera** cada chico tiene historia, carácter y ánimo. Su potencial empieza como un rango ancho y se aclara
 con el tiempo. Puedes ponerle plan y mentor, prestarlo o subirlo, y buscar más en el barrio, la región o el extranjero.
