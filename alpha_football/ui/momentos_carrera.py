@@ -511,36 +511,9 @@ def fich_estadio(e, c, t):
 
 
 def fich_aeropuerto(e, c, t):
-    """El avión, la escalerilla y una pancarta con el apellido casi bien escrito."""
-    PARA, BAJA, PISA = 1500, 1900, 3700
-    xa = _mix(-1900, 60, _frena(_01(t / PARA)))
-    c.cam((0, 300, 620, .46), (PARA, 560, 636, .52), (PISA, 860, 660, .6), (5600, 940, 664, .63), golpes=((PARA, 9),))
-    pista = c.capa(('pista',), _pista)
-    if c.s is not None:
-        c.s.blit(pista, (round(-60 - (c.cx - 600) * .06), round(-40 + (c.m(0, SUELO)[1] - 650) * .4)))
-    U.avion(c, xa, 330, 1.25, 0)
-    k = tramo(t, PARA - 300, 600)
-    if k > 0:
-        U.escalera(c, _mix(1500, 640, k), 330)
-    U.pancarta(c, 1330, -70 + 330 * (1 - tramo(t, PARA - 300, 600, _rebote)), f"¡LLEGÓ {e.apellido.upper()}!", 560)
-    for i, x in enumerate((1230, 1390, 1550)):
-        q = _hincha(e, i)
-        p = c.actor(q, cambia(PISA - 200, respira('pose' if i == 1 else 'puno', i), fiesta(i, 60)), x, 20, True, .9)
-        if i == 2:
-            mx, my = c.parte(q, p, 'mano1', x, True, 20, .9)
-            c.bandera(mx, my, 240, -12 + 10 * math.sin(t / 280), i, .8)
-    if t > BAJA:                                                          # escalón por escalón
-        u = _01((t - BAJA) / (PISA - BAJA))
-        x, y = _mix(650, 990, u), 336 * (1 - u)
-        baja = {**POSES['parado'], 'ca': 12}
-        pose = (lambda tt: {**paso(_01((tt - BAJA) / (PISA - BAJA)) * 1000, ca=10), 'to': 0}) if t < PISA else serie((PISA, baja), (PISA + 400, _saluda), (5600, _saluda))
-        c.actor(e.p, pose, x, y, False, _mix(.8, .95, u), sombra=u >= 1)
-    c.flashes(12, 380, 620, 520, x0=500)
-    c.confeti(PISA, 90)
-    c.publico(798, 1.4, 1.3, 24)
-    c.tono((250, 240, 250))
-    c.titular(300, _viene_de(e), hasta=PISA)
-    c.titular(PISA + 400, "Bajó despacio, para que alcanzaran las fotos.")
+    """El avión aterrizando, la puerta a contraluz y el saludo con la camiseta en alto (en momentos_avion.py)."""
+    from alpha_football.ui import momentos_avion as AV
+    AV.fich_aeropuerto(e, c, t, agarra=agarra, _camiseta=_camiseta, _dorsal=_dorsal, _viene_de=_viene_de, _final_fichaje=_final_fichaje)
 
 
 def fich_prensa(e, c, t):
@@ -1342,7 +1315,7 @@ ESCENAS = {
     'desc_lluvia': (desc_lluvia, 5800, None, 'tinta'), 'desc_tunel': (desc_tunel, 6800, None, 'tinta'),
     'desc_luces': (desc_luces, 5800, None, 'tinta'), 'desc_promesa': (desc_promesa, 7000, None, 'destello'),
     'fich_tunel': (fich_tunel, 4800, None, 'tinta'), 'fich_estadio': (fich_estadio, 6200, 950, 'destello'),
-    'fich_aeropuerto': (fich_aeropuerto, 5600, 3700, 'tinta'), 'fich_prensa': (fich_prensa, 6600, None, 'destello'),
+    'fich_aeropuerto': (fich_aeropuerto, 8500, 6480, 'tinta'), 'fich_prensa': (fich_prensa, 6600, None, 'destello'),
     'deb_consejo': (deb_consejo, 5000, None, 'tinta'), 'deb_entra': (deb_entra, 6600, 2650, 'destello'),
     'deb_tablero': (deb_tablero, 5600, 3700, 'tinta'), 'deb_toque': (deb_toque, 7000, 3200, 'barrido'),
     'gol_lluvia': (gol_lluvia, 6000, 1950, 'tinta'), 'gol_red': (gol_red, 6600, 3060, 'tinta'),
