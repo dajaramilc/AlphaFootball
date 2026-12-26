@@ -743,35 +743,46 @@ def _ayuda_editor(estado: dict) -> list:
     if drop:
         ops = E._opciones_dropdown(drop, estado)
         nombre = {'estilo_dt': "estilo táctico", 'posicion': "posición", 'rasgo': "rasgo"}.get(
-            drop, "rubro" if '_rubro_' in str(drop) else "patrocinador")
-        return [
-            (_union(r for _v, _t, r in ops), "Lista desplegada", f"Clic en un {nombre} para elegirlo."),
+            drop, "opción" if str(drop).startswith('ed:') else "rubro" if '_rubro_' in str(drop) else "patrocinador")
+        its_drop = []
+        if ops:
+            its_drop.append((_union(r for _v, _t, r in ops), "Lista desplegada", f"Clic en un {nombre} para elegirlo."))
+        its_drop += [
             (E.R_FORMULARIO, "Ficha", "Un clic fuera de la lista la cierra sin cambiar nada."),
             (E.R_APLICAR, "Guardar", "Guarda la base editada para las próximas carreras."),
         ]
+        return its_drop
     seccion = estado.get('edit_seccion', 'clubes')
-    its = [(_union(E.rect_seccion(i) for i in range(len(E.SECCIONES))), "Pestañas",
-            "Clubes, jugadores, DT, ligas y copas o marcas (Tab cambia).")]
+    its = [(_union(E.rect_seccion(i) for i in range(len(E.SECCIONES))), "Secciones",
+            "Clubes, jugadores, DT, ligas y copas o marcas (Tab o LB/RB cambian).")]
     if seccion == 'ligas':
-        its += [(E.R_COL_LISTAS, "Ligas y copas", "Primeras divisiones, copas y después las segundas. ↑ ↓ eligen."),
-                (E.R_NOMBRE_LIGA, "Nombre", "Clic y escribe. Vacío = el nombre original.")]
+        its += [(E.R_COL_LISTAS, "Ligas y copas", "Primeras divisiones, copas y segundas. Busca o usa ↑ ↓."),
+                (E.R_SUBTABS, "Páginas de la ficha", "Cambia entre nombre y reglas económicas (RePág / AvPág)."),
+                (E.R_NOMBRE_LIGA, "Nombre", "Clic y escribe. Vacío vuelve al nombre de fábrica.")]
     elif seccion == 'marcas':
-        its += [(_union(E.rect_tab_liga(i) for i in range(len(E.REGIONES))), "Región", "Filtra las marcas."),
-                (E.R_COL_LISTAS, "Marcas", "Busca por nombre y elige una."),
+        its += [(_union(E.rect_tab_liga(i) for i in range(len(E.REGIONES))), "Región", "Filtra las marcas por región."),
+                (E.R_COL_LISTAS, "Marcas", "Busca por nombre y elige una marca de la lista."),
                 (E.R_NOMBRE_MARCA, "Nombre", "Clic y escribe el nuevo nombre de la marca.")]
     else:
-        its.append((_union(E.rect_tab_liga(i) for i in range(len(E.pestanas_editor()))), "País",
+        its.append((_union(E.rect_tab_liga(i) for i in range(len(E.pestanas_editor()))), "País y copa",
                     "País o copa que se edita; abajo, 1ª o 2ª división."))
-        its.append((E.R_COL_LISTAS, "Lista", "Busca por nombre; clic o ↑ ↓ para elegir."))
+        its.append((E.R_COL_LISTAS, "Lista y buscador",
+                    "Filtra por nombre y muestra cuántos cambios tiene cada club."))
+        its.append((E.R_SUBTABS, "Páginas de la ficha",
+                    "Pasa entre páginas con clic, RePág/AvPág, [ ] o LT/RT."))
         if seccion == 'clubes':
-            its += [(E.R_FORMULARIO, "Ficha del club", "Nombre, presupuesto, colores, diseño, dorsal y patrocinios."),
-                    (E.R_NUEVO, "Club nuevo", "Entra en lugar del elegido: la liga sigue con 12.")]
+            its += [(E.R_CONTENIDO, "Ficha del club",
+                     "Lo editado va en negrita con marca roja; el botón de reinicio devuelve un campo."),
+                    (E.R_NUEVO, "Club nuevo", "Entra en lugar del elegido: la liga sigue con 12 clubes.")]
         else:
             its += [(E.R_LIBRES, "Sin club", "Los DT o jugadores que no tienen club."),
-                    (E.R_FORMULARIO, "Ficha", "Clic en un campo y escribe; Enter confirma.")]
+                    (E.R_CONTENIDO, "Ficha y vista previa",
+                     "Edita campos y mira el cambio en vivo; cada campo se devuelve con un clic.")]
             if seccion == 'jugadores':
                 its.append((E.R_NUEVO, "Nuevo jugador", "Crea uno en el club elegido o sin club."))
-    its += [(E.R_APLICAR, "Guardar", "Guarda para las próximas carreras (Ctrl+S). Deja 3 copias."),
+    its += [(E.R_RESET_PAG, "Volver página a fábrica",
+             "Devuelve todos los campos de esta página a lo original (con aviso)."),
+            (E.R_APLICAR, "Guardar", "Guarda para las próximas carreras (Ctrl+S). Deja 3 copias."),
             (E.R_DESHACER, "Deshacer", "Vuelve un paso atrás (Ctrl+Z)."),
             (E.R_VOLVER, "Volver", "Si hay cambios sin guardar, pregunta antes (Esc)."),
             (E.R_RESTAURAR, "Restaurar base", "Pide confirmación y deja una copia .bak con la fecha."),
