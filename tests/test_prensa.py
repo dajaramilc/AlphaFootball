@@ -912,7 +912,10 @@ def test_overlay_dibuja_y_consume():
         assert PO.activo(e) and e['prensa_overlay']['respuesta'] is None
         PO.dibujar(screen, e, (0, 0))
         PO.manejar(e, [pygame.K_1], None)
-    PO.manejar(e, [pygame.K_RETURN], None)                               # la última cierra
+    PO.manejar(e, [pygame.K_RETURN], None)                               # tras la última, la portada
+    assert PO.activo(e) and e['prensa_overlay']['cierre']['titular']
+    PO.dibujar(screen, e, (0, 0))
+    PO.manejar(e, [pygame.K_RETURN], None)                               # Seguir cierra
     assert not PO.activo(e)
     _nueva_pre(e)
     publicadas = len(N.lista(e))

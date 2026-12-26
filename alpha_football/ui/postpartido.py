@@ -543,6 +543,9 @@ def render(screen, estado: dict, mouse_pos, click_pos, teclas: list) -> Optional
         if _po.activo(estado, 'post'):
             _po.manejar(estado, list(teclas or []), click_pos)
             teclas, click_pos = [], None
+            if _po.activo(estado, 'post'):       # llena la pantalla: lo de abajo no se ve
+                _po.dibujar(screen, estado, mouse_pos)
+                return None
         datos = estado.get('postpartido') or {}
         con_tabla = datos.get('modo') != 'amistoso'
         tab = estado.get('postpartido_tab', 'calificaciones')
@@ -604,8 +607,6 @@ def render(screen, estado: dict, mouse_pos, click_pos, teclas: list) -> Optional
             M.texto(screen, ln, (R_CONSECUENCIAS.x + 2, R_CONSECUENCIAS.centery + round((i - (len(ls) - 1) / 2) * px * 1.15)), px, 'negrita',
                     ancla='midleft', ancho=R_CONSECUENCIAS.width - 12)
         M.boton(screen, R_CONTINUAR, "Continuar", R_CONTINUAR.collidepoint(mouse_pos), principal=True, px=24)
-        if _po.activo(estado, 'post'):
-            _po.dibujar(screen, estado, mouse_pos)
         return None
     except Exception as e:
         logger.error(f"Error en el post-partido: {e}")
