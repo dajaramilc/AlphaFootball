@@ -11,12 +11,14 @@ from __future__ import annotations
 
 import logging
 import math
+import random
 from dataclasses import replace
 
 import pygame
 
 from alpha_football import charla as CH, sonidos
 from alpha_football.ciudad import talla_estadio
+from alpha_football.data import charlas as TX
 from alpha_football.ui import esqueleto as E, fondos, gol_animado as G, manga as M, marioneta, muneco as Y, navegacion, personajes as PJ, vineta_viva as VV, vinetas as V
 from alpha_football.ui.esqueleto import POSES
 from alpha_football.ui.muneco import ruido
@@ -54,13 +56,15 @@ def rect_tono(i: int, n: int = 3) -> pygame.Rect:
     return pygame.Rect(20 + i * (ancho + 14), 508, ancho, 198)
 
 
-def abrir(estado: dict, momento: str, once: list, rival, dif: int = 0, fav: int = 0, reparto=None, lado: str = 'l') -> dict:
-    """`once`: los que están escuchando. `dif`: por cuántos goles vas (en el descanso)."""
+def abrir(estado: dict, momento: str, once: list, rival, dif: int = 0, fav: int = 0, reparto=None, lado: str = 'l',
+          de_que: list = ()) -> dict:
+    """`once`: los que están escuchando. `dif`: por cuántos goles vas (en el descanso). `de_que`: charla.contextos."""
     cap = reparto.capitanes.get(lado) if reparto is not None else None                    # el de la cinta, siempre al frente
     todos = sorted(once, key=lambda j: (j is not cap, -int(getattr(j, 'overall', 0) or 0)))[:len(CERCA) + len(FONDO) + len(ESPALDAS)]
     todos = todos[:len(CERCA)] + todos[len(CERCA) + len(ESPALDAS):] + todos[len(CERCA):len(CERCA) + len(ESPALDAS)]      # los de espaldas, al final
     return {'momento': momento, 'talla': talla_estadio(estado, estado.get('mi_equipo')), 'dif': dif, 'fav': fav, 'rival': getattr(rival, 'nombre', ''), 'cursor': 0, 'res': None, 'desde': pygame.time.get_ticks(),
-            'n': len(once) + abs(dif) + int(estado.get('temporada', 1) or 1), 'once': list(once), 'todos': todos, 'dt': V.tecnico(estado),
+            'frases': CH.elegir_frases(estado, momento, dif, fav, de_que, getattr(rival, 'nombre', '')) if momento != 'final' else {},
+            'n': random.randrange(60), 'oscuras': random.choice(TX.A_OSCURAS[momento]), 'once': list(once), 'todos': todos, 'dt': V.tecnico(estado),
             'gente': [reparto.de(j, lado) for j in todos] if reparto is not None else []}
 
 
@@ -310,7 +314,7 @@ def _tarjeta(screen, i: int, tono: str, d: dict, elegida: bool) -> None:
     M.texto(screen, i + 1, (r.right - 34, r.y + 34), 48, 'titulo', suave, 'center')
     M.texto(screen, CH.NOMBRE[tono], (r.x + 28, r.y + 36), 50, 'titulo', letra, 'midleft')
     M.parrafo(screen, CH.PARA_QUE[tono], (r.x + 28, r.y + 66, r.width - 56, 50), 18, 'texto', letra)
-    M.parrafo(screen, f"«{CH.frase(d['momento'], d['dif'], tono, d['n'])}»", (r.x + 28, r.y + 120, r.width - 56, 74), 19, 'negrita', letra)
+    M.parrafo(screen, f"«{d['frases'][tono]}»", (r.x + 28, r.y + 120, r.width - 56, 74), 19, 'negrita', letra)
 
 
 def _opcion(screen, i: int, op: str, elegida: bool) -> None:
@@ -338,7 +342,7 @@ def _resultado(screen, d: dict, mouse_pos) -> None:
         pygame.draw.rect(screen, M.TINTA if r > 0 else M.ROJO if r < 0 else M.PISTA, caja)
         M.texto(screen, f"{r:+d}" if r else "0", caja.center, 20, 'negrita', M.PAPEL if r else M.TINTA, 'center')
         M.texto(screen, getattr(j, 'apellido', '') or getattr(j, 'nombre', ''), (caja.right + 10, q.centery - 10), 19, 'negrita', ancla='midleft', ancho=q.right - caja.right - 14, minimo=14)
-        M.texto(screen, CH.que_dijo(j, res['tono'], r, i), (caja.right + 10, q.centery + 11), 15, 'texto', M.GRIS, 'midleft', q.right - caja.right - 14, 14)
+        M.texto(screen, CH.que_dijo(j, res['tono'], r, i + d['n']), (caja.right + 10, q.centery + 11), 15, 'texto', M.GRIS, 'midleft', q.right - caja.right - 14, 14)
     e = R_EFECTO
     M.vineta(screen, e, M.TINTA)
     M.parrafo(screen, res['texto'], (e.x + 20, e.y + 12, e.width - 40, 62), 26, 'negrita', M.PAPEL)
@@ -348,7 +352,6 @@ def _resultado(screen, d: dict, mouse_pos) -> None:
 
 # al vestuario se entra a oscuras: se apaga lo que había, una frase sobre negro y se prende la escena
 APAGA, FRASE, PRENDE, LISTO = 700, (520, 1850), 1750, 2550
-A_OSCURAS = {'previa': "Se cierra la puerta del vestuario.", 'descanso': "Quedan 45 minutos.", 'final': "Se acabó."}
 
 
 def _entrar(screen, d: dict, estado: dict, teclas: list, clic, mouse_pos) -> bool:
@@ -377,7 +380,7 @@ def _entrar(screen, d: dict, estado: dict, teclas: list, clic, mouse_pos) -> boo
     luz = max(0.0, min(1.0, (t - a) / 300, (b - t) / 250))
     if luz:
         gris = round(255 * luz)
-        M.texto(screen, A_OSCURAS[d['momento']], (screen.get_width() // 2, screen.get_height() // 2), 58, 'titulo', (gris,) * 3, 'center', 1100)
+        M.texto(screen, d['oscuras'], (screen.get_width() // 2, screen.get_height() // 2), 58, 'titulo', (gris,) * 3, 'center', 1100)
     return False
 
 
@@ -450,7 +453,7 @@ def _dibujar(screen, d: dict, estado: dict, mouse_pos) -> None:
         screen.fill(suma, adentro, pygame.BLEND_RGB_ADD)
     screen.set_clip(antes)
     elegida = res['tono'] if res else d.get('opciones', CH.TONOS)[d['cursor']]
-    _globo(screen, d['frases'][elegida] if final else CH.frase(d['momento'], d['dif'], elegida, d['n']))
+    _globo(screen, d['frases'][elegida])
     if res is not None:
         _resultado(screen, d, mouse_pos)
     elif final:
