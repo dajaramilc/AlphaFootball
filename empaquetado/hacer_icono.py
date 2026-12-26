@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Genera el icono del juego (el balón de impacto del logo sobre tinta): icono.png (256) e icono.ico.
+"""Genera el icono del juego (el balón de impacto del logo sobre tinta): icono.png (256), icono.ico e icono.icns (Mac).
 Solo hace falta correrlo si se cambia el dibujo (necesita Pillow): python empaquetado/hacer_icono.py"""
 import math
 from pathlib import Path
@@ -41,4 +41,5 @@ def dibujar(lado: int = 256) -> Image.Image:
 if __name__ == '__main__':
     dibujar().save(AQUI / 'icono.png')
     dibujar().save(AQUI / 'icono.ico', sizes=[(t, t) for t in (16, 24, 32, 48, 64, 128, 256)])
+    dibujar(1024).save(AQUI / 'icono.icns')
     print("Icono generado en", AQUI)

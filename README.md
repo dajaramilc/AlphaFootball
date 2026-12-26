@@ -231,9 +231,13 @@ abre `AlphaFootball` (`AlphaFootball.exe` en Windows) con doble clic.
 
 - **Linux:** ejecuta una vez `instalar_linux.sh` (viene en la carpeta) para verlo en el menú de
   aplicaciones; `instalar_linux.sh --quitar` lo saca.
+- **Mac** (desde la próxima versión): `Mac-Apple-Silicon` para los M1 en adelante y `Mac-Intel` para los anteriores.
+  Pasa `AlphaFootball` a Aplicaciones. La app no tiene la firma de pago de Apple, así que la primera vez el Mac no
+  la deja abrir: ve a *Ajustes del Sistema → Privacidad y seguridad* y pulsa **Abrir igualmente**.
 - **Steam:** *Juegos → Añadir un juego que no es de Steam* y elige Alpha Football.
 - **Tus datos** (partidas, preferencias, música y base editada) quedan fuera de la carpeta del juego:
-  `~/.local/share/AlphaFootball` en Linux y `%LOCALAPPDATA%\AlphaFootball` en Windows. Si ya jugabas
+  `~/.local/share/AlphaFootball` en Linux, `%LOCALAPPDATA%\AlphaFootball` en Windows y
+  `~/Library/Application Support/AlphaFootball` en Mac. Si ya jugabas
   desde el código, copia ahí tu carpeta `saves/`.
 - El ejecutable no se actualiza solo: avisa y descargas el ZIP nuevo.
 - Para descargar música necesita `yt-dlp` y `ffmpeg` instalados en el sistema.

@@ -18,6 +18,10 @@ jobs:
             maquina: windows-latest
           - sistema: Linux
             maquina: ubuntu-22.04      # glibc antigua: el binario sirve en más distribuciones
+          - sistema: Mac-Apple-Silicon
+            maquina: macos-15
+          - sistema: Mac-Intel
+            maquina: macos-15-intel
     runs-on: ${{ matrix.maquina }}
     steps:
       - uses: actions/checkout@v4
@@ -38,6 +42,22 @@ jobs:
         run: |
           cp empaquetado/instalar_linux.sh empaquetado/AlphaFootball.desktop dist/AlphaFootball/
           cd dist && zip -r -y ../AlphaFootball-Linux.zip AlphaFootball
+      # Abre el .app 20 segundos: si se cierra solo o escribe un error, no se entrega
+      - name: Probar en Mac
+        if: runner.os == 'macOS'
+        run: |
+          codesign --verify --deep --strict dist/AlphaFootball.app
+          SDL_AUDIODRIVER=dummy dist/AlphaFootball.app/Contents/MacOS/AlphaFootball & juego=$!
+          sleep 20
+          registro="$HOME/Library/Application Support/AlphaFootball/juego.log"
+          cat "$registro"
+          kill -0 $juego
+          kill $juego
+          ! grep -E "ERROR|CRITICAL|Traceback" "$registro"
+      # ditto conserva la firma, los enlaces y los permisos del .app
+      - name: ZIP de Mac
+        if: runner.os == 'macOS'
+        run: ditto -c -k --sequesterRsrc --keepParent dist/AlphaFootball.app AlphaFootball-${{ matrix.sistema }}.zip
       - uses: actions/upload-artifact@v4
         with:
           name: AlphaFootball-${{ matrix.sistema }}

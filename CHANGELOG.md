@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+### Mac
+
+- Aplicación para Mac, una para Apple Silicon y otra para Intel.
+
 ### Estadios
 
 - 36 clubes más tienen estadio con forma propia, entre ellos tres de Ecuador y tres de Uruguay. Van 87: la lista está en [docs/estadios.md](docs/estadios.md).

@@ -212,6 +212,20 @@ def test_con_programas_del_path_descarga_y_busca():
         assert not any('pip' in str(x) or x == sys.executable for c in llamadas for x in c)
 
 
+def test_en_mac_se_ven_los_programas_de_homebrew():
+    plataforma = sys.platform
+    try:
+        with entorno(PATH='/usr/bin:/usr/local/bin'):
+            sys.platform = 'linux'
+            rutas._buscar_programas_mac()
+            assert os.environ['PATH'] == '/usr/bin:/usr/local/bin'
+            sys.platform = 'darwin'
+            rutas._buscar_programas_mac()
+            assert os.environ['PATH'] == '/usr/bin:/usr/local/bin:/opt/homebrew/bin'
+    finally:
+        sys.platform = plataforma
+
+
 def test_el_spec_lleva_todo_lo_necesario():
     spec = (RAIZ / 'empaquetado' / 'AlphaFootball.spec').read_text(encoding='utf-8')
     for pieza in ('hiddenimports=MODULOS', "rglob('*.py')", "'assets'", "'VERSION'", 'console=False',

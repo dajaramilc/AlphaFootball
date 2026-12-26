@@ -94,10 +94,19 @@ def _restaurar_librerias() -> None:
         os.environ.pop('LD_LIBRARY_PATH', None)
 
 
+def _buscar_programas_mac() -> None:
+    """Una app abierta desde el Finder no ve lo instalado con Homebrew (yt-dlp, ffmpeg)."""
+    if sys.platform != 'darwin':
+        return
+    partes = os.environ.get('PATH', '').split(os.pathsep)
+    partes += [c for c in ('/opt/homebrew/bin', '/usr/local/bin') if c not in partes]
+    os.environ['PATH'] = os.pathsep.join(p for p in partes if p)
+
+
 def _buscar_certificados() -> None:
     """Un binario compilado en una distribución busca los certificados HTTPS donde esa los guarda; si
     aquí no están, se apunta a los del sistema (si no, no se podría consultar la versión nueva)."""
-    if sys.platform != 'linux':
+    if sys.platform not in ('linux', 'darwin'):
         return
     import ssl
     previstos = ssl.get_default_verify_paths()
@@ -169,6 +178,7 @@ def preparar() -> None:
         return
     _restaurar_librerias()
     _buscar_certificados()
+    _buscar_programas_mac()
     destino = carpeta_datos()
     destino.mkdir(parents=True, exist_ok=True)
     _sembrar(destino)

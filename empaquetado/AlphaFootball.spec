@@ -1,6 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 # PyInstaller en modo carpeta y sin consola:  python -m PyInstaller --noconfirm empaquetado/AlphaFootball.spec
 import os
+import sys
 from pathlib import Path
 
 RAIZ = os.path.dirname(SPECPATH)
@@ -38,6 +39,21 @@ exe = EXE(
     name='AlphaFootball',
     console=False,
     upx=False,
-    icon=en_raiz('empaquetado', 'icono.ico'),     # Linux lo ignora (usa el .desktop)
+    icon=en_raiz('empaquetado', 'icono.icns' if sys.platform == 'darwin' else 'icono.ico'),     # Linux lo ignora (usa el .desktop)
 )
 coll = COLLECT(exe, a.binaries, a.datas, name='AlphaFootball', upx=False)
+if sys.platform == 'darwin':
+    with open(en_raiz('VERSION'), encoding='utf-8') as f:
+        VERSION = f.read().strip()
+    app = BUNDLE(
+        coll,
+        name='AlphaFootball.app',
+        icon=en_raiz('empaquetado', 'icono.icns'),
+        bundle_identifier='io.github.dajaramilc.alphafootball',
+        info_plist={
+            'CFBundleDisplayName': 'Alpha Football',
+            'CFBundleShortVersionString': '.'.join(VERSION.split('.')[:3]),     # Apple admite hasta tres números
+            'CFBundleVersion': VERSION,
+            'LSApplicationCategoryType': 'public.app-category.sports-games',
+        },
+    )
