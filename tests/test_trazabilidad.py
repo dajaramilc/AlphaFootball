@@ -212,6 +212,110 @@ def test_subir_un_canterano_es_noticia():
     assert j.apellido in n['titular'] and E.nombre(e, mi) in n['cuerpo']
 
 
+def test_marca_vigente_tras_dejar_club_editado():
+    e = _estado(); mi = e['mi_equipo']
+    mi.patrocinios = {'camiseta': 'Adibas'}
+    contratos = P.datos(e)['contratos']
+    contratos['camiseta']['marca'] = 'Marca vigente'
+    e['mi_equipo'] = next(x for x in e['liga'].equipos if x.id != mi.id)
+    P.datos(e)
+    assert P.marca_vigente(e, mi, 'camiseta') == 'Marca vigente'
+
+
+def test_noticias_patrocinio_separadas_por_club():
+    e = _estado(); primero = e['mi_equipo']
+    P._noticia(e, 'firma', 'camiseta', 'Primera')
+    e['mi_equipo'] = next(x for x in e['liga'].equipos if x.id != primero.id)
+    P._noticia(e, 'firma', 'camiseta', 'Segunda')
+    assert len(_noticias_patro(e)) == 2
+
+
+def test_rescindir_y_volver_a_firmar_es_regreso():
+    e = _estado(); e['mi_equipo'].balance = 10 ** 10
+    contrato = dict(P.datos(e)['contratos']['camiseta'])
+    assert P.rescindir(e, 'camiseta')[0]
+    oferta = dict(contrato, id=987654)
+    P.datos(e)['ofertas'].append(oferta)
+    assert P.firmar(e, oferta['id'])[0]
+    n = _noticias_patro(e)[0]
+    assert n['cambios'][0][0] == 'regresa' and 'vuelve' in n['cuerpo'].lower()
+
+
+def test_rachas_simultaneas_se_cuentan_todas():
+    e = _estado(); liga = e['liga']
+    jornada = 10
+    equipos = []
+    for eq in liga.equipos:
+        partidos = [p for p in _casa(e, eq) if p.jornada <= jornada]
+        if partidos and partidos[-1].jornada == jornada and len(partidos) >= 4:
+            equipos.append(eq)
+            for p in partidos[-4:]:
+                _jugar(p, 0, 1)
+    assert len(equipos) >= 2
+    G._casas(e, None)
+    noticia = N.lista(e)[0]
+    assert all(eq.id in noticia['equipos_ids'] and eq.nombre in noticia['cuerpo'] for eq in equipos)
+
+
+def test_racha_sustituye_derrota_local_ordinaria():
+    e = _estado(); mi = e['mi_equipo']; partidos = _casa(e, mi)
+    for p in partidos[:4]:
+        _jugar(p, 0, 1)
+    e['primera_division'] = {}; e['segunda_division'] = {}
+    from alpha_football.data import clasicos
+    nivel, clasico = G._nivel, clasicos.es_clasico
+    G._nivel, clasicos.es_clasico = lambda equipo: 70, lambda a, b: False
+    try:
+        G._resultados(e, None); G._casas(e, None)
+    finally:
+        G._nivel, clasicos.es_clasico = nivel, clasico
+    noticias = [n for n in N.lista(e) if mi.id in n['equipos_ids'] and n['tipo'] in ('crisis', 'resultado')]
+    assert len(noticias) == 1
+    rival = next(x for x in e['liga'].equipos if x.id == partidos[3].visitante_id)
+    assert rival.nombre in noticias[0]['cuerpo'] and '1-0' in noticias[0]['cuerpo']
+
+
+def test_resultado_purgado_no_reaparece():
+    e = _estado(); mi = e['mi_equipo']; p = _casa(e, mi)[0]
+    _jugar(p, 0, 5)
+    ligas = G._ligas
+    G._ligas = lambda estado: [(e['liga'], False)]
+    try:
+        G._resultados(e, None)
+        assert _de(e, tipo='resultado')
+        e['datos_carrera']['noticias'] = []
+        G._resultados(e, None)
+        assert not _de(e, tipo='resultado')
+        json.dumps(e['datos_carrera']['noticias_gen'])
+    finally:
+        G._ligas = ligas
+
+
+def test_titulares_largos_no_cortan_rival():
+    e = _estado(); liga = e['liga']; loc, vis = liga.equipos[:2]
+    loc.nombre = 'Wolverhampton Metropolitano W'
+    vis.nombre = 'Real Deportivo Internacional Largo'
+    p = type('P', (), {'jornada': 1})()
+    for tipo in ('clasico', 'goleada'):
+        c = {'p': p, 'loc': loc, 'vis': vis, 'gl': 5, 'gv': 0, 'diff': 5,
+             'gana': loc, 'pierde': vis, 'tipo': tipo}
+        titular, cuerpo = G._texto_resultado(liga, c, 'el estadio')
+        assert len(titular) <= N.MAX_TITULAR
+        assert vis.nombre in cuerpo
+
+
+def test_patrocinios_se_mueven_en_su_continente():
+    from alpha_football import temporadas as TS, calendario as CAL
+    e = _estado(); propio = CAL.continente(e); otro = TS.otro(propio)
+    P.mundo_nueva_temporada(e, random.Random(5))
+    mundo = P.mundo(e)
+    ligas_otras = [liga for tipo, liga in e['primera_division'].items() if TS.continente_de(tipo) == otro]
+    assert not any(eq.nombre in mundo for liga in ligas_otras for eq in liga.equipos)
+    assert P.mundo_nueva_temporada(e, random.Random(6), continente=otro) > 0
+    assert any(eq.nombre in mundo for liga in ligas_otras for eq in liga.equipos)
+    assert P.mundo_nueva_temporada(e, random.Random(6), continente=otro) == 0
+
+
 if __name__ == '__main__':
     for nombre, f in list(globals().items()):
         if nombre.startswith('test_'):

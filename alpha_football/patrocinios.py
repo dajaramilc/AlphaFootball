@@ -228,11 +228,11 @@ def mundo(estado: Any) -> dict:
 
 
 def marca_vigente(estado: Any, equipo: Any, espacio: str, validas=None) -> Optional[str]:
-    """La marca de un club sin contrato tuyo: la del editor; si no, la que tomó durante la carrera; si no, la real.
+    """La marca de un club sin contrato tuyo: la vigente en la carrera; si no, la del editor o la real.
     Devuelve el nombre del catálogo, SIN_PATROCINIO o None (sin dato)."""
     nombre, editados = str(getattr(equipo, 'nombre', '')), getattr(equipo, 'patrocinios', None)
     nueva = (mundo(estado).get(nombre) or {}).get(espacio)
-    if nueva and not (editados or {}).get(espacio):
+    if nueva:
         return nueva
     return inicial_de(nombre, editados, espacio, validas)
 
@@ -406,8 +406,10 @@ def firmar(estado: dict, oferta_id: int, con_prima: bool = False) -> tuple:
         p['contratos'][espacio] = c
         salio = (p.get('salio') or {}).pop(espacio, None)
         antes = salio['marca'] if salio else ''
-        if o.get('renovacion') or antes == c['marca']:
+        if o.get('renovacion'):
             _noticia(estado, 'renueva', espacio, c['marca'], c['marca'])
+        elif antes == c['marca']:
+            _noticia(estado, 'regresa', espacio, c['marca'], antes)
         else:
             _noticia(estado, 'cambia' if antes else 'firma', espacio, c['marca'], antes)
         if espacio == 'estadio':
@@ -521,6 +523,9 @@ def _texto_cambio(club: str, cambio: list) -> tuple:
     if tipo == 'renueva':
         return (f"{marca} sigue en {lugar} de {club}", f"{marca} sigue con {club}",
                 f"{marca} renueva {lugar} de {club}. Nadie tiene que aprender un logo nuevo.")
+    if tipo == 'regresa':
+        return (f"{marca} vuelve a {lugar} de {club}", f"{marca} vuelve a {club}",
+                f"{marca} vuelve a {lugar} de {club}. El logo no alcanzó a enfriarse.")
     if tipo == 'rescinde':
         return (f"{club} rompe con {antes}", f"Adiós a {antes}",
                 f"{club} pagó la multa y sacó a {antes} de {lugar}. Salió caro, pero salió.")
@@ -537,7 +542,7 @@ def _noticia(estado: dict, tipo: str, espacio: str, marca: str, antes: str = '')
         from alpha_football import noticias as N
         mi = estado['mi_equipo']
         t, j = N._ahora(estado)
-        clave = f"patro:{t}:{N._hoy(estado) or j}"
+        clave = f"patro:{t}:{N._hoy(estado) or j}:{mi.id}"
         vieja = next((n for n in N.lista(estado) if n.get('clave') == clave), None)
         cambios = [c for c in (vieja or {}).get('cambios') or [] if c[1] != espacio] + [[tipo, espacio, marca, antes]]
         if vieja is not None:
@@ -602,7 +607,7 @@ def _texto_mundo(c: dict, i: int) -> tuple:
     return f"{marca} es la nueva camiseta de {club}", f"{club} firma con {marca}", cuerpos[i % 3]
 
 
-def mundo_nueva_temporada(estado: dict, rng: Optional[random.Random] = None) -> int:
+def mundo_nueva_temporada(estado: dict, rng: Optional[random.Random] = None, continente: Optional[str] = None) -> int:
     """Al empezar la temporada algunos clubes de primera cambian de marca. Devuelve cuántos. Nunca lanza."""
     try:
         from alpha_football import calendario as CAL, noticias as N, temporadas as TS
@@ -610,9 +615,21 @@ def mundo_nueva_temporada(estado: dict, rng: Optional[random.Random] = None) -> 
         mi, liga = estado.get('mi_equipo'), estado.get('liga')
         temporada = int(estado.get('temporada', 1) or 1)
         dc = _dc(estado)
-        if mi is None or liga is None or dc.get('patrocinios_mundo_temporada') == temporada:
+        if mi is None or liga is None:
             return 0
-        dc['patrocinios_mundo_temporada'] = temporada
+        cont = continente or CAL.continente(estado)
+        desfasado = TS.activo(estado)
+        marca = TS.anio(estado, cont) if desfasado else temporada
+        marcas = dc.setdefault('patrocinios_mundo_temporadas', {})
+        clave_cont = cont if desfasado else 'todos'
+        if marcas.get(clave_cont) == marca:
+            return 0
+        if not desfasado and dc.get('patrocinios_mundo_temporada') == temporada:
+            return 0
+        if desfasado and cont == CAL.continente(estado) and dc.get('patrocinios_mundo_temporada') == temporada:
+            marcas[clave_cont] = marca
+            return 0
+        marcas[clave_cont] = marca
         azar = rng or random.Random()
         ligas = dict(estado.get('primera_division') or {})
         tuya = getattr(liga, 'tipo', '') if int(getattr(liga, 'division', 1) or 1) == 1 else None
@@ -621,6 +638,8 @@ def mundo_nueva_temporada(estado: dict, rng: Optional[random.Random] = None) -> 
         cercanos = set(TS.paises_de(CAL.continente(estado)))
         cambios = []
         for tipo, lg in ligas.items():
+            if desfasado and TS.continente_de(tipo) != cont:
+                continue
             cupo = CAMBIOS_TU_CONTINENTE if tipo in cercanos else CAMBIOS_RESTO
             clubes = [e for e in getattr(lg, 'equipos', None) or []
                       if e.nombre != mi.nombre and not getattr(e, 'patrocinios', None)]

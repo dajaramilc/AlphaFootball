@@ -203,8 +203,10 @@ def _texto_resultado(liga, c: dict, estadio: str) -> tuple:
     g, per = c['gana'], c['pierde']
     marcador = f"{max(gl, gv)}-{min(gl, gv)}"
     if c['tipo'] == 'clasico':
-        titular = (f"Clásico para {g.nombre}: {marcador} ante {per.nombre}" if g is not None
-                   else f"Clásico igualado: {loc.nombre} {gl}-{gv} {vis.nombre}")
+        titular = (N.titular(f"Clásico para {g.nombre}: {marcador} ante {per.nombre}",
+                             f"{g.nombre} gana el clásico {marcador}", f"Clásico: {marcador}") if g is not None
+                   else N.titular(f"Clásico igualado: {loc.nombre} {gl}-{gv} {vis.nombre}",
+                                  f"Clásico igualado {gl}-{gv}"))
     elif c['tipo'] == 'sorpresa':
         frases = (f"Sorpresa: {g.nombre} vence a {per.nombre} ({marcador})",
                   f"Sorpresa: {per.nombre} hace el ridículo ({marcador})",
@@ -214,7 +216,8 @@ def _texto_resultado(liga, c: dict, estadio: str) -> tuple:
         titular = N.titular(f"{per.nombre} cae de local ante {g.nombre} ({gl}-{gv})",
                             f"{per.nombre} cae de local ({gl}-{gv})")
     else:
-        titular = f"{g.nombre} golea {marcador} a {per.nombre}"
+        titular = N.titular(f"{g.nombre} golea {marcador} a {per.nombre}", f"{g.nombre} golea {marcador}",
+                            f"Goleada por {marcador}")
     cuerpo = f"{liga.nombre}, jornada {c['p'].jornada}. {_frase_resultado(c, estadio)}"
     if g is not None:
         cuerpo += f" {g.nombre} queda en el puesto {_posicion(liga, g)}; {per.nombre}, en el {_posicion(liga, per)}."
@@ -240,28 +243,41 @@ def _publicar_resultado(estado: dict, liga, c: dict, importancia: int) -> int:
 
 def _resultados(estado: dict, rng) -> int:
     propios, ajenos = [], []
+    from alpha_football import temporadas as TS
+    memoria = _memoria(estado).setdefault('resultados_jornada', {})
+    pendientes = {}
     mi = estado.get('mi_equipo')
     for liga, tuya in _ligas(estado):
         j = _ultima_jugada(liga)
         if j <= 0:
             continue
+        cont = TS.continente_de(liga.tipo)
+        temporada = TS.anio(estado, cont) if TS.activo(estado) else int(estado.get('temporada', 1))
+        llave = f"{liga.tipo}:{getattr(liga, 'division', 1)}"
+        if memoria.get(llave) == [temporada, j]:
+            continue
+        pendientes[id(liga)] = (llave, [temporada, j])
         equipos = {e.id: e for e in liga.equipos}
         for p in liga.calendario:
             if p.jornada != j or not p.jugado:
                 continue
             c = _evaluar(liga, p, equipos, getattr(mi, 'id', None) if tuya else None)
-            if c:
+            if c and not (tuya and c['tipo'] == 'caida' and _racha_local(liga, c['loc'], j)):
                 (propios if tuya else ajenos).append((liga, c))
     n = 0
     propios.sort(key=lambda x: (x[1]['importancia'], getattr(mi, 'id', None) in (x[1]['loc'].id, x[1]['vis'].id),
                                 x[1]['diff']), reverse=True)
     for liga, c in propios[:MAX_RESULTADOS_TUYOS]:
         n += _publicar_resultado(estado, liga, c, c['importancia'])
+        llave, jornada = pendientes[id(liga)]
+        memoria[llave] = jornada
     # de otras ligas solo lo más destacado (una por jornada): goleadas de 5+ o clásicos con 3+ de diferencia
     destacados = [(l, c) for l, c in ajenos if c['diff'] >= 5 or (c['clasico'] and c['diff'] >= 3)]
     if destacados:
         liga, c = max(destacados, key=lambda x: (x[1]['diff'], x[1]['clasico']))
         n += _publicar_resultado(estado, liga, c, 5 if (c['clasico'] and c['diff'] >= 4) else 4)
+        llave, jornada = pendientes[id(liga)]
+        memoria[llave] = jornada
     return n
 
 
@@ -298,7 +314,8 @@ def _casas(estado: dict, rng) -> int:
     if not hallados:
         return 0
     orden = ('cae', 'embrujada', 'fortin')       # una por jornada: la tuya primero y, si no, la más sonada
-    eq, (tipo, n) = min(hallados, key=lambda x: (x[0].id != mi.id, orden.index(x[1][0]), -_nivel(x[0])))
+    hallados.sort(key=lambda x: (x[0].id != mi.id, orden.index(x[1][0]), -_nivel(x[0])))
+    eq, (tipo, n) = hallados[0]
     casa = estadios.en(estado, eq)
     clave = f"casa:{estado.get('temporada', 1)}:{tipo}:{eq.id}:{j}"
     if _ya(estado, clave):
@@ -315,10 +332,34 @@ def _casas(estado: dict, rng) -> int:
         cuerpo = (f"{n} partidos seguidos sin ganar en {casa}. En {eq.nombre} ya revisan debajo de las porterías por si "
                   "enterraron algo.")
         noticia, equipos = 'crisis', [eq]
+        p = next(p for p in liga.calendario if p.local_id == eq.id and p.jornada == j)
+        if p.goles_local < p.goles_visitante:
+            rival = next(e for e in liga.equipos if e.id == p.visitante_id)
+            cuerpo += f" {rival.nombre} ganó {p.goles_visitante}-{p.goles_local}."
+            equipos.append(rival)
     else:
         titular = N.titular(f"{eq.nombre} levanta un fortín", f"Fortín de {eq.nombre}")
-        cuerpo = f"{n} partidos sin perder en {casa}. Los visitantes entran saludando con respeto."
+        cuerpo = f"{eq.nombre} lleva {n} partidos sin perder en {casa}. Los visitantes entran saludando con respeto."
         noticia, equipos = 'racha', [eq]
+    if len(hallados) > 1:
+        for otro, (otro_tipo, cantidad) in hallados[1:]:
+            lugar = estadios.en(estado, otro)
+            if otro_tipo == 'cae':
+                partido = next(p for p in liga.calendario if p.local_id == otro.id and p.jornada == j)
+                rival = next(e for e in liga.equipos if e.id == partido.visitante_id)
+                cuerpo += (f"\n{otro.nombre} perdió {partido.goles_local}-{partido.goles_visitante} ante {rival.nombre} "
+                           f"en {lugar}, tras {cantidad} partidos sin caer allí.")
+                equipos.append(rival)
+            elif otro_tipo == 'embrujada':
+                cuerpo += f"\n{otro.nombre} lleva {cantidad} partidos sin ganar en {lugar}."
+                partido = next(p for p in liga.calendario if p.local_id == otro.id and p.jornada == j)
+                if partido.goles_local < partido.goles_visitante:
+                    rival = next(e for e in liga.equipos if e.id == partido.visitante_id)
+                    cuerpo += f" {rival.nombre} ganó {partido.goles_visitante}-{partido.goles_local}."
+                    equipos.append(rival)
+            else:
+                cuerpo += f"\n{otro.nombre} lleva {cantidad} partidos sin perder en {lugar}."
+            equipos.append(otro)
     N.publicar(estado, noticia, titular, cuerpo, importancia=4 if eq.id == mi.id else 3, equipos=equipos, clave=clave)
     return 1
 
