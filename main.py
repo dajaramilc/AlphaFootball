@@ -184,6 +184,7 @@ MODULOS_PANTALLA = {
     'gala_balon_screen': 'alpha_football.ui.gala_balon_screen',        # v0.4.17.0
     'ofertas_dt_screen': 'alpha_football.ui.ofertas_dt_screen',        # v3.4.0
     'tecnico_screen': 'alpha_football.ui.tecnico_screen',
+    'economia_screen': 'alpha_football.ui.economia_screen',
     'album_screen': 'alpha_football.ui.album_screen',
     'rivales_screen': 'alpha_football.ui.rivales_screen',
     'momento_screen': 'alpha_football.ui.momento_screen',
@@ -370,7 +371,7 @@ def filtrar_eventos_ayuda(estado: dict, eventos_frame: list) -> list:
 SIN_ATAJOS_GLOBALES = {'menu', 'match_screen', 'prepartido_screen', 'options_screen', 'edit_screen',
                        'buscador_screen', 'despido_screen', 'veredicto_screen', 'contrato_dt_screen',
                        'resumen_temporada_screen', 'promo_releg_screen', 'save_slots_screen',
-                       'negociacion_screen', 'gala_balon_screen', 'tecnico_screen', 'torneo_libre_screen', 'retos_screen'}
+                       'negociacion_screen', 'gala_balon_screen', 'tecnico_screen', 'economia_screen', 'torneo_libre_screen', 'retos_screen'}
 
 
 def procesar_atajos_globales(estado: dict, eventos_frame: list) -> list:
@@ -664,6 +665,10 @@ def main():
                 screen = pygame.display.get_surface() or screen     # v4.7.0: tras alternar pantalla completa
                 if render_fn is not None:
                     next_screen = render_fn(screen, estado)
+                    if current_screen == 'league_screen' and next_screen is None:      # carrera que no ha elegido su economía
+                        from alpha_football.ui import economia_screen
+                        if economia_screen.toca(estado):
+                            next_screen = 'economia_screen'
                 else:
                     logger.error(f"Pantalla desconocida: {current_screen}. Redirigiendo al menú.")
                     estado['current_screen'] = 'menu'

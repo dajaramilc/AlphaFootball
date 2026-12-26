@@ -56,7 +56,7 @@ def _construir_modos() -> dict:
                 "Presupuesto nuevo al empezar cada temporada según tus resultados.",
                 "Fondo de recién ascendido al subir de división.",
                 "Espaldarazo con devolución de la mitad al cierre.",
-                "Sin amortizaciones ni comisiones de agentes.",
+                "Los agentes no cobran comisión.",
             ],
         },
         'realista': {
@@ -64,19 +64,19 @@ def _construir_modos() -> dict:
             'frase': "La caja es tuya: ahorras lo que ganas y los sueldos suben al ascender.",
             'reglas': [
                 f"Aporte de la directiva entre {int(round(APORTE['cumplido'] * 100))} y {int(round(APORTE['superado'] * 100))} % de los ingresos.",
-                f"Ascenso en derechos de TV ({int(round(TV_INICIAL * 100))} % al inicio y el resto por jornada) y sueldos +{int(round((SUELDO_DIVISION - 1) * 100))} %.",
+                f"Al ascender cobras TV ({int(round(TV_INICIAL * 100))} % al inicio, el resto por jornada) y los sueldos suben {int(round((SUELDO_DIVISION - 1) * 100))} %.",
                 f"Espaldarazo del {int(round(ESPALDARAZO_PCT[0] * 100))}/{int(round(ESPALDARAZO_PCT[1] * 100))}/{int(round(ESPALDARAZO_PCT[2] * 100))} % de los ingresos anuales.",
                 f"Si fallas el espaldarazo devuelves {int(round(RECARGO * 100))} % y pierdes {abs(CALIF_FALLO)} puntos de calificación.",
             ],
         },
         'estricta': {
             'nombre': "Estricta",
-            'frase': "Fair play real: sin aportes de dueños, tope del 70 % y cuentas a tres años.",
+            'frase': "Como en la vida real: nadie pone plata y la liga vigila tus cuentas.",
             'reglas': [
-                f"Sin aporte de dueños y gastos de funcionamiento del {int(round(FUNCIONAMIENTO_PCT * 100))} % anual.",
-                f"Tope del {int(round(TOPE_COSTO_PLANTILLA * 100))} % en sueldos, amortizaciones (máx. {AMORT_MAX_ANIOS} años) y comisiones ({int(round(COMISION_COMPRA * 100))} %).",
-                f"Pérdida máxima en {VENTAS_ANIOS_MEDIA} años: {int(round(PERDIDA_3_ANIOS_PCT * 100))} % (-{PUNTOS_PERDIDAS_3_ANIOS} pts); insolvencia -{PUNTOS_INSOLVENCIA} pts.",
-                f"Préstamo del banco ({int(round(PRESTAMO_PCT[0] * 100))}/{int(round(PRESTAMO_PCT[1] * 100))}/{int(round(PRESTAMO_PCT[2] * 100))} %) al {int(round((PRESTAMO_INTERES_OK - 1) * 100))} % ({int(round((PRESTAMO_INTERES_FALLO - 1) * 100))} % si fallas).",
+                f"Mantener el club cuesta el {int(round(FUNCIONAMIENTO_PCT * 100))} % de los ingresos al año.",
+                f"Sueldos, fichajes y agentes ({int(round(COMISION_COMPRA * 100))} % por compra) no pueden pasar del {int(round(TOPE_COSTO_PLANTILLA * 100))} % de los ingresos.",
+                f"Perder mucho en {VENTAS_ANIOS_MEDIA} años te quita {PUNTOS_PERDIDAS_3_ANIOS} puntos. Cerrar en rojo, {PUNTOS_INSOLVENCIA} y sin fichar.",
+                f"El banco te presta hasta el {int(round(PRESTAMO_PCT[2] * 100))} % de los ingresos, con {int(round((PRESTAMO_INTERES_OK - 1) * 100))} % de interés ({int(round((PRESTAMO_INTERES_FALLO - 1) * 100))} % si fallas).",
             ],
         },
     }

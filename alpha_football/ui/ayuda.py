@@ -470,6 +470,7 @@ _TEXTO_TARJETA = {
     'otras_ligas_screen': "Tablas y resultados de las demás ligas y sus copas, en vivo.",
     'objetivos_screen': "Lo que exige la directiva esta temporada y su confianza en ti.",
     'contrato_dt_screen': "Tu sueldo, años de contrato, patrimonio y la renovación con el club.",
+    'economia_screen': "Elige cómo se maneja la plata de esta carrera: holgada, realista o estricta.",
     'tecnico_screen': "La cara de tu técnico: tez, forma, peinado, barba, edad y más.",
     'ofertas_dt_screen': "Clubes que te quieren como DT. El número rojo son las ofertas vigentes.",
     'finanzas_screen': "Ingresos, gastos, masa salarial y saldo del club.",
@@ -1543,6 +1544,18 @@ def _ayuda_tecnico(estado: dict) -> list:
 
 
 AYUDA['tecnico_screen'] = _ayuda_tecnico
+
+
+def _ayuda_economia(estado: dict) -> list:
+    from alpha_football.ui import economia_screen as E
+    return [(E.R_HOJAS['holgada'], "Holgada", "La directiva te da presupuesto nuevo cada año."),
+            (E.R_HOJAS['realista'], "Realista", "Vives de lo que ganas y ahorras. Ascender también sube los sueldos."),
+            (E.R_HOJAS['estricta'], "Estricta", "Nadie pone plata, hay tope de gasto en plantilla y te sancionan si te pasas."),
+            (E.R_FIRMAR, "Firmar", "Fija la hoja elegida para toda la carrera."),
+            (E.R_VOLVER, "Volver", "Lo dejas para la próxima vez que cargues la partida.")]
+
+
+AYUDA['economia_screen'] = _ayuda_economia
 
 
 # ---------------------------------------------------------------- modo torneo

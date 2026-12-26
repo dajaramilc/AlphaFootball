@@ -59,6 +59,7 @@ ATAJOS = {
     'contrato_dt_screen': "↑ ↓ Oferta · Enter Aceptar · R Rechazar renovación · H Ayuda · ESC Volver",
     'veredicto_screen': "Enter Continuar · H Ayuda",
     'gala_balon_screen': "Enter Continuar · H Ayuda",   # v0.4.17.0
+    'economia_screen': "1 2 3 Elegir · Flechas Mover · Enter Aceptar · H Ayuda · ESC Decidir luego",
     'tecnico_screen': "Flechas Mover · Enter Elegir · A Al azar · G Guardar · H Ayuda · ESC Volver",
     'ofertas_dt_screen': "↑ ↓ Oferta · ← → Botón · Enter Pulsar · V Ficha · H Ayuda · ESC Volver",
     'torneo_libre_screen': "Flechas Mover · Enter Elegir · H Ayuda · ESC Volver",
