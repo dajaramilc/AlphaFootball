@@ -256,7 +256,8 @@ def _pie(screen, panel: pygame.Rect, pag: int, total: int) -> None:
 
 
 SIEMPRE = ((['K'], "Ir a cualquier pantalla, club o jugador"), (['M'], "Correo"), (['O'], "Opciones"), (['H'], "Esta ayuda"), (['Esc'], "Volver"),
-           (['Flechas'], "Mover el foco"), (['Enter'], "Pulsar lo enfocado"))
+           (['Flechas'], "Mover el foco"), (['Enter'], "Pulsar lo enfocado"),
+           (['+', '−'], "Volumen de la música"), (['Ctrl+S'], "Otra canción"))
 
 
 def _pagina_teclas(screen, nombre_pantalla: str, estado: dict, total: int) -> None:
@@ -617,7 +618,7 @@ def _ayuda_opciones(estado: dict) -> list:
         ]
     return [
         (r['volumen'], "Volumen", "Toca o arrastra las barras. ← → lo ajustan; también - y + en cualquier pantalla."),
-        (r['mute'], "Silenciar", "Calla la música o la devuelve a como estaba. − y + la mueven de 10 en 10."),
+        (r['mute'], "Silenciar", "Calla la música o la devuelve a como estaba (tecla M, solo aquí). − y + la mueven de 10 en 10."),
         (r['pantalla'], "Pantalla completa", "Alterna entre ventana y pantalla completa."),
         (r['texto_grande'], "Texto grande", "Agranda la letra chica en todo el juego."),
         (r['daltonicos'], "Daltónicos", "Lo que va mal o el puesto ajeno llevan trama, puntos o letra además del color."),
@@ -625,7 +626,7 @@ def _ayuda_opciones(estado: dict) -> list:
         (r['explicaciones'], "Explicaciones", "El cartel que explica un dato al dejar el ratón quieto encima."),
         (r['sonidos'], "Sonidos", "Los efectos del menú y el grito de gol de la hinchada. Siguen el volumen del juego."),
         (r['importar'], "Agregar música", "Busca por nombre, pega un enlace o copia tus archivos."),
-        (r['siguiente'], "Siguiente", "Pasa a otra canción."),
+        (r['siguiente'], "Siguiente", "Pasa a otra canción (Ctrl+S o Mayús+S en cualquier pantalla)."),
         (r['volver'], "Volver", "Regresa a la pantalla anterior (también ESC)."),
         (r['playlist'], "Ver playlist", "La lista de lo que suena: las tuyas y las del juego."),
     ] + ([(r['guardar'], "Guardar", "Guarda la partida en uno de los 5 slots (solo en carrera).")]

@@ -1,5 +1,16 @@
 # Cambios
 
+## Sin publicar
+
+### Rueda de prensa
+
+- Al abrirla, la pantalla se funde a negro con «Cargando» y se aclara cuando todos los personajes están listos. Mientras tanto no contesta teclas ni clics.
+
+### Música
+
+- Opciones muestra los atajos: + y − para el volumen, Ctrl+S para otra canción y M para silenciar. También salen en la ayuda (H).
+- Ctrl+S cambia de canción también en Opciones. En el modo edición vuelve a guardar la base.
+
 ## 0.6.0.5 (26 de diciembre de 2026)
 
 ### Mac

@@ -29,7 +29,7 @@ ATAJOS = {
     'rivales_screen': "↑ ↓ RePág AvPág Rival · V Ficha · H Ayuda · ESC Volver",
     'career_screen': "↑ ↓ Desplazar · V Ficha · L Logros · R Rivales · B Libro · H Ayuda · ESC Volver",
     'team_screen': "Enter Elegir · T Tácticas · P Órdenes · C Capitán · A Auto · V Ficha · X Comparar · R Reservas · [ ] Dibujo · - = Estilo · , . Mentalidad · H Ayuda · ESC Atrás",
-    'options_screen': "Flechas Mover · Enter Elegir · - = Volumen · H Ayuda · ESC Volver",
+    'options_screen': "Enter Elegir · + − Volumen · M Silenciar · Ctrl+S Otra canción · H Ayuda · ESC Volver",
     'prepartido_screen': "1-4 Opción · 5-7 Táctica · ↑ ↓ Mover · Enter Elegir · V Estadio · H Ayuda · ESC Volver",
     'ofertas_screen': "Tab Sección · ↑ ↓ ← → Mover · A Aceptar · R Rechazar · C Contraofertar · V Ficha · Enter Elegir · H Ayuda · ESC Volver",
     'stats_screen': "↑ ↓ RePág AvPág Jugador · Enter Ficha · Tab Tabla · L Liga · T Mi equipo · H Ayuda · ESC Volver",

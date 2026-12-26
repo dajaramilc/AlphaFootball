@@ -301,7 +301,8 @@ def procesar_eventos_volumen(estado: dict, eventos_frame: list) -> list:
                     nuevo_volumen = min(1.0, audio.CURRENT_VOLUME + 0.1)
                     audio.set_volume(nuevo_volumen)
                     eventos_a_eliminar.append(evento)
-                elif evento.key == pygame.K_s and (evento.mod & (pygame.KMOD_SHIFT | pygame.KMOD_CTRL)):
+                elif (evento.key == pygame.K_s and (evento.mod & (pygame.KMOD_SHIFT | pygame.KMOD_CTRL))
+                      and not (estado.get('current_screen') == 'edit_screen' and evento.mod & pygame.KMOD_CTRL)):   # ahí Ctrl+S guarda
                     # Shift+S o Ctrl+S: cambia de pista de forma segura de una en una.
                     try:
                         audio.next_track()

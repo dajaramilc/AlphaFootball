@@ -11,7 +11,7 @@ import logging
 import pygame
 
 from alpha_football import audio, mando, sonidos
-from alpha_football.ui import botones_mando as PAD, disco, explicaciones, manga as M, navegacion, opciones_musica, volumen as V
+from alpha_football.ui import botones_mando as PAD, disco, explicaciones, manga as M, navegacion, opciones_musica, teclas, volumen as V
 
 logger = logging.getLogger(__name__)
 _es_url = opciones_musica.es_url
@@ -191,6 +191,8 @@ def render(screen, estado: dict):
                 _subir(.1)
             elif event.key == pygame.K_m:
                 _silenciar(estado)
+            elif event.key == pygame.K_s and event.mod & (pygame.KMOD_SHIFT | pygame.KMOD_CTRL):
+                audio.next_track()
 
     if estado.get('opt_vol_arrastre'):                    # el dedo sigue puesto en las barras
         if pygame.mouse.get_pressed()[0]:
@@ -253,7 +255,7 @@ def _de_quien(ruta: str) -> str:
 def _dibujar_volumen(screen, r: dict, mouse: tuple) -> None:
     volumen = audio.CURRENT_VOLUME
     M.vineta(screen, R_VOLUMEN)
-    M.titulo_bloque(screen, R_VOLUMEN, "Volumen", "También con + y − en todo el juego", 40)
+    M.titulo_bloque(screen, R_VOLUMEN, "Volumen", "Toca o arrastra las barras", 40)
     M.boton(screen, r['mute'], "", r['mute'].collidepoint(mouse), registrar=False)
     navegacion.registrar(r['mute'], 'SILENCIAR')
     V.altavoz(screen, r['mute'].center, volumen, M.PAPEL if M.es_oscuro(screen, r['mute']) else M.TINTA, 1.4)
@@ -262,7 +264,18 @@ def _dibujar_volumen(screen, r: dict, mouse: tuple) -> None:
     V.barras(screen, barra, volumen, V.nivel(V.volumen_en(barra, mouse[0])) if barra.collidepoint(mouse) else 0)
     V.boton_signo(screen, r['mas'], True, r['mas'].collidepoint(mouse))
     V.numero(screen, volumen, (R_VOLUMEN.right - 26, r['barra'].centery + 6), 100)
-    M.texto(screen, "Toca o arrastra las barras.", (r['mute'].x, R_VOLUMEN.bottom - 36), 17, color=M.GRIS, ancla='midleft')
+    _dibujar_atajos(screen, r['mute'].x, R_VOLUMEN.bottom - 36)
+
+
+ATAJOS_MUSICA = ((('+', '−'), "Volumen"), (('Ctrl+S',), "Otra canción"), (('M',), "Silenciar (solo aquí)"))
+
+
+def _dibujar_atajos(screen, x: int, y: int) -> None:
+    """Las teclas de la música, siempre a la vista."""
+    pygame.draw.line(screen, M.PISTA, (x, y - 26), (R_VOLUMEN.right - 28, y - 26), 2)
+    x = M.texto(screen, "Atajos", (x, y), 20, 'negrita', ancla='midleft').right + 20
+    for ks, t in ATAJOS_MUSICA:
+        x = teclas.pista(screen, list(ks), t, x, y, 26, 18, M.TINTA) + 24
 
 
 def _dibujar_ajustes(screen, estado: dict, r: dict, mouse: tuple) -> None:

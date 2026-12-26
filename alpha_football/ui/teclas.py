@@ -10,7 +10,7 @@ import pygame
 from alpha_football.ui import botones_mando as PAD, manga as M
 
 LARGAS = {'Enter', 'Espacio', 'Tab', 'ESC', 'Esc', 'Supr', 'RePág', 'AvPág', 'Flechas', 'Mayús'} | set(PAD.DE_NOMBRE)
-_CORTA = re.compile(r'^([A-Z0-9←→↑↓\[\]=,.-]|\d-\d|F\d+|Ctrl\+[A-Z])$')
+_CORTA = re.compile(r'^([A-Z0-9←→↑↓\[\]=+−,.-]|\d-\d|F\d+|Ctrl\+[A-Z])$')
 _FINAL = re.compile(r'^(.*\S) \((Esc|ESC|Enter|Espacio|Supr|Tab|[A-Z0-9])\)$')
 LABIO = (150, 150, 150)
 
