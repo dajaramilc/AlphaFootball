@@ -259,7 +259,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         mouse_pos = pygame.mouse.get_pos()
         precio = N.precio_fichaje(j)
         paso_monto = max(10_000, int(precio * 0.05))
-        pedido_ref = N.salario_pedido(j, modo, neg['clausula_mult'])
+        pedido_ref = N.salario_pedido(j, modo, neg['clausula_mult'], estado=estado, club=club)
         paso_sal = max(5_000, int(pedido_ref * 0.05))
 
         def salir():
@@ -368,7 +368,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 elif rects['proponer'].collidepoint(p):
                     _decir(neg, 'tu', f"{_m(neg['salario'])} al año, {neg['anios']} año{'s' if neg['anios'] != 1 else ''}, "
                                       f"cláusula ×{neg['clausula_mult']:g}.")
-                    ok, msg, contra = N.evaluar_contrato(j, neg['salario'], neg['anios'], neg['clausula_mult'], modo)
+                    ok, msg, contra = N.evaluar_contrato(j, neg['salario'], neg['anios'], neg['clausula_mult'], modo, estado, club)
                     if not ok:
                         aviso = N.analizar_contrato(estado, neg)     # v4.4.0: "lo analizo" si está cerca
                         if aviso:

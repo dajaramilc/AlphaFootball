@@ -386,7 +386,7 @@ def _trato(estado, j, club) -> dict:
         try:
             from alpha_football.voluntad import opinion
             op = opinion(estado, j, club)
-            r.update(texto=op['texto'], quiere=op['quiere'], sueldo=N.salario_pedido(j, 'fichaje', 2.0))
+            r.update(texto=op['texto'], quiere=op['quiere'], sueldo=N.salario_pedido(j, 'fichaje', 2.0, estado=estado, club=club))
         except Exception as e:
             logger.error(f"No se pudo calcular el sueldo que pide: {e}")
         try:

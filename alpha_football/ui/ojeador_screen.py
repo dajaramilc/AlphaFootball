@@ -81,7 +81,7 @@ def riesgos(estado: dict, j, precio: int, club=None) -> list:
         logger.error(f"No se pudo saber si quiere venir: {e}")
     anios = int(getattr(j, 'contrato_anios', 0) or 0)
     try:
-        sueldo = f"pide {MC.M_dinero(N.salario_pedido(j, 'fichaje', 2.0))} al año"
+        sueldo = f"pide {MC.M_dinero(N.salario_pedido(j, 'fichaje', 2.0, estado=estado, club=club))} al año"
     except Exception as e:
         logger.error(f"No se pudo calcular el sueldo que pide: {e}")
         sueldo = "sueldo por negociar"

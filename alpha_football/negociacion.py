@@ -1232,9 +1232,10 @@ def salario_pedido(jugador, modo: str, clausula_mult: float,
     return int(pedido * MULT_CLAUSULA.get(clausula_mult, 1.0))
 
 
-def evaluar_contrato(jugador, salario: int, anios: int, clausula_mult: float, modo: str) -> tuple[bool, str, int]:
+def evaluar_contrato(jugador, salario: int, anios: int, clausula_mult: float, modo: str,
+                     estado: Optional[dict] = None, club: Any = None) -> tuple[bool, str, int]:
     """(acepta, mensaje, contraoferta de salario)."""
-    pedido = salario_pedido(jugador, modo, clausula_mult)
+    pedido = salario_pedido(jugador, modo, clausula_mult, estado=estado, club=club)
     if not 1 <= int(anios) <= 5:
         return False, "El contrato debe ser de 1 a 5 años.", pedido
     if jugador.edad >= EDAD_CONTRATO_CORTO and anios > ANIOS_MAX_VETERANO:
