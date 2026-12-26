@@ -17,6 +17,7 @@ from typing import Any, Optional
 
 from alpha_football import energia as _E, forma as _FO
 from alpha_football import posiciones as _P
+from alpha_football import edicion as _ED
 
 # Configuración del logger
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -122,6 +123,7 @@ class Jugador:
     forma_datos: dict = field(default_factory=dict)
     puesto: str = ""                           # puesto de los 15 ('' = derivar, ver posiciones.py)
     puestos_sec: list = field(default_factory=list)   # secundarios (máx. 4)
+    aspecto: dict = field(default_factory=dict)       # cara puesta en el editor (vacío = la de siempre)
     energia_vivo: Optional[float] = None       # transitorio: energía en el tramo que se simula
 
     def __post_init__(self):
@@ -278,6 +280,7 @@ class Jugador:
                 dorsal=int(datos.get("dorsal", 0) or 0),
                 dorsal_club=str(datos.get("dorsal_club", "") or ""),
                 puestos_sec=[str(p) for p in (datos.get("puestos_sec") or [])][:4],
+                aspecto=datos["aspecto"] if isinstance(datos.get("aspecto"), dict) else {},
                 ataque=ataque,
                 defensa=defensa,
                 fisico=fisico,
@@ -394,6 +397,7 @@ class Equipo:
     identidad: dict = field(default_factory=dict)
     nombre_original: str = ""
     sin_fichajes_hasta: int = 0   # v4.6.0: quebró: no ficha hasta terminar esa temporada
+    extras: dict = field(default_factory=dict)   # campos ampliados del editor (edicion.py)
     estrellas_inicio: float = 0.0 # las que tenía al empezar la partida (0 = no ha cambiado de tamaño: crecimiento.py)
     sancion_puntos: int = 0       # v4.6.0: puntos restados por quiebra esta temporada (el recuento los respeta)
 
@@ -501,9 +505,9 @@ class Equipo:
                 tactica_familiaridad=dict(datos.get("tactica_familiaridad", {}) or {}),
                 mentalidad=(datos.get("mentalidad") if datos.get("mentalidad") in
                             ("autobus", "defensiva", "normal", "ofensiva", "todo_o_nada") else "normal"),
-                cobra_libres=int(datos.get("cobra_libres", 0) or 0),
-                cobra_corners=int(datos.get("cobra_corners", 0) or 0),
-                capitan=int(datos.get("capitan", 0) or 0),
+                cobra_libres=_ED.entero(datos.get("cobra_libres", 0)),
+                cobra_corners=_ED.entero(datos.get("cobra_corners", 0)),
+                capitan=_ED.entero(datos.get("capitan", 0)),
                 ordenes=_ordenes_limpias(datos.get("ordenes")),
                 puntos=int(datos.get("puntos", 0)),
                 pj=int(datos.get("pj", 0)),
@@ -518,7 +522,9 @@ class Equipo:
                 sancion_puntos=int(datos.get("sancion_puntos", 0) or 0),
                 estrellas_inicio=float(datos.get("estrellas_inicio", 0) or 0),
                 rival=str(datos.get("rival", "") or ""),
-                rivales_extra=[str(r) for r in datos.get("rivales_extra") or []],
+                rivales_extra=[str(r) for r in datos.get("rivales_extra") or []]
+                if isinstance(datos.get("rivales_extra"), (list, type(None))) else [],
+                extras=_ED.limpiar(datos.get("extras")),
                 dt_nombre=str(datos.get("dt_nombre", "") or ""),  # v3.4.0
                 dt_estilo=_normalizar_estilo(datos["dt_estilo"]) if datos.get("dt_estilo") else "",  # v4.6.0
                 dt_calif=int(datos.get("dt_calif", 0) or 0),

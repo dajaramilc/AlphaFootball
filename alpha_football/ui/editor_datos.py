@@ -13,7 +13,8 @@ import time
 
 import pygame
 
-from alpha_football import identidad
+from alpha_football import edicion, identidad
+from alpha_football.edicion import PALETA
 from alpha_football import paises as _paises
 from alpha_football.estilos import ESTILOS_UI as ESTILOS_TACTICOS, NOMBRE_ESTILO, normalizar_estilo
 
@@ -723,7 +724,7 @@ def validar(db: dict) -> list:
     if db.get('_marcas'):
         from alpha_football.data.patrocinadores import MARCAS
         malos += _repetidos([db['_marcas'].get(m[0], m[0]) for m in MARCAS], "una marca")
-    return malos
+    return malos + edicion.problemas(db)
 
 
 # --- ligas, copas y marcas ----------------------------------------------------------------------
@@ -762,10 +763,6 @@ def fijar_nombre_marca(db: dict, original: str, nombre: str) -> None:
 
 
 # --- colores del club ---------------------------------------------------------------------------
-
-PALETA = ('#FFFFFF', '#111111', '#8A8D91', '#C8102E', '#7B1831', '#F15A22', '#FFD100', '#C9A227',
-          '#8CC63F', '#007A33', '#00A3A1', '#6CB4EE', '#0057B8', '#0B1F4D', '#5B2A86', '#F06EAA')
-
 
 def hex_de(rgb) -> str:
     return '#%02X%02X%02X' % tuple(rgb)
