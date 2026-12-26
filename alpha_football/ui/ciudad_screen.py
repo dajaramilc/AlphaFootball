@@ -19,7 +19,7 @@ import pygame
 
 from alpha_football import calendario as CAL, ciudad as C, ciudad_sucesos as CS, identidad, sonidos
 from alpha_football.ciudad_datos import BUENOS, MALOS, NIVEL_PAREJA, RAMAS, SUCESOS
-from alpha_football.ui import ciudad_dron as D, manga as M, navegacion, vinetas as V
+from alpha_football.ui import ciudad_dron as D, estadio_screen, manga as M, navegacion, vinetas as V
 from alpha_football.ui.ciudad_maquetas import LOTES
 from alpha_football.ui.ciudad_vista import Vista
 from alpha_football.ui.ciudad_volumen import mezcla
@@ -36,6 +36,7 @@ R_ENCARGADO = pygame.Rect(R_FICHA.x + 14, 390, R_FICHA.w - 28, 50)
 R_PAREJA = pygame.Rect(R_FICHA.x + 14, 446, R_FICHA.w - 28, 42)
 R_CONSTRUIR = pygame.Rect(R_FICHA.x + 14, R_FICHA.bottom - 58, R_FICHA.w - 28, 46)
 R_SUCESO = pygame.Rect(R_PANO.right - 176, R_VISTA.bottom + 2, 174, 26)
+R_VER = pygame.Rect(R_VISTA.right - 232, R_VISTA.bottom - 48, 218, 36)
 R_SUBIR = pygame.Rect(R_VISTA.x + 18, R_VISTA.y + 18, 226, 34)
 R_FANTASMA = pygame.Rect(R_VISTA.right - 218, R_VISTA.y + 18, 200, 34)
 R_VENTANA = pygame.Rect(250, 62, 780, 620)
@@ -69,7 +70,7 @@ def rect_edificio(k: str) -> pygame.Rect:
 def _rects() -> dict:
     return {'volver': pygame.Rect(M.R_VOLVER), 'construir': R_CONSTRUIR, 'pano': R_PANO, 'ficha': R_FICHA,
             'rama': R_RAMA, 'encargado': R_ENCARGADO, 'suceso': R_SUCESO, 'subir': R_SUBIR, 'fantasma': R_FANTASMA,
-            'edificios': {k: rect_edificio(k) for k in C.ORDEN}}
+            'ver': R_VER, 'edificios': {k: rect_edificio(k) for k in C.ORDEN}}
 
 
 def _salir(estado: dict) -> str:
@@ -280,7 +281,7 @@ def _pasar_estreno(estado: dict, e: dict) -> None:
 
 def _botones(estado: dict, sel: str) -> list:
     """Los botones de la ficha, de arriba abajo, y el del suceso si lo hay."""
-    return (['rama', 'encargado'] + (['informe'] if sel == 'analisis' else []) + ['construir']
+    return ((['ver'] if sel == 'estadio' else []) + ['rama', 'encargado'] + (['informe'] if sel == 'analisis' else []) + ['construir']
             + (['suceso'] if CS.activo(estado) else []))
 
 
@@ -317,9 +318,11 @@ def _eventos(estado: dict) -> Optional[str]:
             if pygame.Rect(M.R_VOLVER).collidepoint(ev.pos):
                 return _salir(estado)
             estado['ciudad_foco'] = None
-            rects = {'construir': R_CONSTRUIR, 'rama': R_RAMA, 'encargado': R_ENCARGADO, 'informe': R_PAREJA, 'suceso': R_SUCESO}
+            rects = {'construir': R_CONSTRUIR, 'rama': R_RAMA, 'encargado': R_ENCARGADO, 'informe': R_PAREJA, 'suceso': R_SUCESO, 'ver': R_VER}
             boton = next((b for b in _botones(estado, sel) if rects[b].collidepoint(ev.pos)), None)
             if boton:
+                if boton == 'ver':
+                    return estadio_screen.abrir(estado, vuelve='ciudad_screen')
                 _abrir(estado, boton, sel)
                 continue
             if R_VISTA.collidepoint(ev.pos):
@@ -356,6 +359,8 @@ def _eventos(estado: dict) -> Optional[str]:
             elif ev.key == pygame.K_TAB:
                 paso = -1 if getattr(ev, 'mod', 0) & pygame.KMOD_SHIFT else 1
                 _elegir_zona(estado, C.ORDEN[(C.ORDEN.index(sel) + paso) % len(C.ORDEN)])
+            elif sel == 'estadio' and (ev.key == pygame.K_v or (foco == 'ver' and ev.key in navegacion.ACEPTAR)):
+                return estadio_screen.abrir(estado, vuelve='ciudad_screen')
             elif ev.key in navegacion.ACEPTAR:
                 if foco or estado.get('ciudad_zona'):
                     _abrir(estado, foco or 'construir', sel)
@@ -1008,6 +1013,10 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             return None
         _panorama(screen, estado, sel, t, quieto)
         _caras_listas(estado, sel)
+        if sel == 'estadio':
+            M.boton(screen, R_VER, "Ver estadio (V)", R_VER.collidepoint(mouse_pos), px=18, registrar=False)
+            if estado.get('ciudad_foco') == 'ver':
+                pygame.draw.rect(screen, M.ROJO, R_VER.inflate(8, 8), 3)
         if abierto < 1:
             _dibujar_telon(screen, estado, abierto)
         if conf:

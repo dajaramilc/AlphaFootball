@@ -1203,6 +1203,10 @@ def encuadrar(pintar: Callable, w: int, h: int, foco: Optional[tuple] = None) ->
 def foto(noticia: dict, w: int, h: int) -> Optional[pygame.Surface]:
     """La lámina de una noticia a w × h, o None si no lleva una dibujada."""
     nombre = noticia.get('lamina')
+    if nombre == 'estadio_vivo' and isinstance(noticia.get('estadio'), dict):
+        from alpha_football.ui import estadio_vivo
+        e = noticia['estadio']
+        return estadio_vivo.lamina(e['club'], e['nivel'], e['partes'], (w, h))
     if not isinstance(nombre, str) or nombre not in ESCENAS:
         return None
     d = noticia.get('lamina_datos')
