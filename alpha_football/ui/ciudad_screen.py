@@ -17,9 +17,9 @@ from typing import Optional
 
 import pygame
 
-from alpha_football import calendario as CAL, ciudad as C, ciudad_sucesos as CS, identidad, sonidos
+from alpha_football import calendario as CAL, ciudad as C, ciudad_sucesos as CS, estadios, identidad, sonidos
 from alpha_football.ciudad_datos import BUENOS, MALOS, NIVEL_PAREJA, RAMAS, SUCESOS
-from alpha_football.ui import ciudad_dron as D, estadio_screen, manga as M, navegacion, vinetas as V
+from alpha_football.ui import ciudad_dron as D, ciudad_estadio, estadio_screen, manga as M, navegacion, vinetas as V
 from alpha_football.ui.ciudad_maquetas import LOTES
 from alpha_football.ui.ciudad_vista import Vista
 from alpha_football.ui.ciudad_volumen import mezcla
@@ -469,13 +469,19 @@ def _tablero(screen, estado: dict, k: str, vista: Vista, pedido: Optional[dict],
         _estrella(screen, c.right + 8, c.y + 4)
 
 
+def _estadio(estado: dict) -> tuple:
+    """El del club, igual al que se ve con la tecla V."""
+    mi = estado.get('mi_equipo')
+    return ciudad_estadio.ficha(mi if mi is not None else '', estadios.partes(estado, mi))
+
+
 def _datos(estado: dict) -> dict:
     (uno, dos), c = _colores(estado), C.asegurar(estado)
     fecha = C.hoy(estado)
     est = estado.get('ciudad_estacion') or D.estacion_de(fecha, getattr(estado.get('liga'), 'tipo', ''))
     return {'uno': uno, 'dos': dos, 'niveles': dict(c['nivel']), 'ramas': {k: C.ramas_dibujo(estado, k) for k in C.ORDEN},
              'obras': [dict(o) for o in c['obras']], 'adornos': tuple(c['adornos']), 'hora': _hora(estado), 'estacion': est,
-             'clima': estado.get('ciudad_clima') or D.clima_de(fecha, C.nombre_club(estado), est)}
+             'clima': estado.get('ciudad_clima') or D.clima_de(fecha, C.nombre_club(estado), est), 'estadio': _estadio(estado)}
 
 
 MS_TELON = 420
@@ -498,7 +504,7 @@ def _telon(screen, estado: dict, sel: str, quieto: bool) -> float:
         minis = []
         for k in sorted(C.ORDEN, key=lambda x: x != sel):
             n, ramas = C.nivel(estado, k), C.ramas_dibujo(estado, k)
-            minis += [(k, x, uno, dos, _tam_mini(R_MINIS, n), ramas) for x in (n, n + 1) if x <= C.NIVEL_MAX]
+            minis += [(k, x, uno, dos, _tam_mini(R_MINIS, n), ramas, 0, _estadio(estado)) for x in (n, n + 1) if x <= C.NIVEL_MAX]
         datos, de = _datos(estado), id(estado)
 
         def trabajo():
@@ -641,7 +647,7 @@ def _comparacion(screen, estado: dict, k: str, n: int, r: pygame.Rect, listas: b
     for i, (nivel, titulo, color) in enumerate(niveles):
         caja = pygame.Rect(r.x + i * (tam[0] + 12), r.y, *tam)
         if listas:
-            screen.blit(D.miniatura(k, nivel, uno, dos, tam, ramas), caja.topleft)
+            screen.blit(D.miniatura(k, nivel, uno, dos, tam, ramas, 0, _estadio(estado)), caja.topleft)
         else:
             pygame.draw.rect(screen, M.TONO, caja)
         pygame.draw.rect(screen, color, caja, 3)
@@ -863,7 +869,7 @@ def _ventana_rama(screen, estado: dict, v: dict) -> None:
         _tarjeta(screen, r, elegida)
         foto = pygame.Rect(r.x + 14, r.y + 14, r.w - 28, 206)
         ramas = ''.join(letra if n == corte else (C.rama_de(estado, k, n) or '') for n in _cortes(estado, k))
-        screen.blit(D.miniatura(k, C.nivel(estado, k), uno, dos, foto.size, ramas), foto.topleft)
+        screen.blit(D.miniatura(k, C.nivel(estado, k), uno, dos, foto.size, ramas, 0, _estadio(estado)), foto.topleft)
         pygame.draw.rect(screen, M.TINTA, foto, 3)
         M.texto(screen, x['nombre'], (r.centerx, r.y + 250), 26, 'titulo', M.TINTA, 'center', r.w - 28, 18)
         for j, ln in enumerate(M.lineas(x['dice'], r.w - 40, 18, 'negrita', 2)):
@@ -916,7 +922,7 @@ def _ventana_suceso(screen, estado: dict, v: dict) -> None:
     _marco(screen, x['titulo'])
     (uno, dos), k = _colores(estado), x['donde']
     foto = pygame.Rect(R_VENTANA.x + 20, R_VENTANA.y + 68, R_VENTANA.w - 40, 200)
-    screen.blit(D.miniatura(k, C.nivel(estado, k), uno, dos, foto.size, C.ramas_dibujo(estado, k), 5), foto.topleft)
+    screen.blit(D.miniatura(k, C.nivel(estado, k), uno, dos, foto.size, C.ramas_dibujo(estado, k), 5, _estadio(estado)), foto.topleft)
     M.etiqueta(screen, C.INSTALACIONES[k]['nombre'], (foto.x + 10, foto.y + 18), 16, M.TINTA, 'midleft')
     pygame.draw.rect(screen, M.TINTA, foto, 3)
     if 'dice' in v:

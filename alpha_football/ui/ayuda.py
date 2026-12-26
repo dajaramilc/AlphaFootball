@@ -627,7 +627,7 @@ def _ayuda_opciones(estado: dict) -> list:
         (r['importar'], "Agregar música", "Busca por nombre, pega un enlace o copia tus archivos."),
         (r['siguiente'], "Siguiente", "Pasa a otra canción."),
         (r['volver'], "Volver", "Regresa a la pantalla anterior (también ESC)."),
-        (r['playlist'], "Ver y quitar", "La lista de lo que suena: las tuyas y las del juego."),
+        (r['playlist'], "Ver playlist", "La lista de lo que suena: las tuyas y las del juego."),
     ] + ([(r['guardar'], "Guardar", "Guarda la partida en uno de los 5 slots (solo en carrera).")]
          if 'guardar' in O.items_opciones(estado) else [])
 

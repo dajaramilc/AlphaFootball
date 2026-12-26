@@ -333,11 +333,26 @@ class Plano:
         self.c = celda
         self.w, self.h = max(1, int((x1 - self.x0) / celda)), max(1, int((y1 - self.y0) / celda))
         self.lleno = bytearray(self.w * self.h)
-        for a, b, c, d in [(s.x0, s.y0, s.x1, s.y1) for s in solidos if s.z0 < ALTO + .1] + list(vetado):
+        for a, b, c, d in [(s.x0, s.y0, s.x1, s.y1) for s in solidos if s.z0 < ALTO + .1 and s.clase != 'estadio'] + list(vetado):
             for j in range(max(0, int((b - margen - self.y0) / celda)), min(self.h, math.ceil((d + margen - self.y0) / celda))):
                 i0, i1 = max(0, int((a - margen - self.x0) / celda)), min(self.w, math.ceil((c + margen - self.x0) / celda))
                 if i1 > i0:
                     self.lleno[j * self.w + i0:j * self.w + i1] = b'\1' * (i1 - i0)
+        for s in solidos:                                       # el estadio no es cuadrado: las esquinas del lote quedan libres
+            if s.clase == 'estadio':
+                self._ovalo(s.datos[6], margen)
+
+    def _ovalo(self, huella: list, margen: float) -> None:
+        m = margen + self.c / 2
+        for j in range(self.h):
+            y, xs = self.y0 + (j + .5) * self.c, []
+            for (a, b), (c, d) in zip(huella, huella[1:] + huella[:1]):
+                for v in (y - m, y, y + m):
+                    if min(b, d) <= v <= max(b, d) and b != d:
+                        xs.append(a + (c - a) * (v - b) / (d - b))
+            if xs:
+                i0, i1 = max(0, int((min(xs) - m - self.x0) / self.c)), min(self.w, math.ceil((max(xs) + m - self.x0) / self.c))
+                self.lleno[j * self.w + i0:j * self.w + i1] = b'\1' * (i1 - i0)
 
     def _celda(self, p) -> tuple:
         return (max(0, min(self.w - 1, int((p[0] - self.x0) / self.c))), max(0, min(self.h - 1, int((p[1] - self.y0) / self.c))))

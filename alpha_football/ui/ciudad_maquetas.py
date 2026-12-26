@@ -11,6 +11,7 @@ import colorsys
 import math
 import random
 
+from alpha_football.ui import ciudad_estadio, estadio_piezas as P
 from alpha_football.ui.ciudad_volumen import (Solido, adorno, arbol, boveda, brillo, caja, cara, cilindro, cupula, dos_aguas, en_cara, esfera,
                                               mezcla, panel, pared, planta, prisma)
 
@@ -81,6 +82,7 @@ class Paleta:
         self.nieve = clima == 'nieve'
         fuerte, claro = colores_club(uno, dos)
         self.crudos = {'fuerte': fuerte, 'claro': claro}
+        self.estadio = None                                 # la ficha del estadio del club (ciudad_estadio.ficha)
         base = {
             'fuerte': fuerte, 'claro': claro, 'piedra': (226, 218, 204), 'concreto': (206, 206, 208), 'gris': (168, 172, 180),
             'ladrillo': (216, 178, 148), 'crema': (240, 228, 204), 'blanco': (246, 246, 244), 'losa': (216, 209, 196), 'arena': (236, 216, 176),
@@ -369,67 +371,19 @@ class Taller:
 # ════════════════════════════════════════════════════════════ las diez instalaciones
 
 def _estadio(t: Taller, n: int) -> None:
-    t.piso(0, 0, t.w, t.d, 'pasto2' if n < 2 else 'losa', 1)
-    t.cancha(0, 0, 25, 15, tierra=n < 2)
-    if n == 1:
-        t.caja(-18, 13, 6, 4, 0, 2.9, 'madera', lados=None)
-        t.aguas(-18, 13, 7, 5, 2.9, 1.5, 'fuerte', 'madera')
-        t.banca(4, 11, 5)
-        t.banca(-4, 11, 5)
-        t.asta(19, 13, 6)
-        for x, y in ((-20, -13), (20, -12)):
-            t.arbol(x, y, .95)
-        return
-    alto = (0, 0, 5, 8, 10, 11.5)[n]
-    fondo = 8 if n > 4 else 6
-    cy = 13.5
-    t.grada(0, cy, 30, fondo, alto, 'n', madera=n == 2)
-    if n == 2:
-        t.edificio(-19, 13, 6, 5, 0, 3.4, 'piedra', 1, puerta=0)
-        t.losa(-19, 13, 6.8, 5.8, 3.4)
-        t.reja((-15, -10.5), (15, -10.5), 1.3)
-        t.asta(19, 13, 8)
-        t.arbol(-20, -13), t.arbol(20, -13)
-        return
-    t.grada(0, -cy, 30, fondo, alto - (0 if n > 4 else 1), 's')
-    if n > 3:
-        t.grada(-19.2, 0, 8 if n > 4 else 7, 18.6, alto, 'o')
-        t.grada(19.2, 0, 8 if n > 4 else 7, 18.6, alto, 'e')
-        t.cubierta(0, 14.7 if n > 4 else 14.2, 32, 5.4 if n > 4 else 4.6, alto + 2.6, 'n')
-        for x in (-14, 14):
-            t.caja(x, 17.75, .5, .4, 0, alto + 2.6, 'metal')
-    if n > 4:
-        for sx in (-1, 1):
-            for sy in (-1, 1):
-                t.edificio(sx * 19.2, sy * cy, 8, 8, 0, 10.5, 'piedra', 3, franja=('fuerte', .84, .97), cada=3.6)
-            t.cubierta(sx * 21, 0, 4.8, 21, alto + 2.6, 'e' if sx > 0 else 'o')
-        t.cubierta(0, -14.9, 32, 5, alto + 2.6, 's')
-        t.caja(0, 16.4, 13, 1, alto + 3.4, 5, 'oscuro', lados=_pantalla(t, 0, 16.4, 13, alto + 3.4, 5))
-        for x in (-22, 22):
-            t.asta(x, 16, 5.5, 10.5)
-            t.asta(x, -16, 5.5, 10.5)
-    elif n == 3:
-        t.edificio(-19.5, 0, 5.5, 9, 0, 3.6, 'concreto', 1, puerta=1)
-        t.losa(-19.5, 0, 6.3, 9.8, 3.6)
-        t.arbol(20, 3, .9), t.arbol(20, -4, .9)
-    if n < 5:
-        for x, y in ((-22, 16), (22, 16), (-22, -16), (22, -16))[:2 if n == 3 else 4]:
-            t.torre_luz(x, y, 14 if n == 3 else 16)
-    if n == 4:
-        t.asta(-18, -16.4, 8), t.asta(18, -16.4, 8)
-
-
-def _pantalla(t: Taller, x, y, w, z, h) -> dict:
-    """Tablero con el escudo y dos franjas encendidas."""
-    pl, lados = planta(t.x + x, t.y + y, w, 1), {}
-    for i in (0, 2):
-        q = pared(pl, i, z, z + h)
-        lados[i] = (adorno(q, ((.04, .1), (.96, .1), (.96, .9), (.04, .9)), t.p.crudos['fuerte'], .6),
-                    adorno(q, ((.08, .22), (.32, .22), (.32, .5), (.08, .5)), (255, 226, 120), 0),
-                    adorno(q, ((.68, .22), (.92, .22), (.92, .5), (.68, .5)), (255, 226, 120), 0),
-                    adorno(q, ((.08, .62), (.32, .62), (.32, .74), (.08, .74)), (250, 250, 250), 0),
-                    adorno(q, ((.68, .62), (.92, .62), (.92, .74), (.68, .74)), (250, 250, 250), 0), *t._escudo(q, w, h, .5, .5, 3.4))
-    return lados
+    """El mismo que se ve con la tecla V."""
+    solido, k = ciudad_estadio.crear(t.x, t.y, t.w, t.d, n, t.p, t.p.estadio)
+    t.piso(0, 0, t.w, t.d, 'losa', 1)
+    F = P.FIG[solido.datos[3][0]]
+    t.suelo.append(([(t.x + a * k, t.y + b * k, 0) for a, b, _z in (P.pt(F, 0, i * math.pi / 18, 0) for i in range(36))], t.p['cancha'], .7, 0))
+    t.cancha(0, 0, 40 * k, 25.6 * k, arcos=False)
+    t.s.append(solido)
+    if n > 2:                                               # los focos del borde del techo: el resplandor de noche
+        t.vivos += [('foco', *p) for p in ciudad_estadio.focos(solido)]
+    else:                                                   # todavía sobra lote
+        for a, b in ((-21.8, -15.8), (21.8, -15.8), (-21.8, 15.8), (21.8, 15.8)):
+            if ciudad_estadio.libre(solido, t.x + a, t.y + b, 1.8):
+                t.arbol(a, b, .95)
 
 
 def _puesto(t: Taller, x, y, tam=1.0):
@@ -841,18 +795,16 @@ def _tienda(t: Taller, n: int) -> None:
 def _especialidad(t: Taller, k: str, letra: str, doble: bool) -> None:
     n, q = t.nivel, k + letra
     veces = 2 if doble else 1
-    if q == 'estadioa':                                     # palcos: cajas de vidrio en las esquinas de atrás
+    if q == 'estadioa':                                     # palcos: torres de vidrio en las esquinas de atrás del lote
         for s in (-1, 1):
-            z = 10.5 if n > 4 else 0
             for i in range(veces):
-                t.edificio(s * 18.6, 13.4, 5, 4.4, z + i * 2.9, 2.8, 'vidrio', 0, franja=('oro', .88, 1.0))
-            t.losa(s * 18.6, 13.4, 5.5, 4.9, z + veces * 2.9, 'claro', ribete='fuerte')
+                t.edificio(s * 22.5, 16.7, 2.6, 2.2, i * 2.9, 2.8, 'vidrio', 0, franja=('oro', .88, 1.0))
+            t.losa(s * 22.5, 16.7, 2.8, 2.4, veces * 2.9, 'claro', ribete='fuerte')
     elif q == 'estadiob':                                   # banderones de la popular
-        z = 10.5 if n > 4 else 0
         for s in (-1, 1):
             for i in range(veces):
-                t.caja(s * (17 + i * 2.6), -13, .3, .3, z, 9, 'metal')
-                t.vivos.append(('banderon', t.x + s * (17 + i * 2.6), t.y - 13, z + 9))
+                t.caja(s * (23.2 - i * 1.8), -17.2, .3, .3, 0, 9, 'metal')
+                t.vivos.append(('banderon', t.x + s * (23.2 - i * 1.8), t.y - 17.2, 9))
     elif q == 'entrenamientoa':                             # conos y muñecos para la técnica
         for i in range(5 * veces):
             t.cil(-13 + i * 1.5, -12.2, .34, 0, .9, 'naranja', n=8, r2=.05)

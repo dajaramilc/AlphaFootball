@@ -237,7 +237,7 @@ def _dibujar_suena(screen, r: dict, mouse: tuple) -> None:
         y += round(px * .95)
     M.texto(screen, _de_quien(ruta), (x, y + 10), 18, color=M.GRIS_CLARO, ancho=ancho)
     M.boton(screen, r['importar'], "AGREGAR MÚSICA", r['importar'].collidepoint(mouse), principal=True, px=24)
-    M.boton(screen, r['playlist'], "VER Y QUITAR", r['playlist'].collidepoint(mouse), px=19)
+    M.boton(screen, r['playlist'], "VER PLAYLIST", r['playlist'].collidepoint(mouse), px=19)
     M.boton(screen, r['siguiente'], "SIGUIENTE", r['siguiente'].collidepoint(mouse), px=19)
 
 

@@ -15,7 +15,7 @@ from typing import Optional
 
 import pygame
 
-from alpha_football.ui import ciudad_gente as G, ciudad_maquetas as Q
+from alpha_football.ui import ciudad_estadio, ciudad_gente as G, ciudad_maquetas as Q
 from alpha_football.ui.ciudad_gente import Bulto, Caminante, Carro, Cebra, Plano, Via, bulto_carro, bulto_persona, estilo, jugador, obrero
 from alpha_football.ui.ciudad_maquetas import ALTOS, LOTES, Paleta, armar
 from alpha_football.ui.ciudad_volumen import (CERCA, LEJOS_MINIMO, VOLANDO, Camara, Grupo, Solido, TINTA, adorno, caja, cara, casco, contorno, grosor, en_pantalla,
@@ -117,6 +117,8 @@ def a_medias(s: Solido, e: float, crudo: Optional[tuple] = None) -> Optional[Sol
     """El sólido subido hasta una parte `e` de su alto (en obra negra si se da el color)."""
     if e <= .02:
         return None
+    if s.clase == 'estadio':
+        return s if e >= 1 else ciudad_estadio.a_medias(s, e)
     if s.clase != 'caja':
         if e < .6:
             return None
@@ -146,7 +148,7 @@ def en_obra(viejo: list, nuevo: list, f: float, pal: Paleta) -> list:
         v = pareja(s, viejo)
         e0 = min(1.0, (v.z1 - v.z0) / max(.1, s.z1 - s.z0)) if v is not None else 0.0
         a = turno[i] / m * .72
-        e = max(e0, min(1.0, (f - a) / .28 + .06))
+        e = max(e0, min(1.0, (f - a) / .28 + .06)) if s.clase != 'estadio' else .3 + .7 * f
         if e >= .995:
             pieza = s
         else:
@@ -213,6 +215,7 @@ class Escena:
     def __init__(self, datos: dict, solo: Optional[str] = None):
         self.datos = datos
         self.pal = p = Paleta(datos['uno'], datos['dos'], datos['hora'], datos['estacion'], datos['clima'])
+        p.estadio = datos.get('estadio')
         self.fuerte, self.claro = p.crudos['fuerte'], p.crudos['claro']
         self.t = 0.0
         self.suelo: list = []                                   # (puntos, color, tinta, desde, cx, cy, radio)
@@ -298,8 +301,7 @@ class Escena:
         self._piso(0, -1.4, 5, 1.4, 'anden')
 
     def _sombra(self, s: Solido) -> None:
-        if s.sombra:
-            pts = sombra_de(s)
+        for pts in sombras_de(s) if s.sombra else ():
             if len(pts) > 2:
                 cx, cy = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
                 self.sombras.append((pts, cx, cy, max(math.hypot(p[0] - cx, p[1] - cy) for p in pts), None))
@@ -344,9 +346,9 @@ class Escena:
         for g in t.suelo:
             self._poner_suelo(*g)
         for s in solidos:
+            van = len(self.sombras)
             self._sombra(s)
-            if self.sombras and s.sombra:
-                self.sombras[-1] = (*self.sombras[-1][:4], k)
+            self.sombras[van:] = [(*q[:4], k) for q in self.sombras[van:]]
         self.lotes[k] = t
         self.vivos += [(k, *v) for v in t.vivos]
         self.grupos[k] = Grupo(solidos, borde, k)
@@ -653,9 +655,9 @@ class Escena:
                     pygame.draw.polygon(m, color, q)
         if self.estreno:
             for x in self._solidos_estreno():
-                pts = sombra_de(x)
-                if len(pts) > 2:
-                    pygame.draw.polygon(m, color, cam.puntos(pts))
+                for pts in sombras_de(x):
+                    if len(pts) > 2:
+                        pygame.draw.polygon(m, color, cam.puntos(pts))
         s.blit(m, (0, 0))
 
     solo_mascara = True                                         # la máscara de sombras se reutiliza entre cuadros
@@ -684,7 +686,7 @@ class Escena:
 
     def pintar(self, s: pygame.Surface, cam: Camara, volando: bool = False) -> None:
         """Todo, en vivo, de atrás hacia delante."""
-        VOLANDO['si'] = volando
+        VOLANDO['si'], VOLANDO['t'] = volando, self.t
         w, h = s.get_size()
         self.pintar_suelo(s, cam)
         nodos, rects = self._nodos(cam, w, h)
@@ -1082,6 +1084,11 @@ def _grua(esc, cam, k, x, y, H, L, hacia, alto) -> Bulto:
 
 # ════════════════════════════════════════════════════════════ el nivel que sigue, punteado
 
+def sombras_de(s: Solido) -> list:
+    """Los polígonos de su sombra: uno, menos el estadio, que tiene la cancha al sol en el medio."""
+    return ciudad_estadio.sombras(s) if s.clase == 'estadio' else [sombra_de(s)]
+
+
 def _tramos(s, a, b, w, color=(255, 255, 255)) -> None:
     largo = math.dist(a, b)
     if largo < 5 or largo > 4000:
@@ -1099,20 +1106,23 @@ _FANTASMAS: dict = {}
 
 def piezas_fantasma(k: str, nivel: int, ramas: str, pal: Paleta) -> list:
     """Lo que el nivel siguiente tiene de nuevo o de más alto: los cuerpos principales, no cada poste."""
-    clave = (k, nivel, ramas, pal.hora, pal.clima)
+    clave = (k, nivel, ramas, pal.hora, pal.clima, pal.estadio if k == 'estadio' else None)
+    if k == 'estadio' and clave not in _FANTASMAS:          # la silueta del que sigue
+        s = next(s for s in armar(k, nivel + 1, pal, ramas).s if s.clase == 'estadio')
+        _FANTASMAS[clave] = [(Solido(s.v, (), True), set())]
     if clave not in _FANTASMAS:
         viejo, nuevo = armar(k, nivel, pal, ramas).s, armar(k, nivel + 1, pal, ramas).s
         volumen = lambda s: (s.x1 - s.x0) * (s.y1 - s.y0) * max(1.2, s.z1 - s.z0)
         lista = []
         for s in nuevo:
             v = pareja(s, viejo) if s.clase == 'caja' else s
-            if s.clase == 'caja' and volumen(s) > 9 and (s.z1 - s.z0 > .8 or k == 'estadio') and (v is None or s.z1 > v.z1 + 1.5 or volumen(s) > volumen(v) * 1.6):
+            if s.clase == 'caja' and volumen(s) > 9 and s.z1 - s.z0 > .8 and (v is None or s.z1 > v.z1 + 1.5 or volumen(s) > volumen(v) * 1.6):
                 lista.append(s)
         lista.sort(key=volumen, reverse=True)
         tope = volumen(lista[0]) * .035 if lista else 0
         if len(_FANTASMAS) > 60:
             _FANTASMAS.clear()
-        lista = [s for s in lista[:9 if k == 'estadio' else 5] if volumen(s) > tope]
+        lista = [s for s in lista[:5] if volumen(s) > tope]
         # cada arista una vez, y ninguna que casi coincida con otra o con lo que ya está construido: si no, es una maraña
         hechas = [(s.v[i], s.v[j]) for s in viejo for f in s.caras if len(f[0]) < 7 for i, j in zip(f[0], f[0][1:] + f[0][:1]) if not s.redondo]
         salida = []
@@ -1194,12 +1204,15 @@ def cielo(s: pygame.Surface, escena: Escena, t: float, cuanto: float = 1.0) -> N
 _MINIS: dict = {}
 
 
-def miniatura(k: str, nivel: int, uno: tuple, dos: tuple, tam: tuple, ramas: str = '', curiosos: int = 0) -> pygame.Surface:
+def miniatura(k: str, nivel: int, uno: tuple, dos: tuple, tam: tuple, ramas: str = '', curiosos: int = 0,
+              estadio: Optional[tuple] = None) -> pygame.Surface:
     """El lote solo, a ese nivel, llenando un recuadro de `tam`; con `curiosos`, unos cuantos parados delante."""
-    clave = (k, nivel, uno, dos, tam, ramas, curiosos)
+    estadio = estadio if k == 'estadio' else None
+    clave = (k, nivel, uno, dos, tam, ramas, curiosos, estadio)
     s = _MINIS.get(clave)
     if s is None:
-        esc = Escena({'uno': uno, 'dos': dos, 'niveles': {k: nivel}, 'ramas': {k: ramas}, 'hora': 'dia', 'estacion': 'verano', 'clima': 'sol'}, solo=k)
+        esc = Escena({'uno': uno, 'dos': dos, 'niveles': {k: nivel}, 'ramas': {k: ramas}, 'hora': 'dia', 'estacion': 'verano', 'clima': 'sol',
+                      'estadio': estadio}, solo=k)
         x, y, w, d = LOTES[k]
         m = 1.0 if k in ('estadio', 'entrenamiento', 'plaza') else .86
         pts = [(a, b, 0) for a, b in planta(x, y, w * m, d * m)] + [(x + a * w * m / 2, y + d * .42, max(ALTOS[k][nivel - 1] * .9, 3)) for a in ((-1, 1) if k == 'estadio' else (0,))]
@@ -1239,7 +1252,7 @@ def partes_estreno(viejo: list, nuevo: list, ms: float) -> list:
     turno, m = {i: j for j, i in enumerate(orden)}, max(1, len(nuevo))
     for i, s in enumerate(nuevo):
         v = pareja(s, viejo)
-        e0 = min(1.0, (v.z1 - v.z0) / max(.1, s.z1 - s.z0)) if v is not None else 0.0
+        e0 = min(1.0, (v.z1 - v.z0) / max(.1, s.z1 - s.z0)) if v is not None and s.clase != 'estadio' else 0.0
         q = (f - .22 - turno[i] / m * .5) / .26
         e = e0 + (rebote(q) - e0) * (1 if q > 0 else 0) if e0 < .97 else 1.0
         p = a_medias(s, e)

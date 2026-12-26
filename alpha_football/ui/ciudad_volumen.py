@@ -163,6 +163,9 @@ def tapa(a, b, ojo) -> int:
     elif b.z0 >= a.z1 - e:
         ab = False
     if ab and ba:
+        if 'estadio' in (getattr(a, 'clase', ''), getattr(b, 'clase', '')):     # en una esquina del lote: manda quién está más cerca
+            f = lambda c: math.dist(((c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2), (ex, ey))
+            return 1 if f(a) < f(b) else -1
         return 1 if a.n > b.n else -1
     return 1 if ab else -1 if ba else 0
 
@@ -398,6 +401,9 @@ def casco(ps) -> list:
 def pintar(s, cam: Camara, x: Solido) -> None:
     """Un sólido con sus adornos. Las caras que no miran a la cámara no se pintan."""
     if x.clase != 'caja':
+        if x.clase == 'estadio':
+            PINTORES['estadio'](s, cam, x)
+            return
         if min(cam.hondo(*p) for p in x.v[:4]) < LEJOS_MINIMO if x.clase == 'panel' else cam.hondo(x.x0, x.y0) < LEJOS_MINIMO:
             return
         PINTORES[x.clase](s, cam, x)
@@ -458,7 +464,7 @@ def _pintar_rozando(s, cam, x) -> None:
                         contorno(s, q, TINTA, 2 * cam.aumento)
 
 
-VOLANDO = {'si': False}                    # en pleno vuelo, solo lo que se alcanza a ver: sin reflejos ni filos de ventana
+VOLANDO = {'si': False, 't': 0.0}                    # en pleno vuelo, solo lo que se alcanza a ver: sin reflejos ni filos de ventana
 
 
 def _adorno(s, cam, a, de_cerca, w) -> None:
@@ -540,7 +546,7 @@ PINTORES = {'arbol': _pintar_arbol, 'bola': _pintar_bola, 'panel': _pintar_panel
 
 def rect_de(cam: Camara, x) -> pygame.Rect:
     """Lo que ocupa en pantalla (con su tinta)."""
-    if x.clase == 'caja' or x.clase == 'panel':
+    if x.clase in ('caja', 'panel', 'estadio'):
         q = cam.puntos(x.v)
         m = 3 * cam.aumento
         xs, ys = [p[0] for p in q], [p[1] for p in q]

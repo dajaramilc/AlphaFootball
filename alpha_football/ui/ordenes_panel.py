@@ -15,7 +15,7 @@ import pygame
 
 from alpha_football import carriles as C, duelos as D, formaciones as F, identidad, ordenes as O, posiciones as PS
 from alpha_football.estilos import NOMBRE_ESTILO
-from alpha_football.ui import camiseta as CAM, manga as M, navegacion
+from alpha_football.ui import camiseta as CAM, direccion_comun as DC, manga as M, navegacion
 from alpha_football.ui.postpartido import AMARILLO
 
 logger = logging.getLogger(__name__)
@@ -666,21 +666,23 @@ def _area(screen) -> None:
     def crear():
         w, h = R_CANCHA.size
         s = pygame.Surface((w, h))
-        s.fill(M.PAPEL)
-        M.poligono(s, [(w * .70, 0), (w, 0), (w, h), (w * .30, h)], M.TONO)
+        s.fill(DC.CESPED)
+        for i in range(0, 12, 2):                                            # el césped cortado a franjas, como en las otras pestañas
+            pygame.draw.rect(s, DC.CESPED_2, (0, 56 + i * 41, w, 41))
+        pygame.draw.rect(s, DC.VERDE_MED, (0, 0, w, 56))                     # detrás de la raya de fondo
         red = pygame.Rect(w // 2 - 92, 14, 184, 42)
         for x in range(red.x, red.right, 12):
-            pygame.draw.line(s, M.APAGADO, (x, red.y), (x, red.bottom))
+            pygame.draw.line(s, (206, 224, 212), (x, red.y), (x, red.bottom))
         for y in range(red.y, red.bottom, 11):
-            pygame.draw.line(s, M.APAGADO, (red.x, y), (red.right, y))
-        pygame.draw.lines(s, M.TINTA, False, [red.bottomleft, red.topleft, red.topright, red.bottomright], 6)
-        pygame.draw.line(s, M.TINTA, (0, 56), (w, 56), 4)
+            pygame.draw.line(s, (206, 224, 212), (red.x, y), (red.right, y))
+        pygame.draw.lines(s, DC.TIZA, False, [red.bottomleft, red.topleft, red.topright, red.bottomright], 6)
+        pygame.draw.line(s, DC.TIZA, (0, 56), (w, 56), 4)
         for caja in ((70, 56, w - 140, 250), (180, 56, w - 360, 96)):
-            pygame.draw.rect(s, M.TINTA, caja, 3)
-        pygame.draw.arc(s, M.TINTA, (w // 2 - 80, 246, 160, 120), math.pi, 2 * math.pi, 3)
-        pygame.draw.circle(s, M.TINTA, (w // 2, 220), 5)
-        pygame.draw.arc(s, M.TINTA, (w - 34, 24, 64, 64), math.pi, 1.5 * math.pi, 3)
-        _punteada(s, (0, h - 96), (w, h - 96), M.TINTA, 3, 18)
+            pygame.draw.rect(s, DC.TIZA, caja, 3)
+        pygame.draw.arc(s, DC.TIZA, (w // 2 - 80, 246, 160, 120), math.pi, 2 * math.pi, 3)
+        pygame.draw.circle(s, DC.TIZA, (w // 2, 220), 5)
+        pygame.draw.arc(s, DC.TIZA, (w - 34, 24, 64, 64), math.pi, 1.5 * math.pi, 3)
+        _punteada(s, (0, h - 96), (w, h - 96), DC.TIZA, 3, 18)
         pygame.draw.rect(s, M.TINTA, (0, 0, w, h), M.BORDE)
         return s
     screen.blit(M.capa(('area', R_CANCHA.size), crear), R_CANCHA)

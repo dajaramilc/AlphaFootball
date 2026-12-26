@@ -90,7 +90,10 @@ def _lru(cache: OrderedDict, clave, crear, limite=LIMITE):
         while len(cache) > limite:
             cache.popitem(last=False)
     else:
-        cache.move_to_end(clave)
+        try:
+            cache.move_to_end(clave)
+        except KeyError:                                    # la sacó el hilo del taller, que también pinta estadios
+            cache[clave] = v
     return v
 
 

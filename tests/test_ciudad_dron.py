@@ -29,6 +29,11 @@ def solidos(e):
 
 
 def cruza(a, b, m=.03):
+    if 'estadio' in (a.clase, b.clase) and a.clase != b.clase:      # no es una caja: cuenta su huella
+        e, o = (a, b) if a.clase == 'estadio' else (b, a)
+        h = e.datos[6]
+        dentro = lambda x, y: all((q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]) > m for p, q in zip(h, h[1:] + h[:1]))
+        return any(dentro(x, y) for x in (o.x0, (o.x0 + o.x1) / 2, o.x1) for y in (o.y0, (o.y0 + o.y1) / 2, o.y1))
     return a.x0 < b.x1 - m and b.x0 < a.x1 - m and a.y0 < b.y1 - m and b.y0 < a.y1 - m and a.z0 < b.z1 - m and b.z0 < a.z1 - m
 
 
@@ -107,7 +112,7 @@ def _alrededor(e, k, cam, azar) -> list:
     """Sitios libres detrás, delante y a los lados de cada cuerpo del lote."""
     todos, salida = [s for s in solidos(e) if s.z0 < 2], []
     ox, oy = cam.ojo[0], cam.ojo[1]
-    for s in sorted((s for s in e.grupos[k].solidos if s.clase == 'caja' and s.z0 < .1), key=lambda s: -(s.x1 - s.x0) * (s.y1 - s.y0))[:4]:
+    for s in sorted((s for s in e.grupos[k].solidos if s.clase in ('caja', 'estadio') and s.z0 < .1), key=lambda s: -(s.x1 - s.x0) * (s.y1 - s.y0))[:4]:
         cx, cy = (s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2
         a0 = math.atan2(cy - oy, cx - ox)
         for a in (a0, a0 + math.pi, a0 + azar.uniform(.6, 2.4), a0 - azar.uniform(.6, 2.4)):
@@ -160,6 +165,24 @@ def test_la_gente_no_atraviesa_nada():
                 for p in e.gente:                              # y nadie es atropellado
                     assert math.hypot(a.x - p.x, a.y - p.y) > .9, (n, p.x, p.y)
     print("  test_la_gente_no_atraviesa_nada: OK")
+
+
+def test_el_estadio_es_el_de_la_tecla_v():
+    """En la ciudad sale la misma forma, con los mismos colores y nombre, para todos los clubes y niveles."""
+    from alpha_football.ui import ciudad_estadio as CE, estadio_piezas as P, estadio_vivo as EV
+    x, y, w, d = Q.LOTES['estadio']
+    for club in [*P.CLUBES, 'Un club cualquiera']:
+        p = Q.Paleta(ROJO, BLANCO)
+        p.estadio = CE.ficha(club, ('Marca', 'Nombre'))
+        assert p.estadio[0] == P.CLUBES.get(club, 'general') and [tuple(c) for c in EV.colores(club)['c']] == list(p.estadio[1][0])
+        for n in range(1, 6):
+            for ramas in ('', 'aabb') if n > 2 else ('',):
+                s = Q.armar('estadio', n, p, ramas).s
+                e = [q for q in s if q.clase == 'estadio']
+                assert len(e) == 1 and e[0].datos[3] == p.estadio and e[0].datos[4] == n
+                assert e[0].x0 >= x - w / 2 and e[0].x1 <= x + w / 2 and e[0].y0 >= y - d / 2 and e[0].y1 <= y + d / 2, (club, n)
+                assert not any(cruza(e[0], q) for q in s if q is not e[0]), (club, n, ramas)
+    print("  test_el_estadio_es_el_de_la_tecla_v: OK")
 
 
 def test_colores_dificiles():

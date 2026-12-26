@@ -28,7 +28,7 @@ AMARILLO = (255, 214, 60)
 
 def _firma(d: dict) -> tuple:
     return (d['uno'], d['dos'], tuple(d['niveles'].items()), tuple(d['ramas'].items()), tuple((o['k'], o['a'], o['hechos'], o['total']) for o in d['obras']),
-            tuple(d['adornos']), d['hora'], d['estacion'], d['clima'])
+            tuple(d['adornos']), d['hora'], d['estacion'], d['clima'], d.get('estadio'))
 
 
 class Vista:
