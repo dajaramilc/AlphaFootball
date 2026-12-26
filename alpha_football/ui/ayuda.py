@@ -871,6 +871,8 @@ def _ayuda_plantilla(estado: dict) -> list:
                 (P.rect_cerrar_dorsal(), "Cancelar", "Cierra sin cambiar nada (Esc).")]
     if estado.get('plantilla_ficha'):
         return _ayuda_ficha_grande(FJ, 7)
+    if isinstance(estado.get('plantilla_ficha_ext'), tuple):
+        return _ayuda_ficha_grande(FJ, 1)
     if T.ventana_abierta(estado):
         objetivos, rs = T.rects_objetivos(), T.rects_ventana()
         return [(_union(T.rect_fila_curso(i) for i in range(T.FILAS_CURSO)), "1. Alumno",
@@ -892,10 +894,11 @@ def _ayuda_plantilla(estado: dict) -> list:
              "Teclas 1, 2 y 3. Más cuadritos = más crecen, más se cansan y más se lesionan."),
             (_union(T.rect_dia(i) for i in range(7)), "Día por día",
              "Clic o Enter: suave, fuerte, descanso. Se repite cada semana; los días de partido no se tocan."),
-            (T.R_BALANCE, "Qué ganas y qué arriesgas",
-             "Media extra al mes, energía de la semana y riesgo de lesión de tu plantel. En rojo, sobrecarga."),
+            (T.R_BALANCE, "Impacto y plantel",
+             "Media al mes, energía, riesgo, quién mejora y quién está fundido. Clic en una cara abre su ficha."),
             (T.R_ENFOQUE, "Enfoque por línea", "Cada 60 días un punto pasa a ese atributo; la media no cambia."),
-            (T.R_CURSOS, "Cursos especiales", "Hasta 3 alumnos a la vez. Un puesto cercano tarda 45 días; uno lejano, hasta 150. QUITAR pide confirmar y pierde lo avanzado."),
+            (T.R_CURSOS, "Cursos especiales",
+             "Hasta 3 alumnos a la vez (45 a 150 días). Clic en un alumno abre su ficha; QUITAR pide confirmar."),
             volver]
     if tab == 'contratos':
         c = P._rects_contratos()
@@ -1067,7 +1070,9 @@ def _ayuda_historial_pases(estado: dict) -> list:
 
 # ---------------------------------------------------------------- cantera (v4.8.0)
 def _ayuda_cantera(estado: dict) -> list:
-    from alpha_football.ui import cantera_screen as CS
+    from alpha_football.ui import cantera_screen as CS, ficha_jugador as FJ
+    if isinstance(estado.get('cantera_ficha'), tuple):
+        return _ayuda_ficha_grande(FJ, 1)
     r, tab = CS._rects(), estado.get('cantera_tab', 'chicos')
     volver = (r['volver'], "Volver", "Regresa al hub (también ESC).")
     pestanas = (_union([CS.rect_pestana(i) for i in range(4)]), "Pestañas", "Tab, LB / RB o clic: chicos, equipo juvenil, captación y los que ya salieron.")
@@ -1078,12 +1083,12 @@ def _ayuda_cantera(estado: dict) -> list:
         return [pestanas, (pygame.Rect(24, 104, 1232, 466), "Captación", "Una salida por temporada: eliges zona y puesto, llegan seis a los 21 días y te quedas con uno o dos."),
                 (pygame.Rect(24, 580, 1232, 60), "Puesto y envío", "El resultado es incierto: el ojeador acierta más con mejores Ojeadores en la ciudad deportiva."), volver]
     if tab == 'casa':
-        return [pestanas, (pygame.Rect(24, 104, 792, 592), "Los que salieron", "Dónde andan y cómo les va. ↑ ↓ para recorrerlos."),
-                (pygame.Rect(826, 104, 430, 592), "Su historia", "Con V vuelves a ver el debut, si ya debutó."), volver]
+        return [pestanas, (pygame.Rect(24, 104, 792, 592), "Los que salieron", "Dónde andan y cómo les va. ↑ ↓ para recorrerlos; Enter abre su ficha si sigue activo."),
+                (pygame.Rect(826, 104, 430, 592), "Su historia", "Con V vuelves a ver el debut, si ya debutó; clic en la escena abre su ficha."), volver]
     return [
         pestanas,
-        (CS.R_LISTA, "Canteranos", "Cada 6 meses llegan nuevos, algunos se van y el resto mejora. Su potencial es un rango: se afina jugando."),
-        (CS.R_FICHA, "Ficha", "Quién es, cómo va y qué tanto se sabe de su techo (la franja de la gráfica)."),
+        (CS.R_LISTA, "Canteranos", "Cada 6 meses llegan nuevos y aquí caen los relevos de retirados. Clic en foto o V abre su ficha."),
+        (CS.R_FICHA, "Ficha", "Quién es, relevo si aplica, evolución y qué tanto se sabe de su techo (franja de la gráfica)."),
         (r['subir'], "Subir", "Lo pasa al primer equipo con contrato nuevo (tecla S). Necesita cupo en la plantilla."),
         (r['plan'], "Plan y mentor", "En qué trabaja y qué veterano lo apadrina, hasta 3 parejas (tecla P). Un mal ejemplo le quita."),
         (r['prestar'], "Prestar", "Firma y se va cedido al club que elijas (tecla T)."),
@@ -1156,7 +1161,9 @@ def _ayuda_calendario(estado: dict) -> list:
     from alpha_football.ui import calendario_screen as KS
     r = KS._rects()
     return [
-        (KS.R_GRILLA, "Mes", "Clic en un día futuro simula hasta ahí. Franja negra: mercado abierto; en rojo, el cierre; borde grueso: hoy."),
+        (KS.R_PROXIMO, "Próximo partido", "Tu siguiente cruce con escudos, estadio y botón para simular hasta ese día."),
+        (KS.R_CAMINO, "Camino de la temporada", "Resultados recientes y próximos cruces. Clic en uno salta a su mes."),
+        (KS.R_GRILLA, "Mes", "Clic en un día futuro simula hasta ahí. Franja verde: mercado abierto; rojo: cierre; marco doble: hoy."),
         (r['prev'], "Mes anterior", "También con la flecha izquierda."),
         (r['next'], "Mes siguiente", "También con la flecha derecha."),
         (r['volver'], "Volver", "Regresa al hub (también ESC)."),
