@@ -182,6 +182,7 @@ def test_favoritos():
     limpia(e, "Favoritos con cuarenta")
     f = FV._estado(e)
     f.update(sel=0, scroll=0)
+    e['nav_raton'] = False                      # tras el ratón, la primera flecha solo muestra el foco
     cuadro(e)
     tecla(e, pygame.K_DOWN)
     assert f['sel'] == 3, "↓ baja una fila de tres"
