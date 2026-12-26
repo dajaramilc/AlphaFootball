@@ -43,7 +43,10 @@ def activa(estado: dict) -> Optional[dict]:
         s, mi = _dc(estado).get('sancion_liga'), estado.get('mi_equipo')
         if not isinstance(s, dict) or mi is None or s.get('club') != mi.nombre:
             return None
-        if int(s.get('temporada') or -1) != int(estado.get('temporada', 1) or 1):
+        temp = int(estado.get('temporada', 1) or 1)
+        desde = int(s.get('temporada') or -1)
+        hasta = int(s.get('hasta') or desde)
+        if not (desde <= temp <= hasta):
             return None
         return s
     except Exception as e:
@@ -97,10 +100,19 @@ def cobrar_multa(estado: dict) -> Optional[dict]:
         cuerpo = (f"La liga cobró la multa de {m(multa)} por cerrar la temporada sobre el tope salarial y con mala "
                   f"salud financiera. Presupuesto disponible: {m(mi.balance)}.")
     else:
-        cobrado, s['multa_estado'], s['puntos'] = max(0, saldo), 'impaga', PUNTOS_MULTA
+        cobrado, s['multa_estado'] = max(0, saldo), 'impaga'
         mi.balance = min(0, saldo)
-        mi.puntos = int(getattr(mi, 'puntos', 0) or 0) - PUNTOS_MULTA
-        mi.sancion_puntos = int(getattr(mi, 'sancion_puntos', 0) or 0) + PUNTOS_MULTA
+        from alpha_football import economia as ECO
+        if ECO.estricta(estado):
+            # Si ya lleva puntos por >85 %, no duplicar; respetar el tope de 18 puntos por temporada
+            ya_pts = int(s.get('puntos', 0) or 0)
+            extra_pts = max(0, PUNTOS_MULTA - ya_pts)
+            restados = ECO.aplicar_puntos_sancion(mi, extra_pts)
+            s['puntos'] = ya_pts + restados
+        else:
+            s['puntos'] = PUNTOS_MULTA
+            mi.puntos = int(getattr(mi, 'puntos', 0) or 0) - PUNTOS_MULTA
+            mi.sancion_puntos = int(getattr(mi, 'sancion_puntos', 0) or 0) + PUNTOS_MULTA
         asunto = f"Sanción de la liga: sin presupuesto y −{PUNTOS_MULTA} puntos"
         cuerpo = (f"El presupuesto no alcanzó para la multa de {m(multa)} por cerrar la temporada sobre el tope "
                   f"salarial y con mala salud financiera: la liga se quedó con todo el presupuesto ({m(cobrado)}) "

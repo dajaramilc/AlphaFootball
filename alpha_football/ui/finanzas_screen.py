@@ -537,7 +537,12 @@ def _trato(screen: pygame.Surface, estado: dict, obj: dict, c: dict, mouse_pos, 
     x, ancho = r.x + 16, r.width - 32
     calif = D.calif_dt(estado)
 
-    M.texto(screen, "Espaldarazo: un trato", (x, r.y + (20 if compacto else 24)), 24 if compacto else 26,
+    from alpha_football import economia as ECO
+    es_est = ECO.estricta(estado)
+    frase = ("Plata ahora: devuelves 10 % más si cumples y 25 % más si fallas." if es_est else
+             "Plata ahora, meta más alta y devolución al cierre." if ECO.realista(estado) else
+             "Plata ahora, meta más alta y devuelves una parte al cierre.")
+    M.texto(screen, "Préstamo del banco" if es_est else "Espaldarazo: un trato", (x, r.y + (20 if compacto else 24)), 24 if compacto else 26,
             'titulo', M.TINTA, 'midleft', 280, 18)
     r_cal = M.etiqueta(screen, f"Calif. {calif}/{D.CALIF_ESPALDARAZO}+", (r.right - 16, r.y + (20 if compacto else 24)),
                        14 if compacto else 15, M.TINTA if calif >= D.CALIF_ESPALDARAZO else M.ROJO, 'midright')
@@ -545,14 +550,11 @@ def _trato(screen: pygame.Surface, estado: dict, obj: dict, c: dict, mouse_pos, 
 
     motivo = _motivo_sin_trato(estado, obj)
     if compacto:
-        nota = motivo or "Plata ahora, meta más alta y devolución al cierre."
+        nota = motivo or frase
         M.texto(screen, nota, (x, r.y + 46), 15, 'negrita' if motivo else 'texto',
                 M.ROJO if motivo else FC.SEPIA, 'midleft', ancho, FC.minimo(14))
     else:
-        from alpha_football import economia as ECO
-        M.texto(screen, "Plata ahora, meta más alta y devolución al cierre." if ECO.realista(estado) else
-                "Plata ahora, meta más alta y devuelves una parte al cierre.",
-                (x, r.y + 56), 16, 'negrita', M.TINTA, 'midleft', ancho, FC.minimo(14))
+        M.texto(screen, frase, (x, r.y + 56), 16, 'negrita', M.TINTA, 'midleft', ancho, FC.minimo(14))
         EXP.registrar((x, r.y + 42, ancho, 28), 'espaldarazo')
         nota = motivo or "Una vez por temporada. Sube también el tope salarial."
         M.texto(screen, nota, (x, r.y + 82), 15, 'negrita' if motivo else 'texto',
@@ -625,8 +627,9 @@ def _camisetas(screen: pygame.Surface, estado: dict, compacto: bool = False) -> 
 # ════════════════════════════════════════════════════════════ overlay espaldarazo
 def _ventana_trato(screen: pygame.Surface, estado: dict, obj: dict, c: dict, mouse_pos) -> None:
     """Las tres ofertas lado a lado como contratos de prensa: te dan, la meta sube, devuelves."""
-    from alpha_football import directiva as D
-    M.ventana(screen, R_OVERLAY, "Espaldarazo: elige tu trato")
+    from alpha_football import directiva as D, economia as ECO
+    es_est = ECO.estricta(estado)
+    M.ventana(screen, R_OVERLAY, "Préstamo del banco: elige el monto" if es_est else "Espaldarazo: elige tu trato")
     motivo = _motivo_sin_trato(estado, obj)
     sel = estado.get('espaldarazo_sel')
 

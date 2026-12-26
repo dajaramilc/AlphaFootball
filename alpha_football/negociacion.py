@@ -115,6 +115,9 @@ def liberar_jugador(estado: dict, jugador) -> tuple[bool, str]:
     estado['ofertas_recibidas'] = [oferta for oferta in estado.get('ofertas_recibidas') or []
                                    if oferta.get('jugador') is not jugador]
     finanzas.quitar_de_plantilla(mi, jugador)
+    from alpha_football import economia as ECO
+    if ECO.estricta(estado):
+        ECO.registrar_salida(estado, mi, jugador, 0)
     from alpha_football.salidas import limpiar
     limpiar(jugador)
     liberar(estado, jugador)
@@ -778,7 +781,8 @@ def avisar_llegada(estado: dict, jugador) -> None:
         logger.error(f"No se pudo avisar la llegada del fichaje: {e}")
 
 
-def fichar(estado: dict, jugador, club, precio: Optional[int] = None) -> tuple[bool, str]:
+def fichar(estado: dict, jugador, club, precio: Optional[int] = None,
+           salario: Optional[int] = None, anios: Optional[int] = None) -> tuple[bool, str]:
     """
     Ficha a `jugador` (de `club`, o agente libre si club es None) para el user: valida con
     market.puede_fichar, cobra, mueve al jugador y registra el pase.
@@ -787,7 +791,8 @@ def fichar(estado: dict, jugador, club, precio: Optional[int] = None) -> tuple[b
     if mi is None:
         return False, "No hay equipo."
     from alpha_football import sancion_liga as SL       # v0.4.17.0: sancionado por la liga no ficha (ni libres)
-    bloqueo = SL.motivo_bloqueo(estado)
+    from alpha_football import economia as ECO
+    bloqueo = SL.motivo_bloqueo(estado) or ECO.motivo_bloqueo_rojo(estado)
     if bloqueo:
         return False, bloqueo
     if getattr(jugador, 'prestamo', None):   # préstamos: no se compra a uno que está a préstamo
@@ -802,9 +807,15 @@ def fichar(estado: dict, jugador, club, precio: Optional[int] = None) -> tuple[b
         clausula = _clausula(jugador)
         if club is mi or not (precio >= clausula > 0):
             return False, f"{club.nombre} lo acaba de fichar: solo por la cláusula de {dinero_exacto(clausula)} o a préstamo."
+    sal_ef = int(salario) if salario is not None else int(getattr(jugador, 'salario', 0) or 0)
+    if sal_ef <= 0:
+        from alpha_football.finanzas import salario_mercado
+        liga = estado.get('liga')
+        sal_ef = salario_mercado(jugador, getattr(liga, 'tipo', ''), getattr(liga, 'division', 1) or 1)
+    anios_ef = int(anios) if anios is not None else max(1, int(getattr(jugador, 'contrato_anios', 3) or 3))
     try:
         from alpha_football.market import puede_fichar
-        ok, motivo = puede_fichar(mi, jugador, precio)
+        ok, motivo = puede_fichar(mi, jugador, precio, estado=estado, salario=sal_ef, anios=anios_ef)
     except Exception as e:
         logger.error(f"puede_fichar falló: {e}")
         ok, motivo = mi.balance >= precio, "Presupuesto insuficiente."
@@ -815,7 +826,7 @@ def fichar(estado: dict, jugador, club, precio: Optional[int] = None) -> tuple[b
         return False, f"Ya está acordado: llega {TP.texto_apertura(estado)}."
     from alpha_football import dia_final as DF      # v0.4.14.0: el último día, un fichaje cuesta 3 horas
     if not TP.puede_concretar(estado, DF.HORAS_FICHAJE, jugador):
-        return _fichar_diferido(estado, jugador, club, precio)
+        return _fichar_diferido(estado, jugador, club, precio, salario=sal_ef, anios=anios_ef)
     try:
         if club is not None:
             if jugador not in club.jugadores:
@@ -833,6 +844,8 @@ def fichar(estado: dict, jugador, club, precio: Optional[int] = None) -> tuple[b
                 estado.setdefault('datos_carrera', {}).setdefault('fichados_intl', []).append(
                     [club.nombre, jugador.nombre_completo])
             club.balance = int(getattr(club, 'balance', 0) or 0) + precio
+            if ECO.estricta(estado):
+                ECO.registrar_salida(estado, club, jugador, precio=precio)
             try:    # v0.4.20.0: si le pagaste la cláusula estando en el mínimo, sube juveniles
                 from alpha_football.mercado_ia import asegurar_minimo_ia
                 asegurar_minimo_ia(estado)
@@ -845,6 +858,12 @@ def fichar(estado: dict, jugador, club, precio: Optional[int] = None) -> tuple[b
         mi.balance -= precio
         from alpha_football import rescate as _RES
         _RES.descontar_fichaje(estado, precio)
+        if ECO.estricta(estado):
+            es_libre = club is None or precio <= 0
+            ECO.cobrar_comision(estado, mi, 'libre' if es_libre else 'compra', jugador,
+                                precio=precio, salario=sal_ef, anios=anios_ef)
+            if not es_libre:
+                ECO.registrar_compra_amort(estado, mi, jugador, precio, anios_ef)
         jugador.transferible = jugador.pide_salir = False     # v3.1.0
         try:  # v4.4.0: se borra la escalada de salida
             from alpha_football.salidas import limpiar as _limpiar_salida
@@ -876,16 +895,20 @@ def fichar(estado: dict, jugador, club, precio: Optional[int] = None) -> tuple[b
         return False, "No se pudo completar el fichaje."
 
 
-def _fichar_diferido(estado: dict, jugador, club, precio: int) -> tuple[bool, str]:
+def _fichar_diferido(estado: dict, jugador, club, precio: int,
+                     salario: Optional[int] = None, anios: Optional[int] = None) -> tuple[bool, str]:
     """Mercado cerrado: se paga ya y el jugador llega cuando se abra la ventana."""
     from alpha_football import traspasos_pendientes as TP
     from alpha_football import correo as C
+    from alpha_football import economia as ECO
     mi = estado['mi_equipo']
     try:
         if club is not None:
             if jugador not in club.jugadores:
                 return False, "El jugador ya no está en ese club."
             club.balance = int(getattr(club, 'balance', 0) or 0) + precio
+            if ECO.estricta(estado):
+                ECO.registrar_salida(estado, club, jugador, precio=precio)
         elif jugador in (estado.get('free_agents_list') or []):
             estado['free_agents_list'].remove(jugador)   # ya no se lo puede llevar otro
             from alpha_football.data.free_agents import quitar_libre_editor   # v4.6.0
@@ -893,6 +916,14 @@ def _fichar_diferido(estado: dict, jugador, club, precio: int) -> tuple[bool, st
         mi.balance -= precio
         from alpha_football import rescate as _RES
         _RES.descontar_fichaje(estado, precio)
+        if ECO.estricta(estado):
+            es_libre = club is None or precio <= 0
+            sal_ef = int(salario) if salario is not None else int(getattr(jugador, 'salario', 0) or 0)
+            anios_ef = int(anios) if anios is not None else max(1, int(getattr(jugador, 'contrato_anios', 3) or 3))
+            ECO.cobrar_comision(estado, mi, 'libre' if es_libre else 'compra', jugador,
+                                precio=precio, salario=sal_ef, anios=anios_ef)
+            if not es_libre:
+                ECO.registrar_compra_amort(estado, mi, jugador, precio, anios_ef)
         aviso = TP.diferir_compra(estado, jugador, club, precio)
         estado['fichajes_realizados'] = int(estado.get('fichajes_realizados', 0) or 0) + 1
         de = getattr(club, 'nombre', 'Libre') if club is not None else 'Libre'
@@ -995,7 +1026,7 @@ def recomendar_fichajes(estado: dict, n: int = 3) -> list:
         precio = precio_fichaje(j)
         if precio > mi.balance:
             continue
-        if puede_fichar is not None and not puede_fichar(mi, j, precio)[0]:
+        if puede_fichar is not None and not puede_fichar(mi, j, precio, estado=estado)[0]:
             continue
         if not es_comprable(estado, j, club):
             continue
@@ -1142,13 +1173,25 @@ def evaluar_compra(estado: dict, jugador, club, monto: int) -> tuple:
     asegurar_contrato(jugador)
     monto = int(monto or 0)
     from alpha_football import sancion_liga as SL       # v0.4.17.0: se sabe en la primera oferta
-    bloqueo = SL.motivo_bloqueo(estado)
+    from alpha_football import economia as ECO
+    bloqueo = SL.motivo_bloqueo(estado) or ECO.motivo_bloqueo_rojo(estado)
     if bloqueo:
         return 'rechaza', bloqueo, 0
     from alpha_football import rescate as _RES
     bloqueo_res = _RES.motivo_bloqueo_fichaje(estado, monto)
     if bloqueo_res:
         return 'rechaza', bloqueo_res, 0
+    if ECO.estricta(estado):
+        mi = estado.get('mi_equipo')
+        es_libre = club is None or monto <= 0
+        com = ECO.comision_agente(estado, 'libre' if es_libre else 'compra', precio=monto,
+                                  salario=int(getattr(jugador, 'salario', 0) or 0),
+                                  anios=max(1, int(getattr(jugador, 'contrato_anios', 3) or 3)))
+        if mi is not None and int(getattr(mi, 'balance', 0) or 0) < monto + com:
+            return 'rechaza', f"Presupuesto insuficiente (necesitas {dinero_exacto(monto + com)} con comisión de agente).", 0
+        ok70, mot70 = ECO.verificar_70_fichaje(estado, precio=monto, salario=0, anios=ECO.AMORT_MAX_ANIOS, libre=es_libre)
+        if not ok70:
+            return 'rechaza', mot70, 0
     p_pr = getattr(jugador, 'prestamo', None)
     if p_pr:   # préstamos: no se vende a uno que está a préstamo (ni tu propio cedido)
         mi = estado.get('mi_equipo')
@@ -1285,6 +1328,12 @@ def evaluar_contrato(jugador, salario: int, anios: int, clausula_mult: float, mo
     if jugador.edad >= EDAD_CONTRATO_CORTO and anios > ANIOS_MAX_VETERANO:
         return False, f"Con {jugador.edad} años solo firma hasta {ANIOS_MAX_VETERANO} años.", pedido
     if salario >= pedido:
+        if estado is not None and modo == 'renovar':
+            from alpha_football import economia as ECO
+            if ECO.estricta(estado):
+                ok70, mot70 = ECO.puede_renovar(estado, jugador, salario, anios)
+                if not ok70:
+                    return False, mot70, 0
         return True, f"{jugador.nombre_completo} acepta.", 0
     return False, f"No acepta. Pide {dinero_exacto(pedido)} al año.", pedido   # v3.5.0
 
@@ -1305,6 +1354,10 @@ def analizar_contrato(estado: dict, neg: dict) -> Optional[str]:
         return None
     if not 1 <= anios <= 5 or (j.edad >= EDAD_CONTRATO_CORTO and anios > ANIOS_MAX_VETERANO):
         return None
+    if modo == 'renovar':
+        from alpha_football import economia as ECO
+        if ECO.estricta(estado) and not ECO.puede_renovar(estado, j, int(neg['salario']), anios)[0]:
+            return None
     from alpha_football import dia_final as DF          # v0.4.14.0: sin 3 horas no hay análisis (rechazo normal)
     ok, hora = DF.analisis(estado)
     if not ok:
@@ -1332,7 +1385,7 @@ def _fijar_contrato(jugador, salario: int, anios: int, clausula_mult: float) -> 
 def completar_fichaje(estado: dict, jugador, club, monto: int, salario: int, anios: int,
                       clausula_mult: float) -> tuple[bool, str]:
     """Traspaso ya acordado con el club y con el jugador."""
-    ok, msg = fichar(estado, jugador, club, precio=monto)
+    ok, msg = fichar(estado, jugador, club, precio=monto, salario=salario, anios=anios)
     if ok:
         _fijar_contrato(jugador, salario, anios, clausula_mult)
         try:   # agente libre que llega en la ventana: se guarda con su contrato nuevo
@@ -1343,11 +1396,21 @@ def completar_fichaje(estado: dict, jugador, club, monto: int, salario: int, ani
     return ok, msg
 
 
-def renovar(estado: dict, jugador, salario: int, anios: int, clausula_mult: float) -> None:
+def renovar(estado: dict, jugador, salario: int, anios: int, clausula_mult: float):
     from alpha_football import rescate as _RES
     if _RES.motivo_bloqueo_sueldo(estado, jugador, salario):
         salario = int(getattr(jugador, 'salario', salario) or salario)
+    from alpha_football import economia as ECO
+    if ECO.estricta(estado):
+        ok70, mot70 = ECO.puede_renovar(estado, jugador, salario, anios)
+        if not ok70:
+            logger.warning("Renovación bloqueada por regla del 70 %%: %s", mot70)
+            return False, mot70
     _fijar_contrato(jugador, salario, anios, clausula_mult)
+    if ECO.estricta(estado):
+        mi = estado.get('mi_equipo')
+        ECO.cobrar_comision(estado, mi, 'renovacion', jugador, salario=salario, anios=anios)
+        ECO.actualizar_amortizacion_renovacion(estado, mi, jugador, anios)
     try:  # v4.4.0: renovar bien pagado sube la moral y corta la queja por sueldo
         from alpha_football.salidas import al_renovar
         al_renovar(estado, jugador, salario)
@@ -1355,6 +1418,7 @@ def renovar(estado: dict, jugador, salario: int, anios: int, clausula_mult: floa
         logger.error(f"No se pudo aplicar la renovación a la moral: {e_sal}")
     estado.setdefault('transfer_log', []).append(
         f"Renovación: {jugador.nombre_completo} hasta {anios} años por {_dinero(salario)}/año")
+    return True, ""
 
 
 def iniciar_negociacion(estado: dict, jugador, club, modo: str, volver: str) -> str:

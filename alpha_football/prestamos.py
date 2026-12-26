@@ -470,9 +470,14 @@ def evaluar_pedido(estado: dict, jugador, club, meses: int, pct_user: int) -> tu
     mi = _mi(estado)
     pct_user = max(0, min(100, int(pct_user)))
     from alpha_football import sancion_liga as SL       # v0.4.17.0: sancionado por la liga tampoco pide préstamos
-    bloqueo = SL.motivo_bloqueo(estado)
+    from alpha_football import economia as ECO
+    bloqueo = SL.motivo_bloqueo(estado) or ECO.motivo_bloqueo_rojo(estado)
     if bloqueo:
         return 'rechaza', bloqueo
+    if ECO.estricta(estado):
+        ok70, mot70 = ECO.verificar_70_prestamo(estado, jugador, pct_user)
+        if not ok70:
+            return 'rechaza', mot70
     if getattr(jugador, 'prestamo', None) or pendiente_de(estado, jugador) is not None:
         return 'rechaza', f"{_nombre(jugador)} ya está a préstamo: no se vuelve a prestar."
     if _es_internacional(club):
@@ -528,9 +533,14 @@ def cerrar_pedido(estado: dict, jugador, club, meses: int, pct_user: int) -> tup
     from alpha_football.market import PLANTILLA_MAXIMA
     mi = _mi(estado)
     from alpha_football import sancion_liga as SL       # v0.4.17.0
-    bloqueo = SL.motivo_bloqueo(estado)
+    from alpha_football import economia as ECO
+    bloqueo = SL.motivo_bloqueo(estado) or ECO.motivo_bloqueo_rojo(estado)
     if bloqueo:
         return False, bloqueo
+    if ECO.estricta(estado):
+        ok70, mot70 = ECO.verificar_70_prestamo(estado, jugador, pct_user)
+        if not ok70:
+            return False, mot70
     if len(mi.jugadores) + _llegan_a(estado, mi.nombre) >= PLANTILLA_MAXIMA:   # cuenta los que ya vienen
         return False, f"Plantilla llena ({PLANTILLA_MAXIMA}): libera un lugar antes de pedir a préstamo."
     if pendiente_de(estado, jugador) is not None or getattr(jugador, 'prestamo', None):

@@ -532,14 +532,17 @@ def procesar_jornada(estado: dict, es_local: bool, gf: int, gc: int) -> dict:
         ciudad.revisar_jornada(estado)
     except Exception as e_obra:
         logger.error(f"Error en el mantenimiento de la ciudad: {e_obra}")
+    est_j = ECO.jornada_estricta(estado, n) if ECO.estricta(estado) else {}
     estado.pop('aviso_finanzas', None)
     try:   # rescate del presidente (en vez de venta forzada) y cuotas de deuda
         from alpha_football import rescate as _RES
         _RES.procesar_jornada(estado)
     except Exception as e_res:
         logger.error(f"Error en el rescate financiero: {e_res}")
+    if ECO.estricta(estado):
+        ECO.despues_jornada_estricta(estado)
     return {'patrocinio': patrocinio, 'taquilla': taquilla, 'salarios': salarios, 'camisetas': camisetas,
-            'mantenimiento': mantenimiento}
+            'mantenimiento': mantenimiento, **est_j}
 
 
 # v0.4.11.0: presupuesto por temporada. Del saldo solo se arrastra el ahorro del user (AHORRO_PCT): al cerrar, el club se queda con
@@ -728,7 +731,11 @@ def aplicar_presupuesto_temporada(estado: dict) -> Optional[dict]:
         from alpha_football import correo as C
         # v0.4.14.1: sin la cuenta a la vista: solo el monto y por qué
         C.enviar(estado, 'directiva', f"Presupuesto de la temporada {temporada}",
-                 (f"La directiva aporta ${info['aporte'] / 1_000_000:.1f}M. Conservas tu caja del año anterior. "
+                 ((f"Fondo de liga: ${info['aporte'] / 1_000_000:.1f}M. Conservas tu caja del año anterior. "
+                   f"Caja nueva: ${info['total'] / 1_000_000:.1f}M." if info['aporte'] else
+                   f"Los dueños no ponen dinero: conservas tu caja del año anterior. "
+                   f"Caja nueva: ${info['total'] / 1_000_000:.1f}M.") if ECO.estricta(estado) else
+                  f"La directiva aporta ${info['aporte'] / 1_000_000:.1f}M. Conservas tu caja del año anterior. "
                   f"Caja nueva: ${info['total'] / 1_000_000:.1f}M." if ECO.realista(estado) else
                   f"Este es su presupuesto para la nueva temporada, debido a sus resultados: "
                   f"${info['total'] / 1_000_000:.1f}M.")
@@ -785,6 +792,8 @@ def cierre_temporada(estado: dict) -> list:
                 continue
             if eq is mi:
                 quitar_de_plantilla(mi, j)
+                if ECO.estricta(estado):
+                    ECO.registrar_salida(estado, mi, j, 0)
                 j.transferible = j.pide_salir = False     # v3.1.0
                 try:  # v4.4.0: se borra la escalada de salida
                     from alpha_football.salidas import limpiar as _limpiar_salida
@@ -806,6 +815,8 @@ def cierre_temporada(estado: dict) -> list:
                     and azar.random() < PROB_LIBRE_IA):
                 # v0.4.21.0: la IA no renueva a todos: el suplente veterano queda libre (bolsa de agentes libres)
                 eq.jugadores.remove(j)
+                if ECO.estricta(estado):
+                    ECO.registrar_salida(estado, eq, j, 0)
                 eq.alineacion_activa = None
                 liberar(estado, j, cerrada)
                 registrar_pase(estado, j, eq.nombre, 'Libre (fin de contrato)', 0, False)
@@ -836,7 +847,9 @@ def cierre_temporada(estado: dict) -> list:
         except Exception as e_alin_cierre:
             logger.error(f"No se pudo rehacer la alineación por defecto al cerrar: {e_alin_cierre}")
     estado.setdefault('datos_carrera', {})['salidas_libres'] = salidas
-    if mi is not None:     # v4.6.0: 1ª temporada en rojo = −6 puntos; 2ª seguida = despido
+    if mi is not None and ECO.estricta(estado):
+        ECO.cerrar_temporada_usuario(estado, cerrada)
+    elif mi is not None:     # v4.6.0: 1ª temporada en rojo = −6 puntos; 2ª seguida = despido
         dc = estado.setdefault('datos_carrera', {})
         if mi.balance < 0:
             dc['temporadas_en_rojo'] = int(dc.get('temporadas_en_rojo', 0) or 0) + 1
