@@ -620,9 +620,12 @@ def contexto(estado: dict, local, visitante, modo: str, pos: Optional[int] = Non
     v0.4.27.0: en copa, también el marcador de la ida (`ida`) y tus puntos / partidos que quedan de la primera fase."""
     ctx = {'puesto': 0, 'rival_puesto': 0, 'n': 0, 'jornada': 0, 'quedan': 99, 'racha': _contador(estado, 'racha'),
            'derrotas': _contador(estado, 'derrotas_seguidas'), 'sin_ganar': _contador(estado, 'sin_ganar'),
-           'lesionados': 0, 'jugador': '', 'jugador_id': '', 'goles_figura': 0, 'fase': '', 'ida': ''}
+           'lesionados': 0, 'jugador': '', 'jugador_id': '', 'goles_figura': 0, 'fase': '', 'ida': '', 'estadio': ''}
     try:
         liga, mi = estado.get('liga'), estado.get('mi_equipo')
+        if local is not None:
+            from alpha_football import estadios
+            ctx['estadio'] = estadios.en(estado, local)
         if mi is not None:
             ctx['lesionados'] = sum(1 for j in getattr(mi, 'jugadores', None) or []
                                     if int(getattr(j, 'lesion_dias', 0) or 0) > 0)
@@ -1028,7 +1031,7 @@ def _marcas(ctx: Optional[dict], club: str, rival: str) -> dict:
     return {'rival': rival, 'club': club, 'jugador': ctx.get('jugador') or "tu goleador",
             'fase': ctx.get('fase') or "la copa", 'puesto': f"{ctx.get('puesto') or '?'}º",
             'racha': str(ctx.get('racha') or RACHA_BUENA), 'lesionados': str(ctx.get('lesionados') or MIN_LESIONADOS),
-            'ida': ctx.get('ida') or "la ida"}
+            'ida': ctx.get('ida') or "la ida", 'estadio': ctx.get('estadio') or "la cancha"}
 
 
 def _clave_post(motivo: str, resultado: str, extra: Optional[dict]) -> str:

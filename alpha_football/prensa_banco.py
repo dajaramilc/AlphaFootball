@@ -97,9 +97,19 @@ PREGUNTAS_EXTRA = {
                d="Mucha emoción, sí, pero hay que mantener la cabeza fría. Eso gana clásicos.",
                a="Es el partido en el que no hay que dar un paso atrás. Vamos con todo.",
                i="Distinto en todo: en el ruido, en la presión... y en lo poco que se duerme antes."),
+            _q("Este clásico se juega en {estadio}. ¿Pesa el escenario?",
+               m="Pesa para bien. Un estadio así le saca al grupo lo que ni sabía que tenía.",
+               h="Claro que pesa. Vamos con respeto por el escenario y por el que está enfrente.",
+               a="El que tenga miedo del escenario que se quede en el bus. Nosotros vamos a morder.",
+               i="Pesa mucho. Por suerte el césped no toma partido."),
         ],
         'post': {
             'gana': [
+                _q("Victoria en el clásico, en {estadio}. ¿Con qué imagen se queda?",
+                   m="Con el grupo abrazado al final. Eso no se entrena.",
+                   h="Con la gente. Nosotros pusimos las piernas y ellos todo lo demás.",
+                   p="Con la cara de los de {rival}. No la voy a olvidar pronto.",
+                   e="Con los jugadores. Yo apenas estuve ahí gritando."),
                 _q("Ganan el clásico. ¿Qué dedicatoria hace?",
                    e="A los hinchas, que sufrieron y soñaron con nosotros. Esto es suyo.",
                    p="A los que no creyeron. Y de paso a {rival}, que ya conoce su sitio.",
@@ -114,6 +124,11 @@ PREGUNTAS_EXTRA = {
                    i="Una lección: el clásico no necesita goles para dejarnos sin aliento."),
             ],
             'pierde': [
+                _q("Se escapó el clásico en {estadio}. ¿Qué se lleva de esta tarde?",
+                   h="Una lección. Nos ganaron bien y hay que decirlo.",
+                   a="Bronca. Y la bronca bien guardada sirve para la próxima.",
+                   m="La certeza de que este grupo va a responder. No lo dudo.",
+                   s="Lo que me llevo se queda en el vestuario."),
                 _q("Derrota en el clásico. ¿Qué consecuencias traerá?",
                    h="Las lógicas: reflexión, trabajo y asumir lo ocurrido. Y una afición dolida.",
                    a="Se va a notar. Nadie puede volver a jugar un clásico así.",
@@ -721,6 +736,11 @@ BANCO_EXTRA = {
         'pre': [],
         'post': {
             'gana': [
+                _q("Goleada en {estadio}. ¿Qué dirán mañana de su equipo?",
+                   m="Que juega como un grupo. Es lo único que quiero leer.",
+                   h="Que tuvimos un buen día. Uno solo, por ahora.",
+                   p="Que {rival} todavía está buscando el balón.",
+                   e="Que los jugadores se ganaron la portada."),
                 _q("Goleada contundente. ¿Esperaba un partido tan plácido?",
                    m="Para nada. Es la recompensa al trabajo del grupo. Estoy muy orgulloso.",
                    h="No. Nos salió todo, pero el fútbol es así y mañana habrá que volver a empezar.",
@@ -738,6 +758,11 @@ BANCO_EXTRA = {
         'pre': [],
         'post': {
             'pierde': [
+                _q("Lo de {estadio} dolió. ¿Cómo se levanta un equipo después de eso?",
+                   h="Callados y trabajando. No queda otra.",
+                   a="A los gritos, si hace falta. Esto no se repite.",
+                   m="Juntos. El que hoy falló mañana tiene al compañero al lado.",
+                   s="Entrenando. No tengo más que agregar."),
                 _q("Una derrota muy dura. ¿Cómo se explica algo así?",
                    h="No tiene explicación. Fue un mal día y hay que asumirlo con total humildad.",
                    a="Esto no puede volver a pasar. Hemos hablado y habrá consecuencias en el vestuario.",
