@@ -226,6 +226,10 @@ def armar_datos(estado: dict, modo: str, local, visitante, gl: int, gv: int, ctx
         if (modo or 'liga') != 'amistoso':
             from alpha_football import prensa
             prensa.consumir_tension(estado)
+            if prensa.vigente(estado):                      # la promesa de la previa se cumple o se rompe
+                from alpha_football import prensa_efectos
+                prensa.resolver_promesa(estado, *prensa_efectos.datos_del_partido(
+                    estado, local, visitante, gl, gv, modo or 'liga', penales))
             prensa.evaluar_post(estado, local, visitante, gl, gv, modo or 'liga', pos_antes=pos_antes)
     except Exception as e:
         logger.error(f"prensa del post-partido: {e}")

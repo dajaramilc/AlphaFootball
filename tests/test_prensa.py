@@ -28,6 +28,8 @@ def _estado():
         L.inicializar_calendario_liga(_BASE['liga'])
         for x in _BASE['liga'].equipos:
             x.rival = ''
+        for j in _BASE['mi_equipo'].jugadores:      # v0.4.28.0: cada personalidad reacciona distinto (test_prensa_efectos)
+            j.personalidad = 'normal'
     return copy.deepcopy(_BASE)
 
 
@@ -215,11 +217,14 @@ def test_motivador_y_humilde_suben_la_moral_propia():
     r = P.responder(e, conf, 'motivador')
     assert r['texto'] and r['efectos']
     assert mi.jugadores[0].moral == 100 and all(j.moral == 52 for j in mi.jugadores[1:])
+    assert not _declaraciones(e)                                         # la noticia sale al cerrar la rueda
+    P.saltar(e)
     n = _declaraciones(e)[0]
     assert n['importancia'] == 3 and n['categoria'] == 'prensa' and n['tipo'] == 'declaracion'
     p2, local2, visit2 = _clasico(e, 2)
     conf2 = _base(P.evaluar_post(e, local2, visit2, 0, 0, 'liga'))
     P.responder(e, conf2, 'humilde')
+    P.saltar(e)
     assert all(j.moral == 53 for j in mi.jugadores[1:]) and _declaraciones(e)[0]['importancia'] == 2
 
 
@@ -234,6 +239,7 @@ def test_provocador_baja_moral_del_siguiente_rival_y_se_devuelve():
     conf = _base(P.evaluar_post(e, local, visit, 2, 0, 'liga'))
     P.responder(e, conf, 'provocador')
     assert rival2.jugadores[0].moral == 0 and all(j.moral == 58 for j in rival2.jugadores[1:])
+    P.saltar(e)
     assert _declaraciones(e)[0]['importancia'] == 4
     P.consumir_tension(e)
     assert rival2.jugadores[0].moral == 1 and all(j.moral == 60 for j in rival2.jugadores[1:])
@@ -271,6 +277,7 @@ def test_agresivo_pone_tension_y_se_consume():
     conf = _base(P.evaluar_post(e, local, visit, 1, 1, 'liga'))
     P.responder(e, conf, 'agresivo')
     assert P.factor_tarjetas(e) == P.FACTOR_TENSION == 1.6
+    P.saltar(e)
     assert _declaraciones(e)[0]['importancia'] == 3
     e['match_mode'] = 'amistoso'
     assert P.factor_tarjetas(e) == 1.0                                   # el amistoso no la usa ni la gasta
@@ -284,7 +291,7 @@ def test_saltar_no_cambia_nada():
     e = _estado(); mi = e['mi_equipo']
     p, local, visit = _clasico(e, 1)
     rival = _rival(e, local, visit)
-    antes = (_morales(mi), _morales(rival), len(N.lista(e)))
+    antes = (_morales(mi), _morales(rival), len(N.lista(e)))             # (en un grande sí se resiente el trato)
     P.evaluar_pre(e, local, visit, 'liga')
     P.saltar(e)
     assert 'prensa_overlay' not in e
@@ -302,6 +309,7 @@ def test_rival_dt_declara_en_pre():
     assert conf['declaracion']                                           # su frase se muestra en el overlay
     P.responder(e, conf, 'agresivo')                                     # el agresivo no toca la moral propia
     assert all(j.moral == 49 for j in mi.jugadores)
+    P.saltar(e)
     dec = _declaraciones(e)
     assert sorted(n['importancia'] for n in dec) == [2, 3]
 
@@ -771,6 +779,7 @@ def test_ironico_sube_tu_moral_y_baja_la_del_rival():
     assert all(j.moral == 69 for j in rival.jugadores)                   # -1 al rival (mitad del provocador)
     P.consumir_tension(e)
     assert all(j.moral == 70 for j in rival.jugadores)                   # se devuelve igual que el del provocador
+    P.saltar(e)
     assert [n for n in _declaraciones(e) if n['importancia'] == 3]
 
 
@@ -793,10 +802,15 @@ def test_elogioso_sube_la_moral_de_la_figura_nombrada():
     conf['jugador'], conf['jugador_id'] = figura.apellido, str(figura.id)
     for j in mi.jugadores:
         j.moral = 40
+    from alpha_football import capitan
+    cap = capitan.de(mi)
+    assert cap is not None and cap is not figura
     r = P.responder(e, conf, 'elogioso')
     assert figura.moral == 40 + 3 - 1                                    # +3 al elogiado y -1 del mensaje del DT rival
-    assert all(j.moral == 39 for j in mi.jugadores if j is not figura)
+    assert cap.moral == 40 + 1 - 1                                       # v0.4.28.0: el capitán también se suma
+    assert all(j.moral == 39 for j in mi.jugadores if j is not figura and j is not cap)
     assert any(figura.apellido in x for x in r['efectos'])
+    P.saltar(e)
     assert any(figura.apellido in n['titular'] for n in _declaraciones(e))
     e2 = _estado(); mi2 = e2['mi_equipo']                                # sin jugador en la pregunta: +1 al plantel
     conf2, _l, _v = _conf_con(e2, 'elogioso')
@@ -817,6 +831,7 @@ def test_evasivo_no_cambia_nada_y_es_noticia_menor():
     P.responder(e, conf, 'evasivo')
     assert all(j.moral == 49 for j in mi.jugadores)                      # solo el golpe del mensaje del DT rival
     assert _morales(rival) == antes_rival and P.factor_tarjetas(e) == 1.0
+    P.saltar(e)
     assert sorted(n['importancia'] for n in _declaraciones(e)) == [1, 2]
     assert not any(n['importancia'] >= N.IMPORTANCIA_FEED for n in _declaraciones(e))   # no entra al feed del hub
 
@@ -892,7 +907,12 @@ def test_overlay_dibuja_y_consume():
     PO.manejar(e, [pygame.K_2], None)
     assert e['prensa_overlay']['respuesta']['tono'] == 'provocador'
     PO.dibujar(screen, e, (0, 0))                                        # con la consecuencia y CONTINUAR
-    PO.manejar(e, [pygame.K_RETURN], None)
+    for _ in range(len(e['prensa_overlay']['preguntas']) - 1):           # CONTINUAR pasa a la siguiente pregunta
+        PO.manejar(e, [pygame.K_RETURN], None)
+        assert PO.activo(e) and e['prensa_overlay']['respuesta'] is None
+        PO.dibujar(screen, e, (0, 0))
+        PO.manejar(e, [pygame.K_1], None)
+    PO.manejar(e, [pygame.K_RETURN], None)                               # la última cierra
     assert not PO.activo(e)
     _nueva_pre(e)
     publicadas = len(N.lista(e))
@@ -924,8 +944,8 @@ def test_prepartido_ofrece_el_overlay_en_un_clasico():
     _tecla(pygame.K_1)
     assert PS.render(screen, e) is None                                  # 1 responde (no es JUGAR)
     assert e['prensa_overlay']['respuesta']['tono'] == 'motivador'
-    _tecla(pygame.K_RETURN)
-    assert PS.render(screen, e) is None and not PO.activo(e)             # CONTINUAR cierra el overlay
+    _tecla(pygame.K_ESCAPE)
+    assert PS.render(screen, e) is None and not PO.activo(e)             # Esc cierra el overlay
     _tecla(pygame.K_RETURN)
     assert PS.render(screen, e) is None and e.get('prepartido_charla')    # clásico: primero la charla
     e['prepartido_charla']['adentro'] = True                             # sin la entrada a oscuras
@@ -962,7 +982,7 @@ def test_postpartido_ofrece_el_overlay():
     assert PP.render(screen, e, (0, 0), None, [pygame.K_RETURN]) is None   # el overlay consume la tecla
     PP.render(screen, e, (0, 0), None, [pygame.K_3])
     assert e['prensa_overlay']['respuesta']['tono'] == 'humilde'
-    assert PP.render(screen, e, (0, 0), None, [pygame.K_RETURN]) is None and not PO.activo(e)
+    assert PP.render(screen, e, (0, 0), None, [pygame.K_ESCAPE]) is None and not PO.activo(e)
     assert PP.render(screen, e, (0, 0), None, [pygame.K_RETURN]) == 'continuar'
 
 

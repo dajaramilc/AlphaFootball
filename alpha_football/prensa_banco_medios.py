@@ -1,0 +1,113 @@
+# -*- coding: utf-8 -*-
+"""
+ALPHA FOOTBALL — Preguntas de seguimiento de la rueda de prensa: promesas, contradicciones, mal trato y rachas.
+Marcas: {rival}, {club}, {medio}, {racha}; las de promesa usan {dijo} («dijo» o «Fulano dijo») y {frase}.
+"""
+from __future__ import annotations
+
+
+def _p(texto: str, **respuestas: str) -> dict:
+    return {'texto': texto, 'respuestas': respuestas}
+
+
+BANCO_MEDIOS = {
+    'cumplida': [
+        _p("Antes del partido {dijo}: «{frase}». Y se cumplió. ¿Lo tenía tan claro?",
+           motivador="Tenía claro quiénes son mis jugadores. Ellos cumplieron por todos.",
+           provocador="Clarísimo. El que dudó que vuelva a ver el partido.",
+           humilde="Nadie sabe lo que va a pasar. Trabajamos y salió bien.",
+           elogioso="La palabra la puse yo, pero el partido lo ganaron ellos."),
+        _p("Antes del partido {dijo}: «{frase}». Hoy puede sacar pecho, ¿no?",
+           humilde="Prefiero guardarlo. La semana que viene hay que volver a ganarlo.",
+           motivador="El pecho lo saca el vestuario. Se lo ganó en la cancha.",
+           ironico="Poquito. No vaya a ser que mañana me lo cobren.",
+           diplomatico="Con respeto por {rival}, que nos exigió hasta el final."),
+        _p("Lo anunció y pasó. Antes del partido {dijo}: «{frase}». ¿Qué sigue ahora?",
+           motivador="Sigue el próximo, con las mismas ganas.",
+           provocador="Seguir avisando. Que se vayan acostumbrando.",
+           humilde="Sigue entrenar. Una victoria no cambia nada todavía.",
+           evasivo="Sigue descansar. Lo demás se verá."),
+    ],
+    'rota': [
+        _p("Antes del partido {dijo}: «{frase}». No salió así. ¿Qué responde?",
+           humilde="Que me equivoqué. Toca reconocerlo y trabajar más.",
+           motivador="Que sigo creyendo en este grupo. Vamos a dar la cara.",
+           agresivo="Que nadie venga a reírse. Esto se arregla peleando.",
+           evasivo="Ya está dicho. No tengo más que agregar."),
+        _p("Muchos le recuerdan la promesa. Antes del partido {dijo}: «{frase}». ¿Se arrepiente?",
+           humilde="Sí. Hablé antes de tiempo y la gente merece una disculpa.",
+           motivador="No. Quien no se anima a decirlo tampoco se anima a hacerlo.",
+           diplomatico="Fue una muestra de confianza. {rival} jugó mejor hoy.",
+           ironico="Me arrepiento de que tengan tan buena memoria."),
+        _p("Antes del partido {dijo}: «{frase}». El resultado dice otra cosa.",
+           diplomatico="Dice que hay que felicitar a {rival} y corregir lo nuestro.",
+           agresivo="Dice que hoy. La próxima vez se lo van a comer.",
+           humilde="Y tiene razón. El error es mío, no de los jugadores.",
+           elogioso="Mis jugadores dejaron todo. No tengo reproches para ellos."),
+    ],
+    'empate': [
+        _p("Antes del partido {dijo}: «{frase}». Quedó en empate. ¿Se queda corto?",
+           humilde="Un poco, sí. Nos faltó para cumplirlo.",
+           motivador="El grupo lo buscó hasta el final. Ya va a llegar.",
+           agresivo="Nos vamos calientes. Con empates no alcanza.",
+           diplomatico="Fue un partido parejo y {rival} hizo lo suyo."),
+    ],
+    'contradiccion': [
+        _p("Hace un momento sonaba distinto. ¿Con cuál de las dos versiones nos quedamos?",
+           humilde="Con la prudente. Me dejé llevar.",
+           diplomatico="No hay dos versiones: respeto al rival y confianza en los míos.",
+           provocador="Con la que más le guste a su titular.",
+           evasivo="Con ninguna. Pregunte otra cosa."),
+        _p("Primero una cosa y ahora otra. ¿No se está contradiciendo?",
+           humilde="Puede ser. No me expliqué bien.",
+           motivador="Lo único que sostengo es que confío en mi equipo.",
+           agresivo="El que se contradice es usted. Escuche bien.",
+           ironico="Es que tengo dos opiniones y las dos son buenas."),
+        _p("Cambió el tono en plena rueda. ¿Qué pasó en tan poco tiempo?",
+           diplomatico="Nada grave. Quiero que quede claro mi respeto por {rival}.",
+           provocador="Que me acordé de quiénes somos.",
+           ironico="Que me tomé el agua que me pusieron aquí.",
+           evasivo="Nada. Siguiente pregunta."),
+    ],
+    'mal_trato': [
+        _p("En {medio} sentimos que no le caemos bien. ¿Tiene algo contra nosotros?",
+           diplomatico="Nada. Hacen su trabajo y yo el mío, con respeto.",
+           humilde="Si fui cortante, les pido disculpas. Volvamos a empezar.",
+           ironico="Para nada. Los leo cuando no puedo dormir.",
+           agresivo="Tengo algo contra las mentiras. Saquen sus cuentas."),
+        _p("Con nosotros casi no habla claro. ¿Va a contestar esta vez?",
+           humilde="Claro que sí. Pregunte, que le respondo lo mejor que pueda.",
+           motivador="Sí: este equipo va a dar mucho que escribir.",
+           provocador="Contesto cuando hagan una buena pregunta.",
+           evasivo="Ya contesté. Que lo disfruten."),
+        _p("Dicen por ahí que usted evita a {medio}. ¿Es verdad?",
+           diplomatico="No evito a nadie. Todos merecen una respuesta.",
+           elogioso="Al contrario: hay gente muy seria trabajando ahí.",
+           ironico="Si los evitara, no me habrían encontrado aquí.",
+           agresivo="Evito a quien inventa. Usted sabrá si le toca."),
+    ],
+    'racha_mala': [
+        _p("Los resultados no llegan hace rato. ¿Qué cambia desde mañana?",
+           motivador="Cambia la cabeza. Hay plantel para salir de esta.",
+           humilde="Cambio yo primero. Algo no estoy haciendo bien.",
+           agresivo="El que no corra, mira desde afuera.",
+           evasivo="Los cambios se hablan adentro."),
+        _p("La gente está inquieta con la racha. ¿Qué mensaje le da?",
+           motivador="Que no nos suelte. Juntos se sale antes.",
+           humilde="Que tiene razón en estar molesta. Vamos a responder.",
+           diplomatico="Calma. Entendemos el enojo y trabajamos para arreglarlo.",
+           elogioso="Que mire cómo entrena este grupo. Merece apoyo."),
+    ],
+    'racha_buena': [
+        _p("Van {racha} victorias seguidas. ¿Ya se habla de algo grande en el vestuario?",
+           motivador="Se habla de ganar la siguiente. Con esta energía se puede.",
+           provocador="Se habla. Y los demás también, pero con miedo.",
+           humilde="No. Las rachas se cortan el día que uno se confía.",
+           elogioso="Se habla poco y se trabaja mucho. Son un grupo ejemplar."),
+        _p("Con {racha} triunfos seguidos, ¿quién puede frenar a {club}?",
+           humilde="Cualquiera. {rival} incluido, si aflojamos.",
+           motivador="Solo nosotros mismos, y no tenemos ganas de frenar.",
+           ironico="El calendario, el árbitro y alguna lluvia.",
+           provocador="Que levanten la mano. No veo ninguna."),
+    ],
+}

@@ -4,7 +4,8 @@ ALPHA FOOTBALL — Conferencia de prensa (v0.4.23.0). Overlay modal sobre el pre
 No es una pantalla: no tiene destino ni se registra en main. Quien lo usa le entrega las teclas y el clic de su
 cuadro (`manejar`, que los consume) y lo dibuja al final (`dibujar`). Teclado: 1-4 responder (cada pregunta
 ofrece cuatro tonos de los ocho: motivador, provocador, humilde, agresivo, irónico, diplomático, elogioso y
-"sin comentarios") · S o Esc saltar; tras responder, Enter / Espacio / Esc o CONTINUAR cierra.
+"sin comentarios") · S o Esc saltar; tras responder, Enter / Espacio o CONTINUAR pasa a la siguiente pregunta (la
+última cierra) y Esc salta.
 La lógica (efectos, noticias, tensión) vive en `prensa.py`.
 """
 from __future__ import annotations
@@ -53,9 +54,12 @@ def manejar(estado: dict, teclas: list, click_pos) -> None:
     if not ov:
         return
     try:
-        if ov.get('respuesta') is not None:               # ya respondió: ver las consecuencias y cerrar
-            if any(k in _TECLAS_CERRAR for k in teclas or []) or (click_pos and R_SALTAR.collidepoint(click_pos)):
+        if ov.get('respuesta') is not None:               # ya respondió: ver las consecuencias y seguir
+            if pygame.K_ESCAPE in (teclas or []):
                 prensa.saltar(estado)
+            elif any(k in _TECLAS_CERRAR for k in teclas or []) or (click_pos and R_SALTAR.collidepoint(click_pos)):
+                if not prensa.siguiente(estado):
+                    prensa.saltar(estado)
             return
         for k in teclas or []:
             if k in _TECLAS_RESPUESTA:
@@ -159,7 +163,12 @@ def dibujar(screen, estado: dict, mouse_pos=(0, 0)) -> None:
     if not ov:
         return
     try:
-        M.ventana(screen, R_PANEL, "Rueda de prensa: " + ("la previa" if ov.get('fase') == 'pre' else "después del partido"))
+        titulo = "Rueda de prensa: " + ("la previa" if ov.get('fase') == 'pre' else "después del partido")
+        preguntas, i_actual = ov.get('preguntas') or [], int(ov.get('i') or 0)
+        if i_actual < len(preguntas):
+            medio = prensa.MEDIOS.get(preguntas[i_actual].get('medio'), {}).get('nombre', '')
+            titulo += f" · Pregunta {i_actual + 1} de {len(preguntas)} · {medio}"
+        M.ventana(screen, R_PANEL, titulo)
         ancho = R_PANEL.right - 18 - _X
         _sala(screen, estado, ov)
         motivo = prensa.MOTIVO_TEXTO.get(ov.get('motivo'), "")
@@ -167,7 +176,7 @@ def dibujar(screen, estado: dict, mouse_pos=(0, 0)) -> None:
         M.texto(screen, f"{motivo} · {contra}" if motivo else contra, (_X, R_PANEL.y + 76), 17, 'texto', M.GRIS, 'midleft', ancho, 14)
         y = R_PANEL.y + 96
         resp = ov.get('respuesta')
-        if ov.get('declaracion') and resp is None:
+        if ov.get('declaracion') and resp is None and not ov.get('i'):
             q = pygame.Rect(_X, y, 62, 62)
             screen.blit(_cara_rival(estado, ov, q.width, q.height), q)
             pygame.draw.rect(screen, M.TINTA, q, 2)
