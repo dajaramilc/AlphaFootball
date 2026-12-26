@@ -27,6 +27,7 @@ import logging
 import os
 from pathlib import Path
 import shutil
+import threading
 from datetime import datetime, timezone
 from typing import Any, Optional
 
@@ -50,6 +51,9 @@ _MAGIC = "ALPHAFB"
 _CLAVE_MAGIC = "magic"
 _CLAVE_CHECKSUM = "checksum"
 _CLAVE_META = "meta"  # cabecera de visualización del slot (no entra en el checksum)
+_CLAVE_RESUMEN = "resumen"  # dentro de la cabecera: lo que enseña «Continuar» en el menú
+_COLA = 32768               # lo que se lee del final del archivo para encontrar la cabecera
+ARCHIVO_RESUMENES = "resumenes.json"  # junto a los slots: lo que se sacó de las partidas que no lo traen
 
 
 def campos_divisiones(estado: dict) -> dict:
@@ -219,6 +223,9 @@ def guardar_partida(estado: EstadoJuego, ruta: str = RUTA_GUARDADO_DEFECTO,
         if meta:
             reloj = (estado_dict.get("datos_carrera") or {}).get("calendario") or {}
             meta = {**meta, "dia": reloj.get("dia") or f"T{meta.get('temporada')}J{meta.get('jornada')}"}
+            resumen = _resumen(estado_dict)
+            if resumen:
+                meta[_CLAVE_RESUMEN] = resumen
             contenido[_CLAVE_META] = meta
         texto_json = json.dumps(contenido, ensure_ascii=False, indent=2)
     except (TypeError, ValueError) as error:
@@ -423,7 +430,7 @@ def _cabecera_rapida(ruta: str) -> Optional[dict]:
     try:
         with open(ruta, "rb") as archivo:
             archivo.seek(0, os.SEEK_END)
-            archivo.seek(max(0, archivo.tell() - 8192))
+            archivo.seek(max(0, archivo.tell() - _COLA))
             cola = archivo.read()
         inicio = cola.rfind(f'\n  "{_CLAVE_META}": {{'.encode())
         return json.loads(b"{" + cola[inicio:])[_CLAVE_META] if inicio >= 0 else None
@@ -431,18 +438,191 @@ def _cabecera_rapida(ruta: str) -> Optional[dict]:
         return None
 
 
-def partidas_recientes(carpeta: Optional[str] = None, total: int = TOTAL_SLOTS) -> list:
-    """Cabeceras de los slots ocupados, cada una con su 'slot', de la guardada más hace poco a la más vieja."""
+# --- El resumen del menú --------------------------------------------------------
+
+def _puesto(equipo: dict) -> tuple:
+    n = [int(equipo.get(k) or 0) for k in ("puntos", "gf", "gc")]
+    return n[0], n[1] - n[2], n[1]
+
+
+def _proximo(liga: dict, yo: dict, dc: dict) -> Optional[dict]:
+    """Tu próximo partido: {'rival', 'local', 'copa'}. El de copa va antes si su fecha cae antes de la jornada que sigue."""
+    mio, nombre = _id(yo), yo.get("nombre")
+    faltan = [p for p in liga.get("calendario") or [] if not p.get("jugado") and mio in (p.get("local_id"), p.get("visitante_id"))]
+    liguero = min(faltan, key=lambda p: p.get("jornada") or 0) if faltan else None
+    copas = []
+    for c in list((dc.get("copas") or {}).values()) + list((dc.get("copas_nac") or {}).values()):
+        if not isinstance(c, dict) or c.get("campeon"):
+            continue
+        partidos = [(p.get("fecha") or 0, p) for p in c.get("partidos") or []]
+        partidos += [(i, p) for i, ronda in enumerate(c.get("rondas") or []) for p in ronda.get("partidos") or []]
+        fechas = c.get("fechas_jornada") or []
+        copas += [(fechas[i], p) for i, p in partidos
+                  if i < len(fechas) and not p.get("jugado") and nombre in (p.get("local"), p.get("visitante"))]
+    copa = min(copas, key=lambda x: x[0]) if copas else None
+    if copa and (liguero is None or copa[0] < (liguero.get("jornada") or 0)):
+        local = copa[1].get("local") == nombre
+        return {"rival": copa[1].get("visitante" if local else "local"), "local": local, "copa": True}
+    if liguero is None:
+        return None
+    local = liguero.get("local_id") == mio
+    otro = liguero.get("visitante_id" if local else "local_id")
+    rival = next((e.get("nombre") for e in liga.get("equipos") or [] if _id(e) == otro), None)
+    return {"rival": rival, "local": local, "copa": False} if rival else None
+
+
+def _id(equipo: dict) -> str:
+    """El mismo identificador que models.Equipo.id."""
+    return str(equipo.get("nombre") or "").lower().replace(" ", "_")
+
+
+def _resumen(estado: dict) -> Optional[dict]:
+    """
+    Lo que enseña el menú en «Continuar», sacado del estado ya en dict (entero, o solo con _DEL_ESTADO y _DE_CARRERA).
+    None si no se puede armar: un resumen nunca impide guardar ni abrir el menú.
+    """
+    try:
+        ligas = estado.get("ligas") or []
+        liga = next((x for x in ligas if x.get("tipo") == estado.get("liga_usuario_id")), ligas[0])
+        yo = next(e for e in liga["equipos"] if _id(e) == estado.get("equipo_usuario_id"))
+        dc, mio = estado.get("datos_carrera") or {}, _id(yo)
+        orden = sorted(liga["equipos"], key=_puesto, reverse=True)
+        jugados = sorted((p for p in liga.get("calendario") or [] if p.get("jugado") and mio in (p.get("local_id"), p.get("visitante_id"))),
+                         key=lambda p: p.get("jornada") or 0)
+        forma = ""
+        for p in jugados[-5:]:
+            gf, gc = p.get("goles_local") or 0, p.get("goles_visitante") or 0
+            if p.get("local_id") != mio:
+                gf, gc = gc, gf
+            forma += "G" if gf > gc else "P" if gf < gc else "E"
+        from alpha_football import crecimiento, logros
+        from alpha_football.data import renombrados
+        return renombrados.al_dia({
+            "club": yo["nombre"], "dt_nombre": str(estado.get("dt_nombre") or ""), "tecnico": dc.get("tecnico"),
+            "temporada": int(estado.get("temporada") or 1), "dia": (dc.get("calendario") or {}).get("dia"),
+            "liga": liga.get("nombre"), "pais": liga.get("tipo"), "division": int(liga.get("division") or 1),
+            "puesto": orden.index(yo) + 1, "equipos": len(orden), "puntos": int(yo.get("puntos") or 0), "pj": int(yo.get("pj") or 0),
+            "forma": forma, "proximo": _proximo(liga, yo, dc),
+            "titulos": len(logros._palmares({"historial": estado.get("historial"), "datos_carrera": dc})),
+            "escalon": crecimiento.escalon_de((float(yo.get("estrellas") or 3) - 2) / .03),
+            "confianza": dc.get("confianza"),
+        })
+    except Exception as error:
+        logger.warning("No se pudo armar el resumen de la partida: %s", error)
+        return None
+
+
+_DEL_ESTADO = ("ligas", "equipo_usuario_id", "liga_usuario_id", "temporada", "dt_nombre", "historial")
+_DE_CARRERA = ("tecnico", "calendario", "copas", "copas_nac", "confianza", "momentos", "album", "ascendidos", "campeones_copas",
+               "titulos_copa_nacional")
+
+
+def _trozo(crudo: bytes, clave: str, sangria: int, desde: int) -> Any:
+    """El valor de una clave del JSON con sangría, sin leer lo demás. None si no está."""
+    marca = b"\n" + b" " * sangria
+    i = crudo.find(marca + f'"{clave}": '.encode(), desde)
+    if i < 0:
+        return None
+    i = crudo.index(b": ", i) + 2
+    linea = crudo.find(b"\n", i)
+    if crudo[i:linea] in (b"[", b"{"):
+        linea = crudo.index(marca + (b"]" if crudo[i:i + 1] == b"[" else b"}"), i) + len(marca) + 1
+    return json.loads(crudo[i:linea].rstrip(b", \r"))
+
+
+def _estado_minimo(ruta: str) -> dict:
+    """Solo lo que pide `_resumen`: leer la partida entera frena el menú aunque sea en otro hilo."""
+    crudo = Path(ruta).read_bytes()
+    inicio = crudo.find(f'\n  "{_CLAVE_ESTADO}": {{'.encode())
+    if inicio < 0:                      # no la escribió este juego con su sangría de siempre
+        return json.loads(crudo)[_CLAVE_ESTADO]
+    estado = {k: _trozo(crudo, k, 4, inicio) for k in _DEL_ESTADO}
+    carrera = crudo.find(b'\n    "datos_carrera": {', inicio)
+    estado["datos_carrera"] = {k: _trozo(crudo, k, 6, carrera) for k in _DE_CARRERA} if carrera >= 0 else {}
+    return estado
+
+
+_candado_resumenes = threading.Lock()
+
+
+def _anotado(carpeta: str, ruta: str) -> dict:
+    """Lo que se sacó antes de ese archivo ({'cabecera', 'resumen'}); {} si nunca se leyó o si cambió desde entonces."""
+    try:
+        with open(os.path.join(carpeta, ARCHIVO_RESUMENES), encoding="utf-8") as archivo:
+            ficha = json.load(archivo)[os.path.basename(ruta)]
+        return ficha if tuple(ficha["firma"]) == _firma(ruta) else {}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+
+
+def _anotar(carpeta: str, ruta: str, firma: tuple, **datos) -> None:
+    destino = os.path.join(carpeta, ARCHIVO_RESUMENES)
+    with _candado_resumenes:
+        try:
+            with open(destino, encoding="utf-8") as archivo:
+                todo = json.load(archivo)
+        except (OSError, ValueError):
+            todo = {}
+        todo = todo if isinstance(todo, dict) else {}
+        ficha = todo.get(os.path.basename(ruta))
+        antes = ficha if isinstance(ficha, dict) and ficha.get("firma") == list(firma) else {}
+        todo[os.path.basename(ruta)] = {**antes, "firma": list(firma), **datos}
+        try:
+            with open(_ruta_temporal(destino), "w", encoding="utf-8") as archivo:
+                json.dump(todo, archivo, ensure_ascii=False)
+            os.replace(_ruta_temporal(destino), destino)
+        except OSError as error:
+            logger.warning("No se pudo guardar '%s': %s", destino, error)
+
+
+def resumen_de(partida: dict, carpeta: Optional[str] = None, calcular: bool = False) -> Optional[dict]:
+    """
+    El resumen de una de `partidas_recientes`. Sin `calcular` solo mira la cabecera y lo ya anotado, y no tarda; con él lo
+    saca de la partida (varios megas: en otro hilo) y lo anota. La partida nunca se escribe.
+    """
+    resumen = partida.get(_CLAVE_RESUMEN)
+    if isinstance(resumen, dict):
+        return resumen
+    carpeta = CARPETA_SLOTS if carpeta is None else carpeta
+    ruta = ruta_slot(partida.get("slot", 1), carpeta)
+    ficha = _anotado(carpeta, ruta)
+    if _CLAVE_RESUMEN in ficha or not calcular:
+        return ficha.get(_CLAVE_RESUMEN)
+    try:
+        firma = _firma(ruta)
+        resumen = _resumen(_estado_minimo(ruta))
+    except (OSError, ValueError, KeyError, TypeError, RecursionError) as error:
+        logger.warning("La partida '%s' no deja sacar su resumen: %s", ruta, error)
+        return None
+    _anotar(carpeta, ruta, firma, resumen=resumen)
+    return resumen
+
+
+def partidas_recientes(carpeta: Optional[str] = None, total: int = TOTAL_SLOTS, rapido: bool = False) -> list:
+    """
+    Cabeceras de los slots ocupados, cada una con su 'slot', de la guardada más hace poco a la más vieja.
+    Las muy viejas y las dañadas no llevan la cabecera al final y hay que leerlas enteras: con `rapido` se dejan para
+    después y salen como {'slot', 'pendiente': True}.
+    """
     carpeta = CARPETA_SLOTS if carpeta is None else carpeta
     partidas = []
     for n in range(1, total + 1):
         ruta = ruta_slot(n, carpeta)
         try:
-            fecha = os.path.getmtime(ruta)
+            fecha, firma = os.path.getmtime(ruta), _firma(ruta)
         except OSError:
             continue
-        cabecera = _cabecera_rapida(ruta) or leer_cabecera_slot(n, carpeta)     # las viejas no la llevan al final
+        cabecera = _cabecera_rapida(ruta)
         if cabecera is None:
+            ficha = _anotado(carpeta, ruta)
+            if "cabecera" in ficha:
+                cabecera = ficha["cabecera"]
+            elif rapido:
+                cabecera = {"pendiente": True}
+            else:
+                cabecera = leer_cabecera_slot(n, carpeta)
+                _anotar(carpeta, ruta, firma, cabecera=cabecera)
+        if not isinstance(cabecera, dict):
             continue
         try:
             fecha = datetime.fromisoformat(cabecera["fecha_guardado"]).timestamp()
