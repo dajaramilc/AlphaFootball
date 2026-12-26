@@ -48,13 +48,18 @@ def _valor(j, sano: bool = False) -> int:
         return int(getattr(j, 'valor', 0) or 0)
 
 
-def salario_mercado(j) -> int:
+def salario_mercado(j, tipo: str = '', division: int = 1) -> int:
     """v3.1.0: lo que 'merece' cobrar según su valor (base de contratos y de la moral).
     v0.4.27.0: con su valor sano: estar lesionado no abarata el sueldo."""
-    return max(SALARIO_MIN, int(_valor(j, sano=True) * SALARIO_PCT_VALOR))
+    try:
+        from alpha_football.voluntad import sueldo_liga
+        mult = sueldo_liga(tipo, division)
+    except Exception:
+        mult = 1.0
+    return max(SALARIO_MIN, int(_valor(j, sano=True) * SALARIO_PCT_VALOR * mult))
 
 
-def contrato_inicial(j, rng: Optional[random.Random] = None) -> tuple[int, int, int]:
+def contrato_inicial(j, rng: Optional[random.Random] = None, tipo: str = '', division: int = 1) -> tuple[int, int, int]:
     """(salario anual, años, cláusula) de un contrato nuevo según valor y edad."""
     azar = rng or random.Random(f"{j.nombre}|{j.apellido}|{j.edad}|{j.posicion}")
     v = _valor(j, sano=True)
@@ -67,13 +72,13 @@ def contrato_inicial(j, rng: Optional[random.Random] = None) -> tuple[int, int, 
         anios = azar.randint(1, 3)
     else:
         anios = azar.randint(1, 2)
-    return salario_mercado(j), anios, int(v * CLAUSULA_MULT_INICIAL)
+    return salario_mercado(j, tipo, division), anios, int(v * CLAUSULA_MULT_INICIAL)
 
 
-def asegurar_contrato(j) -> None:
+def asegurar_contrato(j, tipo: str = '', division: int = 1) -> None:
     """Le da contrato a un jugador que todavía no tiene (saves viejos, regens, libres)."""
     if int(getattr(j, 'salario', 0) or 0) <= 0:
-        j.salario, j.contrato_anios, j.clausula = contrato_inicial(j)
+        j.salario, j.contrato_anios, j.clausula = contrato_inicial(j, tipo=tipo, division=division)
 
 
 def _todos_los_equipos(estado: dict) -> list:
@@ -113,9 +118,22 @@ def limitar_presupuestos(estado: dict) -> int:
 
 
 def asegurar_contratos(estado: dict) -> None:
-    for eq in _todos_los_equipos(estado):
-        for j in eq.jugadores:
-            asegurar_contrato(j)
+    vistos = set()
+    for div, clave in ((1, 'primera_division'), (2, 'segunda_division')):
+        for tipo, liga in (estado.get(clave) or {}).items():
+            for eq in getattr(liga, 'equipos', []) or []:
+                if id(eq) in vistos:
+                    continue
+                vistos.add(id(eq))
+                for j in eq.jugadores:
+                    asegurar_contrato(j, tipo, div)
+    mi = estado.get('mi_equipo')
+    if mi is not None and id(mi) not in vistos:
+        liga = estado.get('liga')
+        tipo_mi = str(getattr(liga, 'tipo', '') or '')
+        div_mi = int(getattr(liga, 'division', 1) or 1)
+        for j in mi.jugadores:
+            asegurar_contrato(j, tipo_mi, div_mi)
     for j in estado.get('free_agents_list') or []:
         asegurar_contrato(j)
 
@@ -492,7 +510,8 @@ def vender_mejor(estado: dict) -> Optional[str]:
         registrar_pase(estado, estrella, mi.nombre, comprador.nombre, monto, True)
     except Exception as e:
         logger.error(f"No se pudo registrar la venta forzada: {e}")
-    completar_plantilla(mi)                    # v2.9.1: nunca sin portero; reemplazos con contrato
+    liga_u = estado.get('liga')
+    completar_plantilla(mi, str(getattr(liga_u, 'tipo', '') or ''), int(getattr(liga_u, 'division', 1) or 1))  # v2.9.1: nunca sin portero; reemplazos con contrato
     texto = (f"Quiebra: la directiva vendió a {estrella.nombre_completo} a {comprador.nombre} "
              f"por ${monto / 1_000_000:.1f}M")
     estado.setdefault('transfer_log', []).append(texto)
@@ -786,8 +805,13 @@ def cierre_temporada(estado: dict) -> list:
         retirar_libres(estado, cerrada)
     except Exception as e_ret:
         logger.error(f"No se pudieron retirar los agentes libres viejos: {e_ret}")
+    liga_por_club = {id(eq): (tipo, div)
+                     for div, clave in ((1, 'primera_division'), (2, 'segunda_division'))
+                     for tipo, lg in (estado.get(clave) or {}).items()
+                     for eq in getattr(lg, 'equipos', []) or []}
     for eq in _todos_los_equipos(estado):
         once = None     # v0.4.21.0: perezoso (solo hace falta si a alguien se le acaba el contrato)
+        tipo_eq, div_eq = liga_por_club.get(id(eq), ('', 1))
         for j in list(eq.jugadores):
             if acordados and (getattr(j, 'nombre_completo', ''), str(getattr(j, 'id', ''))) in acordados:
                 continue
@@ -822,8 +846,18 @@ def cierre_temporada(estado: dict) -> list:
                 registrar_pase(estado, j, eq.nombre, 'Libre (fin de contrato)', 0, False)
             else:
                 j.contrato_anios = azar.randint(1, 3)
+                try:
+                    from alpha_football.voluntad import sueldo_liga
+                    mult_eq = sueldo_liga(tipo_eq, div_eq)
+                    if mult_eq != 1.0:
+                        j.salario = salario_mercado(j, tipo_eq, div_eq)
+                    elif int(getattr(j, 'salario', 0) or 0) > int(salario_mercado(j) * 1.6):
+                        j.salario = salario_mercado(j)
+                except Exception as e_ren_ia:
+                    logger.error(f"No se pudo actualizar el sueldo al renovar en la IA: {e_ren_ia}")
     if mi is not None:
-        completar_plantilla(mi)
+        liga_mi = estado.get('liga')
+        completar_plantilla(mi, str(getattr(liga_mi, 'tipo', '') or ''), int(getattr(liga_mi, 'division', 1) or 1))
         try:    # v0.5.0: la alineación no puede quedar con menos de 11 ni sin portero
             alin = getattr(mi, 'alineacion_activa', None) or estado.get('alineacion_activa')
             titulares = [mi.jugadores[i] for i in (getattr(alin, 'titulares', []) or [])
@@ -892,7 +926,7 @@ def generar_reemplazo(posicion: str, estrellas_equipo: float, id_jugador: int = 
                    tecnica=random.randint(lo, hi), mental=random.randint(lo, hi), id=id_final)
 
 
-def completar_plantilla(equipo) -> None:
+def completar_plantilla(equipo, tipo: str = '', division: int = 1) -> None:
     """
     v2.9.1: tras ventas o fines de contrato la plantilla del user nunca queda sin portero
     ni corta: completa los mínimos por posición y luego hasta PLANTILLA_MINIMA, siempre con
@@ -910,7 +944,7 @@ def completar_plantilla(equipo) -> None:
         for pos in faltan:
             nuevo = generar_reemplazo(pos, estrellas, siguiente_id)
             siguiente_id += 1
-            nuevo.salario, nuevo.contrato_anios, nuevo.clausula = contrato_inicial(nuevo)
+            nuevo.salario, nuevo.contrato_anios, nuevo.clausula = contrato_inicial(nuevo, tipo=tipo, division=division)
             nuevo.contrato_anios = max(2, nuevo.contrato_anios)
             equipo.jugadores.append(nuevo)
     except Exception as e:

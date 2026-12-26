@@ -263,6 +263,30 @@ def resolver_remates(estado: dict, rng: Optional[random.Random] = None) -> list:
 
 # --- v0.4.20.0: la IA cuida sus cuentas y su plantilla ──────────────────────────
 
+def _sueldo_en_destino(jugador: Any, tipo_c: str, div_c: int = 1, estimado: bool = False) -> int:
+    """Sueldo anual que cobrará el jugador en la liga compradora. Con `estimado=True`, contempla
+    que un jugador de Sudamérica revaloriza al pasar a una liga fuera de LatAm (Arabia/MLS)."""
+    try:
+        from alpha_football.finanzas import salario_mercado
+        from alpha_football.voluntad import sueldo_liga
+        actual = int(getattr(jugador, 'salario', 0) or 0)
+        mult = sueldo_liga(tipo_c, div_c)
+        if mult != 1.0:
+            sueldo = salario_mercado(jugador, tipo_c, div_c)
+            if estimado:
+                from alpha_football.market import es_jugador_latam
+                if es_jugador_latam(jugador):
+                    sueldo = int(sueldo / 0.35)
+            return sueldo
+        base = salario_mercado(jugador)
+        if actual > int(base * 1.6):
+            return base
+        return actual or base
+    except Exception as e_s:
+        logger.debug(f"No se pudo estimar sueldo en destino: {e_s}")
+        return int(getattr(jugador, 'salario', 0) or 0)
+
+
 def cuentas(estado: dict, eq: Any, tipo: str, division: int) -> tuple[int, int, int]:
     """(ingresos esperados, sueldos del año con el DT, margen). El margen es lo que le queda tras pagar
     los sueldos en una temporada mala (el piso de VARIACION_INGRESOS_IA): solo con eso ficha."""
@@ -317,7 +341,8 @@ def sanear_ia(estado: dict, rng: Optional[random.Random] = None, paises=None) ->
                     if id(c) not in ficha:
                         ficha[id(c)] = cuentas(estado, c, tipo_c, div_c) + (_nivel(c),)
                     ing_c, gasto_c, margen_c, nivel_c = ficha[id(c)]
-                    if gasto_c + sueldo_j > ing_c or precio + sueldo_j > margen_c:
+                    sueldo_c = _sueldo_en_destino(j, tipo_c, div_c, estimado=True)
+                    if gasto_c + sueldo_c > ing_c or precio + sueldo_c > margen_c:
                         continue
                     if j.overall < nivel_c - BRECHA_SANEO:
                         continue
@@ -373,7 +398,7 @@ def asegurar_minimo_ia(estado: dict) -> list[str]:
                     nuevo = generar_canterano(estado, eq, azar, posicion=pos)
                     registrar_region_jugador(nuevo, tipo)
                     nuevo.valor = calcular_valor(nuevo)
-                    nuevo.salario, nuevo.contrato_anios, nuevo.clausula = contrato_inicial(nuevo)
+                    nuevo.salario, nuevo.contrato_anios, nuevo.clausula = contrato_inicial(nuevo, tipo=tipo, division=_div)
                     nuevo.contrato_anios = max(2, nuevo.contrato_anios)
                     eq.jugadores.append(nuevo)
                 eq.alineacion_activa = None      # la IA rearma su once
@@ -483,13 +508,14 @@ def _buscar_refuerzo(comprador: Any, tipo_c: str, div_c: int, equipos: list, mi_
     sobra tras pagar los sueldos, y su sueldo no puede dejar la masa salarial sobre los ingresos."""
     from alpha_football.market import (precio_compra, traspasado_en_ventana, cambio_reciente,
                                        FACTOR_CAMBIO_RECIENTE, FACTOR_FIGURA_IA)
-    from alpha_football.voluntad import es_retiro, locura, quiere_ir
+    from alpha_football.voluntad import es_retiro, locura, quiere_ir, sueldo_liga, EDAD_TENTACION
     flojo = _puesto_mas_flojo(comprador, rng)
     if flojo is None:
         return None
     posicion, ovr_flojo = flojo
     nivel_c = _nivel(comprador)
     riqueza_c = _riqueza_liga(tipo_c, div_c)
+    sueldo_c_liga = sueldo_liga(tipo_c, div_c)
     tolerancia = 10 if ascendido else 6
     mejores = []
     for vendedor, tipo_v, div_v in equipos:
@@ -497,6 +523,7 @@ def _buscar_refuerzo(comprador: Any, tipo_c: str, div_c: int, equipos: list, mi_
             continue
         if len(vendedor.jugadores) <= PLANTILLA_MIN_VENDEDOR:
             continue
+        atrae_sueldo = sueldo_c_liga > sueldo_liga(tipo_v, div_v)
         top3 = None   # v3.7.0: perezoso (16 ligas: ordenar cada plantilla para cada comprador era lo más caro)
         nivel_v = None
         for j in vendedor.jugadores:
@@ -513,9 +540,11 @@ def _buscar_refuerzo(comprador: Any, tipo_c: str, div_c: int, equipos: list, mi_
                 continue
             if getattr(j, 'lesion_dias', 0) > 0:
                 continue
-            # Nadie ficha a alguien muy por encima de su nivel, salvo a un veterano de vuelta a casa o de retiro
-            # (antes bastaba con que la liga pagara más: así Pecsi acabó en el Werder)
-            if j.overall > nivel_c + tolerancia and not es_retiro(j, tipo_c, tipo_v) and not locura(j, estado):
+            # Nadie ficha a alguien muy por encima de su nivel, salvo a un veterano de vuelta a casa, de retiro
+            # o tentado por los sueldos de Arabia/MLS (el jugador igual decide en voluntad.quiere_ir)
+            if (j.overall > nivel_c + tolerancia and not es_retiro(j, tipo_c, tipo_v) and not locura(j, estado)
+                    and not (atrae_sueldo and int(getattr(j, 'edad', 27) or 27) >= EDAD_TENTACION
+                             and j.overall <= nivel_c + tolerancia + 8)):
                 continue
             # v0.4.26.0: quien cambió de club hace menos de un año se mueve poco (no se anula: ×FACTOR_CAMBIO_RECIENTE)
             if cambio_reciente(estado, j) and rng.random() >= FACTOR_CAMBIO_RECIENTE:
@@ -530,12 +559,12 @@ def _buscar_refuerzo(comprador: Any, tipo_c: str, div_c: int, equipos: list, mi_
                 # las figuras solo se van a un club más grande, y con sobreprecio
                 nivel_v = nivel_v if nivel_v is not None else _nivel(vendedor)
                 if nivel_c < nivel_v and riqueza_c <= _riqueza_liga(tipo_v, div_v) and not (
-                        es_retiro(j, tipo_c, tipo_v) or locura(j, estado)):
+                        es_retiro(j, tipo_c, tipo_v) or locura(j, estado) or atrae_sueldo):
                     continue
                 precio = int(precio * 1.25)
             if precio > limite:
                 continue
-            sueldo_j = int(getattr(j, 'salario', 0) or 0)
+            sueldo_j = _sueldo_en_destino(j, tipo_c, div_c, estimado=True)
             if tope_sueldo is not None and sueldo_j > tope_sueldo:
                 continue
             if margen is not None and precio + sueldo_j > margen:
@@ -561,6 +590,14 @@ def _traspasar(jugador: Any, vendedor: Any, comprador: Any, precio: int, tipo_c:
     comprador.jugadores.append(jugador)
     registrar_region_jugador(jugador, tipo_c)
     jugador.valor = calcular_valor(jugador)
+    try:
+        from alpha_football.finanzas import salario_mercado
+        from alpha_football.voluntad import sueldo_liga
+        div_c = int(getattr(comprador, 'division', 1) or 1)
+        if sueldo_liga(tipo_c, div_c) != 1.0 or int(getattr(jugador, 'salario', 0) or 0) > int(salario_mercado(jugador) * 1.6):
+            jugador.salario = salario_mercado(jugador, tipo_c, div_c)
+    except Exception as e_sal:
+        logger.debug(f"No se pudo ajustar el sueldo en traspaso de la IA: {e_sal}")
     if estado is not None:
         from alpha_football.models import ajustar_goles_por_liga
         ajustar_goles_por_liga(jugador, estado, vendedor, comprador)
@@ -624,7 +661,7 @@ def _fichar_libre(estado: dict, club: Any, tipo_c: str, div_c: int, rng: random.
         mejora = flojo is not None and j.posicion == flojo[0] and j.overall >= flojo[1] + MEJORA_MINIMA
         if not mejora and not (corta and j.overall >= nivel_c - TECHO_LIBRE and j.edad < 33):
             continue
-        sueldo_j = salario_mercado(j)
+        sueldo_j = salario_mercado(j, tipo_c, div_c)
         if gasto + sueldo_j > ingresos or sueldo_j > margen:
             continue
         sirven.append(j)
@@ -635,7 +672,7 @@ def _fichar_libre(estado: dict, club: Any, tipo_c: str, div_c: int, rng: random.
     j.fin_de_contrato = False
     registrar_region_jugador(j, tipo_c)
     j.valor = calcular_valor(j)
-    j.salario, j.contrato_anios, j.clausula = contrato_inicial(j)
+    j.salario, j.contrato_anios, j.clausula = contrato_inicial(j, tipo=tipo_c, division=div_c)
     club.jugadores.append(j)
     club.alineacion_activa = None
     registrar_pase(estado, j, LIBRES_PASE, club.nombre, 0, False)
@@ -815,8 +852,12 @@ def pago_clausulas(estado: dict, rng: Optional[random.Random] = None, prob: floa
         j, c, ricos = azar.choices(cands, weights=[jj.overall / max(0.1, cc / 1_000_000) for jj, cc, _ in cands])[0]
         comprador, tipo_c = azar.choices(ricos, weights=[1.5 if eq.ovr_promedio > mi.ovr_promedio else 1.0
                                                          for eq, _ in ricos])[0]
+        from alpha_football.voluntad import liga_de, sueldo_liga, texto_sueldo
+        tipo_mi, div_mi = liga_de(estado, mi)
+        frase_sueldo = texto_sueldo(tipo_c, tipo_mi, 1, div_mi)
+        prob_neg = PROB_NEGATIVA * (0.35 if frase_sueldo else 1.0)
         if (j.personalidad != 'mercenario' and j.moral >= 70 and comprador.ovr_promedio < mi.ovr_promedio
-                and azar.random() < PROB_NEGATIVA):
+                and azar.random() < prob_neg):
             j.moral = min(100, j.moral + 5)
             C.enviar(estado, 'jugador', f"{j.nombre} {j.apellido} rechazó irse a {comprador.nombre}",
                      f"Míster, {comprador.nombre} pagó mi cláusula (${c:,}), pero yo quiero seguir aquí. "
@@ -825,9 +866,10 @@ def pago_clausulas(estado: dict, rng: Optional[random.Random] = None, prob: floa
             return {'jugador': j, 'comprador': comprador, 'monto': c, 'rechazo': True}
         from alpha_football.market import registrar_region_jugador
         from alpha_football.negociacion import registrar_pase
+        from alpha_football.finanzas import salario_mercado
         comprador.balance -= c
         quitar_de_plantilla(mi, j)
-        completar_plantilla(mi)                 # v3.1.0: nunca sin porteros ni por debajo del mínimo
+        completar_plantilla(mi, tipo_mi, div_mi)                 # v3.1.0: nunca sin porteros ni por debajo del mínimo
         comprador.jugadores.append(j)
         comprador.alineacion_activa = None
         j.transferible = j.pide_salir = False
@@ -837,9 +879,13 @@ def pago_clausulas(estado: dict, rng: Optional[random.Random] = None, prob: floa
         except Exception as e_lim:
             logger.error(f"No se pudo limpiar la salida: {e_lim}")
         registrar_region_jugador(j, tipo_c)
+        if sueldo_liga(tipo_c, 1) != 1.0:
+            j.salario = max(int(getattr(j, 'salario', 0) or 0), salario_mercado(j, tipo_c, 1))
         registrar_pase(estado, j, mi.nombre, comprador.nombre, c, True)
         from alpha_football.contraofertas import acreditar_venta   # v4.4.0: 25% para el club + correo
-        acreditar_venta(estado, j, comprador, c, f"{comprador.nombre} pagó la cláusula de {j.nombre} {j.apellido}")
+        extra_sueldo = f"{frase_sueldo[0].upper()}{frase_sueldo[1:]}." if frase_sueldo else ""
+        acreditar_venta(estado, j, comprador, c, f"{comprador.nombre} pagó la cláusula de {j.nombre} {j.apellido}",
+                        extra=extra_sueldo)
         return {'jugador': j, 'comprador': comprador, 'monto': c, 'rechazo': False}
     except Exception as e:
         logger.error(f"Error en el pago de cláusulas de la IA: {e}")
