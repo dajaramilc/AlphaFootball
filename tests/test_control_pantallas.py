@@ -234,6 +234,56 @@ def test_correo_y_plantilla_la_lista_se_desplaza():
     print("  test_correo_y_plantilla_la_lista_se_desplaza: OK")
 
 
+def test_correo_enter_abre_y_decide():
+    from alpha_football import correo as C
+    from alpha_football.ui import correo_screen as CS, notificaciones_screen as NS
+    e = con_correo()
+    e['datos_carrera']['correo'] = []
+    ev = {'opciones': ['UNO', 'DOS', 'TRES'], 'resuelto': None, 'id': 'x', 'defecto': 0, 'protagonistas': []}
+    C.enviar(e, 'club', 'Decide', 'x')['evento'] = ev
+    destinos = ['plantilla_screen', 'team_screen', 'finanzas_screen', 'objetivos_screen', 'negociaciones', 'cantera_screen',
+                'calendario_screen', 'ofertas_screen', 'historial_pases_screen', 'patrocinios_screen', 'career_screen',
+                'ofertas_dt_screen', 'contrato_dt_screen', 'buscador_screen']
+    for d in destinos:
+        C.enviar(e, 'club', d, 'x', C.accion(d, 'IR'))
+    lista = C.de_canal(e, 'correo')
+    for i, m in enumerate(lista[:-1]):
+        for der in (False, True):                        # Enter desde la lista y desde el botón rojo
+            NAV.reiniciar()
+            e['current_screen'] = NS.abrir(e, 'correo', m)
+            cuadro(e); cuadro(e)
+            assert NAV.enfocado()['fila'] == 'correo' and NAV.enfocado()['sel'] and e['correo_sel'] == i
+            if der:
+                cuadro(e, [tecla(pygame.K_RIGHT)]); cuadro(e)
+                assert NAV.enfocado()['rect'] == CS._rect_accion(), (m['asunto'], NAV.enfocado())
+            destino = enter(e)
+            assert destino == {'negociaciones': HUB}.get(m['asunto'], m['asunto']), (m['asunto'], der, destino)
+            nuevo = C.enviar(e, 'club', 'Llegó otro', 'x')           # al volver, el mismo mensaje
+            e['current_screen'] = C.retorno(e, destino, HUB)
+            assert e['current_screen'] == 'correo_screen'
+            cuadro(e); cuadro(e)
+            assert C.de_canal(e, 'correo')[e['correo_sel']] is m and NAV.enfocado()['sel']
+            C.borrar(e, nuevo['id'])
+    from alpha_football import eventos as EV
+    decidido, original = [], EV.resolver
+    EV.resolver = lambda est, mid, o: decidido.append(o)
+    try:
+        for pasos, sale in (((), 0), ((pygame.K_RIGHT,), 0), ((pygame.K_RIGHT, pygame.K_DOWN), 1),
+                            ((pygame.K_RIGHT, pygame.K_DOWN, pygame.K_DOWN), 2),
+                            ((pygame.K_RIGHT, pygame.K_DOWN, pygame.K_UP), 0)):
+            NAV.reiniciar(); e['correo_opc'] = 0
+            e['current_screen'] = NS.abrir(e, 'correo', lista[-1])
+            cuadro(e); cuadro(e)
+            for k in pasos:
+                cuadro(e, [tecla(k)]); cuadro(e)
+            assert C.de_canal(e, 'correo')[e['correo_sel']] is lista[-1], pasos
+            enter(e)
+            assert decidido[-1] == sale, (pasos, decidido[-1])
+    finally:
+        EV.resolver = original
+    print("  test_correo_enter_abre_y_decide: OK")
+
+
 def test_acciones_principales():
     e = abrir('cantera_screen', carrera())
     e['datos_carrera'].setdefault('cantera', [])

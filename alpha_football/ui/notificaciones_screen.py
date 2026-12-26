@@ -54,6 +54,8 @@ def ultimos(estado: dict, canal: str) -> list:
 def abrir(estado: dict, canal: str, msg: Optional[dict] = None) -> str:
     """Abre la lista completa del canal, con `msg` seleccionado (o el más reciente)."""
     lista = C.de_canal(estado, canal)
+    estado.pop('correo_volver_id', None)
+    estado['nav_seguir'] = 'correo'          # el foco entra en el mensaje elegido
     estado['correo_canal'] = canal
     estado['correo_sel'] = next((i for i, m in enumerate(lista) if m is msg), 0)
     return 'correo_screen'
@@ -114,8 +116,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                         "Juega o avanza el día y ya llegarán.")
             for i, m in enumerate(listas[p]):
                 ri = rect_item(p, i)
-                navegacion.registrar(ri)
                 elegida = foco == [p, i]
+                navegacion.registrar(ri, principal=elegida, al_enfocar=lambda p=p, i=i: estado.__setitem__('notif_foco', [p, i]))
                 color, sec = M.franja(screen, ri, i, elegida, ri.collidepoint(mouse_pos))
                 x, ancho = ri.x + 18, ri.width - 30
                 if not m.get('leido'):

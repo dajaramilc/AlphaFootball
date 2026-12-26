@@ -78,6 +78,7 @@ def _envolver(texto: str, ancho_px: int, size: str = 'sm') -> list:
 
 def _ir(estado: dict, msg: dict) -> Optional[str]:
     acc = msg.get('accion') or {}
+    estado['correo_volver_id'] = msg.get('id')      # al volver, este mensaje aunque hayan llegado otros
     if acc.get('compra'):          # v3.5.0: el club aceptó tu oferta → contrato con el jugador
         from alpha_football.negociacion import reanudar_compra
         destino = reanudar_compra(estado, acc['compra'])
@@ -120,6 +121,11 @@ def _mensajes(estado: dict) -> list:
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
     try:
         mensajes = _mensajes(estado)
+        volver_id = estado.pop('correo_volver_id', None)
+        if volver_id is not None:
+            estado['correo_sel'] = next((i for i, m in enumerate(mensajes) if m['id'] == volver_id),
+                                        estado.get('correo_sel', 0))
+            estado['nav_seguir'] = 'correo'
         sel = max(0, min(int(estado.get('correo_sel', 0) or 0), len(mensajes) - 1))
         opc = int(estado.get('correo_opc', 0) or 0)
         scroll = int(estado.get('correo_scroll', 0) or 0)            # v0.4.27.0: primera línea visible del cuerpo
@@ -136,6 +142,9 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 if ev.key in (pygame.K_PAGEUP, pygame.K_PAGEDOWN):
                     scroll += SALTO_CUERPO if ev.key == pygame.K_PAGEDOWN else -SALTO_CUERPO
                     continue
+                if ev.key in navegacion.FLECHAS and not estado.get('nav_raton') and \
+                        not (navegacion.enfocado() or {'fila': 1}).get('fila'):
+                    continue            # el foco está en un botón: la flecha no cambia de mensaje por debajo
                 pend = _evento_pendiente(mensajes[sel]) if mensajes else None
                 if pend and ev.key in (pygame.K_LEFT, pygame.K_RIGHT):      # v0.4.10.0: elegir opción
                     opc = max(0, min(len(pend['opciones']) - 1, opc + (1 if ev.key == pygame.K_RIGHT else -1)))
@@ -207,9 +216,12 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             M.vacio(screen, R_LISTA, 'sobre', "Ni una carta. Ni una factura.", "Avanza el día y ya llegarán.")
             M.vacio(screen, R_MSG, 'dormido', "Nada que leer: aprovecha y entrena.")
             return None
+        pend = _evento_pendiente(mensajes[sel])        # → desde la lista: a la decisión o al botón del mensaje
+        der = rects_evento(len(pend['opciones']))[max(0, min(opc, len(pend['opciones']) - 1))] if pend else \
+            _rect_accion() if (mensajes[sel].get('accion') or {}).get('pantalla') else R_BORRAR
         for i, m in enumerate(mensajes[inicio:inicio + FILAS]):
             r = _rect_fila(i)
-            navegacion.fila(r, 'correo', inicio + i, sel, len(mensajes), enter=True)
+            navegacion.fila(r, 'correo', inicio + i, sel, len(mensajes), enter=True, der=der)
             color, sec = M.franja(screen, r, i, inicio + i == sel, r.collidepoint(mouse_pos))
             x = r.x + 16
             if not m.get('leido'):
@@ -256,6 +268,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         if evd and evd.get('resuelto') is None:
             for i, r in enumerate(rects_evento(len(evd['opciones']))):
                 M.boton(screen, r, evd['opciones'][i], r.collidepoint(mouse_pos), marcado=i == opc)
+                navegacion.registrar(r, al_enfocar=lambda i=i: estado.__setitem__('correo_opc', i))
         elif evd:
             elegido = evd['opciones'][evd['resuelto']] if 0 <= int(evd['resuelto']) < len(evd['opciones']) else "—"
             y0 = _rect_accion().y - 4 * 24
