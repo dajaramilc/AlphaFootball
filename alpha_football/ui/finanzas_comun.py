@@ -13,9 +13,17 @@ import pygame
 
 from alpha_football import directiva as D
 from alpha_football import finanzas as F
-from alpha_football.ui import manga as M
+from alpha_football.ui import manga as M, mundo, navegacion
 
 logger = logging.getLogger(__name__)
+
+SECCION = 'finanzas'
+CREMA = (255, 238, 226)         # hoja principal de diario económico (como la portada de Finanzas)
+SALMON_SUAVE = (244, 196, 170)  # filas alternas y cajas de apoyo sobre papel salmón
+SALMON_MEDIO = (232, 168, 138)  # relleno de la gráfica de caja y acentos suaves
+SEPIA = (92, 58, 42)            # texto secundario con alto contraste sobre salmón y crema
+LINEA = (188, 140, 114)         # filetes finos entre columnas del periódico
+TINTA_SUAVE = (44, 34, 28)      # rótulos secundarios oscuros sobre papel blanco
 
 PESTANAS = (('resumen', "RESUMEN"), ('objetivos', "OBJETIVOS"), ('contratos', "CONTRATOS"),
             ('patrocinios', "PATROCINIOS"), ('movimientos', "MOVIMIENTOS"))
@@ -30,13 +38,269 @@ def dinero(v) -> str:
     return f"{signo}${v / 1000:.0f}K" if v else "$0"
 
 
+def minimo(px: int = 14) -> int:
+    """La letra mínima aceptable: con texto grande un número menor ocupa lo mismo."""
+    return max(12, px - 2) if M.LECTURA['texto_grande'] else px
+
+
+def quieto(estado: dict) -> bool:
+    """True si el jugador pidió quitar animaciones o activar modo quieto."""
+    return bool(M.LECTURA['quieto'] or not estado.get('animaciones', True))
+
+
+def entrada(estado: dict, que: str, valor, ms: int = 220) -> float:
+    """Progreso 0..1 con frenado suave cada vez que cambia `valor`. Quieto, siempre 1."""
+    if quieto(estado):
+        return 1.0
+    ahora, marcas = pygame.time.get_ticks(), estado.setdefault('_fin_mov', {})
+    marca = marcas.get(que)
+    if marca is None or marca[0] != valor:
+        marca = marcas[que] = (valor, ahora)
+    k = min(1.0, max(0.0, (ahora - marca[1]) / max(1, ms)))
+    return 1.0 - (1.0 - k) ** 3
+
+
+def contar(estado: dict, que: str, valor: int, ms: int = 420) -> int:
+    """Anima una cifra cuando cambia de valor; la primera vez aparece puesta sin salto."""
+    valor = int(valor or 0)
+    if quieto(estado):
+        return valor
+    ahora, marcas = pygame.time.get_ticks(), estado.setdefault('_fin_cifras', {})
+    marca = marcas.get(que)
+    if marca is None or marca[1] != valor:
+        marca = marcas[que] = (marca[1] if marca else valor, valor, ahora)
+    k = min(1.0, max(0.0, (ahora - marca[2]) / max(1, ms)))
+    return round(marca[0] + (valor - marca[0]) * (1.0 - (1.0 - k) ** 3))
+
+
 def rects_pestanas() -> dict:
-    return {c: pygame.Rect(20 + i * 154, 60, 148, 36) for i, (c, _t) in enumerate(PESTANAS)}
+    return {c: pygame.Rect(24 + i * 154, 60, 148, 36) for i, (c, _t) in enumerate(PESTANAS)}
 
 
 def dibujar_pestanas(screen, actual: str, mouse_pos) -> None:
+    """Pestañas clásicas (usadas por Objetivos fuera del mundo salmón)."""
     rs = rects_pestanas()
     M.pestanas(screen, [(c, t, rs[c]) for c, t in PESTANAS], actual, mouse_pos, px=17, grupo='finanzas')
+
+
+def cabecera(screen, estado: dict, actual: str, mouse_pos, titulo: str,
+             r_volver=M.R_VOLVER, detalle: str = '', extra_btn: Optional[tuple] = None,
+             edicion: str = '') -> None:
+    """Cabecera de prensa económica salmón compartida por Resumen, Contratos, Patrocinios y Movimientos.
+    Incluye escudo, título de edición, detalle en vivo, botón opcional (p. ej. Comparar), VOLVER y pestañas."""
+    mundo.fondo(screen, SECCION)
+    mi = estado.get('mi_equipo')
+    letra_fondo = mundo.letra(SECCION)
+
+    # Escudo y nombre de la sección como cabecera de diario
+    M.insignia(screen, mi, (46, 29), 44)
+    d_tit = M.texto(screen, titulo, (76, 31), 40, 'titulo', letra_fondo, 'midleft', 440, 26)
+
+    # Botón VOLVER y, si aplica, un botón secundario a su izquierda (p. ej. COMPARAR)
+    rv = pygame.Rect(r_volver)
+    M.boton(screen, rv, "VOLVER", rv.collidepoint(mouse_pos))
+    fin_der = rv.x - 14
+    if extra_btn is not None:
+        r_ext, txt_ext = extra_btn
+        re = pygame.Rect(r_ext)
+        M.boton(screen, re, txt_ext, re.collidepoint(mouse_pos), px=17)
+        fin_der = min(fin_der, re.x - 14)
+
+    # Detalle de la edición (liga, temporada o cifras clave) a la derecha del título
+    if detalle and fin_der > d_tit.right + 30:
+        pygame.draw.line(screen, LINEA, (d_tit.right + 14, 14), (d_tit.right + 14, 44), 2)
+        M.texto(screen, detalle, (d_tit.right + 26, 30), 18, 'negrita', SEPIA, 'midleft',
+                fin_der - d_tit.right - 34, minimo(14))
+
+    # Doble filete editorial separando cabecera y pestañas
+    pygame.draw.line(screen, M.TINTA, (24, 53), (1256, 53), 2)
+    pygame.draw.line(screen, LINEA, (24, 56), (1256, 56), 1)
+
+    # Pestañas de sección de periódico sobre una regla gruesa continua
+    rs = rects_pestanas()
+    for clave, t in PESTANAS:
+        r, aqui = rs[clave], clave == actual
+        navegacion.registrar(r, t, pestana='finanzas', activa=aqui)
+        encima = r.collidepoint(mouse_pos)
+        if aqui:
+            pygame.draw.rect(screen, M.TINTA, r)
+            pygame.draw.rect(screen, mundo.acento(SECCION), (r.x, r.y, r.width, 4))
+            M.texto(screen, t, (r.centerx, r.centery + 2), 24, 'titulo', M.PAPEL, 'center', r.width - 12, 18)
+        else:
+            r_in = pygame.Rect(r.x, r.y + 4, r.width, r.height - 4)
+            pygame.draw.rect(screen, M.PAPEL if encima else CREMA, r_in)
+            pygame.draw.rect(screen, M.TINTA if encima else LINEA, r_in, 1)
+            M.texto(screen, t, (r_in.centerx, r_in.centery + 1), 21, 'titulo',
+                    M.TINTA if encima else SEPIA, 'center', r.width - 12, 16)
+    pygame.draw.rect(screen, M.TINTA, (24, 95, 1232, 3))
+
+    if edicion:
+        M.texto(screen, edicion, (1256, 78), 16, 'negrita', SEPIA, 'midright', 450, minimo(14))
+
+
+def hoja_prensa(screen, rect, color: tuple = M.PAPEL, elegida: bool = False,
+                barra_top: bool = True) -> pygame.Rect:
+    """Hoja del periódico con sombra dura salmón y filete superior negro opcional."""
+    r = mundo.hoja(screen, SECCION, rect, color, elegida)
+    if barra_top and not elegida:
+        pygame.draw.rect(screen, M.TINTA, (r.x, r.y, r.width, 4))
+    return r
+
+
+def ritmo_caja(estado: dict, c: dict) -> dict:
+    """Calcula el ritmo neto por fecha y cuántas fechas aguanta el club antes del mínimo o de quedar en rojo."""
+    restantes = int(c.get('restantes', 0) or 0)
+    saldo = int(c.get('saldo', 0) or 0)
+    proy = int(c.get('proyeccion', saldo) or 0)
+    deuda = int(c.get('deuda', 0) or 0)
+    minimo_req = int(c.get('minimo', 0) or 0)
+
+    # Flujo operativo esperado por fecha (sin contar la devolución puntual del espaldarazo al cierre)
+    if restantes > 0:
+        flujo = round((proy + deuda - saldo) / restantes)
+    else:
+        flujo = 0
+
+    aguante_min = None
+    aguante_cero = None
+    if flujo < 0:
+        gasto_j = abs(flujo)
+        aguante_min = max(0, (saldo - minimo_req) // gasto_j) if saldo >= minimo_req else 0
+        aguante_cero = max(0, saldo // gasto_j) if saldo >= 0 else 0
+
+    if saldo < 0:
+        quedan_venta = max(0, F.JORNADAS_ROJO_VENTA - int(c.get('en_rojo', 0) or 0))
+        resumen = f"En rojo: queda{'n' if quedan_venta != 1 else ''} {quedan_venta} fecha{'s' if quedan_venta != 1 else ''} antes de venta forzada."
+        urgente = True
+    elif restantes == 0:
+        resumen = "Temporada cerrada: no quedan jornadas de liga."
+        urgente = proy < minimo_req
+    elif flujo >= 0:
+        if proy >= minimo_req:
+            resumen = f"A este ritmo sumas +{dinero(flujo)} por fecha: aguantas de sobra."
+            urgente = False
+        else:
+            resumen = f"Sumas +{dinero(flujo)}/fecha, pero la deuda te deja corto al cierre."
+            urgente = True
+    else:
+        if aguante_cero is not None and aguante_cero < restantes:
+            resumen = f"Pierdes {dinero(abs(flujo))}/fecha: entras en rojo en {aguante_cero} fechas."
+            urgente = True
+        elif aguante_min is not None and aguante_min < restantes:
+            resumen = f"Pierdes {dinero(abs(flujo))}/fecha: aguantas {aguante_min} fechas sobre el mínimo."
+            urgente = True
+        else:
+            resumen = f"Pierdes {dinero(abs(flujo))}/fecha, pero te alcanza hasta el cierre."
+            urgente = False
+
+    return {'flujo': flujo, 'aguante_min': aguante_min, 'aguante_cero': aguante_cero,
+            'resumen': resumen, 'urgente': urgente}
+
+
+def grafica_caja(screen, r: pygame.Rect, estado: dict, c: dict, avance: float = 1.0) -> None:
+    """Curva de la caja durante la temporada (en tinta) y línea punteada hasta el cierre, como en la portada."""
+    try:
+        from alpha_football.ui.hub_secciones import serie_caja
+        serie = serie_caja(estado)
+    except Exception as e:
+        logger.error(f"No se pudo reconstruir la serie de caja: {e}")
+        serie = [int(c.get('saldo', 0) or 0)]
+    if not serie:
+        serie = [int(c.get('saldo', 0) or 0)]
+    if len(serie) == 1:
+        serie = serie * 2
+
+    etq_w = 78
+    total_j = max(1, int(c.get('jugados', 0) or 0) + int(c.get('restantes', 0) or 0))
+    frac_hoy = max(0.16, min(1.0, int(c.get('jugados', 0) or 0) / total_j))
+    hoy_x = r.x + round((r.width - etq_w) * frac_hoy)
+    fin_x = r.right - etq_w
+
+    proy = int(c.get('proyeccion', serie[-1]) or 0)
+    min_req = int(c.get('minimo', 0) or 0)
+    alto = max(*serie, proy, min_req, 0)
+    bajo = min(*serie, proy, min_req, 0)
+    margen = (alto - bajo or 1) * 0.14
+    alto += margen
+    bajo -= margen * 0.35
+
+    def y_de(v: float) -> int:
+        return round(r.bottom - (v - bajo) / (alto - bajo or 1) * r.height)
+
+    pts = [(r.x + (hoy_x - r.x) * i / (len(serie) - 1), y_de(v)) for i, v in enumerate(serie)]
+    cero_y = max(r.y + 4, min(r.bottom - 2, y_de(0)))
+
+    # Área sombreada bajo la curva real y eje de cero
+    M.poligono(screen, [(r.x, cero_y), *pts, (hoy_x, cero_y)], SALMON_MEDIO)
+    pygame.draw.line(screen, M.TINTA, (r.x, cero_y), (fin_x + 4, cero_y), 2)
+
+    # Línea punteada del mínimo exigido por la directiva
+    y_min = y_de(min_req)
+    if min_req > 0:
+        for x in range(r.x, fin_x, 12):
+            pygame.draw.line(screen, M.ROJO, (x, y_min), (min(fin_x, x + 6), y_min), 2)
+        M.texto(screen, "mínimo", (fin_x + 8, max(r.y + 10, min(r.bottom - 10, y_min))),
+                15, 'negrita', M.ROJO, 'midleft', etq_w - 8, minimo(14))
+
+    # Proyección punteada hasta el cierre (animada suavemente con `avance`)
+    malo = proy < min_req or proy < 0
+    color_proy = M.ROJO if malo else M.TINTA
+    fin_anim = hoy_x + (fin_x - hoy_x) * max(0.05, min(1.0, avance))
+    y_cierre = y_de(proy)
+    if fin_anim - hoy_x > 6:
+        pasos = 18
+        for i in range(0, pasos, 2):
+            a, b = i / pasos, min(1.0, (i + 1) / pasos)
+            xa = hoy_x + (fin_anim - hoy_x) * a
+            xb = hoy_x + (fin_anim - hoy_x) * b
+            ya = y_de(serie[-1] + (proy - serie[-1]) * a * avance)
+            yb = y_de(serie[-1] + (proy - serie[-1]) * b * avance)
+            pygame.draw.line(screen, color_proy, (xa, ya), (xb, yb), 3)
+
+    # Trazo real de la temporada y marcadores
+    for p0, p1 in zip(pts, pts[1:]):
+        pygame.draw.line(screen, M.TINTA, p0, p1, 5)
+    pygame.draw.circle(screen, M.TINTA, (round(pts[-1][0]), round(pts[-1][1])), 8)
+    pygame.draw.circle(screen, M.PAPEL, (round(pts[-1][0]), round(pts[-1][1])), 4)
+
+    y_hoy_txt = round(pts[-1][1]) + (18 if proy >= serie[-1] else -18)
+    y_hoy_txt = max(r.y + 10, min(r.bottom - 10, y_hoy_txt))
+    M.texto(screen, "hoy", (round(pts[-1][0]) + 10, y_hoy_txt), 15, 'negrita', M.TINTA, 'midleft', 48, minimo(14))
+
+    if avance >= 0.95:
+        pygame.draw.circle(screen, color_proy, (fin_x, y_cierre), 6)
+        yc_txt = max(r.y + 10, min(r.bottom - 10, y_cierre))
+        if min_req > 0 and abs(yc_txt - y_min) < 18:
+            yc_txt = max(r.y + 10, y_min - 18) if y_cierre <= y_min else min(r.bottom - 10, y_min + 18)
+        M.texto(screen, "al cierre", (fin_x + 12, yc_txt), 15, 'negrita', color_proy, 'midleft', etq_w - 12, minimo(14))
+
+
+def club_en_texto(estado: dict, texto: str):
+    """Encuentra el club mencionado dentro de un concepto de transacción (para dibujar su escudo)."""
+    if not texto:
+        return None
+    cache = estado.get('_fin_clubes_idx')
+    liga = estado.get('liga')
+    firma = (id(liga), id(estado.get('mi_equipo')))
+    if not cache or cache[0] != firma:
+        lista = []
+        vistos = set()
+        for clave in ('primera_division', 'segunda_division'):
+            for lg in (estado.get(clave) or {}).values():
+                for eq in getattr(lg, 'equipos', []) or []:
+                    if eq.nombre and eq.nombre not in vistos:
+                        vistos.add(eq.nombre)
+                        lista.append((eq.nombre, eq))
+        mi = estado.get('mi_equipo')
+        if mi and getattr(mi, 'nombre', None) and mi.nombre not in vistos:
+            lista.append((mi.nombre, mi))
+        # Ordena por longitud descendente para evitar falsos positivos parciales
+        lista.sort(key=lambda x: -len(x[0]))
+        cache = estado['_fin_clubes_idx'] = (firma, lista)
+    for nombre, eq in cache[1]:
+        if nombre in texto:
+            return eq
+    return None
 
 
 def abrir(estado: dict, clave: str) -> str:

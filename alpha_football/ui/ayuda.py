@@ -891,12 +891,13 @@ def _ayuda_plantilla(estado: dict) -> list:
         c = P._rects_contratos()
         return [
             pestanas,
-            (P.R_LISTA, "Contratos", "Arriba, los que antes se quedan sin contrato. En rojo, los que se van gratis en verano."),
+            (P.R_LISTA, "Contratos",
+             "Arriba, los que vencen antes. Sueldo contra lo que piden; clic en la cara o Enter abre la ficha."),
             (R(P.R_FICHA.x, P.R_FICHA.y, P.R_FICHA.width, c['renovar'].y - P.R_FICHA.y - 6), "Nómina y detalle",
-             "Lo que pagas al año (con préstamos) y el contrato del elegido frente a lo que vale."),
-            (c['renovar'], "Renovar contrato", "Abre la negociación para extender su contrato (tecla R)."),
+             "Sueldos al año contra el tope, cara del elegido y su sueldo frente a lo que pide para renovar."),
+            (c['renovar'], "Renovar contrato", "Abre la negociación para extender su contrato (tecla R o botón en la fila)."),
             (c['transferible'], "Vender", "Lo pone en venta (o lo quita) sin salir de aquí (tecla T)."),
-            (c['ficha'], "Ver ficha", "La ficha completa del jugador (Enter)."),
+            (c['ficha'], "Ver ficha", "La ficha completa del jugador (Enter, V o clic en su foto)."),
             (P.R_COMPARAR, "Comparar", "El elegido contra otro de tu plantilla o de favoritos, lado a lado (tecla X)."),
             (c['liberar'], "Liberar jugador", "Queda libre y pagas la mitad de sus sueldos pendientes (tecla L; antes confirmas)."),
             volver]
@@ -1166,7 +1167,7 @@ def _ayuda_patrocinios(estado: dict) -> list:
         _pestanas_finanzas(),
         (r['reputacion'], "Reputación", "Sube al cumplir objetivos y baja al fallarlos, descender o rescindir. Mejora las ofertas."),
         (_union([PS._rect_espacio(i) for i in range(3)]), "Espacios",
-         "Camiseta, manga y estadio: marca, fijo, bono, objetivo y años. ← → o clic para elegir."),
+         "Camiseta, manga y estadio (con su letrero): marca, paga, avance y años. ← → o clic para elegir."),
         (PS.R_OFERTAS, "Ofertas", "Firma (F), firma con prima (P), pide +10% o +20% (1, 2) o rechaza (R). Vencen con la ventana."),
         (r['volver'], "Volver", "Regresa al hub (también ESC)."),
     ]
@@ -1371,13 +1372,13 @@ def _ayuda_finanzas(estado: dict) -> list:
     return [
         _pestanas_finanzas(),
         (F.R_VEREDICTO, "¿Voy bien?", "Qué pasaría con tu puesto si la temporada cerrara hoy."),
-        (F.R_SALDO, "Puedes gastar hoy", "Sin bajar del saldo mínimo ni pasar el tope salarial. Debajo, caja, sueldos y valor."),
-        (F.R_PROY, "Cómo cierras", "La caja de hoy, la prevista al cierre y el mínimo que piden."),
-        (F.R_ALERTAS, "Qué hacer ahora", "Los problemas más urgentes, cada uno con su botón."),
-        (F.R_LIBRO, "Entradas y salidas", "Lo que entró y salió esta temporada, con barras a la misma escala."),
-        (F.R_ESPALDARAZO, "Espaldarazo", "Las tres ofertas lado a lado: te dan, la meta sube y devuelves."),
+        (F.R_SALDO, "En caja y gasto", "Tu caja de hoy en grande, cuánto puedes gastar sin bajar del mínimo, sueldos libres y valor."),
+        (F.R_PROY, "Cómo cierras", "Curva de la temporada hasta el cierre, el mínimo pedido y cuántas fechas aguantas a este ritmo."),
+        (F.R_ALERTAS, "Qué hacer ahora", "Los problemas más urgentes, cada uno con su botón de acción directa."),
+        (F.R_LIBRO, "Entradas y salidas", "Balanza y barras por concepto a la misma escala. Al inicio muestra el ritmo previsto."),
+        (F.R_ESPALDARAZO, "Espaldarazo", "Las tres ofertas lado a lado: te dan plata hoy, la meta sube y devuelves al cierre."),
         (F.R_CAMISETAS, "Venta de camisetas",      # v0.4.26.0
-         "Popularidad 0-100: sube fuerte al superar la meta de la directiva y baja despacio."),
+         "Popularidad 0-100: sube al superar la meta de la directiva, más tus tres marcas vigentes."),
         (F._volver(), "Volver", "Regresa al hub (también ESC)."),
     ]
 
