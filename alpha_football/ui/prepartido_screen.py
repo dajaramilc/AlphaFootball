@@ -584,6 +584,9 @@ def _datos_previa(estado: dict, local, visitante, controlado, match_mode: str) -
             n = len(cansados)
             notas.append((f"{n} titular{'es' if n != 1 else ''} con menos de 60 de energía: " + ", ".join(j.apellido for j in cansados[:3])
                           + ("…" if n > 3 else "."), True))
+        if match_mode == 'liga':
+            from alpha_football import estadios
+            notas.append((f"Estadio: {estadios.nombre(estado, local)}.", False))
     except Exception as e:
         logger.error(f"No se pudo armar la previa del partido: {e}")
     d['notas'] = notas

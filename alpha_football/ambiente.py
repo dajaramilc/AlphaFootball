@@ -74,6 +74,7 @@ class Ambiente:
                  dt: dict | None = None, clasico: bool = False):
         self.arbitro, self.tipo, self.clima, self.enemigo = arbitro, tipo, clima, enemigo
         self.clasico = clasico
+        self.estadio = ""                        # «Spotifai Camp Noob»; solo en liga
         self.dt = dt or {}                       # lado -> (nombre del DT, calificación)
         extra = (TARJETAS_LLUVIA if clima == "lluvia" else 1.0) * (TARJETAS_ENEMIGO if enemigo or clasico else 1.0)
         self.tarjetas = {k: v * extra for k, v in zip("lv", TARJETAS.get(tipo, (1.0, 1.0)))}
@@ -115,6 +116,8 @@ class Ambiente:
     def evento(self) -> dict:
         """Frase del relato inicial."""
         texto = " ".join(t for t in (self.linea_arbitro(), self.linea_clima()) if t)
+        if self.estadio:
+            texto = f"Se juega en {self.estadio}. {texto}"
         if self.enemigo:
             texto += f" Y ojo: {self.enemigo} es ENEMIGO."
         elif self.clasico:
@@ -179,6 +182,9 @@ def para_partido(estado: dict, local, visitante, match_mode: str = "liga") -> Am
             logger.error(f"ambiente: sin datos del rival: {e}")
         from alpha_football.data.clasicos import es_clasico
         amb = Ambiente(arbitro, tipo, clima, enemigo, dt, es_clasico(local, visitante))
+        if match_mode == "liga":
+            from alpha_football import estadios
+            amb.estadio = estadios.nombre(estado, local)
         amb.clave = f"{estado.get('temporada', 1)}|{match_mode}|{fecha}|{local.nombre}|{visitante.nombre}"
         if mi is not None and getattr(local, "id", None) == getattr(mi, "id", -1):
             from alpha_football import ciudad      # tu estadio empuja cuando juegas en casa (1.0 sin obras)

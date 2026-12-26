@@ -371,6 +371,8 @@ def firmar(estado: dict, oferta_id: int, con_prima: bool = False) -> tuple:
             registrar(estado, 'patrocinio', prima, concepto=f"Prima de firma de {c['marca']}")   # v0.4.27.0
             extra = f" Prima de firma: {_m(prima)}."
         p['contratos'][espacio] = c
+        if espacio == 'estadio':
+            _letrero(estado, '')
         p['ofertas'] = [x for x in p['ofertas'] if x.get('espacio') != espacio]
         anios = c['anios']
         return True, (f"{c['marca']} patrocina tu {NOMBRE_ESPACIO[espacio].lower()} por {anios} "
@@ -443,11 +445,21 @@ def rescindir(estado: dict, espacio: str, rng: Optional[random.Random] = None) -
         mi.balance = int(mi.balance) - multa
         registrar(estado, 'patrocinio', -multa, concepto=f"Multa por rescindir con {c['marca']}")   # v0.4.27.0
         p['contratos'][espacio] = None
+        if espacio == 'estadio':
+            _letrero(estado, c['marca'])
         _rep(p, REP_RESCISION)
         return True, f"Contrato con {c['marca']} rescindido. Multa: {_m(multa)}."
     except Exception as e:
         logger.error(f"No se pudo rescindir el patrocinio de {espacio}: {e}", exc_info=True)
         return False, "No se pudo rescindir el contrato."
+
+
+def _letrero(estado: dict, marca_antes: str) -> None:
+    try:
+        from alpha_football import estadios
+        estadios.cambio_letrero(estado, marca_antes)
+    except Exception as e:
+        logger.error(f"No se pudo anunciar el letrero del estadio: {e}")
 
 
 # --- ciclo de temporada --------------------------------------------------------------------
@@ -545,6 +557,8 @@ def cierre_contratos(estado: dict, rng: Optional[random.Random] = None) -> Optio
                 vencidos[espacio] = c
                 p['contratos'][espacio] = None
                 lineas.append(f"Venció el contrato con {c['marca']} ({NOMBRE_ESPACIO[espacio].lower()}).")
+                if espacio == 'estadio':
+                    _letrero(estado, c['marca'])
         for espacio, _peso in ESPACIOS:
             if p['contratos'].get(espacio):
                 continue

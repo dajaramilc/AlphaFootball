@@ -84,9 +84,9 @@ def test_estructura_y_json():
     assert set(est['contadores']) >= {'pj', 'racha', 'clasicos_seguidos'} and est['obtenidos'] == {}
     json.dumps(d)
     assert G.logros({})['obtenidos'] == {}                               # sin datos_carrera (guardado viejo)
-    assert len(G.LOGROS) == 62 and {x[0] for x in G.LOGROS} == set(IDS) | set(IDS_NUEVOS) | set(IDS_0603) | {'platino'}
+    assert len(G.LOGROS) == 63 and {x[0] for x in G.LOGROS} == set(IDS) | set(IDS_NUEVOS) | set(IDS_0603) | {'platino', 'padrino_cemento'}
     assert set(G.CATEGORIA) == {x[0] for x in G.LOGROS}
-    assert sum(len(v) for v in G._CATEGORIAS.values()) == 62
+    assert sum(len(v) for v in G._CATEGORIAS.values()) == 63
     assert set(G._CATEGORIAS) == {'titulos', 'partidos', 'plantel', 'club', 'historias'}
     assert len({x[0] for x in G.LOGROS}) == len(G.LOGROS)                # sin ids repetidos
     assert all(titulo and desc for _id, titulo, desc in G.LOGROS)
