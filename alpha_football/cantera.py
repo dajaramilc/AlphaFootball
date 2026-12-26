@@ -313,10 +313,25 @@ def subir(estado: dict, jugador_id: int) -> tuple:
         j.llegada = int(estado.get('temporada', 1) or 1)
         mi.jugadores.append(j)               # al final: los índices de la alineación no cambian
         _guardar(estado, [x for x in lista if x.id != jugador_id])
+        _noticia_subida(estado, mi, j)
         return True, f"{j.nombre_completo} sube al primer equipo."
     except Exception as e:
         logger.error(f"No se pudo subir al canterano {jugador_id}: {e}", exc_info=True)
         return False, "No se pudo subir al canterano."
+
+
+def _noticia_subida(estado: dict, mi: Any, j: Any) -> None:
+    if estado.get('torneo_libre') or estado.get('reto_partido'):
+        return
+    try:
+        from alpha_football import estadios, noticias
+        noticias.publicar(estado, 'cantera',
+                          noticias.titular(f"{j.nombre_completo} sube al primer equipo de {mi.nombre}",
+                                           f"{mi.nombre} sube a {j.apellido}", f"{j.apellido} ya es de los grandes"),
+                          f"{j.nombre_completo} ({j.posicion}, {j.edad} años) deja la cantera. Desde hoy tiene "
+                          f"casillero propio en {estadios.en(estado, mi)}.", importancia=3, equipos=[mi], jugadores=[j])
+    except Exception as e:
+        logger.error(f"No se pudo contar la subida de {j.apellido}: {e}")
 
 
 def liberar(estado: dict, jugador_id: int) -> bool:

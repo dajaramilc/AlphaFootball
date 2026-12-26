@@ -426,6 +426,8 @@ def cerrar_continente(estado: dict, cont: str) -> dict:
     paso("ingresos de sus clubes", lambda: MIA.ingresos_fin_temporada(estado, paises=paises))
     paso("objetivos de la IA", lambda: NT.foto_objetivos_ia(estado, paises=paises))
     m.setdefault('anio', {})[cont] = anio_cerrado + 1          # fuera de `paso`: sube pase lo que pase
+    from alpha_football import patrocinios as P
+    paso("patrocinios de sus clubes", lambda: P.mundo_nueva_temporada(estado, continente=cont))
     paso("sortear su copa nueva", _anio_y_copa_nuevos)
     paso("noticias del cierre", lambda: _noticias_cierre(estado, cont, res, anio_cerrado))
     logger.info(f"Cerró la temporada {anio_cerrado} de {cont}: copa {res['copa']}, {len(res['movimientos'])} países con ascensos.")

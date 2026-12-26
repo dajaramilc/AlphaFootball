@@ -571,7 +571,14 @@ def procesar_jornada(estado: dict, es_local: bool, gf: int, gc: int) -> dict:
     mi.balance = int(mi.balance) + patrocinio + taquilla + camisetas - salarios
     jornada = int(getattr(liga, 'jornada_actual', 1) or 1)       # v0.4.27.0: conceptos del historial
     registrar(estado, 'patrocinio', patrocinio, concepto=f"Patrocinio · jornada {jornada}")
-    registrar(estado, 'taquilla', taquilla, concepto=f"Taquilla · jornada {jornada} (local, {resultado})")
+    donde = "de visita"
+    if es_local:
+        try:
+            from alpha_football import estadios
+            donde = f"en {estadios.en(estado, mi)}"
+        except Exception as e_est:
+            logger.error(f"Taquilla sin nombre de estadio: {e_est}")
+    registrar(estado, 'taquilla', taquilla, concepto=f"Taquilla · jornada {jornada} {donde} ({resultado})")
     registrar(estado, 'camisetas', camisetas, concepto=f"Venta de camisetas · jornada {jornada}")
     registrar(estado, 'salarios', salarios, concepto=f"Salarios · jornada {jornada}")
     mantenimiento = 0
@@ -926,6 +933,11 @@ def cierre_temporada(estado: dict) -> list:
             _P.cierre_contratos(estado)
         except Exception as e_pat:
             logger.error(f"Error en el cierre de los patrocinios: {e_pat}")
+        try:    # algunos clubes de la IA estrenan marca (y estadio con otro nombre)
+            from alpha_football import patrocinios as _P
+            _P.mundo_nueva_temporada(estado)
+        except Exception as e_mun:
+            logger.error(f"Error en los patrocinios de los demás clubes: {e_mun}")
     return salidas
 
 
