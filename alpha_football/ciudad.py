@@ -281,13 +281,10 @@ def _liga_de(estado: dict, equipo) -> tuple:
     return '', 1
 
 
-def talla_estadio(estado: Optional[dict], equipo) -> str:
-    """Cómo se dibuja la casa de ese club: 'p' (cancha de barrio), 'm' (una sola grada) o '' (el estadio grande).
-    El tuyo sale del nivel que tenga en la ciudad deportiva; el de los demás, del nivel con que arranca su ciudad. Nunca falla."""
+def nivel_estadio(estado: Optional[dict], equipo) -> int:
+    """Nivel (1 a 5) del estadio de ese club: el tuyo, el de tu ciudad; el de los demás, con el que arranca la suya."""
     try:
         estado = estado or {}
-        if equipo is None:
-            return ''
         n = None
         if estado.get('mi_equipo') is not None and equipo.nombre == nombre_club(estado):
             n = (_datos(estado).get('nivel') or {}).get('estadio')
@@ -299,10 +296,18 @@ def talla_estadio(estado: Optional[dict], equipo) -> str:
                 n = int(float(getattr(equipo, 'estrellas', 3.0) or 3.0) + 0.5) - 1
             else:
                 n = niveles_de_club(equipo, tipo, division)['estadio']
-        return {1: 'p', 2: 'm'}.get(max(1, int(n)), '')
+        return max(1, min(NIVEL_MAX, int(n)))
     except Exception as e:
         logger.error(f"ciudad: no se pudo medir el estadio: {e}")
+        return 3
+
+
+def talla_estadio(estado: Optional[dict], equipo) -> str:
+    """Cómo se dibuja la casa de ese club: 'p' (cancha de barrio), 'm' (una sola grada) o '' (el estadio grande).
+    Sale de `nivel_estadio`. Nunca falla."""
+    if equipo is None:
         return ''
+    return {1: 'p', 2: 'm'}.get(nivel_estadio(estado, equipo), '')
 
 
 def suma(estado: dict, efecto: str) -> float:
@@ -527,14 +532,15 @@ def _terminar(estado: dict, c: dict, obra: dict) -> None:
             + (" Ya puede elegir su especialidad." if a in CORTES_RAMA else ""), CAPATAZ)
     if a >= 4 or k == 'estadio':       # las obras grandes salen en el periódico
         try:
-            from alpha_football import noticias
+            from alpha_football import estadios, noticias
             mi = estado['mi_equipo']
             noticias.publicar(estado, 'club',
                               noticias.titular(f"{mi.nombre} estrena obra: {como.lower()}",
                                                f"{mi.nombre} estrena obra", "Se estrena obra"),
                               f"El club entregó la obra de su {info['nombre'].lower()} (nivel {a}: {como}). "
                               "El alcalde quiso salir en la foto y salió, de espaldas.",
-                              importancia=4 if a >= NIVEL_MAX else 3, equipos=[mi])
+                              importancia=4 if a >= NIVEL_MAX else 3, equipos=[mi],
+                              **(estadios.lamina_noticia(estado, mi, c['nivel'][k]) if k == 'estadio' else {}))
         except Exception as e:
             logger.error(f"ciudad: no se pudo publicar la noticia de la obra: {e}")
 

@@ -109,6 +109,20 @@ def _imita(texto: str, marca: str) -> bool:
                for p in trozos for c in claves)
 
 
+def original(estado: Any, equipo: Any) -> str:
+    """Al que vuelve el renombrado: en tu club fundado, el que le pusiste."""
+    from alpha_football import club_propio
+    puesto = (club_propio.activo(estado) or {}).get('estadio') if _es_mio(estado, equipo) else ''
+    return str(puesto or '').strip()[:MAX] or propio_original(equipo)
+
+
+def lamina_noticia(estado: Any, equipo: Any, nivel: int) -> dict:
+    """Lo que se le pasa a noticias.publicar para que la foto sea el estadio (ui/laminas.foto)."""
+    club = {'nombre': _nombre_club(equipo), 'nombre_original': getattr(equipo, 'nombre_original', None),
+            'identidad': getattr(equipo, 'identidad', None)}
+    return {'lamina': 'estadio_vivo', 'estadio': {'club': club, 'nivel': int(nivel), 'partes': list(partes(estado, equipo))}}
+
+
 def renombrar(estado: dict, texto: str) -> tuple:
     """(ok, mensaje). Texto vacío = vuelve al nombre original."""
     try:
@@ -121,10 +135,8 @@ def renombrar(estado: dict, texto: str) -> tuple:
         marca, antes = partes(estado, mi)
         if nuevo and _imita(nuevo, marca):
             return False, f"{marca} ya va en el letrero por contrato: no la escribas."
-        original = propio_original(mi)
-        from alpha_football import club_propio
-        original = str((club_propio.activo(estado) or {}).get('estadio') or '').strip()[:MAX] or original
-        final = nuevo or original
+        de_fabrica = original(estado, mi)
+        final = nuevo or de_fabrica
         if final == antes:
             return True, f"El estadio sigue siendo {nombre(estado, mi)}."
         dc = estado.setdefault('datos_carrera', {})
@@ -135,7 +147,7 @@ def renombrar(estado: dict, texto: str) -> tuple:
         anteriores.pop(mi.nombre, None)
         dc['estadio_nombre'] = {'club': mi.nombre, 'propio': final, 'anteriores': anteriores}
         _contar(estado, 'nombre', nombre(estado, mi), 1)
-        if final != original:
+        if final != de_fabrica:
             from alpha_football import logros
             logros.desbloquear(estado, 'padrino_cemento')
         return True, f"Listo: ahora es {nombre(estado, mi)}."
@@ -163,7 +175,10 @@ def _contar(estado: dict, motivo: str, estadio: str, animo: int) -> None:
         from alpha_football import correo, noticias
         club = estado['mi_equipo'].nombre
         titular, cuerpo = (t.format(e=estadio, c=club) for t in random.choice(_TEXTOS[motivo]))
-        noticias.publicar(estado, 'otro', titular, cuerpo, importancia=3, categoria='club', equipos=[estado['mi_equipo']])
+        from alpha_football import ciudad
+        mi = estado['mi_equipo']
+        noticias.publicar(estado, 'otro', titular, cuerpo, importancia=3, categoria='club', equipos=[mi],
+                          **lamina_noticia(estado, mi, ciudad.nivel_estadio(estado, mi)))
         correo.enviar(estado, 'presidente', titular, cuerpo)
         dc = estado.setdefault('datos_carrera', {})
         temporada = int(estado.get('temporada', 1) or 1)

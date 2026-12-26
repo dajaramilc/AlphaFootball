@@ -30,7 +30,7 @@ ATAJOS = {
     'career_screen': "↑ ↓ Desplazar · L Logros · R Rivales · B Libro · H Ayuda · ESC Volver",
     'team_screen': "Enter Elegir · T Tácticas · P Órdenes · C Capitán · A Auto · V Ficha · X Comparar · R Reservas · [ ] Dibujo · - = Estilo · , . Mentalidad · H Ayuda · ESC Atrás",
     'options_screen': "Flechas Mover · Enter Elegir · - = Volumen · H Ayuda · ESC Volver",
-    'prepartido_screen': "1-4 Opción · 5-7 Táctica · ↑ ↓ Mover · Enter Elegir · H Ayuda · ESC Volver",
+    'prepartido_screen': "1-4 Opción · 5-7 Táctica · ↑ ↓ Mover · Enter Elegir · V Estadio · H Ayuda · ESC Volver",
     'ofertas_screen': "Tab Sección · ↑ ↓ ← → Mover · A Aceptar · R Rechazar · Enter Elegir · H Ayuda · ESC Volver",
     'stats_screen': "← → Pestañas · L Liga · T Mi equipo · Enter Elegir · H Ayuda · ESC Volver",
     'save_slots_screen': "↑ ↓ Slot · Enter Guardar/Cargar · Supr Borrar · H Ayuda · ESC Volver",
@@ -40,7 +40,8 @@ ATAJOS = {
     'otras_ligas_screen': "↑ ↓ País · ← → División · C Copas · H Ayuda · ESC Volver",   # v3.8.0
     'plantilla_screen': "Enter Ficha · X Comparar · Tab Pestaña · F Línea · C Curso · B Capitán · N Dorsal · T Vender · R Renovar · P Prestar · L Liberar · H Ayuda · ESC Atrás",
     'cantera_screen': "Tab Pestaña · Flechas Mover · S Subir · P Plan · T Prestar · C Contrato · D Decidir · L Liberar · H Ayuda · ESC Volver",
-    'ciudad_screen': "← ↑ ↓ → Edificio y ficha · Enter Bajar/Construir · C Construir · N Nivel siguiente · X Especialidad · E Encargado · S Suceso · H Ayuda · ESC Volver",
+    'estadio_screen': "← → Girar · ↑ ↓ Elegir · Enter Aceptar · R Renombrar · 1-5 Niveles · H Ayuda · ESC Volver",
+    'ciudad_screen': "← ↑ ↓ → Edificio y ficha · Enter Bajar/Construir · C Construir · N Nivel siguiente · X Especialidad · E Encargado · S Suceso · V Ver estadio · H Ayuda · ESC Volver",
     'crecimiento_screen': "Tab Vista · Flechas Elegir · Enter Ir a mejorarlo · H Ayuda · ESC Volver",
     'calendario_screen': "← → Mes · Clic en un día Simular hasta ahí · O Opciones · H Ayuda · ESC Volver",   # v0.4.14.1
     'buscador_screen': "↑ ↓ Jugador · V o Enter Ficha · Tab Sección · Clic en una nota Quitarla · H Ayuda · ESC Volver",

@@ -448,6 +448,7 @@ _TEXTO_TARJETA = {
     'team_screen': "Elige el once, el banco, la formación, el estilo, la mentalidad y las órdenes.",
     'plantilla_screen': "Tus jugadores con su ficha, y las pestañas de entrenamiento, contratos y préstamos.",
     'cantera_screen': "Juveniles del club: planes, mentores, liga juvenil, captación y los que salieron de la casa.",
+    'estadio_screen': "Tu estadio en 3D: gíralo, cámbiale el nombre y mira cómo quedaría en cada nivel.",
     'ciudad_screen': "Estadio, clínica, academia y más: construye y mejora las instalaciones de tu club.",
     'crecimiento_screen': "Qué tan grande es tu club: los cinco pilares, su historia y los demás clubes de tu liga.",
     'calendario_screen': "Tus partidos de liga y copa con su fecha real. Van con 3 días entre sí: si chocan, uno se reprograma.",   # v0.4.11.0
@@ -646,6 +647,7 @@ def _ayuda_prepartido(estado: dict) -> list:
         (b[2][1], "Dirección de equipo", "Ajusta once, banco, formación y táctica antes de jugar. Tecla 3."),
         (b[3][1], "Once rival", "Mira la alineación probable del rival. Tecla 4."),
         (_union(P.rects_tacticas()), "Tácticas guardadas", "Pone de una vez once, formación, estilo y órdenes guardados en Dirección. Teclas 5 a 7."),
+        (P.R_ESTADIO, "Ver estadio", "Mira en 3D dónde se juega y vuelve aquí. Tecla V."),
         (b[4][1], "Volver", "Regresa al hub sin jugar (también ESC). ↑ ↓ y Enter recorren los botones."),
         (P.R_PREVIA, "La previa", "Últimos cinco resultados, DT y estilo. Debajo: árbitro, clima, si es ENEMIGO, su lado flojo y tus cansados."),
         (P.R_ESPERAMOS, "Cómo los esperamos", "Lo que cree tu cuerpo técnico: cómo saldrán y qué podría hacerles daño. Sin garantías."),
@@ -1097,7 +1099,23 @@ def _ayuda_ciudad(estado: dict) -> list:
         (r['encargado'], "Encargado", "Tres candidatos con virtudes y mañas (E). Cobra sueldo; sin él todo sigue igual."),
         (r['construir'], "Construir", "C, o Enter estando abajo; pide confirmación. Luego cada nivel nuevo cobra mantenimiento."),
         (r['volver'], "Volver", "Regresa al hub (también ESC)."),
-    ]
+    ] + ([(r['ver'], "Ver estadio", "El estadio en 3D con su nombre y sus cinco niveles (V).")]
+         if estado.get('ciudad_sel', 'estadio') == 'estadio' else [])
+
+
+def _ayuda_estadio(estado: dict) -> list:
+    from alpha_football import estadios
+    from alpha_football.ui import estadio_screen as ES, manga as M
+    v = estado.get('estadio_ver') or {}
+    its = [(ES.R_ESTADIO, "El estadio", "Arrástralo con el ratón o usa ← → para girarlo."),
+           (ES.R_LETRERO, "El letrero", "La marca va por contrato. En tu club, Enter o R cambia el nombre; ESC cancela."),
+           (_union([ES.rect_nivel(n) for n in range(1, ES.NIVELES + 1)]), "Los cinco niveles",
+            "Así quedaría el estadio en cada nivel. Teclas 1 a 5 o clic.")]
+    if v and estadios.puede_renombrar(estado, v.get('equipo')) and ES._puede_original(estado, v['equipo']):
+        its.append((ES.R_ORIGINAL, "Volver al original", "Recupera el nombre de fábrica."))
+    if v and ES._hay_construir(estado, v):
+        its.append((ES.R_CONSTRUIR, "Construir", "Lleva a la ciudad deportiva con el estadio elegido."))
+    return its + [(pygame.Rect(M.R_VOLVER), "Volver", "Regresa a donde estabas (también ESC).")]
 
 
 # ---------------------------------------------------------------- el tamaño del club
@@ -1293,6 +1311,7 @@ AYUDA['album_screen'] = _ayuda_album
 AYUDA['historial_pases_screen'] = _ayuda_historial_pases
 AYUDA['cantera_screen'] = _ayuda_cantera
 AYUDA['ciudad_screen'] = _ayuda_ciudad
+AYUDA['estadio_screen'] = _ayuda_estadio
 AYUDA['crecimiento_screen'] = _ayuda_crecimiento
 AYUDA['calendario_screen'] = _ayuda_calendario
 AYUDA['patrocinios_screen'] = _ayuda_patrocinios

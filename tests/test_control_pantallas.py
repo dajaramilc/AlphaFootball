@@ -492,6 +492,14 @@ def test_historias_y_libro():
     print("  test_historias_y_libro: OK")
 
 
+def test_estadio_con_control():
+    e = abrir('estadio_screen', carrera(animaciones=False))
+    assert cuadro(e, [tecla(pygame.K_DOWN, 'DPAD')]) is None and e['estadio_ver']['foco'] == 'nombre'
+    assert enter(e) is None and e.get('osk'), 'A en el letrero abre el teclado'
+    cuadro(e, [tecla(pygame.K_ESCAPE)])
+    assert e['estadio_ver']['texto'] is None and esc(e) == HUB, 'B vuelve'
+
+
 def test_ciudad_con_control():
     e = abrir('ciudad_screen', carrera(ciudad_hora=14))
     e['mi_equipo'].balance = 900_000_000

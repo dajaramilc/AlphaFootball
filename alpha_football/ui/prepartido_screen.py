@@ -15,6 +15,7 @@ from typing import Optional
 import pygame
 
 from alpha_football import revision_once, tacticas_guardadas as TG
+from alpha_football.ui import estadio_screen
 from alpha_football.ui import manga as M, ventanas_comodidad as VC
 from alpha_football.ui import navegacion
 from alpha_football.ui import partido_aparte as PA
@@ -330,6 +331,7 @@ def previa_tactica(estado: dict, local, visitante, lado_user: str, match_mode: s
 # v3.9.0: rects expuestos (ayuda H)
 R_CARTEL = pygame.Rect(20, 14, 1240, 390)
 R_PREVIA = pygame.Rect(20, 416, 814, 268)
+R_ESTADIO = pygame.Rect(R_PREVIA.x + 14, R_PREVIA.bottom - 44, 220, 36)
 R_ESPERAMOS = pygame.Rect(R_PREVIA.x + 416, R_PREVIA.y + 82, R_PREVIA.width - 430, R_PREVIA.height - 90)
 
 
@@ -769,7 +771,7 @@ def _dibujar_previa(screen, d: dict) -> None:
     notas = d['notas']
     if not notas:
         M.parrafo(screen, "Sin novedades: árbitro normal, cielo normal, gente normal.", (r.x + 18, y + 4, izq, 60), 17, color=M.GRIS)
-    bloques, px, paso = _parrafos([t for t, _malo in notas], izq - 18, fin - y)
+    bloques, px, paso = _parrafos([t for t, _malo in notas], izq - 18, R_ESTADIO.y - 6 - y)
     yy = y + 2
     for ls, (_t, malo) in zip(bloques, notas):
         pygame.draw.rect(screen, M.ROJO if malo else M.TINTA, (r.x + 18, yy + paso // 2 - 4, 8, 8))
@@ -927,6 +929,11 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             if hay and 5 + n == _pp_kbd and not estado.get('prensa_overlay'):
                 marcar(screen, r_t)
         orden = [i for i in ORDEN_FOCO if i < len(prepartido_buttons) and (i < 5 or prepartido_buttons[i][2])]
+        orden.append(len(prepartido_buttons))           # ver el estadio: al final, después de Volver
+        M.boton(screen, R_ESTADIO, "Ver estadio (V)", R_ESTADIO.collidepoint(mouse_pos), px=18)
+        if _pp_kbd == len(prepartido_buttons) and not estado.get('prensa_overlay'):
+            marcar(screen, R_ESTADIO)
+        prepartido_buttons.append((R_ESTADIO, 'estadio', True))
         if _pp_kbd not in orden:
             _pp_kbd = 0
 
@@ -959,6 +966,8 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                         click_pos = (btn_ver_rival.x + btn_ver_rival.width // 2, btn_ver_rival.y + btn_ver_rival.height // 2)
                 elif ev.key in (pygame.K_5, pygame.K_6, pygame.K_7) and tacticas:
                     _aplicar_tactica(estado, ev.key - pygame.K_5)
+                elif ev.key == pygame.K_v:
+                    click_pos = R_ESTADIO.center
                 elif ev.key == pygame.K_ESCAPE:
                     click_pos = (btn_volver.x + btn_volver.width // 2, btn_volver.y + btn_volver.height // 2)
                     estado['prepartido_kbd_focus'] = 4
@@ -968,6 +977,9 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         for n, r_t in enumerate(rects_tacticas()[:len(tacticas)]):
             if click_pos and r_t.collidepoint(click_pos):
                 _aplicar_tactica(estado, n)
+
+        if click_pos and R_ESTADIO.collidepoint(click_pos):
+            return estadio_screen.abrir(estado, local, 'prepartido_screen')
 
         accion = seguir
         if click_pos and (btn_jugar.collidepoint(click_pos) or btn_sim.collidepoint(click_pos)):
