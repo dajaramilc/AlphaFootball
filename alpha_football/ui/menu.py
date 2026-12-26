@@ -92,6 +92,16 @@ def _completar_con_datos(equipos: list, tipo: str, division: int, excluir=()) ->
         return []
 
 
+def _sueldos_editados(tipo: str, equipos: list) -> None:
+    """Los sueldos que ya vienen escritos en la base siguen el multiplicador que se le puso a la liga."""
+    de_fabrica = _paises.SUELDO_LIGA.get(tipo, 1.0)
+    factor = _paises.factor_sueldo(tipo) / de_fabrica
+    if factor != 1.0:
+        for eq in equipos:
+            for j in eq.jugadores:
+                j.salario = int(j.salario * factor)
+
+
 def load_league_teams(league_id: str):
     """
     Importa dinámicamente el módulo correspondiente a la liga y obtiene el objeto Liga.
@@ -142,6 +152,7 @@ def load_league_teams(league_id: str):
                     from alpha_football.plantilla import expandir_liga, aplicar_techo_region
                     aplicar_techo_region(league_id, liga_cargada.equipos)  # v2.3.6: Sudamérica máx. 81
                     expandir_liga(liga_cargada, 25, 40)
+                    _sueldos_editados(league_id, liga_cargada.equipos)
                 except Exception as e_exp_ed:
                     logger.warning(f"No se pudo expandir la liga editada '{league_id}': {e_exp_ed}")
                 try:
@@ -382,8 +393,13 @@ def _ligas_por_division(liga_user, primeras: dict, segunda: dict):
     sincronizar_nombres_ligas(primeras, segunda)   # v3.7.0: nombres del editor también en saves
     try:  # v3.1.0: clásicos (saves viejos y carreras nuevas; no pisa los editados)
         from alpha_football.data.clasicos import asignar_rivales
-        asignar_rivales([e for l in list(primeras.values()) + list(segunda.values())
-                         if l is not None for e in l.equipos])
+        todos = [e for l in list(primeras.values()) + list(segunda.values()) if l is not None for e in l.equipos]
+        # un rival elegido en el editor sigue siéndolo aunque después lo hayan renombrado
+        nuevos = {e.nombre_original: e.nombre for e in todos if e.nombre_original and e.nombre_original != e.nombre}
+        for e in todos:
+            e.rival = nuevos.get(e.rival, e.rival)
+            e.rivales_extra = [nuevos.get(r, r) for r in e.rivales_extra]
+        asignar_rivales(todos)
     except Exception as e_cl:
         logger.error(f"No se pudieron asignar los clásicos: {e_cl}")
     return primeras, segunda
@@ -1291,7 +1307,8 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                                'sim_last_tick'):
                         estado[_k] = None
                     # Táctica por defecto al iniciar carrera: equilibrada (cambiable luego).
-                    equipo.estilo_dt = "anchelottismo"
+                    if not equipo.extras.get('estilo'):
+                        equipo.estilo_dt = "anchelottismo"
                     if not getattr(equipo, 'tactica_familiaridad', None):
                         equipo.tactica_familiaridad = {}
                     # v3.8.0: las copas de la T1 se sortean con el motor (cupos por media de cada

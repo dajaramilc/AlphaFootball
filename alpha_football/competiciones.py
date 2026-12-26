@@ -20,6 +20,7 @@ from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
 from alpha_football.paises import ECONOMIA, TIPOS_LIGA, copa_de_liga  # noqa: E402
+from alpha_football.paises import economia_editada
 
 # v3.8.0: fases (etiquetas de "mejor fase alcanzada") y cantidad de fechas por copa.
 FASES = {'champions': ['Fase de liga', 'Playoff', 'Octavos', 'Cuartos', 'Semifinal', 'Finalista', 'Campeón'],
@@ -735,6 +736,7 @@ def clasificados(estado: dict, tipo: str) -> list:
         agregar(*vigente)
     ordenados = {}
     for liga_id, cupo in CUPOS.get(tipo, {}).items():
+        cupo = int(economia_editada(liga_id, 'cupos', cupo, 1, 7))
         ordenados[liga_id] = _ordenar_por_clasificacion(estado, liga_id, _equipos_1a(estado, liga_id))
         tomados = 0
         for eq in ordenados[liga_id]:

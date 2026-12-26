@@ -131,7 +131,8 @@ def premio_fase(tipo: str, fase: str) -> int:
 
 def cupos_copa(tipo_liga: str) -> int:
     """Cuántos equipos de esa liga (1ª) clasifican a la copa internacional."""
-    return CUPOS_COPA.get(tipo_liga, 3 if copa_de_liga(tipo_liga) else 0)
+    from alpha_football.paises import economia_editada
+    return int(economia_editada(tipo_liga, 'cupos', CUPOS_COPA.get(tipo_liga, 3 if copa_de_liga(tipo_liga) else 0), 1, 7))
 
 
 def identidad_club(nombre: str) -> str:

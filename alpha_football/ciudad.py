@@ -159,7 +159,7 @@ def nivel_de_prestigio(equipo, tipo: str, division: int) -> int:
 def niveles_de_club(equipo, tipo: str, division: int) -> dict:
     """La ciudad con la que arranca ese club, siempre la misma: la suya (data/ciudades_clubes.py) o, si no tiene, la de su
     prestigio con una instalación mejor que las demás y otra descuidada. Nunca llega al nivel máximo: siempre queda por construir."""
-    nombre = str(getattr(equipo, 'nombre', '') or '')
+    nombre = str(getattr(equipo, 'nombre_original', '') or getattr(equipo, 'nombre', '') or '')
     from alpha_football.data.ciudades_clubes import ALIAS, CIUDADES
     propia = CIUDADES.get(ALIAS.get(nombre, nombre))
     if propia:
@@ -171,7 +171,10 @@ def niveles_de_club(equipo, tipo: str, division: int) -> dict:
     out = {k: int(base) for k in ORDEN}
     for c in cambios:
         out[c[1:]] += 1 if c[0] == '+' else -1
-    return {k: max(NIVEL_MIN, min(NIVEL_MAX - 1, v)) for k, v in out.items()}
+    out = {k: max(NIVEL_MIN, min(NIVEL_MAX - 1, v)) for k, v in out.items()}
+    puestas = (getattr(equipo, 'extras', None) or {}).get('obras') or {}      # las del editor mandan
+    out.update({k: _nivel_valido(v, out[k]) for k, v in puestas.items() if k in out})
+    return out
 
 
 def nivel_general(niveles: dict) -> int:

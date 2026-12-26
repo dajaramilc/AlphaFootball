@@ -21,7 +21,8 @@ from alpha_football.ui.paginas_temporada import persona_de
 
 logger = logging.getLogger(__name__)
 
-from alpha_football.paises import BONO_LIGA, BONO_LIGA_2A  # noqa: E402
+from alpha_football import paises  # noqa: E402
+from alpha_football.paises import BONO_LIGA, BONO_LIGA_2A  # noqa: E402,F401
 
 
 # v2.3 (Fase 2): tabla de bono de 2ª división DUPLICADO (×2) en todas las ligas.
@@ -178,10 +179,7 @@ def _avanzar(estado: dict) -> None:
             tipo_liga = getattr(liga, 'tipo', '') or ''
             # v2.3: si la liga es de 2ª división, usar la tabla ×2 (más modesta).
             liga_division = getattr(liga, 'division', 1)
-            if liga_division == 2:
-                tabla_bonos = _BONO_LIGA_2A_X2.get(tipo_liga) or _BONO_LIGA_2A_X2['betplay']
-            else:
-                tabla_bonos = BONO_LIGA.get(tipo_liga) or BONO_LIGA['betplay']
+            tabla_bonos = paises.tabla_bonos(tipo_liga, liga_division)
             # índice por posición (1..N) con cap a la longitud de la tabla
             idx_liga = max(0, min(len(tabla_bonos) - 1, posicion - 1))
             bono_liga = tabla_bonos[idx_liga]
@@ -617,10 +615,7 @@ def _tarjeta_premio(screen, r: pygame.Rect, estado: dict, liga, premio: str, j, 
 def _bono(estado: dict, liga, puesto: int) -> tuple:
     """(liga, copa): lo que se cobra al cerrar, con las mismas tablas de `_avanzar`."""
     tipo = getattr(liga, 'tipo', '') or ''
-    if getattr(liga, 'division', 1) == 2:
-        tabla = _BONO_LIGA_2A_X2.get(tipo) or _BONO_LIGA_2A_X2['betplay']
-    else:
-        tabla = BONO_LIGA.get(tipo) or BONO_LIGA['betplay']
+    tabla = paises.tabla_bonos(tipo, getattr(liga, 'division', 1))
     return tabla[max(0, min(len(tabla) - 1, puesto - 1))], _premios_copa_temporada(estado)
 
 

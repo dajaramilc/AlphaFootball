@@ -20,6 +20,7 @@ from alpha_football.energia import energia_en_minuto, puntaje_once, recuperacion
 from alpha_football.models import Alineacion, Equipo, asegurar_ids_unicos
 from alpha_football.partido_ctx import incidencias_de, minutos_por_id
 
+from alpha_football.edicion import formacion_de
 logger = logging.getLogger(__name__)
 
 CARPETA = None                       # las pruebas la cambian; None = saves/torneos de la carpeta de datos
@@ -54,7 +55,7 @@ def color_de(t: dict) -> tuple:
 
 def media_once(equipo: Equipo) -> float:
     """Media de los once mejores: con eso se siembra, se descansa y se rellena."""
-    once = F.mejor_once(equipo.jugadores, "4-3-3")
+    once = F.mejor_once(equipo.jugadores, formacion_de(equipo))
     return sum(equipo.jugadores[i].overall for i in once) / len(once) if once else 0.0
 
 
@@ -506,7 +507,7 @@ def equipo(t: dict, nombre: str) -> Equipo:
             if k in once:
                 setattr(e, k, once[k])
     else:       # los demás rotan solos: el mejor once con lo que hay hoy
-        alin = Alineacion(titulares=F.mejor_once(e.jugadores, "4-3-3", puntaje_once), formacion="4-3-3")
+        alin = Alineacion(titulares=F.mejor_once(e.jugadores, formacion_de(e), puntaje_once), formacion=formacion_de(e))
         F.normalizar_convocados(alin, e.jugadores)
     e.alineacion_activa = alin
     return e

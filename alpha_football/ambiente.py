@@ -48,6 +48,7 @@ PROB_LLUVIA = 0.14
 PROB_CALOR = 0.10
 PROB_POTRERO = 0.30                # solo en clubes chicos de 2ª o de Sudamérica
 ESTRELLAS_POTRERO = 3.0
+PROB_CLIMA_PROPIO = 0.6
 GASTO_CALOR = 1.20
 GASTO_ALTURA = 1.25                # solo el visitante
 AHOGO_ALTURA = 0.96                # ataque del visitante desde MINUTO_AHOGO
@@ -142,6 +143,11 @@ def clima_de(estado: dict, local, visitante, azar) -> str:
     alto = lambda eq: str(getattr(eq, "ciudad", "")) in CIUDADES_ALTAS
     if alto(local) and not alto(visitante):
         return "altura"
+    propio = (getattr(local, 'extras', None) or {}).get('clima')       # puesto en el editor
+    if propio == 'altura' and not alto(visitante):
+        return "altura"
+    if propio in ('lluvia', 'calor', 'potrero') and azar.random() < PROB_CLIMA_PROPIO:
+        return propio
     r = azar.random()
     if r < PROB_LLUVIA:
         return "lluvia"

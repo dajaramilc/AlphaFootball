@@ -663,6 +663,12 @@ def _nombre(equipo: Any) -> str:
     return str(getattr(equipo, 'nombre', '') or '')
 
 
+def _de_fabrica(equipo: Any) -> str:
+    """El dibujo va con el nombre de fábrica: renombrar en el editor no cambia el escudo."""
+    original = equipo.get('nombre_original') if isinstance(equipo, dict) else getattr(equipo, 'nombre_original', '')
+    return str(original or '') or _nombre(equipo)
+
+
 def iniciales(nombre: str) -> str:
     """La inicial de las dos palabras con peso del nombre («Real Vardrid» → RV)."""
     limpio = unicodedata.normalize('NFKD', str(nombre or '?')).encode('ascii', 'ignore').decode()
@@ -694,7 +700,7 @@ def ficha(equipo: Any) -> tuple:
     propio = _propio(equipo)
     if propio:
         return propio
-    nombre = _plano(_nombre(equipo))
+    nombre = _plano(_de_fabrica(equipo))
     if nombre in _POR_PLANO:
         silueta, division, motivo, *detalles = _POR_PLANO[nombre]
         return silueta, division, motivo, detalles[0] if detalles else ''
@@ -708,7 +714,7 @@ def ficha_sin_letras(equipo: Any) -> tuple:
     """La ficha con las iniciales cambiadas por el símbolo del club, o por nada si ya se reconoce sin él."""
     silueta, division, motivo, detalles = ficha(equipo)
     if motivo == 'iniciales':
-        nombre = _plano(_nombre(equipo))
+        nombre = _plano(_de_fabrica(equipo))
         motivo = _SIMBOLO.get(nombre, 'ninguno')
         if nombre not in _POR_PLANO and division in LISAS:
             motivo = list(MOTIVOS)[hashlib.md5(nombre.encode()).digest()[5] % len(MOTIVOS)]

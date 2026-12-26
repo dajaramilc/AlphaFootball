@@ -1150,7 +1150,8 @@ def alineacion_por_defecto(equipo: Equipo) -> Alineacion:
         if not equipo or not equipo.jugadores:
             return Alineacion(titulares=[], formacion="4-3-3")
         from alpha_football import formaciones as F  # perezoso: formaciones no importa models
-        alin = Alineacion(titulares=F.mejor_once(equipo.jugadores, "4-3-3"), formacion="4-3-3")
+        f = _ED.formacion_de(equipo)
+        alin = Alineacion(titulares=F.mejor_once(equipo.jugadores, f), formacion=f)
         F.normalizar_convocados(alin, equipo.jugadores)
         return alin
     except Exception as e:

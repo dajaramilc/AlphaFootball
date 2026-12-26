@@ -68,6 +68,9 @@ def presupuesto_realista(tipo: str, division: int, estrellas: float,
     minimo, maximo = _rango(tipo, division)
     t = max(0.0, min(1.0, (float(estrellas or 3.0) - 2.0) / 3.0))
     base = minimo + t * (maximo - minimo)
+    if int(division or 1) == 1:
+        from alpha_football.paises import economia_editada
+        base *= economia_editada(tipo, 'presupuesto', 1.0, 0.5, 5)
     return int(base * azar.uniform(0.9, 1.1))
 
 

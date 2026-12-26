@@ -48,7 +48,7 @@ def patrocinio_editor(club: dict, espacio: str):
     """Con qué arrancará el club en ese espacio: la marca editada, si no la real; 'ninguno' = sin
     patrocinador (p. ej. estadio sin naming); None = al azar."""
     from alpha_football import patrocinios as P
-    return P.inicial_de(club.get('nombre'), club.get('patrocinios'), espacio)
+    return P.inicial_de(edicion.nombre_de_fabrica(club), club.get('patrocinios'), espacio)
 
 
 
@@ -262,7 +262,7 @@ def dt_efectivo(club: dict) -> tuple:
     from types import SimpleNamespace
     from alpha_football.data.entrenadores import DT_REALES
     from alpha_football.entrenadores import calif_inicial
-    real = DT_REALES.get(club.get('nombre', ''))
+    real = DT_REALES.get(edicion.nombre_de_fabrica(club))
     nombre = str(club.get('dt_nombre') or '').strip() or (real[0] if real else '')
     estilo = club.get('dt_estilo') or (real[1] if real else normalizar_estilo(club.get('estilo_dt')))
     calif = int(club.get('dt_calif') or 0) or calif_inicial(SimpleNamespace(estrellas=club.get('estrellas', 3.0)))

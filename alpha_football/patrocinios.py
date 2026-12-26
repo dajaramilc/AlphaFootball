@@ -234,7 +234,7 @@ def marca_vigente(estado: Any, equipo: Any, espacio: str, validas=None) -> Optio
     nueva = (mundo(estado).get(nombre) or {}).get(espacio)
     if nueva and not (editados or {}).get(espacio):
         return nueva
-    return inicial_de(nombre, editados, espacio, validas)
+    return inicial_de(str(getattr(equipo, 'nombre_original', '') or nombre), editados, espacio, validas)
 
 
 def marca_de(estado: Any, equipo: Any, espacio: str) -> str:

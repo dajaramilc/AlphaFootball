@@ -153,7 +153,7 @@ def es_sudamerica(tipo: str) -> bool:
 
 RUTA_DB_EDITADA = "alpha_football_edited_db.json"
 MAX_NOMBRE_LIGA = 40
-_cache_overrides: dict = {'mtime': None, 'ligas': {}, 'copas': {}, 'marcas': {}}
+_cache_overrides: dict = {'mtime': None, 'ligas': {}, 'copas': {}, 'marcas': {}, 'caras_dt': {}}
 COPAS_DEFECTO = {'champions': 'Champions', 'libertadores': 'Libertadores', 'intercontinental': 'Copa Intercontinental',
                  # copas nacionales ('nac_<liga_id>', copas_nacionales.py)
                  'nac_premier': 'La Taza de Té FA', 'nac_laliga': 'Copa Ladrones de Oro',
@@ -173,7 +173,7 @@ def _overrides(clave: str = 'ligas') -> dict:
     import os
     try:
         if not os.path.exists(RUTA_DB_EDITADA):
-            _cache_overrides.update(mtime=None, ligas={}, copas={}, marcas={})
+            _cache_overrides.update(mtime=None, ligas={}, copas={}, marcas={}, caras_dt={})
             return {}
         mtime = os.path.getmtime(RUTA_DB_EDITADA)
         if _cache_overrides['mtime'] != mtime:
@@ -182,11 +182,42 @@ def _overrides(clave: str = 'ligas') -> dict:
             for k in ('ligas', 'copas', 'marcas'):
                 v = db.get('_' + k) if isinstance(db, dict) else None
                 _cache_overrides[k] = v if isinstance(v, dict) else {}
+            try:
+                from alpha_football.edicion import caras_dt
+                _cache_overrides['caras_dt'] = caras_dt(db)
+            except Exception as e_cara:
+                logger.error(f"No se pudieron leer las caras de los técnicos: {e_cara}")
+                _cache_overrides['caras_dt'] = {}
             _cache_overrides['mtime'] = mtime
         return _cache_overrides[clave]
     except Exception as e_ov:
         logger.error(f"No se pudieron leer los nombres editados: {e_ov}")
         return {}
+
+
+def economia_editada(tipo: str, clave: str, defecto, minimo: float, maximo: float):
+    """Lo puesto en el editor para la economía de la 1ª de ese país; fuera de rango o dañado, `defecto`."""
+    d = _overrides().get(tipo)
+    v = d.get(clave) if isinstance(d, dict) else None
+    if v is None:
+        return defecto
+    if isinstance(v, (int, float)) and minimo <= v <= maximo:
+        return v
+    logger.warning(f"Economía editada de {tipo}: «{clave}» fuera de rango, se ignora: {v!r}")
+    return defecto
+
+
+def factor_sueldo(tipo: str) -> float:
+    return float(economia_editada(tipo, 'sueldos', SUELDO_LIGA.get(tipo, 1.0), 0.5, 5))
+
+
+def tabla_bonos(tipo: str, division: int = 1) -> list:
+    """El premio por puesto; el del campeón de 1ª puede venir del editor."""
+    if int(division or 1) == 2:
+        return BONO_LIGA_2A.get(tipo) or BONO_LIGA_2A['betplay']
+    tabla = list(BONO_LIGA.get(tipo) or BONO_LIGA['betplay'])
+    tabla[0] = int(economia_editada(tipo, 'premio', tabla[0], 0, 1_000_000_000))
+    return tabla
 
 
 def nombre_copa(tipo: str) -> str:

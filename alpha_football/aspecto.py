@@ -18,11 +18,14 @@ Decide qué cara lleva cada uno; dibujarla es cosa de ui/personajes.py.
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 import unicodedata
 import zlib
 from functools import lru_cache
 from typing import Any, Optional
+
+logger = logging.getLogger(__name__)
 
 VOCABULARIO = {
     'piel': tuple(range(8)),
@@ -229,7 +232,22 @@ def de(jugador: Any, n: int = 0) -> dict:
             r['barba'] = 'no'
         elif SIN_BARBA <= edad < SIN_BARBA + 2 and r['barba'] != 'no':
             r['barba'] = 'dias'
+    r.update(_puesta(jugador))
     return r
+
+
+def _puesta(quien: Any) -> dict:
+    """La cara puesta en el editor: la del jugador, o la del técnico (se reconoce por el nombre)."""
+    try:
+        from alpha_football import edicion
+        cara = getattr(quien, 'aspecto', None)
+        if not cara and not getattr(quien, 'posicion', ''):
+            from alpha_football import paises
+            cara = paises._overrides('caras_dt').get(normal(_nombre(quien)))
+        return edicion.rasgos_cara(cara)
+    except Exception as e:
+        logger.error(f"aspecto: cara editada ilegible: {e}")
+        return {}
 
 
 def _entero(x: Any) -> int:

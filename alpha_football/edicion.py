@@ -421,6 +421,8 @@ def fijar(db: dict, seccion: str, ficha, clave: str, v) -> str:
         cara = dict(d[k]) if isinstance(d.get(k), dict) else {}
         _poner(cara, clave[5:], v)
         _poner(d, k, cara or None)
+        if 'extras' in ficha and not ficha['extras']:
+            ficha.pop('extras')
     elif clave in ('formacion', 'estadio', 'clima', 'estilo', 'rivales') or clave.startswith('obra_'):
         extras = dict(ficha['extras']) if isinstance(ficha.get('extras'), dict) else {}
         if clave.startswith('obra_'):
@@ -503,7 +505,10 @@ def problemas(db: dict) -> list:
                 malos.append(f"{nombre}: hay datos ampliados dañados.")
             elif len(str(extras.get('estadio', ''))) > estadios.MAX:
                 malos.append(f"{nombre}: nombre de estadio demasiado largo.")
-            if len(eq.get('rivales_extra') or []) >= MAX_RIVALES:
+            extra = eq.get('rivales_extra') or []
+            if not isinstance(extra, list):
+                malos.append(f"{nombre}: lista de clásicos dañada.")
+            elif len(extra) >= MAX_RIVALES:
                 malos.append(f"{nombre}: máximo {MAX_RIVALES} clásicos.")
     for tipo, d in (db.get('_ligas') or {}).items():
         if not isinstance(d, dict):

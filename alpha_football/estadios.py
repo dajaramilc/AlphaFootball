@@ -27,7 +27,10 @@ def _nombre_club(equipo: Any) -> str:
 def propio_original(equipo: Any) -> str:
     """El nombre propio de fábrica; el club creado por el user, el que escogió al fundarlo."""
     try:
-        club = _nombre_club(equipo)
+        extras = getattr(equipo, 'extras', None) or {}
+        if extras.get('estadio'):
+            return str(extras['estadio'])[:MAX].strip()
+        club = str(getattr(equipo, 'nombre_original', '') or '') or _nombre_club(equipo)
         if club in NOMBRES:
             return NOMBRES[club]
         puesto = str((getattr(equipo, 'identidad', None) or {}).get('estadio') or '').strip()

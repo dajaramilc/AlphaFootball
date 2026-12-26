@@ -122,18 +122,32 @@ CLASICOS = [
 
 
 def _buscar(equipos: list, fragmento: str):
-    return next((e for e in equipos if fragmento in str(getattr(e, 'nombre', '')).lower()), None)
+    return next((e for e in equipos if fragmento in _fabrica(e).lower()), None)
+
+
+def _fabrica(e) -> str:
+    return str(getattr(e, 'nombre_original', '') or getattr(e, 'nombre', ''))
+
+
+def _propios(e) -> bool:
+    return bool((getattr(e, 'extras', None) or {}).get('clasicos'))
+
+
+def _lista(e) -> list:
+    return [getattr(e, 'rival', ''), *(getattr(e, 'rivales_extra', None) or ())]
 
 
 def asignar_rivales(equipos: list) -> None:
     for eq in equipos:
         if getattr(eq, 'rival', ''):
             continue
-        nombre = str(getattr(eq, 'nombre', '')).lower()
+        if _propios(eq):                     # el editor le dejó sus clásicos (quizá ninguno)
+            continue
+        nombre = _fabrica(eq).lower()
         for a, b in CLASICOS:
             otro = b if a in nombre else a if b in nombre else None
             rival = _buscar(equipos, otro) if otro else None
-            if rival is not None and rival is not eq:
+            if rival is not None and rival is not eq and not _propios(rival):
                 eq.rival = rival.nombre
                 break
 
@@ -145,8 +159,12 @@ def _emparejados(na: str, nb: str) -> bool:
 
 
 def es_clasico(a, b) -> bool:
-    ra, rb = getattr(a, 'rival', ''), getattr(b, 'rival', '')
     na, nb = getattr(a, 'nombre', None), getattr(b, 'nombre', None)
-    return bool((ra and ra == nb) or (rb and rb == na) or (nb and nb in (getattr(a, 'rivales_extra', None) or ()))
-                or (na and na in (getattr(b, 'rivales_extra', None) or ()))
-                or (na and nb and _emparejados(str(na), str(nb))))
+    if not (na and nb):
+        return False
+    de_a, de_b = {nb, _fabrica(b)} & set(_lista(a)), {na, _fabrica(a)} & set(_lista(b))
+    if de_a or de_b:
+        return True
+    if _propios(a) or _propios(b):           # los del editor reemplazan a los de la tabla
+        return False
+    return _emparejados(_fabrica(a), _fabrica(b))

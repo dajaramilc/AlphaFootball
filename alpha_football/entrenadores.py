@@ -142,10 +142,12 @@ def asegurar_dts(estado: dict) -> None:
         if _es_mi(estado, eq) or str(eq.id) in d['por_club']:
             continue
         # v0.4.22.0: `dt_sin` = el editor dejó al club sin DT: arranca con uno generado, no con el de la tabla
-        real = None if getattr(eq, 'dt_sin', False) else DT_REALES.get(eq.nombre)
+        real = None if getattr(eq, 'dt_sin', False) else DT_REALES.get(getattr(eq, 'nombre_original', '') or eq.nombre)
         nombre = (getattr(eq, 'dt_nombre', '') or '').strip() or (real[0] if real else nombre_generado(rng))
         # v4.6.0: estilo y calificación puestos en el editor pisan a la tabla y a las estrellas
-        estilo = (getattr(eq, 'dt_estilo', '') or (real[1] if real else getattr(eq, 'estilo_dt', 'anchelottismo')))
+        estilo = (getattr(eq, 'dt_estilo', '')
+                  or (real[1] if real and not (getattr(eq, 'extras', None) or {}).get('estilo')
+                      else getattr(eq, 'estilo_dt', 'anchelottismo')))
         calif = int(getattr(eq, 'dt_calif', 0) or 0) or calif_inicial(eq)
         asignar(estado, eq, _nuevo(estado, nombre, estilo, calif, sueldo_anual=sueldo_inicial(eq, calif),
                                    nacionalidad=(str(getattr(eq, 'dt_nacionalidad', '') or '')

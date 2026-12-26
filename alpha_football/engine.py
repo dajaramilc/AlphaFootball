@@ -19,6 +19,7 @@ import random
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
+from alpha_football.edicion import formacion_de
 logger = logging.getLogger(__name__)
 from alpha_football.sanciones import sancionado as _sancionado  # noqa: E402  sanción de la competición que se juega
 from alpha_football import posiciones as _P  # noqa: E402
@@ -526,7 +527,7 @@ def _once_titular(equipo: Equipo) -> list:
                     return disp
             # Faltan titulares: cada hueco lo cubre quien más rinda en ese puesto
             from alpha_football.formaciones import cubrir, puestos_detalle
-            detalle = puestos_detalle(getattr(alin, "formacion", None) or "4-3-3")
+            detalle = puestos_detalle(getattr(alin, "formacion", None) or formacion_de(equipo))
             slots = (huecos + list(range(len(disp) + len(huecos), 11)))[:11 - len(disp)]
             libres = [i for i, j in enumerate(jugadores)
                       if j not in disp and getattr(j, "lesion_dias", 0) == 0 and not _sancionado(j)]
@@ -545,7 +546,7 @@ def _once_titular(equipo: Equipo) -> list:
             try:
                 from alpha_football.formaciones import mejor_once
                 from alpha_football.energia import puntaje_once
-                once = [no_lesionados[i] for i in mejor_once(no_lesionados, "4-3-3", puntaje=puntaje_once)]
+                once = [no_lesionados[i] for i in mejor_once(no_lesionados, formacion_de(equipo), puntaje=puntaje_once)]
                 if len(once) == 11:
                     return once
             except Exception as e_once:
@@ -1033,12 +1034,12 @@ def procesar_minuto(
                 ma *= ctx.envion[lado_a][0]
             # v4.6.0: cada baja pesa según la línea que deja con hueco (ver mult_bajas).
             if len(ja) < 11:
-                form_a = getattr(getattr(eq_a, "alineacion_activa", None), "formacion", None) or "4-3-3"
+                form_a = getattr(getattr(eq_a, "alineacion_activa", None), "formacion", None) or formacion_de(eq_a)
                 p_a, a_a, _ = _mult_bajas(ja, form_a)
                 prob *= p_a
                 ma *= a_a
             if len(jd) < 11:
-                form_d = getattr(getattr(eq_d, "alineacion_activa", None), "formacion", None) or "4-3-3"
+                form_d = getattr(getattr(eq_d, "alineacion_activa", None), "formacion", None) or formacion_de(eq_d)
                 md *= _mult_bajas(jd, form_d)[2]
         if minuto > 90:   # v4.4.0: en la adición todos van al ataque
             prob *= BONO_GOL_ADICION
@@ -1495,7 +1496,7 @@ def _reaccion_ia(m: int, lado: str, equipo, rival, ventaja: int, ctx, eventos: l
         from alpha_football.formaciones import afines
         actual = _estilo(ctx, lado, equipo)
         suyo = _estilo(ctx, "v" if lado == "l" else "l", rival)
-        formacion = getattr(getattr(equipo, "alineacion_activa", None), "formacion", None) or "4-3-3"
+        formacion = getattr(getattr(equipo, "alineacion_activa", None), "formacion", None) or formacion_de(equipo)
         conocidos = sorted({actual, *afines(formacion), *(getattr(equipo, "tactica_familiaridad", None) or {})})
 
         def le_va(e):

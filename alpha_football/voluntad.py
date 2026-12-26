@@ -11,7 +11,7 @@ from __future__ import annotations
 import random
 from typing import Any, Optional
 
-from alpha_football.paises import SUELDO_LIGA
+from alpha_football.paises import factor_sueldo as _factor_sueldo
 
 FIGURA = 83                  # desde esta media el jugador elige: no baja de escalón porque le paguen
 MARGEN_FIGURA = 5            # una figura acepta clubes con cartel hasta su media menos esto
@@ -37,7 +37,7 @@ def sueldo_liga(tipo: str, division: int = 1) -> float:
     try:
         if int(division or 1) != 1:
             return 1.0
-        return float(SUELDO_LIGA.get(str(tipo or ''), 1.0))
+        return _factor_sueldo(str(tipo or ''))
     except Exception:
         return 1.0
 
