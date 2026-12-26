@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+### Licencia
+
+- El juego tiene [licencia propia](LICENSE): código a la vista, uso personal y mods gratis. Solo el autor puede venderlo.
+
 ### Rueda de prensa
 
 - Al abrirla, la pantalla se funde a negro con «Cargando» y se aclara cuando todos los personajes están listos. Mientras tanto no contesta teclas ni clics.

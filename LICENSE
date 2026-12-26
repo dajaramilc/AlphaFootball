@@ -1,0 +1,93 @@
+LICENCIA DE USO PERSONAL DE ALPHA FOOTBALL
+Versión 1.0, 26 de diciembre de 2026
+Copyright (c) 2026 dajaramilc. Todos los derechos reservados.
+
+En corto: puedes ver el código, jugarlo, cambiarlo para ti y compartir mods
+gratis. No puedes vender el juego, venderle partes ni cobrar por un mod.
+Este resumen es una ayuda; lo que vale es el texto que sigue.
+
+1. QUÉ CUBRE
+"El juego" es Alpha Football: su código, dibujos, textos, datos, sonidos
+propios, nombre y logo, en este repositorio y en sus versiones publicadas.
+"El autor" es dajaramilc. "Mod" es un cambio o añadido hecho por la comunidad
+que necesita el juego para funcionar.
+Esta licencia deja el código a la vista, pero no es una licencia de software
+libre ni de código abierto según la definición de la Open Source Initiative.
+
+2. QUÉ PUEDES HACER
+Sin pagar y sin pedir permiso, para uso personal y no comercial, puedes:
+a) descargar el código, leerlo, estudiarlo, compilarlo y jugar;
+b) modificarlo para ti;
+c) hacer mods y compartirlos según el punto 3;
+d) hacer una bifurcación (fork) en GitHub para proponer cambios o publicar un
+   mod, con esta licencia y los avisos de autor intactos;
+e) publicar videos, transmisiones, capturas y reseñas del juego, aunque la
+   plataforma te pague por la publicidad o por suscripciones a tu canal.
+
+3. MODS
+Puedes publicar mods para que otros los jueguen si cumples todo esto:
+a) el mod es gratis para todos. No se vende, no se alquila, no se entrega a
+   cambio de donaciones, suscripciones o acceso anticipado, y no trae
+   publicidad, compras ni nada parecido;
+b) contiene solo tus cambios y los archivos del juego que hizo falta
+   modificar. No incluye el juego completo ni sirve para jugar sin él;
+c) dice con claridad que es un mod no oficial de Alpha Football, quién lo hizo
+   y que se rige por esta licencia;
+d) no trae material de otros sin permiso, ni código dañino, ni quita
+   comprobaciones de compra de una versión de pago.
+Lo que crees para tu mod sigue siendo tuyo, con las mismas condiciones: ni tú
+ni nadie puede comercializarlo junto con el juego o a partir de él. El autor
+puede pedir que se retire un mod que incumpla esta licencia.
+
+4. QUÉ NO PUEDES HACER
+Sin permiso escrito del autor, no puedes:
+a) vender, alquilar, sublicenciar o cobrar por el juego, por una versión
+   modificada o por un mod;
+b) publicar el juego, completo o modificado, en Steam, itch.io, tiendas de
+   aplicaciones u otro sitio de descargas, ni siquiera gratis. La bifurcación
+   del punto 2.d es la única excepción;
+c) usar su código, dibujos, textos, datos o sonidos propios en otro juego,
+   producto o servicio;
+d) usarlo en una empresa o para obtener ingresos, salvo lo dicho en 2.e;
+e) usar el nombre o el logo de forma que parezca que tu trabajo es oficial;
+f) quitar esta licencia, los créditos o los avisos de autor.
+
+5. VERSIONES OFICIALES
+Solo el autor puede comercializar el juego. Puede ofrecer versiones gratis, de
+prueba o de pago, en Steam o donde decida, y cambiar su precio. Una versión
+obtenida en una tienda se rige además por las condiciones de esa tienda. Que el
+código esté a la vista no da derecho a recibir gratis una versión de pago.
+
+6. APORTES
+Si envías un cambio a este repositorio, confirmas que es tuyo o que tienes
+derecho a enviarlo. Conservas tu autoría y le das al autor un permiso gratuito,
+mundial, permanente e irrevocable para usarlo, modificarlo, distribuirlo y
+comercializarlo como parte del juego.
+
+7. MATERIAL DE OTROS
+La música, las grabaciones de público, las fuentes y las bibliotecas de
+terceros conservan sus propias licencias, y esta no las limita. Están
+nombradas en el README y en los archivos CREDITOS.txt y OFL de
+alpha_football/assets.
+
+8. FIN DEL PERMISO
+Si incumples esta licencia, tu permiso termina de inmediato y debes dejar de
+distribuir lo que hayas publicado. Si es la primera vez y lo corriges en los 15
+días siguientes al aviso, lo recuperas. El autor puede publicar versiones
+futuras con otra licencia; cada versión conserva aquella con la que salió.
+
+9. SIN GARANTÍA
+El juego se entrega como está, sin garantías de ningún tipo. Hasta donde lo
+permita la ley, el autor no responde por daños derivados de su uso. Nada de
+esto limita derechos que la ley te dé y a los que no se pueda renunciar.
+
+Para pedir un permiso que no esté aquí, abre un issue en
+https://github.com/dajaramilc/AlphaFootball
+
+------------------------------------------------------------------------------
+ENGLISH SUMMARY (the Spanish text above is the one that applies)
+Source available, personal and non-commercial use only. You may read, build,
+play and modify the game for yourself, and share free mods that require the
+game. You may not sell the game, a modified version or a mod, redistribute the
+full game, or reuse its code or art in other products. Videos and streams are
+welcome. Only the author may sell Alpha Football.

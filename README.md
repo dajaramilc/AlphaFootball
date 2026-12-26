@@ -12,6 +12,7 @@
 ![Python](https://img.shields.io/badge/Python-3.10%2B-000000?logo=python&logoColor=white)
 ![Pygame](https://img.shields.io/badge/Pygame-2.6-000000)
 ![Plataforma](https://img.shields.io/badge/plataforma-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
+[![Licencia](https://img.shields.io/badge/licencia-uso%20personal-B30024)](LICENSE)
 
 [Guía del DT](docs/guia.md) · [Teclado y control](docs/navegacion.md) · [Novedades](CHANGELOG.md) · [Instalación](#instalación)
 
@@ -369,6 +370,20 @@ Público, de freesound.org, recortado y filtrado:
 
 Los dibujos y el resto de los efectos de sonido son propios. Fuentes Teko y Archivo Narrow, con licencia OFL.
 
-## Licencia
+## Licencia y mods
 
-Uso personal / privado. No redistribuir sin autorización del autor.
+El código está a la vista para que lo leas, lo juegues y hagas mods, solo para **uso personal y no comercial**.
+Alpha Football saldrá en Steam, y venderlo le corresponde únicamente a su autor.
+
+| Puedes | No puedes |
+|---|---|
+| Jugar, leer y compilar el código | Vender el juego, una versión modificada o una parte |
+| Modificarlo para ti | Publicar el juego completo en otra parte, ni siquiera gratis |
+| Compartir mods **gratis** con la comunidad | Cobrar por un mod, pedir donaciones a cambio o ponerle publicidad |
+| Subir videos y transmisiones, aunque tu canal gane plata | Usar el código o los dibujos en otro juego o producto |
+
+Un mod lleva solo tus cambios, necesita el juego para funcionar y avisa que no es oficial. Si envías un cambio a este
+repositorio, aceptas que haga parte del juego, también en sus versiones de pago.
+
+Las condiciones completas están en [LICENSE](LICENSE). La música, las grabaciones y las fuentes de terceros conservan
+las suyas (ver [Créditos](#créditos)).
