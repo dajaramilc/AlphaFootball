@@ -277,6 +277,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         else:
             M.texto(screen, "Clic en un día futuro para simular hasta ahí.", (1256, 81), 18, 'texto', M.GRIS, 'midright')
 
+        from alpha_football.ui import torneo as TO
         por_dia = eventos_por_dia(estado)
         dias_cierre = set(CAL.cierres(CAL.continente(estado), CAL.anio(estado)))
         ancho = R_GRILLA.width // COLS
@@ -307,6 +308,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             for ev in por_dia.get(d, [])[:1 if d in dias_cierre else 2]:
                 l1, l2, col = _texto_evento(ev)
                 bloque = pygame.Rect(rc.x + 3, y, rc.width - 6, 32)
+                rival, x_l = TO.club(estado, ev['rival']) or ev['rival'], bloque.x + 33
                 if ev['jugado']:        # victoria en tinta, derrota en rojo, empate en gris
                     fondo = {'verde': M.TINTA, 'rojo': M.ROJO}.get(col, M.GRIS)
                     pygame.draw.rect(screen, fondo, bloque)
@@ -314,13 +316,16 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                     if M.LECTURA['daltonicos']:      # G, E o P además del color
                         l2 = f"{ {'verde': 'G', 'rojo': 'P'}.get(col, 'E')} {l2}"
                     M.texto(screen, l2, (bloque.right - 5, bloque.centery), 24, 'titulo', tinta, 'midright')
-                    M.texto(screen, l1, (bloque.x + 4, bloque.centery), 15, 'negrita', tinta, 'midleft', bloque.width - 48, 14)
+                    M.texto(screen, ev['rival'], (x_l, bloque.y + 9), 15, 'negrita', tinta, 'midleft', bloque.width - 77, 14)
+                    M.texto(screen, f"{ev['etiqueta']} {'en casa' if ev['local'] else 'fuera'}", (x_l, bloque.y + 24), 14, 'texto', tinta,
+                            'midleft', bloque.width - 77, 14)
                 else:
                     pygame.draw.rect(screen, M.TONO, bloque)
                     if ev['tipo'] == 'copa':
                         pygame.draw.rect(screen, M.TINTA, bloque, 2)
-                    M.texto(screen, l1, (bloque.x + 4, bloque.y + 9), 15, 'negrita', M.TINTA, 'midleft', bloque.width - 8, 14)
-                    M.texto(screen, l2, (bloque.x + 4, bloque.y + 24), 14, 'texto', M.GRIS, 'midleft', bloque.width - 8, 14)
+                    M.texto(screen, l1, (x_l, bloque.y + 9), 15, 'negrita', M.TINTA, 'midleft', bloque.width - 37, 14)
+                    M.texto(screen, l2, (x_l, bloque.y + 24), 14, 'texto', M.GRIS, 'midleft', bloque.width - 37, 14)
+                M.insignia(screen, rival, (bloque.x + 16, bloque.centery), 27)
                 y += 33
             if d == hoy:
                 pygame.draw.rect(screen, M.TINTA, rc, width=5)

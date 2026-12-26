@@ -874,6 +874,7 @@ def _render_tabla_liga(screen, estado, liga, mi_equipo) -> None:
 
 def _render_historial(screen, estado, historial: list, mouse_pos) -> None:
     """Pestaña PARTIDOS (v4.3.0: liga y copa): el resultado de cada uno, del más nuevo al más viejo."""
+    from alpha_football.ui import torneo as TO
     maximo = max(0, len(historial) - PARTIDOS_VISIBLES)
     offset = min(estado.setdefault('hist_scroll_offset', 0), maximo)
     estado['hist_scroll_offset'] = offset
@@ -902,10 +903,13 @@ def _render_historial(screen, estado, historial: list, mouse_pos) -> None:
                 letra = 'G' if (a > b) == p['es_local'] else 'P'
         M.texto(screen, p['etiqueta'], (r.x + 4, r.centery), 16, 'negrita', M.GRIS, 'midleft', 40)
         cx = r.x + 48 + (ancho - 48 - 34) // 2
-        medio = 52
+        medio = 52 if p['penales'] else 34
+        for s, nombre in ((-1, p['local']), (1, p['visitante'])):
+            M.insignia(screen, TO.club(estado, nombre) or nombre, (cx + s * (medio + 11), r.centery), min(24, alto - 4))
+        M.texto(screen, marcador, (cx, r.centery), 18, 'negrita', M.TINTA, 'center', medio * 2 - 4)
+        medio += 26
         M.texto(screen, p['local'], (cx - medio, r.centery), 17, 'negrita' if p['es_local'] else 'texto', M.TINTA, 'midright',
                 cx - medio - r.x - 48)
-        M.texto(screen, marcador, (cx, r.centery), 18, 'negrita', M.TINTA, 'center', medio * 2 - 8)
         M.texto(screen, p['visitante'], (cx + medio, r.centery), 17, 'texto' if p['es_local'] else 'negrita', M.TINTA, 'midleft',
                 r.right - 34 - cx - medio)
         _letra_forma(screen, pygame.Rect(r.right - 27, r.y + 3, 24, alto - 6), letra)
@@ -1099,7 +1103,7 @@ def _render_jornada(screen, estado, liga, mi_equipo, foco: int, mouse_pos) -> No
         if foco == 1:
             pygame.draw.rect(screen, M.ROJO, b, 3)
         M.texto(screen, "◀" if s == "<" else "▶", b.center, 17, 'negrita', M.TINTA if encima else M.PAPEL, 'center')
-    equipos = {e.id: e.nombre for e in liga.equipos}
+    equipos = {e.id: e for e in liga.equipos}
     partidos = sorted((p for p in getattr(liga, 'calendario', []) or [] if p.jornada == j),
                       key=lambda p: mi_equipo.id not in (p.local_id, p.visitante_id))
     if not partidos:
@@ -1115,10 +1119,11 @@ def _render_jornada(screen, estado, liga, mi_equipo, foco: int, mouse_pos) -> No
             pygame.draw.rect(screen, M.PAPEL, c)
         color = M.TINTA if mio else (212, 212, 212)
         medio = c.centerx
-        lado = w // 2 - 26
+        lado = w // 2 - 50
         gl, gv = (int(p.goles_local), int(p.goles_visitante)) if p.jugado else (0, 0)
-        for eid, x, ancla, gana in ((p.local_id, medio - 23, 'midright', gl > gv), (p.visitante_id, medio + 23, 'midleft', gv > gl)):
-            M.texto(screen, equipos.get(eid, '?'), (x, c.centery), px, 'negrita' if mio or gana else 'texto', color, ancla, lado, 14)
+        for eid, s, ancla, gana in ((p.local_id, -1, 'midright', gl > gv), (p.visitante_id, 1, 'midleft', gv > gl)):
+            M.insignia(screen, equipos.get(eid), (medio + s * 34, c.centery), h - 4)
+            M.texto(screen, getattr(equipos.get(eid), 'nombre', '?'), (medio + s * 48, c.centery), px, 'negrita' if mio or gana else 'texto', color, ancla, lado, 14)
         M.texto(screen, f"{gl} - {gv}" if p.jugado else "vs", (medio, c.centery), px, 'negrita', color if p.jugado or mio else (150, 150, 150),
                 'center')
 

@@ -416,13 +416,15 @@ def _dibujar_tabla_liga(screen, estado: dict, datos: dict) -> None:
             if antes:
                 cambio = f"▲ antes {antes}.º" if i + 1 < antes else f"▼ antes {antes}.º" if i + 1 > antes else "= igual"
         gf, gc = getattr(e, 'gf', 0), getattr(e, 'gc', 0)
-        filas.append([i + 1, e.nombre, cambio, getattr(e, 'pj', 0), getattr(e, 'pg', 0), getattr(e, 'pe', 0), getattr(e, 'pp', 0), gf, gc,
+        filas.append([i + 1, '', e.nombre, cambio, getattr(e, 'pj', 0), getattr(e, 'pg', 0), getattr(e, 'pe', 0), getattr(e, 'pp', 0), gf, gc,
                       f"{gf - gc:+d}" if gf != gc else "0", getattr(e, 'puntos', 0)])
     alto = min(30, (R_PANEL.height - 40) // max(1, len(orden)))
     M.tabla(screen, (R_PANEL.x + 16, R_PANEL.y + 6, R_PANEL.width - 32, R_PANEL.height - 12),
-            [("#", 44, 'centro'), ("Club", 400, 'izq'), ("", 164, 'izq'), ("PJ", 70, 'centro'), ("G", 70, 'centro'), ("E", 70, 'centro'),
+            [("#", 44, 'centro'), ("", 36, 'izq'), ("Club", 364, 'izq'), ("", 164, 'izq'), ("PJ", 70, 'centro'), ("G", 70, 'centro'), ("E", 70, 'centro'),
              ("P", 70, 'centro'), ("GF", 80, 'centro'), ("GC", 80, 'centro'), ("Dif.", 80, 'centro'), ("Pts.", 80, 'der')],
             filas, alto, min(18, alto - 4), mia)
+    for i, e in enumerate(orden):
+        M.insignia(screen, e, (R_PANEL.x + 78, R_PANEL.y + 31 + i * alto + alto // 2), alto - 6)
 
 
 def _dibujar_tabla_copa(screen, estado: dict) -> None:
@@ -449,6 +451,7 @@ def _dibujar_tabla_copa(screen, estado: dict) -> None:
 
 def _dibujar_resultados(screen, estado: dict, datos: dict) -> None:
     """Los demás partidos de la jornada (liga) o de la fecha (copa); el tuyo resaltado."""
+    from alpha_football.ui import torneo as TO
     ref = datos.get('resultados_ref') or {}
     filas = resultados_fecha(estado, ref)
     if not filas:
@@ -466,10 +469,13 @@ def _dibujar_resultados(screen, estado: dict, datos: dict) -> None:
     for i, (loc, gl, gv, vis, jugado, mio) in enumerate(filas):
         r = pygame.Rect(R_PANEL.x + 18 + (i // por_col) * (ancho + 24), y0 + (i % por_col) * fila_h, ancho, fila_h)
         color, _s = M.fila(screen, r, mio)
-        px, estilo = min(19, fila_h - 5), 'negrita' if mio else 'texto'
-        M.texto(screen, loc, (r.centerx - 46, r.centery), px, estilo, color, 'midright', ancho // 2 - 56, 14)
+        px, estilo, lado = min(19, fila_h - 5), 'negrita' if mio else 'texto', min(38, fila_h - 6)
+        for s, nombre in ((-1, loc), (1, vis)):
+            M.insignia(screen, TO.club(estado, nombre) or nombre, (r.centerx + s * (44 + lado // 2), r.centery), lado)
+        hueco = 52 + lado
+        M.texto(screen, loc, (r.centerx - hueco, r.centery), px, estilo, color, 'midright', ancho // 2 - hueco - 10, 14)
         M.texto(screen, f"{gl} - {gv}" if jugado else "por jugar", r.center, px if jugado else 14, 'negrita', color, 'center')
-        M.texto(screen, vis, (r.centerx + 46, r.centery), px, estilo, color, 'midleft', ancho // 2 - 56, 14)
+        M.texto(screen, vis, (r.centerx + hueco, r.centery), px, estilo, color, 'midleft', ancho // 2 - hueco - 10, 14)
 
 
 def _dibujar_camino(screen, datos: dict) -> None:
