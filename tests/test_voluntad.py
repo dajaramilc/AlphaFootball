@@ -37,9 +37,11 @@ def test_el_veterano_si_se_va_a_arabia_y_el_joven_no():
     arabia = _clubes(e)['Al-Fatal']
     e['temporada'] = 3
     j.edad = 34
-    assert V.ganas(j, *origen, *arabia, e)[0] > 0
+    p_vet = V.ganas(j, *origen, *arabia, e)[0]
+    assert p_vet > 0.2
     j.edad = 26
-    assert V.ganas(j, *origen, *arabia, e)[0] == 0
+    p_jov = V.ganas(j, *origen, *arabia, e)[0]
+    assert 0 < p_jov <= V.PROB_SUELDO_FIGURA_JOVEN and p_jov < p_vet / 5
 
 
 def test_la_decision_no_cambia_por_insistir():

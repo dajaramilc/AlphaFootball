@@ -288,7 +288,7 @@ def _resolver_contratos(estado: dict, azar: random.Random) -> None:
             C.enviar(estado, 'jugador', f"{nombre}: contrato sin efecto", motivo or "No se pudo cerrar el contrato.")
             continue
         if azar.random() >= PROB_ACEPTA_ANALISIS:
-            pedido = N.salario_pedido(j, a['modo'], a['clausula_mult'])
+            pedido = N.salario_pedido(j, a['modo'], a['clausula_mult'], estado=estado, club=club)
             C.enviar(estado, 'jugador', f"{nombre} no acepta tu propuesta",
                      f"Míster, lo pensé bien y por {N.dinero_exacto(a['salario'])} al año no firmo. Creo que "
                      f"lo justo son {N.dinero_exacto(pedido)}. Si lo mejoran, hablamos.",

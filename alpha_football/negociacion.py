@@ -599,6 +599,17 @@ def _noticia_fichaje(estado: dict, jugador, de: str, a: str, monto: int, propio:
               + ("que llega libre." if libre else f"que llega desde {de} por {dinero_exacto(monto)}."))
     if variante:                              # el mismo fichaje, con otro titular y una frase más
         formas, cuerpo = _textos_variante(variante, pct, pre, nombre, de, a, monto, jugador, media, formas, cuerpo)
+    try:
+        from alpha_football.voluntad import liga_de, texto_sueldo
+        club_a, club_de = clubes.get(str(a)), clubes.get(str(de))
+        if club_a is not None:
+            tipo_a, div_a = liga_de(estado, club_a)
+            tipo_de, div_de = liga_de(estado, club_de) if club_de is not None else ('', 1)
+            frase_s = texto_sueldo(tipo_a, tipo_de, div_a, div_de)
+            if frase_s:
+                cuerpo += f" Allí {frase_s}."
+    except Exception as e_s:
+        logger.debug(f"negociacion: sin frase de sueldo para noticia: {e_s}")
     noticias.publicar(estado, 'fichaje', noticias.titular(*formas), cuerpo,
                       importancia=importancia, equipos=[clubes[n] for n in (str(a), str(de)) if n in clubes],
                       jugadores=[jugador], media=media, propio=bool(propio), confirmado=bool(confirmado),
@@ -1158,15 +1169,56 @@ def reanudar_compra(estado: dict, compra: dict) -> Optional[str]:
     return 'negociacion_screen'
 
 
-def salario_pedido(jugador, modo: str, clausula_mult: float) -> int:
-    """Salario anual que exige: sube un 20% para cambiar de club y un 10% para renovar."""
+DESCUENTO_VUELTA_EXOTICA = 0.85   # pequeño descuento si vuelve de Arabia/MLS a una liga más fuerte
+
+
+def _contexto_sueldo(estado: Optional[dict], jugador, club, modo: str) -> tuple[float, float, bool]:
+    """(sueldo_liga_destino, sueldo_liga_origen, vuelve_a_liga_mas_fuerte) para salario_pedido."""
+    try:
+        if isinstance(estado, dict) and estado.get('mi_equipo') is not None:
+            from alpha_football.voluntad import liga_de, sueldo_liga
+            mi = estado['mi_equipo']
+            tipo_c, div_c = liga_de(estado, mi)
+            sueldo_c = sueldo_liga(tipo_c, div_c)
+            if modo == 'renovar':
+                return sueldo_c, sueldo_c, False
+            tipo_v, div_v = liga_de(estado, club) if club is not None else ('', 1)
+            sueldo_v = sueldo_liga(tipo_v, div_v) if club is not None else 1.0
+            vuelve = False
+            if club is not None and sueldo_v > sueldo_c and int(div_c or 1) == 1:
+                from alpha_football.market import fuerza_liga
+                vuelve = fuerza_liga(tipo_c) > fuerza_liga(tipo_v)
+            return sueldo_c, sueldo_v, vuelve
+        ctx = getattr(jugador, '_ctx_sueldo', None)
+        if isinstance(ctx, tuple) and len(ctx) == 3:
+            if modo == 'renovar':
+                return float(ctx[0] or 1.0), float(ctx[0] or 1.0), False
+            return float(ctx[0] or 1.0), float(ctx[1] or 1.0), bool(ctx[2])
+    except Exception as e_ctx:
+        logger.debug(f"negociacion: sin contexto de sueldo por liga: {e_ctx}")
+    return 1.0, 1.0, False
+
+
+def salario_pedido(jugador, modo: str, clausula_mult: float,
+                   estado: Optional[dict] = None, club: Any = None) -> int:
+    """Salario anual que exige: sube un 20% para cambiar de club y un 10% para renovar.
+    Respeta los sueldos de Arabia/MLS: al ir hacia allá pide ese sueldo mayor; al volver, pide cerca
+    de lo que ya gana allá (con un pequeño descuento si vuelve a una liga más fuerte)."""
     from alpha_football.finanzas import asegurar_contrato, SALARIO_MIN, SALARIO_PCT_VALOR, _valor
     asegurar_contrato(jugador)
     base = max(SALARIO_MIN, int(_valor(jugador) * SALARIO_PCT_VALOR))
     actual = int(jugador.salario or base)
-    pedido = max(base, int(actual * (1.2 if modo == 'fichaje' else 1.1)))
+    sueldo_c, sueldo_v, vuelve_mas_fuerte = _contexto_sueldo(estado, jugador, club, modo)
+    base_destino = max(SALARIO_MIN, int(base * sueldo_c))
     if modo == 'fichaje':
+        if sueldo_v > sueldo_c:
+            factor_vuelta = DESCUENTO_VUELTA_EXOTICA if vuelve_mas_fuerte else 1.0
+            pedido = max(base_destino, int(actual * factor_vuelta))
+        else:
+            pedido = max(base_destino, int(actual * 1.2))
         pedido *= float(getattr(jugador, 'exigencia', 1.0) or 1.0)       # lo deja voluntad.opinion
+    else:
+        pedido = max(base_destino, int(actual * 1.1))
     return int(pedido * MULT_CLAUSULA.get(clausula_mult, 1.0))
 
 
@@ -1189,7 +1241,7 @@ def analizar_contrato(estado: dict, neg: dict) -> Optional[str]:
     correo a los 1-3 días (v0.4.26.0; antes, la próxima jornada: contraofertas.resolver_analisis). None = rechazo normal.
     """
     j, modo, anios = neg['jugador'], neg['modo'], int(neg['anios'])
-    pedido = salario_pedido(j, modo, neg['clausula_mult'])
+    pedido = salario_pedido(j, modo, neg['clausula_mult'], estado=estado, club=neg.get('club'))
     if not int(pedido * UMBRAL_ANALISIS) <= int(neg['salario']) < pedido:
         return None
     if not 1 <= anios <= 5 or (j.edad >= EDAD_CONTRATO_CORTO and anios > ANIOS_MAX_VETERANO):
@@ -1247,12 +1299,22 @@ def iniciar_negociacion(estado: dict, jugador, club, modo: str, volver: str) -> 
     """Prepara estado['neg'] para negociacion_screen y devuelve el nombre de la pantalla."""
     from alpha_football.finanzas import asegurar_contrato
     asegurar_contrato(jugador)
+    try:
+        from alpha_football import voluntad
+        if modo == 'fichaje':
+            voluntad.opinion(estado, jugador, club)
+        elif modo == 'renovar' and estado.get('mi_equipo') is not None:
+            t_mi, d_mi = voluntad.liga_de(estado, estado['mi_equipo'])
+            s_mi = voluntad.sueldo_liga(t_mi, d_mi)
+            jugador._ctx_sueldo = (s_mi, s_mi, False)
+    except Exception as e_op:
+        logger.debug(f"iniciar_negociacion: sin contexto de opinión/sueldo: {e_op}")
     anios = 2 if jugador.edad >= EDAD_CONTRATO_CORTO else 3
     estado['neg'] = {
         'jugador': jugador, 'club': club, 'modo': modo, 'volver': volver,
         'etapa': 'club' if modo in ('fichaje', 'prestamo') and club is not None else 'jugador',
         'monto': precio_fichaje(jugador) if club is not None else 0,
-        'salario': int(salario_pedido(jugador, modo, 2.0) * 0.9), 'anios': anios,
+        'salario': int(salario_pedido(jugador, modo, 2.0, estado=estado, club=club) * 0.9), 'anios': anios,
         'clausula_mult': 2.0, 'msg': None,
     }
     if modo == 'prestamo':

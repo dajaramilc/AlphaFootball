@@ -63,6 +63,8 @@ _2A_ALTO = [24, 12, 6, 3, 3, 1.6]
 _2A_MEDIO = [12, 6, 3, 1.6, 1.6, 1]
 _2A_BAJO = [6, 3, 1.6, 1, 1, .6]
 _2A_MINIMO = [4, 2, 1, .6, .6, .4]
+# Multiplicador de sueldos por liga (solo 1.ª división; las demás 1.0).
+SUELDO_LIGA = {'arabia': 3.0, 'mls': 2.0}
 # Economía de cada liga. 'presupuesto' y 'factor_ingresos': (1ª, 2ª); el presupuesto va en millones, del club
 # de 2 estrellas al de 5. 'cupos' = plazas a su copa internacional (0 = no tiene). 'fuerza' = tope de media.
 ECONOMIA = {
@@ -86,10 +88,10 @@ ECONOMIA = {
                   'bono': (_BONO_ALTO, _2A_MEDIO)},
     'francia':   {'presupuesto': ((20, 150), (2, 9)), 'factor_ingresos': (1.0, 5.8), 'fuerza': 85, 'cupos': 4,
                   'bono': (_BONO_ALTO, _2A_BAJO)},
-    'arabia':    {'presupuesto': ((50, 200), None), 'factor_ingresos': (.85, None), 'fuerza': 82, 'cupos': 0,
-                  'factor_sueldo': 2.0, 'bono': (_BONO_TOP, None)},
-    'mls':       {'presupuesto': ((8, 40), None), 'factor_ingresos': (1.5, None), 'fuerza': 78, 'cupos': 0,
-                  'bono': (_BONO_MEDIO, None)},
+    'arabia':    {'presupuesto': ((50, 200), None), 'factor_ingresos': (1.40, None), 'fuerza': 82, 'cupos': 0,
+                  'factor_sueldo': SUELDO_LIGA['arabia'], 'bono': (_BONO_TOP, None)},
+    'mls':       {'presupuesto': ((8, 40), None), 'factor_ingresos': (3.1, None), 'fuerza': 78, 'cupos': 0,
+                  'factor_sueldo': SUELDO_LIGA['mls'], 'bono': (_BONO_MEDIO, None)},
 }
 PRESUPUESTO_RANGO = {(t, d): (int(r[0] * _M), int(r[1] * _M))
                      for t, e in ECONOMIA.items() for d, r in enumerate(e['presupuesto'], 1) if r}

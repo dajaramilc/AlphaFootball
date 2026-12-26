@@ -11,6 +11,8 @@ from __future__ import annotations
 import random
 from typing import Any, Optional
 
+from alpha_football.paises import SUELDO_LIGA
+
 FIGURA = 83                  # desde esta media el jugador elige: no baja de escalón porque le paguen
 MARGEN_FIGURA = 5            # una figura acepta clubes con cartel hasta su media menos esto
 VETERANO = 33                # desde esta edad acepta una liga menor si es la de su país, Arabia o Estados Unidos
@@ -21,6 +23,40 @@ QUIETUD_DEBUT = 0.30         # en la primera ventana de la carrera las figuras a
 LOCURA = 0.012               # por ventana: la figura que rompe la lógica y se va a un club menor (no en la primera)
 MARGEN_LOCURA = 15           # aun así, el club no puede estar más lejos que esto de su media
 QUIETUD_GRANDE = 0.40        # el que ya está en un club de élite se mueve menos
+EDAD_TENTACION = 30          # desde esta edad el sueldo alto pesa mucho más
+EDAD_FIGURA_JOVEN = 27       # figura joven (< 27 y media >= FIGURA) en club de élite casi nunca cede al dinero
+PROB_SUELDO_FIGURA_ARABIA = 0.25   # 30+ atraído por Arabia cuando el cartel no alcanza
+PROB_SUELDO_FIGURA_MLS = 0.15      # 30+ atraído por MLS cuando el cartel no alcanza
+PROB_SUELDO_FIGURA_JOVEN = 0.03    # figura < 30 cuando el cartel no alcanza
+CARTEL_ELITE = 82            # club de élite: las figuras jóvenes casi nunca lo dejan por sueldo
+CARTEL_BAJO = 74             # club de cartel bajo: más fácil que el sueldo los convenza
+
+
+def sueldo_liga(tipo: str, division: int = 1) -> float:
+    """Multiplicador de sueldo de la liga (solo 1.ª división; las demás 1.0)."""
+    try:
+        if int(division or 1) != 1:
+            return 1.0
+        return float(SUELDO_LIGA.get(str(tipo or ''), 1.0))
+    except Exception:
+        return 1.0
+
+
+def texto_sueldo(tipo_c: str, tipo_v: str = '', div_c: int = 1, div_v: int = 1) -> str:
+    """Frase corta cuando la liga compradora paga mucho más que la actual (vacía si no)."""
+    try:
+        sc = sueldo_liga(tipo_c, div_c)
+        sv = sueldo_liga(tipo_v, div_v) if tipo_v else 1.0
+        if sc <= sv or sv <= 0:
+            return ""
+        ratio = sc / sv
+        if ratio >= 2.5:
+            return "le triplican el sueldo"
+        if ratio >= 1.8:
+            return "le duplican el sueldo"
+        return "le suben fuerte el sueldo"
+    except Exception:
+        return ""
 
 
 def cartel(club: Any, tipo: str, division: int = 1, nivel: Optional[int] = None) -> float:
@@ -69,16 +105,60 @@ def ganas(jugador: Any, vendedor: Any, tipo_v: str, div_v: int, comprador: Any, 
     media, edad = int(jugador.overall), int(getattr(jugador, 'edad', 27) or 27)
     cartel_c = cartel(comprador, tipo_c, div_c)
     retiro = es_retiro(jugador, tipo_c, tipo_v)
+    sueldo_c = sueldo_liga(tipo_c, div_c)
+    sueldo_v = sueldo_liga(tipo_v, div_v) if vendedor is not None else 1.0
+    salto_sueldo = sueldo_c / sueldo_v if sueldo_v > 0 else sueldo_c
+    frase_sueldo = texto_sueldo(tipo_c, tipo_v if vendedor is not None else '', div_c, div_v if vendedor is not None else 1)
     if (vendedor is not None and cartel_c >= media - MARGEN_LOCURA and not es_clasico(vendedor, comprador)
             and locura(jugador, estado)):
         return 0.8, ""
-    if media >= FIGURA and cartel_c < media - MARGEN_FIGURA and not retiro:
-        return 0.0, "busca un club de más nivel"
     juega = _titular(comprador, media, jugador.posicion)
+    if media >= FIGURA and cartel_c < media - MARGEN_FIGURA and not retiro:
+        if salto_sueldo <= 1.0:
+            return 0.0, "busca un club de más nivel"
+        if vendedor is not None and es_clasico(vendedor, comprador) and not getattr(jugador, 'pide_salir', False):
+            return 0.0, "no va a jugar en el rival de siempre"
+        cartel_v = cartel(vendedor, tipo_v, div_v) if vendedor is not None else 0.0
+        jugaba = _titular(vendedor, media, jugador.posicion, jugador) if vendedor is not None else False
+        if edad >= EDAD_TENTACION:
+            p_fig = PROB_SUELDO_FIGURA_ARABIA if salto_sueldo >= 2.5 else PROB_SUELDO_FIGURA_MLS
+            if getattr(jugador, 'personalidad', '') == 'mercenario':
+                p_fig += 0.10
+            if vendedor is not None and not jugaba:
+                p_fig += 0.08
+            if vendedor is not None and cartel_v < CARTEL_BAJO:
+                p_fig += 0.08
+            if getattr(jugador, 'pide_salir', False) or getattr(jugador, 'transferible', False):
+                p_fig += 0.10
+            if 0 < int(getattr(jugador, 'contrato_anios', 0) or 0) <= 1:
+                p_fig += 0.05
+            if not juega:
+                p_fig *= 0.5
+            return max(0.0, min(0.65, p_fig)), frase_sueldo or "el sueldo lo tienta"
+        p_fig = PROB_SUELDO_FIGURA_JOVEN
+        if salto_sueldo < 2.5:
+            p_fig *= 0.7
+        if edad < EDAD_FIGURA_JOVEN and vendedor is not None and cartel_v >= CARTEL_ELITE:
+            p_fig *= 0.35
+        else:
+            if getattr(jugador, 'personalidad', '') == 'mercenario':
+                p_fig += 0.02
+            if vendedor is not None and (not jugaba or cartel_v < CARTEL_BAJO):
+                p_fig += 0.03
+        if not juega:
+            p_fig *= 0.5
+        return max(0.0, min(0.12, p_fig)), frase_sueldo or "solo iría por el sueldo"
     if vendedor is None:
         if cartel_c < media - 12 and not retiro:
+            if salto_sueldo > 1.0:
+                p_libre = ((PROB_SUELDO_FIGURA_ARABIA if salto_sueldo >= 2.5 else PROB_SUELDO_FIGURA_MLS)
+                           if edad >= EDAD_TENTACION else PROB_SUELDO_FIGURA_JOVEN)
+                return p_libre, frase_sueldo or "el sueldo lo tienta"
             return 0.0, "busca un club de más nivel"
-        return (0.9 if juega else 0.5), "" if juega else "cree que no va a jugar"
+        p_libre = 0.9 if juega else 0.5
+        if salto_sueldo > 1.0:
+            p_libre = min(1.0, p_libre + 0.12 * (salto_sueldo - 1.0))
+        return p_libre, "" if juega else "cree que no va a jugar"
     cartel_v = cartel(vendedor, tipo_v, div_v)
     if edad >= ULTIMO_BAILE and cartel_c > cartel_v + 4 and not _de_su_pais(jugador, tipo_c):
         return 0.0, "a su edad no quiere volver a empezar"
@@ -101,6 +181,26 @@ def ganas(jugador: Any, vendedor: Any, tipo_v: str, div_v: int, comprador: Any, 
         p += 0.10
     if 0 < int(getattr(jugador, 'contrato_anios', 0) or 0) <= 1:
         p += 0.10
+    if salto_sueldo > 1.0:
+        escala = salto_sueldo - 1.0
+        figura_joven_elite = (media >= FIGURA and edad < EDAD_FIGURA_JOVEN and cartel_v >= CARTEL_ELITE)
+        if figura_joven_elite:
+            # Figura joven en club de élite: el sueldo casi nunca la convence de bajar escalón
+            p = min(PROB_SUELDO_FIGURA_JOVEN, max(0.0, p) + 0.01) if delta < 0 else p + 0.02
+        else:
+            bono = 0.08 * escala
+            if edad >= EDAD_TENTACION:
+                bono += 0.10 * min(2.0, escala)
+            if getattr(jugador, 'personalidad', '') == 'mercenario':
+                bono += 0.10
+            if not jugaba:
+                bono += 0.08
+            if cartel_v < CARTEL_BAJO:
+                bono += 0.08
+            p_antes = p
+            p += bono
+            if bono >= 0.08 and (delta < 3 or p_antes < 0.5) and motivo != "cree que no va a jugar":
+                motivo = frase_sueldo or "el sueldo lo tienta"
     return max(0.0, min(1.0, p)), motivo
 
 
@@ -145,7 +245,8 @@ def elegir_destino(jugador: Any, vendedor: Any, tipo_v: str, div_v: int, clubes:
     if not clubes:
         return None
     pesos = [ganas(jugador, vendedor, tipo_v, div_v, c, t, 1, estado)[0] for c, t in clubes]
-    pesos = [p if abs(cartel(c, t) - jugador.overall) <= 12 or es_retiro(jugador, t, tipo_v) else 0
+    pesos = [p if abs(cartel(c, t) - jugador.overall) <= 12 or es_retiro(jugador, t, tipo_v)
+             or sueldo_liga(t, 1) > sueldo_liga(tipo_v, div_v) else 0
              for p, (c, t) in zip(pesos, clubes)]
     if sum(pesos) > 0:
         return azar.choices(clubes, weights=pesos)[0]
@@ -194,6 +295,17 @@ def opinion(estado: Optional[dict], jugador: Any, club: Any) -> dict:
         return libre
     tipo_c, div_c = liga_de(estado, mi)
     tipo_v, div_v = liga_de(estado, club) if club is not None else ('', 1)
+    sueldo_c = sueldo_liga(tipo_c, div_c)
+    sueldo_v = sueldo_liga(tipo_v, div_v) if club is not None else 1.0
+    salto_sueldo = sueldo_c / sueldo_v if sueldo_v > 0 else sueldo_c
+    vuelve_mas_fuerte = False
+    try:
+        if club is not None and sueldo_v > sueldo_c and int(div_c or 1) == 1:
+            from alpha_football.market import fuerza_liga
+            vuelve_mas_fuerte = fuerza_liga(tipo_c) > fuerza_liga(tipo_v)
+    except Exception:
+        vuelve_mas_fuerte = False
+    jugador._ctx_sueldo = (sueldo_c, sueldo_v, vuelve_mas_fuerte)
     p, motivo = ganas(jugador, club, tipo_v, div_v, mi, tipo_c, div_c, estado)
     faltan = jugador.overall - MARGEN_FIGURA - cartel(mi, tipo_c, div_c)
     if p <= 0 and "nivel" in motivo:
@@ -208,13 +320,29 @@ def opinion(estado: Optional[dict], jugador: Any, club: Any) -> dict:
                    'texto': f"No quiere ir: busca un club más grande (sube {round(faltan - CONVENCIBLE)} puntos tu once)"}
     elif p <= 0 and "edad" in motivo:
         res = {'quiere': False, 'texto': "No quiere ir: a su edad no quiere volver a empezar", 'exigencia': 1.0}
+    elif (salto_sueldo > 1.0 and jugador.overall >= FIGURA and faltan > 0
+          and not es_retiro(jugador, tipo_c, tipo_v) and p < 0.10):
+        # Figura joven frente a un club de Arabia/MLS: casi siempre rechaza pese al sueldo
+        semilla = f"sueldo_contigo|{estado.get('temporada', 1)}|{_ventana(estado)}|{jugador.nombre_completo}|{mi.nombre}"
+        if faltan <= CONVENCIBLE:
+            res = {'quiere': True, 'texto': "Le brillaron los ojos con el sueldo", 'exigencia': 1.25}
+        elif random.Random(semilla).random() < p:
+            res = {'quiere': True, 'texto': "Le brillaron los ojos con el sueldo", 'exigencia': 1.1}
+        else:
+            res = {'quiere': False, 'exigencia': 1.0,
+                   'texto': f"No quiere ir: busca un club más grande (sube {round(faltan - CONVENCIBLE)} puntos tu once)"}
+    elif salto_sueldo > 1.0:
+        exigencia = round(1.0 + max(0.0, 0.35 - p), 2)
+        texto = ("Pide más sueldo: cree que no va a jugar" if motivo == "cree que no va a jugar" and p < 0.25
+                 else "Le brillaron los ojos con el sueldo")
+        res = {'quiere': True, 'exigencia': exigencia, 'texto': texto}
     else:
         exigencia = round(1.0 + max(0.0, 0.5 - p), 2)
         res = {'quiere': True, 'exigencia': exigencia,
                'texto': "Le gusta tu club" if exigencia <= 1.05 or not motivo
                else f"Pide más sueldo: {motivo}"}
     if res['quiere'] and not es_retiro(jugador, tipo_c, tipo_v) and "proyecto" not in res['texto']:
-        _mirar_escalon(jugador, mi, res)
+        _mirar_escalon(jugador, mi, res, salto_sueldo=salto_sueldo)
         from alpha_football import capitan
         if jugador.overall >= FIGURA_MIRA_CINTA and res['quiere'] and capitan.falta(estado) >= 2 and res['exigencia'] < RECARGO_CONVENCER:
             if res['texto'].startswith("Le gusta"):
@@ -224,11 +352,13 @@ def opinion(estado: Optional[dict], jugador: Any, club: Any) -> dict:
     return res
 
 
-def _mirar_escalon(jugador: Any, mi: Any, res: dict) -> None:
+def _mirar_escalon(jugador: Any, mi: Any, res: dict, salto_sueldo: float = 1.0) -> None:
     """Un buen once no basta: la figura también mira el tamaño del club (crecimiento.py). Con un escalón de menos pide
     más; con dos, ni contesta. Un capitán de mucho mando vale por un escalón."""
     from alpha_football import crecimiento as CRE
     pide, tiene = CRE.escalon_pedido(jugador.overall), CRE.escalon(mi)
+    if salto_sueldo > 1.0 and int(getattr(jugador, 'edad', 27) or 27) >= EDAD_TENTACION:
+        pide -= 1                                                 # el sueldo de Arabia/MLS vale un escalón para 30+
     if tiene >= pide:
         return
     from alpha_football import capitan
