@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 ALPHA FOOTBALL — Aviso de música no instalada (v0.4.24.0). Overlay modal que main.py abre al iniciar cuando
-la carpeta de música no tiene ninguna pista reproducible, y que explica cómo conseguirla: OPCIONES > IMPORTAR
-MÚSICA o copiar archivos a la carpeta `music`. No es una pantalla: main le entrega los eventos
+no hay nada que pueda sonar, y que explica cómo conseguirlo: OPCIONES > AGREGAR MÚSICA o copiar archivos a la
+carpeta `music`. Si el jugador quitó a propósito las canciones del juego, no sale. No es una pantalla: main le entrega los eventos
 (`manejar_evento`, que consume teclas y clics) y lo dibuja al final del frame (`dibujar`).
 Teclado: Enter / Espacio / Esc cierran. Se cierra solo si aparece música (p. ej. la descarga automática).
 """
@@ -51,7 +51,7 @@ def activo(estado: dict) -> bool:
 def preparar(estado: dict) -> None:
     """Llamar tras `audio.init_audio()`: deja el aviso abierto si no hay música reproducible."""
     try:
-        if not audio.hay_musica():
+        if not audio.hay_musica() and not audio.originales(todas=True):
             estado['aviso_musica'] = True
     except Exception as e:
         logger.error(f"No se pudo comprobar si hay música: {e}")
@@ -141,13 +141,12 @@ def dibujar(screen, estado: dict, mouse_pos: Optional[tuple] = None) -> None:
         x, ancho = R_PANEL.x + 28, R_PANEL.w - 156
         y = _lineas(screen, "El juego no encontró canciones en su carpeta de música y va a sonar en silencio. "
                             "Para tener música:", x, R_PANEL.y + 80, ancho, 'md', 'blanco', 2, 30)
-        y = _lineas(screen, "1. Entra a OPCIONES → IMPORTAR MÚSICA, pega la URL de un video de YouTube (o escribe "
+        y = _lineas(screen, "1. Entra a Opciones, Agregar música, pega la URL de un video de YouTube (o escribe "
                             "el nombre de la canción) y pulsa BAJAR o BUSCAR.", x, y + 16, ancho, 'sm', 'blanco', 3, 24)
         y = _lineas(screen, "2. O copia tus propios archivos .mp3, .wav, .ogg o .m4a a esta carpeta:",
                     x, y + 12, R_PANEL.w - 56, 'sm', 'blanco', 2, 24)
         y = _lineas(screen, audio.MUSIC_DIR, x + 16, y + 4, ancho - 16, 'sm', 'azul', 2, 24)
-        _lineas(screen, "El juego también intenta bajar una lista inicial por su cuenta cuando hay internet. "
-                        "Este aviso se cierra solo en cuanto aparezca música.",
+        _lineas(screen, "Este aviso se cierra solo en cuanto aparezca música.",
                 x, y + 16, ancho, 'sm', 'verde', 3, 24)
         draw_button(screen, R_OPCIONES, "ABRIR OPCIONES", R_OPCIONES.collidepoint(mouse_pos))
         draw_button(screen, R_CARPETA, "ABRIR CARPETA", R_CARPETA.collidepoint(mouse_pos))

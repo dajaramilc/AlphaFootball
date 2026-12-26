@@ -551,9 +551,14 @@ def _ayuda_opciones(estado: dict) -> list:
     from alpha_football.ui import options_screen as O
     r = O.rects_opciones()
     if estado.get('opt_view') == 'playlist':
+        r = {**r, **O.opciones_musica.rects()}
         return [
-            (r['canciones'], "Canciones", "Pistas descargadas en la carpeta de música. BORRAR elimina la pista."),
-            (_union([r['prev'], r['next']]), "Páginas", "Anterior / siguiente página de la playlist (también ← →)."),
+            (r['input'], "Buscar o pegar", "Escribe el nombre de la canción o pega su enlace con Ctrl+V."),
+            (r['descargar'], "Buscar o bajar", "Busca por nombre o baja el enlace (también Enter en el campo)."),
+            (r['resultados'], "Resultados", "Elige uno y se baja solo."),
+            (r['carpeta'], "Tus archivos", "Abre la carpeta: lo que copies ahí entra a la lista."),
+            (r['canciones'], "Lo que suena", "Poner la toca ya. Quitar pide un segundo toque; una tuya se borra del disco."),
+            (_union([r['prev'], r['next'], r['recuperar']]), "Páginas", "Pasa de página (← →) o recupera las canciones del juego."),
             (r['volver'], "Volver", "Regresa a las opciones (también ESC)."),
         ]
     return [
@@ -565,11 +570,10 @@ def _ayuda_opciones(estado: dict) -> list:
         (r['animaciones'], "Menos movimiento", "Sin transiciones, temblores ni parpadeos."),
         (r['explicaciones'], "Explicaciones", "El cartel que explica un dato al quedarte quieto encima."),
         (r['sonidos'], "Sonidos", "Los efectos del menú y el grito de gol de la hinchada. Siguen el volumen del juego."),
-        (r['input'], "Importar canción", "Pega (Ctrl+V) un enlace o escribe un nombre para buscar y descargar."),
-        (r['descargar'], "Descargar", "Descarga el enlace o busca por nombre (también Enter en el campo)."),
-        (r['resultados'], "Resultados", "Si buscaste por nombre, clic en un resultado para descargarlo."),
+        (r['importar'], "Agregar música", "Busca por nombre, pega un enlace o copia tus archivos."),
+        (r['siguiente'], "Siguiente", "Pasa a otra canción."),
         (r['volver'], "Volver", "Regresa a la pantalla anterior (también ESC)."),
-        (r['playlist'], "Ver playlist", "Lista de canciones descargadas, con opción de borrarlas."),
+        (r['playlist'], "Ver y quitar", "La lista de lo que suena: las tuyas y las del juego."),
     ] + ([(r['guardar'], "Guardar", "Guarda la partida en uno de los 5 slots (solo en carrera).")]
          if 'guardar' in O.items_opciones(estado) else [])
 

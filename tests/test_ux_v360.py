@@ -131,8 +131,9 @@ def test_opciones_teclado():
     items = O.items_opciones(e)          # v4.2.0: en carrera incluye GUARDAR
     key(pygame.K_UP); O.render(screen, e); assert e['opt_foco'] == len(items) - 1
     e['opt_foco'] = items.index('importar')
-    key(pygame.K_RETURN); O.render(screen, e); assert e['opt_input_activo']
+    key(pygame.K_RETURN); O.render(screen, e); assert e['opt_input_activo'] and e['opt_view'] == 'playlist'
     key(pygame.K_ESCAPE); O.render(screen, e); assert not e['opt_input_activo']      # Esc suelta el campo
+    key(pygame.K_ESCAPE); O.render(screen, e); assert e['opt_view'] == 'main'
     e['opt_foco'] = items.index('playlist')
     key(pygame.K_RETURN); O.render(screen, e); assert e['opt_view'] == 'playlist'
     key(pygame.K_ESCAPE); O.render(screen, e); assert e['opt_view'] == 'main'

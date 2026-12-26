@@ -29,6 +29,8 @@ BASES_ANTERIORES = {'8257baa031e1465b3023df4a3e5b111b', 'a86703aec68e93bdfa441ee
                     'c893711b66063af7d515f1c4a039f5d4', '97b56c14fce1fb4050f287904fb3ab90',
                     '6c7e757f412ab9a72f2a75ba092285a4', '66269145cacaf12d6093fecc5116383d',
                     'ccf1e7ff4ff0938480951d7e0c9438f5', 'def158dd9a4a7ef5c576828fedb85947'}
+# md5 (sin \r) de la lista de enlaces que traían las versiones hasta la 0.6.0.3: la cambian las canciones del juego
+LISTA_ANTERIOR = '4c58f39b71121cf00076b4d8fafb6397'
 
 
 def congelado() -> bool:
@@ -126,6 +128,21 @@ def renovar_base(carpeta: Path) -> bool:
         return False
 
 
+def renovar_lista(carpeta: Path) -> bool:
+    """Cambia musica.txt por la de esta versión si sigue siendo la que traía el juego. Las canciones ya bajadas se quedan."""
+    final = Path(carpeta) / 'musica.txt'
+    try:
+        if not final.exists() or hashlib.md5(final.read_bytes().replace(b'\r', b'')).hexdigest() != LISTA_ANTERIOR:
+            return False
+        temporal = final.with_name('musica.txt.tmp')
+        shutil.copyfile(raiz_juego() / 'musica.txt', temporal)
+        os.replace(temporal, final)
+        return True
+    except OSError as e:
+        logger.error(f"rutas: no se pudo renovar musica.txt: {e}")
+        return False
+
+
 def renombrar_clubes(carpeta: Path) -> bool:
     """Una base con cambios del jugador no se reemplaza, pero sus clubes toman el nombre de esta versión."""
     from alpha_football.data import renombrados
@@ -155,5 +172,6 @@ def preparar() -> None:
     destino.mkdir(parents=True, exist_ok=True)
     _sembrar(destino)
     renovar_base(destino)
+    renovar_lista(destino)
     renombrar_clubes(destino)
     os.chdir(destino)

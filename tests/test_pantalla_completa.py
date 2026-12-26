@@ -31,7 +31,7 @@ def test_boton_alterna_y_guarda():
 
 def test_teclado_y_orden():
     e = {'mi_equipo': object(), 'pantalla_completa': False}
-    assert O.items_opciones(e) == [*O.ITEMS_OPCIONES[:-1], 'guardar', 'playlist']
+    assert O.items_opciones(e) == [*O.ITEMS_OPCIONES[:-1], 'guardar', 'volver']
     assert O.items_opciones({}) == O.ITEMS_OPCIONES
     e['opt_foco'] = O.items_opciones(e).index('pantalla')
     pygame.event.clear()

@@ -31,6 +31,11 @@ logger = logging.getLogger(__name__)
 PROJECT_ROOT = str(rutas.carpeta_datos())
 MUSIC_DIR = os.path.normpath(os.path.join(PROJECT_ROOT, "music"))
 
+# Las canciones que vienen con el juego (canciones.json trae su título, autor y licencia). No se copian a la carpeta del
+# jugador: si las quita, se anota en sus preferencias y no vuelven ni con una versión nueva.
+MUSICA_DEL_JUEGO = os.path.join(str(rutas.raiz_juego()), 'alpha_football', 'assets', 'musica')
+_EXT_REPRODUCIBLE = (".mp3", ".wav", ".ogg", ".m4a")
+
 PLAYLIST: list[str] = []
 CURRENT_VOLUME = 0.5
 IS_PLAYING = False
@@ -256,25 +261,60 @@ def _convertir_audios_existentes(ffmpeg_exe: str) -> None:
 
 
 
-def _actualizar_playlist() -> None:
-    """
-    Escanea el directorio absoluto de música en busca de archivos de audio reproducibles
-    y los almacena en orden aleatorio (shuffle).
-    """
-    global PLAYLIST
+def originales(todas: bool = False) -> list:
+    """Las canciones que trae el juego: [{'ruta', 'archivo', 'titulo', 'artista'}]. Sin las que el jugador quitó,
+    salvo con `todas`."""
     try:
-        if os.path.exists(MUSIC_DIR):
-            # Formatos de audio soportados por pygame.mixer.music
-            extensiones = (".mp3", ".wav", ".ogg", ".m4a")
-            PLAYLIST = [
-                os.path.normpath(os.path.join(MUSIC_DIR, f))
-                for f in os.listdir(MUSIC_DIR)
-                if f.lower().endswith(extensiones)
-            ]
-            random.shuffle(PLAYLIST)
-            logger.info(f"Playlist actualizada: {len(PLAYLIST)} pistas encontradas en {MUSIC_DIR}.")
+        with open(os.path.join(MUSICA_DEL_JUEGO, 'canciones.json'), encoding='utf-8') as f:
+            datos = json.load(f)
+        quitadas = () if todas else cargar_preferencias().get('canciones_quitadas') or ()
+        lista = [{**d, 'ruta': os.path.normpath(os.path.join(MUSICA_DEL_JUEGO, d['archivo']))}
+                 for d in datos if d['archivo'] not in quitadas]
+        return [d for d in lista if os.path.isfile(d['ruta'])]
+    except Exception as e:
+        logger.warning(f"No se pudieron leer las canciones del juego: {e}")
+        return []
+
+
+def es_original(ruta: str) -> bool:
+    return os.path.normpath(os.path.dirname(ruta)) == os.path.normpath(MUSICA_DEL_JUEGO)
+
+
+def recuperar_originales() -> None:
+    """Devuelve a la lista las canciones del juego que el jugador había quitado."""
+    guardar_preferencias({'canciones_quitadas': []})
+    _actualizar_playlist()
+    start_music()
+
+
+def canciones() -> list:
+    """Todo lo que puede sonar, ordenado: primero lo del jugador y al final lo del juego.
+    [{'ruta', 'titulo', 'artista', 'original'}]"""
+    try:
+        propias = [os.path.normpath(os.path.join(MUSIC_DIR, f)) for f in os.listdir(MUSIC_DIR)
+                   if f.lower().endswith(_EXT_REPRODUCIBLE)]
+    except OSError:
+        propias = []
+    propias.sort(key=lambda r: os.path.basename(r).lower())
+    return [{'ruta': r, 'titulo': _titulo_legible(r), 'artista': '', 'original': False} for r in propias] + \
+           [{'ruta': d['ruta'], 'titulo': d['titulo'], 'artista': d.get('artista', ''), 'original': True} for d in originales()]
+
+
+def _actualizar_playlist() -> None:
+    """Junta las canciones del jugador (carpeta de música) con las del juego, en orden aleatorio."""
+    global PLAYLIST
+    lista = [d['ruta'] for d in originales()]
+    try:
+        lista += [os.path.normpath(os.path.join(MUSIC_DIR, f)) for f in os.listdir(MUSIC_DIR)
+                  if f.lower().endswith(_EXT_REPRODUCIBLE)]
+    except FileNotFoundError:
+        pass
     except Exception as e:
         logger.error(f"Error al escanear la carpeta de musica en {MUSIC_DIR}: {e}")
+    random.shuffle(lista)
+    PLAYLIST = lista
+    logger.info(f"Playlist actualizada: {len(PLAYLIST)} pistas.")
+
 
 def _intentar_instalar_ytdlp(actualizar: bool = False) -> bool:
     """
@@ -338,6 +378,11 @@ def _falta_programa() -> str:
     return f"Instala {' y '.join(faltan)} para descargar música." if faltan else ""
 
 
+def falta_para_descargar() -> str:
+    """Lo que el jugador tiene que instalar antes de poder bajar canciones ('' si nada)."""
+    return _falta_programa() if rutas.congelado() else ""
+
+
 def _ytdlp_externo():
     """Hace las veces del módulo yt_dlp en el ejecutable."""
     programa = shutil.which("yt-dlp")
@@ -387,10 +432,12 @@ def _hay_audio_en_carpeta() -> bool:
 
 
 def hay_musica() -> bool:
-    """True si la carpeta de música tiene al menos una pista que el reproductor puede sonar
+    """True si hay algo que pueda sonar: una canción del juego o una pista reproducible en la carpeta de música
     (no cuentan los .webm/.opus sin convertir, el manifiesto ni ffmpeg.exe)."""
+    if originales():
+        return True
     try:
-        return any(f.lower().endswith((".mp3", ".wav", ".ogg", ".m4a")) for f in os.listdir(MUSIC_DIR))
+        return any(f.lower().endswith(_EXT_REPRODUCIBLE) for f in os.listdir(MUSIC_DIR))
     except Exception:
         return False
 
@@ -596,7 +643,8 @@ def descargar_url_async(url: str) -> None:
                 _DOWNLOAD_STATUS = {"activo": True, "mensaje": "Descargando…"}
                 _bajar(_ytdlp_recargado())
             _actualizar_playlist()
-            _DOWNLOAD_STATUS = {"activo": False, "mensaje": "¡Listo! Pista agregada a la música."}
+            start_music()                    # si estaba en silencio por falta de canciones
+            _DOWNLOAD_STATUS = {"activo": False, "mensaje": "¡Listo! Canción agregada."}
         except Exception as e:
             logger.error(f"Error al descargar la URL '{target_url}': {e}")
             _DOWNLOAD_STATUS = {"activo": False, "mensaje": "Falló la descarga (el juego sigue normal)."}
@@ -716,6 +764,8 @@ _PREFS_DEFECTO = {"volumen": 0.5, "musica_activada": True, "liga_por_defecto": N
                   "animaciones": True,            # apagadas: sin corte de tinta, el menú muestra un jugador quieto y no hay entrada
                   "texto_grande": False,          # lectura fácil: letra chica más grande
                   "daltonicos": False,            # lectura fácil: símbolo o trama además del color
+                  "canciones_quitadas": [],       # las del juego que el jugador borró
+                  "presentar_musica": True,       # la pantalla negra que presenta la música antes de la intro
                   "ultima_intro": None}           # la variante de la intro que salió la última vez
 
 def cargar_preferencias() -> dict:
@@ -801,6 +851,10 @@ def _titulo_legible(ruta: str) -> str:
     disponible) y, si no, embellece el nombre de archivo (quita guiones bajos y sufijos
     tipo '(Video Oficial)'). Fail-soft: si algo falla, devuelve el nombre de archivo.
     """
+    if es_original(ruta):
+        titulo = next((d['titulo'] for d in originales(todas=True) if d['ruta'] == os.path.normpath(ruta)), '')
+        if titulo:
+            return titulo
     base = os.path.splitext(os.path.basename(ruta))[0]
     # 1) Intentar el título de los metadatos (mejor fuente). Mutagen es opcional.
     try:
@@ -843,8 +897,8 @@ def hay_cancion_nueva() -> bool:
     return False
 
 
-def _reproducir_siguiente() -> None:
-    """Carga y reproduce la siguiente pista disponible en la playlist.
+def _reproducir_siguiente(elegida: Optional[str] = None) -> None:
+    """Carga y reproduce la siguiente pista disponible en la playlist, o la `elegida` si está.
 
     v0.8.6: Mantiene una cola _HISTORIAL_CICLO (lista) de las últimas canciones
     reproducidas. Evita que cualquier pista se repita hasta haber reproducido todas
@@ -876,7 +930,7 @@ def _reproducir_siguiente() -> None:
             if not candidatas:
                 candidatas = list(PLAYLIST)
 
-        pista = random.choice(candidatas)
+        pista = elegida if elegida in PLAYLIST else random.choice(candidatas)
         _LAST_PLAYED_TRACK = pista
         
         # Agregar a la cola de historial y aplicar límite
@@ -930,6 +984,29 @@ def next_track() -> None:
     except Exception as e:
         logger.error(f"Error al avanzar a la siguiente pista: {e}")
 
+def pista_actual() -> str:
+    """La ruta de lo que está sonando ('' si no suena nada)."""
+    return os.path.normpath(_LAST_PLAYED_TRACK) if IS_PLAYING and _LAST_PLAYED_TRACK else ''
+
+
+def poner_pista(ruta: str) -> None:
+    """Pone a sonar esa canción ya; al terminar sigue la lista como siempre."""
+    global IS_PLAYING
+    try:
+        if not pygame.mixer.get_init():
+            return
+        ruta = os.path.normpath(ruta)
+        if ruta not in PLAYLIST:
+            _actualizar_playlist()
+        IS_PLAYING = True
+        pygame.mixer.music.set_endevent()
+        pygame.mixer.music.stop()
+        pygame.mixer.music.set_volume(CURRENT_VOLUME)
+        _reproducir_siguiente(ruta)
+    except Exception as e:
+        logger.error(f"No se pudo poner la canción {ruta}: {e}")
+
+
 def set_volume(volumen: float) -> None:
     """Ajusta el volumen global de la música de forma segura."""
     global CURRENT_VOLUME
@@ -951,42 +1028,40 @@ def stop_music() -> None:
         logger.error(f"Error al detener la musica: {e}")
 
 
-def eliminar_pista(ruta: str) -> None:
-    """
-    Elimina físicamente la pista de audio de disco y actualiza la playlist.
-    Si la canción a borrar es la que está sonando actualmente, la avanza primero.
-    Libera el archivo de pygame.mixer.music.unload() para evitar bloqueos en Windows.
-    """
-    global PLAYLIST, _LAST_PLAYED_TRACK
+def _callar() -> None:
+    """Suelta la pista cargada (en Windows, mientras suena no se puede borrar) y no anuncia otra."""
+    global _CURRENT_TRACK_NAME
+    if pygame.mixer.get_init():
+        pygame.mixer.music.set_endevent()
+        pygame.mixer.music.stop()
+        pygame.mixer.music.unload()
+    _CURRENT_TRACK_NAME = ""
+
+
+def eliminar_pista(ruta: str) -> bool:
+    """Quita una canción. La del jugador se borra del disco; la del juego se anota como quitada y no vuelve sola.
+    Si era la que sonaba, pasa a la siguiente (o se queda en silencio si no hay más)."""
+    global IS_PLAYING, _LAST_PLAYED_TRACK
+    ruta = os.path.normpath(ruta)
+    sonaba = ruta == pista_actual()
     try:
-        norm_ruta = os.path.normpath(ruta)
-        # Si es la que está sonando, avanzamos pista
-        if norm_ruta == os.path.normpath(_LAST_PLAYED_TRACK or ""):
-            next_track()
-            
-        # Intentamos borrar directamente
-        try:
-            if os.path.exists(norm_ruta):
-                os.remove(norm_ruta)
-        except OSError:
-            # En Windows, si el mixer tiene cargado el archivo, está bloqueado.
-            # Forzamos una parada, descargamos la pista cargada y borramos.
-            if pygame.mixer.get_init():
-                # Desactivar temporalmente el evento de fin para evitar avance doble al parar la música
-                pygame.mixer.music.set_endevent()
-                pygame.mixer.music.stop()
-                pygame.mixer.music.unload()
-            if os.path.exists(norm_ruta):
-                os.remove(norm_ruta)
-            
-            # Si estaba reproduciéndose música, reanudamos
-            if IS_PLAYING:
-                _actualizar_playlist()
-                _reproducir_siguiente()
-                
-        # Actualizamos la playlist local
-        _actualizar_playlist()
-        logger.info(f"Canción eliminada de disco: {norm_ruta}")
+        if sonaba:
+            _callar()
+        if es_original(ruta):
+            quitadas = list(cargar_preferencias().get('canciones_quitadas') or [])
+            guardar_preferencias({'canciones_quitadas': sorted({*quitadas, os.path.basename(ruta)})})
+        elif os.path.exists(ruta):
+            os.remove(ruta)
+        logger.info(f"Canción quitada: {ruta}")
+        return True
     except Exception as e:
         logger.error(f"Error al intentar eliminar la canción {ruta}: {e}")
-
+        return False
+    finally:
+        _actualizar_playlist()
+        if sonaba:
+            _LAST_PLAYED_TRACK = None
+            if PLAYLIST:
+                _reproducir_siguiente()
+            else:
+                IS_PLAYING = False

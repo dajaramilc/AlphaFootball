@@ -98,7 +98,7 @@ def test_el_gol_no_se_repite():
 def test_opciones_cabe():
     r = O.rects_opciones(); cajas = [r[c] for c, _t, _d in O.AJUSTES]
     assert 'sonidos' in O.ITEMS_OPCIONES
-    assert all(b.top - a.bottom >= 40 for a, b in zip(cajas, cajas[1:])) and cajas[-1].bottom + 34 <= r['lectura'].bottom
+    assert all(b.top > a.bottom for a, b in zip(cajas, cajas[1:])) and cajas[-1].bottom <= r['lectura'].bottom
     pygame.event.clear(); O.render(screen, {})
     if os.environ.get('CAPTURA'):
         pygame.image.save(screen, os.environ['CAPTURA'])

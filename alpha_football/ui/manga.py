@@ -670,12 +670,12 @@ R_VOLVER = pygame.Rect(R_CABECERA.right - 152, R_CABECERA.y + 4, 144, 36)
 
 
 def cabecera(screen, titulo: str, mouse_pos, detalle: str = '', equipo=None, r_volver=R_VOLVER,
-             fin_detalle: Optional[int] = None, t_volver: str = "VOLVER") -> None:
-    """El encabezado de todas las pantallas: barra de tinta, pestaña diagonal con el título, el detalle (con la
+             fin_detalle: Optional[int] = None, t_volver: str = "VOLVER", acento: tuple = PAPEL) -> None:
+    """El encabezado de todas las pantallas: barra de tinta, pestaña diagonal (`acento`) con el título, el detalle (con la
     insignia de `equipo`) y Volver a la derecha. `fin_detalle`: la x donde empiezan otros botones de la barra."""
     pygame.draw.rect(screen, TINTA, R_CABECERA)
     w = fuente(34, 'titulo').size(titulo)[0] + 52
-    tira(screen, (R_CABECERA.x + 8, R_CABECERA.y + 4, w, 36), PAPEL, 14)
+    tira(screen, (R_CABECERA.x + 8, R_CABECERA.y + 4, w, 36), acento, 14)
     texto(screen, titulo, (R_CABECERA.x + 8 + w // 2, R_CABECERA.centery + 1), 34, 'titulo', ancla='center')
     x = R_CABECERA.x + w + 24
     if equipo is not None:

@@ -322,8 +322,8 @@ def test_opciones_sin_mouse():
     audio.descargar_url_async = lambda u: pedidos.append(u)
     try:
         probar_direccion('options_screen', e, '-')
-        ir_a(e, 'IMPORTAR'); cuadro(e, [tecla(pygame.K_RETURN)])
-        assert e['opt_input_activo']
+        ir_a(e, 'AGREGAR MÚSICA'); cuadro(e, [tecla(pygame.K_RETURN)])
+        assert e['opt_input_activo'] and e['opt_view'] == 'playlist'
         cuadro(e, [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_a, mod=0, unicode='a', scancode=0)])
         assert e['opt_url'] == 'a'
         ir_a(e, 'RESULTADO'); cuadro(e, [tecla(pygame.K_RETURN)])

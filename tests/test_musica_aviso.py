@@ -8,6 +8,7 @@ screen = pygame.display.set_mode((1280, 720))
 
 from alpha_football import audio
 from alpha_football.ui import musica_overlay as MO
+audio.MUSICA_DEL_JUEGO = os.path.join(tempfile.gettempdir(), 'no-hay-musica-del-juego')      # aquí se prueba sin las del juego
 
 
 class _Carpeta:

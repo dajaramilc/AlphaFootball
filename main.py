@@ -512,6 +512,8 @@ def main():
             actualizador.adelantar()
             carga = threading.Thread(target=_cargar_durante_la_intro, daemon=True)
             carga.start()
+            from alpha_football.ui import presenta_musica
+            presenta_musica.mostrar(screen, _original_event_get)      # la música que trae el juego y dónde agregar más
             from alpha_football.ui import intro
             intro.reproducir(screen, _original_event_get)
             carga.join()
