@@ -180,12 +180,12 @@ def pendiente_user(estado: dict) -> Optional[dict]:
         return None
 
 
-def registrar_resultado(estado: dict, gl: int, gv: int, penales: Optional[dict] = None) -> None:
+def registrar_resultado(estado: dict, gl: int, gv: int, penales: Optional[dict] = None, prorroga: bool = False) -> None:
     """Resultado de la final ({'a': penales del local, 'b': del visitante} si hubo). No pisa una ya jugada."""
     reg = _reg(estado)
     if not reg.get('anio') or reg.get('jugado'):
         return
-    reg['gl'], reg['gv'], reg['jugado'] = int(gl or 0), int(gv or 0), True
+    reg['gl'], reg['gv'], reg['jugado'], reg['prorroga'] = int(gl or 0), int(gv or 0), True, bool(prorroga)
     if reg['gl'] == reg['gv']:
         pen = penales if isinstance(penales, dict) else None
         if pen is None:
@@ -207,13 +207,15 @@ def _simular(estado: dict, rng=None) -> None:
     rng = rng or random.Random()
     loc, vis = CP.equipo_por_nombre(estado, reg['local']), CP.equipo_por_nombre(estado, reg['visitante'])
     gl = gv = None
+    prorroga = False
     if loc is not None and vis is not None:
         try:
             from alpha_football.engine import simular_partido
             from alpha_football.partido_ctx import stats_de_equipo
             from alpha_football.sanciones import en_competicion
             with en_competicion('copa'):
-                res = simular_partido(loc, vis, con_eventos_caoticos=False)
+                res = simular_partido(loc, vis, con_eventos_caoticos=False, si_empata=lambda a, b: a == b)
+            prorroga = res.ctx is not None and res.ctx.prorroga
             gl, gv = int(res.goles_local), int(res.goles_visitante)
             CP._desarrollo_copa(loc, gl, gv, stats_de_equipo(res.ctx, res.notas, 'l'))
             CP._desarrollo_copa(vis, gv, gl, stats_de_equipo(res.ctx, res.notas, 'v'))
@@ -223,17 +225,19 @@ def _simular(estado: dict, rng=None) -> None:
         d = (CP._ovr(loc) - CP._ovr(vis)) / 20.0 if loc is not None and vis is not None else 0.0
         gl = max(0, int(round(rng.gauss(1.2 + d, 1.0))))
         gv = max(0, int(round(rng.gauss(1.2 - d, 1.0))))
+        if prorroga := gl == gv:
+            gl, gv = gl + max(0, round(rng.gauss(.4 + d / 3, .7))), gv + max(0, round(rng.gauss(.4 - d / 3, .7)))
     pen = None
     if gl == gv:
         pa, pb = CP.penales(CP._ovr(loc) if loc is not None else 75, CP._ovr(vis) if vis is not None else 75, rng)
         pen = {'a': pa, 'b': pb}
-    registrar_resultado(estado, gl, gv, pen)
+    registrar_resultado(estado, gl, gv, pen, prorroga)
 
 
 def marcador(reg: dict) -> str:
     txt = f"{reg.get('local')} {reg.get('gl', 0)}-{reg.get('gv', 0)} {reg.get('visitante')}"
     pen = reg.get('penales')
-    return txt + (f" ({pen['a']}-{pen['b']} en penales)" if isinstance(pen, dict) else "")
+    return txt + (f" ({pen['a']}-{pen['b']} en penales)" if isinstance(pen, dict) else " (en la prórroga)" if reg.get('prorroga') else "")
 
 
 def _cerrar(estado: dict, reg: dict) -> None:

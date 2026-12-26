@@ -1741,10 +1741,10 @@ def _ayuda_partido(estado: dict) -> list:
     if sim == 'medio_tiempo' and not estado.get('sim_descanso_equipo') and not estado.get('sim_tactico_abierto'):
         return [
             (M.R_MARCADOR, "Marcador", "Cómo va el partido y quién ha marcado."),
-            (M.R_DESCANSO_DATOS, "Primer tiempo", "Remates, atajadas, faltas, tarjetas y los mejores de cada equipo hasta ahora."),
-            (M.R_DESCANSO_EQUIPO, "Ajustar mi equipo", "Abre la dirección: formación, estilo y cambios para el segundo tiempo (tecla T)."),
+            (M.R_DESCANSO_DATOS, "Los números", "Remates, atajadas, faltas, tarjetas y los mejores de cada equipo hasta ahora."),
+            (M.R_DESCANSO_EQUIPO, "Ajustar mi equipo", "Abre la dirección: formación, estilo y cambios para lo que sigue (tecla T). En la prórroga tienes un cambio más."),
             (M.R_DESCANSO_RIVAL, "Ver al rival", "Cómo está parado, quién es su figura y por dónde entrarle (tecla R)."),
-            (M.R_DESCANSO_SEGUIR, "Al segundo tiempo", "Sigue con lo que ya tienes puesto (Enter)."),
+            (M.R_DESCANSO_SEGUIR, "A la prórroga" if estado['sim_ctx'].prorroga else "Al segundo tiempo", "Sigue con lo que ya tienes puesto (Enter)."),
         ]
     if sim == 'medio_tiempo' or estado.get('sim_tactico_abierto'):
         return _items_direccion(estado, True)          # dirección en vivo (misma pantalla que DIRECCIÓN)
@@ -1752,7 +1752,7 @@ def _ayuda_partido(estado: dict) -> list:
             and not estado.get('sim_penales_resuelto')):
         return [
             (R(M.R_PENALES.x, M.R_PENALES.y, M.R_PENALES.width, 90), "Definición por penales",
-             "El partido terminó empatado y se define desde el punto penal."),
+             "Ni la prórroga lo resolvió: se define desde el punto penal."),
             (M.R_PENALES_LISTA, "Cobradores",
              "Elige a los cinco primeros, en orden. Nadie repite hasta que pateen todos los que están en la cancha."),
             (M.R_PENALES_DEFINIR, "Definir en penales", "Lanza la tanda con los cobradores elegidos."),

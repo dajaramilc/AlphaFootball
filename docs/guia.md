@@ -118,6 +118,7 @@ A los demás clubes les pasa lo mismo: los que tienen problemas de caja rebajan 
 - **Tu segundo entrenador** lee al rival. Las teclas 6 y 7 aceptan sus consejos y la 8 hace el cambio que pide.
 - **Tácticas por bandas**: por dónde atacas, qué banda cargas atrás y dónde presionas. El rival también lo hace, y el pospartido cuenta por dónde llegó cada uno.
 - **Charla de vestuario** en los partidos importantes. Calmar, exigir o motivar, y cada jugador reacciona según su carácter. Repetir siempre el mismo tono cansa.
+- **Prórroga**: si una llave termina empatada a los 90 se juega media hora más, con un sexto cambio. Si sigue igual, penales.
 - **Penales**: eliges quién patea, a qué lado y a dónde se lanza tu portero. Nadie repite hasta que hayan pateado los once.
 - **Forma**: la flecha de cada jugador dice cómo llega, y cuenta en su rendimiento.
 - **Clásicos y enemigos**: más faltas, más tarjetas y entrada propia.

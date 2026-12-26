@@ -211,6 +211,9 @@ def guardar_al_salir(estado: dict) -> None:
         if estado.get('torneo_libre') or estado.get('reto_partido'):   # cerrando en pleno partido: vuelve la carrera
             from alpha_football.ui import partido_aparte
             partido_aparte.salir(estado)
+        from alpha_football.ui.match_screen import deshacer
+        if deshacer(estado):
+            logger.info("Se cerró en pleno partido: la partida se guarda como estaba antes de jugarlo.")
         
         liga = estado.get('liga')
         mi_equipo = estado.get('mi_equipo')

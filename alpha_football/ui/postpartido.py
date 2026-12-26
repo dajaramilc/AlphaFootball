@@ -12,6 +12,7 @@ from typing import Optional
 
 import pygame
 
+from alpha_football import reloj_partido as RJ
 from alpha_football.partido_ctx import clave, minutos_jugados, nota_en_vivo
 from alpha_football.ui import manga as M
 from alpha_football.ui import navegacion
@@ -41,12 +42,12 @@ def _nombre(j) -> str:
 
 
 def fmt_minuto(minuto) -> str:
-    """El minuto como se lee en la tele: la adición (solo al final) va como 90+X'."""
+    """El minuto como se lee en la tele: la adición (solo al final) va como 90+X' o 120+X'."""
     try:
         m = int(minuto or 0)
     except (TypeError, ValueError):
         return f"{minuto}'"
-    return f"90+{m - 90}'" if m > 90 else f"{m}'"
+    return f"{RJ.texto(m)}'"
 
 
 # ------------------------------------------------------------------ datos
@@ -203,7 +204,7 @@ def armar_datos(estado: dict, modo: str, local, visitante, gl: int, gv: int, ctx
             'modo': modo or 'liga',
             'titulo': (f"{getattr(local, 'corto', None) or local.nombre} {gl} - {gv} "
                        f"{getattr(visitante, 'corto', None) or visitante.nombre}"
-                       + (f"  ({penales} PEN)" if penales else "")),
+                       + (f"  ({penales} PEN)" if penales else "  (prórroga)" if ctx is not None and ctx.prorroga else "")),
             'local': getattr(local, 'nombre', ''), 'visitante': getattr(visitante, 'nombre', ''),
             'filas_l': filas_l, 'filas_v': filas_v,
             'figura': (fig['nombre'], fig['nota']) if fig else None,

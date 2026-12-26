@@ -272,12 +272,16 @@ def _simular(estado: dict, c: dict, r: int, p: dict, rng) -> None:
     a, b = c['clubes'].get(p['local'], (2, 70))[1], c['clubes'].get(p['visitante'], (2, 70))[1]
     d = (a - b) / 12.0
     casa = 0.0 if r == len(c['rondas']) - 1 else 0.2
-    _cerrar_partido(estado, c, r, p, _goles(rng, max(.2, 1.2 + casa + d / 2)), _goles(rng, max(.2, 1.2 - d / 2)),
-                    None, rng)
+    ma, mb = max(.2, 1.2 + casa + d / 2), max(.2, 1.2 - d / 2)
+    gl, gv = _goles(rng, ma), _goles(rng, mb)
+    if prorroga := gl == gv:                 # media hora más, y si sigue igual, penales
+        gl, gv = gl + _goles(rng, ma / 3), gv + _goles(rng, mb / 3)
+    _cerrar_partido(estado, c, r, p, gl, gv, None, rng, prorroga)
 
 
-def _cerrar_partido(estado: dict, c: dict, r: int, p: dict, gl: int, gv: int, penales: Optional[dict], rng) -> None:
-    p['gl'], p['gv'], p['jugado'] = int(gl), int(gv), True
+def _cerrar_partido(estado: dict, c: dict, r: int, p: dict, gl: int, gv: int, penales: Optional[dict], rng,
+                    prorroga: bool = False) -> None:
+    p['gl'], p['gv'], p['jugado'], p['prorroga'] = int(gl), int(gv), True, bool(prorroga)
     if gl == gv:
         if not penales or penales.get('a') == penales.get('b'):
             a, b = CP.penales(c['clubes'].get(p['local'], (2, 70))[1], c['clubes'].get(p['visitante'], (2, 70))[1], rng)
@@ -299,7 +303,7 @@ def _cerrar_partido(estado: dict, c: dict, r: int, p: dict, gl: int, gv: int, pe
 def marcador(p: dict) -> str:
     txt = f"{p.get('local')} {p.get('gl', 0)}-{p.get('gv', 0)} {p.get('visitante')}"
     pen = p.get('penales')
-    return txt + (f" ({pen['a']}-{pen['b']} en penales)" if isinstance(pen, dict) else "")
+    return txt + (f" ({pen['a']}-{pen['b']} en penales)" if isinstance(pen, dict) else " (en la prórroga)" if p.get('prorroga') else "")
 
 
 def _pagar(estado: dict, monto: int, concepto: str) -> None:
@@ -564,7 +568,8 @@ def antes_que(estado: dict, internacional: Optional[dict]) -> Optional[dict]:
         return internacional
 
 
-def registrar_resultado(estado: dict, partido_id: str, gl: int, gv: int, penales: Optional[dict] = None) -> None:
+def registrar_resultado(estado: dict, partido_id: str, gl: int, gv: int, penales: Optional[dict] = None,
+                        prorroga: bool = False) -> None:
     """Resultado de tu partido jugado en vivo. Un partido ya jugado no se pisa."""
     for c in copas(estado).values():
         for r, ronda in enumerate(c.get('rondas') or []):
@@ -572,7 +577,7 @@ def registrar_resultado(estado: dict, partido_id: str, gl: int, gv: int, penales
                 if p['id'] != partido_id:
                     continue
                 if not p['jugado']:
-                    _cerrar_partido(estado, c, r, p, gl, gv, penales, random.Random())
+                    _cerrar_partido(estado, c, r, p, gl, gv, penales, random.Random(), prorroga)
                     _llenar(c)
                     _anotar_fase_user(estado)
                 return

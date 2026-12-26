@@ -17,6 +17,7 @@ from typing import Any, Optional
 
 import pygame
 
+from alpha_football import reloj_partido as RJ
 from alpha_football.ui import esqueleto as E
 from alpha_football.ui import gol_grito as GR
 from alpha_football.ui import manga as M
@@ -127,7 +128,7 @@ def tono_de(lado: str, mio: Optional[str], antes: tuple, minuto: int) -> str:
 def lema(lado: str, antes: tuple, minuto: int, maximo_en_contra: int, goles_suyos: int, en_contra: bool = False) -> str:
     """Lo que hace especial al gol, si algo lo hace especial."""
     a, b = antes if lado == 'l' else antes[::-1]
-    reloj = f"90+{minuto - 90}'" if minuto > 90 else f"{minuto}'"
+    reloj = f"{RJ.texto(minuto)}'"
     if a == b and maximo_en_contra >= 2:
         return "¡REMONTADA COMPLETA!"
     if minuto >= AGONICO and a == b:
@@ -735,7 +736,7 @@ def _banda(s, p: dict, equipos: tuple, reparto, ms: float) -> None:
     M.texto(s, getattr(j, 'nombre_completo', '') or nombre_eq, (x, 626 + dy), 62, 'titulo', PAPEL, 'midleft', 900 - x, 30)
     asis = p.get('asistente')
     m = p['minuto']
-    partes = [nombre_eq, "en la tanda" if p.get('en_tanda') else f"minuto {f'90+{m - 90}' if m > 90 else m}"]
+    partes = [nombre_eq, "en la tanda" if p.get('en_tanda') else f"minuto {RJ.texto(m)}"]
     if p['clase'] == 'contra':
         partes.append("en contra")
     elif asis is not None:

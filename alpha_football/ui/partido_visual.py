@@ -13,6 +13,7 @@ from typing import Any, Optional
 import pygame
 
 from alpha_football import capitan, sonidos
+from alpha_football import reloj_partido as RJ
 from alpha_football.partido_ctx import clave, nota_en_vivo
 from alpha_football.ui import botones_mando as PAD, manga as M
 from alpha_football.ui import gol_animado as G
@@ -283,7 +284,7 @@ def adelantar(estado: dict, local, visitante, minuto: int, cuantos: int = 6, mio
 
 # ════════════════════════════════════════════════════════════ marcador
 def reloj(minuto: int, fin: int) -> str:
-    return "FINAL" if minuto >= fin else f"90+{minuto - 90}'" if minuto > 90 else f"{minuto}'"
+    return "FINAL" if minuto >= fin else f"{RJ.texto(minuto)}'"
 
 
 def goleadores(ctx, eventos: list, lado: str) -> str:
@@ -293,7 +294,7 @@ def goleadores(ctx, eventos: list, lado: str) -> str:
         if ev.get('tipo') == 'gol' and (ev.get('lado') or (ctx.lado_de_equipo(ev.get('equipo_id')) if ctx else None)) == lado:
             j = ev.get('jugador')
             r.setdefault(getattr(j, 'apellido', None) or getattr(j, 'nombre_completo', '?'), []).append(
-                f"{ev['minuto']}'" + (" (p)" if ev.get('penal') else " (e. c.)" if ev.get('en_contra') else ""))
+                f"{RJ.texto(ev['minuto'])}'" + (" (p)" if ev.get('penal') else " (e. c.)" if ev.get('en_contra') else ""))
     return " · ".join(f"{n} {', '.join(ms)}" for n, ms in r.items())
 
 
@@ -438,7 +439,7 @@ def partir(comentario: str) -> tuple:
     if not m:
         return "DT" if comentario.startswith("DT") else "»", comentario.removeprefix("DT: ")
     n = int(m.group(1))
-    return (f"90+{n - 90}'" if n > 90 else f"{n}'"), m.group(2).removeprefix("(!) ").removeprefix("» ")
+    return f"{RJ.texto(n)}'", m.group(2).removeprefix("(!) ").removeprefix("» ")
 
 
 def color_sello(tipo: Optional[str], vivo: bool = False) -> tuple:
@@ -597,14 +598,14 @@ def segundo_entrenador(screen, banca: Optional[dict], cambiaron: bool, mouse_pos
         _dos_renglones(screen, r, str(i + 6), "Hacerle", "caso", encima)
 
 
-def cambio_sugerido(screen, cambio: Optional[dict], subs: int, mouse_pos) -> None:
+def cambio_sugerido(screen, cambio: Optional[dict], subs: int, mouse_pos, tope: int = 5) -> None:
     """El apartado del cambio: a quién sacar, quién entra, por qué, y su botón (tecla 8)."""
     z, r = R_CAMBIO, R_CAMBIO_HACER
     M.vineta(screen, z, borde=2)
     x = z.x + 12
     if not cambio:
         M.texto(screen, "Cambios", (x, z.y + 21), 17, 'negrita', ancla='midleft')
-        M.texto(screen, "Ya gastaste los cinco." if subs >= 5 else "Por ahora nadie pide salir.", (x, z.y + 43), 16, 'texto', M.GRIS, 'midleft')
+        M.texto(screen, f"Ya gastaste los {'seis' if tope == 6 else 'cinco'}." if subs >= tope else "Por ahora nadie pide salir.", (x, z.y + 43), 16, 'texto', M.GRIS, 'midleft')
         return
     w = r.x - x - 10
     M.texto(screen, f"Entra {cambio['entra'].apellido} por {cambio['sale'].apellido}", (x, z.y + 15), 17, 'negrita', M.TINTA, 'midleft', w, 13)
@@ -632,7 +633,7 @@ def panel(screen, estado: dict, local, visitante, mouse_pos, con_equipo: bool, m
         x = M.texto(screen, "Mentalidad", (924, 280), 17, 'negrita', ancla='midleft').right
         if PAD.tipo():
             PAD.pintar(screen, ('LB', 'RB'), x + 8, 280, 20)
-        M.texto(screen, f"Cambios {subs}/5", (1250, 280), 17, 'texto', M.TINTA, 'midright')
+        M.texto(screen, f"Cambios {subs}/{estado['sim_ctx'].tope_cambios}", (1250, 280), 17, 'texto', M.TINTA, 'midright')
         for i, (m, r) in enumerate(zip(MENTALIDADES, rects_mentalidad())):
             t = NOMBRE_MENTALIDAD[m].capitalize()
             M.boton(screen, r, t if PAD.tipo() else f"{i + 1} {t}", r.collidepoint(mouse_pos), marcado=m == mentalidad, px=17)
@@ -640,7 +641,7 @@ def panel(screen, estado: dict, local, visitante, mouse_pos, con_equipo: bool, m
         for r, t in ((R_TACTICA, "Táctica (T)"), (R_RIVAL, "Rival (R)")):
             M.boton(screen, r, t, activo=False, px=19, registrar=False)
     segundo_entrenador(screen, banca if con_equipo else None, cambiaron, mouse_pos)
-    cambio_sugerido(screen, cambio if con_equipo else None, subs, mouse_pos)
+    cambio_sugerido(screen, cambio if con_equipo else None, subs, mouse_pos, estado['sim_ctx'].tope_cambios)
     pygame.draw.rect(screen, M.PAPEL, R_NUMEROS)
     filas = estadisticas(estado.get('sim_eventos_procesados', []), estado.get('sim_ctx'))
     numeros(screen, R_NUMEROS, [f for f in filas if f[0] in ("Remates", "Al arco", "Faltas", "Tarjetas")], 15)
@@ -658,8 +659,9 @@ def descanso(screen, estado: dict, local, visitante, mouse_pos) -> None:
     """El túnel: cómo va, quién manda y tres caminos."""
     navegacion.modal()
     ctx, evs = estado.get('sim_ctx'), estado.get('sim_eventos_procesados', [])
+    otra = ctx.prorroga                 # empate a los 90: lo que sigue es la prórroga
     M.papel(screen)
-    marcador(screen, local, visitante, estado.get('sim_goles_l', 0), estado.get('sim_goles_v', 0), "45'", ('', ''),
+    marcador(screen, local, visitante, estado.get('sim_goles_l', 0), estado.get('sim_goles_v', 0), "90'" if otra else "45'", ('', ''),
              (goleadores(ctx, evs, 'l'), goleadores(ctx, evs, 'v')))
     p = _partido(estado, local, visitante)
     notas = {l: sorted(((nota_en_vivo(ctx, clave(j)), j) for j in ctx.en_cancha.get(l, [])), key=lambda x: -x[0]) for l in 'lv'}
@@ -669,11 +671,11 @@ def descanso(screen, estado: dict, local, visitante, mouse_pos) -> None:
     capas = V.escena('descanso', (R_DESCANSO.width - 6, R_DESCANSO.height - 6), *_personas(p, v), 0, (610, 255, .55), talla=p['reparto'].talla)
     if capas:
         V.dibujar(screen, capas, R_DESCANSO.inflate(-6, -6), 0, bool(estado.get('animaciones', True)))
-    M.tira(screen, (R_DESCANSO.x - 8, R_DESCANSO.y + 16, 300, 66), M.TINTA, 18)
-    M.texto(screen, "DESCANSO", (R_DESCANSO.x + 24, R_DESCANSO.y + 51), 56, 'titulo', M.PAPEL, 'midleft')
+    M.tira(screen, (R_DESCANSO.x - 8, R_DESCANSO.y + 16, 460 if otra else 300, 66), M.TINTA, 18)
+    M.texto(screen, "¡A LA PRÓRROGA!" if otra else "DESCANSO", (R_DESCANSO.x + 24, R_DESCANSO.y + 51), 56, 'titulo', M.PAPEL, 'midleft')
     d = R_DESCANSO_DATOS
     M.vineta(screen, d)
-    M.texto(screen, "El primer tiempo en números", (d.x + 18, d.y + 24), 21, 'negrita', ancla='midleft')
+    M.texto(screen, "Los 90 minutos en números" if otra else "El primer tiempo en números", (d.x + 18, d.y + 24), 21, 'negrita', ancla='midleft')
     numeros(screen, (d.x + 18, d.y + 46, d.width - 36, 210), estadisticas(evs, ctx), 19)
     pygame.draw.line(screen, M.TINTA, (d.x + 18, d.y + 272), (d.right - 18, d.y + 272), 2)
     M.texto(screen, "Los que van mejor", (d.x + 18, d.y + 294), 21, 'negrita', ancla='midleft')
@@ -687,8 +689,9 @@ def descanso(screen, estado: dict, local, visitante, mouse_pos) -> None:
             y += 30
     M.boton(screen, R_DESCANSO_EQUIPO, "Ajustar mi equipo (T)", R_DESCANSO_EQUIPO.collidepoint(mouse_pos), px=22)
     M.boton(screen, R_DESCANSO_RIVAL, "Ver al rival (R)", R_DESCANSO_RIVAL.collidepoint(mouse_pos), px=22)
-    M.boton(screen, R_DESCANSO_SEGUIR, "Al segundo tiempo", R_DESCANSO_SEGUIR.collidepoint(mouse_pos), principal=True, px=26)
-    navegacion.registrar(R_DESCANSO_SEGUIR, "Al segundo tiempo", principal=True)
+    sigue = "A jugar la prórroga" if otra else "Al segundo tiempo"
+    M.boton(screen, R_DESCANSO_SEGUIR, sigue, R_DESCANSO_SEGUIR.collidepoint(mouse_pos), principal=True, px=26)
+    navegacion.registrar(R_DESCANSO_SEGUIR, sigue, principal=True)
 
 
 # ════════════════════════════════════════════════════════════ ventanas

@@ -43,6 +43,9 @@ def pulsar(e, k):
     from alpha_football.ui import prensa_overlay as PO
     P.render(screen, e)
     if PO.activo(e, 'pre'):                           # la conferencia previa es modal: se salta antes
+        while PO._al_dia(e['prensa_overlay'])['desde'] is None:      # «Cargando»: todavía no contesta teclas
+            pygame.time.wait(15)
+            P.render(screen, e)
         key(pygame.K_ESCAPE)
         P.render(screen, e)
     key(k)

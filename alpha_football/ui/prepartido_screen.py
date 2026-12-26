@@ -67,6 +67,12 @@ def _simular_instantaneo(estado: dict, local: any, visitante: any) -> None:
         ambiente = _amb.para_partido(estado, local, visitante, match_mode)
         from alpha_football.torneo_libre import cancha
         ctx_plan = _ctx_con_plan(local, visitante, user_eq, ambiente, estado)
+        from alpha_football.ui import copa_screen as _copa
+
+        def empata(a, b):
+            if match_mode == 'copa':
+                return _copa.necesita_penales(estado, a, b)
+            return bool(torneo) and PA.necesita_penales(estado, a, b)
         if estado.get('reto_partido'):     # los retos pueden arrancar con el partido empezado
             from alpha_football import retos as _retos
             d_reto = estado['reto_partido']
@@ -74,12 +80,13 @@ def _simular_instantaneo(estado: dict, local: any, visitante: any) -> None:
         else:
             with cancha(torneo):
                 res = simular_partido(local, visitante, aplicar_fisico=False, factor_tarjetas=_prensa.factor_tarjetas(estado),
-                                      ambiente=ambiente, ctx=ctx_plan, **_ments(local, visitante, user_eq))
+                                      ambiente=ambiente, ctx=ctx_plan, si_empata=empata, **_ments(local, visitante, user_eq))
         gl, gv = res.goles_local, res.goles_visitante
         estado['sim_eventos_procesados'] = list(getattr(res, 'eventos', []) or [])      # el álbum mira aquí por quién entró cada debutante
         # v4.0.0: lo que pasó de verdad (goleadores, notas, minutos, lesiones y rojas del partido)
         from alpha_football.partido_ctx import stats_de_equipo, minutos_por_id, incidencias_de, puestos_por_id
         ctx = res.ctx
+        prorroga = ctx is not None and ctx.prorroga
         lado_u = 'l' if user_eq is not None and getattr(user_eq, 'id', None) == local.id else 'v'
         lado_r = 'v' if lado_u == 'l' else 'l'
         if ctx is not None:
@@ -144,7 +151,6 @@ def _simular_instantaneo(estado: dict, local: any, visitante: any) -> None:
             
         elif match_mode == 'copa':
             # v3.8.0: el partido de copa (partido_copa_dict) se registra en el motor de competiciones.
-            from alpha_football.ui import copa_screen as _copa
             penales_str = None
             secuencia, cobradores_l, cobradores_v = [], [], []
             if _copa.necesita_penales(estado, gl, gv):
@@ -166,7 +172,7 @@ def _simular_instantaneo(estado: dict, local: any, visitante: any) -> None:
                 pl, pv = _copa._marcador_a_tupla(penales_str) or (0, 0)
                 pen_user = (pl, pv) if mi_equipo.id == local.id else (pv, pl)
                 cierre_fisico['penales'] = pen_user
-            _copa.registrar_resultado_copa(estado, gl, gv, pen_user)
+            _copa.registrar_resultado_copa(estado, gl, gv, pen_user, prorroga)
             try:  # v3.1.0: físico, moral, correo del partido del user
                 from alpha_football.vestuario import post_partido_user
                 user_is_local = mi_equipo.id == local.id
@@ -192,7 +198,7 @@ def _simular_instantaneo(estado: dict, local: any, visitante: any) -> None:
                     'cobrador_v': [getattr(j, 'apellido', '?') for j in cobradores_v[:len(secuencia)]],
                 }
             estado['prepartido_resultado'] = {
-                'titulo': f"{local.corto} {gl} - {gv} {visitante.corto}" + (f" ({penales_str} PEN)" if penales_str else ""),
+                'titulo': f"{local.corto} {gl} - {gv} {visitante.corto}" + (f" ({penales_str} PEN)" if penales_str else " (prórroga)" if prorroga else ""),
                 'goles': [f"{PP.fmt_minuto(e.get('minuto', 0))}  {e.get('detalle', 'Gol')}" for e in sorted(goles_ev, key=lambda x: x.get('minuto', 0))],
                 'penales': penales_payload,
                 'linea': linea, 'marcador': (gl, gv), 'equipos': (local, visitante),
@@ -209,7 +215,7 @@ def _simular_instantaneo(estado: dict, local: any, visitante: any) -> None:
             if torneo:
                 pen = PA.anotar_vivo(estado, gl, gv, ctx, None)
             estado['prepartido_resultado'] = {
-                'titulo': f"{local.corto} {gl} - {gv} {visitante.corto}" + (f" ({pen} PEN)" if pen else ""),
+                'titulo': f"{local.corto} {gl} - {gv} {visitante.corto}" + (f" ({pen} PEN)" if pen else " (prórroga)" if prorroga else ""),
                 'goles': [f"{PP.fmt_minuto(e.get('minuto', 0))}  {e.get('detalle', 'Gol')}" for e in sorted(goles_ev, key=lambda x: x.get('minuto', 0))],
                 'linea': linea, 'marcador': (gl, gv), 'equipos': (local, visitante),
             }

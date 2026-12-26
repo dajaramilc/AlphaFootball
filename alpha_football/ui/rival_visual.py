@@ -15,6 +15,7 @@ from typing import Any, Optional
 import pygame
 
 from alpha_football import formaciones as F
+from alpha_football import reloj_partido as RJ
 from alpha_football.partido_ctx import clave, nota_en_vivo
 from alpha_football.ui import manga as M
 from alpha_football.ui import vinetas as V
@@ -70,7 +71,7 @@ def _energia(ctx, j, minuto: int, estilo: str) -> float:
     from alpha_football.energia import energia_en_minuto
     from alpha_football.estilos import factor_gasto_estilo
     k = clave(j)
-    e = energia_en_minuto(j, max(0, minuto - int(ctx.entrada.get(k, 0))), factor_gasto_estilo(estilo)) + ctx.energia.get(k, 0)
+    e = energia_en_minuto(j, max(0, ctx.transcurrido(minuto) - ctx.transcurrido(ctx.entrada.get(k, 0))), factor_gasto_estilo(estilo)) + ctx.energia.get(k, 0)
     return max(0.0, min(100.0, e))
 
 
@@ -178,7 +179,7 @@ def leer(estado: dict, eq: Any, lado: str) -> dict:
             remates[clave(e['jugador'])] = remates.get(clave(e['jugador']), 0) + 1
     datos = {'formacion': formacion, 'estilo': estilo, 'lugares': lugares, 'huecos': huecos, 'bajas': bajas, 'parte': parte,
              'ataca': max(range(3), key=lambda c: parte[c]), 'flojo': flojo, 'porque': _porque(peor[flojo], hueco), 'cambios': cambios,
-             'hechos': max(len(cambios), int(ctx.cambios.get(lado, 0))), 'banco': banco, 'figura': figura, 'dt': dt[0] or "Sin DT conocido",
+             'tope': ctx.tope_cambios, 'hechos': max(len(cambios), int(ctx.cambios.get(lado, 0))), 'banco': banco, 'figura': figura, 'dt': dt[0] or "Sin DT conocido",
              'atajadas': ctx.atajadas, 'remates': remates}
     _ultima.update(marca=marca, datos=datos)
     return datos
@@ -295,7 +296,7 @@ def _uno(screen, d: dict, q: tuple, cx: int, y: int, reparto, lado: str) -> None
             M.texto(screen, "+" if b is not None else "?", (cx, y + 33), 40, 'titulo', M.TINTA, 'center')
         pygame.draw.rect(screen, M.PAPEL, placa)
         pygame.draw.rect(screen, M.TINTA, placa, 2)
-        t = f"{b['nombre']} {b['minuto']}'" if b is not None else "Vacío"
+        t = f"{b['nombre']} {RJ.texto(b['minuto'])}'" if b is not None else "Vacío"
         M.texto(screen, t, placa.center, 16, 'negrita', M.TINTA, 'center', placa.width - 8, 14)
         return
     img = _cara(reparto, f['j'], lado)
@@ -328,7 +329,7 @@ def _uno(screen, d: dict, q: tuple, cx: int, y: int, reparto, lado: str) -> None
         pygame.draw.rect(screen, M.PAPEL, r)
         pygame.draw.rect(screen, M.TINTA, r, 2)
         M.poligono(screen, [(r.centerx, r.y + 5), (r.centerx - 8, r.y + 16), (r.centerx + 8, r.y + 16)], M.TINTA)
-        M.texto(screen, f"{f['entro']}'", (r.centerx, r.bottom - 10), 15, 'negrita', M.TINTA, 'center')
+        M.texto(screen, f"{RJ.texto(f['entro'])}'", (r.centerx, r.bottom - 10), 15, 'negrita', M.TINTA, 'center')
 
 
 def _figura(screen, d: dict, reparto, lado: str, z: pygame.Rect) -> None:
@@ -382,13 +383,13 @@ def _cambios(screen, d: dict, reparto, lado: str, z: pygame.Rect) -> None:
     M.vineta(screen, z, borde=3)
     medio = z.x + 262
     pygame.draw.line(screen, M.TINTA, (medio, z.y + 10), (medio, z.bottom - 11), 2)
-    M.texto(screen, f"Cambios {d['hechos']} de 5", (z.x + 14, z.y + 20), 19, 'negrita', M.TINTA, 'midleft')
+    M.texto(screen, f"Cambios {d['hechos']} de {d['tope']}", (z.x + 14, z.y + 20), 19, 'negrita', M.TINTA, 'midleft')
     y, w = z.y + 48, medio - z.x - 24
-    for m, entra, sale in d['cambios'][-5:]:
-        M.texto(screen, f"{m}'", (z.x + 14, y), 17, 'negrita', M.GRIS, 'midleft')
+    for m, entra, sale in d['cambios'][-6:]:
+        M.texto(screen, f"{RJ.texto(m)}'", (z.x + 14, y), 17, 'negrita', M.GRIS, 'midleft', 34, 14)
         t = getattr(entra, 'apellido', '?') + (f" por {getattr(sale, 'apellido', '')}" if hasattr(sale, 'apellido') else "")
         M.texto(screen, t, (z.x + 50, y), 17, 'texto', M.TINTA, 'midleft', w - 36, 14)
-        y += 25
+        y += 25 if len(d['cambios']) < 6 else 20
     if not d['cambios']:
         M.parrafo(screen, "Todavía no mueve el banco.", (z.x + 14, y - 12, w, 60), 17, 'texto', M.GRIS)
     M.texto(screen, "En el banco", (medio + 12, z.y + 20), 19, 'negrita', M.TINTA, 'midleft')
@@ -411,7 +412,7 @@ def dibujar(screen, estado: dict, eq: Any, lado: str, reparto, panel: pygame.Rec
     gl, gv = estado.get('sim_goles_l', 0), estado.get('sim_goles_v', 0)
     suyos, tuyos = (gl, gv) if lado == 'l' else (gv, gl)
     como = "te va ganando" if suyos > tuyos else "va perdiendo" if suyos < tuyos else "van empatados"
-    M.texto(screen, f"Minuto {estado.get('sim_minuto', 0)}, {como} {suyos}-{tuyos}", (panel.right - 18, panel.y + 25), 21, 'negrita', M.PAPEL,
+    M.texto(screen, f"Minuto {RJ.texto(estado.get('sim_minuto', 0))}, {como} {suyos}-{tuyos}", (panel.right - 18, panel.y + 25), 21, 'negrita', M.PAPEL,
             'midright', 380)
     d = leer(estado, eq, lado)
     x, y = panel.x + 14, panel.y + 60

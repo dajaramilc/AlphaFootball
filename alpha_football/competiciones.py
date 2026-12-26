@@ -1166,6 +1166,17 @@ def goles_totales(estado: dict, jugador, club: Optional[str] = None, indice: Opt
         return liga
 
 
+def sin_ganador(c: Optional[dict], p: dict, gl: int, gv: int) -> bool:
+    """¿Con ese marcador la llave queda empatada en el partido que la decide (final o vuelta)? Sin gol de visitante."""
+    if p.get('fase') == 'Final' or p.get('unico'):       # partido único (final o copa nacional)
+        return int(gl) == int(gv)
+    ida = next((x for x in (c or {}).get('partidos', []) if x.get('id') == p['ida_de']), None) if p.get('ida_de') else None
+    if not ida or not ida.get('jugado'):
+        return False
+    a, b = (gl, gv) if p.get('local') == ida.get('local') else (gv, gl)
+    return int(ida.get('gl', 0) or 0) + int(a) == int(ida.get('gv', 0) or 0) + int(b)
+
+
 def _simular(estado: dict, c: dict, p: dict, rng) -> None:
     """Juega un partido de copa con el motor de la liga (misma función que simular_otros_partidos)."""
     loc = equipo_por_nombre(estado, p['local'])
@@ -1178,7 +1189,8 @@ def _simular(estado: dict, c: dict, p: dict, rng) -> None:
             from alpha_football.partido_ctx import stats_de_equipo
             from alpha_football.sanciones import en_competicion
             with en_competicion('copa'):          # rojas y amarillas de copa se cumplen en copa
-                res = simular_partido(loc, vis, con_eventos_caoticos=False)
+                res = simular_partido(loc, vis, con_eventos_caoticos=False, si_empata=lambda a, b: sin_ganador(c, p, a, b))
+            p['prorroga'] = res.ctx is not None and res.ctx.prorroga
             gl, gv = int(res.goles_local), int(res.goles_visitante)
             st_l, st_v = stats_de_equipo(res.ctx, res.notas, 'l'), stats_de_equipo(res.ctx, res.notas, 'v')
         except Exception as e_sim:
@@ -1188,6 +1200,9 @@ def _simular(estado: dict, c: dict, p: dict, rng) -> None:
         d = (fz.get(p['local'], 75) - fz.get(p['visitante'], 75)) / 20.0
         gl = max(0, int(round(rng.gauss(1.4 + d, 1.0))))
         gv = max(0, int(round(rng.gauss(1.1 - d, 1.0))))
+        p['prorroga'] = sin_ganador(c, p, gl, gv)
+        if p['prorroga']:
+            gl, gv = gl + max(0, round(rng.gauss(.4 + d / 3, .7))), gv + max(0, round(rng.gauss(.4 - d / 3, .7)))
     p['gl'], p['gv'], p['jugado'] = gl, gv, True
     if loc is not None:
         _acumular_stats(c, p['local'], _desarrollo_copa(loc, gl, gv, st_l), gv)
@@ -1311,7 +1326,7 @@ def _penales_normalizados(penales) -> Optional[dict]:
     return None
 
 
-def registrar_resultado_user(estado: dict, partido_id: str, gl: int, gv: int, penales=None) -> None:
+def registrar_resultado_user(estado: dict, partido_id: str, gl: int, gv: int, penales=None, prorroga: bool = False) -> None:
     """
     v3.8.0: guarda el resultado del partido de copa jugado en vivo (goles del local y del visitante
     de ESE partido; penales como {'a': local, 'b': visitante} o (local, visitante)). Un partido ya
@@ -1319,7 +1334,7 @@ def registrar_resultado_user(estado: dict, partido_id: str, gl: int, gv: int, pe
     """
     if str(partido_id).startswith('nac-'):
         from alpha_football import copas_nacionales as NAC
-        NAC.registrar_resultado(estado, partido_id, gl, gv, _penales_normalizados(penales))
+        NAC.registrar_resultado(estado, partido_id, gl, gv, _penales_normalizados(penales), prorroga)
         return
     for t in ('champions', 'libertadores'):
         c = copa(estado, t)
@@ -1331,7 +1346,7 @@ def registrar_resultado_user(estado: dict, partido_id: str, gl: int, gv: int, pe
             if p.get('jugado'):
                 logger.info(f"competiciones: {partido_id} ya estaba jugado; no se pisa")
                 return
-            p['gl'], p['gv'], p['jugado'] = int(gl or 0), int(gv or 0), True
+            p['gl'], p['gv'], p['jugado'], p['prorroga'] = int(gl or 0), int(gv or 0), True, bool(prorroga)
             pen = _penales_normalizados(penales)
             if pen is not None:
                 p['penales'] = pen

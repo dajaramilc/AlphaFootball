@@ -6,6 +6,17 @@
 
 - El juego tiene [licencia propia](LICENSE): código a la vista, uso personal y mods gratis. Solo el autor puede venderlo.
 
+### Prórroga
+
+- Las llaves que terminan empatadas a los 90 juegan media hora más antes de los penales: Champions, Libertadores, copas nacionales, Intercontinental, Copa Alpha y retos. En ida y vuelta solo cuenta el global de la vuelta.
+- Hay un sexto cambio, y también sirve para reemplazar a un lesionado que se quedó sin relevo.
+- El reloj, los goles y las noticias muestran los minutos reales: 105', 120+2'.
+- Los partidos entre los demás clubes también la juegan, y el resultado dice «en la prórroga».
+
+### Guardado
+
+- Si cierras el juego en pleno partido, la carrera vuelve a como estaba antes del pitazo: el mismo once, la misma táctica y el partido por jugar.
+
 ### Rueda de prensa
 
 - Al abrirla, la pantalla se funde a negro con «Cargando» y se aclara cuando todos los personajes están listos. Mientras tanto no contesta teclas ni clics.

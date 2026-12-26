@@ -431,20 +431,12 @@ def _ida_de(estado: dict, p: dict) -> Optional[dict]:
 
 def necesita_penales(estado: dict, gl: int, gv: int) -> bool:
     """
-    v3.8.0: ¿el partido de copa en juego (partido_copa_dict) se define por penales con este
-    marcador? Final única empatada, o vuelta con el global empatado (sin gol de visitante).
+    v3.8.0: ¿el partido de copa en juego (partido_copa_dict) queda sin ganador con este
+    marcador? A los 90 pide prórroga; al final de ella, penales. Final única empatada, o vuelta con el global empatado (sin gol de visitante).
     """
     try:
         p = estado.get('partido_copa_dict') or {}
-        if p.get('fase') == 'Final' or p.get('unico'):       # partido único (copa nacional)
-            return int(gl) == int(gv)
-        ida = _ida_de(estado, p)
-        if ida and ida.get('jugado'):
-            a_es_local_ahora = p.get('local') == ida.get('local')
-            goles_a = int(ida.get('gl', 0) or 0) + int(gl if a_es_local_ahora else gv)
-            goles_b = int(ida.get('gv', 0) or 0) + int(gv if a_es_local_ahora else gl)
-            return goles_a == goles_b
-        return False
+        return CP.sin_ganador(CP.copa(estado, p['tipo']) if p.get('tipo') else None, p, gl, gv)
     except Exception as e:
         logger.error(f"Error en necesita_penales: {e}")
         return False
@@ -461,7 +453,7 @@ def _marcador_a_tupla(marcador) -> Optional[tuple]:
         return None
 
 
-def registrar_resultado_copa(estado: dict, gl: int, gv: int, penales_user=None) -> None:
+def registrar_resultado_copa(estado: dict, gl: int, gv: int, penales_user=None, prorroga: bool = False) -> None:
     """
     v3.8.0: guarda en el motor el resultado del partido de copa del user (partido_copa_dict).
     `penales_user`: (goles del user, goles del rival) o "X-Y" desde el punto de vista del user.
@@ -478,9 +470,9 @@ def registrar_resultado_copa(estado: dict, gl: int, gv: int, penales_user=None) 
             pen = {'a': pu, 'b': pr} if p.get('local') == _mi_nombre(estado) else {'a': pr, 'b': pu}
         if p.get('tipo') == 'intercontinental':          # v0.4.26.0: la final de diciembre va por su módulo
             from alpha_football import intercontinental as INT
-            INT.registrar_resultado(estado, int(gl), int(gv), pen)
+            INT.registrar_resultado(estado, int(gl), int(gv), pen, prorroga)
             return
-        CP.registrar_resultado_user(estado, p['id'], int(gl), int(gv), pen)
+        CP.registrar_resultado_user(estado, p['id'], int(gl), int(gv), pen, prorroga)
         actualizar_claves(estado)
         cobrar_premios_copa(estado)
     except Exception as e:
@@ -745,7 +737,7 @@ def _marcador(screen, fila, c: dict, p: dict, user: str, estado, i: int = 0) -> 
     pen = p.get('penales') if jugado and isinstance(p.get('penales'), dict) else None
     pen = (pen.get('a', 0), pen.get('b', 0)) if pen else None
     g = _global(c, p) if fila.height >= 60 else None              # desde el local de la vuelta
-    nota = (f"{'global' if jugado else 'ida'} {g[0]}-{g[1]}" + (f", pen. {pen[0]}-{pen[1]}" if pen else "")) if g else ''
+    nota = (f"{'global' if jugado else 'ida'} {g[0]}-{g[1]}" + (f", pen. {pen[0]}-{pen[1]}" if pen else ", prórroga" if jugado and p.get('prorroga') else "")) if g else ''
     T.marcador(screen, fila, (p['local'], T.club(estado, p['local'])), (p['visitante'], T.club(estado, p['visitante'])),
                (int(p.get('gl', 0) or 0), int(p.get('gv', 0) or 0)) if jugado else None, pen,
                bool(user) and user in (p['local'], p['visitante']), chr(65 + int(p['grupo'])) if p.get('grupo') is not None else '',
@@ -811,8 +803,8 @@ def _cartel_final(screen, r, c: dict, p: dict, estado: dict) -> None:
     cuadro_copa.cartel(screen, r, estado, tipo, p['local'], p['visitante'], (camino(p['local']), camino(p['visitante'])),
                        (int(p.get('gl', 0) or 0), int(p.get('gv', 0) or 0)) if jugado else None,
                        (pen.get('a', 0), pen.get('b', 0)) if jugado and isinstance(pen, dict) else None, c.get('campeon'),
-                       "Partido único" if not jugado else "Se acabó", f"El campeón se lleva ${premio_fase(tipo, 'Campeón') // 1_000_000} M. "
-                       "Si empatan, penales y a sufrir.", f"La final de la {nombre_copa(tipo)}")
+                       "Partido único" if not jugado else "En la prórroga" if p.get('prorroga') and not pen else "Se acabó", f"El campeón se lleva ${premio_fase(tipo, 'Campeón') // 1_000_000} M. "
+                       "Si empatan, prórroga; y si no, penales y a sufrir.", f"La final de la {nombre_copa(tipo)}")
 
 
 def dibujar_estadisticas(screen, rect, c: dict, user: str, estado: Optional[dict] = None) -> None:

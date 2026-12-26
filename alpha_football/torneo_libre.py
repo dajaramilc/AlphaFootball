@@ -592,6 +592,7 @@ def anotar(t: dict, ref: tuple, gl: int, gv: int, ctx=None, pen: Optional[tuple]
     pen = tuple(pen) if pen and necesita_penales(t, p, gl, gv) else None
     local, visitante = locales or (equipo(t, p['l']), equipo(t, p['v']))
     p.update(gl=int(gl), gv=int(gv), pen=list(pen) if pen else None)
+    p['prorroga'] = ctx is not None and ctx.prorroga
     _fisico(t, p['l'], local, ctx, 'l')
     _fisico(t, p['v'], visitante, ctx, 'v')
     _anotar_goles(t, ctx, p['l'], p['v'])
@@ -618,7 +619,8 @@ def simular(t: dict, ref: tuple) -> bool:
     local, visitante = equipo(t, p['l']), equipo(t, p['v'])
     mentalidad = {('ment_l' if e is local else 'ment_v'): e.mentalidad for e in (local, visitante) if e.nombre == t['mio']}
     with cancha(t):
-        res = engine.simular_partido(local, visitante, aplicar_fisico=False, **mentalidad)
+        res = engine.simular_partido(local, visitante, aplicar_fisico=False,
+                                     si_empata=lambda gl, gv: necesita_penales(t, p, gl, gv), **mentalidad)
     gl, gv = res.goles_local, res.goles_visitante
     pen = tanda(local, visitante, res.ctx) if necesita_penales(t, p, gl, gv) else None
     return anotar(t, ref, gl, gv, res.ctx, pen, (local, visitante))

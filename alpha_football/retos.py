@@ -16,7 +16,7 @@ import zlib
 from datetime import date
 from typing import Optional
 
-from alpha_football import engine, formaciones as F, tanda as TD, torneo_libre as TL
+from alpha_football import engine, formaciones as F, reloj_partido as RJ, tanda as TD, torneo_libre as TL
 from alpha_football.models import Equipo
 
 logger = logging.getLogger(__name__)
@@ -265,15 +265,23 @@ def simular_partido(t: dict, ref: tuple, local: Equipo, visitante: Equipo, ctx=N
     mio = local if t['mio'] == p['l'] else visitante
     ments = {'ment_l' if mio is local else 'ment_v': getattr(mio, 'mentalidad', 'normal') or 'normal'}
     a = arranque(p)
+
+    def empata(gl, gv):
+        return necesita_penales(t, p, gl, gv)
     with TL.cancha(t):
         if not a:
-            return engine.simular_partido(local, visitante, aplicar_fisico=False, ctx=ctx, **ments, **extra)
+            return engine.simular_partido(local, visitante, aplicar_fisico=False, ctx=ctx, si_empata=empata, **ments, **extra)
         from alpha_football import partido_ctx as PCX
         if ctx is None:
             ctx = PCX.nuevo_estado(local, visitante, engine._once_titular(local), engine._once_titular(visitante))
         ctx.fin = 90 + random.randint(*engine.ADICION)
         dgl, dgv, eventos = engine.simular_rango(local, visitante, a['min'] + 1, ctx.fin,
                                                  goles_previos=(a['gl'], a['gv']), ctx=ctx, **ments)
+        if empata(a['gl'] + dgl, a['gv'] + dgv):
+            ctx.a_la_prorroga()
+            pgl, pgv, mas = engine.simular_rango(local, visitante, RJ.INICIO + 1, ctx.fin,
+                                                 goles_previos=(a['gl'] + dgl, a['gv'] + dgv), ctx=ctx, **ments)
+            dgl, dgv, eventos = dgl + pgl, dgv + pgv, eventos + mas
     gl, gv = a['gl'] + dgl, a['gv'] + dgv
     return engine.Resultado(local.nombre, visitante.nombre, gl, gv, ctx=ctx, notas=PCX.notas_finales(ctx, gl, gv),
                             eventos=goles_previos_eventos(t, p, local, visitante) + eventos)
@@ -290,6 +298,7 @@ def anotar(t: dict, ref: tuple, gl: int, gv: int, ctx=None, pen: Optional[tuple]
         raise ValueError("Ese partido se define por penales")
     local, visitante = locales or (equipo(t, p['l']), equipo(t, p['v']))
     p.update(gl=int(gl), gv=int(gv), pen=list(pen) if pen and hace_falta else None)
+    p['prorroga'] = ctx is not None and ctx.prorroga
     TL._fisico(t, p['l'], local, ctx, 'l')
     TL._fisico(t, p['v'], visitante, ctx, 'v')
     TL._anotar_goles(t, ctx, p['l'], p['v'])
@@ -723,7 +732,7 @@ RETOS = {
     'remontada': _reto(
         "La noche de la remontada", "Tres goles abajo",
         "Ida: 0-3. El Manchester Billete ya pidió las camisetas de la final. El estadio lleno huele a cosa rara: aquí han pasado cosas peores.",
-        4, ["Un partido: la vuelta", "La ida quedó 0-3", "Si empata el global, hay penales"],
+        4, ["Un partido: la vuelta", "La ida quedó 0-3", "Si empata el global, prórroga y penales"],
         [("Gana la vuelta", lambda t: _r(t) is not None and _r(t)[0] > _r(t)[1]),
          ("Iguala el global", lambda t: _global_dif(t) >= 0),
          ("Clasifica", _gana)], _armar_remontada, 'chilena', clubes=('Real Vardrid', 'Manchester Billete')),

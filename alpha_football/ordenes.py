@@ -18,6 +18,7 @@ from typing import Any, Optional
 from alpha_football import carriles as C
 from alpha_football import posiciones as P
 from alpha_football.energia import UMBRAL_AMARILLO, energia_actual
+from alpha_football.reloj_partido import real
 
 # ── Las seis palancas (-1, 0, 1) ────────────────────────────────────────────
 PALANCAS = ('linea', 'presion', 'ritmo', 'ancho', 'contra', 'entradas')
@@ -296,7 +297,7 @@ def valor(yo: tuple, otro: tuple, ventaja: int = 0, minuto: int = 0) -> float:
     oc, ca = ventajas(*yo[:4], *otro[:4], p_yo, p_otro)
     oc_r, ca_r = ventajas(*otro[:4], *yo[:4], p_otro, p_yo)
     v = ata * (oc + PESO_CALIDAD * ca) - cui * (oc_r + PESO_CALIDAD * ca_r)
-    v -= 0.25 * (gasto(yo[1], yo[2]) + C.gasto_zonas(yo[1]) - 1.0) * (1.0 + minuto / 90)        # las piernas también cuentan
+    v -= 0.25 * (gasto(yo[1], yo[2]) + C.gasto_zonas(yo[1]) - 1.0) * (1.0 + real(minuto) / 90)        # las piernas también cuentan
     v -= 0.16 * (tarjetas(yo[1], yo[2]) - 1.0)                          # las amarillas suman, y quedarse con diez
     m = marcado(yo[1], otro[3])
     if m is not None:
@@ -645,7 +646,6 @@ def aplicar(equipo: Any, cambio: dict) -> None:
 
 
 CAMBIO_AMARILLA_DESDE = 30      # antes de este minuto nadie gasta un cambio por una amarilla
-CAMBIOS_MAX = 5
 
 
 def cambio_sugerido(ctx, equipo, lado: str, minuto: int, hechos: int = 0) -> Optional[dict]:
@@ -654,7 +654,7 @@ def cambio_sugerido(ctx, equipo, lado: str, minuto: int, hechos: int = 0) -> Opt
     from alpha_football.energia import UMBRAL_ROJO
     from alpha_football.engine import _energia_hoy, suplentes_disponibles
     from alpha_football.partido_ctx import clave
-    if hechos >= CAMBIOS_MAX:
+    if hechos >= ctx.tope_cambios:
         return None
     piden = []
     for j in ctx.en_cancha.get(lado, []):

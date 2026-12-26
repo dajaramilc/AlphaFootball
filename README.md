@@ -119,7 +119,7 @@ Abre el tema que te interese.
 - 12 países y 22 ligas de 12 equipos. Inglaterra, España, Italia, Alemania, Francia, Brasil, Argentina, Colombia, Uruguay y Ecuador tienen 1ª y 2ª división, con ascensos y descensos; Arabia Saudita y Estados Unidos, solo 1ª.
 - Una copa nacional por país, de eliminación directa y a partido único, desde La Taza de Té FA hasta la Copa Ladrones de Oro.
 - Calendario con fechas reales: avanzas día a día (**CONTINUAR** hasta el próximo evento o **+1 DÍA**). Europa juega de agosto a mayo y Sudamérica por año calendario, cada continente con su propio cierre de temporada.
-- Champions (36 clubes) y Libertadores (32) intercaladas con la liga: fase de grupos o de liga, eliminatorias de ida y vuelta y penales. El campeón vigente entra a la edición siguiente. Casi todos los participantes clasifican desde su liga; 16 clubes de países sin liga en el juego completan el cuadro.
+- Champions (36 clubes) y Libertadores (32) intercaladas con la liga: fase de grupos o de liga, eliminatorias de ida y vuelta, prórroga y penales. El campeón vigente entra a la edición siguiente. Casi todos los participantes clasifican desde su liga; 16 clubes de países sin liga en el juego completan el cuadro.
 - Copa Intercontinental en diciembre entre el campeón de la Libertadores y el de Europa.
 - Las otras ligas y copas se juegan en paralelo y se siguen desde OTRAS LIGAS.
 

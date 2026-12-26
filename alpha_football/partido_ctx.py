@@ -17,6 +17,8 @@ import random
 from dataclasses import dataclass, field
 from typing import Optional
 
+from alpha_football import reloj_partido as RJ
+
 from alpha_football.capitan import del_partido
 from alpha_football.formaciones import puestos_detalle
 
@@ -29,7 +31,7 @@ GOL_EQUIPO = 0.2            # cada gol: +0.2 a los que están en cancha del que 
 BONO_VALLA = 0.5            # DEF/POR con >= 60' y su equipo sin goles en contra
 BONO_RESULTADO = {'G': 0.5, 'E': 0.0, 'P': -0.4}
 RUIDO = 0.3
-MAX_CAMBIOS = 5
+MAX_CAMBIOS = 5             # uno más si hay prórroga (EstadoPartido.tope_cambios)
 MAX_ADICION = 15            # tope de minutos de adición, con los descuentos de los incidentes
 # v4.6.0: cada baja (roja / lesión sin cambio) castiga según la LÍNEA que queda con hueco:
 # (ocasiones, ataque, defensa) por hueco, acumulativo con 9, 8... Calibrado SIMULANDO (el motor
@@ -64,6 +66,7 @@ class EstadoPartido:
     jugadores: dict = field(default_factory=dict)   # clave -> objeto Jugador
     objetivo_cambios: dict = field(default_factory=dict)   # lado -> cambios que hará la IA
     fin: int = 90                                   # v4.4.0: último minuto (90 + adición)
+    fin_90: int = 90                                # si hubo prórroga, el minuto en que acabaron los 90 (con adición)
     puestos: dict = field(default_factory=dict)     # jid -> puesto que ocupa en la cancha
     factor_tarjetas: float = 1.0                    # v0.4.23.0: tono agresivo en la prensa (1.0 = sin tensión)
     bonos: dict = field(default_factory=dict)       # caché del bono de estilo; se vacía si cambia la cancha
@@ -81,6 +84,34 @@ class EstadoPartido:
     planes: dict = field(default_factory=dict)      # lado -> órdenes cambiadas SOLO para este partido (ordenes.py)
     capitanes: dict = field(default_factory=dict)   # lado -> su capitán (capitan.py); el bono vale mientras esté en la cancha
 
+    @property
+    def prorroga(self) -> bool:
+        return RJ.en_prorroga(self.fin)
+
+    @property
+    def tope_cambios(self) -> int:
+        return MAX_CAMBIOS + self.prorroga
+
+    def transcurrido(self, minuto) -> int:
+        """Minutos de juego hasta `minuto`: en la prórroga cuenta también la adición de los 90."""
+        return self.fin_90 + int(minuto) - RJ.INICIO if RJ.en_prorroga(minuto) else int(minuto or 0)
+
+    def a_la_prorroga(self) -> None:
+        """Empieza la media hora extra. Los empujones que seguían vivos conservan lo que les quedaba."""
+        self.fin_90, self.fin = self.fin, RJ.sortear_fin()
+
+        def pasa(ultimo: int) -> int:
+            return RJ.INICIO + ultimo - self.fin_90 if self.fin_90 < ultimo < RJ.INICIO else ultimo
+        self.efectos = [(*ef[:3], pasa(ef[3])) for ef in self.efectos]
+        self.envion = {lado: (factor, pasa(ultimo)) for lado, (factor, ultimo) in self.envion.items()}
+
+    def lesionado_sin_relevo(self, lado: str):
+        """Un lesionado al que nadie reemplazó (ya no quedaban cambios), o None. Los expulsados no cuentan."""
+        if len(self.en_cancha.get(lado, [])) + self.expulsados.get(lado, 0) >= 11:
+            return None
+        return next((self.jugadores[i['jugador_id']] for i in reversed(self.incidencias)
+                     if i['tipo'] == 'lesion' and self.lado_jugador.get(i['jugador_id']) == lado), None)
+
     def copia(self) -> 'EstadoPartido':
         """Copia independiente (listas/dicts nuevos; los Jugador son los mismos objetos)."""
         return EstadoPartido(
@@ -91,7 +122,7 @@ class EstadoPartido:
             asist=dict(self.asist), entrada=dict(self.entrada), puestos=dict(self.puestos), salida=dict(self.salida),
             incidencias=[dict(i) for i in self.incidencias], posicion=dict(self.posicion),
             lado_jugador=dict(self.lado_jugador), jugadores=dict(self.jugadores),
-            objetivo_cambios=dict(self.objetivo_cambios), fin=self.fin, factor_tarjetas=self.factor_tarjetas,
+            objetivo_cambios=dict(self.objetivo_cambios), fin=self.fin, fin_90=self.fin_90, factor_tarjetas=self.factor_tarjetas,
             incidentes_usados=set(self.incidentes_usados), efectos=list(self.efectos),
             energia=dict(self.energia), moral=dict(self.moral),
             envion=dict(self.envion), atajadas=dict(self.atajadas), ambiente=self.ambiente,
@@ -204,7 +235,7 @@ def aplicar_evento(ctx: EstadoPartido, ev: dict) -> None:
                     for j in ef['objetivos']:
                         suma[clave(j)] = suma.get(clave(j), 0) + ef['valor']
                 elif k == 'descuento':
-                    ctx.fin = max(ctx.fin, min(90 + MAX_ADICION, ctx.fin + ef['minutos']))
+                    ctx.fin = max(ctx.fin, min(RJ.fin_reglamentario(ctx.fin) + MAX_ADICION, ctx.fin + ef['minutos']))
         elif t == 'estilo':
             ctx.estilos[lado] = ev['estilo']
             ctx.bonos.clear()
@@ -272,7 +303,7 @@ def mult_bajas(en_cancha: list, formacion: str) -> tuple:
 def minutos_jugados(ctx: EstadoPartido, fin: Optional[int] = None) -> dict:
     """{clave: minutos en cancha} de todos los que jugaron (titulares y los que entraron)."""
     fin = int(getattr(ctx, 'fin', 90) or 90) if fin is None else fin   # v4.4.0: incluye la adición
-    return {jid: max(0, int(ctx.salida.get(jid, fin)) - int(ent)) for jid, ent in ctx.entrada.items()}
+    return {jid: max(0, ctx.transcurrido(ctx.salida.get(jid, fin)) - ctx.transcurrido(ent)) for jid, ent in ctx.entrada.items()}
 
 
 def nota_en_vivo(ctx: EstadoPartido, jid) -> float:

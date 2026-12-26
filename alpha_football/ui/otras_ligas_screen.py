@@ -113,7 +113,7 @@ def _render_intercontinental(screen, estado: dict, r: pygame.Rect) -> None:
             (pen['a'], pen['b']) if pen else None, reg.get('campeon') if reg.get('jugado') else None,
             CAL.texto_fecha(f) if f else "Fecha por definir",
             f"Campeón: {_premio(INT.PREMIO_CAMPEON)}  ·  Finalista: {_premio(INT.PREMIO_FINALISTA)}"
-            + ("" if reg.get('jugado') else "  ·  Un solo partido; si empatan, penales"),
+            + ("" if reg.get('jugado') else "  ·  Un solo partido; si empatan, prórroga y penales"),
             f"Gran final {reg['anio']}")
     else:
         user = getattr(estado.get('mi_equipo'), 'nombre', '')
@@ -172,6 +172,8 @@ def _resumen_final(h: dict) -> str:
     if pen:
         p = sorted((int(pen.group(1)), int(pen.group(2))), reverse=True)
         goles += f" y {p[0]}-{p[1]} en penales"
+    elif 'prórroga' in str(h['marcador']):
+        goles += " en la prórroga"
     return f"{goles} a {h.get('finalista', '')}"
 
 

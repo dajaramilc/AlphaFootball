@@ -1203,9 +1203,11 @@ def _tab_resultados(screen, c: dict, t: dict) -> None:
             M.texto(screen, visible, (x, r.centery), 18, 'negrita', color, 'midright' if k == 0 else 'midleft', lado, 14)
             _escudo(screen, club, (r.x + 8 if k == 0 else r.right - 36, r.centery - 14), 28)
         if TL.jugado(p):
-            M.texto(screen, f"{p['gl']} - {p['gv']}", (medio, r.centery - (7 if p.get('pen') else 0)), 24, 'titulo', color, 'center')
+            M.texto(screen, f"{p['gl']} - {p['gv']}", (medio, r.centery - (7 if p.get('pen') or p.get('prorroga') else 0)), 24, 'titulo', color, 'center')
             if p.get('pen'):
                 M.texto(screen, f"pen. {p['pen'][0]}-{p['pen'][1]}", (medio, r.centery + 13), 14, color=segundo, ancla='center')
+            elif p.get('prorroga'):
+                M.texto(screen, "prórroga", (medio, r.centery + 13), 14, color=segundo, ancla='center')
         else:
             M.texto(screen, "por jugar", (medio, r.centery), 15, color=segundo, ancla='center')
 

@@ -43,6 +43,10 @@ def test_simular_instantaneo_juega_un_solo_partido_y_fiel():
         pygame.event.clear()
         prepartido_screen.render(screen, e)         # v0.4.23.0: aquí puede abrirse la conferencia previa (modal)
         if e.get('prensa_overlay'):
+            from alpha_football.ui import prensa_overlay as PO
+            while PO._al_dia(e['prensa_overlay'])['desde'] is None:      # «Cargando»: todavía no contesta teclas
+                pygame.time.wait(15)
+                prepartido_screen.render(screen, e)
             key(pygame.K_ESCAPE)                    # se salta; si no, se queda con las teclas
             prepartido_screen.render(screen, e)
         key(pygame.K_2)

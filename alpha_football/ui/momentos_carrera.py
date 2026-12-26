@@ -13,6 +13,7 @@ from typing import Any
 import pygame
 
 from alpha_football import momentos as MO
+from alpha_football import reloj_partido as RJ
 from alpha_football.ui import esqueleto as E, gol_animado as G, manga as M, momentos_color as C, momentos_utileria as U, muneco as Y, personajes as PJ, vinetas as V
 from alpha_football.ui.esqueleto import POSES, corriendo
 from alpha_football.ui.gol_animado import _01, _acelera, _frena, _mix, _rebote, _suave
@@ -657,7 +658,7 @@ def deb_tablero(e, c, t):
     c.publico(796, 1.4, 1.3, 22)
     c.tono((255, 248, 238))
     minuto = int(e.m.get('minuto', 0) or 0)
-    c.titular(700, (f"Minuto {minuto}: " if minuto else "") + f"sale el {e.n_sale}, entra el {e.n_entra}. En la tribuna gritaron: «¡Ese es mi vecino!».", y=628)
+    c.titular(700, (f"Minuto {RJ.texto(minuto)}: " if minuto else "") + f"sale el {e.n_sale}, entra el {e.n_entra}. En la tribuna gritaron: «¡Ese es mi vecino!».", y=628)
 
 
 def _deb_titular(e, c, t):

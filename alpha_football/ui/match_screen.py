@@ -6,12 +6,14 @@ Lleva el reloj, las decisiones y el cierre del partido; lo que se ve lo dibuja p
 
 from __future__ import annotations
 
+import copy
 import logging
 from typing import Any, Optional
 
 import pygame
 
 from alpha_football import formaciones as F
+from alpha_football import reloj_partido as RJ
 from alpha_football import sonidos
 from alpha_football.ui import gol_animado as GA
 from alpha_football.ui import partido_sonido as PSO
@@ -717,6 +719,19 @@ def _restaurar_alineacion(equipo: Any, alin: Any, foto: Optional[dict]) -> None:
         equipo.ordenes = foto['ordenes']
 
 
+def deshacer(estado: dict) -> bool:
+    """Se cierra el juego en pleno partido: todo queda como antes del pitazo, con el partido por jugar. True si había uno."""
+    foto = estado.pop('sim_alin_partido', None)
+    if not foto:
+        return False
+    equipo, alin = foto['de']
+    _restaurar_alineacion(equipo, alin, foto)
+    equipo.cobra_libres, equipo.cobra_corners = foto['cobradores']
+    if equipo is estado.get('mi_equipo') and foto['charlas'] is not None:      # lo que dijo en el descanso no cuenta
+        estado['datos_carrera']['charlas'] = foto['charlas']
+    return True
+
+
 def aptos_penales(equipo: Any, ctx: Any) -> list:
     """Quiénes pueden patear: sin lesionados, sancionados ni los que salieron del partido por roja o lesión."""
     from alpha_football.sanciones import sancionado
@@ -994,6 +1009,28 @@ def _arrancar_a_mitad(estado: dict, local: Any, visitante: Any, user_eq: Any) ->
     _resimular(estado, local, visitante, user_eq, a['min'], int(estado.get('sim_fin', 90)))
 
 
+def _sin_ganador(estado: dict, match_mode: str, goles_l: int, goles_v: int) -> bool:
+    """¿El partido decide una llave y con ese marcador no pasa nadie? A los 90 pide prórroga; al final de ella, penales."""
+    try:
+        if PA.info(estado):
+            return not estado.get('sim_desarrollo_done') and PA.necesita_penales(estado, goles_l, goles_v)
+        if match_mode == 'copa':
+            from alpha_football.ui.copa_screen import necesita_penales
+            return necesita_penales(estado, goles_l, goles_v)
+    except Exception as e:
+        logger.error(f"No se pudo saber si hay desempate: {e}", exc_info=True)
+    return False
+
+
+def _a_la_prorroga(estado: dict) -> int:
+    """Empate a los 90: el reloj queda listo para la media hora extra, con un cambio más. Devuelve el minuto."""
+    estado['sim_minuto'] = RJ.INICIO
+    estado['sim_ctx'].a_la_prorroga()
+    estado['sim_fin'] = estado['sim_ctx'].fin
+    estado['sim_comentarios'].append(f"Min {RJ.INICIO}: ¡Empate! Se juega la prórroga: media hora y un cambio más.")
+    return RJ.INICIO
+
+
 def _once_de(equipo: Any) -> list:
     from alpha_football.engine import _once_titular
     return _once_titular(equipo)
@@ -1058,7 +1095,7 @@ def _cerrar_partido_vivo(estado: dict, match_mode: str, liga: Any, mi_equipo: An
                     registrar_stats_copa(estado, getattr(local, 'nombre', ''), goles_v, rep_l)
                     registrar_stats_copa(estado, getattr(visitante, 'nombre', ''), goles_l, rep_v)
                     pen_user = estado.get('sim_penales_marcador') if estado.get('sim_penales_resuelto') else None
-                    registrar_resultado_copa(estado, goles_l, goles_v, pen_user)
+                    registrar_resultado_copa(estado, goles_l, goles_v, pen_user, ctx.prorroga)
                     from alpha_football import calendario as _cal_copa      # v0.4.11.0
                     _cal_copa.tras_partido_copa_user(estado)
                 except Exception as e_reg:
@@ -1242,6 +1279,9 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             estado.pop('sim_dir_snapshot', None)
             estado['sim_alin_partido'] = (_snapshot_alineacion(user_eq, user_alin)
                                           if user_eq is not None and user_alin is not None else None)
+            if estado['sim_alin_partido']:           # lo que además se deshace si se cierra el juego a la mitad
+                estado['sim_alin_partido'].update(de=(user_eq, user_alin), cobradores=(user_eq.cobra_libres, user_eq.cobra_corners),
+                                                  charlas=copy.deepcopy((estado.get('datos_carrera') or {}).get('charlas')))
             # v0.8.1: tracking per-jugador para F4 (cansancio y nota).
             estado['sim_minuto_por_jugador'] = {}   # {id_jugador: minutos_en_cancha}
             estado['sim_nota_por_jugador'] = {}     # {id_jugador: nota_actual}
@@ -1348,7 +1388,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                                 try:
                                     from alpha_football.engine import suplentes_disponibles
                                     from alpha_football.partido_ctx import clave as _clave
-                                    if (int(estado.get('sim_subs_realizadas', 0) or 0) < 5
+                                    if (int(estado.get('sim_subs_realizadas', 0) or 0) < estado['sim_ctx'].tope_cambios
                                             and suplentes_disponibles(estado['sim_ctx'], lado_ev, user_eq)):
                                         estado['sim_cambio_forzado'] = _clave(j_ev)
                                         estado['sim_cambio_sel'] = 0
@@ -1394,12 +1434,18 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                     estado['sim_estado'] = 'medio_tiempo'
                     sim_state = 'medio_tiempo'
                     
-                if minuto == 90 and estado.get('sim_fin', 90) > 90:   # v4.4.0
-                    estado['sim_comentarios'].append(f"Min 90: Se adicionan {estado['sim_fin'] - 90} minutos.")
+                reglamento = RJ.fin_reglamentario(estado.get('sim_fin', 90))
+                if minuto == reglamento and estado.get('sim_fin', 90) > reglamento:   # v4.4.0
+                    mas = estado['sim_fin'] - reglamento
+                    estado['sim_comentarios'].append(f"Min {minuto}: Se adiciona{'n' if mas > 1 else ''} {mas} minuto{'s' if mas > 1 else ''}.")
+                if minuto == RJ.CAMBIO_DE_LADO:
+                    estado['sim_comentarios'].append(f"Min {minuto}: Cambio de lado. Quedan quince.")
                 # Fin del partido
                 if minuto >= estado.get('sim_fin', 90):
-                    estado['sim_estado'] = 'finalizado'
                     sim_state = 'finalizado'
+                    if not RJ.en_prorroga(minuto) and _sin_ganador(estado, match_mode, goles_l, goles_v):
+                        minuto, sim_state = _a_la_prorroga(estado), 'medio_tiempo'
+                    estado['sim_estado'] = sim_state
                     
         PSO.reloj(estado, sim_state, minuto, goles_l, goles_v)
 
@@ -1456,7 +1502,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             fin = int(estado.get('sim_fin', 90))   # v4.4.0: 90+X' en la adición
             manga.papel(screen)
             PV.marcador(screen, local, visitante, goles_l, goles_v, PV.reloj(minuto, fin), tuple(debajo),
-                        (PV.goleadores(ctx, procesados, 'l'), PV.goleadores(ctx, procesados, 'v')), minuto / max(1, fin))
+                        (PV.goleadores(ctx, procesados, 'l'), PV.goleadores(ctx, procesados, 'v')), RJ.real(minuto) / max(1, RJ.real(fin)))
             PV.vineta(screen, estado, local, visitante, v, animado)
             PA.encima(screen, estado)
             PV.relato(screen, estado['sim_comentarios'], estado.get('sim_filas', {}), en_pausa)
@@ -1630,30 +1676,28 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 else:
                     seguir = (any(k in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE) for k in teclas)
                               or bool(click_pos and R_DESCANSO_SEGUIR.collidepoint(click_pos)))
-            if seguir and user_eq is not None and 'sim_charla' not in estado:
+            prorroga = estado['sim_ctx'].prorroga
+            if seguir and user_eq is not None and 'sim_charla' not in estado and not prorroga:
                 seguir = not _abrir_charla(estado, local, visitante, user_eq)
             if seguir:
                 if user_eq is not None:
                     estado['sim_comentarios'].append(
-                        f"DT: {user_eq.estilo_dt} en {user_alin.formacion}. ¡A la segunda mitad!")
+                        f"DT: {user_eq.estilo_dt} en {user_alin.formacion}. {'¡A la prórroga!' if prorroga else '¡A la segunda mitad!'}")
                 estado.pop('sim_descanso_equipo', None)
-                _resimular(estado, local, visitante, user_eq, 45, int(estado.get('sim_fin', 90)))   # v4.1.0: 2ª mitad desde lo revelado
+                _resimular(estado, local, visitante, user_eq, minuto if prorroga else 45, int(estado.get('sim_fin', 90)))   # v4.1.0: 2ª mitad desde lo revelado
                 estado['sim_estado'] = 'segundo_tiempo'
                 estado['sim_last_tick'] = pygame.time.get_ticks()
+                if prorroga and user_eq is not None:        # con el cambio extra puede entrar alguien por el lesionado
+                    from alpha_football.partido_ctx import clave as _clave
+                    herido = estado['sim_ctx'].lesionado_sin_relevo(_lado_user(local, user_eq))
+                    if herido is not None and int(estado.get('sim_subs_realizadas', 0) or 0) < estado['sim_ctx'].tope_cambios:
+                        estado['sim_cambio_forzado'], estado['sim_cambio_sel'] = _clave(herido), 0
 
         # D. Pantalla Finalizada
         elif sim_state == 'finalizado':
             sonidos.una_vez(estado.setdefault('sim_sonido', {}), 'final', 'silbato_final')
             # v3.8.0: definición por penales si el motor lo pide (final empatada o global empatado).
-            es_bracket_copa = False
-            if match_mode == 'copa' and not estado.get('sim_penales_resuelto'):
-                try:
-                    from alpha_football.ui.copa_screen import necesita_penales
-                    es_bracket_copa = necesita_penales(estado, goles_l, goles_v)
-                except Exception as e_np:
-                    logger.error(f"Error al consultar si hay penales: {e_np}")
-            if PA.info(estado) and not estado.get('sim_desarrollo_done') and not estado.get('sim_penales_resuelto'):
-                es_bracket_copa = PA.necesita_penales(estado, goles_l, goles_v)
+            es_bracket_copa = not estado.get('sim_penales_resuelto') and _sin_ganador(estado, match_mode, goles_l, goles_v)
             if es_bracket_copa and user_eq is not None and not estado.get('sim_penales_resuelto'):
                 if estado.get('sim_tanda'):
                     _jugar_tanda(screen, estado, teclas, click_pos, mouse_pos)

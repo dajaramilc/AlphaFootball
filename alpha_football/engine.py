@@ -169,9 +169,10 @@ FRENO_GOLEADA: float = 0.55
 ADICION: tuple = (3, 10)
 BONO_GOL_ADICION: float = 1.25
 
+from alpha_football import reloj_partido as _RJ  # noqa: E402
 from alpha_football.partido_ctx import MAX_ADICION as _MAX_ADICION  # noqa: E402
 from alpha_football.partido_ctx import (  # noqa: E402  v4.0.0
-    aplicar_evento as _aplicar_evento, mult_bajas as _mult_bajas, MAX_CAMBIOS as _MAX_CAMBIOS,
+    aplicar_evento as _aplicar_evento, mult_bajas as _mult_bajas,
     clave as _clave)
 from alpha_football import ordenes as _O  # noqa: E402
 from alpha_football import carriles as _C  # noqa: E402
@@ -822,7 +823,7 @@ def _emitir_narrativa(
     nombre_local:    str,
     nombre_visitante: str,
 ) -> None:
-    pfx = f"  Min {minuto:2d}"
+    pfx = f"  Min {_RJ.texto(minuto):>2}"
     nb  = random.choice(_ATAQUE).format(j=atacante.nombre_completo)
     if resultado == "gol":
         gol_txt = random.choice(_GOL).format(
@@ -1041,7 +1042,7 @@ def procesar_minuto(
             if len(jd) < 11:
                 form_d = getattr(getattr(eq_d, "alineacion_activa", None), "formacion", None) or formacion_de(eq_d)
                 md *= _mult_bajas(jd, form_d)[2]
-        if minuto > 90:   # v4.4.0: en la adición todos van al ataque
+        if _RJ.real(minuto) > (120 if _RJ.en_prorroga(minuto) else 90):   # v4.4.0: en la adición todos van al ataque
             prob *= BONO_GOL_ADICION
         # v2.3.6: con 3+ goles de ventaja el que gana levanta el pie (goleadas de 7 raras).
         ventaja = (goles_l - goles_v) if es_local else (goles_v - goles_l)
@@ -1147,7 +1148,7 @@ def procesar_minuto(
             )
 
     if narrativa and silencio and minuto % 10 == 0:
-        print(f"  Min {minuto:2d} | {random.choice(_SILENCIO)}")
+        print(f"  Min {_RJ.texto(minuto):>2} | {random.choice(_SILENCIO)}")
 
     return goles_l, goles_v
 
@@ -1165,6 +1166,7 @@ def simular_partido(
     ctx: Any = None,
     auto_l: bool = True,
     auto_v: bool = True,
+    si_empata: Any = None,            # (gl, gv) -> bool: con ese marcador, ¿se juega la prórroga?
     factor_tarjetas: float = 1.0,     # v0.4.23.0: tono agresivo en la prensa (se copia al ctx que se crea aquí)
     ambiente: Any = None,             # ambiente.Ambiente: árbitro y clima del partido del user
     **kwargs
@@ -1223,6 +1225,12 @@ def simular_partido(
                                   suerte_v - PESO_MEDIA * brecha,
                                   ment_l, ment_v, d, previas, ctx=ctx)
 
+    if si_empata is not None and si_empata(gl, gv):
+        ctx.a_la_prorroga()
+        gl, gv = _simular_minutos(local, visitante, jl, jv, range(_RJ.INICIO + 1, ctx.fin + 1), gl, gv, narrativa,
+                                  al, dl, av, dv, eventos_partido, suerte_l + PESO_MEDIA * brecha,
+                                  suerte_v - PESO_MEDIA * brecha, ment_l, ment_v, d, previas, ctx=ctx)
+
     for lado in poseidos:
         eventos_partido.append(evento_poseidos(lado, local if lado == 'l' else visitante))
         eventos_partido.sort(key=lambda ev: ev.get("minuto", 0))
@@ -1255,7 +1263,7 @@ def suplentes_disponibles(ctx, lado: str, equipo) -> list:
 def _energia_hoy(ctx, j, minuto: int) -> float:
     from alpha_football.energia import energia_en_minuto
     from alpha_football.partido_ctx import clave
-    energia = energia_en_minuto(j, max(0, minuto - int(ctx.entrada.get(clave(j), 0))))
+    energia = energia_en_minuto(j, max(0, ctx.transcurrido(minuto) - ctx.transcurrido(ctx.entrada.get(clave(j), 0))))
     return energia + ctx.energia.get(clave(j), 0)
 
 
@@ -1314,7 +1322,7 @@ def _emitir(ctx, eventos: list, ev: dict) -> None:
 
 def _relevo_lesion(ctx, eventos: list, lado: str, eq, m: int, j) -> None:
     """Cambio de la IA por un lesionado (el del user lo elige él)."""
-    if ctx.auto_cambios.get(lado) and ctx.cambios.get(lado, 0) < _MAX_CAMBIOS:
+    if ctx.auto_cambios.get(lado) and ctx.cambios.get(lado, 0) < ctx.tope_cambios:
         par = elegir_cambio_ia(ctx, lado, eq, m, sale=j)
         if par:
             _emitir(ctx, eventos, evento_cambio(m, lado, eq, par[0], par[1], ya_fuera=True))
@@ -1328,7 +1336,7 @@ def _incidente_minuto(m: int, local, visitante, ctx, eventos: list) -> None:
     La situación del minuto (incidentes_partido.py): deja decididos aquí el equipo, los objetivos y
     el azar, para que quien aplique los mismos eventos llegue al mismo estado.
     """
-    inc = _inc.sortear(m, random, ctx.incidentes_usados)
+    inc = _inc.sortear(min(90, _RJ.real(m)) if _RJ.en_prorroga(m) else m, random, ctx.incidentes_usados)
     if inc is None:
         return
     propio = "l" if inc["casa"] or random.random() < 0.5 else "v"
@@ -1344,7 +1352,7 @@ def _incidente_minuto(m: int, local, visitante, ctx, eventos: list) -> None:
     for ef in inc["efectos"]:
         tipo = ef["tipo"]
         if tipo == "descuento":
-            n = min(ef["minutos"], 90 + _MAX_ADICION - ctx.fin)
+            n = min(ef["minutos"], _RJ.fin_reglamentario(ctx.fin) + _MAX_ADICION - ctx.fin)
             if n <= 0:
                 continue
             efectos.append({"tipo": tipo, "minutos": n})
@@ -1464,10 +1472,10 @@ def _incidencias_minuto(m: int, local, visitante, ctx, eventos: list) -> None:
                 eventos.append({**base, "tipo": "falta", "jugador": j, "jugador_id": j.id,
                                 "detalle": random.choice(_FALTA).format(j=j.nombre_completo)})
         # Cambios de la IA por cansancio
-        if (MINUTO_CAMBIOS_IA[0] <= m <= MINUTO_CAMBIOS_IA[1] and ctx.auto_cambios.get(lado)
+        if ((MINUTO_CAMBIOS_IA[0] <= m <= MINUTO_CAMBIOS_IA[1] or _RJ.en_prorroga(m)) and ctx.auto_cambios.get(lado)
                 and random.random() < PROB_CAMBIO_IA_MIN):
             objetivo = ctx.objetivo_cambios.setdefault(lado, random.randint(4, 5))
-            if ctx.cambios.get(lado, 0) < min(objetivo, _MAX_CAMBIOS):
+            if ctx.cambios.get(lado, 0) < (ctx.tope_cambios if _RJ.en_prorroga(m) else min(objetivo, ctx.tope_cambios)):
                 par = elegir_cambio_ia(ctx, lado, eq, m)
                 if par:
                     emitir(evento_cambio(m, lado, eq, par[0], par[1]))
@@ -1508,7 +1516,7 @@ def _reaccion_ia(m: int, lado: str, equipo, rival, ventaja: int, ctx, eventos: l
         _emitir(ctx, eventos, {**base, "tipo": "estilo", "estilo": nuevo,
                                "detalle": random.choice(_LIBRETO).format(dt=dt, e=NOMBRE_ESTILO.get(nuevo, nuevo))})
         return
-    if ((lado, "formacion") in ctx.reacciones or ctx.cambios.get(lado, 0) >= _MAX_CAMBIOS
+    if ((lado, "formacion") in ctx.reacciones or ctx.cambios.get(lado, 0) >= ctx.tope_cambios
             or random.random() >= PROB_FORMACION * prob * 2):
         return
     defensas = [j for j in ctx.en_cancha[lado]
@@ -1573,8 +1581,8 @@ def _simular_minutos(local, visitante, jl, jv, minutos, gl, gv, narrativa, al, d
                 marcador = _O.perro(lista_j)
         for j in list(lista_j):
             # un suplente que entró en el partido gasta desde su minuto de entrada, no desde el 1'
-            entro = int(ctx.entrada.get(id(j), 0) or 0) if ctx is not None else 0
-            prev = (minutos_previos or {}).get(id(j), max(0, primer - 1 - entro))
+            jugado = ctx.transcurrido(primer - 1) - ctx.transcurrido(ctx.entrada.get(id(j), 0)) if ctx is not None else primer - 1
+            prev = (minutos_previos or {}).get(id(j), max(0, jugado))
             j.energia_vivo = energia_en_minuto(j, prev, mult * _O.gasto_de(j, plan_g, marcador, ctx.puestos.get(_clave(j))) if plan_g else mult)
             extra = ctx.energia.get(id(j)) if ctx is not None else None
             if extra:
@@ -1588,6 +1596,10 @@ def _simular_minutos(local, visitante, jl, jv, minutos, gl, gv, narrativa, al, d
     m = primer - 1
     while len(minutos) and m < (max(minutos[-1], ctx.fin) if hasta_el_final else minutos[-1]):
         m += 1
+        if m == _RJ.INICIO + 1 and ctx is not None:      # el cambio extra tapa al lesionado que se quedó sin relevo
+            for lado_x, eq_x in (("l", local), ("v", visitante)):
+                if (herido := ctx.lesionado_sin_relevo(lado_x)) is not None:
+                    _relevo_lesion(ctx, eventos, lado_x, eq_x, m, herido)
         ml = (_decidir_mentalidad(d, m, gl, gv, True) if ment_l == "ia"
               else normalizar_mentalidad(ment_l))
         mv = (_decidir_mentalidad(-d, m, gv, gl, False) if ment_v == "ia"

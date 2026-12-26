@@ -69,6 +69,11 @@ def test_postpartido_teclado():
     e = estado_carrera(); a, b, r = _partido(e)
     PP.armar_datos(e, 'liga', a, b, r.goles_local, r.goles_visitante, r.ctx, r.notas, r.eventos)
     # v0.4.23.0: la conferencia posterior es modal; se salta antes de navegar
+    from alpha_football.ui import prensa_overlay as PO
+    PP.render(screen, e, (0, 0), None, [])
+    while e.get('prensa_overlay') and PO._al_dia(e['prensa_overlay'])['desde'] is None:      # «Cargando»
+        pygame.time.wait(15)
+        PP.render(screen, e, (0, 0), None, [])
     PP.render(screen, e, (0, 0), None, [pygame.K_ESCAPE])
     assert not e.get('prensa_overlay')
     assert PP.render(screen, e, (0, 0), None, [pygame.K_RIGHT]) is None and e['postpartido_tab'] == 'tabla'
@@ -225,6 +230,9 @@ def test_instantaneo_resumen_luego_post():
     key(pygame.K_RETURN); PR.render(screen, e)          # resumen -> post
     assert e.get('prepartido_paso') == 'post'
     if e.get('prensa_overlay'):                         # v0.4.23.0: conferencia posterior modal
+        from alpha_football.ui import prensa_overlay as PO
+        while PO._al_dia(e['prensa_overlay'])['desde'] is None:      # «Cargando»
+            pygame.time.wait(15); pygame.event.clear(); PR.render(screen, e)
         key(pygame.K_ESCAPE); PR.render(screen, e)
     key(pygame.K_RETURN); dest = PR.render(screen, e)   # post -> continuar
     assert dest == 'league_screen' and 'prepartido_resultado' not in e and 'postpartido' not in e

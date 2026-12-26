@@ -361,7 +361,7 @@ def _dibujar_ficha(screen, estado, mi_equipo, alin, jsel, sel, en_partido: bool,
         M.texto(screen, "Elige un jugador", (x, cab_f.centery), 26, 'titulo', M.TINTA, 'midleft', 220)
         etq_xi = f"{bajas_xi} baja{'s' if bajas_xi != 1 else ''} en el XI" if bajas_xi else f"Media XI: {media_xi}"
         M.etiqueta(screen, etq_xi, (r.right - 12, cab_f.centery), 14, M.ROJO if bajas_xi else DC.CESPED, 'midright')
-        reglas = ("Titular y suplente: cambio (máximo 5, el que sale no vuelve). Dos titulares: cambian de puesto."
+        reglas = ("Titular y suplente: cambio (máximo 5 y uno más en la prórroga; el que sale no vuelve). Dos titulares: cambian de puesto."
                   if en_partido else "Toca a uno y luego a otro para intercambiarlos: del campo, del banco o de las reservas.")
         for n, linea in enumerate(M.lineas(reglas, r.width - 28, 16, maximo=2)):
             M.texto(screen, linea, (x, cab_f.bottom + 8 + n * 21), 16, 'texto', DC.VERDE_TINTA, minimo=DC.minimo(14))
@@ -598,7 +598,11 @@ def _dibujar_tarjeta(screen, rect, j, seleccionada, hover, sustituido=False, ene
         FF.poner(screen, j, (rect.right - (38 if amarilla else 14), rect.centery - 1), 19)
 
 
-SUBS_MAX_PARTIDO = 5
+SUBS_MAX_PARTIDO = 5        # uno más en la prórroga
+
+
+def _tope_cambios(estado) -> int:
+    return getattr(estado.get('sim_ctx'), 'tope_cambios', SUBS_MAX_PARTIDO)
 
 
 def _cambio_en_partido(estado, alin, jugadores, sel, hit, subs_hechas, salieron):
@@ -624,8 +628,9 @@ def _cambio_en_partido(estado, alin, jugadores, sel, hit, subs_hechas, salieron)
     if idx_entra in salieron:
         _flash(estado, f"{jugadores[idx_entra].apellido} ya fue sustituido: no puede volver", 2.2)
         return
-    if subs_hechas >= SUBS_MAX_PARTIDO:
-        _flash(estado, f"Ya hiciste los {SUBS_MAX_PARTIDO} cambios permitidos", 2.2)
+    tope = _tope_cambios(estado)
+    if subs_hechas >= tope:
+        _flash(estado, f"Ya hiciste los {tope} cambios permitidos", 2.2)
         return
     if getattr(jugadores[idx_entra], 'lesion_dias', 0) > 0:
         _flash(estado, f"{jugadores[idx_entra].apellido} está lesionado", 2.0)
@@ -636,7 +641,7 @@ def _cambio_en_partido(estado, alin, jugadores, sel, hit, subs_hechas, salieron)
     estado['sim_subs_realizadas'] = subs_hechas + 1
     sale, entra = jugadores[idx_sale].apellido, jugadores[idx_entra].apellido
     estado.setdefault('sim_comentarios', []).append(
-        f"CAMBIO ({subs_hechas + 1}/{SUBS_MAX_PARTIDO}): SALE {sale}, ENTRA {entra}")
+        f"CAMBIO ({subs_hechas + 1}/{tope}): SALE {sale}, ENTRA {entra}")
     _flash(estado, f"Sale {sale} · entra {entra}", 1.6)
 
 
@@ -706,7 +711,7 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
 
     once_act = [jugadores[i] for i in alin.titulares if 0 <= i < len(jugadores)]
     media_once = round(sum(j.overall for j in once_act) / max(1, len(once_act))) if once_act else 0
-    det_cab = (f"{mi_equipo.nombre} · Cambios {subs_hechas}/{SUBS_MAX_PARTIDO}" if en_partido
+    det_cab = (f"{mi_equipo.nombre} · Cambios {subs_hechas}/{_tope_cambios(estado)}" if en_partido
                else f"{mi_equipo.nombre} · Media XI {media_once}")
     extras_cab = []
     if not en_partido:
