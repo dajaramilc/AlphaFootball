@@ -91,6 +91,21 @@ def _bajo_puntero(pos):
     return None
 
 
+def desplazar(paso: int, cerca=None) -> bool:
+    """La palanca derecha del control: mueve la lista del foco o, si no hay, la más grande. False si nada se desplaza."""
+    listas = [z for z in _zonas if z['lista'] is not None]
+    if not listas:
+        return False
+    z = next((z for z in reversed(listas) if cerca is not None and z['lista'].colliderect(cerca)), None)
+    z = z or max(listas, key=lambda z: z['lista'].width * z['lista'].height)
+    _mover(z, z['desde'] + paso * z['paso'])
+    return True
+
+
+def hay() -> bool:
+    return any(z['lista'] is not None for z in _zonas)
+
+
 def _barra_en(pos):
     return next((z for z in reversed(_zonas) if z['barra'] is not None and zona_toque(z['barra']).collidepoint(pos)),
                 None)

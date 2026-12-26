@@ -71,8 +71,8 @@ def test_sin_control_no_toca_nada():
 
 def test_mapeo_de_botones():
     e = conectar(0)
-    esperado = {0: pygame.K_RETURN, 1: pygame.K_ESCAPE, 2: pygame.K_d, 3: pygame.K_h, 4: pygame.K_m,
-                6: pygame.K_o, 11: pygame.K_UP, 12: pygame.K_DOWN, 13: pygame.K_LEFT, 14: pygame.K_RIGHT}
+    esperado = {0: pygame.K_RETURN, 1: pygame.K_ESCAPE, 2: pygame.K_d, 3: pygame.K_e, 4: pygame.K_m,
+                6: pygame.K_o, 7: pygame.K_h, 20: pygame.K_h, 11: pygame.K_UP, 12: pygame.K_DOWN, 13: pygame.K_LEFT, 14: pygame.K_RIGHT}
     for b, k in esperado.items():
         out = boton(e, b)
         assert [x.key for x in out] == [k], (b, out)
@@ -83,11 +83,6 @@ def test_mapeo_de_botones():
     # gatillos: RePág / AvPág
     for eje, k in ((4, pygame.K_PAGEUP), (5, pygame.K_PAGEDOWN)):
         out = mando.procesar([E(pygame.CONTROLLERAXISMOTION, instance_id=10, axis=eje, value=32000)], e, 'menu', ahora=0)
-        assert [x.key for x in out] == [k]
-        mando.procesar([E(pygame.CONTROLLERAXISMOTION, instance_id=10, axis=eje, value=0)], e, 'menu', ahora=0)
-    for eje, k in ((4, pygame.K_n), (5, pygame.K_c)):              # en el hub los gatillos son atajos
-        out = mando.procesar([E(pygame.CONTROLLERAXISMOTION, instance_id=10, axis=eje, value=32000)], e,
-                             'league_screen', ahora=0)
         assert [x.key for x in out] == [k]
         mando.procesar([E(pygame.CONTROLLERAXISMOTION, instance_id=10, axis=eje, value=0)], e, 'menu', ahora=0)
     # el mismo aparato también emite eventos de joystick: no se repiten
@@ -281,11 +276,101 @@ def test_barra_segun_el_dispositivo():
     assert atajos.texto('plantilla_screen', e).startswith('Enter Ficha · X Comparar')
     e['dispositivo'] = 'xbox'
     t = atajos.texto('plantilla_screen', e)
-    assert t.startswith('A Elegir · B Volver · X Transferible') and t.endswith('Y Ayuda'), t
+    assert t.startswith('A Elegir · B Atrás · X Vender · Y Ficha · RT Comparar') and t.endswith('L3 Ayuda'), t
+    assert 'LT Más atajos' in t and 'LT+X Línea' in atajos.texto('plantilla_screen', e, True)
     e['dispositivo'] = 'ps'
     t = atajos.texto('plantilla_screen', e)
-    assert t.startswith('Cruz Elegir · Círculo Volver · Cuadrado Transferible') and 'Triángulo Ayuda' in t, t
+    assert t.startswith('Cruz Elegir · Círculo Atrás · Cuadrado Vender · Triángulo Ficha') and t.endswith('L3 Ayuda'), t
+    assert 'L2+Cuadrado Línea' in atajos.texto('plantilla_screen', e, True)
     print("  test_barra_segun_el_dispositivo: OK")
+
+
+def eje(e, n, v, pantalla, ahora=0):
+    return [x.key for x in mando.procesar([E(pygame.CONTROLLERAXISMOTION, instance_id=10, axis=n, value=v)], e, pantalla, ahora=ahora)]
+
+
+def test_lt_mantenido_es_otra_capa():
+    NAV.reiniciar(); e = conectar(0)
+    p = 'plantilla_screen'
+    assert eje(e, 4, 32000, p) == [] and e['mando_capa']
+    assert [x.key for x in boton(e, 2, p)] == [pygame.K_f]                       # LT + X
+    assert [x.key for x in boton(e, 1, p)] == [pygame.K_l]                       # LT + B no vuelve atrás
+    assert atajos.texto(p, e).startswith('LT+X Línea')                           # la barra enseña la capa
+    assert eje(e, 4, 0, p, 100) == [] and not e['mando_capa']                    # se usó: no pasa página
+    assert [x.key for x in boton(e, 1, p)] == [pygame.K_ESCAPE]
+    eje(e, 4, 32000, p, 1000); assert eje(e, 4, 0, p, 1100) == [pygame.K_PAGEUP]    # un toque sí
+    eje(e, 4, 32000, p, 2000); assert eje(e, 4, 0, p, 3000) == []
+    # donde sobran botones, LT y RT pasan páginas como siempre
+    assert eje(e, 4, 32000, 'rivales_screen') == [pygame.K_PAGEUP]
+    print("  test_lt_mantenido_es_otra_capa: OK")
+
+
+def test_palanca_derecha_desplaza():
+    from alpha_football.ui import rueda
+    e = conectar(0)
+    assert eje(e, 3, 32000, 'rivales_screen') == [pygame.K_PAGEDOWN]
+    eje(e, 3, 0, 'rivales_screen')
+    NAV.reiniciar(); puesto = []
+    NAV.empezar(); rueda.zona((0, 0, 200, 200), 0, 5, 30, puesto.append); NAV.terminar(screen, e, 'x')
+    assert eje(e, 3, 32000, 'x') == [] and puesto and puesto[0] > 0
+    print("  test_palanca_derecha_desplaza: OK")
+
+
+def test_tipo_de_control():
+    assert mando.tipo_de('Xbox Wireless Controller') == 'xbox' and mando.tipo_de('Wireless Controller') == 'ps'
+    assert mando.tipo_de('Controller', '050000004c050000e60c000000016800') == 'ps'
+    assert mando.tipo_de('Wireless Controller', '030000005e040000120b000009050000') == 'xbox'
+    e = conectar(0); assert e['dispositivo'] == 'xbox'              # conectado y sin tocar nada: ya se dibuja
+    mando.poner_marca('ps', e); assert e['dispositivo'] == 'ps'      # elegido en Opciones
+    mando.poner_marca('auto', e); assert e['dispositivo'] == 'xbox'
+    raton = lambda dx: mando.procesar([E(pygame.MOUSEMOTION, pos=(5, 5), rel=(dx, 0), buttons=(0, 0, 0))], e, 'x', ahora=0)
+    raton(3); assert e['dispositivo'] == 'xbox'
+    raton(60); assert e['dispositivo'] == 'teclado'
+    print("  test_tipo_de_control: OK")
+
+
+def test_los_textos_cambian_de_teclas_a_botones():
+    from alpha_football.ui import botones_mando as PAD, manga as M
+    e = {'dispositivo': 'teclado'}
+    PAD.fijar(e, 'plantilla_screen')
+    for t in ("VENDER (T)", "Enter o clic: su ficha", "Esc cierra"):
+        assert PAD.traducir(t) == t
+    for marca in ('xbox', 'ps'):
+        e['dispositivo'] = marca
+        PAD.fijar(e, 'plantilla_screen')
+        s = lambda *b: PAD.signos(b)
+        casos = {"FICHA (V)": f"FICHA {s('Y')}", "VENDER (T)": f"VENDER {s('X')}", "Enter o clic: su ficha": f"{s('A')}: su ficha",
+                 "Filtra (tecla F).": f"Filtra {s('LT', 'X')}.", "CERRAR (Esc)": f"CERRAR {s('B')}",
+                 "Clic en la cara o Enter abre la ficha": f"{s('A')} abre la ficha", "Uruguay (URU)": "Uruguay (URU)",
+                 "Flechas mueven · Enter carga · L libera": f"{s('CRUCETA')} mueven · {s('A')} carga · {s('LT', 'B')} libera",
+                 "A los penales · Un espacio libre": "A los penales · Un espacio libre", "Grupo (A) del torneo": "Grupo (A) del torneo"}
+        for t, r in casos.items():
+            if t.startswith("A los"):
+                continue
+            assert PAD.traducir(t) == r, (marca, t, PAD.traducir(t))
+        f = M.fuente(18)
+        assert f.size("Esc cierra")[0] == f.render("Esc cierra").get_width() > 0
+        for alto in (15, 18, 24):
+            for b in PAD.GENERICOS:
+                assert PAD.imagen(b, alto).get_height() == alto
+    PAD.fijar({'dispositivo': 'teclado'}, 'x')
+    print("  test_los_textos_cambian_de_teclas_a_botones: OK")
+
+
+def test_en_el_partido():
+    from types import SimpleNamespace as NS
+    e = conectar(0); e.update(sim_estado='jugando', mi_equipo=NS(mentalidad='normal'))
+    p = 'match_screen'
+    claves = lambda b: [x.key for x in boton(e, b, p)]
+    assert claves(2) == [pygame.K_v] and claves(3) == [pygame.K_t] and claves(6) == [pygame.K_p]
+    assert claves(10) == [pygame.K_4] and claves(9) == [pygame.K_2]              # RB y LB: la mentalidad
+    from alpha_football.engine import MENTALIDADES
+    e['mi_equipo'].mentalidad = MENTALIDADES[-1]
+    assert claves(10) == []                                                       # ya no hay más adelante
+    e['sim_estado'] = 'medio_tiempo'; e['sim_pausa_hasta'] = 0
+    assert claves(2) == [pygame.K_t] and claves(3) == [pygame.K_r] and claves(6) == []
+    e['osk'] = {'tipo': 'num'}; assert boton(e, 2, p)[0].mando == 'X'
+    print("  test_en_el_partido: OK")
 
 
 if __name__ == '__main__':

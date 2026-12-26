@@ -14,7 +14,7 @@ import pygame
 
 from alpha_football import capitan, sonidos
 from alpha_football.partido_ctx import clave, nota_en_vivo
-from alpha_football.ui import manga as M
+from alpha_football.ui import botones_mando as PAD, manga as M
 from alpha_football.ui import gol_animado as G
 from alpha_football.ui import vineta_viva as VV
 from alpha_football.ui import navegacion
@@ -546,6 +546,20 @@ def numeros(screen, rect, filas: list, px: int = 18) -> None:
             pygame.draw.rect(screen, M.GRIS, (r.x + w + 4, yb, r.width - w - 4, 3))
 
 
+def _dos_renglones(screen, r: pygame.Rect, tecla: str, uno: str, dos: str, encima: bool) -> None:
+    """El letrero de un botón angosto con su tecla; con el control, sus botones arriba y una palabra debajo."""
+    color = M.PAPEL if encima or M._pulsado(r) else M.TINTA
+    botones = PAD.de_tecla(tecla)
+    if botones:
+        PAD.pintar(screen, botones, r.centerx - PAD.medir(botones, 20) // 2, r.centery - 9, 20)
+        uno, dos = "", "Hacerlo"
+    elif PAD.tipo() is None:
+        uno = f"{tecla} {uno}"
+    for ln, dy in ((uno, -9), (dos, 10 if botones else 9)):
+        if ln:
+            M.texto(screen, ln, (r.centerx, r.centery + dy), 16, 'negrita', color, 'center', r.width - 8)
+
+
 def segundo_entrenador(screen, banca: Optional[dict], cambiaron: bool, mouse_pos) -> None:
     """Lo que ve el de al lado en el banco: cómo juegan ellos y hasta dos consejos con su botón (teclas 6 y 7)."""
     z = R_SEGUNDO
@@ -580,8 +594,7 @@ def segundo_entrenador(screen, banca: Optional[dict], cambiaron: bool, mouse_pos
         encima = r.collidepoint(mouse_pos)
         navegacion.registrar(r, "Hacerle caso")
         M.boton(screen, r, "", encima, registrar=False)
-        for ln, dy in ((f"{i + 6} Hacerle", -9), ("caso", 9)):
-            M.texto(screen, ln, (r.centerx, r.centery + dy), 16, 'negrita', M.PAPEL if encima or M._pulsado(r) else M.TINTA, 'center', r.width - 8)
+        _dos_renglones(screen, r, str(i + 6), "Hacerle", "caso", encima)
 
 
 def cambio_sugerido(screen, cambio: Optional[dict], subs: int, mouse_pos) -> None:
@@ -601,8 +614,7 @@ def cambio_sugerido(screen, cambio: Optional[dict], subs: int, mouse_pos) -> Non
     encima = r.collidepoint(mouse_pos)
     navegacion.registrar(r, "Hacer el cambio")
     M.boton(screen, r, "", encima, registrar=False)
-    for ln, dy in (("8 Hacer", -9), ("cambio", 9)):
-        M.texto(screen, ln, (r.centerx, r.centery + dy), 16, 'negrita', M.PAPEL if encima or M._pulsado(r) else M.TINTA, 'center', r.width - 8)
+    _dos_renglones(screen, r, '8', "Hacer", "cambio", encima)
 
 
 def panel(screen, estado: dict, local, visitante, mouse_pos, con_equipo: bool, mentalidad: str, subs: int,
@@ -617,11 +629,13 @@ def panel(screen, estado: dict, local, visitante, mouse_pos, con_equipo: bool, m
     if con_equipo:
         M.boton(screen, R_TACTICA, "Táctica (T)", R_TACTICA.collidepoint(mouse_pos), px=19)
         M.boton(screen, R_RIVAL, "Rival (R)", R_RIVAL.collidepoint(mouse_pos), px=19)
-        M.texto(screen, "Mentalidad", (924, 280), 17, 'negrita', ancla='midleft')
+        x = M.texto(screen, "Mentalidad", (924, 280), 17, 'negrita', ancla='midleft').right
+        if PAD.tipo():
+            PAD.pintar(screen, ('LB', 'RB'), x + 8, 280, 20)
         M.texto(screen, f"Cambios {subs}/5", (1250, 280), 17, 'texto', M.TINTA, 'midright')
         for i, (m, r) in enumerate(zip(MENTALIDADES, rects_mentalidad())):
             t = NOMBRE_MENTALIDAD[m].capitalize()
-            M.boton(screen, r, f"{i + 1} {t}", r.collidepoint(mouse_pos), marcado=m == mentalidad, px=17)
+            M.boton(screen, r, t if PAD.tipo() else f"{i + 1} {t}", r.collidepoint(mouse_pos), marcado=m == mentalidad, px=17)
     else:
         for r, t in ((R_TACTICA, "Táctica (T)"), (R_RIVAL, "Rival (R)")):
             M.boton(screen, r, t, activo=False, px=19, registrar=False)

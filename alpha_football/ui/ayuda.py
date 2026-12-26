@@ -8,7 +8,7 @@ sombra con borde rojo y un círculo numerado; la leyenda va en el lado con más 
 """
 from __future__ import annotations
 
-from alpha_football.ui import rueda
+from alpha_football.ui import botones_mando as PAD, rueda
 import logging
 from typing import Callable
 
@@ -86,12 +86,14 @@ def manejar_evento(estado: dict, ev, nombre_pantalla: str) -> bool:
         if tipo == pygame.QUIT:
             return False
         if tipo == pygame.KEYDOWN:
+            pad = getattr(ev, 'mando', None)
+            atras = ev.key == pygame.K_LEFT or pad == 'LB'
             if ev.key in (pygame.K_h, pygame.K_ESCAPE):
                 _cerrar(estado)
-            elif ev.key in (pygame.K_RIGHT, pygame.K_LEFT):
+            elif atras or ev.key == pygame.K_RIGHT or pad in ('RB', 'A'):
                 n = len(items(nombre_pantalla, estado))
                 total = _paginas(n) + (1 if n else 0)              # la última es la de las teclas
-                pag = int(estado.get('ayuda_pagina', 0) or 0) + (1 if ev.key == pygame.K_RIGHT else -1)
+                pag = int(estado.get('ayuda_pagina', 0) or 0) + (-1 if atras else 1)
                 estado['ayuda_pagina'] = max(0, min(total - 1, pag))
         return True
     except Exception as e:
@@ -112,7 +114,7 @@ def _envolver(partes: list, fuente, ancho: int) -> list:
     lineas, linea, x = [], [], 0
     esp = fuente.size(" ")[0]
     for texto, color in partes:
-        for palabra in texto.split():
+        for palabra in PAD.traducir(texto).split():
             w = fuente.size(palabra)[0]
             if linea and x + w > ancho:
                 lineas.append(linea)
@@ -248,8 +250,9 @@ def dibujar(screen, nombre_pantalla: str, estado: dict) -> None:
 def _pie(screen, panel: pygame.Rect, pag: int, total: int) -> None:
     from alpha_football.ui import teclas
     y = panel.bottom - 15
-    x = teclas.pista(screen, ['H'], "Cerrar", panel.x + 14, y, 17, 14, AZUL)
-    teclas.pista(screen, ['←', '→'], "Las teclas" if pag == total - 2 else f"Página {pag + 1} de {total}", x + 16, y, 17, 14, AZUL)
+    con = PAD.NOMBRES.get(PAD.tipo())
+    x = teclas.pista(screen, [con['B']] if con else ['H'], "Cerrar", panel.x + 14, y, 17, 14, AZUL, mando=bool(con))
+    teclas.pista(screen, [con['LB'], con['RB']] if con else ['←', '→'], "Las teclas" if pag == total - 2 else f"Página {pag + 1} de {total}", x + 16, y, 17, 14, AZUL, mando=bool(con))
 
 
 SIEMPRE = ((['K'], "Ir a cualquier pantalla, club o jugador"), (['M'], "Correo"), (['O'], "Opciones"), (['H'], "Esta ayuda"), (['Esc'], "Volver"),
@@ -708,7 +711,7 @@ def _ayuda_stats(estado: dict) -> list:
     return [
         (_union([S.R_ALCANCE_LIGA, S.R_ALCANCE_MI]), "Alcance", "Toda la liga o solo tu equipo (teclas L y T)."),
         (_union(S.rect_tab(i) for i in range(len(S.TABS))), "Pestañas",
-         "Goleadores, asistencias, vallas invictas y mejores notas (Tab, o LB / RB con el control)."),
+         "Goleadores, asistencias, vallas invictas y mejores notas (Tab)."),
         (S.R_ELEGIDO, "El elegido", "Su cifra, a cuánto está del primero y cómo va en lo demás. Clic abre su ficha."),
         (S.R_TABLA, "La lista", "↑ ↓ o rueda; clic, Enter o V abre la ficha. En negro, los tuyos. La barra se mide contra el primero."),
         (S.R_VOLVER, "Volver", "Regresa al hub (también ESC)."),
@@ -765,7 +768,7 @@ def _ayuda_editor(estado: dict) -> list:
         return its_drop
     seccion = estado.get('edit_seccion', 'clubes')
     its = [(_union(E.rect_seccion(i) for i in range(len(E.SECCIONES))), "Secciones",
-            "Clubes, jugadores, DT, ligas y copas o marcas (Tab o LB/RB cambian).")]
+            "Clubes, jugadores, DT, ligas y copas o marcas (Tab).")]
     if seccion == 'ligas':
         its += [(E.R_COL_LISTAS, "Ligas y copas", "Primeras divisiones, copas y segundas. Busca o usa ↑ ↓."),
                 (E.R_SUBTABS, "Páginas de la ficha", "Cambia entre nombre y reglas económicas (RePág / AvPág)."),
@@ -895,7 +898,7 @@ def _ayuda_plantilla(estado: dict) -> list:
                 (rs['cancelar'], "Cancelar", "Cierra sin cambiar nada (Esc).")]
     tab = estado.get('plantilla_tab') or 'jugadores'
     pestanas = (_union(P.rects_pestanas().values()), "Pestañas",
-                "Jugadores, entrenamiento, contratos y préstamos (Tab, o LB / RB con el control).")
+                "Jugadores, entrenamiento, contratos y préstamos (Tab).")
     if P._de_finanzas(estado, estado.get('plantilla_tab') or 'jugadores'):
         pestanas = _pestanas_finanzas()
     volver = (r['volver'], "Volver", "Regresa al hub (también ESC).")
@@ -985,7 +988,7 @@ def _ayuda_mercado() -> list:
     from alpha_football.ui import mercado_comun as MC
     return [
         (_union(MC.rects_pestanas().values()), "Pestañas",
-         "Pasa de una sección a otra sin volver al menú: clic, Tab / Mayús+Tab o LB / RB."),
+         "Pasa de una sección a otra sin volver al menú: clic o Tab."),
         (MC.R_ESTADO, "Tu mercado", "Presupuesto, plazas de plantilla y cuánto le queda a la ventana de pases."),
     ]
 
@@ -1088,7 +1091,7 @@ def _ayuda_cantera(estado: dict) -> list:
         return _ayuda_ficha_grande(FJ, 1)
     r, tab = CS._rects(), estado.get('cantera_tab', 'chicos')
     volver = (r['volver'], "Volver", "Regresa al hub (también ESC).")
-    pestanas = (_union([CS.rect_pestana(i) for i in range(4)]), "Pestañas", "Tab, LB / RB o clic: chicos, equipo juvenil, captación y los que ya salieron.")
+    pestanas = (_union([CS.rect_pestana(i) for i in range(4)]), "Pestañas", "Clic o Tab: chicos, equipo juvenil, captación y los que ya salieron.")
     if tab == 'equipo':
         return [pestanas, (pygame.Rect(24, 104, 600, 592), "Liga Juvenil", "Juega sola, 14 fechas por temporada. Los minutos y las notas mueven el desarrollo."),
                 (pygame.Rect(634, 360, 622, 336), "Copa de los Pelados", "A mitad de temporada. Tu último partido se ve en viñetas con V."), volver]
@@ -1186,7 +1189,7 @@ def _ayuda_calendario(estado: dict) -> list:
 def _pestanas_finanzas() -> tuple:
     from alpha_football.ui import finanzas_comun as FC
     return (_union(FC.rects_pestanas().values()), "Pestañas",
-            "Resumen, objetivos, contratos, patrocinios y movimientos (Tab, o LB / RB con el control).")
+            "Resumen, objetivos, contratos, patrocinios y movimientos (Tab).")
 
 
 # ---------------------------------------------------------------- patrocinios (v4.9.0)

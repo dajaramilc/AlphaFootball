@@ -11,7 +11,7 @@ from __future__ import annotations
 import sys
 import os
 import random
-from alpha_football.ui import rueda
+from alpha_football.ui import botones_mando as PAD, rueda
 import logging
 from typing import Any, Optional
 import pygame
@@ -314,7 +314,7 @@ def _dibujar_dialogo_salir(screen, mouse_pos) -> None:
     for rect, texto, tecla in ((R_SALIR_GUARDAR, "GUARDAR Y SALIR", "Enter"),
                                (R_SALIR_SIN, "SALIR SIN GUARDAR", "S"), (R_SALIR_CANCELAR, "CANCELAR", "Esc")):
         M.boton(screen, rect, texto, rect.collidepoint(mouse_pos), principal=rect is R_SALIR_GUARDAR)
-        M.texto(screen, tecla, (rect.centerx, rect.bottom + 14), 15, color=M.GRIS, ancla='center')
+        M.texto(screen, f"({tecla})" if PAD.tipo() else tecla, (rect.centerx, rect.bottom + 14), 15, color=M.GRIS, ancla='center')
 
 
 R_SOBRE = M.R_CORREO   # v4.2.0: el correo, al final de la barra

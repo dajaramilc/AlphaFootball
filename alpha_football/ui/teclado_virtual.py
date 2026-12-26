@@ -11,7 +11,7 @@ import logging
 
 import pygame
 
-from alpha_football.ui import manga as M, navegacion
+from alpha_football.ui import botones_mando as PAD, manga as M, navegacion
 
 logger = logging.getLogger(__name__)
 
@@ -142,9 +142,12 @@ def dibujar(screen, estado: dict) -> None:
         caja.y -= 12
         M.vineta(screen, caja)
         pygame.draw.rect(screen, M.TINTA, (caja.x, caja.y, caja.width, 24))
-        M.texto(screen, "A Escribir · X Borrar · B Cerrar · Start OK" if osk['tipo'] == 'texto'
-                else "A · X Borrar · B Cerrar", (caja.x + 10, caja.y + 12), 15, 'negrita', M.PAPEL, 'midleft',
-                caja.width - 20, 14)
+        x = caja.x + 8
+        for b, dice in (('A', "Escribir"), ('X', "Borrar"), ('Y', "Espacio"), ('START', "Listo"), ('B', "Cerrar")):
+            if osk['tipo'] == 'texto' or b != 'Y':
+                corto = osk['tipo'] != 'texto'          # el de números es angosto: solo los dibujos y lo que no se adivina
+                x = PAD.pintar(screen, (b,), x, caja.y + 12, 18).right + 4
+                x = M.texto(screen, dice, (x, caja.y + 12), 14, 'negrita', M.PAPEL, 'midleft').right + (7 if corto else 14)
         for n, f in enumerate(filas):
             for i, (t, r) in enumerate(f):
                 foco = (n, i) == (osk['f'], osk['c'])

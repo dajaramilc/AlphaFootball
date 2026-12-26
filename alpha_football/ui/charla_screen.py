@@ -19,7 +19,7 @@ import pygame
 from alpha_football import charla as CH, sonidos
 from alpha_football.ciudad import talla_estadio
 from alpha_football.data import charlas as TX
-from alpha_football.ui import esqueleto as E, fondos, gol_animado as G, manga as M, marioneta, muneco as Y, navegacion, personajes as PJ, vineta_viva as VV, vinetas as V
+from alpha_football.ui import botones_mando as PAD, esqueleto as E, fondos, gol_animado as G, manga as M, marioneta, muneco as Y, navegacion, personajes as PJ, vineta_viva as VV, vinetas as V
 from alpha_football.ui.esqueleto import POSES
 from alpha_football.ui.muneco import ruido
 
@@ -311,7 +311,7 @@ def _tarjeta(screen, i: int, tono: str, d: dict, elegida: bool) -> None:
     if elegida:
         pygame.draw.rect(screen, M.ROJO, (r.x, r.y, 10, r.height))
     navegacion.registrar(r, CH.NOMBRE[tono])
-    M.texto(screen, i + 1, (r.right - 34, r.y + 34), 48, 'titulo', suave, 'center')
+    PAD.numero(screen, i + 1, (r.right - 34, r.y + 34), 48, suave, elegida)
     M.texto(screen, CH.NOMBRE[tono], (r.x + 28, r.y + 36), 50, 'titulo', letra, 'midleft')
     M.parrafo(screen, CH.PARA_QUE[tono], (r.x + 28, r.y + 66, r.width - 56, 50), 18, 'texto', letra)
     M.parrafo(screen, f"«{d['frases'][tono]}»", (r.x + 28, r.y + 120, r.width - 56, 74), 19, 'negrita', letra)
@@ -325,7 +325,7 @@ def _opcion(screen, i: int, op: str, elegida: bool) -> None:
     if elegida:
         pygame.draw.rect(screen, M.ROJO, (r.x, r.y, 10, r.height))
     navegacion.registrar(r, nombre)
-    M.texto(screen, i + 1, (r.right - 30, r.y + 30), 40, 'titulo', suave, 'center')
+    PAD.numero(screen, i + 1, (r.right - 30, r.y + 30), 40, suave, elegida)
     ls, px = M.lineas_que_caben(nombre, r.width - 48, 36, 'titulo', 2, 22)
     for k, ln in enumerate(ls):
         M.texto(screen, ln, (r.x + 24, r.y + 62 + k * px), px, 'titulo', letra, 'midleft')

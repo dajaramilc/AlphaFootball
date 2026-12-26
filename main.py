@@ -368,10 +368,7 @@ def filtrar_eventos_ayuda(estado: dict, eventos_frame: list) -> list:
 
 # v4.2.0: pantallas donde M (correo) y O (opciones) no aplican: fuera de carrera, partido,
 # escritura, pantallas de paso obligado y la propia de opciones (ahí M silencia la música).
-SIN_ATAJOS_GLOBALES = {'menu', 'match_screen', 'prepartido_screen', 'options_screen', 'edit_screen',
-                       'buscador_screen', 'despido_screen', 'veredicto_screen', 'contrato_dt_screen',
-                       'resumen_temporada_screen', 'promo_releg_screen', 'save_slots_screen',
-                       'negociacion_screen', 'gala_balon_screen', 'tecnico_screen', 'economia_screen', 'torneo_libre_screen', 'retos_screen'}
+from alpha_football.ui.atajos import SIN_ATAJOS_GLOBALES      # noqa: E402
 
 
 def procesar_atajos_globales(estado: dict, eventos_frame: list) -> list:
@@ -476,7 +473,7 @@ def main():
         
         # v4.7.0: SCALED deja la resolución lógica en 1280x720 y permite alternar a pantalla
         # completa (OPCIONES) sin tocar coordenadas; la preferencia se recuerda entre sesiones.
-        pantalla_completa, animaciones = False, True
+        pantalla_completa, animaciones, prefs = False, True, {}
         try:
             from alpha_football.audio import cargar_preferencias
             prefs = cargar_preferencias()
@@ -508,6 +505,7 @@ def main():
         # Intro animada. Mientras corre se adelanta la carga pesada; sin ventana no sale (tests)
         from alpha_football import mando
         mando.iniciar()
+        mando.poner_marca(prefs.get('botones_mando') if prefs else 'auto')
         intro = None
         try:
             from alpha_football import actualizador

@@ -18,7 +18,7 @@ from typing import Optional
 import pygame
 import pygame.gfxdraw
 
-from alpha_football.ui import navegacion, rueda
+from alpha_football.ui import botones_mando as PAD, navegacion, rueda
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +68,7 @@ ARCHIVOS = {'texto': 'ArchivoNarrow-Medium.ttf', 'negrita': 'ArchivoNarrow-Bold.
 ESCALA = {'texto': (1.04, 0.94), 'negrita': (1.04, 0.94), 'titulo': (1.12, 0.93)}
 ALTO_LINEA = 1.18
 _MAX_TEXTOS = 3000            # textos dibujados y medidas que se guardan
-SIGNOS = set('▲▼◀▶◂▸←→↑↓⇄✓✗★☆')     # los dibuja la tinta: no todas las fuentes los traen
+SIGNOS = set('▲▼◀▶◂▸←→↑↓⇄✓✗★☆') | set(PAD.DE_SIGNO)     # los dibuja la tinta: no todas las fuentes los traen
 
 
 class Fuente(pygame.font.Font):
@@ -95,8 +95,14 @@ class Fuente(pygame.font.Font):
     def get_descent(self):
         return self._base - self.alto
 
-    def _ancho_signo(self) -> int:
+    def _ancho_signo(self, cual: str = '') -> int:
+        if cual in PAD.DE_SIGNO:
+            return self._boton(cual).get_width() + 2
         return round(self.px * 0.72)
+
+    def _boton(self, cual: str) -> pygame.Surface:
+        marca, boton_ = PAD.DE_SIGNO[cual]
+        return PAD.imagen(boton_, min(self.alto, round(self.px * 1.12)), marca)
 
     def _tramos(self, texto: str) -> list:
         tramos, corrido = [], ''
@@ -113,26 +119,30 @@ class Fuente(pygame.font.Font):
         return tramos
 
     def size(self, texto):
-        texto = str(texto)
+        texto = PAD.traducir(str(texto))
         w = self._anchos.get(texto)
         if w is None:
             if SIGNOS.isdisjoint(texto):
                 w = super().size(texto)[0]
             else:
-                w = sum(self._ancho_signo() if t in SIGNOS else super(Fuente, self).size(t)[0] for t in self._tramos(texto))
+                w = sum(self._ancho_signo(t) if t in SIGNOS else super(Fuente, self).size(t)[0] for t in self._tramos(texto))
             if len(self._anchos) > _MAX_TEXTOS:
                 self._anchos.clear()
             self._anchos[texto] = w
         return w, self.alto
 
     def render(self, texto, antialias=True, color=TINTA, fondo=None, *_):
-        texto = str(texto)
+        texto = PAD.traducir(str(texto))
         s = pygame.Surface((max(1, self.size(texto)[0]), self.alto), pygame.SRCALPHA)
         if fondo is not None:
             s.fill(fondo)
         x, y = 0, self._base - super().get_ascent()
         for t in ([texto] if SIGNOS.isdisjoint(texto) else self._tramos(texto)):
-            if t in SIGNOS:
+            if t in PAD.DE_SIGNO:
+                img = self._boton(t)
+                s.blit(img, (x + 1, (self.alto - img.get_height()) // 2))
+                x += img.get_width() + 2
+            elif t in SIGNOS:
                 a = self._ancho_signo()
                 lado = round(self.px * 0.64)
                 signo(s, t, pygame.Rect(x + (a - lado) // 2, self._base - round(self.px * 0.68), lado, lado), color)
@@ -216,6 +226,7 @@ _TEXTOS: dict = {}
 
 
 def imagen_texto(t: str, px: int, estilo: str, color: tuple) -> pygame.Surface:
+    t = PAD.traducir(t)
     clave = (t, px, estilo, color)
     s = _TEXTOS.get(clave)
     if s is None:
@@ -227,7 +238,7 @@ def imagen_texto(t: str, px: int, estilo: str, color: tuple) -> pygame.Surface:
 
 def recortar(t: str, f, ancho: int) -> str:
     """El texto con «…» si no cabe en `ancho`."""
-    t = str(t)
+    t = PAD.traducir(str(t))
     if f.size(t)[0] <= ancho:
         return t
     while t and f.size(t + '…')[0] > ancho:
@@ -240,6 +251,7 @@ _CABE: dict = {}
 
 def caber(t: str, ancho: int, px: int, estilo: str = 'texto', minimo: int = 13) -> tuple:
     """(texto, px): baja la letra hasta `minimo` para que quepa en `ancho` y, si ni así, recorta con «…»."""
+    t = PAD.traducir(t)
     clave = (t, ancho, px, estilo, minimo)
     r = _CABE.get(clave)
     if r is None:
@@ -270,6 +282,7 @@ _PARRAFOS: dict = {}
 
 def lineas(t: str, ancho: int, px: int = 18, estilo: str = 'texto', maximo: int = 99) -> list:
     """El texto partido en líneas de `ancho` px; la última lleva «…» si sobra."""
+    t = PAD.traducir(t)
     clave = (t, ancho, px, estilo, maximo)
     r = _PARRAFOS.get(clave)
     if r is not None:
@@ -534,16 +547,31 @@ def _letrero_boton(screen, r: pygame.Rect, t: str, px: int, estilo: str, letra: 
     """El texto centrado; si termina en su tecla («VENDER (T)»), la tecla va dibujada al lado."""
     from alpha_football.ui import teclas
     t, tecla = teclas.separar(t)
+    botones = ()
+    if tecla and PAD.tipo():
+        if tecla == 'Enter':                       # con el control, A pulsa lo enfocado: solo se dibuja ahí
+            botones = ('A',) if navegacion.tiene_foco(r) else ()
+        else:
+            navegacion.tecla_dibujada(tecla, t)
+            botones = PAD.de_tecla(tecla)
+        if len(botones) > 1 and PAD.con_lt():          # con LT ya mantenido solo falta el otro
+            botones = botones[1:]
+        if botones and fuente(13, estilo).size(t)[0] > r.width - 19 - PAD.medir(botones, max(15, min(22, r.height - 12, px + 2))):
+            botones = ()                               # en un botón angosto manda la palabra
+        tecla = tecla if botones else ''
     if not tecla:
         texto(screen, t, r.center, px, estilo, letra, 'center', r.width - 10, 12)
         return
     alto = max(15, min(22, r.height - 12, px + 2))
-    w = teclas.ancho(tecla, alto) + 7
+    w = (PAD.medir(botones, alto) if botones else teclas.ancho(tecla, alto)) + 7
     libre = r.width - 12 - w
     corto, px = caber(t, libre, px, estilo, 12)
     x = r.centerx - (fuente(px, estilo).size(corto)[0] + w) // 2
     d = texto(screen, corto, (x, r.centery), px, estilo, letra, 'midleft')
-    teclas.tecla(screen, tecla, d.right + 7, r.centery, alto, apagada=not activo)
+    if botones:
+        PAD.pintar(screen, botones, d.right + 7, r.centery, alto)
+    else:
+        teclas.tecla(screen, tecla, d.right + 7, r.centery, alto, apagada=not activo)
 
 
 def pestanas(screen, opciones: list, elegida: str, mouse_pos, px: int = 17, grupo: Optional[str] = None) -> None:

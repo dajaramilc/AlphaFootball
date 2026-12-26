@@ -268,7 +268,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             i = paises.index(pais_visto(estado))
             if tecla in (pygame.K_LEFT, pygame.K_RIGHT):
                 estado['copa_nac_pais'] = paises[(i + (1 if tecla == pygame.K_RIGHT else -1)) % len(paises)]
-            elif tecla == pygame.K_m:
+            elif tecla == pygame.K_p:
                 estado.pop('copa_nac_pais', None)
             elif clic:
                 elegido = next((p for k, p in enumerate(paises) if rect_pais(k).collidepoint(clic)), None)

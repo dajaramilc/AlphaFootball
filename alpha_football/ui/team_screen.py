@@ -640,6 +640,15 @@ def _cambio_en_partido(estado, alin, jugadores, sel, hit, subs_hechas, salieron)
     _flash(estado, f"Sale {sale} · entra {entra}", 1.6)
 
 
+def _igual_que_al_abrir(estado: dict, equipo, alin, subs: int) -> bool:
+    """¿La dirección en vivo sigue como cuando se abrió?"""
+    ahora = {'alignment': list(alin.titulares), 'convocados': list(alin.convocados), 'formacion': alin.formacion, 'estilo': equipo.estilo_dt,
+             'mentalidad': getattr(equipo, 'mentalidad', 'normal'), 'subs': int(subs or 0),
+             'cobradores': (equipo.cobra_libres, equipo.cobra_corners)}
+    return all(estado.get('_original_' + k, v) == v for k, v in ahora.items()) and \
+        O.limpias(estado.get('_original_ordenes')) == O.limpias(equipo.ordenes)
+
+
 def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepartido,
                       ret_screen, mouse_pos, click_pos, en_partido=False, key_events=None):
     """
@@ -999,6 +1008,8 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
         _salir_direccion(estado, es_amistoso, modo_prepartido)
         return ret_screen
     elif accion == 'cancelar' and en_partido:
+        if estado.get('sim_tactico_abierto') and _igual_que_al_abrir(estado, mi_equipo, alin, subs_hechas):
+            return ret_screen                          # nada que deshacer: Esc (o B) vuelve al partido
         alin.titulares = list(estado.get('_original_alignment', alin.titulares))
         alin.convocados = list(estado.get('_original_convocados', alin.convocados))
         alin.formacion = estado.get('_original_formacion', alin.formacion)

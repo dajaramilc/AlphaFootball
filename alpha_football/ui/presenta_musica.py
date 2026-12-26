@@ -14,7 +14,7 @@ from typing import Callable, Optional
 import pygame
 
 from alpha_football import audio, mando
-from alpha_football.ui import disco, intro, manga as M
+from alpha_football.ui import botones_mando as PAD, disco, intro, manga as M
 
 logger = logging.getLogger(__name__)
 DURA = 11.0
@@ -78,7 +78,7 @@ def dibujar(screen, canciones: list, t: float, suena: bool, mouse: tuple = (-1, 
             x += w + 8
     if (dx := entra(3.0)) is not None:
         encima = R_NO_MAS.collidepoint(mouse)
-        M.texto(screen, "N: no mostrar esto otra vez", (76, R_NO_MAS.centery), 18, 'negrita' if encima else 'texto',
+        M.texto(screen, f"{PAD.signos(('X',)) if PAD.tipo() else 'N'}: no mostrar esto otra vez", (76, R_NO_MAS.centery), 18, 'negrita' if encima else 'texto',
                 M.PAPEL if encima else M.GRIS_CLARO, 'midleft')
         M.texto(screen, "Enter: seguir", (430, R_NO_MAS.centery), 18, color=M.GRIS_CLARO, ancla='midleft')
 
@@ -88,7 +88,7 @@ def mostrar(screen, leer_eventos: Optional[Callable] = None, forzar: bool = Fals
     if (intro._sin_ventana() and not forzar) or not toca():
         return False
     leer_eventos = leer_eventos or pygame.event.get
-    suena = False
+    suena, con_que = False, {}               # con_que: si se está usando teclado o control
     try:
         canciones = audio.originales()
         suena = _poner(canciones[0]['ruta'])
@@ -97,11 +97,11 @@ def mostrar(screen, leer_eventos: Optional[Callable] = None, forzar: bool = Fals
         velo = pygame.Surface(screen.get_size())
         while True:
             t = reloj() - inicio
-            for ev in mando.procesar(leer_eventos(), {}, 'menu'):
+            for ev in mando.procesar(leer_eventos(), con_que, 'menu'):
                 if ev.type == pygame.QUIT:
                     pygame.event.post(pygame.event.Event(pygame.QUIT))      # lo atiende el bucle principal
                     return True
-                no_mas = (ev.type == pygame.KEYDOWN and ev.key == pygame.K_n) or \
+                no_mas = (ev.type == pygame.KEYDOWN and (ev.key == pygame.K_n or getattr(ev, 'mando', None) == 'X')) or \
                     (ev.type == pygame.MOUSEBUTTONDOWN and R_NO_MAS.collidepoint(ev.pos))
                 if no_mas:
                     audio.guardar_preferencias({'presentar_musica': False})

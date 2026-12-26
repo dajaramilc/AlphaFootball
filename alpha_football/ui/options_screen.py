@@ -10,26 +10,27 @@ import logging
 
 import pygame
 
-from alpha_football import audio, sonidos
-from alpha_football.ui import disco, explicaciones, manga as M, navegacion, opciones_musica, volumen as V
+from alpha_football import audio, mando, sonidos
+from alpha_football.ui import botones_mando as PAD, disco, explicaciones, manga as M, navegacion, opciones_musica, volumen as V
 
 logger = logging.getLogger(__name__)
 _es_url = opciones_musica.es_url
 
 # v3.6.0: elementos navegables con ↑/↓ (orden visual). ←/→ ajustan el volumen, Enter activa.
 ITEMS_OPCIONES = ['volumen', 'importar', 'playlist', 'siguiente', 'pantalla', 'texto_grande', 'daltonicos', 'animaciones',
-                  'explicaciones', 'sonidos', 'volver']
+                  'explicaciones', 'sonidos', 'botones_mando', 'volver']
 # columna «Ajustes»: (clave, rótulo, para qué sirve)
 AJUSTES = (('pantalla', "Pantalla completa", "Ocupa todo el monitor, como los grandes."),
            ('texto_grande', "Texto grande", "La letra chica sube un par de puntos."),
            ('daltonicos', "Colores para daltónicos", "Lo rojo lleva además trama, puntos o letra."),
            ('animaciones', "Menos movimiento", "Sin temblores, parpadeos ni transiciones."),
            ('explicaciones', "Explicaciones", "Un cartel al dejar el ratón quieto sobre un dato."),
-           ('sonidos', "Sonidos del juego", "Los del menú y el grito de gol de la hinchada."))
+           ('sonidos', "Sonidos del juego", "Los del menú y el grito de gol de la hinchada."),
+           ('botones_mando', "Botones del control", "Los que salen en pantalla."))
 R_SUENA = pygame.Rect(24, 64, 736, 372)
 R_VOLUMEN = pygame.Rect(24, 448, 736, 248)
 R_AJUSTES = pygame.Rect(776, 64, 480, 632)
-ALTO_AJUSTE = 97
+ALTO_AJUSTE = 84
 
 
 def items_opciones(estado: dict) -> list:
@@ -69,6 +70,8 @@ def _encendido(estado: dict, clave: str) -> bool:
         return explicaciones.activas(estado)
     if clave == 'sonidos':
         return sonidos.activos()
+    if clave == 'botones_mando':
+        return mando.MARCA != 'auto'
     return M.LECTURA[clave]
 
 
@@ -77,6 +80,9 @@ def _alternar(estado: dict, clave: str) -> None:
         alternar_pantalla_completa(estado)
     elif clave == 'animaciones':
         alternar_animaciones(estado)
+    elif clave == 'botones_mando':
+        mando.poner_marca(mando.MARCAS[(mando.MARCAS.index(mando.MARCA) + 1) % len(mando.MARCAS)], estado)
+        audio.guardar_preferencias({clave: mando.MARCA})
     else:
         nuevo = not _encendido(estado, clave)
         if clave == 'explicaciones':
@@ -274,7 +280,22 @@ def _dibujar_ajustes(screen, estado: dict, r: dict, mouse: tuple) -> None:
         _icono(screen, clave, (q.x + 46, q.centery), si)
         M.texto(screen, rotulo, (q.x + 90, q.centery - 13), 23, 'negrita', ancla='midleft', ancho=274)
         M.texto(screen, ayuda, (q.x + 90, q.centery + 15), 17, color=M.GRIS, ancla='midleft', ancho=290)
-        _palanca(screen, (q.right - 88, q.centery - 17, 74, 34), si, clave)
+        if clave == 'botones_mando':
+            _marca_control(screen, pygame.Rect(q.right - 118, q.centery - 17, 104, 34))
+        else:
+            _palanca(screen, (q.right - 88, q.centery - 17, 74, 34), si, clave)
+
+
+def _marca_control(screen, q: pygame.Rect) -> None:
+    """Automático, o los cuatro botones de la marca elegida."""
+    M.tira(screen, q, M.PAPEL, 10, M.TINTA)
+    if mando.MARCA == 'auto':
+        M.texto(screen, "Automático", q.center, 17, 'negrita', M.TINTA, 'center', q.width - 20)
+        return
+    x = q.x + 11
+    for b in 'ABXY':
+        screen.blit(PAD.imagen(b, 20, mando.MARCA), (x, q.centery - 10))
+        x += 21
 
 
 _palancas: dict = {}          # ajuste -> dónde va la manija (0 a 1)
@@ -325,6 +346,16 @@ def _icono(screen, clave: str, centro: tuple, si: bool) -> None:
             pygame.draw.circle(s, tinta, (37 * k, 28 * k), 10 * k)
             for y, x in ((19, 17), (28, 10), (37, 17)):
                 linea((x, y), (24, y), ancho=3)
+        elif clave == 'botones_mando':
+            pygame.draw.rect(s, tinta, (9 * k, 18 * k, 38 * k, 17 * k), border_radius=8 * k)
+            for x in (15, 41):
+                pygame.draw.ellipse(s, tinta, ((x - 8) * k, 22 * k, 16 * k, 21 * k))
+            linea((15, 26), (23, 26), ancho=3)
+            linea((19, 22), (19, 30), ancho=3)
+            for x, y in ((37, 23), (37, 30), (33, 26), (41, 26)):
+                pygame.draw.circle(s, fondo, (x * k, y * k), 2 * k)
+            for a, b in (((15, 26), (23, 26)), ((19, 22), (19, 30))):
+                pygame.draw.line(s, fondo, (a[0] * k, a[1] * k), (b[0] * k, b[1] * k), 3 * k)
         elif clave == 'explicaciones':
             pygame.draw.rect(s, tinta, (10 * k, 12 * k, 36 * k, 25 * k), border_radius=5 * k)
             pygame.draw.polygon(s, tinta, [(17 * k, 35 * k), (28 * k, 35 * k), (16 * k, 46 * k)])

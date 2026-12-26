@@ -39,11 +39,12 @@ class _Cuadro:
         self.es_modal = False
         self.enter_pasa = False
         self.rojos: list = []          # los botones principales (rojos): Espacio pulsa el único que haya
+        self.teclas: dict = {}         # con el control: las teclas que se ven dibujadas y lo que dicen
 
 
 _cuadro = _Cuadro()
 # Lo del cuadro ya dibujado: con esto se atienden los eventos del siguiente
-_vista = {'pantalla': None, 'blancos': [], 'propio': True, 'foco': None, 'enter_pasa': False, 'rojo': None}
+_vista = {'pantalla': None, 'blancos': [], 'propio': True, 'foco': None, 'enter_pasa': False, 'rojo': None, 'teclas': {}}
 # Aquí el rojo gasta plata, firma o decide algo: Espacio sigue siendo como Enter, sobre lo que tenga el foco
 SIN_ESPACIO = {'menu', 'edit_screen', 'negociacion_screen', 'ofertas_screen', 'ofertas_dt_screen', 'contrato_dt_screen', 'despido_screen',
                'historia_screen', 'torneo_libre_screen', 'retos_screen', 'options_screen', 'save_slots_screen', 'match_screen'}
@@ -100,6 +101,7 @@ def modal() -> None:
     rueda.bloquear()
     _cuadro.blancos = []
     _cuadro.rojos = []
+    _cuadro.teclas = {}
     _cuadro.es_modal = True
     _cuadro.es_propio = False      # el diálogo pide `propio()` otra vez si mueve su foco
     _cuadro.enter_pasa = False
@@ -125,6 +127,25 @@ def olvidar(estado: dict, pantalla: str) -> None:
 def con_ventana() -> bool:
     """¿El cuadro que se está dibujando lleva un diálogo encima?"""
     return _cuadro.es_modal
+
+
+def tecla_dibujada(tecla: str, dice: str) -> None:
+    """Un botón o una etiqueta con su tecla a la vista («VENDER (T)»): el control le busca un botón suyo."""
+    dice = str(dice).strip()
+    _cuadro.teclas.setdefault(tecla, dice[:1].upper() + dice[1:].lower() if dice.isupper() else dice)
+
+
+def teclas_dibujadas() -> dict:
+    return _vista.get('teclas') or {}
+
+
+def tiene_foco(rect) -> bool:
+    foco = _vista.get('foco')
+    return bool(foco) and not _vista.get('propio') and pygame.Rect(rect).collidepoint(foco.center)
+
+
+def hay_pestanas() -> bool:
+    return any(b.get('pestana') for b in _vista['blancos'])
 
 
 def hay_ventana() -> bool:
@@ -218,6 +239,11 @@ def _pestanas(paso: int) -> pygame.event.Event | None:
     return _clic(tabs[(actual + paso) % len(tabs)]['rect'].center)
 
 
+def _con_tab(estado: dict, pantalla: str) -> bool:
+    from alpha_football.ui import atajos
+    return 'Tab ' in atajos.texto_teclado(pantalla, estado)
+
+
 def _enfocar(estado: dict, b: dict, salida: list) -> None:
     """Pone el foco en `b`; en una fila de lista la selección va con él."""
     _vista['foco'] = b['rect'].copy()
@@ -249,6 +275,9 @@ def procesar(estado: dict, eventos: list, pantalla: str) -> list:
             if lb_rb:
                 paso = -1 if ev.mando == 'LB' else 1
                 clic = _pestanas(paso)
+                if clic is None and _con_tab(estado, pantalla):      # sus secciones se pasan con Tab
+                    clic = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_TAB, mod=pygame.KMOD_SHIFT if paso < 0 else 0,
+                                              unicode='', scancode=0)
                 salida.append(clic or pygame.event.Event(
                     pygame.KEYDOWN, key=pygame.K_LEFT if paso < 0 else pygame.K_RIGHT, mod=0, unicode='',
                     scancode=0))
@@ -360,7 +389,7 @@ def terminar(screen, estado: dict, pantalla: str) -> None:
                 i = _principal(nuevos)
             rect = nuevos[i]['rect'].copy()
             memoria[clave] = rect
-        _vista.update(pantalla=pantalla, clave=clave, blancos=nuevos, propio=es_propio, foco=rect,
+        _vista.update(pantalla=pantalla, clave=clave, blancos=nuevos, teclas=_cuadro.teclas, propio=es_propio, foco=rect,
                       rojo=(boton_rojo(estado, pantalla) or (None,))[0],
                       enter_pasa=_cuadro.enter_pasa if not misma else (_cuadro.enter_pasa and _vista['enter_pasa']))
         estado['nav_activa'] = rect is not None
@@ -375,4 +404,4 @@ def reiniciar() -> None:
     rueda.reiniciar()
     empezar()
     _vista.clear()
-    _vista.update(pantalla=None, blancos=[], propio=True, foco=None, enter_pasa=False, rojo=None)
+    _vista.update(pantalla=None, blancos=[], propio=True, foco=None, enter_pasa=False, rojo=None, teclas={})

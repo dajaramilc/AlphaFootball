@@ -762,6 +762,7 @@ _PREFS_DEFECTO = {"volumen": 0.5, "musica_activada": True, "liga_por_defecto": N
                   "explicaciones": True,          # el cartel al quedarse quieto sobre un dato
                   "sonidos": True,                # efectos al moverse, elegir, entrar y volver
                   "animaciones": True,            # apagadas: sin corte de tinta, el menú muestra un jugador quieto y no hay entrada
+                  "botones_mando": "auto",        # los que se dibujan con control: auto, xbox o ps
                   "texto_grande": False,          # lectura fácil: letra chica más grande
                   "daltonicos": False,            # lectura fácil: símbolo o trama además del color
                   "canciones_quitadas": [],       # las del juego que el jugador borró

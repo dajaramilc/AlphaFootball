@@ -14,6 +14,7 @@ from typing import Optional
 import pygame
 
 from alpha_football import historias as H
+from alpha_football.ui import botones_mando as PAD
 from alpha_football.ui import dos_tintas as D
 from alpha_football.ui import historia_escenas as E
 from alpha_football.ui import historia_piezas as Z
@@ -162,7 +163,7 @@ def _dibujar_carta(screen, rect, i: int, op: dict, pista: list, elegida: bool, t
     if elegida:
         pygame.draw.rect(screen, M.PAPEL, r.inflate(-8, -8), 2)
     M.tira(screen, (r.x + 12, r.y + 14, 46, 42), M.TINTA if elegida else tono, 10, M.TINTA)
-    M.texto(screen, str(i + 1), (r.x + 35, r.y + 36), 34, 'titulo', M.PAPEL if elegida else D.sobre(tono), 'center')
+    PAD.numero(screen, i + 1, (r.x + 35, r.y + 36), 34, M.PAPEL if elegida else D.sobre(tono), elegida)
     partes, px = M.lineas_que_caben(op['texto'], r.width - 86, 32, 'titulo', 2, 20)
     y = r.y + (20 if len(partes) == 1 else 12)
     for ln in partes:

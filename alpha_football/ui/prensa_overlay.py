@@ -16,6 +16,7 @@ from typing import Optional
 import pygame
 
 from alpha_football import prensa, sonidos
+from alpha_football.ui import botones_mando as PAD
 from alpha_football.ui import manga as M
 from alpha_football.ui import navegacion
 from alpha_football.ui import prensa_portada as PP
@@ -283,7 +284,7 @@ def _tarjeta(screen, i: int, tono: str, frase: str, pistas: list, elegida: bool)
     if elegida:
         pygame.draw.rect(screen, M.ROJO, (r.x, r.y, 10, r.height))
     navegacion.registrar(r, _ETIQUETA_TONO[tono], principal=i == 0)       # el foco arranca aquí, no en Saltar
-    M.texto(screen, i + 1, (r.right - 26, r.y + 27), 40, 'titulo', suave, 'center')
+    PAD.numero(screen, i + 1, (r.right - 26, r.y + 27), 40, suave, elegida)
     M.texto(screen, _ETIQUETA_TONO[tono], (r.x + 24, r.y + 27), 36, 'titulo', letra, 'midleft')
     alto = 22 * len(pistas)
     _lineas(screen, frase, pygame.Rect(r.x + 24, r.y + 48, r.width - 40, r.height - 66 - alto), 21, 'negrita', 5, letra)
