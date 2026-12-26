@@ -24,7 +24,7 @@ AJUSTES = (('pantalla', "Pantalla completa", "Ocupa todo el monitor, como los gr
            ('texto_grande', "Texto grande", "La letra chica sube un par de puntos."),
            ('daltonicos', "Colores para daltónicos", "Lo rojo lleva además trama, puntos o letra."),
            ('animaciones', "Menos movimiento", "Sin temblores, parpadeos ni transiciones."),
-           ('explicaciones', "Explicaciones", "Un cartel al quedarte quieto sobre un dato."),
+           ('explicaciones', "Explicaciones", "Un cartel al dejar el ratón quieto sobre un dato."),
            ('sonidos', "Sonidos del juego", "Los del menú y el grito de gol de la hinchada."))
 R_SUENA = pygame.Rect(24, 64, 736, 372)
 R_VOLUMEN = pygame.Rect(24, 448, 736, 248)

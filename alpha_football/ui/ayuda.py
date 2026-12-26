@@ -610,7 +610,7 @@ def _ayuda_opciones(estado: dict) -> list:
         (r['texto_grande'], "Texto grande", "Agranda la letra chica en todo el juego."),
         (r['daltonicos'], "Daltónicos", "Lo que va mal o el puesto ajeno llevan trama, puntos o letra además del color."),
         (r['animaciones'], "Menos movimiento", "Sin transiciones, temblores ni parpadeos."),
-        (r['explicaciones'], "Explicaciones", "El cartel que explica un dato al quedarte quieto encima."),
+        (r['explicaciones'], "Explicaciones", "El cartel que explica un dato al dejar el ratón quieto encima."),
         (r['sonidos'], "Sonidos", "Los efectos del menú y el grito de gol de la hinchada. Siguen el volumen del juego."),
         (r['importar'], "Agregar música", "Busca por nombre, pega un enlace o copia tus archivos."),
         (r['siguiente'], "Siguiente", "Pasa a otra canción."),

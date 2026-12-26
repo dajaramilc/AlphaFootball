@@ -40,7 +40,7 @@ _ultimo: Optional[tuple] = None        # (titulo, paso, avance) del último cuad
 
 
 # Páginas entre temporadas (en las pruebas, con SDL dummy, el cierre corre directo y sin páginas)
-MS_PAGINA = 3000
+MS_PAGINA = 6000                  # con calma: Enter pasa a la siguiente
 PAGINAS_ACTIVAS = os.environ.get('SDL_VIDEODRIVER') != 'dummy'
 _hilo: Optional[threading.Thread] = None
 _tamano: Optional[dict] = None            # y el tamaño definitivo del club

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ALPHA FOOTBALL — Explicaciones al pasar por encima
-Cada cuadro, las pantallas llaman a `registrar(rect, clave)` sobre los datos que dibujan. Con el ratón o el foco
+Cada cuadro, las pantallas llaman a `registrar(rect, clave)` sobre los datos que dibujan. Con el ratón
 quieto 0,6 s sobre uno, sale una frase de qué es y cómo mejorarlo. main.py la dibuja al final del cuadro.
 Preferencia 'explicaciones' (encendida).
 """
@@ -85,12 +85,9 @@ def _bajo(punto):
 
 
 def _senalado(estado: dict) -> tuple:
-    """(punto, (rect, clave)) de lo que señala el ratón o, si se navega con teclas, el foco."""
+    """(punto, (rect, clave)) de lo que señala el ratón. Con teclas o control no sale: tapaba lo que se estaba leyendo."""
     if navegacion.activa(estado):
-        b = navegacion.enfocado()
-        if b is None:
-            return (0, 0), None
-        return b['rect'].center, _bajo(b['rect'].center)
+        return (0, 0), None
     punto = pygame.mouse.get_pos()
     return punto, _bajo(punto)
 

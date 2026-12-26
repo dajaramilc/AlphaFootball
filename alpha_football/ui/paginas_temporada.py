@@ -28,7 +28,7 @@ from alpha_football.ui import personajes
 logger = logging.getLogger(__name__)
 
 PAGINAS = ('campeon', 'partido', 'goleador', 'movimientos', 'tamano', 'nueva')
-MS_ENTRADA, MS_ESCALON = 230, 90            # lo que tarda en entrar cada viñeta y cuánto espera a la anterior
+MS_ENTRADA, MS_ESCALON = 480, 260            # lo que tarda en entrar cada viñeta y cuánto espera a la anterior
 R_PIE = pygame.Rect(20, 684, 1240, 24)
 
 

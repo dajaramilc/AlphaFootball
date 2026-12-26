@@ -534,9 +534,6 @@ def _dibujar_lista(screen, estado, jugadores: list, orden: list, sel: int, scrol
         FF.poner(screen, j, (xs['forma'] + 8, yc), 18)
         M.texto(screen, FO.TEXTO[nivel].capitalize(), (xs['forma'] + 24, yc), 16, 'texto' if nivel == 'normal' else 'negrita',
                 (M.ROJO_CLARO if tinta else M.ROJO) if mala else color, 'midleft', 58, 12)
-        for clave_exp in EXPLICA_COLUMNA.values():
-            c = next(k_ for k_, v_ in EXPLICA_COLUMNA.items() if v_ == clave_exp)
-            EXP.registrar((xs[c], r.y + 8, rect_columna(c).width - 8, r.height - 16), clave_exp)
         energia, moral = _num(getattr(j, 'energia', 100)), _num(getattr(j, 'moral', 70))
         _barrita(screen, xs['energia'], yc, energia, 50, color, energia < UMBRAL_ROJO)
         _barrita(screen, xs['moral'], yc, moral, 48, color, moral < UMBRAL_MORAL_SALIR)
