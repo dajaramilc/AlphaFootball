@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 """
 ALPHA FOOTBALL — Pantalla de inicio «Noche de estadio».
-Panel negro en diagonal con el logo y las opciones, cada una con su color; a la derecha, el dibujo de la señalada
-(escenas_menu.py) y, en la primera, doce jugadores que se turnan. Los clips salen de
-assets/inicio (los hace herramientas/exportar_inicio.py) y los leen dos hilos: si un cuadro no está listo se ve el
-anterior, y si falta un clip se ve el estadio quieto. El menú nunca espera por ellos.
+Panel negro en diagonal con el logo y las opciones, cada una con su color; a la derecha, la escena de la señalada, en
+movimiento (escenas_menu.py): en «Nueva partida», doce jugadores que se turnan, y en «Continuar», la portada de tu partida
+(inicio_resumen.py). Los clips de los jugadores salen de assets/inicio (los hace herramientas/exportar_inicio.py) y los
+leen dos hilos: si un cuadro no está listo se ve el anterior, y si falta un clip se ve el estadio quieto. El menú nunca
+espera por ellos, ni por las partidas que hay que leer enteras.
 
 menu.py llama a `mostrar` en cada cuadro y hace lo que diga la acción elegida.
 """
@@ -24,7 +25,7 @@ from pathlib import Path
 import pygame
 
 from alpha_football import audio, rutas, save
-from alpha_football.ui import escenas_menu, intro
+from alpha_football.ui import escenas_menu, inicio_resumen, intro
 from alpha_football.ui.foco import mover_foco
 
 logger = logging.getLogger(__name__)
@@ -61,7 +62,8 @@ def _frena(t: float, a: float, b: float) -> float:
 
 def opciones(partidas: list | None = None) -> list:
     """[(texto, ayuda, acción)]. Continuar solo sale si hay partidas guardadas."""
-    partidas = save.partidas_recientes() if partidas is None else partidas
+    if partidas is None:
+        partidas = [p for p in save.partidas_recientes(rapido=True) if not p.get('pendiente')]
     lista = [("Nueva partida", "Elige club y arranca tu carrera", 'nueva'),
              ("Cargar partida", CANTIDADES[min(len(partidas), 5)], 'cargar'),
              ("Amistoso", "Un partido suelto, sin consecuencias", 'amistoso'),
@@ -202,6 +204,12 @@ class Turnos:
         self.vistos[i] = self.clips.dame(i, int(t * self.clips.fps), self.vistos.get(i))
         return self.vistos[i]
 
+    def adelantar(self, t: float) -> None:
+        """Nadie los ve: solo quedan listos los cuadros con los que vuelven."""
+        if self.turno is not None:
+            n = int(max(0.0, t - self.desde - (PASO * 0.45 if self.antes is not None else 0)) * self.clips.fps)
+            self.clips.pedir([(self.turno, n + q) for q in range(ADELANTO)])
+
     def pintar(self, screen: pygame.Surface, t: float, quieto: bool) -> None:
         clips, espera = self.clips, PASO * 0.45
         if self.turno is None:
@@ -328,61 +336,64 @@ def color_modo(accion: str) -> tuple:
     return escenas_menu.MODOS.get(accion, escenas_menu.MODOS['continuar'])[:2]
 
 
+def _mover(destino: pygame.Surface, vista: dict, modo: str) -> None:
+    """El cuadro de ahora de una escena (todas menos la de los jugadores), llenando `destino`."""
+    t = vista['relojes'].get(modo, 0.0)
+    if modo == 'continuar':
+        vista['portada'].mover(destino, t, vista['quieto'])
+    else:
+        escenas_menu.mover(destino, modo, t, vista['quieto'])
+
+
 def _pintar_lado(screen: pygame.Surface, vista: dict, accion: str, dt: float) -> None:
-    """A la derecha, el dibujo de la opción señalada; la primera de la lista enseña a los jugadores en movimiento."""
+    """A la derecha, la escena de la opción señalada. Las capas de las demás se van pintando en otro hilo."""
     x0, quieto = _turnos.clips.x, vista['quieto']
-    tam = (W - x0, H)
-
-    def escena(modo):
-        pintar = escenas_menu.MODOS.get(modo, (None, None, None))[2]
-        return None if modo == vista['opciones'][0][2] else pintar
-
-    def lista(modo):
-        return escena(modo) is None or escenas_menu.lista(('modo', modo), tam)
     if vista['modo'] is None:
         vista['modo'] = accion
+        escenas_menu.alistar(accion, ya=True)
     if accion != vista['modo'] and vista['cambio'] is None:
-        if not lista(accion):
-            if quieto:
-                escenas_menu.imagen(('modo', accion), tam, escena(accion), True)
-            else:
-                escenas_menu.preparar(('modo', accion), tam, escena(accion), 0)
-        if lista(accion):
+        escenas_menu.alistar(accion, 0, ya=quieto)
+        if escenas_menu.modo_listo(accion):
             vista['cambio'] = None if quieto else [vista['modo'], 0.0]
             vista['modo'] = accion
+            vista['relojes'][accion] = 0.0
+            if accion == 'continuar':
+                vista['portada'].empezar()
+    cambio, modo = vista['cambio'], vista['modo']
+    for m in {modo, cambio[0] if cambio else modo}:
+        vista['relojes'][m] = vista['relojes'].get(m, 0.0) + dt
 
-    def imagen(modo):
-        img = escenas_menu.imagen(('modo', modo), tam, escena(modo), True)[0]
-        if img is not None:
-            img.set_alpha(None)
-        return img or _turnos.clips.estadio
-
-    def pintar(modo):
-        if escena(modo) is None:
+    lado = screen.subsurface((x0, 0, W - x0, H))
+    if cambio is None:
+        if modo == 'nueva':
             _turnos.pintar(screen, vista['jugada'], quieto)
         else:
-            screen.blit(imagen(modo), (x0, 0))
-    cambio = vista['cambio']
-    if cambio is None:
-        pintar(vista['modo'])
-    else:                                                  # el dibujo nuevo entra en diagonal, con su color por delante
+            _mover(lado, vista, modo)
+    else:                                                  # la escena nueva entra en diagonal, con su color por delante
         cambio[1] += dt
         k = intro.suave(cambio[1] / CAMBIO)
-        entran_jugadores = escena(vista['modo']) is None
-        fuera = cambio[0] if not entran_jugadores else vista['modo']
-        pintar(fuera)
-        x = _mezcla(1500, 460, k) if not entran_jugadores else _mezcla(460, 1500, k)
-        otra = imagen(cambio[0] if entran_jugadores else vista['modo'])
+        entran_jugadores = modo == 'nueva'                 # se pintan directo en la pantalla: es la otra la que se va
+        if 'nueva' in (modo, cambio[0]):
+            _turnos.pintar(screen, vista['jugada'], quieto)
+        else:
+            _mover(lado, vista, cambio[0])
+        otra = vista['lienzo']
+        _mover(otra, vista, cambio[0] if entran_jugadores else modo)
+        x = _mezcla(460, 1500, k) if entran_jugadores else _mezcla(1500, 460, k)
         _pegar_en_diagonal(screen, otra, (x0, 0), x, 170)
-        _poligono(screen, [(x - 60, 0), (x, 0), (x - 170, H), (x - 230, H)], color_modo(vista['modo'])[0])
+        _poligono(screen, [(x - 60, 0), (x, 0), (x - 170, H), (x - 230, H)], color_modo(modo)[0])
         if cambio[1] >= CAMBIO:
             vista['cambio'] = None
-    if escena(vista['modo']) is not None and vista['cambio'] is None:
-        _turnos.clips.pedir([])                            # nadie los ve: que no lean cuadros
-    if not quieto and vista['t'] > FIN_ENTRADA and vista['cambio'] is None:      # los demás dibujos, uno a uno y sin prisa
-        falta = next((m for _t, _a, m in vista['opciones'] if not lista(m)), None)
+    if quieto or vista['cambio'] is not None:
+        if modo != 'nueva':
+            _turnos.clips.pedir([])
+        return
+    if modo != 'nueva':
+        _turnos.adelantar(vista['jugada'])
+    if vista['t'] > FIN_ENTRADA:                           # las demás escenas, una a una y sin prisa
+        falta = next((m for _t, _a, m in vista['opciones'] if not escenas_menu.modo_listo(m)), None)
         if falta:
-            escenas_menu.preparar(('modo', falta), tam, escena(falta), 5)
+            escenas_menu.alistar(falta, 5)
 
 
 def _pintar_corte(screen: pygame.Surface, t: float) -> None:
@@ -397,6 +408,27 @@ def _pintar_corte(screen: pygame.Surface, t: float) -> None:
 
 # ════════════════════════════════════════════════════════════ pantalla
 
+def _leer_pendientes(vista: dict) -> None:
+    """Las partidas muy viejas o dañadas hay que leerlas enteras para saber qué son: eso va en otro hilo."""
+    def leer():
+        try:
+            vista['leidas'] = save.partidas_recientes()
+        except Exception as e:
+            logger.error(f"No se pudieron leer las partidas guardadas: {e}", exc_info=True)
+    threading.Thread(target=leer, daemon=True, name='partidas').start()
+
+
+def _poner_partidas(estado: dict, vista: dict, partidas: list) -> None:
+    """Las opciones con esas partidas. La señalada sigue siendo la misma, salvo que sea la primera: ahí manda Continuar."""
+    foco = int(estado.get('menu_foco', 0) or 0)
+    antes = vista['opciones'][foco][2] if vista['opciones'] and foco else None
+    vista['opciones'] = opciones(partidas)
+    vista['portada'] = inicio_resumen.de(partidas[0], ya=vista['quieto']) if partidas else None
+    if antes:
+        estado['menu_foco'] = next((i for i, o in enumerate(vista['opciones']) if o[2] == antes), 0)
+        vista['foco'] = float(estado['menu_foco'])
+
+
 def _abrir(estado: dict) -> dict:
     """Lo de esta visita al menú: opciones, y si la entrada es la larga (tras la intro) o la corta."""
     global _turnos
@@ -406,9 +438,17 @@ def _abrir(estado: dict) -> dict:
         _turnos.empezar()
     quieto = not estado.get('animaciones', audio.cargar_preferencias().get('animaciones', True))
     larga = intro.pendiente()
-    return {'opciones': opciones(), 'quieto': quieto, 'antes': None,
-            't': FIN_ENTRADA if quieto else 0.0 if larga else ENTRADA_CORTA, 'corta': not larga,
-            'jugada': 0.0, 'modo': None, 'cambio': None, 'foco': float(estado.get('menu_foco', 0) or 0)}
+    vista = {'opciones': [], 'quieto': quieto, 'antes': None,
+             't': FIN_ENTRADA if quieto else 0.0 if larga else ENTRADA_CORTA, 'corta': not larga,
+             'jugada': 0.0, 'modo': None, 'cambio': None, 'foco': float(estado.get('menu_foco', 0) or 0),
+             'relojes': {}, 'lienzo': pygame.Surface((W - _turnos.clips.x, H)), 'portada': None}
+    partidas = save.partidas_recientes(rapido=True)
+    _poner_partidas(estado, vista, [p for p in partidas if not p.get('pendiente')])
+    if vista['portada']:
+        vista['portada'].empezar()
+    if any(p.get('pendiente') for p in partidas):
+        _leer_pendientes(vista)
+    return vista
 
 
 def mostrar(screen: pygame.Surface, estado: dict, teclas: list, mouse: tuple, clic: tuple | None,
@@ -422,9 +462,11 @@ def mostrar(screen: pygame.Surface, estado: dict, teclas: list, mouse: tuple, cl
     vista['antes'] = ahora
     if not intro.tapando():            # la intro se desvanece sobre el primer cuadro del menú, que la espera
         vista['t'] += dt
-        if vista['modo'] in (None, vista['opciones'][0][2]) or vista['cambio']:
+        if vista['modo'] in (None, 'nueva') or vista['cambio']:
             vista['jugada'] += dt
 
+    if vista.get('leidas') is not None:
+        _poner_partidas(estado, vista, vista.pop('leidas'))
     lista = vista['opciones']
     n = len(lista)
     foco, enter, esc = mover_foco(estado, 'menu_foco', n, teclas)
