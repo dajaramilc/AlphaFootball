@@ -40,7 +40,7 @@ ATAJOS = {
     'otras_ligas_screen': "↑ ↓ País · ← → División · C Copas · H Ayuda · ESC Volver",   # v3.8.0
     'plantilla_screen': "Enter Ficha · X Comparar · Tab Pestaña · F Línea · C Curso · B Capitán · N Dorsal · T Vender · R Renovar · P Prestar · L Liberar · H Ayuda · ESC Atrás",
     'cantera_screen': "Tab Pestaña · Flechas Mover · S Subir · P Plan · T Prestar · C Contrato · D Decidir · L Liberar · H Ayuda · ESC Volver",
-    'ciudad_screen': "← ↑ ↓ → Edificio y ficha · Enter Construir · X Especialidad · E Encargado · S Suceso · H Ayuda · ESC Volver",
+    'ciudad_screen': "← ↑ ↓ → Edificio y ficha · Enter Bajar/Construir · C Construir · N Nivel siguiente · X Especialidad · E Encargado · S Suceso · H Ayuda · ESC Volver",
     'crecimiento_screen': "Tab Vista · Flechas Elegir · Enter Ir a mejorarlo · H Ayuda · ESC Volver",
     'calendario_screen': "← → Mes · Clic en un día Simular hasta ahí · O Opciones · H Ayuda · ESC Volver",   # v0.4.14.1
     'buscador_screen': "↑ ↓ Jugador · V o Enter Ficha · Tab Sección · Clic en una nota Quitarla · H Ayuda · ESC Volver",

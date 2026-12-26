@@ -1084,12 +1084,18 @@ def _ayuda_cantera(estado: dict) -> list:
 def _ayuda_ciudad(estado: dict) -> list:
     from alpha_football.ui import ciudad_screen as CS
     r = CS._rects()
-    return [
-        (r['pano'], "La ciudad", "Flechas, Tab o clic para elegir. Cuadritos: nivel, de 1 a 5. Estrella: hay especialidad por elegir."),
+    if estado.get('ciudad_zona'):
+        vista = [(r['pano'], "La zona", "El dron da la vuelta. Flechas: vuela a la vecina. Clic en otro edificio va allá; en el suelo, sube."),
+                 (r['subir'], "Volver al aire", "Sube a ver toda la ciudad (también ESC).")]
+        if CS.hay_fantasma(estado):
+            vista.append((r['fantasma'], "Nivel siguiente", "Prende o apaga el contorno punteado de lo que se construiría (N)."))
+    else:
+        vista = [(r['pano'], "La ciudad", "Clic o Enter baja a la zona. Cuadritos: nivel, de 1 a 5. Estrella: hay especialidad por elegir.")]
+    return vista + [
         (r['ficha'], "Ficha", "Lo que da hoy, lo que dará, cuánto cuesta y cuántos días tarda. Máximo dos obras a la vez."),
         (r['rama'], "Especialidad", "En los niveles 3 y 5 se elige una de dos ramas (X). Cambiarla cuesta."),
         (r['encargado'], "Encargado", "Tres candidatos con virtudes y mañas (E). Cobra sueldo; sin él todo sigue igual."),
-        (r['construir'], "Construir", "Enter o C; pide confirmación. Luego cada nivel nuevo cobra mantenimiento."),
+        (r['construir'], "Construir", "C, o Enter estando abajo; pide confirmación. Luego cada nivel nuevo cobra mantenimiento."),
         (r['volver'], "Volver", "Regresa al hub (también ESC)."),
     ]
 

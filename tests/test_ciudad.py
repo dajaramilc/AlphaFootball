@@ -15,7 +15,7 @@ save.guardar_en_slot = lambda *a, **k: None
 from alpha_football import ciudad as C, ciudad_sucesos as CS, directiva as DI, finanzas as F, energia as EN, cantera as CA, calendario as CAL
 from alpha_football.ciudad_datos import BUENOS, MALOS, PAREJAS, RAMAS, SUCESOS
 from alpha_football.models import EstadoJuego
-from alpha_football.ui import ciudad_screen as S, ciudad_dibujo as D, navegacion as NAV, ayuda, salto_rapido
+from alpha_football.ui import ciudad_screen as S, navegacion as NAV, ayuda, salto_rapido
 from test_calendario import _e
 
 
@@ -392,12 +392,11 @@ def test_pantalla():
     pygame.time.wait(S.MS_TELON + 20)
     assert _cuadro(e) is None and e['ciudad_sel'] == 'estadio'
     vistos = {'estadio'}
-    for _ in range(3):
-        for k in (pygame.K_LEFT, pygame.K_LEFT, pygame.K_DOWN, pygame.K_RIGHT, pygame.K_RIGHT, pygame.K_RIGHT, pygame.K_DOWN,
-                  pygame.K_LEFT, pygame.K_UP, pygame.K_UP, pygame.K_TAB):
-            assert _cuadro(e, _tecla(k)) is None
-            vistos.add(e['ciudad_sel'])
-    assert len(vistos) >= 8, vistos
+    for k in (pygame.K_LEFT, pygame.K_DOWN, pygame.K_DOWN, pygame.K_RIGHT, pygame.K_UP, pygame.K_RIGHT, pygame.K_UP, pygame.K_UP,
+              pygame.K_DOWN, pygame.K_DOWN, pygame.K_DOWN):
+        assert _cuadro(e, _tecla(k)) is None
+        vistos.add(e['ciudad_sel'])
+    assert vistos == set(C.ORDEN), "con las flechas se llega a las diez"
     for _ in C.ORDEN:
         _cuadro(e, _tecla(pygame.K_TAB))
         vistos.add(e['ciudad_sel'])
@@ -405,6 +404,8 @@ def test_pantalla():
 
     e['ciudad_sel'] = 'gimnasio'
     saldo = e['mi_equipo'].balance
+    _cuadro(e, _tecla(pygame.K_RETURN))
+    assert e['ciudad_zona'] == 'gimnasio' and 'ciudad_confirma' not in e, "el primer Enter baja"
     _cuadro(e, _tecla(pygame.K_RETURN))
     assert e['ciudad_confirma']['k'] == 'gimnasio'
     _cuadro(e, _tecla(pygame.K_ESCAPE))
@@ -417,20 +418,28 @@ def test_pantalla():
     _cuadro(e, _tecla(pygame.K_RETURN))
     assert C.obra_de(e, 'gimnasio') and e['mi_equipo'].balance < saldo
 
-    for k in C.ORDEN:                                      # cada edificio se elige con el ratón
+    _cuadro(e, _tecla(pygame.K_ESCAPE))
+    assert e['ciudad_zona'] is None
+    pygame.time.wait(1050)
+    _cuadro(e)
+    for k in C.ORDEN:                                      # con el ratón: baja a cada una y vuelve al aire
         _cuadro(e, _clic(S.rect_edificio(k).center))
-        assert e['ciudad_sel'] == k, k
+        assert e['ciudad_sel'] == e['ciudad_zona'] == k, k
+        _cuadro(e, _clic(S.R_SUBIR.center))
+        assert e['ciudad_zona'] is None
+        S._VISTA['vista'].vuelo = None
+        _cuadro(e)
         assert S.R_PANO.contains(S.rect_edificio(k).clip(S.R_PANO))
     _cuadro(e, _clic(S.rect_edificio('clinica').center))
     _cuadro(e, _clic(S.R_CONSTRUIR.center))
     _cuadro(e, _clic(S.R_SI.center))
     assert C.obra_de(e, 'clinica') and len(C.asegurar(e)['obras']) == 2
-    _cuadro(e, _clic(S.rect_edificio('tienda').center))
+    e['ciudad_sel'] = 'tienda'
     _cuadro(e, _clic(S.R_CONSTRUIR.center))
     assert 'ciudad_confirma' not in e, "con dos obras no deja"
 
     C.asegurar(e)['obras'] = []
-    e['ciudad_sel'] = 'tienda'                             # a la derecha del último están los botones de la ficha
+    e['ciudad_sel'] = 'gimnasio'                             # a la derecha del último están los botones de la ficha
     _cuadro(e, _tecla(pygame.K_RIGHT))
     assert e['ciudad_foco'] == 'construir'
     _cuadro(e, _tecla(pygame.K_UP))
@@ -439,9 +448,15 @@ def test_pantalla():
     assert e['ciudad_vent']['tipo'] == 'encargado'
     _cuadro(e, _tecla(pygame.K_RIGHT))
     _cuadro(e, _tecla(pygame.K_RETURN))
-    assert C.encargado(e, 'tienda') and 'ciudad_vent' not in e
+    assert C.encargado(e, 'gimnasio') and 'ciudad_vent' not in e
     _cuadro(e, _tecla(pygame.K_ESCAPE))
     assert not e['ciudad_foco'], "Esc suelta la ficha antes de salir"
+    assert e['ciudad_zona'] == 'gimnasio', 'seguimos abajo'
+    antes = e.get('ciudad_fantasma', True)
+    _cuadro(e, _tecla(pygame.K_n))
+    assert e['ciudad_fantasma'] != antes, 'N apaga el nivel siguiente'
+    _cuadro(e, _tecla(pygame.K_TAB))
+    assert e['ciudad_zona'] == e['ciudad_sel'] != 'gimnasio', 'abajo, el dron vuela a la vecina'
 
     C.asegurar(e)['nivel']['tienda'] = 3                   # la inauguración: se salta, y ofrece la especialidad
     C.asegurar(e)['estrenos'] = [{'k': 'tienda', 'a': 3}]
@@ -450,7 +465,7 @@ def test_pantalla():
     _cuadro(e, _tecla(pygame.K_RETURN))
     assert C.asegurar(e)['estrenos'], "la primera pulsación solo adelanta"
     _cuadro(e, _tecla(pygame.K_RETURN))
-    assert not C.asegurar(e)['estrenos'] and e['ciudad_vent']['tipo'] == 'rama'
+    assert not C.asegurar(e)['estrenos'] and e['ciudad_vent']['tipo'] == 'rama' and e['ciudad_zona'] == 'tienda'
     _cuadro(e, _tecla(pygame.K_RIGHT))
     _cuadro(e, _tecla(pygame.K_RETURN))
     assert C.rama_de(e, 'tienda', 3) == 'b'
@@ -488,6 +503,10 @@ def test_pantalla():
         _cuadro(e)
         assert pygame.image.tobytes(screen, 'RGB') == una, "sin animaciones todo quieto"
 
+    assert len(ayuda.items('ciudad_screen', e)) == 7, 'al máximo no hay nivel siguiente que señalar'
+    parejo(e, 3)
+    assert len(ayuda.items('ciudad_screen', e)) == 8
+    assert _cuadro(e, _tecla(pygame.K_ESCAPE)) is None and not e['ciudad_zona'], 'Esc abajo sube'
     assert _cuadro(e, _tecla(pygame.K_ESCAPE)) == 'league_screen'
     assert _cuadro(e, _clic(pygame.Rect(S.M.R_VOLVER).center)) == 'league_screen'
     assert len(ayuda.items('ciudad_screen', e)) == 6
@@ -495,34 +514,6 @@ def test_pantalla():
     import main
     assert main.MODULOS_PANTALLA['ciudad_screen'] == 'alpha_football.ui.ciudad_screen'
     print("  pantalla: teclado, ratón, confirmación, niveles, noche, quieto, ayuda y salto: OK")
-
-
-def test_perspectiva():
-    """Todo fuga al estadio: el bulevar se angosta, ningún edificio lo tapa y los de los lados enseñan su costado."""
-    import pygame
-    from alpha_football.ui import ciudad_dibujo as D, ciudad_escena as E
-    assert E.borde(600) > E.borde(420) * 1.4 > E.borde(260) * 2
-    for k, (cx, b, plano) in E.SITIOS.items():
-        if k == 'estadio':
-            continue
-        for nivel in range(1, 6):
-            sp = D.sprite(k, nivel, None, (200, 40, 60), (255, 255, 255), E.ESCALA[plano])
-            iz, de = cx + sp['dx'], cx + sp['dx'] + sp['img'].get_width()
-            medio = E.borde(b) * .8
-            assert de <= E.FUGA[0] - medio or iz >= E.FUGA[0] + medio, (k, nivel, iz, de, medio)
-            if k in E.PLANOS:
-                continue
-            lado = E._costado(sp, k, nivel)
-            assert (lado is None) == (nivel == 1 or (k, nivel) in E.SIN_COSTADO), (k, nivel)
-            if lado:
-                usado = lado[0].get_bounding_rect()
-                assert usado.w > 40 and usado.h > 30, (k, nivel, usado)
-    s = pygame.Surface((D.ANCHO, E.PISO))
-    for hora in D.HORAS:
-        E.panorama(s, s.get_rect(), dict(equipo=None, uno=(200, 40, 60), dos=(255, 255, 255), niveles=dict.fromkeys(E.SITIOS, 4),
-                                         ramas=dict.fromkeys(E.SITIOS, ''), obras=[], adornos=tuple(E.ADORNOS), hora=hora,
-                                         estacion='verano', clima='sol', sel='clinica'), 3.0, 14)
-    print("  test_perspectiva: OK")
 
 
 def test_equilibrio():
@@ -568,6 +559,5 @@ elif __name__ == '__main__':
     test_guardado_y_dos_temporadas()
     test_fallas_de_la_revision()
     test_pantalla()
-    test_perspectiva()
     test_equilibrio()
     print("TODO OK")

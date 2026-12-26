@@ -497,10 +497,12 @@ def test_ciudad_con_control():
     e['mi_equipo'].balance = 900_000_000
     cuadro(e, [tecla(pygame.K_RIGHT)])                       # la cruceta cambia de edificio
     assert e['ciudad_sel'] != 'estadio'
-    assert enter(e) is None and e['ciudad_confirma']['si'], 'A pide confirmación'
+    assert enter(e) is None and e['ciudad_zona'] == e['ciudad_sel'], 'A baja a la zona'
+    assert enter(e) is None and e['ciudad_confirma']['si'], 'y abajo pide confirmación'
     assert esc(e) is None and 'ciudad_confirma' not in e, 'B la cierra'
     enter(e); enter(e)
     assert e['datos_carrera']['ciudad'][e['mi_equipo'].nombre]['obras'], 'A confirma la obra'
+    assert esc(e) is None and not e['ciudad_zona'], 'B sube'
     assert esc(e) == HUB
     print("  test_ciudad_con_control: OK")
 
