@@ -256,7 +256,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         suena = ESCENAS[f.e.escenas[f.acto]][2]
         if suena is not None and f.t0 is not None and t >= suena and f.grito != f.acto or (not animada and suena is not None and f.grito != f.acto):
             f.grito = f.acto
-            sonidos.gol()
+            titulo = m['tipo'] == 'titulo'                  # a la copa se le canta; el del travesaño es sobre la hora
+            sonidos.gol(True, 'agonico' if f.e.escenas[f.acto] == 'travesano' else 'goleada' if titulo else 'normal', f.e.talla)
         _botones(screen, pygame.mouse.get_pos(), f.acto == len(f.e.actos) - 1)
         return None
     except Exception as ex:

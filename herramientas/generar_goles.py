@@ -1,175 +1,108 @@
 # -*- coding: utf-8 -*-
-"""Genera los gritos de gol de la hinchada (alpha_football/assets/sonidos/gol_*.wav). Son propios: cada voz es una onda
-con su tono, su ronquera y su retraso, que pasa por la forma de la boca (g → o → l) y por el eco del estadio.
-Solo hace falta correrlo si se cambia un grito:  python herramientas/generar_goles.py"""
-import math
-import random
-import struct
+"""Arma los gritos de gol de la hinchada (alpha_football/assets/sonidos/gol_*.ogg) con grabaciones reales de tribuna.
+Cada grito es una mezcla de cortes de esas grabaciones: aquí está la receta. Los créditos y las licencias, en
+assets/sonidos/CREDITOS.txt. Hace falta ffmpeg y la carpeta con las grabaciones (<número de freesound>.mp3):
+    python herramientas/generar_goles.py <carpeta de las grabaciones> [nombre ...]"""
+import array
+import subprocess
 import sys
-import wave
-from concurrent.futures import ProcessPoolExecutor
+import tempfile
 from pathlib import Path
 
-HZ = 32000
+HZ = 44100
 SALIDA = Path(__file__).resolve().parent.parent / 'alpha_football' / 'assets' / 'sonidos'
-# La boca en cada letra: (frecuencia, ancho) de sus tres resonancias
-G, O, L = ((260, 90), (1500, 200), (2400, 260)), ((570, 100), (930, 120), (2650, 260)), ((370, 80), (1150, 160), (2700, 280))
+SALE = 1.5                      # s que tarda en desvanecerse
+PICO = 10 ** (-1.5 / 20)
+# las grabaciones
+CANTADO, OCASION, OVACION, GOL, CANTOS, UUUH = '189821', '189823', '397434', '196461', '196284', '237684'
+# dónde estalla cada una (segundos)
+E_CANTADO, E_GOL, E_GOL2 = 23.29, 4.71, 34.99
+# cómo suena desde cada sitio (filtros de ffmpeg)
+CERCA, GRADA = 'highpass=f=70', 'highpass=f=130,equalizer=f=1800:t=q:w=1:g=3'
+BARRIO = 'highpass=f=380,highpass=f=380,equalizer=f=2200:t=q:w=1:g=4'
+LEJOS, ESQUINA = 'highpass=f=90,lowpass=f=850,lowpass=f=1400', 'highpass=f=150,lowpass=f=2300'
 
 
-def _entre(a, b, u):
-    u = max(0.0, min(1.0, u))
-    return a + (b - a) * u * u * (3 - 2 * u)
+def corte(fuente, desde, en=0.0, peso=1.0, tono=1.0, filtro=CERCA, dura=None, entra=.004):
+    """Un trozo de `fuente` desde el segundo `desde`, que suena en el segundo `en` del grito. `tono`: más agudo (>1) o más grave (<1);
+    `dura`: si se corta antes del final; `entra`: segundos en que aparece."""
+    return dict(fuente=fuente, desde=desde, en=en, peso=peso, tono=tono, filtro=filtro, dura=dura, entra=entra)
 
 
-def _coro(n: int, gritos: list, voces: int, tono: tuple, r: random.Random, boca: float = 1.0, ronco: float = .25, retraso: float = .12) -> list:
-    """Un grupo de `voces` que grita junto. `gritos`: (segundo, duración, cuánto sube el tono)."""
-    fuente = [0.0] * n
-    for _v in range(voces):
-        base, tarde, vib, fv = r.uniform(*tono), abs(r.gauss(0, retraso)), r.uniform(.006, .02), r.uniform(4.2, 6.4)
-        ronca, fuerza = ronco * r.uniform(.5, 1.5), r.uniform(.6, 1)
-        for en, dura, sube in gritos:
-            i0, m = int((en + tarde) * HZ), int(dura * r.uniform(.86, 1.08) * HZ)
-            fase, deriva, ruido = r.random(), 0.0, 0.0
-            for i in range(min(m, n - i0)):
-                t, u = i / HZ, i / m
-                if not i % 64:
-                    deriva = deriva * .985 + r.gauss(0, .0022)
-                    f = base * (_entre(.8, 1 + sube * .6, t / .16) + sube * .4 * u - .2 * max(0.0, (u - .72) / .28) ** 1.6
-                                + vib * math.sin(6.283 * fv * t) * min(1, t * 1.6) + deriva)
-                    amp = fuerza * min(1, t / .045) * (1 - max(0.0, (u - .78) / .22) ** 1.4)
-                fase += f / HZ
-                x = fase % 1.0
-                ruido = ruido * .7 + r.random() * .6 - .3
-                # la garganta: abre despacio y cierra de golpe; al gritar se ensucia
-                fuente[i0 + i] += amp * ((x / .62 if x < .62 else (1 - x) / .38) ** 1.5 - .45 + ronca * ruido * (1 + (int(fase) % 2)))
-    # la boca: tres resonancias que se mueven de la g a la o y de la o a la l
-    est = [[0.0, 0.0] for _ in range(3)]
-    coef, sale, antes = [(0, 0, 0)] * 3, [0.0] * n, 0.0
-    for i in range(n):
-        if not i % 32:
-            t, forma = i / HZ - retraso * .5, G
-            for en, dura, _s in gritos:
-                if t >= en:
-                    abre, cierra = (t - en) / .11, (t - en - dura * .8) / (dura * .16)
-                    forma = [tuple(_entre(_entre(g, o, abre), l, cierra) for g, o, l in zip(*x)) for x in zip(G, O, L)]
-            for k, (f, b) in enumerate(forma):
-                a = math.exp(-math.pi * b / HZ)
-                coef[k] = 2 * a * math.cos(6.283 * f * boca / HZ), -a * a, (1 - a) * 1.6
-        x = fuente[i] - antes * .86                      # más brillo: es un grito, no un canto
-        antes = fuente[i]
-        s = 0.0
-        for k, peso in ((0, 1.0), (1, .95), (2, .5)):
-            c1, c2, g = coef[k]
-            e = est[k]
-            y = g * x + c1 * e[0] + c2 * e[1]
-            e[1], e[0] = e[0], y
-            s += y * peso
-        sale[i] = s
-    return sale
-
-
-def _rugido(n: int, r: random.Random, entra: float, pico: float, cae: float, nivel_final: float = .25) -> list:
-    """La tribuna entera de fondo: ruido con dos resonancias que sube, estalla y se queda."""
-    s, a1, a2, b1, b2, ola = [0.0] * n, 0.0, 0.0, 0.0, 0.0, 0.0
-    f1, f2 = 2 * math.sin(math.pi * 620 / HZ), 2 * math.sin(math.pi * 1350 / HZ)
-    for i in range(n):
-        t, x = i / HZ, r.random() * 2 - 1
-        a1 += f1 * a2
-        a2 += f1 * (x - a1 - .8 * a2)
-        b1 += f2 * b2
-        b2 += f2 * (x - b1 - .7 * b2)
-        if not i % 400:
-            ola = ola * .9 + r.gauss(0, .06)
-        nivel = _entre(.12, 1, (t - entra) / max(.01, pico - entra)) if t < pico else nivel_final + (1 - nivel_final) * math.exp(-(t - pico) / cae)
-        s[i] = (a2 + .55 * b2) * nivel * (1 + ola)
-    return s
-
-
-def _estadio(s: list, eco: float) -> list:
-    """El eco: cuatro rebotes largos y dos que los desordenan."""
-    n, mojado = len(s), [0.0] * len(s)
-    for retardo, vuelve in ((1187, .74), (1423, .72), (1741, .70), (1999, .68)):
-        cola, k, suave = [0.0] * retardo, 0, 0.0
-        for i in range(n):
-            y = cola[k]
-            suave = suave * .35 + y * .65
-            cola[k] = s[i] + suave * vuelve
-            mojado[i] += y * .25
-            k = (k + 1) % retardo
-    for retardo in (241, 83):
-        cola, k = [0.0] * retardo, 0
-        for i in range(n):
-            y = cola[k]
-            v = mojado[i] + y * .6
-            cola[k] = v
-            mojado[i] = y - .6 * v
-            k = (k + 1) % retardo
-    return [a + b * eco for a, b in zip(s, mojado)]
-
-
-def _parejo(s: list) -> list:
-    """Sin el zumbido de abajo (menos de 140 Hz) y todas las capas igual de fuertes."""
-    a = math.exp(-6.283 * 140 / HZ)
-    for _ in range(2):
-        antes, y, limpio = 0.0, 0.0, []
-        for x in s:
-            y = a * (y + x - antes)
-            antes = x
-            limpio.append(y)
-        s = limpio
-    k = 1 / (sum(x * x for x in s) / len(s)) ** .5
-    return [x * k for x in s]
-
-
-HOMBRES, JOVENES, MUJERES = (215, 330), (310, 420), (400, 540)
-# nombre: (segundos, [(peso, voces, tono, boca, ronquera, retraso, gritos)], (peso, entra, pico, cae) del rugido, eco)
+# nombre -> (segundos, fuerza, cortes). El primer corte manda; el estallido va en seco.
 GRITOS = {
-    # la tribuna completa, largo
-    'gol_tribuna': (5.4, [(1.0, 16, HOMBRES, 1.0, .25, .12, [(.05, 3.9, .16)]), (.8, 12, JOVENES, 1.08, .25, .16, [(.08, 3.7, .14)]),
-                          (.6, 9, HOMBRES, .94, .45, .3, [(.1, 4.0, .1)]), (.45, 8, MUJERES, 1.17, .15, .2, [(.1, 3.4, .12)])],
-                    (.42, 0, .5, 2.4), .5),
-    # estalla y remata a coro: ¡gol, gol, goool!
-    'gol_estallido': (5.6, [(1.0, 15, HOMBRES, 1.0, .35, .05, [(.05, .62, .2), (.85, .62, .24), (1.65, 2.7, .3)]),
-                            (.85, 13, JOVENES, 1.08, .3, .06, [(.05, .6, .2), (.85, .6, .24), (1.65, 2.6, .3)]),
-                            (.5, 8, MUJERES, 1.17, .15, .08, [(.07, .6, .16), (.87, .6, .2), (1.67, 2.4, .26)])],
-                      (.6, 0, .22, 2.6), .45),
-    # el hincha ronco de al lado, que no suelta la o, con la gente detrás
-    'gol_ronco': (6.2, [(1.25, 1, (292, 293), .98, .8, .001, [(.05, 5.0, .34)]), (.55, 3, (240, 330), 1.03, .6, .1, [(.25, 4.2, .2)]),
-                        (.55, 14, HOMBRES, 1.0, .25, .25, [(.2, 3.8, .12)]), (.35, 9, JOVENES, 1.1, .2, .25, [(.3, 3.4, .12)])],
-                  (.38, .05, .8, 3.0), .35),
+    'gol_tribuna': (7.0, .15, [corte(GOL, E_GOL), corte(CANTADO, E_CANTADO, peso=.6, tono=.97)]),
+    'gol_estallido': (6.5, .15, [corte(CANTADO, E_CANTADO), corte(GOL, E_GOL2, peso=.6, tono=1.04)]),
+    'gol_grada_1': (6.0, .14, [corte(OVACION, 1.6, filtro=GRADA), corte(CANTADO, E_CANTADO, peso=.55, tono=1.05, filtro=GRADA)]),
+    'gol_grada_2': (6.0, .14, [corte(CANTOS, 20.58, filtro=GRADA), corte(OVACION, 4.0, peso=.6, tono=.95, filtro=GRADA)]),
+    'gol_barrio_1': (5.0, .10, [corte(CANTADO, E_CANTADO, tono=1.06, filtro=BARRIO)]),
+    'gol_barrio_2': (5.0, .10, [corte(CANTOS, 11.2, filtro=BARRIO, tono=1.04), corte(OVACION, 9.0, peso=.35, tono=1.06, filtro=BARRIO)]),
+    'gol_golazo': (7.5, .16, [corte(GOL, E_GOL, en=.75, tono=1.03), corte(OVACION, 2.0, en=.75, peso=.7), corte(UUUH, 11.2, peso=.4, dura=.95, entra=.12)]),
+    'gol_ronco': (9.0, .18, [corte(GOL, E_GOL, tono=.95), corte(CANTADO, E_CANTADO, peso=.8, tono=1.02), corte(GOL, E_GOL2, en=3.2, peso=.8, tono=1.0, entra=.8)]),
+    'gol_empate': (6.5, .15, [corte(GOL, E_GOL2, tono=.97), corte(CANTOS, 24.5, en=2.2, peso=.7, entra=.6)]),
+    'gol_descuento': (5.0, .14, [corte(CANTADO, E_CANTADO, tono=.94, dura=3.0), corte(CANTOS, 37.0, en=1.4, peso=.6, tono=1.03, filtro=GRADA, entra=.4)]),
+    'gol_goleada': (8.0, .15, [corte(OVACION, 1.6, tono=.98, dura=4.0), corte(CANTOS, 11.2, en=1.8, peso=.9, entra=.8), corte(GOL, E_GOL + 4, peso=.35)]),
+    'gol_penal': (7.0, .15, [corte(CANTADO, E_CANTADO, en=.8, tono=1.03), corte(GOL, E_GOL, en=.8, peso=.7, tono=1.06), corte(UUUH, 14.2, peso=.28, tono=.96, dura=.95, entra=.15)]),
+    'gol_cabeza': (5.0, .14, [corte(OVACION, 1.0, tono=1.05), corte(CANTADO, E_CANTADO, peso=.8, tono=1.0, dura=2.2)]),
+    'gol_rival_1': (6.0, .10, [corte(GOL, E_GOL, filtro=LEJOS, tono=.97)]),
+    'gol_rival_2': (5.5, .10, [corte(CANTADO, E_CANTADO, filtro=LEJOS), corte(OVACION, 5.0, peso=.4, tono=.95, filtro=LEJOS)]),
+    'gol_visita_1': (6.5, .12, [corte(CANTADO, E_CANTADO, filtro=ESQUINA, tono=1.02), corte(CANTOS, 11.2, en=1.5, peso=.5, filtro=ESQUINA, entra=.5)]),
+    'gol_visita_2': (6.0, .12, [corte(CANTOS, 36.8, filtro=ESQUINA, tono=1.03), corte(GOL, E_GOL, peso=.5, tono=1.06, filtro=ESQUINA)]),
+    'gol_contra': (5.0, .13, [corte(OCASION, 23.6, dura=3.0), corte(CANTOS, 24.6, en=1.3, peso=.6, tono=1.05, filtro=GRADA, entra=.5)]),
 }
 
 
-def _capa(args) -> list:
-    nombre, i, n = args
-    r = random.Random(f'{nombre}-{i}')
-    _d, coros, (_p, *rug), _e = GRITOS[nombre]
-    if i == len(coros):
-        return _parejo(_rugido(n, r, *rug))
-    _peso, voces, tono, boca, ronco, retraso, gritos = coros[i]
-    return _parejo(_coro(n, gritos, voces, tono, r, boca, ronco, retraso))
+def _ffmpeg(*partes, entra: bytes = b'') -> bytes:
+    return subprocess.run(['ffmpeg', '-v', 'error', '-y', *map(str, partes)], input=entra, stdout=subprocess.PIPE, check=True).stdout
 
 
-def generar(nombre: str, taller) -> list:
-    dura, coros, rug, eco = GRITOS[nombre]
+def _muestras(datos: bytes) -> array.array:
+    x = array.array('f')
+    x.frombytes(datos)
+    return x
+
+
+def fuerte(x) -> float:
+    """El promedio (rms) del segundo más ruidoso."""
+    paso = HZ // 4
+    trozos = [sum(v * v for v in x[i:i + paso]) for i in range(0, len(x) - paso + 1, paso)]
+    return (max(sum(trozos[i:i + 4]) for i in range(max(1, len(trozos) - 3))) / HZ) ** .5 or 1.0
+
+
+def _corte(carpeta: Path, c: dict, total: float) -> array.array:
+    dura = min(c['dura'] or 99, total - c['en'])
+    filtro = f"asetrate={round(HZ * c['tono'])},aresample={HZ},{c['filtro']},atrim=0:{dura},afade=t=in:d={c['entra']}"
+    if c['dura']:                                               # se va por debajo de lo que sigue
+        filtro += f",afade=t=out:st={dura * .6}:d={dura * .4}"
+    x = _muestras(_ffmpeg('-ss', c['desde'], '-t', dura * c['tono'] + .2, '-i', carpeta / f"{c['fuente']}.mp3", '-af', f'aformat=channel_layouts=mono,aresample={HZ},' + filtro,
+                          '-ac', 1, '-f', 'f32le', '-'))
+    k = c['peso'] / fuerte(x)
+    return array.array('f', (v * k for v in x))
+
+
+def generar(carpeta: Path, nombre: str, destino: Path) -> None:
+    dura, fuerza, cortes = GRITOS[nombre]
     n = int(dura * HZ)
-    capas = list(taller.map(_capa, [(nombre, i, n) for i in range(len(coros) + 1)]))
-    pesos = [c[0] for c in coros] + [rug[0]]
-    s = _estadio([sum(c[i] * p for c, p in zip(capas, pesos)) for i in range(n)], eco)
-    k = 1.7 / sorted(abs(x) for x in s[::7])[int(n / 7 * .97)]
-    s = _parejo([math.tanh(x * k * .8) for x in s])
-    k = .8 / max(abs(x) for x in s)
-    s = [x * k for x in s]                                       # apretado, como sale de un micrófono de cancha
-    fin = int(1.1 * HZ)
-    return [x * min(1, i / 200) * min(1, (n - i) / fin) ** 1.3 for i, x in enumerate(s)]
+    s = array.array('f', bytes(4 * n))
+    for c in cortes:
+        i0 = int(c['en'] * HZ)
+        for i, v in enumerate(_corte(carpeta, c, dura)[:n - i0], i0):
+            s[i] += v
+    k = fuerza / fuerte(s)
+    tope = PICO * .88                                           # al comprimir a .ogg los picos crecen un poco
+    af = f'alimiter=limit={tope}:attack=3:release=60:level=0,afade=t=in:d=0.004,afade=t=out:st={dura - SALE}:d={SALE}'
+    _ffmpeg('-f', 'f32le', '-ar', HZ, '-ac', 1, '-i', '-', '-af', af, '-c:a', 'libvorbis', '-q:a', 4, '-map_metadata', -1, destino,
+            entra=array.array('f', (v * k for v in s)).tobytes())
 
 
 if __name__ == '__main__':
-    SALIDA.mkdir(parents=True, exist_ok=True)
-    with ProcessPoolExecutor(4) as taller:
-        for nombre in sys.argv[1:] or GRITOS:
-            s = generar(nombre, taller)
-            with wave.open(str(SALIDA / f'{nombre}.wav'), 'wb') as w:
-                w.setnchannels(1); w.setsampwidth(2); w.setframerate(HZ)
-                w.writeframes(b''.join(struct.pack('<h', int(x * 32767)) for x in s))
-            print(f"{nombre}: {len(s) / HZ:.1f} s")
+    if len(sys.argv) < 2 or not Path(sys.argv[1]).is_dir():
+        sys.exit(__doc__)
+    for nombre in sys.argv[2:] or GRITOS:
+        with tempfile.TemporaryDirectory() as t:                # solo reemplaza al de antes si salió bien
+            nuevo = Path(t) / f'{nombre}.ogg'
+            generar(Path(sys.argv[1]), nombre, nuevo)
+            (SALIDA / nuevo.name).write_bytes(nuevo.read_bytes())
+        x = _muestras(_ffmpeg('-i', SALIDA / f'{nombre}.ogg', '-f', 'f32le', '-'))
+        e = [round(100 * (sum(v * v for v in x[i:i + 11025]) / 11025) ** .5) for i in range(0, len(x) - 11024, 11025)]
+        print(f"{nombre}: {len(x) / HZ:.1f} s, pico {max(map(abs, x)):.2f}, fuerza {fuerte(x):.3f}, {e}", flush=True)
