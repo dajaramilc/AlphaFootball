@@ -348,6 +348,9 @@ def _libro(screen: pygame.Surface, estado: dict, mi, c: dict) -> None:
         rotulo = f"Mantenimiento ({FC.dinero(mant)}/año)" if mant else "Mantenimiento"
         salidas.append((rotulo, int(lib.get('mantenimiento', 0) or 0)))
 
+    # Un rubro que cerró en contra (la multa a una marca) pesa del lado que sale
+    salidas += [(t, -v) for t, v in entradas if v < 0]
+    entradas = [(t, max(0, v)) for t, v in entradas]
     total_in = sum(v for _t, v in entradas)
     total_out = sum(v for _t, v in salidas)
     neto = total_in - total_out

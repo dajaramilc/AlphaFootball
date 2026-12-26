@@ -224,6 +224,25 @@ def test_casos_extremos_y_lectura_facil():
     print("  test_casos_extremos_y_lectura_facil: OK")
 
 
+def test_cuentas_dichas_como_son():
+    base = {'restantes': 5, 'saldo': 200_000, 'minimo': 100_000, 'deuda': 150_000, 'proyeccion': 25_000, 'en_rojo': 0}
+    r = FC.ritmo_caja({}, base)
+    assert r['urgente'] and 'corto al cierre' in r['resumen'], r
+    r = FC.ritmo_caja({}, dict(base, saldo=10_000, deuda=0, minimo=0, proyeccion=-15_000))
+    assert 'en rojo en 3 fechas' in r['resumen'], r                     # con dos queda en cero, que no es rojo
+    e = _carrera()
+    lib = F.libro(e)
+    lib.update(patrocinio=-5_000_000, salarios=5_000_000)               # multa a una marca
+    FS.render(screen, e)
+    from alpha_football.ui import navegacion as N
+    e2 = _carrera(plantilla_tab='contratos', contratos_finanzas=True)
+    for j in e2['mi_equipo'].jugadores[:3]:
+        j.contrato_anios = 1
+    N._cuadro.rojos.clear()
+    PL.render(screen, e2)
+    assert len(N._cuadro.rojos) == 1, N._cuadro.rojos                    # Espacio sigue renovando
+
+
 def test_ayuda_valida_en_todas_las_vistas():
     """Todas las zonas de ayuda H entran en pantalla y sus textos miden <= 110 caracteres."""
     pantalla = pygame.Rect(0, 0, 1280, 720)
@@ -274,6 +293,7 @@ TESTS = [
     test_contratos_fichas_y_renovar_en_un_toque,
     test_casos_extremos_y_lectura_facil,
     test_ayuda_valida_en_todas_las_vistas,
+    test_cuentas_dichas_como_son,
     test_rendimiento_bajo_8ms,
 ]
 

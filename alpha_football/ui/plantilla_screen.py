@@ -717,9 +717,10 @@ def _dibujar_contratos(screen, estado, jugadores, orden, sel, scroll, mouse_pos)
         mal_pago = (not prestado) and sueldo < salario_mercado(j) * SUELDO_MINIMO_MORAL
         x_s, w_s = R_LISTA.x + 496, 210
         M.texto(screen, FC.dinero(sueldo), (x_s, r.y + 18), 18, 'negrita', color, 'midleft', 92, FC.minimo(14))
-        M.texto(screen, "→", (x_s + 98, r.y + 18), 16, 'negrita', segundo, 'center')
-        M.texto(screen, FC.dinero(pide), (x_s + w_s, r.y + 18), 18, 'negrita',
-                rojo if (mal_pago or pide > sueldo * 1.25) else segundo, 'midright', 96, FC.minimo(14))
+        if not prestado:
+            M.texto(screen, "→", (x_s + 98, r.y + 18), 16, 'negrita', segundo, 'center')
+            M.texto(screen, FC.dinero(pide), (x_s + w_s, r.y + 18), 18, 'negrita',
+                    rojo if (mal_pago or pide > sueldo * 1.25) else segundo, 'midright', 96, FC.minimo(14))
         tope_s = max(1, sueldo, pide)
         # Barra inferior comparando sueldo actual (tinta/papel) frente a lo que pide (pista)
         r_b = pygame.Rect(x_s, r.y + 36, w_s, 8)
@@ -732,7 +733,7 @@ def _dibujar_contratos(screen, estado, jugadores, orden, sel, scroll, mouse_pos)
         # Botón renovar en un toque (no se registra en navegación direccional para mantener las flechas limpias)
         rb = rect_renovar_fila(i)
         if not prestado:
-            M.boton(screen, rb, "RENOVAR", rb.collidepoint(mouse_pos), principal=urgente and not elegido,
+            M.boton(screen, rb, "RENOVAR", rb.collidepoint(mouse_pos),      # el único rojo es el de la ficha: lo pulsa Espacio
                     px=15, registrar=False)
         else:
             M.texto(screen, "Cedido", rb.center, 14, 'texto', segundo, 'center', rb.width)
@@ -802,7 +803,7 @@ def _dibujar_contratos(screen, estado, jugadores, orden, sel, scroll, mouse_pos)
 
     # Comparación visual: sueldo actual contra lo que pide renovar
     y_cmp = banda.bottom + 18
-    M.texto(screen, "Sueldo contra lo que pide", (x, y_cmp), 21, 'titulo', M.TINTA, 'midleft', ancho_d, 16)
+    M.texto(screen, "Sueldo contra lo que vale" if prestado else "Sueldo contra lo que pide", (x, y_cmp), 21, 'titulo', M.TINTA, 'midleft', ancho_d, 16)
     tope_cmp = max(1, sueldo, pide, mercado)
     filas_cmp = (
         ("Cobra hoy", sueldo, M.TINTA),
@@ -1277,7 +1278,7 @@ def _atender(estado: dict, mi_equipo, tab: str, teclas: list, click, rueda: int)
         r_fila = rect_fila_contrato(i) if contratos else _rect_fila(i)
         if r_fila.collidepoint(click):
             idx_j = orden[scroll + i]
-            if contratos and rect_renovar_fila(i).collidepoint(click):
+            if contratos and not getattr(jugadores[idx_j], 'prestamo', None) and rect_renovar_fila(i).collidepoint(click):
                 estado['plantilla_sel'] = idx_j
                 return _accion(estado, 'renovar', jugadores, idx_j)
             if contratos and click[0] < r_fila.x + 56:               # clic directo en la cara abre la ficha

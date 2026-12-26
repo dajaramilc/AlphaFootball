@@ -184,10 +184,13 @@ def ritmo_caja(estado: dict, c: dict) -> dict:
             urgente = True
     else:
         if aguante_cero is not None and aguante_cero < restantes:
-            resumen = f"Pierdes {dinero(abs(flujo))}/fecha: entras en rojo en {aguante_cero} fechas."
+            resumen = f"Pierdes {dinero(abs(flujo))}/fecha: entras en rojo en {aguante_cero + 1} fecha{'s' if aguante_cero else ''}."
             urgente = True
         elif aguante_min is not None and aguante_min < restantes:
             resumen = f"Pierdes {dinero(abs(flujo))}/fecha: aguantas {aguante_min} fechas sobre el mínimo."
+            urgente = True
+        elif proy < minimo_req:
+            resumen = f"Pierdes {dinero(abs(flujo))}/fecha y la deuda te deja corto al cierre."
             urgente = True
         else:
             resumen = f"Pierdes {dinero(abs(flujo))}/fecha, pero te alcanza hasta el cierre."

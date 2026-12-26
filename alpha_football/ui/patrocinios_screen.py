@@ -12,7 +12,7 @@ from typing import Optional
 
 import pygame
 
-from alpha_football import patrocinios as P
+from alpha_football import ciudad, patrocinios as P
 from alpha_football.ui import explicaciones as EXP
 from alpha_football.ui import finanzas_comun as FC
 from alpha_football.ui import logos_marcas as LOGOS
@@ -287,7 +287,7 @@ def _dibujar_vacio_ofertas(screen: pygame.Surface, estado: dict, mi, espacio: st
         M.texto(screen, "Este espacio ya tiene dueño.", (cx, r.y + 24), 32, 'titulo', M.TINTA, 'midleft', cw, 22)
         M.texto(screen, f"{contrato['marca']} ocupa {art} {P.NOMBRE_ESPACIO[espacio].lower()} y te paga cada fecha.",
                 (cx, r.y + 52), 17, 'negrita', FC.SEPIA, 'midleft', cw, FC.minimo(14))
-        cobro_j = int(contrato['fijo']) // n_j
+        cobro_j = int(int(contrato['fijo']) // n_j * ciudad.factor(estado, 'patrocinio'))      # como lo paga el motor
         multa = P.multa_rescision(estado, espacio)
         datos = (
             ("Cobras por fecha", FC.dinero(cobro_j), M.TINTA),
@@ -433,7 +433,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         # --- dibujo en el mundo de prensa salmón ---
         anual_vis = FC.contar(estado, 'patro_anual', P.ingreso_anual(estado))
         FC.cabecera(screen, estado, 'patrocinios', mouse_pos, "Patrocinios", rects['volver'],
-                    f"Fijo anual {FC.dinero(anual_vis)}  ·  Por jornada {FC.dinero(P.cobro_jornada(estado))}")
+                    f"Fijo anual {FC.dinero(anual_vis)}  ·  Por jornada {FC.dinero(int(P.cobro_jornada(estado) * ciudad.factor(estado, 'patrocinio')))}")
 
         # Medidor de reputación comercial a la derecha de las pestañas
         rep = int(p.get('reputacion', 50))
