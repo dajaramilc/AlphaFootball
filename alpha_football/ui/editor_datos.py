@@ -227,6 +227,17 @@ def set_nombre_liga_editor(estado: dict, nombre: str) -> None:
         logger.error(f"No se pudo renombrar la liga en el editor: {e_nl}")
 
 
+def base_de_fabrica() -> bytes:
+    """La base con la que salió esta versión del juego (JSON), o b'' si no se puede leer."""
+    import gzip
+    from alpha_football.rutas import raiz_juego
+    try:
+        return gzip.decompress((raiz_juego() / 'alpha_football' / 'data' / 'base_de_fabrica.json.gz').read_bytes())
+    except (OSError, EOFError) as e:
+        logger.error(f"No se pudo leer la base de fábrica: {e}")
+        return b''
+
+
 def cargar_base_datos_inicial(estado: dict) -> dict:
     """Carga la base de datos editada desde JSON si existe, o la inicializa desde los módulos base."""
     if 'edited_db' in estado:
@@ -625,6 +636,13 @@ def restaurar_base(estado: dict) -> dict:
             logger.error(f"No se pudo apartar la base editada: {e}")
             _mensaje(estado, "No se pudo hacer la copia: no se restauró nada.")
             return estado.get('edited_db')
+    fabrica = base_de_fabrica()
+    if fabrica:                                  # sin el archivo, el juego caería en las plantillas viejas del código
+        try:
+            with open(RUTA_DB, 'wb') as f:
+                f.write(fabrica)
+        except OSError as e:
+            logger.error(f"No se pudo escribir la base de fábrica: {e}")
     estado.pop('edited_db', None)
     estado.pop('edit_previos', None)
     db = cargar_base_datos_inicial(estado)

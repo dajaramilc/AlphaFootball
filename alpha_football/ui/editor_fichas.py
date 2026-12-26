@@ -7,6 +7,7 @@ inyectar un doble en pruebas (`estado['_edicion']` o `sys.modules['alpha_footbal
 """
 from __future__ import annotations
 
+import json
 import logging
 import math
 from types import SimpleNamespace
@@ -14,7 +15,7 @@ from typing import Any, Optional
 
 import pygame
 
-from alpha_football import aspecto, estadios, identidad, tecnico
+from alpha_football import aspecto, ciudad, estadios, identidad, tecnico
 from alpha_football.ui import camiseta, escudos, estadio_vivo, logos_marcas, navegacion, personajes
 from alpha_football.ui import manga as M
 from alpha_football.ui import editor_datos as D
@@ -35,19 +36,19 @@ ALTO_FILA_DROP = 26
 MS_ESTADIO = 50
 GIRO_ESTADIO = 0.14
 _ESTADIO_CACHE: dict[str, Any] = {}
-_FABRICA_CACHE: dict[tuple, dict] = {}
+_FABRICA_CACHE: dict[str, dict] = {}
+_CLAVES_CACHE: dict[tuple, tuple] = {}
 
 
 def dibujar_icono_reset(screen, rect: pygame.Rect, color) -> None:
     """Dibuja una flecha circular de reinicio (vectorial: evita glifos faltantes en la fuente)."""
     r = pygame.Rect(rect)
-    radio = max(5, min(r.width, r.height) // 2 - 5)
-    cx, cy = r.centerx, r.centery
-    caja = pygame.Rect(cx - radio, cy - radio, radio * 2, radio * 2)
-    pygame.draw.arc(screen, color, caja, -math.pi * 0.45, math.pi * 1.15, 2)
-    # Punta de flecha apuntando hacia la izquierda arriba
-    p0 = (cx - radio - 1, cy - 1)
-    M.poligono(screen, [(p0[0] - 2, p0[1] - 4), (p0[0] + 5, p0[1] - 2), (p0[0] - 1, p0[1] + 4)], color)
+    radio = max(5, min(r.width, r.height) // 2 - 8)
+    cx, cy = r.centerx + 1, r.centery + 1
+    puntos = [(cx + radio * math.cos(a), cy + radio * math.sin(a)) for a in (math.radians(g) for g in range(-150, 121, 15))]
+    pygame.draw.lines(screen, color, False, puntos, 2)
+    x, y = puntos[0]
+    M.poligono(screen, [(x - 4, y - 4), (x + 5, y - 1), (x - 3, y + 5)], color)
 
 
 def boton_reset(ui, rect: pygame.Rect, etiqueta: str = "Devolver a fábrica") -> bool:
@@ -238,29 +239,49 @@ def dibujar_subpaginas(ui, s: dict) -> bool:
 # ════════════════════════════════════════════════════════════ detección de editados y reinicio a fábrica
 
 def _fabrica_liga(clave_liga: str) -> dict[str, dict]:
-    """Mapa `{nombre_club: dict_fabrica}` cargado bajo demanda y en caché para comparar contra lo original."""
-    tipo, div = D._tipo_div(clave_liga)
-    if div is None:
-        return {}
-    llave = (tipo, div)
-    if llave in _FABRICA_CACHE:
-        return _FABRICA_CACHE[llave]
-    mapa: dict[str, dict] = {}
-    try:
-        from alpha_football import paises as _paises
-        from alpha_football.plantilla import expandir_liga
-        from alpha_football.market import escalar_presupuestos
-        liga = _paises.cargar_datos_liga(tipo, div)
-        if liga is not None:
-            expandir_liga(liga, 20)
-            escalar_presupuestos(liga)
-            for eq in liga.equipos:
-                d = eq.to_dict()
-                mapa[d['nombre']] = d
-    except Exception as error:
-        logger.debug("No se pudo cargar referencia de fábrica para %s: %s", clave_liga, error)
-    _FABRICA_CACHE[llave] = mapa
-    return mapa
+    """Mapa `{nombre_club: dict_fabrica}` de la base con la que salió el juego, para comparar contra lo original."""
+    if not _FABRICA_CACHE:
+        base: dict = {}
+        try:
+            base = json.loads(D.base_de_fabrica() or b'{}')
+            D._backfill_potenciales(base)
+            for clave, lista in base.items():
+                if isinstance(lista, list) and not clave.startswith('_'):
+                    _FABRICA_CACHE[clave] = {eq['nombre']: eq for eq in lista if isinstance(eq, dict) and eq.get('nombre')}
+        except Exception as error:
+            logger.error("No se pudo leer la referencia de fábrica: %s", error)
+        _FABRICA_CACHE.setdefault('', {})
+        _FABRICA_CACHE['_ligas'] = base.get('_ligas') or {} if isinstance(base, dict) else {}
+    return _FABRICA_CACHE.get(str(clave_liga or ''), {})
+
+
+def nombre_liga_fabrica(tipo: str, campo: str) -> str:
+    _fabrica_liga('')
+    return str((_FABRICA_CACHE.get('_ligas', {}).get(tipo) or {}).get(campo) or '')
+
+
+def liga_renombrada(db: dict, tipo: str, campo: str) -> bool:
+    nombre = ((db.get('_ligas') or {}).get(tipo) or {}).get(campo)
+    return bool(nombre) and nombre != nombre_liga_fabrica(tipo, campo)
+
+
+def _valor_fabrica(estado: Optional[dict], seccion_api: str, ficha, clave: str, club=None):
+    """Lo que esa ficha ya traía puesto de fábrica en `clave` (el nombre corto, el puesto), o None."""
+    if not isinstance(estado, dict) or not isinstance(ficha, dict):
+        return None
+    orig = _jugador_fabrica(estado, club, ficha) if seccion_api == 'jugadores' else _club_fabrica(estado, ficha)
+    if orig is None:
+        return None
+    return _llamar_edicion(obtener_edicion(estado), 'valor', estado.get('edited_db') or {}, seccion_api, orig, clave, defecto=None)
+
+
+def esta_editado(estado: Optional[dict], db: dict, seccion_api: str, ficha, clave: str, club=None, ed_mod=None) -> bool:
+    """Editado = distinto de como salió el juego, no solo «tiene algo puesto»."""
+    ed_mod = ed_mod or obtener_edicion(estado)
+    if not _llamar_edicion(ed_mod, 'editado', db, seccion_api, ficha, clave, defecto=False):
+        return False
+    de_fabrica = _valor_fabrica(estado, seccion_api, ficha, clave, club)
+    return de_fabrica is None or de_fabrica != _llamar_edicion(ed_mod, 'valor', db, seccion_api, ficha, clave, defecto=None)
 
 
 def _club_fabrica(estado: dict, club: Optional[dict]) -> Optional[dict]:
@@ -327,7 +348,7 @@ def campo_base_editado(estado: dict, s: dict, clave: str) -> bool:
             return liga[5:] in (db.get('_copas') or {})
         tipo, div = D._tipo_div(liga)
         campo_l = 'nombre_2a' if div == 2 else 'nombre'
-        return bool(((db.get('_ligas') or {}).get(tipo) or {}).get(campo_l))
+        return liga_renombrada(db, tipo, campo_l)
     elif seccion == 'marcas':
         return bool(estado.get('edit_marca_sel') in (db.get('_marcas') or {}))
     return False
@@ -405,6 +426,8 @@ def resetear_campo_base(estado: dict, s: dict, clave: str) -> bool:
         bloque = (db.get('_ligas') or {}).get(tipo)
         if isinstance(bloque, dict) and campo_l in bloque:
             bloque.pop(campo_l, None)
+            if nombre_liga_fabrica(tipo, campo_l):
+                bloque[campo_l] = nombre_liga_fabrica(tipo, campo_l)
             return True
     elif seccion == 'marcas':
         orig_m = estado.get('edit_marca_sel')
@@ -412,6 +435,16 @@ def resetear_campo_base(estado: dict, s: dict, clave: str) -> bool:
             db['_marcas'].pop(orig_m, None)
             return True
     return False
+
+
+def _claves(ed_mod, db: dict, seccion_api: str, pagina: str, ficha) -> tuple:
+    """Claves de una página. Son las mismas para todos los clubes, jugadores y técnicos: armar las opciones de cada
+    uno en cada cuadro costaba 30 ms."""
+    llave = (id(ed_mod), seccion_api, pagina)
+    if llave not in _CLAVES_CACHE or seccion_api in ('ligas', 'copas', 'marcas'):
+        campos = _llamar_edicion(ed_mod, 'campos', db, seccion_api, pagina, ficha, defecto=[]) or []
+        _CLAVES_CACHE[llave] = tuple(str(x['clave']) for x in campos if x.get('clave'))
+    return _CLAVES_CACHE[llave]
 
 
 def contar_editados_pagina(db: dict, estado: dict, s: dict, pagina: str, ed_mod=None) -> int:
@@ -434,8 +467,8 @@ def contar_editados_pagina(db: dict, estado: dict, s: dict, pagina: str, ed_mod=
     if pagina == 'atributos' and seccion_api == 'jugadores':
         return sum(1 for c, *_r in D.CAMPOS_JUGADOR_P2 if campo_base_editado(estado, s, f"p2:{c}"))
     ed_mod = ed_mod or obtener_edicion(estado)
-    campos = _llamar_edicion(ed_mod, 'campos', db, seccion_api, pagina, ficha, defecto=[]) or []
-    return sum(1 for c in campos if _llamar_edicion(ed_mod, 'editado', db, seccion_api, ficha, c.get('clave'), defecto=False))
+    return sum(1 for k in _claves(ed_mod, db, seccion_api, pagina, ficha)
+               if esta_editado(estado, db, seccion_api, ficha, k, s.get('equipo'), ed_mod))
 
 
 def resetear_pagina(estado: dict, s: dict, pagina: str) -> int:
@@ -469,10 +502,8 @@ def resetear_pagina(estado: dict, s: dict, pagina: str) -> int:
     campos = _llamar_edicion(ed_mod, 'campos', db, seccion_api, pagina, ficha, defecto=[]) or []
     for c in campos:
         clave = c.get('clave')
-        if _llamar_edicion(ed_mod, 'editado', db, seccion_api, ficha, clave, defecto=False):
-            motivo = _llamar_edicion(ed_mod, 'fijar', db, seccion_api, ficha, clave, None, defecto='')
-            if not motivo:
-                hechos += 1
+        if esta_editado(estado, db, seccion_api, ficha, clave, s.get('equipo'), ed_mod) and _aplicar_fijar(estado, s, clave, None):
+            hechos += 1
     estado.update(edit_input_activo=None, edit_dropdown_activo=None, edit_borrador=None)
     return hechos
 
@@ -499,16 +530,14 @@ def contar_editados_club(db: dict, club: Optional[dict], estado: Optional[dict] 
     ed_mod = obtener_edicion(estado)
     if ed_mod is not None:
         for pid, _rot in (_llamar_edicion(ed_mod, 'paginas', 'clubes', defecto=[]) or []):
-            for c in (_llamar_edicion(ed_mod, 'campos', db, 'clubes', pid, club, defecto=[]) or []):
-                ck = str(c.get('clave', ''))
-                if ck and _llamar_edicion(ed_mod, 'editado', db, 'clubes', club, ck, defecto=False):
+            for ck in _claves(ed_mod, db, 'clubes', pid, club):
+                if ck and esta_editado(estado, db, 'clubes', club, ck, ed_mod=ed_mod):
                     # Evita duplicar los patrocinios base ya contados en `pat:<espacio>`
                     if not (ck.startswith('patro_') and f"pat:{ck[6:]}" in contados):
                         contados.add(f"ed:{pid}:{ck}")
         for pid, _rot in (_llamar_edicion(ed_mod, 'paginas', 'dts', defecto=[]) or []):
-            for c in (_llamar_edicion(ed_mod, 'campos', db, 'dts', pid, club, defecto=[]) or []):
-                ck = str(c.get('clave', ''))
-                if ck and _llamar_edicion(ed_mod, 'editado', db, 'dts', club, ck, defecto=False):
+            for ck in _claves(ed_mod, db, 'dts', pid, club):
+                if ck and esta_editado(estado, db, 'dts', club, ck, ed_mod=ed_mod):
                     contados.add(f"ed_dt:{pid}:{ck}")
 
     return len(contados)
@@ -525,11 +554,7 @@ def _leer_edicion_pagina(db: dict, seccion_api: str, pagina: str, ficha: Any, ed
     salida: dict[str, Any] = {}
     if ed_mod is None or ficha is None:
         return salida
-    campos = _llamar_edicion(ed_mod, 'campos', db, seccion_api, pagina, ficha, defecto=[]) or []
-    for c in campos:
-        ck = c.get('clave')
-        if ck is None:
-            continue
+    for ck in _claves(ed_mod, db, seccion_api, pagina, ficha):
         val = _llamar_edicion(ed_mod, 'valor', db, seccion_api, ficha, ck, defecto=None)
         if val is not None:
             salida[str(ck)] = val
@@ -699,15 +724,17 @@ def _datos_estadio_vivo(estado: dict, db: dict, club: dict, ed_mod) -> tuple[str
     """Devuelve `(marca, propio, nivel)` del estadio del club, reflejando lo editado y el borrador vivo."""
     marca_raw = D.patrocinio_editor(club, 'estadio')
     marca = '' if not marca_raw or marca_raw == 'ninguno' else D.nombre_de_marca(db, marca_raw)
-    ns = SimpleNamespace(nombre=club.get('nombre', ''), ciudad=club.get('ciudad', ''), identidad=club.get('identidad'))
+    ns = SimpleNamespace(nombre=club.get('nombre', ''), nombre_original=club.get('nombre_original', ''), ciudad=club.get('ciudad', ''),
+                         identidad=club.get('identidad'), estrellas=float(club.get('estrellas') or 3.0), extras=club.get('extras'))
     propio = estadios.propio_original(ns)
-    nivel = 2
+    tipo, div = D._tipo_div(str(estado.get('edit_liga_sel') or ''))
+    nivel = ciudad.niveles_de_club(ns, tipo, div or 1).get('estadio', 2)
     vals = _leer_edicion_pagina(db, 'clubes', 'estadio', club, ed_mod)
     for k, v in vals.items():
         kl = k.lower()
         if ('nombre' in kl or kl == 'estadio') and isinstance(v, str) and v.strip():
             propio = v.strip()[:estadios.MAX]
-        elif 'nivel' in kl and ('estadio' in kl or kl == 'nivel'):
+        elif kl == 'obra_estadio' or ('nivel' in kl and ('estadio' in kl or kl == 'nivel')):
             try:
                 nivel = max(1, min(5, int(v)))
             except (TypeError, ValueError):
@@ -754,8 +781,7 @@ def dibujar_preview_estadio(screen, rect: pygame.Rect, estado: dict, db: dict, c
         pygame.draw.rect(screen, M.TONO, rect)
     pygame.draw.rect(screen, M.TINTA, rect, 2)
     # Cartel ajustado al texto en la esquina superior izquierda para no tapar el techo del estadio
-    from alpha_football import ciudad as C
-    aforo = f"{C.AFORO[max(0, min(4, nivel - 1))]:,}".replace(',', '.')
+    aforo = f"{ciudad.AFORO[max(0, min(4, nivel - 1))]:,}".replace(',', '.')
     sub_est = f"Nivel {nivel} de 5 · {aforo} espectadores"
     nom_cab, px_nom = M.caber(completo, rect.width - 44, 22, 'titulo', 15)
     w_cartel = min(rect.width - 20, max(M.fuente(px_nom, 'titulo').size(nom_cab)[0],
@@ -793,7 +819,7 @@ def dibujar_preview_puesto(screen, rect: pygame.Rect, db: dict, jug: dict, club:
     vals = _leer_edicion_pagina(db, 'jugadores', 'puesto', jug, ed_mod)
     principal = vals.get('puesto') or jug.get('puesto') or {'POR': 'POR', 'DEF': 'DFC', 'MED': 'MC', 'DEL': 'DC'}.get(
         jug.get('posicion', 'MED'), 'MC')
-    secundarios = vals.get('puestos_secundarios') or vals.get('secundarios') or jug.get('puestos_secundarios') or []
+    secundarios = vals.get('puestos_sec') or jug.get('puestos_sec') or []
     if isinstance(secundarios, str):
         secundarios = [secundarios]
     for p in secundarios:
@@ -860,6 +886,10 @@ def _aplicar_fijar(estado: dict, s: dict, clave: str, valor) -> bool:
     seccion_api, ficha, _libre = contexto_ficha(estado, s)
     ed_mod = obtener_edicion(estado)
     motivo = _llamar_edicion(ed_mod, 'fijar', db, seccion_api, ficha, clave, valor, defecto='')
+    if valor is None and not motivo:             # «de fábrica» es como salió el juego, no el hueco vacío
+        traia = _valor_fabrica(estado, seccion_api, ficha, clave, s.get('equipo'))
+        if traia is not None and traia != _llamar_edicion(ed_mod, 'valor', db, seccion_api, ficha, clave, defecto=None):
+            motivo = _llamar_edicion(ed_mod, 'fijar', db, seccion_api, ficha, clave, traia, defecto='')
     if motivo:
         D._mensaje(estado, str(motivo))
         return False
@@ -1024,8 +1054,8 @@ def _dibujar_preview_generica(screen, estado: dict, s: dict, seccion_api: str, p
         M.texto(screen, "VS", (r_prev.x + 294, r_prev.centery), 24, 'titulo', M.ROJO, 'center')
         # Muestra insignias de los rivales editados si coinciden con clubes de la base
         vals = _leer_edicion_pagina(db, 'clubes', 'rivales', club, ed_mod)
-        nombres_r = [v for k, v in vals.items() if isinstance(v, str) and v.strip() and 'nombre' not in k.lower()
-                     and 'clasico' not in k.lower()]
+        nombres_r = [n for v in vals.values() if isinstance(v, (list, tuple)) for n in v] or \
+            [n for n in [club.get('rival'), *(club.get('rivales_extra') or [])] if n]
         por_nom = {eq.get('nombre'): eq for lst in db.values() if isinstance(lst, list)
                    for eq in lst if isinstance(eq, dict) and eq.get('nombre')}
         x = r_prev.x + 332
@@ -1035,7 +1065,7 @@ def _dibujar_preview_generica(screen, estado: dict, s: dict, seccion_api: str, p
                 screen.blit(camiseta.insignia(eq_r, 42), (x, r_prev.y + 16))
                 x += 48
         if x == r_prev.x + 332:
-            M.texto(screen, "Elige hasta 4 clásicos y su nombre.", (x, r_prev.centery), 15, 'texto', M.GRIS, 'midleft', 310, 14)
+            M.texto(screen, "Elige hasta 4 clásicos.", (x, r_prev.centery), 15, 'texto', M.GRIS, 'midleft', 310, 14)
 
 
 def dibujar_pagina_generica(ui, s: dict, pagina: str) -> None:
@@ -1080,7 +1110,7 @@ def dibujar_pagina_generica(ui, s: dict, pagina: str) -> None:
         rotulo = str(campo.get('rotulo') or clave)
         tipo = str(campo.get('tipo') or 'texto')
         valor = _llamar_edicion(ed_mod, 'valor', db, seccion_api, ficha, clave, defecto=None)
-        es_ed = bool(_llamar_edicion(ed_mod, 'editado', db, seccion_api, ficha, clave, defecto=False))
+        es_ed = esta_editado(estado, db, seccion_api, ficha, clave, s.get('equipo'), ed_mod)
 
         if r_celda.collidepoint(ui.mouse) or estado.get('edit_input_activo') == f"ed:{clave}":
             if campo.get('ayuda'):

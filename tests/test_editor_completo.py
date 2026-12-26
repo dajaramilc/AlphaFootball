@@ -69,7 +69,8 @@ def test_guardar_atomico_con_tres_copias_y_restaurar_con_fecha():
     assert not os.path.exists(D.RUTA_DB + '.bak4') and not os.path.exists(D.RUTA_DB + '.tmp')
     db = D.restaurar_base(e)
     copias = [f for f in glob.glob(D.RUTA_DB + '.*.bak')]
-    assert len(copias) == 1 and leido(copias[0]) == 1004 and not os.path.exists(D.RUTA_DB)
+    assert len(copias) == 1 and leido(copias[0]) == 1004
+    assert open(D.RUTA_DB, 'rb').read() == D.base_de_fabrica() != b''      # vuelve la base con la que salió el juego
     assert db['premier'][0]['balance'] != 1004
 
 
@@ -163,7 +164,7 @@ def test_restaurar_pide_confirmacion():
     clic(E.R_RESTAURAR.center); cuadro(e)
     assert e['edit_modal']['tipo'] == 'restaurar' and os.path.exists(D.RUTA_DB)
     clic(E.R_M_OK.center); cuadro(e)
-    assert not os.path.exists(D.RUTA_DB) and glob.glob(D.RUTA_DB + '.*.bak')
+    assert open(D.RUTA_DB, 'rb').read() == D.base_de_fabrica() and glob.glob(D.RUTA_DB + '.*.bak')
 
 
 @en_temporal

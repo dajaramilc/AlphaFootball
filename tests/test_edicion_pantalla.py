@@ -284,6 +284,48 @@ def _cuadro(e):
 
 # ════════════════════════════════════════════════════════════ pruebas
 
+def test_con_la_logica_y_la_base_de_verdad():
+    """Nada sale como editado sin tocarlo, y cada campo de cada página nueva se guarda y se puede devolver."""
+    import json
+    from alpha_football import edicion as ED
+    e = _estado('clubes', edited_db=json.loads(D.base_de_fabrica()))
+    del e['_edicion']
+    D._backfill_potenciales(e['edited_db'])
+    db = e['edited_db']
+    for liga in ('premier', 'betplay', 'segunda_premier'):
+        e['edit_liga_sel'] = liga
+        for eq in db[liga]:
+            assert F.contar_editados_club(db, eq, e) == 0, eq['nombre']
+    assert not F.liga_renombrada(db, 'premier', 'nombre')
+    api = {'entrenadores': 'dts'}
+    for sec in ('clubes', 'jugadores', 'entrenadores', 'ligas'):
+        e.update(edit_seccion=sec, edit_liga_sel='premier', edit_equipo_idx=2, edit_jugador_idx=0 if sec == 'jugadores' else -1)
+        _cuadro(e)
+        s = E._resolver(e)
+        if sec == 'jugadores':
+            for clave in ('player_name', 'player_ovr', 'player_age', 'player_dorsal', 'posicion', 'p2:energia', 'p2:clausula'):
+                assert not F.campo_base_editado(e, s, clave), clave
+        for pid, _rot in F.paginas_de_ficha(e, s):
+            e.setdefault('edit_paginas', {})[api.get(sec, sec)] = pid
+            _cuadro(e)
+            s = E._resolver(e)
+            assert F.pagina_activa(e, s) == pid
+            seccion, ficha, _l = F.contexto_ficha(e, s)
+            for c in ED.campos(db, seccion, pid, ficha):
+                v = {'opcion': lambda: c['opciones'][-1][0], 'lista': lambda: [o[0] for o in c['opciones'][:2]],
+                     'entero': lambda: c['max']}.get(c['tipo'], lambda: 'Prueba')()
+                F._aplicar_fijar(e, s, c['clave'], v)
+                _cuadro(e)
+                assert ED.valor(db, seccion, ficha, c['clave']) == v, (sec, pid, c['clave'], e.get('edit_msg'))
+            if pid == 'estadio':
+                assert F._datos_estadio_vivo(e, db, ficha, ED)[1:] == ('Prueba', 5)
+            for c in ED.campos(db, seccion, pid, ficha):
+                F._aplicar_fijar(e, s, c['clave'], None)
+                assert not F.esta_editado(e, db, seccion, ficha, c['clave'], s.get('equipo')), (sec, pid, c['clave'])
+    e['edit_liga_sel'] = 'premier'
+    assert F.contar_editados_club(db, db['premier'][2], e) == 0
+
+
 def test_subpaginas_raton_teclado_y_control():
     e = _estado('clubes')
     assert _cuadro(e) is None

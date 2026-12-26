@@ -18,6 +18,8 @@ logger = logging.getLogger(__name__)
 
 PALETA = ('#FFFFFF', '#111111', '#8A8D91', '#C8102E', '#7B1831', '#F15A22', '#FFD100', '#C9A227',
           '#8CC63F', '#007A33', '#00A3A1', '#6CB4EE', '#0057B8', '#0B1F4D', '#5B2A86', '#F06EAA')
+COLORES = dict(zip(PALETA, ("Blanco", "Negro", "Gris", "Rojo", "Vinotinto", "Naranja", "Amarillo", "Dorado", "Verde claro",
+                          "Verde", "Turquesa", "Celeste", "Azul", "Azul oscuro", "Morado", "Rosado")))
 CLIMAS = (('normal', "Sin clima propio"), ('lluvia', "Lluvioso"), ('calor', "Caluroso"), ('altura', "Altura"),
           ('potrero', "Potrero"))
 MULTIPLICADORES = (0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0)
@@ -45,6 +47,11 @@ def entero(x, defecto: int = 0) -> int:
         return int(x)
     except (TypeError, ValueError, OverflowError):
         return defecto
+
+
+def _color_parecido(rgb) -> str:
+    lejos = lambda h: sum((int(h[i:i + 2], 16) - c) ** 2 for i, c in zip((1, 3, 5), rgb))
+    return COLORES[min(PALETA, key=lejos)].lower()
 
 
 def nombre_de_fabrica(equipo) -> str:
@@ -216,8 +223,8 @@ def _campos_club(db, pagina, ficha) -> list:
                          vacio="Original: " + dict(opciones[k]).get(fabrica[k], fabrica[k])) for k in ESCUDO]
         colores = identidad.de(ficha)
         for clave, rotulo in (('pantalon', "Pantalón"), ('medias', "Medias")):
-            salida.append(_campo(clave, rotulo, 'opcion', [(c, c) for c in PALETA],
-                                 vacio='#%02X%02X%02X' % tuple(colores[clave])))
+            salida.append(_campo(clave, rotulo, 'opcion', list(COLORES.items()),
+                                 vacio="Original: " + _color_parecido(colores[clave])))
         return salida
     return []
 

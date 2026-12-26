@@ -251,7 +251,7 @@ def _filas(estado: dict, s: dict) -> list:
                 filas.append((c, nombre_de_copa(db, c[5:]), (_paises.pais_de(c[9:]) or {}).get('corto', "Copa"), None, ed))
             else:
                 tipo, div = _tipo_div(c)
-                ed = 1 if ((db.get('_ligas') or {}).get(tipo) or {}).get('nombre_2a' if div == 2 else 'nombre') else 0
+                ed = int(F.liga_renombrada(db, tipo, 'nombre_2a' if div == 2 else 'nombre'))
                 filas.append((c, nombre_de_liga(db, c), cortos[c], None, ed))
     elif s['libres'] and seccion == 'entrenadores':
         filas = [(i, x.get('nombre', ''), f"{NOMBRE_ESTILO.get(x.get('estilo'), '')} · {x.get('calif', 0)}", None, 0)
