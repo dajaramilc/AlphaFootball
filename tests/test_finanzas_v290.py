@@ -76,17 +76,18 @@ def test_jornada_cobra_y_paga():
 
 
 def test_quiebra_vende_al_mejor_tras_4_jornadas():
+    from alpha_football import rescate as RES
     e = estado_carrera()
     mi = e['mi_equipo']
     mi.balance = -50_000_000
     estrella = max(mi.jugadores, key=calcular_valor)
-    for _ in range(3):   # v4.6.0: la venta forzada llega en la 4ª
+    for _ in range(3):   # 3 avisos del presidente; el rescate llega en la 4ª
         F.procesar_jornada(e, es_local=False, gf=0, gc=0)
-    assert estrella in mi.jugadores
+    assert estrella in mi.jugadores and not RES.tiene_deuda(e)
     F.procesar_jornada(e, es_local=False, gf=0, gc=0)
-    assert estrella not in mi.jugadores
+    assert estrella in mi.jugadores and RES.tiene_deuda(e) and mi.balance >= 0
     assert e['datos_carrera']['jornadas_en_rojo'] == 0 and e.get('aviso_finanzas')
-    assert N.historial(e, propio=True)[0]['jugador'] == f"{estrella.nombre} {estrella.apellido}"
+    assert any(t['concepto'] == 'Préstamo del presidente' for t in F.transacciones(e))
     print("  test_quiebra_vende_al_mejor_tras_4_jornadas: OK")
 
 

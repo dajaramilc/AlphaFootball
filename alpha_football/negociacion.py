@@ -46,7 +46,11 @@ def precio_fichaje(jugador) -> int:
         if getattr(jugador, 'remate', False):   # v4.6.0: club en quiebra: 60% del valor
             from alpha_football.mercado_ia import PRECIO_REMATE
             return cifra_cerrada((int(getattr(jugador, 'valor', 0) or 0) or calcular_valor(jugador)) * PRECIO_REMATE)   # v0.4.18.0
-        return int(int(precio_compra(jugador)) * factor_contrato(jugador))   # v3.5.0: último año −25%
+        base = int(int(precio_compra(jugador)) * factor_contrato(jugador))   # v3.5.0: último año −25%
+        if int(getattr(jugador, 'rebaja_pct', 0) or 0) > 0:
+            from alpha_football import rebajas as _REB
+            return _REB.precio_con_rebaja(jugador, base)
+        return base
     except Exception:
         return int(getattr(jugador, 'valor', 0) or 0)
 
@@ -62,6 +66,8 @@ def liberar(estado: dict, jugador, desde: Optional[int] = None) -> None:
     jugador.libre_desde = int(desde if desde is not None else estado.get('temporada', 1) or 1)
     jugador.transferible = jugador.pide_salir = False
     jugador.remate = jugador.salida_forzada = False
+    jugador.rebaja_pct = 0
+    jugador.rebaja_motivo = ""
     estado.setdefault('free_agents_list', []).append(jugador)
 
 
@@ -376,9 +382,12 @@ def filtrar(pool: list, filtros: dict) -> list:
     precio_max = f.get('precio_max')
     precio_max = int(precio_max) if precio_max else None
     solo_libres = bool(f.get('solo_libres', False))
+    solo_ofertas = bool(f.get('solo_ofertas', False))
     salida = []
     for j, club, etiqueta in pool:
         if solo_libres and etiqueta != LIBRES:
+            continue
+        if solo_ofertas and not (getattr(j, 'remate', False) or int(getattr(j, 'rebaja_pct', 0) or 0) > 0):
             continue
         if nombre and nombre not in _sin_tildes(f"{j.nombre} {j.apellido}"):
             continue
@@ -712,6 +721,8 @@ def registrar_pase(estado: dict, jugador, de: str, a: str, monto: int, propio: b
         liga = estado.get('liga')
         hist = estado.setdefault('datos_carrera', {}).setdefault('historial_pases', [])
         jugador.remate = False               # v4.6.0: cambió de club: se terminó el remate
+        jugador.rebaja_pct = 0               # cambió de club: se borra la rebaja por apuros
+        jugador.rebaja_motivo = ""
         from alpha_football.correo import _hoy_iso
         hist.append({
             'temporada': int(estado.get('temporada', 1) or 1),
@@ -783,6 +794,10 @@ def fichar(estado: dict, jugador, club, precio: Optional[int] = None) -> tuple[b
         return False, f"{jugador.nombre_completo} está a préstamo: no se puede fichar."
     from alpha_football.market import traspasado_en_ventana
     precio = precio_fichaje(jugador) if precio is None else int(precio)
+    from alpha_football import rescate as _RES
+    bloqueo_res = _RES.motivo_bloqueo_fichaje(estado, precio)
+    if bloqueo_res:
+        return False, bloqueo_res
     if club is not None and traspasado_en_ventana(estado, jugador):
         clausula = _clausula(jugador)
         if club is mi or not (precio >= clausula > 0):
@@ -828,6 +843,8 @@ def fichar(estado: dict, jugador, club, precio: Optional[int] = None) -> tuple[b
             from alpha_football.data.free_agents import quitar_libre_editor   # v4.6.0
             quitar_libre_editor(estado, jugador)
         mi.balance -= precio
+        from alpha_football import rescate as _RES
+        _RES.descontar_fichaje(estado, precio)
         jugador.transferible = jugador.pide_salir = False     # v3.1.0
         try:  # v4.4.0: se borra la escalada de salida
             from alpha_football.salidas import limpiar as _limpiar_salida
@@ -869,6 +886,8 @@ def _fichar_diferido(estado: dict, jugador, club, precio: int) -> tuple[bool, st
             from alpha_football.data.free_agents import quitar_libre_editor   # v4.6.0
             quitar_libre_editor(estado, jugador)
         mi.balance -= precio
+        from alpha_football import rescate as _RES
+        _RES.descontar_fichaje(estado, precio)
         aviso = TP.diferir_compra(estado, jugador, club, precio)
         estado['fichajes_realizados'] = int(estado.get('fichajes_realizados', 0) or 0) + 1
         de = getattr(club, 'nombre', 'Libre') if club is not None else 'Libre'
@@ -919,6 +938,9 @@ def es_comprable(estado: dict, jugador, club) -> bool:
         from alpha_football import traspasos_pendientes as TP
         from alpha_football.market import traspasado_en_ventana
         if SL.motivo_bloqueo(estado):
+            return False
+        from alpha_football import rescate as _RES
+        if _RES.motivo_bloqueo_fichaje(estado, precio_fichaje(jugador)):
             return False
         if getattr(jugador, 'prestamo', None) or TP.pendiente_de(estado, jugador) is not None:
             return False
@@ -1040,8 +1062,8 @@ def _dinero(v: int) -> str:
 
 def minimo_club(jugador, club) -> int:
     """Lo mínimo que acepta el club: el precio de mercado (+25% si es una de sus 3 figuras)."""
-    if getattr(jugador, 'remate', False):
-        return precio_fichaje(jugador)        # v4.6.0: remate: sin recargo de figura
+    if getattr(jugador, 'remate', False) or int(getattr(jugador, 'rebaja_pct', 0) or 0) > 0:
+        return precio_fichaje(jugador)        # remate o rebaja por apuros: sin recargo de figura
     precio = precio_fichaje(jugador)
     figuras = sorted(getattr(club, 'jugadores', []) or [], key=lambda j: -j.overall)[:3]
     return int(precio * RECARGO_FIGURA) if any(f is jugador for f in figuras) else precio
@@ -1113,6 +1135,10 @@ def evaluar_compra(estado: dict, jugador, club, monto: int) -> tuple:
     bloqueo = SL.motivo_bloqueo(estado)
     if bloqueo:
         return 'rechaza', bloqueo, 0
+    from alpha_football import rescate as _RES
+    bloqueo_res = _RES.motivo_bloqueo_fichaje(estado, monto)
+    if bloqueo_res:
+        return 'rechaza', bloqueo_res, 0
     p_pr = getattr(jugador, 'prestamo', None)
     if p_pr:   # préstamos: no se vende a uno que está a préstamo (ni tu propio cedido)
         mi = estado.get('mi_equipo')
@@ -1137,7 +1163,8 @@ def evaluar_compra(estado: dict, jugador, club, monto: int) -> tuple:
     if es_clasico(club, estado.get('mi_equipo')) and int(getattr(jugador, 'moral', 70)) >= MORAL_BAJA:
         return 'rechaza', f"Es tu clásico: solo por la cláusula de {dinero_exacto(clausula)}.", clausula
     minimo = minimo_club(jugador, club)
-    if monto >= minimo:
+    en_rebaja = int(getattr(jugador, 'rebaja_pct', 0) or 0) > 0
+    if monto >= minimo or (en_rebaja and monto >= int(minimo * 0.95)):
         return 'acepta', f"{club.nombre} acepta {dinero_exacto(monto)}.", 0
     if monto >= int(minimo * UMBRAL_ANALISIS):
         from alpha_football import dia_final as DF      # v0.4.14.0
@@ -1170,6 +1197,8 @@ def reanudar_compra(estado: dict, compra: dict) -> Optional[str]:
         motivo = "El jugador ya no está en ese club."
     from alpha_football import sancion_liga as SL       # v0.4.17.0: el corto (el correo recorta el aviso a 60)
     motivo = SL.motivo_bloqueo(estado, corto=True) or motivo
+    from alpha_football import rescate as _RES
+    motivo = _RES.motivo_bloqueo_fichaje(estado, int(compra.get('monto', 0) or 0)) or motivo
     if motivo:
         estado['correo_aviso'] = motivo
         return None
@@ -1236,6 +1265,11 @@ def evaluar_contrato(jugador, salario: int, anios: int, clausula_mult: float, mo
                      estado: Optional[dict] = None, club: Any = None) -> tuple[bool, str, int]:
     """(acepta, mensaje, contraoferta de salario)."""
     pedido = salario_pedido(jugador, modo, clausula_mult, estado=estado, club=club)
+    if modo == 'renovar' and isinstance(estado, dict):
+        from alpha_football import rescate as _RES
+        bloqueo_s = _RES.motivo_bloqueo_sueldo(estado, jugador, salario)
+        if bloqueo_s:
+            return False, bloqueo_s, int(getattr(jugador, 'salario', 0) or 0)
     if not 1 <= int(anios) <= 5:
         return False, "El contrato debe ser de 1 a 5 años.", pedido
     if jugador.edad >= EDAD_CONTRATO_CORTO and anios > ANIOS_MAX_VETERANO:
@@ -1252,6 +1286,10 @@ def analizar_contrato(estado: dict, neg: dict) -> Optional[str]:
     correo a los 1-3 días (v0.4.26.0; antes, la próxima jornada: contraofertas.resolver_analisis). None = rechazo normal.
     """
     j, modo, anios = neg['jugador'], neg['modo'], int(neg['anios'])
+    if modo == 'renovar':
+        from alpha_football import rescate as _RES
+        if _RES.motivo_bloqueo_sueldo(estado, j, int(neg.get('salario', 0) or 0)):
+            return None
     pedido = salario_pedido(j, modo, neg['clausula_mult'], estado=estado, club=neg.get('club'))
     if not int(pedido * UMBRAL_ANALISIS) <= int(neg['salario']) < pedido:
         return None
@@ -1296,6 +1334,9 @@ def completar_fichaje(estado: dict, jugador, club, monto: int, salario: int, ani
 
 
 def renovar(estado: dict, jugador, salario: int, anios: int, clausula_mult: float) -> None:
+    from alpha_football import rescate as _RES
+    if _RES.motivo_bloqueo_sueldo(estado, jugador, salario):
+        salario = int(getattr(jugador, 'salario', salario) or salario)
     _fijar_contrato(jugador, salario, anios, clausula_mult)
     try:  # v4.4.0: renovar bien pagado sube la moral y corta la queja por sueldo
         from alpha_football.salidas import al_renovar
@@ -1340,4 +1381,15 @@ def iniciar_negociacion(estado: dict, jugador, club, modo: str, volver: str) -> 
         bloqueo = SL.motivo_bloqueo(estado)
         if bloqueo:
             estado['neg']['msg'] = (bloqueo, 'rojo')
+    if modo == 'fichaje' and not estado['neg'].get('msg'):
+        from alpha_football import rescate as _RES
+        bloqueo_res = _RES.motivo_bloqueo_fichaje(estado, estado['neg']['monto'])
+        if bloqueo_res:
+            estado['neg']['msg'] = (bloqueo_res, 'rojo')
+    if modo == 'renovar':
+        from alpha_football import rescate as _RES
+        bloqueo_s = _RES.motivo_bloqueo_sueldo(estado, jugador, estado['neg']['salario'])
+        if bloqueo_s:
+            estado['neg']['salario'] = int(getattr(jugador, 'salario', 0) or estado['neg']['salario'])
+            estado['neg']['msg'] = (bloqueo_s, 'rojo')
     return 'negociacion_screen'

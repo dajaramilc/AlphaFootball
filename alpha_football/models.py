@@ -110,6 +110,8 @@ class Jugador:
     # ventana no puede volver a ser traspasado (solo cedido a préstamo)
     ventana_traspaso: str = ""
     remate: bool = False                        # v4.6.0: rematado por un club en quiebra (precio 60%)
+    rebaja_pct: int = 0                         # rebaja (%) por club en apuros financieros (15..30)
+    rebaja_motivo: str = ""                     # motivo de la rebaja del club en apuros
     joya: bool = False                          # v4.8.0: joya de cantera (solo mientras está en la cantera)
     llegada: int = 0                            # temporada en que llegó a tu club (0 = ya estaba)
     canterano: str = ""                         # v0.4.11.0: club que lo formó (subido desde su cantera); '' = no
@@ -324,6 +326,8 @@ class Jugador:
                 prestamo=dict(datos["prestamo"]) if isinstance(datos.get("prestamo"), dict) else None,
                 ventana_traspaso=str(datos.get("ventana_traspaso", "") or ""),
                 remate=bool(datos.get("remate", False)),
+                rebaja_pct=max(0, min(50, int(datos.get("rebaja_pct", 0) or 0))),
+                rebaja_motivo=str(datos.get("rebaja_motivo", "") or ""),
                 joya=bool(datos.get("joya", False)),
                 llegada=int(datos.get("llegada", 0) or 0),
                 canterano=str(datos.get("canterano", "") or ""),                     # v0.4.11.0

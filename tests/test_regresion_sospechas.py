@@ -29,12 +29,14 @@ def _oferta(e, j):
 
 
 def test_venta_forzada_borra_sus_ofertas():
+    assert not hasattr(F, 'vender_mejor')          # reemplazada por rescate.py
     for abierto in (True, False):
         e = estado_carrera(); mi = e['mi_equipo']
         estrella = max(mi.jugadores, key=F._valor)
         otro = next(j for j in mi.jugadores if j is not estrella)
-        e['ofertas_recibidas'] = [_oferta(e, estrella), _oferta(e, otro)]
-        _con_mercado(abierto, lambda: F.vender_mejor(e))
+        of_e = _oferta(e, estrella)
+        e['ofertas_recibidas'] = [of_e, _oferta(e, estrella), _oferta(e, otro)]
+        _con_mercado(abierto, lambda: CO.vender(e, of_e))
         assert [o['jugador'] for o in e['ofertas_recibidas']] == [otro], abierto
     print("  test_venta_forzada_borra_sus_ofertas: OK")
 

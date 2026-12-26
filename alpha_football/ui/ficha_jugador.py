@@ -348,6 +348,13 @@ def _tarjeta(screen, rect, j, estado_txt, extra, equipo, club, libre) -> int:
     caracter = " · ".join(t for t in (f"Rasgo: {rasgo}" if rasgo else "", texto_personalidad(j),
                                       "Canterano" if getattr(j, 'canterano', '') else "") if t)
     lineas = ([(f"{contrato}  ·  {clausula}", color_c)] if rect.width >= 540 else [(contrato, color_c), (clausula, 'blanco')])
+    try:
+        from alpha_football import rebajas as REB
+        reb = REB.info_rebaja(j)
+        if reb:
+            lineas.insert(0, (f"OFERTA −{reb['pct']}%: {dinero_corto(reb['ahora'])} (antes {dinero_corto(reb['antes'])}) · {reb['motivo']}", 'rojo'))
+    except Exception as e_reb:
+        logger.debug(f"ficha_jugador: sin rebaja en tarjeta: {e_reb}")
     if nivel == 'imparable':
         lineas.append((f"Forma: {FO.texto_forma(j).lower()} partidos", 'dorado'))
     lineas += [(temporada, 'blanco'), (caracter, 'azul')] + list(extra)
@@ -438,6 +445,14 @@ def _grande(screen, rect, j, estado_txt, extra, equipo, club, libre, hueco_cab: 
     en_marcha = PS.rodaje(j)
     if en_marcha:
         filas.append(("Adaptación", ", ".join(f"{p} {v:.0f} de {meta} partidos" for p, v, meta in en_marcha[:2])))
+    reb = None
+    try:
+        from alpha_football import rebajas as REB
+        reb = REB.info_rebaja(j)
+        if reb:
+            filas.insert(0, ("Rebaja", f"−{reb['pct']}% · {reb['motivo']}"))
+    except Exception as e_reb:
+        logger.debug(f"ficha_jugador: sin rebaja en ficha grande: {e_reb}")
     filas += [tuple(str(t).split(': ', 1)) if ': ' in str(t) else ("", t) for t, _c in extra]
     for nombre, t in filas:
         if y + 20 > fondo:
@@ -463,8 +478,14 @@ def _grande(screen, rect, j, estado_txt, extra, equipo, club, libre, hueco_cab: 
                             ("Sueldo al año", dinero_exacto(sueldo) if con else "—", False),
                             ("Cláusula", dinero_exacto(getattr(j, 'clausula', 0)) if con else "—", False),
                             ("Valor", dinero_exacto(_valor(j)), False)):
-        M.texto(screen, nombre, (x, y), 17)
-        M.texto(screen, v, (x + ancho, y), 17, 'negrita', M.ROJO if malo else M.TINTA, 'topright')
+        if nombre == "Valor" and reb:
+            M.texto(screen, f"Oferta (−{reb['pct']}%)", (x, y), 17, 'negrita', M.ROJO)
+            r_new = M.texto(screen, dinero_corto(reb['ahora']), (x + ancho, y), 17, 'negrita', M.ROJO, 'topright')
+            r_old = M.texto(screen, dinero_corto(reb['antes']), (r_new.x - 8, y), 15, 'texto', M.GRIS, 'topright')
+            pygame.draw.line(screen, M.ROJO, (r_old.x - 1, r_old.centery), (r_old.right + 1, r_old.centery), 2)
+        else:
+            M.texto(screen, nombre, (x, y), 17)
+            M.texto(screen, v, (x + ancho, y), 17, 'negrita', M.ROJO if malo else M.TINTA, 'topright')
         y += 23
     return fondo
 

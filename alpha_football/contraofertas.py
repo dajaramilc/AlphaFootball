@@ -51,6 +51,16 @@ def acreditar_venta(estado: dict, jugador, comprador, monto: int, asunto: Option
                            f"{getattr(comprador, 'nombre', 'otro club')}")
     except Exception as e:
         logger.error(f"acreditar_venta: no se pudo registrar el ingreso: {e}")
+    try:    # con deuda de rescate: la mitad del neto va a la deuda y el resto a la bolsa de ventas
+        from alpha_football import rescate as _RES
+        from alpha_football.negociacion import dinero_exacto as _de
+        abono, bolsa, saldada = _RES.aplicar_venta(estado, neto)
+        if abono > 0:
+            nota_res = (f"Se destinan {_de(abono)} al préstamo del presidente"
+                        + (" (deuda saldada)." if saldada else f"; quedan {_de(bolsa)} disponibles para fichar."))
+            extra = f"{extra} {nota_res}".strip() if extra else nota_res
+    except Exception as e_res:
+        logger.error(f"acreditar_venta: no se pudo abonar al rescate: {e_res}")
     try:
         from alpha_football import correo as C
         from alpha_football.negociacion import dinero_exacto
@@ -176,7 +186,14 @@ def contraofertar(estado: dict, of: dict, pedido: int, rng: Optional[random.Rand
         return 'invalida', "Ya contraofertaste por esta oferta."
     if pedido <= int(of.get('monto', 0) or 0):
         return 'invalida', "La contraoferta tiene que superar la oferta."
+    from alpha_football import rebajas as _REB
+    techo_caja = _REB.techo_contraoferta(of)
+    if techo_caja is not None and pedido > techo_caja:
+        retirar(estado, of)
+        return 'rechazada', f"{comp}: «Sabemos cómo está tu caja». No paga más de {dinero_exacto(techo_caja)} y retira la oferta."
     tope = asignar_tope(of, rng)
+    if techo_caja is not None:
+        tope = min(tope, techo_caja)
     if pedido <= tope:
         of['monto'] = pedido
         if not vender(estado, of):      # ya no está o no se puede vender: nada de "acepta" sin venta

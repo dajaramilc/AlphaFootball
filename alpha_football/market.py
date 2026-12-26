@@ -786,6 +786,11 @@ def generar_ofertas_recibidas(
         objetivo = azar.choice(plantilla)
         valor = _campo(objetivo, "valor", 0) or calcular_valor(objetivo)
         monto = cifra_cerrada(valor * azar.uniform(0.95, 1.5))      # v0.4.18.0: cifra cerrada
+        if isinstance(estado, dict):
+            from alpha_football import rebajas as _REB
+            f_caja, _m = _REB.factor_oferta_user(estado, objetivo)
+            if f_caja < 1.0:
+                monto = max(50_000, cifra_cerrada(monto * f_caja))
 
         # Oferente: un rival (IA) al azar con balance suficiente; si ninguno, el de más balance.
         rivales = [
@@ -835,8 +840,10 @@ def crear_oferta_ui(mi_equipo: Any, rivales: list, jornada: int, num_jornadas: i
     try:
         if not ventana_mercado_abierta(jornada, num_jornadas, estado):
             return None
-        # a préstamo: no reciben ofertas de traspaso (prestamos.py)
-        propios = [j for j in getattr(mi_equipo, "jugadores", []) or [] if not getattr(j, "prestamo", None)]
+        # a préstamo o recién llegado en esta ventana: no reciben ofertas de traspaso
+        propios = [j for j in getattr(mi_equipo, "jugadores", []) or []
+                   if not getattr(j, "prestamo", None)
+                   and not (isinstance(estado, dict) and traspasado_en_ventana(estado, j))]
         transferibles = [j for j in propios
                          if getattr(j, "transferible", False) or getattr(j, "pide_salir", False)]   # v3.1.0
         from alpha_football import club_propio as CPR      # el laboratorio vende más y mejor
@@ -890,7 +897,11 @@ def crear_oferta_ui(mi_equipo: Any, rivales: list, jornada: int, num_jornadas: i
         if not rivales_ok:
             return None
         comprador = azar.choice(rivales_ok)
-        return {"jugador": objetivo, "comprador": comprador, "monto": monto}
+        of = {"jugador": objetivo, "comprador": comprador, "monto": monto}
+        if isinstance(estado, dict):
+            from alpha_football import rebajas as _REB
+            _REB.aplicar_oferta_user(estado, of)
+        return of
     except Exception as e:
         logger.error(f"Error al crear oferta de la IA (UI): {e}")
         return None
@@ -1047,12 +1058,15 @@ def crear_oferta_exterior(mi_equipo: Any, estado: Any,
             return None
         buenos = [
             j for j in jugadores
-            if not getattr(j, "prestamo", None) and (getattr(j, "promedio_nota", 0) >= 7.2
-            or (getattr(j, "goles", 0) + getattr(j, "asistencias", 0)) >= 4)
+            if not getattr(j, "prestamo", None)
+            and not (isinstance(estado, dict) and traspasado_en_ventana(estado, j))
+            and (getattr(j, "promedio_nota", 0) >= 7.2
+                 or (getattr(j, "goles", 0) + getattr(j, "asistencias", 0)) >= 4)
         ]
         # v3.5.0: además de los que rinden, tus 3 mejores por media siempre interesan afuera
         for j in sorted(jugadores, key=lambda x: -getattr(x, 'overall', 0))[:3]:
-            if j not in buenos and not getattr(j, "prestamo", None):
+            if (j not in buenos and not getattr(j, "prestamo", None)
+                    and not (isinstance(estado, dict) and traspasado_en_ventana(estado, j))):
                 buenos.append(j)
         if not buenos or azar.random() > prob:
             return None
@@ -1106,7 +1120,11 @@ def crear_oferta_exterior(mi_equipo: Any, estado: Any,
         except Exception:
             pass
         monto = cifra_cerrada(valor * azar.uniform(1.3, 2.2) * factor_contrato(objetivo))   # v3.5.0; v0.4.18.0: cifra cerrada
-        return {"jugador": objetivo, "comprador": comprador, "monto": monto, "exterior": True}
+        of = {"jugador": objetivo, "comprador": comprador, "monto": monto, "exterior": True}
+        if isinstance(estado, dict):
+            from alpha_football import rebajas as _REB
+            _REB.aplicar_oferta_user(estado, of)
+        return of
     except Exception as e:
         logger.error(f"Error al crear oferta del exterior: {e}")
         return None

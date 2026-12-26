@@ -21,14 +21,15 @@ logger = logging.getLogger(__name__)
 
 LINEAS = (('POR', "ARQUEROS"), ('DEF', "DEFENSAS"), ('MED', "MEDIOS"), ('DEL', "DELANTEROS"))   # la línea entera o un puesto exacto
 NOMBRE_ORDEN = {'ovr': "MEDIA", 'pot': "POTENCIAL", 'edad': "EDAD", 'precio': "PRECIO"}
-# v3.6.0: filtros min/max (un máximo en 0/None = sin tope) + solo agentes libres
+# v3.6.0: filtros min/max (un máximo en 0/None = sin tope) + solo agentes libres + en oferta
 FILTROS_BASE = {'nombre': '', 'pos': 'TODAS', 'liga': 'TODAS', 'edad_min': 16, 'edad_max': 40,
                 'media_min': 0, 'media_max': 99, 'pot_min': 0, 'pot_max': 99,
-                'precio_min': 0, 'precio_max': None, 'solo_libres': False}
+                'precio_min': 0, 'precio_max': None, 'solo_libres': False, 'solo_ofertas': False}
 
 # v3.6.0: overlay de filtros (760×420 centrado) y botones de la barra de filtros
-R_FILTROS = pygame.Rect(352, 156, 148, 36)
-R_SOLO_LIBRES = pygame.Rect(508, 156, 176, 36)
+R_FILTROS = pygame.Rect(294, 156, 118, 36)
+R_SOLO_LIBRES = pygame.Rect(418, 156, 132, 36)
+R_EN_OFERTA = pygame.Rect(556, 156, 128, 36)
 R_OVERLAY = pygame.Rect(260, 150, 760, 420)
 Y_FICHAS = 198                                   # la línea de fichas quitables
 FILAS_FILTRO = [("EDAD", 'edad', 1), ("MEDIA", 'media', 1), ("POTENCIAL", 'pot', 1), ("PRECIO", 'precio', 500_000)]
@@ -112,7 +113,7 @@ def _rects() -> dict:
     r = {
         'volver': pygame.Rect(M.R_VOLVER),
         'nombre': pygame.Rect(24, 114, 320, 36), 'buscar': pygame.Rect(352, 114, 148, 36), 'limpiar': pygame.Rect(508, 114, 176, 36),
-        'liga': pygame.Rect(24, 156, 148, 36), 'pos': pygame.Rect(180, 156, 164, 36),
+        'liga': pygame.Rect(24, 156, 124, 36), 'pos': pygame.Rect(154, 156, 134, 36),
         'fichar': pygame.Rect(R_FICHA.x + 16, y, 196, 44), 'prestamo': pygame.Rect(R_FICHA.x + 222, y, 144, 44),
         'favorito': pygame.Rect(R_FICHA.x + 376, y, 158, 44),
     }
@@ -149,6 +150,8 @@ def _chips(f: dict) -> list:
         chips.append(('liga', f['liga']))
     if f.get('solo_libres'):
         chips.append(('solo_libres', "Solo libres"))
+    if f.get('solo_ofertas'):
+        chips.append(('solo_ofertas', "En oferta"))
     for titulo, base, _p in FILAS_FILTRO:
         lo, hi = int(f.get(f'{base}_min', 0) or 0), f.get(f'{base}_max')
         hi = int(hi or 0) if hi != 'presupuesto' else 0
@@ -226,8 +229,9 @@ def _manejar_overlay(estado, b, eventos_teclado: list, click_pos) -> bool:
             aplicar()
             return True
         if R_LIMPIAR.collidepoint(click_pos):
-            nombre, libres = d.get('nombre', ''), d.get('solo_libres', False)
-            d.clear(); d.update(FILTROS_BASE); d['nombre'], d['solo_libres'] = nombre, libres
+            nombre, libres, ofertas = d.get('nombre', ''), d.get('solo_libres', False), d.get('solo_ofertas', False)
+            d.clear(); d.update(FILTROS_BASE)
+            d['nombre'], d['solo_libres'], d['solo_ofertas'] = nombre, libres, ofertas
             b['campo'] = None
         elif R_POS_F.collidepoint(click_pos):
             b['puestos_abierto'] = True
@@ -372,8 +376,12 @@ def dibujar_ficha_grande(screen, estado: dict, item, mouse_pos) -> None:
         estado.pop('ficha_mercado', None)
         return
     j, club, etiqueta = item
+    from alpha_football import rebajas as REB
+    reb = REB.info_rebaja(j)
+    estado_txt = (f"OFERTA −{reb['pct']}%: {_dinero(reb['ahora'])} (antes {_dinero(reb['antes'])})"
+                  if reb else f"Precio {_dinero(N.precio_fichaje(j))}, {etiqueta}")
     FJ.dibujar_ventana(screen, j, _acciones_ficha(estado, item), mouse_pos,
-                       f"Precio {_dinero(N.precio_fichaje(j))}, {etiqueta}", None, club or "Agente libre")
+                       estado_txt, None, club or "Agente libre")
 
 
 def _trato(estado, j, club) -> dict:
@@ -497,9 +505,22 @@ def _dibujar_expediente(screen, estado, item, mouse_pos) -> None:
 
     x, ancho, y = R_FICHA.x + 16, R_FICHA.width - 32, r.bottom
     precio, caja = N.precio_fichaje(j), int(getattr(mi, 'balance', 0) or 0)
-    d = M.texto(screen, _dinero(precio) if precio else "Gratis", (x, y + 32), 52, 'titulo', ancla='midleft', ancho=220)
-    M.texto(screen, f"te faltan {_dinero(precio - caja)}" if precio > caja else f"y te quedan {_dinero(caja - precio)}", (d.right + 14, y + 34), 24,
-            'negrita', M.ROJO if precio > caja else M.TINTA, 'midleft', x + ancho - d.right - 14)
+    from alpha_football import rebajas as REB
+    reb = REB.info_rebaja(j)
+    if reb:
+        d = M.texto(screen, _dinero(precio), (x, y + 32), 50, 'titulo', M.ROJO, 'midleft', 175)
+        r_old = M.texto(screen, _dinero(reb['antes']), (d.right + 12, y + 20), 18, 'negrita', M.GRIS, 'midleft', 90)
+        pygame.draw.line(screen, M.ROJO, (r_old.x - 2, r_old.centery), (r_old.right + 2, r_old.centery), 2)
+        etq_r = M.etiqueta(screen, f"−{reb['pct']}%", (r_old.right + 8, y + 20), 14, M.ROJO, 'midleft')
+        rest_x = etq_r.right + 10
+        if x + ancho - rest_x >= 90:
+            M.texto(screen, f"faltan {_dinero(precio - caja)}" if precio > caja else f"quedan {_dinero(caja - precio)}",
+                    (rest_x, y + 20), 16, 'negrita', M.ROJO if precio > caja else M.TINTA, 'midleft', x + ancho - rest_x, 14)
+        M.texto(screen, reb['motivo'], (d.right + 12, y + 42), 15, 'negrita', M.ROJO, 'midleft', x + ancho - d.right - 12, 14)
+    else:
+        d = M.texto(screen, _dinero(precio) if precio else "Gratis", (x, y + 32), 52, 'titulo', ancla='midleft', ancho=220)
+        M.texto(screen, f"te faltan {_dinero(precio - caja)}" if precio > caja else f"y te quedan {_dinero(caja - precio)}", (d.right + 14, y + 34), 24,
+                'negrita', M.ROJO if precio > caja else M.TINTA, 'midleft', x + ancho - d.right - 14)
     _barra_precio(screen, pygame.Rect(x, y + 58, ancho, 16), precio, caja)
     cara_a_cara(screen, pygame.Rect(x, y + 82, ancho, 156), estado, j, club)
     trato = _trato(estado, j, club)
@@ -549,7 +570,14 @@ def _dibujar_lista(screen, estado: dict, res: list, sel: int, scroll: int, mouse
         M.texto(screen, j.edad, (COLUMNAS[2][1], yc), 20, 'negrita', M.TINTA, 'center')
         for col, valor in ((3, j.overall), (4, pot_texto(j))):
             MC.caja_media(screen, (COLUMNAS[col][1] - 25, yc - 18, 50, 36), valor, col == 3, 30)
-        M.texto(screen, _dinero(N.precio_fichaje(j)), (COLUMNAS[5][1], yc), 21, 'negrita', M.TINTA, 'midright', ANCHOS[5])
+        from alpha_football import rebajas as REB
+        reb = REB.info_rebaja(j)
+        if reb:
+            r_old = M.texto(screen, _dinero(reb['antes']), (COLUMNAS[5][1], yc - 11), 14, 'texto', M.GRIS, 'midright', ANCHOS[5], 14)
+            pygame.draw.line(screen, M.ROJO, (r_old.x - 1, r_old.centery), (r_old.right + 1, r_old.centery), 2)
+            M.texto(screen, f"{_dinero(reb['ahora'])} −{reb['pct']}%", (COLUMNAS[5][1], yc + 10), 15, 'negrita', M.ROJO, 'midright', ANCHOS[5] + 24, 14)
+        else:
+            M.texto(screen, _dinero(N.precio_fichaje(j)), (COLUMNAS[5][1], yc), 21, 'negrita', M.TINTA, 'midright', ANCHOS[5])
 
 
 def dibujar_estrella(screen, centro, radio: int, color, llena: bool = True) -> None:
@@ -688,6 +716,10 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             elif R_SOLO_LIBRES.collidepoint(click_pos):
                 f['solo_libres'] = not f.get('solo_libres', False)
                 b['buscado'], b['sel'], b['scroll'], recalcular = True, 0, 0, True
+            elif R_EN_OFERTA.collidepoint(click_pos):
+                f['solo_ofertas'] = not f.get('solo_ofertas', False)
+                b['orden'], b['desc'] = 'ovr', True
+                b['buscado'], b['sel'], b['scroll'], recalcular = True, 0, 0, True
             elif rect_ver_ficha().collidepoint(click_pos) and res:
                 estado['ficha_mercado'] = True
             elif rects['favorito'].collidepoint(click_pos) and res:
@@ -749,6 +781,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
               marcado=f['pos'] != 'TODAS')
         boton(R_FILTROS, "FILTROS...", marcado=any(c in ('edad', 'media', 'pot', 'precio') for c, _t in _chips(f)))
         boton(R_SOLO_LIBRES, "SOLO LIBRES", marcado=bool(f.get('solo_libres', False)))
+        boton(R_EN_OFERTA, "EN OFERTA", marcado=bool(f.get('solo_ofertas', False)))
 
         for _clave, t, r in chips:                                # cada filtro puesto, una nota amarilla
             navegacion.registrar(r, t)

@@ -182,7 +182,7 @@ def limpiar_temporadas_anteriores(estado: dict) -> None:
     """v4.7.0: al empezar la temporada se borran los correos de las anteriores."""
     try:   # v0.4.10.0: un evento sin responder no se pierde al limpiar: se aplica su opción por defecto
         from alpha_football import eventos as EV
-        EV.resolver_pendientes(estado)
+        EV.resolver_pendientes(estado, forzar_rescate=True)
     except Exception as e:
         logger.error(f"No se pudieron cerrar los eventos pendientes: {e}")
     t = int(estado.get('temporada', 1) or 1)

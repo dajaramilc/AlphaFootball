@@ -54,15 +54,18 @@ def _asuntos(e):
 
 
 def test_rojo_avisa_y_vende_en_la_4a():
+    from alpha_football import rescate as RES
     from alpha_football.market import calcular_valor
     e = estado_carrera(); mi = e['mi_equipo']; mi.balance = -200_000_000
     estrella = max(mi.jugadores, key=calcular_valor)
     for n in range(1, 4):
         F.procesar_jornada(e, es_local=False, gf=0, gc=0)
         assert estrella in mi.jugadores and e['datos_carrera']['jornadas_en_rojo'] == n
-    assert sum(1 for a in _asuntos(e) if 'rojo' in a.lower() or 'negativo' in a.lower()) == 3
+    assert sum(1 for a in _asuntos(e) if 'rojo' in a.lower()) == 3
     F.procesar_jornada(e, es_local=False, gf=0, gc=0)
-    assert estrella not in mi.jugadores and any('venta forzada' in a.lower() for a in _asuntos(e))
+    assert estrella in mi.jugadores                         # ya no hay venta forzada: entra el rescate
+    assert mi.balance >= 0 and RES.tiene_deuda(e)
+    assert any('rescate' in a.lower() for a in _asuntos(e))
     print("  test_rojo_avisa_y_vende_en_la_4a: OK")
 
 

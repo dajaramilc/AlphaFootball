@@ -276,6 +276,9 @@ def ofertas_garantizadas(estado: dict, rng: Optional[random.Random] = None) -> l
             if monto <= 0:
                 continue
             of = {'jugador': j, 'comprador': comprador, 'monto': monto}
+            from alpha_football import rebajas as _REB
+            _REB.aplicar_oferta_user(estado, of)
+            monto = int(of['monto'])
             pendientes.append(of)
             nuevas.append(of)
             C.enviar(estado, 'club', f"Oferta por {j.nombre} {j.apellido}",

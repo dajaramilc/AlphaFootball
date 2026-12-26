@@ -233,7 +233,9 @@ def _dibujar_tarjeta(screen, r: pygame.Rect, of: dict, seleccionada: bool, mouse
     elif not pr:
         pie = _frente_al_valor(int(of.get('monto', 0) or 0), _datos_tarjeta(estado, of)[0], True)
     M.texto(screen, pie, (d.right + 10, r.y + 72), 16, 'negrita', ancla='midleft', ancho=r.right - d.right - 14, minimo=MC.minimo())
-    if getattr(jug, 'transferible', False):     # la oferta es por un jugador que pusiste en venta
+    if of.get('rebaja_caja_pct'):
+        M.texto(screen, f"−{of['rebaja_caja_pct']}% caja", (d.right + 10, r.y + 92), 14, 'negrita', M.ROJO, 'midleft', r.right - d.right - 18, 14)
+    elif getattr(jug, 'transferible', False):     # la oferta es por un jugador que pusiste en venta
         M.texto(screen, "TRANSFERIBLE", (d.right + 10, r.y + 92), 14, 'negrita', M.ROJO, 'midleft', r.right - d.right - 18, 14)
 
 
@@ -271,8 +273,14 @@ def _dibujar_panel_contra(screen, estado: dict, of: dict, mouse_pos) -> None:
     for r, t in zip((R_MAS5, R_MAS10, R_MAS25), botones):
         M.boton(screen, r, t, r.collidepoint(mouse_pos))
     if not pr:
-        M.texto(screen, f"{_frente_al_valor(pide, _valor_de(of['jugador']))}. Si te pasas, cuelgan.", (R_MONTO.x, R_ENVIAR.y + 12), 17,
-                'negrita', ancla='midleft', ancho=R_ENVIAR.x - R_MONTO.x - 12, minimo=14)
+        if of.get('rebaja_caja_pct') and of.get('techo_caja'):
+            aviso_c = f"Sabemos cómo está tu caja: techo {_dinero(of['techo_caja'])}."
+            col_c = M.ROJO
+        else:
+            aviso_c = f"{_frente_al_valor(pide, _valor_de(of['jugador']))}. Si te pasas, cuelgan."
+            col_c = M.TINTA
+        M.texto(screen, aviso_c, (R_MONTO.x, R_ENVIAR.y + 12), 17,
+                'negrita', col_c, ancla='midleft', ancho=R_ENVIAR.x - R_MONTO.x - 12, minimo=14)
     M.texto(screen, "Esc cierra", (R_MONTO.x, R_ENVIAR.y + 36), 17, ancla='midleft')
     M.boton(screen, R_ENVIAR, "ENVIAR (Enter)", R_ENVIAR.collidepoint(mouse_pos), principal=True)
 
@@ -401,8 +409,14 @@ def _dibujar_llamada(screen, estado: dict, of: dict, mouse_pos) -> None:
     else:
         pct = round(monto / max(1, valor) * 100)
         d = M.texto(screen, _dinero(monto), (x, y + 38), 62, 'titulo', ancla='midleft', ancho=460)
-        frase = "Se burlan de ti" if pct < 70 else "Tiran a la baja" if pct < 95 else "Precio justo" if pct <= 110 else "Pagan de más" if pct < 150 else "Se volvieron locos"
-        M.texto(screen, f"{frase}: {_frente_al_valor(monto, valor)}", (d.right + 20, y + 28), 24, 'negrita', M.ROJO if pct < 95 else M.TINTA, 'midleft', x + w - d.right - 20)
+        if of.get('rebaja_caja_pct') and of.get('monto_normal'):
+            mot_caja = str(of.get('rebaja_caja_motivo') or "Caja en rojo")
+            normal_t = _dinero(of['monto_normal'])
+            M.texto(screen, f"−{of['rebaja_caja_pct']}% (normal {normal_t}) · {mot_caja}",
+                    (d.right + 20, y + 28), 20, 'negrita', M.ROJO, 'midleft', x + w - d.right - 20, 14)
+        else:
+            frase = "Se burlan de ti" if pct < 70 else "Tiran a la baja" if pct < 95 else "Precio justo" if pct <= 110 else "Pagan de más" if pct < 150 else "Se volvieron locos"
+            M.texto(screen, f"{frase}: {_frente_al_valor(monto, valor)}", (d.right + 20, y + 28), 24, 'negrita', M.ROJO if pct < 95 else M.TINTA, 'midleft', x + w - d.right - 20)
         try:
             from alpha_football.contraofertas import retencion_venta
             ret = retencion_venta(estado, jug)
