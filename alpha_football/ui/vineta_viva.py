@@ -895,7 +895,7 @@ def ensayar(actuar, hasta: int = MS_GUION, camara: tuple = (640, 300, .5)) -> No
 _LISTAS: set = set()
 
 
-def alistar(clave: tuple, actuar, hasta: int = MS_GUION) -> bool:
+def alistar(clave: tuple, actuar, hasta: int = MS_GUION, turno: int = 1) -> bool:
     """¿Ya se puede mover esta escena sin tirones? La primera vez la manda a pintar al hilo de vinetas.py."""
     def pintar():
         try:
@@ -903,7 +903,8 @@ def alistar(clave: tuple, actuar, hasta: int = MS_GUION) -> bool:
         except Exception as e:
             logger.error(f"No se pudo preparar la escena {clave[0]}: {e}", exc_info=True)
         _LISTAS.add(clave)
-    V.encargar(('escena viva', *clave), pintar)
+    if clave not in _LISTAS:
+        V.encargar(('escena viva', *clave), pintar, turno)
     return clave in _LISTAS
 
 

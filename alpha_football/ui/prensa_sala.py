@@ -319,7 +319,8 @@ def _actuar(mesa: list, gesto: tuple, gente: dict, medio: str, resp, gusto):
     """Todas las poses de la escena, para pintar las piezas antes de mostrarlas."""
     def f(c, t):
         for i, (p, _x) in enumerate(mesa):
-            c.muneco(p, VV._vaiven(*(gesto if i == 0 else OYE)[:2], t, gesto[2]), 0, espejo=True)
+            q = gesto if i == 0 else OYE
+            c.muneco(p, VV._vaiven(*q[:2], t, q[2]), 0, espejo=True)
         for k, p in gente.items():
             c.muneco(p, _pose_periodista(k, k == medio, (gusto if k == medio else 0) if resp else None, t), 0)
     return f
@@ -328,22 +329,49 @@ def _actuar(mesa: list, gesto: tuple, gente: dict, medio: str, resp, gusto):
 _viva: dict = {}                        # la última escena que ya tenía todas sus piezas: se sigue viendo mientras se pinta la otra
 
 
+def _escena(estado, ov, medio):
+    resp = ov.get('respuesta')
+    gusto = ((ov.get('dadas') or [{}])[-1].get('reacciones') or {}).get('medio', 0) if resp else None
+    mesa, gesto, gente = _personajes(estado, ov, medio, resp, gusto)
+    clave = ('prensa', tuple(p.clave for p, _x in mesa), medio, (resp or {}).get('tono'), (gusto > 0) - (gusto < 0) if resp else None)
+    return clave, (mesa, gesto, gente, medio, resp, gusto)
+
+
+def alistar(estado: dict, ov: dict, medio: str, turno: int = 0) -> bool:
+    """Encarga la sala, incluido el público del fondo, sin esperar al taller."""
+    equipo = estado.get('mi_equipo')
+    club, talla = str(getattr(equipo, 'nombre', '') or ov.get('club', '')), talla_estadio(estado, equipo)
+    cuales = marcas(estado)
+    fondo_clave = ('prensa fondo', talla, club, tuple(cuales))
+    with M._CANDADO:
+        fondo_listo = fondo_clave in M._CAPAS
+    if not fondo_listo:
+        V.encargar(fondo_clave, lambda: fondo(talla, club, cuales, equipo), turno)
+    clave, escena = _escena(estado, ov, medio)
+    mesa, _gesto, gente, *_ = escena
+    # Las piezas pueden haber salido de la memoria desde la última rueda.
+    with marioneta._CANDADO:
+        if not all((p.clave, espejo) in marioneta._GUARDADAS
+                   for p, espejo in [(p, True) for p, _x in mesa] + [(p, False) for p in gente.values()]):
+            VV._LISTAS.discard(clave)
+    lista = VV.alistar(clave, _actuar(*escena), 2800, turno)
+    return fondo_listo and lista
+
+
 def dibujar(screen, estado: dict, ov: dict, medio: str, t: float, quieto: bool) -> None:
     """La sala completa. `medio`: quién pregunta; `t`: milisegundos desde que apareció esta pregunta o esta respuesta."""
     r, equipo = R_DENTRO, estado.get('mi_equipo')
     M.vineta(screen, R_ESCENA)
     club, talla = str(getattr(equipo, 'nombre', '') or ov.get('club', '')), talla_estadio(estado, equipo)
     resp = ov.get('respuesta')
-    gusto = ((ov.get('dadas') or [{}])[-1].get('reacciones') or {}).get('medio', 0) if resp else None
     cuales = marcas(estado)
     s = screen.subsurface(r)
     s.blit(fondo(talla, club, cuales, equipo), (0, 0))
-    mesa, gesto, gente = _personajes(estado, ov, medio, resp, gusto)
-    clave = ('prensa', tuple(p.clave for p, _x in mesa), medio, (resp or {}).get('tono'), (gusto > 0) - (gusto < 0) if resp else None)
+    clave, escena = _escena(estado, ov, medio)
     rueda = (ov.get('clave'), ov.get('fase'))
-    if clave in VV._LISTAS or VV.alistar(clave, _actuar(mesa, gesto, gente, medio, resp, gusto), 2800):
+    if clave in VV._LISTAS or VV.alistar(clave, _actuar(*escena), 2800):
         _viva.clear()
-        _viva[rueda] = (mesa, gesto, gente, medio, resp, gusto)
+        _viva[rueda] = escena
     ahora = _viva.get(rueda)
     ms = 500 if quieto else t
     if ahora:

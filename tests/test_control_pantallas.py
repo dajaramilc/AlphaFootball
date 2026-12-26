@@ -408,6 +408,11 @@ def test_foco_propio_accion_y_volver():
     for hacer, destino in ((enter, 'match_screen'), (esc, HUB)):
         e = abrir('prepartido_screen', con_partido())
         if e.get('prensa_overlay'):                      # la conferencia previa captura el foco
+            from alpha_football.ui import prensa_overlay as PO
+            fin = pygame.time.get_ticks() + 5500
+            while PO._al_dia(e['prensa_overlay'])['desde'] is None:
+                assert pygame.time.get_ticks() < fin, 'la rueda no abre'
+                cuadro(e); pygame.time.wait(15)
             assert not NAV._vista['propio'] and NAV.enfocado() is not None
             esc(e); cuadro(e); cuadro(e)
         assert not e.get('prensa_overlay'), e.get('prensa_overlay')

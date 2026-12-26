@@ -3,6 +3,8 @@ import sys, os, time, logging
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_prensa import _estado, _clasico, screen   # noqa: E402 (arma pygame)
 import pygame
+from contextlib import contextmanager
+from unittest.mock import patch
 from alpha_football import noticias as N, prensa as P, prensa_efectos as E
 from alpha_football.ui import manga as M, navegacion as NAV, prensa_overlay as PO, prensa_portada as PP, prensa_sala as PS, vinetas as V
 
@@ -29,10 +31,16 @@ def cuadro(e, eventos=(), raton=(0, 0)):
     eventos = NAV.procesar(e, list(eventos), 'prepartido_screen')
     clic = next((ev.pos for ev in eventos if ev.type == pygame.MOUSEBUTTONDOWN), None)
     PO.manejar(e, [ev.key for ev in eventos if ev.type == pygame.KEYDOWN], clic)
-    NAV.empezar()
-    PO.dibujar(screen, e, raton)
-    NAV.terminar(screen, e, 'prepartido_screen')
-    assert not FALLOS, FALLOS
+    fin = pygame.time.get_ticks() + 5500
+    while True:                  # las pruebas de interacción actúan cuando se ve la rueda
+        NAV.empezar()
+        PO.dibujar(screen, e, raton)
+        NAV.terminar(screen, e, 'prepartido_screen')
+        assert not FALLOS, FALLOS
+        if not PO.activo(e) or PO._al_dia(e['prensa_overlay'])['desde'] is not None:
+            break
+        assert pygame.time.get_ticks() < fin, 'la rueda no abre'
+        pygame.time.wait(15)
 
 
 def _previa():
@@ -65,6 +73,7 @@ def test_flechas_y_enter():
     cuadro(e, [_tecla(pygame.K_RETURN, 'A')])                            # con el control, A sigue
     assert conf['i'] == 1 and conf['respuesta'] is None
     e, conf = _previa()                                                  # sin navegación de por medio también se entiende
+    cuadro(e)
     PO.manejar(e, [pygame.K_LEFT], None)
     PO.manejar(e, [pygame.K_RETURN], None)
     assert conf['respuesta']['tono'] == PO.tonos_de(conf)[-1]
@@ -176,6 +185,7 @@ def test_conferencia_vieja_y_animaciones_apagadas():
     conf['respuesta'] = {'tono': 'humilde', 'texto': "Poco a poco.", 'efectos': []}      # respondida antes de actualizar el juego
     cuadro(e)
     conf['respuesta'] = None
+    cuadro(e)
     PO.manejar(e, [pygame.K_1], None)
     cuadro(e)
     PO.manejar(e, [pygame.K_RETURN], None)
@@ -200,6 +210,154 @@ def test_tiempo_por_cuadro():
         medio = sorted(ts)[len(ts) // 2]
         print(f"  {fase}: {medio:.1f} ms por cuadro, el peor {max(ts):.1f}")
         assert medio < 25, medio
+
+
+ANTERIOR = (200, 160, 120)
+SALA = (220, 210, 200)
+
+
+@contextmanager
+def rueda(fase='pre', quieto=False, lista=False):
+    ov = {'clave': 'prueba', 'fase': fase, 'i': 0, 'respuesta': None,
+          'pregunta': {'respuestas': {'humilde': 'Sí'}},
+          'preguntas': [{'medio': 'serio'}, {'medio': 'aficion'}]}
+    e = {'prensa_overlay': ov, 'animaciones': not quieto}
+    datos = {'ms': 100, 'lista': lista, 'tiempos': [], 'pedidos': []}
+
+    def pintar(s, estado, conf, medio, raton, v, t, quieto):
+        datos['tiempos'].append(t)
+        s.fill(SALA)
+        NAV.registrar(PO.rect_respuesta(0), 'Humilde', principal=True)
+
+    def cuadro(ms):
+        datos['ms'] = ms
+        NAV.empezar()
+        PO.dibujar(screen, e)
+        NAV.terminar(screen, e, 'prepartido_screen')
+
+    NAV.reiniciar()
+    screen.fill(ANTERIOR)
+    with patch.object(pygame.time, 'get_ticks', side_effect=lambda: datos['ms']), \
+         patch.object(PO.PS, 'alistar', side_effect=lambda *a: datos['lista']), \
+         patch.object(PO.PP, 'alistar', side_effect=lambda *a: datos['lista']), \
+         patch.object(PO, '_dibujar_rueda', side_effect=pintar), \
+         patch.object(PO, '_adelantar', side_effect=lambda *a: datos['pedidos'].append(a)), \
+         patch.object(PO, '_responder') as responder, patch.object(PO.prensa, 'saltar') as saltar:
+        yield e, ov, datos, cuadro, responder, saltar
+
+
+def test_fundido_y_reloj():
+    for fase in ('pre', 'post'):
+        with rueda(fase) as (e, ov, d, cuadro, responder, saltar):
+            cuadro(100)
+            assert screen.get_at((0, 0))[:3] == ANTERIOR
+            cuadro(225)
+            assert all(abs(a - b / 2) <= 1 for a, b in zip(screen.get_at((0, 0))[:3], ANTERIOR))
+            cuadro(350)
+            assert screen.get_at((0, 0))[:3] == M.TINTA
+            assert screen.get_at((640, 390))[:3] in (M.PAPEL, (80, 80, 80))
+            assert not d['tiempos'] and not d['pedidos'] and PO._vista['desde'] is None
+            d['lista'] = True
+            cuadro(800)
+            assert screen.get_at((0, 0))[:3] == M.TINTA and d['tiempos'] == [0]
+            cuadro(950)
+            assert all(abs(a - b / 2) <= 1 for a, b in zip(screen.get_at((0, 0))[:3], SALA))
+            assert PO._vista['desde'] is None and not d['pedidos']
+            cuadro(1100)
+            assert screen.get_at((0, 0))[:3] == SALA
+            assert PO._vista['desde'] == 1100 and len(d['pedidos']) == 1
+            cuadro(1140)
+            assert d['tiempos'] == [0, 0, 0, 40]
+
+
+def test_bloquea_teclas_control_y_clics():
+    with rueda() as (e, ov, d, cuadro, responder, saltar):
+        PO.manejar(e, [pygame.K_1], PO.R_SALTAR.center)
+        for ms in (100, 350, 600):
+            cuadro(ms)
+            assert not NAV.blancos()
+            PO.manejar(e, [pygame.K_RIGHT, pygame.K_RETURN, pygame.K_1, pygame.K_ESCAPE], None)
+            PO.manejar(e, [], PO.rect_respuesta(0).center)
+            ev = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN, mando='A')
+            salida = NAV.procesar(e, [ev], 'prepartido_screen')
+            PO.manejar(e, [ev.key for ev in salida if ev.type == pygame.KEYDOWN],
+                       next((ev.pos for ev in salida if ev.type == pygame.MOUSEBUTTONDOWN), None))
+        d['lista'] = True
+        cuadro(700); cuadro(850)
+        PO.manejar(e, [pygame.K_1], None)
+        assert not responder.called and not saltar.called and not NAV.blancos()
+        cuadro(1000)
+        PO.manejar(e, [pygame.K_1], None)
+        responder.assert_called_once()
+        assert NAV.blancos()
+
+
+def test_tope_de_cuatro_segundos():
+    with rueda() as (e, ov, d, cuadro, responder, saltar):
+        cuadro(100); cuadro(4099)
+        assert PO._vista['desde'] is None and not d['tiempos']
+        cuadro(4100)
+        assert screen.get_at((0, 0))[:3] == SALA and PO._vista['desde'] == 4100
+        PO.manejar(e, [pygame.K_1], None)
+        responder.assert_called_once()
+
+    with rueda() as (e, ov, d, cuadro, responder, saltar), \
+         patch.object(PO.PS, 'alistar', side_effect=RuntimeError('taller roto')) as alistar:
+        cuadro(100); cuadro(350); cuadro(4100)
+        assert PO._vista['desde'] == 4100 and screen.get_at((0, 0))[:3] == SALA
+        alistar.assert_called_once()
+
+
+def test_lista_sin_espera_y_otra_pregunta():
+    with rueda(lista=True) as (e, ov, d, cuadro, responder, saltar):
+        cuadro(100)
+        assert PO._vista['desde'] == 100 and screen.get_at((0, 0))[:3] == SALA
+        assert len(d['pedidos']) == 1
+        ov['respuesta'] = {'tono': 'humilde'}
+        d['lista'] = False
+        cuadro(200); cuadro(450)
+        PO.manejar(e, [pygame.K_RETURN], PO.R_SEGUIR.center)
+        assert PO._vista['desde'] is None
+        assert screen.get_at((0, 0))[:3] == M.TINTA
+        d['lista'] = True
+        cuadro(500); cuadro(800)
+        assert PO._vista['desde'] == 800
+        ov.update(i=1, respuesta=None)
+        cuadro(900)
+        assert PO._vista['desde'] == 900  # la siguiente estaba adelantada
+        ov['cierre'] = {'favorable': 1}
+        cuadro(1000)
+        assert PO._vista['desde'] == 1000
+
+
+def test_quieto_y_animaciones_apagadas():
+    for quieto in (True, False):
+        with patch.dict(M.LECTURA, quieto=not quieto):
+            with rueda(quieto=quieto) as (e, ov, d, cuadro, responder, saltar):
+                cuadro(100)
+                assert screen.get_at((0, 0))[:3] == M.TINTA
+                muestra = pygame.image.tobytes(screen, 'RGB')
+                cuadro(550)
+                assert pygame.image.tobytes(screen, 'RGB') == muestra
+                d['lista'] = True
+                cuadro(600)
+                assert screen.get_at((0, 0))[:3] == SALA
+                assert PO._vista['desde'] == 600 and d['tiempos'] == [10000]
+
+
+def test_adelanta_reacciones_pregunta_y_fotos():
+    ov = {'pregunta': {'respuestas': {'humilde': 'Sí', 'agresivo': 'No'}},
+          'preguntas': [{'medio': 'serio'}, {'medio': 'aficion'}], 'i': 0}
+    with patch.object(PO.PS, 'alistar') as sala, patch.object(PO.PP, 'alistar') as foto, \
+         patch.object(PO, 'quienes', return_value=['personaje']):
+        PO._adelantar({}, ov, 'serio')
+        assert sala.call_args_list[0].args[2] == 'aficion'
+        reacciones = [c.args[1] for c in sala.call_args_list[1:]]
+        assert {(r['respuesta']['tono'], r['dadas'][0]['reacciones']['medio']) for r in reacciones} == {
+            (tono, gusto) for tono in ('humilde', 'agresivo') for gusto in (-1, 0, 1)}
+        assert {c.args[2] for c in foto.call_args_list} == {-1, 0, 1}
+        assert all(c.kwargs['turno'] == 2 for c in sala.call_args_list + foto.call_args_list)
+        assert 'respuesta' not in ov
 
 
 if __name__ == '__main__':

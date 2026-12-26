@@ -885,18 +885,33 @@ def test_overlay_asigna_las_teclas_a_los_tonos_de_cada_pregunta():
     conf['pregunta']['respuestas'] = {'ironico': "I", 'diplomatico': "D", 'elogioso': "E", 'evasivo': "S"}
     assert PO.tonos_de(conf) == ['ironico', 'diplomatico', 'elogioso', 'evasivo']
     PO.dibujar(screen, e, (0, 0))                                        # etiquetas de los tonos nuevos
+    _esperar_rueda(e)
     PO.manejar(e, [pygame.K_4], None)
     assert conf['respuesta']['tono'] == 'evasivo'                        # la tecla 4 es el cuarto tono de ESTA pregunta
     e2 = _estado()
     conf2, _l, _v = _conf_con(e2, 'elogioso')
     e2['prensa_overlay'] = conf2
     conf2['pregunta']['respuestas'] = {'ironico': "I", 'diplomatico': "D", 'elogioso': "E", 'evasivo': "S"}
+    _esperar_rueda(e2)
     PO.manejar(e2, [], PO.rect_respuesta(1).center)                      # clic en la segunda caja
     assert conf2['respuesta']['tono'] == 'diplomatico'
     assert all(PO._ETIQUETA_TONO.get(t) for t in P.TONOS)
 
 
 # ------------------------------------------------------------------ interfaz
+def _esperar_rueda(e, dibujar=None):
+    """Deja llegar la rueda a su primer cuadro visible antes de enviar acciones."""
+    from alpha_football.ui import prensa_overlay as PO
+    dibujar = dibujar or (lambda: PO.dibujar(screen, e))
+    fin = pygame.time.get_ticks() + 5500
+    while True:
+        dibujar()
+        if PO._al_dia(e['prensa_overlay'])['desde'] is not None:
+            return
+        assert pygame.time.get_ticks() < fin, 'la rueda no abre'
+        pygame.time.wait(15)
+
+
 def _tecla(k):
     pygame.event.clear()
     pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=k, unicode='', mod=0))
@@ -914,32 +929,41 @@ def test_overlay_dibuja_y_consume():
     _nueva_pre(e)
     assert PO.activo(e) and PO.activo(e, 'pre') and not PO.activo(e, 'post')
     PO.dibujar(screen, e, (0, 0))                                        # con la pregunta
+    _esperar_rueda(e)
     PO.manejar(e, [pygame.K_RETURN], None)
     assert e['prensa_overlay']['respuesta'] is None                      # Enter sin responder no hace nada
     PO.manejar(e, [pygame.K_2], None)
     assert e['prensa_overlay']['respuesta']['tono'] == 'provocador'
     PO.dibujar(screen, e, (0, 0))                                        # con la consecuencia y CONTINUAR
+    _esperar_rueda(e)
     for _ in range(len(e['prensa_overlay']['preguntas']) - 1):           # CONTINUAR pasa a la siguiente pregunta
         PO.manejar(e, [pygame.K_RETURN], None)
         assert PO.activo(e) and e['prensa_overlay']['respuesta'] is None
         PO.dibujar(screen, e, (0, 0))
+        _esperar_rueda(e)
         PO.manejar(e, [pygame.K_1], None)
+        _esperar_rueda(e)
     PO.manejar(e, [pygame.K_RETURN], None)                               # tras la última, la portada
     assert PO.activo(e) and e['prensa_overlay']['cierre']['titular']
     PO.dibujar(screen, e, (0, 0))
+    _esperar_rueda(e)
     PO.manejar(e, [pygame.K_RETURN], None)                               # Seguir cierra
     assert not PO.activo(e)
     _nueva_pre(e)
+    _esperar_rueda(e)
     publicadas = len(N.lista(e))
     PO.manejar(e, [pygame.K_ESCAPE], None)
     assert not PO.activo(e) and len(N.lista(e)) == publicadas            # saltar no publica nada
     _nueva_pre(e)
+    _esperar_rueda(e)
     PO.manejar(e, [pygame.K_s], None)
     assert not PO.activo(e)
     _nueva_pre(e)
+    _esperar_rueda(e)
     PO.manejar(e, [], PO.R_SALTAR.center)
     assert not PO.activo(e)
     _nueva_pre(e)
+    _esperar_rueda(e)
     PO.manejar(e, [], PO.rect_respuesta(2).center)
     assert e['prensa_overlay']['respuesta']['tono'] == 'humilde'
     assert all(PO.R_PANEL.contains(PO.rect_respuesta(i)) for i in range(4)) and PO.R_PANEL.contains(PO.R_SALTAR)
@@ -954,11 +978,13 @@ def test_prepartido_ofrece_el_overlay_en_un_clasico():
     assert PS.render(screen, e) is None
     assert e['prensa_overlay']['fase'] == 'pre'
     _base(e['prensa_overlay'])                                           # cuatro tonos de siempre: 1 = motivador
+    _esperar_rueda(e, lambda: PS.render(screen, e))
     _tecla(pygame.K_RETURN)
     assert PS.render(screen, e) is None                                  # el partido no arranca
     _tecla(pygame.K_1)
     assert PS.render(screen, e) is None                                  # 1 responde (no es JUGAR)
     assert e['prensa_overlay']['respuesta']['tono'] == 'motivador'
+    _esperar_rueda(e, lambda: PS.render(screen, e))
     _tecla(pygame.K_ESCAPE)
     assert PS.render(screen, e) is None and not PO.activo(e)             # Esc cierra el overlay
     _tecla(pygame.K_RETURN)
@@ -994,9 +1020,11 @@ def test_postpartido_ofrece_el_overlay():
     PP.armar_datos(e, 'liga', local, visit, 2, 1, ctx, {}, [], pos_antes=3)
     assert e['prensa_overlay']['fase'] == 'post'
     _base(e['prensa_overlay'])                                           # cuatro tonos de siempre: 3 = humilde
+    _esperar_rueda(e, lambda: PP.render(screen, e, (0, 0), None, []))
     assert PP.render(screen, e, (0, 0), None, [pygame.K_RETURN]) is None   # el overlay consume la tecla
     PP.render(screen, e, (0, 0), None, [pygame.K_3])
     assert e['prensa_overlay']['respuesta']['tono'] == 'humilde'
+    _esperar_rueda(e, lambda: PP.render(screen, e, (0, 0), None, []))
     assert PP.render(screen, e, (0, 0), None, [pygame.K_ESCAPE]) is None and not PO.activo(e)
     assert PP.render(screen, e, (0, 0), None, [pygame.K_RETURN]) == 'continuar'
 

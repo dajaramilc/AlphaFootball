@@ -35,7 +35,7 @@ _TECLAS_CERRAR = (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE, pygame.K_B
 _ETIQUETA_TONO = {'motivador': "Motivador", 'provocador': "Provocador", 'humilde': "Humilde", 'agresivo': "Agresivo",
                   'ironico': "Irónico", 'diplomatico': "Diplomático", 'elogioso': "Elogioso", 'evasivo': "Evasivo"}
 # lo de esta pantalla que no va en la partida guardada: qué paso se ve, desde cuándo y qué respuesta está marcada
-_vista: dict = {'paso': None, 'desde': 0, 'cursor': None, 'raton': None, 'pistas': {}}
+_vista: dict = {'paso': None, 'rueda': None, 'desde': None, 'cursor': None, 'raton': None, 'pistas': {}}
 
 
 def tonos_de(ov: dict) -> list:
@@ -80,8 +80,9 @@ def _medio(ov: dict) -> str:
 def _al_dia(ov: dict) -> dict:
     """Los datos de la vista; empiezan de cero con cada pregunta, respuesta o cierre."""
     paso = (ov.get('clave'), ov.get('fase'), ov.get('i') or 0, ov.get('respuesta') is not None, bool(ov.get('cierre')))
-    if _vista['paso'] != paso:
-        _vista.update(paso=paso, desde=pygame.time.get_ticks(), cursor=None, raton=None, pistas={})
+    if _vista['rueda'] is not ov or _vista['paso'] != paso:
+        _vista.update(rueda=ov, paso=paso, desde=None, cursor=None, raton=None, pistas={},
+                      inicio=None, fondo=None, aclara=None, adelantado=False, fallo=False)
     return _vista
 
 
@@ -93,6 +94,8 @@ def manejar(estado: dict, teclas: list, click_pos) -> None:
         return
     try:
         v = _al_dia(ov)
+        if v['desde'] is None:                         # ni una tecla pasa mientras se prepara la escena
+            return
         teclas = teclas or []
         if pygame.K_ESCAPE in teclas:
             prensa.saltar(estado)
@@ -327,6 +330,75 @@ def _consecuencias(screen, estado: dict, ov: dict, mouse_pos, t: float) -> None:
     M.boton(screen, R_SEGUIR, "Siguiente pregunta" if i + 1 < n else "Ver la portada", R_SEGUIR.collidepoint(mouse_pos), principal=True, px=24)
 
 
+def _adelantar(estado: dict, ov: dict, medio: str) -> None:
+    """Lo que puede venir después se pinta mientras el usuario lee la rueda."""
+    lista, i = ov.get('preguntas') or [], int(ov.get('i') or 0)
+    if i + 1 < len(lista):
+        proxima = dict(ov, i=i + 1, respuesta=None)
+        PS.alistar(estado, proxima, _medio(proxima), turno=2)
+    if ov.get('respuesta') is None:
+        for tono in tonos_de(ov):
+            for gusto in (0, 1, -1):
+                reaccion = dict(ov, respuesta={'tono': tono}, dadas=[{'reacciones': {'medio': gusto}}])
+                PS.alistar(estado, reaccion, medio, turno=2)
+    gente = quienes(estado, dict(ov, respuesta={}))
+    for favorable in (0, 1, -1):
+        PP.alistar(estado, gente, favorable, turno=2)
+
+
+def _oscurecer(screen, u: float) -> None:
+    luz = round(255 * (1 - max(0, min(1, u))))
+    screen.fill((luz, luz, luz), special_flags=pygame.BLEND_RGB_MULT)
+
+
+def _cargando(screen, ms: int, quieto: bool) -> None:
+    screen.fill(M.TINTA)
+    M.texto(screen, "CARGANDO", (640, 340), 58, 'titulo', M.PAPEL, 'center')
+    for i in range(3):
+        color = M.PAPEL if quieto or i <= ms // 220 % 3 else (80, 80, 80)
+        pygame.draw.circle(screen, color, (620 + i * 20, 390), 5)
+
+
+def _entrada(screen, estado, ov, v, medio, quieto, ahora) -> bool:
+    """True cuando se puede pintar la sala. Hasta entonces conserva la imagen de la que se viene."""
+    if v['desde'] is not None:
+        return True
+    if v['aclara'] is not None:
+        if quieto or ahora - v['aclara'] >= 300 or ahora - v['inicio'] >= 4000:
+            v['desde'] = ahora
+        return True
+    if v['inicio'] is not None and ahora - v['inicio'] >= 4000:
+        v.update(desde=ahora, fondo=None)
+        return True
+    lista = False
+    if not v['fallo']:
+        try:
+            lista = (PP.alistar(estado, quienes(estado, ov), int(ov['cierre'].get('favorable') or 0)) if ov.get('cierre')
+                     else PS.alistar(estado, ov, medio))
+        except Exception as e:
+            logger.warning(f"No se pudo alistar la rueda de prensa: {e}")
+            v['fallo'] = True
+    if v['inicio'] is None:
+        if lista:
+            v['desde'] = ahora
+            return True
+        v.update(inicio=ahora, fondo=None if quieto else screen.copy())
+    ms = ahora - v['inicio']
+    if not quieto and v['fondo'] is not None and ms < 250:
+        screen.blit(v['fondo'], (0, 0))
+        _oscurecer(screen, ms / 250)
+        return False
+    if not lista:
+        _cargando(screen, ms, quieto)
+        return False
+    v['fondo'] = None
+    if quieto:
+        v['desde'] = ahora
+    else:
+        v['aclara'] = ahora
+    return True
+
+
 def dibujar(screen, estado: dict, mouse_pos=(0, 0)) -> None:
     """Un cuadro de la rueda, en la fase en que esté."""
     ov = estado.get('prensa_overlay')
@@ -335,8 +407,24 @@ def dibujar(screen, estado: dict, mouse_pos=(0, 0)) -> None:
     try:
         v, medio = _al_dia(ov), _medio(ov)
         quieto = not estado.get('animaciones', True) or M.LECTURA['quieto']
-        t = 10_000 if quieto else pygame.time.get_ticks() - v['desde']
+        ahora = pygame.time.get_ticks()
         navegacion.modal()
+        if not _entrada(screen, estado, ov, v, medio, quieto, ahora):
+            return
+        t = 10_000 if quieto else ahora - v['desde'] if v['desde'] is not None else 0
+        _dibujar_rueda(screen, estado, ov, medio, mouse_pos, v, t, quieto)
+        if v['desde'] is None:
+            _oscurecer(screen, 1 - (ahora - v['aclara']) / 300)
+            navegacion.modal()                          # tampoco hay foco sobre la sala a oscuras
+        elif not v['adelantado'] and not ov.get('cierre'):
+            v['adelantado'] = True
+            _adelantar(estado, ov, medio)
+    except Exception as e:
+        logger.error(f"Error al dibujar la conferencia de prensa: {e}", exc_info=True)
+
+
+def _dibujar_rueda(screen, estado, ov, medio, mouse_pos, v, t, quieto):
+    try:
         M.papel(screen)
         if ov.get('cierre'):
             PP.dibujar(screen, estado, ov, quienes(estado, ov), mouse_pos, t)

@@ -16,6 +16,7 @@ from alpha_football import identidad, prensa
 from alpha_football.aspecto import salto_guardado
 from alpha_football.ui import manga as M
 from alpha_football.ui import prensa_sala as PS
+from alpha_football.ui import vinetas as V
 from alpha_football.ciudad import talla_estadio
 
 R_PORTADA = pygame.Rect(34, 66, 700, 628)
@@ -254,8 +255,13 @@ def _cabecera(s, medio: str, w: int, colores: tuple) -> int:
     return 114
 
 
-def _foto(estado: dict, gente: list, favorable: int, tam: tuple) -> pygame.Surface:
-    """La foto de la rueda. Si el medio te tiene ganas, elige la peor: movida, oscura y con los ojos a medio cerrar."""
+def _clave_foto(estado, gente, favorable):
+    equipo = estado.get('mi_equipo')
+    return ('prensa foto', talla_estadio(estado, equipo), str(getattr(equipo, 'nombre', '')), favorable,
+            tuple((p.clave, boca) for p, boca in gente))
+
+
+def _foto_entera(estado, gente, favorable):
     from alpha_football.ui import fondos, laminas as L
     if favorable:
         cara = {'boca': 'sonrisa', 'mirada': 'risuena'} if favorable > 0 else {'boca': 'dientes', 'mirada': 'tranquila', 'ojos': 'caidos'}
@@ -264,7 +270,30 @@ def _foto(estado: dict, gente: list, favorable: int, tam: tuple) -> pygame.Surfa
     equipo = estado.get('mi_equipo')
     club, talla = str(getattr(equipo, 'nombre', '')), talla_estadio(estado, equipo)
     with fondos.estadio(talla):
-        s = L.encuadrar(lambda c: L.sala_de_prensa(c, gente, club), *((tam[0] + 60, tam[1] + 60) if favorable < 0 else tam))
+        return L.encuadrar(lambda c: L.sala_de_prensa(c, gente, club), L.ANCHO, L.ALTO)
+
+
+def alistar(estado, gente, favorable, turno=0):
+    """Adelanta la foto; el titular decidirá después el recorte que cabe en la portada."""
+    clave = _clave_foto(estado, gente, favorable)
+    with M._CANDADO:
+        if clave in M._CAPAS:
+            return True
+    V.encargar(clave, lambda: M.capa(clave, lambda: _foto_entera(estado, gente, favorable)), turno)
+    return False
+
+
+def _foto(estado: dict, gente: list, favorable: int, tam: tuple) -> pygame.Surface:
+    """La foto de la rueda. Si el medio te tiene ganas, elige la peor: movida, oscura y con los ojos a medio cerrar."""
+    clave = _clave_foto(estado, gente, favorable)
+    entera = M.capa(clave, lambda: _foto_entera(estado, gente, favorable))
+    w, h = (tam[0] + 60, tam[1] + 60) if favorable < 0 else tam
+    k = max(w / entera.get_width(), h / entera.get_height())
+    vw, vh = round(w / k), round(h / k)
+    # El mismo foco de sala_de_prensa y el mismo encuadre que usa laminas.encuadrar.
+    x = min(max(0, 480 - vw // 2), entera.get_width() - vw)
+    y = min(max(0, round(280 - vh * .46)), entera.get_height() - vh)
+    s = pygame.transform.smoothscale(entera.subsurface((x, y, vw, vh)), (w, h))
     if favorable < 0:
         s = pygame.transform.rotozoom(s, 5, 1.08)
         foto = pygame.Surface(tam)
