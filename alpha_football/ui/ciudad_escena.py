@@ -896,6 +896,7 @@ def _obra(screen, x, y, k: str, plano: int, nuevo: dict, falta: int, fraccion: f
     pygame.draw.rect(screen, T, cinta, 1)
     r = pygame.Rect(0, 0, 104, 36)                                        # el letrero con lo que falta
     r.center = (round(x - mw * .28), round(max(top + 74, y - sube * .62)))
+    r.bottom = min(r.bottom, round(y) - 4)                                # el nombre del edificio va justo debajo
     pygame.draw.rect(screen, (255, 214, 60), r, border_radius=3)
     pygame.draw.rect(screen, T, r, 3, border_radius=3)
     M.texto(screen, f"{round(fraccion * 100)}% · {falta} d", (r.centerx, r.y + 13), 16, 'negrita', T, 'center', r.w - 8, 14)
