@@ -351,7 +351,7 @@ def _campos_reglas(pagina: str) -> list:
                "Como viene: sí", "Una estrella mayor o en mal nivel acepta un club más modesto."),
         _campo('camisetas', "Camisetas de las estrellas", 'opcion',
                [(n, f"{n} %") for n in (0, 50, 100, 150, 200, 300)], 0, 300,
-               "Como viene: 100 %", "Lo que vende de más un club por tener estrellas mundiales."),
+               "Como viene: 100 %", "Lo que vende de más un club por tener cracks y leyendas."),
     ]
 
 
@@ -437,7 +437,8 @@ def valor(db: dict, seccion: str, ficha, clave: str):
             n = max(0.0, min(100.0, n))
             return int(n) if n.is_integer() else n
         if clave == 'lider':
-            return ficha.get('lider_fijo')
+            v = ficha.get('lider_fijo')
+            return v if isinstance(v, int) and v >= 0 else None
         if clave == 'carino':
             return ficha.get('carino_extra') or None
         return ficha.get(clave) or None

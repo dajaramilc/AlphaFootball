@@ -67,13 +67,26 @@ def natural(j: Any) -> Optional[int]:
     if fijo >= 0:
         return fijo
     nombre = getattr(j, 'nombre_completo', '')
-    return _de_la_tabla(nombre, getattr(j, 'cara', '') or '') if nombre else None
+    n = _de_la_tabla(nombre, getattr(j, 'cara', '') or '') if nombre else None
+    return 1 if n == 0 and _se_lo_gano(j) else n
+
+
+def _se_lo_gano(j: Any) -> bool:
+    """No lo era, pero ya lo es: hizo el curso o se formó con la cinta (partidas de antes de la tabla). Que le haya salido el carácter en un
+    sorteo no cuenta."""
+    return getattr(j, 'rasgo', None) == 'lider' or (getattr(j, 'personalidad', '') == 'lider' and int(getattr(j, 'cinta', 0) or 0) >= PARTIDOS_FORMARSE)
+
+
+def aprende(j: Any) -> None:
+    """Se hizo líder en la partida: entra por el primer escalón, aunque la tabla o el editor lo tuvieran en cero."""
+    if natural(j) == 0:
+        j.lider_fijo = 1
 
 
 def es_lider(j: Any) -> bool:
     n = natural(j)
-    if n or (n == 0 and getattr(j, 'lider_fijo', -1) == 0):
-        return bool(n)
+    if n is not None:
+        return n > 0
     return 'lider' in (getattr(j, 'rasgo', None), getattr(j, 'personalidad', ''))
 
 
@@ -110,7 +123,9 @@ def rango(j: Any) -> int:
     base = natural(j)
     if base == ALPHA:
         return ALPHA
-    v = _con_cinta(j, base) if base else liderazgo(j)      # el nivel natural no se pierde por querer irse ni por estar cedido
+    if base:                                 # no se pierde por querer irse ni por bajar de media; a ALPHA solo se llega con la cinta
+        return ALPHA if int(getattr(j, 'cinta', 0) or 0) >= ALPHA_CINTA and base >= 3 else next((r for corte, r in CORTES if _con_cinta(j, base) >= corte), 1)
+    v = liderazgo(j)
     if v >= ALPHA_LIDERAZGO and (j.overall >= ALPHA_MEDIA or int(getattr(j, 'cinta', 0) or 0) >= ALPHA_CINTA):
         return ALPHA
     return next((r for corte, r in CORTES if v >= corte), 1)
@@ -504,13 +519,14 @@ def _reclama_presidente(estado: dict, cap: Any, mejor: Any, primera: bool) -> No
 
 
 def _se_hace_lider(estado: dict, c: dict, j: Any) -> None:
+    antes = natural(j)
     if not getattr(j, 'rasgo', None):
         j.rasgo = 'lider'
     elif j.personalidad not in ('polemico', 'mercenario'):
         j.personalidad = 'lider'
     else:
         return
-    if j.lider_fijo == 0:                    # el editor lo puso en cero, pero la cinta se lo ganó
+    if antes == 0:
         j.lider_fijo = 1
     c['camino'].pop(str(j.id), None)
     c['formados'] += 1

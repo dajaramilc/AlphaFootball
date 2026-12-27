@@ -13,10 +13,11 @@ import os
 
 import pygame
 
-from alpha_football import aspecto, identidad
+from alpha_football import aspecto, capitan, identidad
 from alpha_football import paises as _paises
 from alpha_football.data.identidad_clubes import DISENOS
 from alpha_football.data.patrocinadores import MARCAS
+from alpha_football.models import Jugador
 from alpha_football.ui import camiseta, logos_marcas, navegacion
 from alpha_football.ui import editor_fichas as F
 from alpha_football.ui import manga as M
@@ -38,6 +39,7 @@ from alpha_football.ui.editor_fichas import R_CONTENIDO, R_PAG, R_PIE_FICHA, R_R
 logger = logging.getLogger(__name__)
 
 NOTA_CARRERAS = "Los cambios valen para carreras nuevas; las partidas empezadas no se tocan."
+NOTA_REGLAS = "Las reglas valen para todas tus partidas, también las empezadas."
 FILAS = 15                       # filas visibles de la lista central
 MAX_NOMBRE_CLUB = 30
 
@@ -487,7 +489,7 @@ def _guardar(estado: dict, s: dict | None = None) -> bool:
     if s is not None:
         F.confirmar_borrador(estado, s)
     ok = guardar_base_datos(estado)
-    _mensaje(estado, "¡Guardado! Vale para carreras nuevas." if ok
+    _mensaje(estado, ("¡Guardado!" if estado.get('edit_seccion') == 'reglas' else "¡Guardado! Vale para carreras nuevas.") if ok
              else estado.get('edit_error') or "Error al escribir en disco.")
     return ok
 
@@ -683,7 +685,7 @@ def _izquierda(ui: _Ui, s: dict) -> None:
     M.texto(ui.screen, encab, (R_COL_PAISES.x + 10, R_COL_PAISES.y + 12), 16, 'titulo', M.PAPEL, 'midleft')
 
     if seccion == 'reglas':
-        M.parrafo(ui.screen, "Ajusta las reglas generales del juego para todas las carreras nuevas.",
+        M.parrafo(ui.screen, "Cambia cómo se juega. Vale para todas tus partidas, también las empezadas.",
                   pygame.Rect(R_COL_PAISES.x + 12, R_COL_PAISES.y + 38, R_COL_PAISES.width - 24, 150), 16, 'texto', M.TINTA)
         M.parrafo(ui.screen, "Lo editado queda en negrita con marca roja y se devuelve a lo de fábrica con un clic.",
                   pygame.Rect(R_COL_PAISES.x + 12, R_COL_PAISES.y + 186, R_COL_PAISES.width - 24, 180), 15, 'texto', M.GRIS)
@@ -695,10 +697,6 @@ def _izquierda(ui: _Ui, s: dict) -> None:
         M.parrafo(ui.screen, "Lo editado queda marcado en negrita y se puede devolver a lo de fábrica con un clic.",
                   pygame.Rect(R_COL_PAISES.x + 12, R_COL_PAISES.y + 190, R_COL_PAISES.width - 24, 180), 15, 'texto', M.GRIS)
         return
-    if seccion == 'reglas':
-        # Una sola entrada fija para las reglas generales del juego, con su conteo de cambios
-        n_ed = F.contar_editados_pagina(db, estado, s, 'juego', F.obtener_edicion(estado))
-        return [('juego', "Reglas del juego", "", None, n_ed)]
     if seccion == 'marcas':
         for i, (clave, texto) in enumerate(REGIONES):
             if ui.boton(rect_tab_liga(i), texto, marcado=clave == estado['edit_region'], px=16):
@@ -1142,6 +1140,11 @@ def _ficha_jugador(ui: _Ui, s: dict) -> None:
                 actual = str(j.get(clave, '') or '')
                 if ui.boton(caja, actual.capitalize() or "Sin definir", px=15):
                     j[clave] = ciclar_opcion(actual, opciones_sel(clave, db))
+                    if clave == 'personalidad':          # ponerle carácter de líder a quien no lo era sí lo hace líder
+                        if j[clave] == 'lider' and capitan.natural(Jugador.from_dict(j)) == 0 and (j.get('lider_fijo') or -1) < 0:
+                            j['lider_fijo'] = 1
+                        elif actual == 'lider' and j.get('lider_fijo') == 1:
+                            j.pop('lider_fijo')
                     estado['edit_input_activo'] = None
             if ed_c:
                 r_rst = pygame.Rect(caja.right + 4, caja.y, 28, caja.height)
@@ -1312,7 +1315,7 @@ def _ficha_reglas(ui: _Ui, s: dict) -> None:
     estado, screen, db = ui.estado, ui.screen, ui.estado['edited_db']
     ed_mod = F.obtener_edicion(estado)
     n_ed = F.contar_editados_pagina(db, estado, s, 'juego', ed_mod)
-    _cabecera_ficha(ui, "Reglas del juego", "Valen para carreras nuevas; las partidas empezadas no cambian.",
+    _cabecera_ficha(ui, "Reglas del juego", "Valen al guardar, también en las partidas que ya empezaste.",
                     f"{n_ed} editada{'s' if n_ed != 1 else ''}" if n_ed else '', 520)
     M.texto(screen, "Lo editado va en negrita con marca roja; el botón de reinicio devuelve cada regla.",
             (R_SUBTABS.x, R_SUBTABS.centery), 14, 'texto', M.GRIS, 'midleft', R_SUBTABS.width, 14)
@@ -1526,7 +1529,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
             M.etiqueta(screen, "SIN GUARDAR", (198, 26), 14, M.ROJO, ancla='midleft')
         else:
             M.texto(screen, "AL DÍA", (198, 26), 14, 'negrita', M.GRIS_CLARO, 'midleft')
-        M.texto(screen, NOTA_CARRERAS, (1264, 26), 16, 'texto', M.GRIS_CLARO, 'midright', 840, 14)
+        M.texto(screen, NOTA_REGLAS if s['seccion'] == 'reglas' else NOTA_CARRERAS, (1264, 26), 16, 'texto', M.GRIS_CLARO, 'midright', 840, 14)
 
         # Pestañas de sección + línea de base editorial
         for i, (clave, texto) in enumerate(SECCIONES):

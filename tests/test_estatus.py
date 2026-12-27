@@ -154,7 +154,7 @@ def test_los_pases_mueven_la_tienda():
     j.goles, j.partidos_jugados, j.promedio_nota, j.canterano, j.pide_salir = 25, 25, 8.0, mi.nombre, False
     assert ES.carino(j, mi, e) >= ES.IDOLO
     CR.por_pase(e, j, mi.nombre, "Otro")
-    assert F.popularidad(e) < con and CR.asegurar(e)['movs']['hinchada']["Adiós a un ídolo"] == ES.HINCHADA_IDOLO
+    assert F.popularidad(e) < con and CR.asegurar(e)['movs']['hinchada']["Adiós a un intocable"] == ES.HINCHADA_IDOLO
     flojo = min(mi.jugadores, key=lambda x: x.overall); v = F.popularidad(e)
     CR.por_pase(e, flojo, mi.nombre, "Otro")
     assert F.popularidad(e) == v

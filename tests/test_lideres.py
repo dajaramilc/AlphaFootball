@@ -65,6 +65,35 @@ def test_el_sorteo_ya_no_hace_lideres():
             assert not K.es_lider(j), j.nombre_completo
 
 
+def _callado(**kw):
+    d = next(d for d in FICHAS if K._de_la_tabla(f"{d['nombre']} {d['apellido']}", '') == 0 and not d.get('rasgo'))
+    return Jugador.from_dict({**d, 'edad': 33, 'mental': 90, **kw})
+
+
+def test_el_caracter_sorteado_no_hace_lider_pero_ganarselo_si():
+    assert K.rango(_callado(personalidad='lider')) == 0 and _callado(personalidad='lider').personalidad == 'normal'
+    assert K.rango(_callado(personalidad='lider', cinta=20)) == 1             # se formó con la cinta antes de la tabla
+    from alpha_football import entrenamiento as EN
+    for fijo in (-1, 0):
+        j = _callado(lider_fijo=fijo)
+        assert EN._avanzar_especial(j, {'tipo': 'rasgo', 'objetivo': 'lider', 'dias': 9999})
+        assert K.rango(j) == 1 and K.rango(Jugador.from_dict(j.to_dict())) == 1
+
+
+def test_alpha_se_gana_y_no_se_pierde_por_la_media():
+    j = _ney()
+    j.ataque = j.defensa = j.fisico = j.tecnica = j.mental = 95
+    assert K.rango(j) == 4
+    j.cinta = K.ALPHA_CINTA
+    j.ataque = j.defensa = j.fisico = j.tecnica = 60
+    assert K.rango(j) == K.ALPHA
+
+
+def test_ficha_guardada_no_sale_editada():
+    ficha = _callado().to_dict()
+    assert ED.valor({}, 'jugadores', ficha, 'lider') is None and not ED.editado({}, 'jugadores', ficha, 'lider')
+
+
 def test_los_inventados_siguen_como_antes():
     j = Jugador("Inventado", "Sin Tabla", 'MED', 70, 70, 70, 70, 70, rasgo='lider', edad=30)
     assert K.natural(j) is None and K.rango(j) > 0

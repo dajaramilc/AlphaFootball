@@ -334,6 +334,9 @@ def _avanzar_especial(j, plan: dict) -> bool:
         P.aprender(j, objetivo)
     elif tipo == 'rasgo' and not j.rasgo:
         from alpha_football.energia import BONUS_RASGO_RES
+        if objetivo == 'lider':
+            from alpha_football import capitan
+            capitan.aprende(j)
         j.rasgo = objetivo
         j.resistencia = max(1, min(99, j.resistencia + BONUS_RASGO_RES.get(objetivo, 0)))
     return True

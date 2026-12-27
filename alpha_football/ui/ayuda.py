@@ -780,8 +780,8 @@ def _ayuda_editor(estado: dict) -> list:
                 (E.R_COL_LISTAS, "Marcas", "Busca por nombre y elige una marca de la lista."),
                 (E.R_NOMBRE_MARCA, "Nombre", "Clic y escribe el nuevo nombre de la marca.")]
     elif seccion == 'reglas':
-        its += [(E.R_COL_LISTAS, "Reglas del juego", "Una sola entrada para ajustar las reglas de carreras nuevas."),
-                (E.R_CONTENIDO, "Reglas", "Ajusta consejos, pizarra, mantenimiento, último baile y camisetas para carreras nuevas.")]
+        its += [(E.R_COL_LISTAS, "Reglas del juego", "Las reglas valen para todas tus partidas, también las empezadas."),
+                (E.R_CONTENIDO, "Reglas", "Ajusta consejos, pizarra, mantenimiento, último baile y camisetas.")]
     else:
         its.append((_union(E.rect_tab_liga(i) for i in range(len(E.pestanas_editor()))), "País y copa",
                     "País o copa que se edita; abajo, 1ª o 2ª división."))
@@ -800,12 +800,12 @@ def _ayuda_editor(estado: dict) -> list:
                 its += [(pygame.Rect(592, 198, 268, 392), "Estatus",
                          "Muestra cómo arranca con lo editado: fama, cariño, camisetas o trato en prensa."),
                         (pygame.Rect(872, 198, 380, 394), "Campos de estatus",
-                         "Edita historia, cariño, cantera o huella; cada campo se devuelve con un clic.")]
+                         "Edita historia, nivel de líder, cariño, cantera o pasado del técnico; cada campo se devuelve con un clic.")]
             else:
                 its += [(E.R_CONTENIDO, "Ficha y vista previa",
                          "Edita campos y mira el cambio en vivo; cada campo se devuelve con un clic."),
                         (E.R_FORMULARIO, "Estatus",
-                         "En la página Estatus defines fama, cariño o huella y ves cómo arranca en carrera.")]
+                         "En la página Estatus defines fama, liderazgo y cariño, y ves cómo arranca en carrera.")]
             if seccion == 'jugadores':
                 its.append((E.R_NUEVO, "Nuevo jugador", "Crea uno en el club elegido o sin club."))
     its += [(E.R_RESET_PAG, "Volver página a fábrica",

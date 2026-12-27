@@ -447,7 +447,8 @@ def resetear_campo_base(estado: dict, s: dict, clave: str) -> bool:
 def _claves(ed_mod, db: dict, seccion_api: str, pagina: str, ficha) -> tuple:
     """Claves de una página. Son las mismas para todos los clubes, jugadores y técnicos: armar las opciones de cada
     uno en cada cuadro costaba 30 ms."""
-    llave = (id(ed_mod), seccion_api, pagina)
+    libre = pagina == 'fama' and seccion_api == 'jugadores' and any(ficha is x for x in db.get('_libres') or ())
+    llave = (id(ed_mod), seccion_api, pagina, libre)
     if llave not in _CLAVES_CACHE or seccion_api in ('ligas', 'copas', 'marcas'):
         campos = _llamar_edicion(ed_mod, 'campos', db, seccion_api, pagina, ficha, defecto=[]) or []
         _CLAVES_CACHE[llave] = tuple(str(x['clave']) for x in campos if x.get('clave'))

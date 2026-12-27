@@ -256,7 +256,7 @@ def aporte(f: float, equipo: Any) -> float:
 
 
 def tiron(estado: Optional[dict], equipo: Any) -> float:
-    """El multiplicador de las camisetas por sus estrellas mundiales (1.0 = ninguna; tope TOPE_TIRON)."""
+    """El multiplicador de las camisetas por sus cracks (1.0 = ninguna; tope TOPE_TIRON)."""
     ap = _apuntes(estado)
     return min(TOPE_TIRON, 1 + sum(aporte(fama(j, equipo, estado, ap), equipo) for j in getattr(equipo, 'jugadores', None) or []))
 
@@ -351,7 +351,9 @@ def del_mundo(estado: Optional[dict]) -> list:
 
 
 def _avisar(estado: dict, j: Any, f: int) -> None:
-    from alpha_football import correo
+    from alpha_football import correo, reglas
+    if not reglas.de('camisetas'):
+        return
     mas = round(100 * aporte(f, estado['mi_equipo']))
     correo.enviar(estado, 'club', f"Locura por {j.nombre_completo}",
                   f"Hay fila en la tienda desde la madrugada. {texto_fama(f, historia(j))}, nada menos. Con {j.apellido} aquí esperamos vender un "
@@ -371,5 +373,5 @@ def por_pase(estado: dict, j: Any, llega: bool) -> float:
             _avisar(estado, j, f)
     elif not llega and carino(j, mi, estado, f) >= IDOLO:
         F._cambiar_popularidad(estado, POP_IDOLO)
-        crecimiento.mover(estado, 'hinchada', HINCHADA_IDOLO, "Adiós a un ídolo")
+        crecimiento.mover(estado, 'hinchada', HINCHADA_IDOLO, "Adiós a un intocable")
     return round(F.popularidad(estado) - antes, 2)

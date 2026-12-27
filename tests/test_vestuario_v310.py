@@ -147,6 +147,7 @@ def _test_simular_partido_gasta_energia_de_los_titulares():
     a, b = liga.equipos[0], liga.equipos[1]
     for j in a.jugadores + b.jugadores: j.energia = 100
     once = engine._once_titular(a)
+    random.seed(0)                       # con esta no entra ningún suplente
     engine.simular_partido(a, b)
     assert all(j.energia < 100 or j.lesion_dias for j in once)
     assert all(j.energia == 100 for j in a.jugadores if j not in once)

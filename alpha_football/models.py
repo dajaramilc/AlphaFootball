@@ -176,9 +176,9 @@ class Jugador:
             if not self.personalidad:
                 from alpha_football.vestuario import personalidad_inicial
                 self.personalidad = personalidad_inicial(self.rasgo, semilla)
-                if self.personalidad == 'lider' and self.rasgo != 'lider':      # el sorteo no hace líder al que ya se revisó y no lo es
-                    from alpha_football.capitan import natural
-                    self.personalidad = 'normal' if natural(self) == 0 else 'lider'
+            if self.personalidad == 'lider':      # el sorteo no hace líder al que ya se revisó y no lo es
+                from alpha_football.capitan import natural
+                self.personalidad = 'normal' if natural(self) == 0 else 'lider'
         except Exception:
             self.resistencia = self.resistencia or 50
             self.personalidad = self.personalidad or 'normal'
