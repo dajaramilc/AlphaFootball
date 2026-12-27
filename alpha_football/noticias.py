@@ -241,13 +241,21 @@ def nombrar(texto: str, nombre: str, trato: str) -> str:
     return f"{antes}{trato} {texto[i:]}"
 
 
+def _apellido_solo(texto: str, jugador, clubes=()) -> str:
+    """`texto` con solo su apellido; '' si se confundiría con otra palabra del titular (un club que se llama igual)."""
+    nombre, ap = getattr(jugador, 'nombre_completo', ''), getattr(jugador, 'apellido', '')
+    if not ap or any(ap in getattr(c, 'nombre', '') for c in clubes) or (nombre in texto and ap in texto.replace(nombre, '', 1)):
+        return ''
+    return texto.replace(nombre, ap, 1)
+
+
 def formas_con_fama(jugador, *formas: str) -> tuple:
     """Los titulares posibles de un jugador; si es una leyenda, primero los que lo dicen."""
     from alpha_football import estatus
     if 'leyenda' not in estatus.trato(jugador):
         return formas
     nombre, ap = jugador.nombre_completo, jugador.apellido
-    dichas = [t for f in formas for t in (nombrar(f, nombre, "la leyenda"), nombrar(f.replace(nombre, ap), ap, "la leyenda")) if 'leyenda' in t]
+    dichas = [t for f in formas for t in (nombrar(f, nombre, "la leyenda"), nombrar(_apellido_solo(f, jugador), ap, "la leyenda")) if 'leyenda' in t]
     return tuple(t for t in dichas if len(t) <= MAX_TITULAR) + formas
 
 
@@ -255,9 +263,10 @@ def _con_fama(estado: dict, titular: str, cuerpo: str, equipos, jugadores, dts) 
     """(titular, cuerpo, '' | 'estrella' | 'leyenda'): a los famosos se les nombra como lo que son; solo las leyendas van en el titular."""
     from alpha_football import estatus
     clubes, clase = [e for e in equipos or () if hasattr(e, 'jugadores')], ''
+    ap = estatus._apuntes(estado) if jugadores else None
     for x in (list(jugadores or ()) + list(dts or ()))[:4]:
         club = next((e for e in clubes if any(j is x for j in e.jugadores)), None)
-        trato = estatus.trato(x, club, estado)
+        trato = estatus.trato(x, club, estado, ap)
         nombre = x.get('nombre', '') if isinstance(x, dict) else getattr(x, 'nombre_completo', '')
         if not trato or nombre not in f"{titular} {cuerpo}":
             continue
@@ -266,10 +275,10 @@ def _con_fama(estado: dict, titular: str, cuerpo: str, equipos, jugadores, dts) 
             clase = clase or 'estrella'
             continue
         clase = 'leyenda'
-        corto = titular.replace(nombre, getattr(x, 'apellido', '') or nombre, 1)
+        corto = _apellido_solo(titular, x, clubes)
         if 'leyenda' not in titular.lower():
-            titular = next((t for t in (nombrar(titular, nombre, "la leyenda"), nombrar(corto, getattr(x, 'apellido', '') or nombre, "la leyenda"))
-                            if len(t) <= MAX_TITULAR), titular)
+            titular = next((t for t in (nombrar(titular, nombre, "la leyenda"), nombrar(corto, getattr(x, 'apellido', ''), "la leyenda"))
+                            if 'leyenda' in t and len(t) <= MAX_TITULAR), titular)
     return titular, cuerpo, clase
 
 

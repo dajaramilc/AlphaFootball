@@ -257,7 +257,9 @@ def _para_la_prensa(estado: dict, j: Any, eq: Any) -> dict:
     """Lo que hay que saber del que se va antes de que deje su plantilla: su lugar en la historia y cómo se le nombra."""
     try:
         from alpha_football import estatus
-        return {'huella': round(estatus.historia(j), 1), 'trato': estatus.trato(j, eq, estado)}
+        era = j.nombre_completo in ((estado.get('datos_carrera') or {}).get('famosos_cierre') or ())
+        return {'huella': round(estatus.historia(j), 1), 'ultimo': eq.nombre,
+                'trato': estatus.trato(j, eq, estado) or ("la estrella mundial" if era else "")}
     except Exception as e:
         logger.error(f"retiros: no se pudo medir la fama de {getattr(j, 'nombre', '?')}: {e}")
         return {}
@@ -272,7 +274,7 @@ def _noticias_adios(estado: dict, retiros: list) -> None:
         oros = _apuntes(estado)['oro'] if famosos else {}
         for r in famosos:
             grande, n = 'leyenda' in r['trato'], oros.get(r['nombre'], 0)
-            cuerpo = (f"{r['trato'][0].upper()}{r['trato'][1:]} {r['nombre']} deja el fútbol a los {r['edad']} años. Su último club fue {r['equipo']}."
+            cuerpo = (f"{r['trato'][0].upper()}{r['trato'][1:]} {r['nombre']} deja el fútbol a los {r['edad']} años. Su último club fue {r['ultimo']}."
                       + (f" Se va con {n} {'Balón' if n == 1 else 'Balones'} de Oro." if n else "")
                       + (" Hoy el fútbol se pone de pie." if grande else "")
                       + f" Su puesto lo toma {r['regen']}, de {r['regen_edad']} años. Suerte con eso.")
@@ -378,6 +380,7 @@ def procesar_retiros(estado: dict, rng: Optional[random.Random] = None) -> list[
         except Exception as e_du:
             logger.error(f"No se pudo pasar el regen {getattr(regen, 'nombre', '?')} a {nombre_dueno}: {e_du}")
     _noticias_adios(estado, retiros)
+    datos.pop('famosos_cierre', None)
     try:    # v0.4.22.0: algunas figuras retiradas se hacen entrenadores y entran al banco de técnicos
         from alpha_football.entrenadores import retirados_a_banco
         retirados_a_banco(estado, retiros, azar)

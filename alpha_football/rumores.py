@@ -211,13 +211,17 @@ def _resolver(estado: dict, r: dict, rng: random.Random, humo: bool = False) -> 
     if rng.random() >= PROB_DESMENTIDO:
         return
     nombre, destino = r.get('jugador', '?'), r.get('destino', '?')
-    j = _jugador(_club(estado, r.get('origen'))[0], r)
+    club = _club(estado, r.get('origen'))[0]
+    j = _jugador(club, r)
+    if club is not None and j is None:            # ya se fue a otro lado: no hay nada que desmentir
+        return
     noticias.publicar(
         estado, 'rumor',
         noticias.titular(f"{nombre} desmiente su salida al {destino}", f"{nombre} desmiente su salida",
                          "Desmentido: el fichaje del rumor no se hará"),
         f"«No hay nada», dijo {nombre} sobre el supuesto interés de {destino}. En {r.get('origen', 'su club')} "
-        "dan el asunto por cerrado.", importancia=3 if r.get('clase') == 'user' else 2, jugadores=[j] if j is not None else [])
+        "dan el asunto por cerrado.", importancia=3 if r.get('clase') == 'user' else 2, equipos=[club] if club is not None else [],
+        jugadores=[j] if j is not None else [])
 
 
 PROB_RUMOR_HORA = 0.5          # v0.4.25.0: por hora del último día de fichajes (si hay cupo de rumores vivos)

@@ -117,6 +117,9 @@ def test_la_prensa_nombra_a_las_leyendas():
     assert n['fama'] == 'leyenda' and n['importancia'] >= 4
     N.publicar(e, 'lesion', f"Lesión grave de {comun.nombre_completo}", f"{comun.nombre_completo} para un mes.", equipos=[su], jugadores=[comun])
     assert 'fama' not in N.lista(e)[0] and N.lista(e)[0]['cuerpo'].startswith(comun.nombre_completo)
+    from types import SimpleNamespace as SN
+    tocayo = SN(nombre_completo="Juan Valencia", apellido="Valencia")
+    assert N._apellido_solo("Valencia Sin Estadio paga por Juan Valencia", tocayo) == ""      # el club no es la leyenda
     # se retira, lo cuentan, se hace técnico y lo siguen llamando leyenda
     class Siempre(random.Random):
         def random(self):

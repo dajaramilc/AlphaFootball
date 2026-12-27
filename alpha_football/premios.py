@@ -226,6 +226,9 @@ def _entregar(estado: dict, p: dict, gala: bool = True, frenar: bool = True) -> 
             quien = estatus.premiar(estado, g)
         except Exception as e:
             logger.error(f"No se pudo sumar el Balón de Oro a su historia: {e}")
+    if quien is None:
+        from alpha_football import estatus
+        quien = estatus.buscar(estado, g.get('nombre', ''))[0] or {**g, 'ex_jugador': True}      # ya se retiró: la historia la guarda su nombre
     podio = datos.get('podio') or [g]
     try:    # v0.4.23.0: es una noticia (antes, un correo de Prensa)
         from alpha_football import correo as C, noticias
@@ -239,7 +242,7 @@ def _entregar(estado: dict, p: dict, gala: bool = True, frenar: bool = True) -> 
                           f"temporada {nombre_t}: {g.get('goles', 0)} goles, {g.get('asistencias', 0)} "
                           f"asistencias y nota {float(g.get('nota', 0) or 0):.2f}.{otros}",
                           importancia=5, accion=C.accion('career_screen', "VER PALMARÉS"),
-                          jugadores=[quien if quien is not None else g])           # v0.4.27.0: Enter abre la ficha del ganador (por su nombre)
+                          jugadores=[quien])           # v0.4.27.0: Enter abre la ficha del ganador (por su nombre)
     except Exception as e:
         logger.error(f"No se pudo anunciar el {cfg['nombre']}: {e}")
     club = estado.get('mi_equipo')
