@@ -1685,7 +1685,7 @@ def _pizarra_ia(m: int, lado: str, equipo, rival, ventaja: int, ctx, eventos: li
     """El DT rival mira cómo juegas TÚ y cambia una cosa para hacerte daño (o para dejar de sufrirlo). Solo en tus
     partidos: entre clubes de la IA mandan los estilos, como siempre."""
     otro = "v" if lado == "l" else "l"
-    if m not in _O.MINUTOS_DT or ctx.auto_cambios.get(otro, True) or not ctx.en_cancha[lado] or not ctx.en_cancha[otro]:
+    if m not in _O.minutos_dt() or ctx.auto_cambios.get(otro, True) or not ctx.en_cancha[lado] or not ctx.en_cancha[otro]:
         return
     dt, capaz = _nombre_dt(ctx, lado, equipo)
     cambio = _O.decidir(_lado_plan(ctx, lado, equipo), _lado_plan(ctx, otro, rival), ventaja, m, capaz)

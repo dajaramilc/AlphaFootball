@@ -153,7 +153,7 @@ def es_sudamerica(tipo: str) -> bool:
 
 RUTA_DB_EDITADA = "alpha_football_edited_db.json"
 MAX_NOMBRE_LIGA = 40
-_cache_overrides: dict = {'mtime': None, 'ligas': {}, 'copas': {}, 'marcas': {}, 'caras_dt': {}}
+_cache_overrides: dict = {'mtime': None, 'ligas': {}, 'copas': {}, 'marcas': {}, 'reglas': {}, 'caras_dt': {}}
 COPAS_DEFECTO = {'champions': 'Champions', 'libertadores': 'Libertadores', 'intercontinental': 'Copa Intercontinental',
                  # copas nacionales ('nac_<liga_id>', copas_nacionales.py)
                  'nac_premier': 'La Taza de Té FA', 'nac_laliga': 'Copa Ladrones de Oro',
@@ -173,13 +173,13 @@ def _overrides(clave: str = 'ligas') -> dict:
     import os
     try:
         if not os.path.exists(RUTA_DB_EDITADA):
-            _cache_overrides.update(mtime=None, ligas={}, copas={}, marcas={}, caras_dt={})
+            _cache_overrides.update(mtime=None, ligas={}, copas={}, marcas={}, reglas={}, caras_dt={})
             return {}
         mtime = os.path.getmtime(RUTA_DB_EDITADA)
         if _cache_overrides['mtime'] != mtime:
             with open(RUTA_DB_EDITADA, 'r', encoding='utf-8') as f:
                 db = json.load(f)
-            for k in ('ligas', 'copas', 'marcas'):
+            for k in ('ligas', 'copas', 'marcas', 'reglas'):
                 v = db.get('_' + k) if isinstance(db, dict) else None
                 _cache_overrides[k] = v if isinstance(v, dict) else {}
             try:

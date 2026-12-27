@@ -31,6 +31,14 @@ COMISION_COMPRA = .10
 COMISION_LIBRE = .10
 COMISION_RENOVACION = .05
 FUNCIONAMIENTO_PCT = .25
+
+
+def funcionamiento_pct() -> float:
+    """Porcentaje anual de ingresos que cuesta mantener el club (regla editable)."""
+    from alpha_football import reglas
+    return reglas.de('mantenimiento') / 100
+
+
 INTERES_ROJO_ANUAL = .12
 MORAL_IMPAGO_NOMINA = -8
 INSOLVENCIA_ROJO_PCT = .25
@@ -44,6 +52,16 @@ PRESTAMO_INTERES_FALLO = 1.25
 TOPE_PUNTOS_SANCION = 18
 
 MODOS_VALIDOS = ('holgada', 'realista', 'estricta')
+
+
+def _texto_mantenimiento(otros: bool = False) -> str:
+    """Frase de mantenimiento con el porcentaje vigente."""
+    pct = round(funcionamiento_pct() * 100)
+    if pct <= 0:
+        return ("Mantener el club no tiene gasto fijo al año, y para los demás tampoco."
+                if otros else "Mantener el club no tiene gasto fijo al año.")
+    return (f"Mantener el club cuesta el {pct} % de los ingresos al año, y a los demás también."
+            if otros else f"Mantener el club cuesta el {pct} % de los ingresos al año.")
 
 
 def _construir_modos() -> dict:
@@ -65,7 +83,7 @@ def _construir_modos() -> dict:
             'reglas': [
                 f"Aporte de la directiva entre {int(round(APORTE['cumplido'] * 100))} y {int(round(APORTE['superado'] * 100))} % de los ingresos.",
                 f"Al ascender cobras TV ({int(round(TV_INICIAL * 100))} % al inicio, el resto por jornada) y los sueldos suben {int(round((SUELDO_DIVISION - 1) * 100))} %.",
-                f"Mantener el club cuesta el {int(round(FUNCIONAMIENTO_PCT * 100))} % de los ingresos al año, y a los demás también.",
+                _texto_mantenimiento(otros=True),
                 f"Espaldarazo del {int(round(ESPALDARAZO_PCT[0] * 100))}/{int(round(ESPALDARAZO_PCT[1] * 100))}/{int(round(ESPALDARAZO_PCT[2] * 100))} % de los ingresos anuales.",
                 f"Si fallas el espaldarazo devuelves {int(round(RECARGO * 100))} % y pierdes {abs(CALIF_FALLO)} puntos de calificación.",
             ],
@@ -74,7 +92,7 @@ def _construir_modos() -> dict:
             'nombre': "Estricta",
             'frase': "Como en la vida real: nadie pone plata y la liga vigila tus cuentas.",
             'reglas': [
-                f"Mantener el club cuesta el {int(round(FUNCIONAMIENTO_PCT * 100))} % de los ingresos al año.",
+                _texto_mantenimiento(otros=False),
                 f"Sueldos, fichajes y agentes ({int(round(COMISION_COMPRA * 100))} % por compra) no pueden pasar del {int(round(TOPE_COSTO_PLANTILLA * 100))} % de los ingresos.",
                 f"Perder mucho en {VENTAS_ANIOS_MEDIA} años te quita {PUNTOS_PERDIDAS_3_ANIOS} puntos. Cerrar en rojo, {PUNTOS_INSOLVENCIA} y sin fichar.",
                 f"El banco te presta hasta el {int(round(PRESTAMO_PCT[2] * 100))} % de los ingresos, con {int(round((PRESTAMO_INTERES_OK - 1) * 100))} % de interés ({int(round((PRESTAMO_INTERES_FALLO - 1) * 100))} % si fallas).",
@@ -83,7 +101,23 @@ def _construir_modos() -> dict:
     }
 
 
-MODOS = _construir_modos()
+class _ModosVivos(dict):
+    """Mantiene forma de dict pero actualiza las fichas con las reglas vigentes al leer."""
+
+    def __getitem__(self, clave):
+        return _construir_modos()[clave]
+
+    def get(self, clave, defecto=None):
+        return _construir_modos().get(clave, defecto)
+
+    def items(self):
+        return _construir_modos().items()
+
+    def values(self):
+        return _construir_modos().values()
+
+
+MODOS = _ModosVivos(_construir_modos())
 
 
 def _carrera(estado):
@@ -1043,13 +1077,13 @@ def puede_renovar(estado, jugador, salario_nuevo: int, anios_nuevos: int) -> tup
 # --- Reglas 4, 5, 6 y 7 por jornada -------------------------------------------
 
 def _plan_funcionamiento(estado, mi, liga) -> dict:
-    """Plan anual de gastos de funcionamiento (FUNCIONAMIENTO_PCT de los ingresos esperados), sin perder pesos."""
+    """Plan anual de gastos de funcionamiento (funcionamiento_pct() de los ingresos esperados), sin perder pesos."""
     dc = estado.setdefault('datos_carrera', {})
     c = _club_datos(estado, mi.nombre) if estricta(estado) else dc.setdefault('funcionamiento', {})
     temp = int(estado.get('temporada', 1) or 1)
     plan = c.get('funcionamiento_plan')
     if not isinstance(plan, dict) or plan.get('temporada') != temp or plan.get('club', mi.nombre) != mi.nombre:
-        total_anual = int(round(ingresos(estado) * FUNCIONAMIENTO_PCT))
+        total_anual = int(round(ingresos(estado) * funcionamiento_pct()))
         n = max(1, int(getattr(liga, 'num_jornadas', 10) or 10))
         jornada = max(1, int(getattr(liga, 'jornada_actual', 1) or 1))
         # Si llega a mitad de temporada por cambio de club, prorratea las jornadas restantes
@@ -1081,7 +1115,7 @@ def cobrar_funcionamiento(estado, n_jornadas: int) -> int:
             from alpha_football import correo as C
             C.enviar(estado, 'directiva', "Lo que cuesta abrir el club",
                      f"Personal, viajes, luz y agua: mantener el club cuesta ${plan['total'] / 1e6:.1f}M al año, el "
-                     f"{round(FUNCIONAMIENTO_PCT * 100)} % de lo que se espera que gane. Sale de la caja en cada jornada de liga, "
+                     f"{round(funcionamiento_pct() * 100)} % de lo que se espera que gane. Sale de la caja en cada jornada de liga, "
                      f"unos ${cobro / 1e6:.1f}M. Los demás clubes también lo pagan.",
                      C.accion('finanzas_screen', "VER FINANZAS"))
         except Exception as exc:
@@ -1503,7 +1537,7 @@ def al_cambiar_club(estado, viejo, nuevo) -> None:
 # --- Regla 9: economía estricta para clubes de la IA --------------------------
 
 def funcionamiento_anual(ing_esp: int) -> int:
-    return int(round(int(ing_esp or 0) * FUNCIONAMIENTO_PCT))
+    return int(round(int(ing_esp or 0) * funcionamiento_pct()))
 
 
 def cuentas_ia_estricta(estado, eq, tipo: str, division: int) -> tuple[int, int, int, int, int]:

@@ -603,9 +603,10 @@ def segundo_entrenador(screen, banca: Optional[dict], cambiaron: bool, mouse_pos
     pygame.draw.rect(screen, M.ROJO if cambiaron else M.TINTA, cab)
     M.texto(screen, "¡Cambiaron! Ojo con esto" if cambiaron else "Tu segundo entrenador", (cab.x + 12, cab.centery), 18, 'negrita', M.PAPEL, 'midleft')
     x, ancho = z.x + 12, z.width - 24
-    from alpha_football.ordenes import MAX_CONSEJOS
-    if banca is not None:
-        M.texto(screen, f"Consejos {usados}/{MAX_CONSEJOS}", (cab.right - 14, cab.centery), 16, 'texto', M.PAPEL, 'midright')
+    from alpha_football.ordenes import max_consejos
+    tope = max_consejos()
+    if banca is not None and tope > 0:
+        M.texto(screen, f"Consejos {usados}/{tope}", (cab.right - 14, cab.centery), 16, 'texto', M.PAPEL, 'midright')
     if banca is None:
         M.parrafo(screen, "Hoy miras desde la tribuna: nadie te pide consejo.", (x, cab.bottom + 12, ancho, 60), 17, 'texto', M.GRIS)
         return
@@ -613,9 +614,13 @@ def segundo_entrenador(screen, banca: Optional[dict], cambiaron: bool, mouse_pos
     for i, ln in enumerate(ls):
         M.texto(screen, ln, (x, cab.bottom + 14 + i * 18), px, 'texto', M.TINTA, 'midleft', ancho, 13)
     pygame.draw.line(screen, M.TINTA, (x, z.y + 76), (z.right - 13, z.y + 76), 2)
-    if usados >= MAX_CONSEJOS:
+    if tope <= 0:
+        M.texto(screen, "Hoy solo miro.", (z.centerx, z.y + 124), 32, 'titulo', M.TINTA, 'center')
+        M.texto(screen, "Los consejos están apagados.", (z.centerx, z.y + 156), 17, 'texto', M.GRIS, 'center')
+        return
+    if usados >= tope:
         M.texto(screen, "Ya te dije todo.", (z.centerx, z.y + 124), 32, 'titulo', M.TINTA, 'center')
-        M.texto(screen, f"Fueron {MAX_CONSEJOS} consejos. Ahora decides tú.", (z.centerx, z.y + 156), 17, 'texto', M.GRIS, 'center')
+        M.texto(screen, f"Fueron {tope} consejos. Ahora decides tú.", (z.centerx, z.y + 156), 17, 'texto', M.GRIS, 'center')
         return
     if not banca['consejos']:
         M.texto(screen, "Vamos bien así.", (z.centerx, z.y + 124), 32, 'titulo', M.TINTA, 'center')

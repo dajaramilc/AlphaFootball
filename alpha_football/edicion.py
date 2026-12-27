@@ -34,6 +34,7 @@ _PAGINAS = {
     'jugadores': [('puesto', "Puesto"), ('cara', "Cara")],
     'dts': [('cara', "Cara")],
     'ligas': [('economia', "Economía")],
+    'reglas': [('juego', "Reglas")],
 }
 
 
@@ -298,6 +299,28 @@ def _campos_liga(clave: str, pagina: str) -> list:
     return salida
 
 
+def _campos_reglas(pagina: str) -> list:
+    if pagina != 'juego':
+        return []
+    return [
+        _campo('consejos', "Consejos por partido", 'opcion',
+               [(0, "Ninguno")] + [(n, str(n)) for n in (1, 2, 3, 5, 8, 10, 15)], 0, 15,
+               "Como viene: 5", "Cuántas veces le puedes hacer caso a tu segundo entrenador."),
+        _campo('pizarra', "El rival cambia de táctica", 'opcion',
+               [(0, "Poco"), (1, "Normal"), (2, "Mucho")], 0, 2,
+               "Como viene: normal", "Con «Mucho», revisa la pizarra unas quince veces por partido."),
+        _campo('mantenimiento', "Mantener el club", 'opcion',
+               [(n, f"{n} %") for n in (0, 10, 15, 20, 25, 30, 40, 50, 60)], 0, 60,
+               "Como viene: 25 %", "De los ingresos, al año. No aplica en la economía holgada. Cambia desde la próxima temporada."),
+        _campo('ultimo_baile', "Último baile", 'opcion',
+               [(1, "Sí"), (0, "No")], 0, 1,
+               "Como viene: sí", "Una estrella mayor o en mal nivel acepta un club más modesto."),
+        _campo('camisetas', "Camisetas de las estrellas", 'opcion',
+               [(n, f"{n} %") for n in (0, 50, 100, 150, 200, 300)], 0, 300,
+               "Como viene: 100 %", "Lo que vende de más un club por tener estrellas mundiales."),
+    ]
+
+
 def campos(db: dict, seccion: str, pagina: str, ficha) -> list:
     try:
         if seccion == 'clubes':
@@ -308,6 +331,8 @@ def campos(db: dict, seccion: str, pagina: str, ficha) -> list:
             return _campos_dt(pagina)
         if seccion == 'ligas':
             return _campos_liga(ficha, pagina)
+        if seccion == 'reglas':
+            return _campos_reglas(pagina)
     except Exception as e:
         logger.error(f"edición: no se pudieron armar los campos de {seccion}/{pagina}: {e}")
     return []
@@ -335,6 +360,9 @@ def _caja_cara(seccion, ficha) -> tuple:
 
 def valor(db: dict, seccion: str, ficha, clave: str):
     """Lo editado, o None si va con lo de fábrica."""
+    if seccion == 'reglas':
+        d = db.get('_reglas')
+        return d.get(clave) if isinstance(d, dict) else None
     if seccion == 'ligas':
         d = (db.get('_ligas') or {}).get(ficha)
         return d.get(clave) if isinstance(d, dict) else None
@@ -426,6 +454,17 @@ def fijar(db: dict, seccion: str, ficha, clave: str, v) -> str:
         v, motivo = _validar(campo, v)
         if motivo:
             return motivo
+    if seccion == 'reglas':
+        if v is not None and (isinstance(v, bool) or not isinstance(v, int)):
+            return f"{campo['rotulo']}: esa opción no existe."
+        reglas = db.get('_reglas')
+        if not isinstance(reglas, dict):
+            reglas = {}
+            db['_reglas'] = reglas
+        _poner(reglas, clave, v)
+        if not reglas:
+            db.pop('_reglas', None)
+        return ''
     if seccion == 'ligas':
         ligas = db.setdefault('_ligas', {})
         d = ligas.setdefault(ficha, {})
@@ -536,4 +575,18 @@ def problemas(db: dict) -> list:
             v = d.get(k)
             if v is not None and not (isinstance(v, (int, float)) and lo <= v <= hi):
                 malos.append(f"Liga {tipo}: {k} fuera de rango.")
+    from alpha_football import reglas as _reglas
+    raw_reglas = db.get('_reglas')
+    if raw_reglas is not None and not isinstance(raw_reglas, dict):
+        malos.append("Reglas: datos dañados.")
+    elif isinstance(raw_reglas, dict):
+        for k, v in raw_reglas.items():
+            if v is None:
+                continue
+            if k not in _reglas.REGLAS:
+                malos.append(f"Reglas: «{k}» no existe.")
+            else:
+                _d, lo, hi = _reglas.REGLAS[k]
+                if isinstance(v, bool) or not isinstance(v, int) or not (lo <= v <= hi):
+                    malos.append(f"Reglas: {k} fuera de rango.")
     return malos
