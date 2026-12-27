@@ -112,6 +112,9 @@ def _mal_momento(jugador: Any) -> bool:
 
 def cede(jugador: Any) -> float:
     """Los puntos de cartel que perdona una estrella mundial cuando ya está mayor o viene en mal nivel (0 a 5)."""
+    from alpha_football import reglas
+    if not reglas.de('ultimo_baile'):
+        return 0.0
     if estatus.renombre(jugador) < estatus.ESTRELLA:
         return 0.0
     edad = int(getattr(jugador, 'edad', 27) or 27)

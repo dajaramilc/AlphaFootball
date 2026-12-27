@@ -480,7 +480,7 @@ def _hacer_caso(estado: dict, user_eq: Any, local: Any, visitante: Any, i: int, 
     """Pone el consejo `i` y vuelve a jugar lo que falta de la mitad. Vale solo para este partido (_restaurar_alineacion)."""
     from alpha_football import ordenes
     lista = ((estado.pop('sim_banca_vista', None) or {}).get('datos') or {}).get('consejos', [])     # lo que se estaba leyendo, no lo recién pensado
-    if i >= len(lista) or int(estado.get('sim_consejos', 0) or 0) >= ordenes.MAX_CONSEJOS:
+    if i >= len(lista) or int(estado.get('sim_consejos', 0) or 0) >= ordenes.max_consejos():
         return
     estado.pop('sim_banca', None)                       # ya se usó: hasta que no se vea el siguiente no se puede volver a pulsar
     ordenes.aplicar(user_eq, lista[i]['cambio'])

@@ -365,6 +365,19 @@ def ordenadas(yo: tuple, otro: tuple, ventaja: int = 0, minuto: int = 0) -> list
 
 # ── El DT rival ──────────────────────────────────────────────────────────────
 MINUTOS_DT = (14, 26, 46, 56, 65, 74, 83)       # cuándo mira la pizarra
+_MINUTOS_DT_PIZARRA = {
+    0: (46, 70),
+    1: MINUTOS_DT,
+    2: (8, 14, 20, 26, 32, 39, 46, 51, 56, 61, 65, 70, 74, 79, 83),
+}
+
+
+def minutos_dt() -> tuple:
+    """Minutos en los que el DT rival mira la pizarra según la regla editable."""
+    from alpha_football import reglas
+    return _MINUTOS_DT_PIZARRA.get(reglas.de('pizarra'), MINUTOS_DT)
+
+
 DESCANSO = 46                           # en el vestuario hay tiempo de pensar: casi siempre sale con algo distinto
 CAPAZ_DESCANSO = 0.92
 MEJORA_DT = 0.035                       # menos que esto no vale la pena
@@ -569,6 +582,14 @@ def _porque(cambio: dict, p: dict, mio: dict) -> str:
 
 
 MAX_CONSEJOS = 5                        # veces que le puedes hacer caso en un partido
+
+
+def max_consejos() -> int:
+    """Tope de consejos que puedes seguir en un partido (regla editable)."""
+    from alpha_football import reglas
+    return int(reglas.de('consejos'))
+
+
 ACIERTA = (0.45, 0.6, 0.75, 0.85, 0.95)  # qué tan seguido da con lo mejor, según el nivel de la Sala de análisis
 _OBSERVA = {
     ('linea', 1): "Adelantaron la línea: hay espacio a su espalda.", ('linea', 0): "Pusieron la línea a media altura: ya no hay tanto espacio.",
@@ -696,7 +717,7 @@ def banca(ctx: Any, local: Any, visitante: Any, lado_user: str, ventaja: int, mi
     mio, suyo = (local, visitante) if lado_user == 'l' else (visitante, local)
     yo, el = _lado_plan(ctx, lado_user, mio), _lado_plan(ctx, otro, suyo)
     clave = getattr(ctx.ambiente, 'clave', '') or f"{local.nombre}|{visitante.nombre}"
-    lista = [] if usados >= MAX_CONSEJOS else consejos(yo, el, ventaja, minuto, nivel=nivel, semilla=f"banca|{clave}|{usados}|{minuto // 15}")
+    lista = [] if usados >= max_consejos() else consejos(yo, el, ventaja, minuto, nivel=nivel, semilla=f"banca|{clave}|{usados}|{minuto // 15}")
     return {'lectura': lectura(el[1], el[2], yo[3]), 'consejos': lista,
             'puede_doler': [f"{c['titulo']}: {c['porque']}." for c in lista]}
 
