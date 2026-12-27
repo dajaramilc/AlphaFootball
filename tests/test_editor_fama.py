@@ -259,6 +259,22 @@ def test_devolver_un_puesto_sin_editar_no_borra_nada():
     assert j['posicion'] == 'MED' and ED.valor({}, 'jugadores', j, 'historia') == 94
 
 
+def test_el_pasado_viaja_con_el_tecnico():
+    from alpha_football.ui import editor_datos as D
+    club, db = _club(dt_nombre="Pepe Prueba", dt_calif=70), {'_dts_libres': []}
+    ED.fijar(db, 'dts', club, 'huella', 95)
+    D.quitar_dt(db, club)
+    assert db['_dts_libres'][0]['huella'] == 95 and ED.valor(db, 'dts', club, 'huella') is None
+    D.asignar_dt(db, club, 0)
+    assert ED.valor(db, 'dts', club, 'huella') == 95
+
+
+def test_un_libre_no_tiene_hinchada():
+    j = _jugador(1)
+    assert [c['clave'] for c in ED.campos({'_libres': [j]}, 'jugadores', 'fama', j)] == ['historia']
+    assert len(ED.campos({}, 'jugadores', 'fama', j)) == 3
+
+
 def test_la_regla_de_camisetas_manda():
     from alpha_football import paises
     eq, viejo = Equipo.from_dict(_club(jugadores=[_jugador(1)])), paises._overrides

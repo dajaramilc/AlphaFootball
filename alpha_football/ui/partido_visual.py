@@ -620,7 +620,7 @@ def segundo_entrenador(screen, banca: Optional[dict], cambiaron: bool, mouse_pos
         return
     if usados >= tope:
         M.texto(screen, "Ya te dije todo.", (z.centerx, z.y + 124), 32, 'titulo', M.TINTA, 'center')
-        M.texto(screen, f"Fueron {tope} consejos. Ahora decides tú.", (z.centerx, z.y + 156), 17, 'texto', M.GRIS, 'center')
+        M.texto(screen, f"{'Fue un consejo' if tope == 1 else f'Fueron {tope} consejos'}. Ahora decides tú.", (z.centerx, z.y + 156), 17, 'texto', M.GRIS, 'center')
         return
     if not banca['consejos']:
         M.texto(screen, "Vamos bien así.", (z.centerx, z.y + 124), 32, 'titulo', M.TINTA, 'center')
