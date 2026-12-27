@@ -477,8 +477,10 @@ def _dt_libre_de(club: dict) -> dict:
     if not nombre:
         from alpha_football.entrenadores import nombre_generado
         nombre = nombre_generado(random.Random())
-    return {'nombre': nombre, 'estilo': estilo, 'calif': calif,
-            'nacionalidad': str(club.get('dt_nacionalidad', '') or ''), 'edad': int(club.get('dt_edad') or 0)}
+    dt = {'nombre': nombre, 'estilo': estilo, 'calif': calif,
+          'nacionalidad': str(club.get('dt_nacionalidad', '') or ''), 'edad': int(club.get('dt_edad') or 0)}
+    huella = edicion.valor({}, 'dts', club, 'huella')
+    return {**dt, 'huella': huella} if huella else dt
 
 
 def quitar_dt(db: dict, club: dict) -> bool:
@@ -488,6 +490,7 @@ def quitar_dt(db: dict, club: dict) -> bool:
     db.setdefault('_dts_libres', []).append(_dt_libre_de(club))
     for k in ('dt_nombre', 'dt_estilo', 'dt_calif', 'dt_nacionalidad', 'dt_edad'):
         club.pop(k, None)
+    edicion.fijar({}, 'dts', club, 'huella', None)              # su pasado se va con él
     club['dt_sin'] = True
     return True
 
@@ -505,6 +508,7 @@ def asignar_dt(db: dict, club: dict, idx_libre: int) -> bool:
     club['dt_calif'] = int(nuevo.get('calif') or 0)
     club['dt_nacionalidad'] = str(nuevo.get('nacionalidad', '') or '')
     club['dt_edad'] = int(nuevo.get('edad') or 0)
+    edicion.fijar({}, 'dts', club, 'huella', nuevo.get('huella') or None)
     club.pop('dt_sin', None)
     if saliente:
         libres.append(saliente)

@@ -341,7 +341,7 @@ def _campos_reglas(pagina: str) -> list:
                "Como viene: normal", "Con «Mucho», revisa la pizarra unas quince veces por partido."),
         _campo('mantenimiento', "Mantener el club", 'opcion',
                [(n, f"{n} %") for n in (0, 10, 15, 20, 25, 30, 40, 50, 60)], 0, 60,
-               "Como viene: 25 %", "De los ingresos, al año. No aplica en la economía holgada. Cambia desde la próxima temporada."),
+               "Como viene: 25 %", "De los ingresos, al año. No aplica en la economía holgada. En tu club, desde la próxima temporada."),
         _campo('ultimo_baile', "Último baile", 'opcion',
                [(1, "Sí"), (0, "No")], 0, 1,
                "Como viene: sí", "Una estrella mayor o en mal nivel acepta un club más modesto."),
@@ -356,7 +356,9 @@ def campos(db: dict, seccion: str, pagina: str, ficha) -> list:
         if seccion == 'clubes':
             return _campos_club(db, pagina, ficha)
         if seccion == 'jugadores':
-            return _campos_jugador(pagina, ficha)
+            salida = _campos_jugador(pagina, ficha)
+            libre = pagina == 'fama' and any(ficha is x for x in db.get('_libres') or ())
+            return salida[:1] if libre else salida              # sin club no hay hinchada que lo quiera
         if seccion == 'dts':
             return _campos_dt(pagina)
         if seccion == 'ligas':
