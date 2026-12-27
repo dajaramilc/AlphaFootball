@@ -64,6 +64,14 @@ class Pantalla(str, Enum):
     COPA = "copa"
     CAREER = "career"  # Historial de carrera
 
+# El techo que tuvo de verdad: bases editadas y partidas viejas lo traían pegado a su media (85 u 86)
+_TECHOS = {("Neymar", "Duro-en-fiesta"): 92}
+
+
+def techo_real(nombre: str, apellido: str, potencial: int) -> int:
+    return _TECHOS.get((nombre, apellido), potencial) if potencial in (85, 86) else potencial
+
+
 @dataclass
 class Jugador:
     """
@@ -302,7 +310,7 @@ class Jugador:
             # v0.8.x: potencial (techo de OVR). 0 = "sin calcular" → se derivará perezoso
             # en `asignar_valores_iniciales` o al aplicar el primer desarrollo. Tolerante:
             # saves viejos sin la clave cargan con 0 sin romper.
-            potencial = int(datos.get("potencial", 0))
+            potencial = techo_real(str(datos.get("nombre", "")), str(datos.get("apellido", "")), int(datos.get("potencial", 0)))
             # v0.7: penales (si falta, se deriva de técnica/mental) y vallas invictas.
             penales = int(datos.get("penales", 0)) or ((tecnica + mental) // 2)
             porterias_cero = int(datos.get("porterias_cero", 0))

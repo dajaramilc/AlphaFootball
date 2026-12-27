@@ -29,7 +29,7 @@ BASES_ANTERIORES = {'8257baa031e1465b3023df4a3e5b111b', 'a86703aec68e93bdfa441ee
                     'c893711b66063af7d515f1c4a039f5d4', '97b56c14fce1fb4050f287904fb3ab90',
                     '6c7e757f412ab9a72f2a75ba092285a4', '66269145cacaf12d6093fecc5116383d',
                     'ccf1e7ff4ff0938480951d7e0c9438f5', 'def158dd9a4a7ef5c576828fedb85947',
-                    '49dda6f225ca56ed9a081aa5f1b3431a'}
+                    '49dda6f225ca56ed9a081aa5f1b3431a', '191caad47c8ed1128ddad8ecced09989'}
 # md5 (sin \r) de la lista de enlaces que traían las versiones hasta la 0.6.0.3: la cambian las canciones del juego
 LISTA_ANTERIOR = '4c58f39b71121cf00076b4d8fafb6397'
 

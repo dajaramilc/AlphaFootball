@@ -114,6 +114,7 @@ def _backfill_potenciales(db: dict) -> None:
     try:
         import random
         from alpha_football.desarrollo import calcular_potencial
+        from alpha_football.models import techo_real
     except Exception as e_imp:
         logger.error(f"No se pudo importar calcular_potencial para el editor: {e_imp}")
         return
@@ -124,6 +125,7 @@ def _backfill_potenciales(db: dict) -> None:
             for j in equipo.get('jugadores', []):
                 try:
                     if j.get('potencial'):
+                        j['potencial'] = techo_real(j.get('nombre'), j.get('apellido'), j['potencial'])
                         continue
                     ovr = int(j.get('overall') or 0)
                     if not ovr:

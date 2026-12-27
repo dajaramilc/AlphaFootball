@@ -54,7 +54,7 @@ def carita(s, c: tuple, r: int, animo: int) -> None:
 def tipo_de_pista(p: str) -> str:
     if p.startswith("Promet"):
         return 'promesa'
-    return 'riesgo' if p.startswith(("Riesgo", "Ojo", "Cae mal", "Suena")) else 'gusta'
+    return 'riesgo' if p.startswith(("Riesgo", "Ojo", "Le molesta", "Suena")) else 'gusta'
 
 
 def icono_pista(s, cual: str, c: tuple, color: tuple, r: int = 8) -> None:
@@ -328,7 +328,7 @@ def _cabecera(s, medio: str, w: int, colores: tuple) -> int:
         pildora = pygame.Rect(w - 114, 26, 92, 32)
         pygame.draw.rect(s, color, pildora, border_radius=4)
         pygame.draw.rect(s, M.TINTA, pildora, 2, border_radius=4)
-        M.texto(s, "90' DATA", pildora.center, 18, 'negrita', tinta, 'center')
+        M.texto(s, "90' DATOS", pildora.center, 18, 'negrita', tinta, 'center')
         pygame.draw.rect(s, M.TINTA, (0, 82, w, 24))
         for sep in (160, w - 140):
             pygame.draw.line(s, color, (sep, 85), (sep, 103), 2)

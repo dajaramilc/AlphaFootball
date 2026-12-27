@@ -89,7 +89,7 @@ def test_numeros_escape_y_saltar():
     cuadro(e)
     assert any(b['texto'] == "Saltar y quedar mal" for b in NAV.blancos()), "avisa que a la prensa no le gusta"
     cuadro(e, [_tecla(pygame.K_ESCAPE)])
-    assert not PO.activo(e) and set(P.trato(e).values()) == {46}
+    assert not PO.activo(e) and sorted(P.trato(e).values()) == [46] * 3 + [50] * 6
 
 
 def test_raton_de_principio_a_fin():

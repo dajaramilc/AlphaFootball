@@ -6,6 +6,8 @@
 
 - Editor: página «Estatus» en jugadores (lugar en la historia, nivel de líder, cariño de la hinchada, formado en el club) y técnicos, con vista previa; y sección «Reglas» (consejos por partido, cuánto cambia el rival, costo del club, último baile y camisetas de las estrellas).
 - Liderazgo revisado jugador por jugador (6.845): ya no sale de un sorteo. Neymar siempre es Mariscal. La cinta lo sube.
+- Rueda de prensa con nueve diarios que rotan: van tres por rueda y cada uno manda a uno de sus tres periodistas (27 caras). Cada diario tiene su tema, su portada, sus preguntas y las respuestas que le gustan o le molestan; pasa el ratón por su letrero para verlo.
+- Neymar tiene techo de 92, también en partidas empezadas.
 - Pausar justo al caer un gol ya no cierra la página del gol.
 - La ficha del jugador abre sin nada elegido y explica el estatus en un recuadro pequeño, arriba a la derecha.
 - Rangos con nombres nuevos. Fama: Leyenda mundial, Mito, Crack, Estrella, Conocido, De la casa y Poco conocido. Hinchada: Intocable, Querido, Aplaudido, Indiferente y Resistido. Líder: Líder ALPHA, Mariscal, Capitán, Referente, Con voz y Callado.
