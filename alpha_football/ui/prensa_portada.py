@@ -543,10 +543,10 @@ def dibujar(screen, estado: dict, ov: dict, gente: list, mouse_pos, t: float) ->
         s.blit(pygame.transform.smoothscale(chica, s.get_size()), (0, 0))
         s.fill((104, 104, 112), special_flags=pygame.BLEND_RGB_MULT)
         return s
-    screen.blit(M.capa(('prensa cierre', talla, club), fondo), (0, 0))
+    screen.blit(M.capa(('prensa cierre', talla, club, tuple(cuales)), fondo), (0, 0))
     M.cabecera(screen, "La portada de mañana", mouse_pos, {-1: "Tus palabras salieron torcidas", 0: "Contaron lo que dijiste", 1: "Hoy te trataron bien"}[favorable], r_volver=None)
     clave = ('prensa portada', ov.get('clave'), ov.get('fase'), cierre['titular'], favorable, medio,
-             str(cierre.get('periodista') or ''), tuple(p.clave for p, _b in gente))
+             str(cierre.get('periodista') or ''), str(cierre.get('cuerpo') or ''), talla, tuple(p.clave for p, _b in gente))
 
     def pagina():
         s = _pagina(estado, ov, gente)

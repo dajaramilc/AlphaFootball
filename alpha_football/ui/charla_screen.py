@@ -352,14 +352,59 @@ def _resultado(screen, d: dict, mouse_pos) -> None:
 
 # al vestuario se entra a oscuras: se apaga lo que había, una frase sobre negro y se prende la escena
 APAGA, FRASE, PRENDE, LISTO = 700, (520, 1850), 1750, 2550
+ESPERA, TOPE = 1500, 10_000             # con la frase encendida se espera a que estén todos dibujados; pasado el tope se entra igual
+
+
+def _escena(d: dict) -> tuple:
+    """(clave, movimientos) de lo que se ve ahora en el vestuario."""
+    res = d['res']
+    tono = (CH.FINALES[res['tono']][2] if d['momento'] == 'final' else res['tono']) if res else None
+    reac = d['reac'] if res else {}
+    return (('charla', d['dt'].clave, tuple(p.clave for p in d['gente']), tono, tuple(reac.items()), d.get('sit'), res['tono'] if res else None),
+            _actuar(d, tono, reac))
+
+
+def _alistar(d: dict) -> bool:
+    """Manda a pintar el vestuario, el técnico y todos los jugadores; True cuando no falta nadie."""
+    clave, actuar = _escena(d)
+    frente, espaldas = _repartir(d)
+    talla, tam = d.get('talla', ''), R_ESCENA.inflate(-6, -6).size
+
+    def quieto():
+        try:
+            M.capa(('vestuario', talla), lambda: _vestuario(talla))
+            M.capa(('charla lejos', tam), lambda: _velo(tam, 60))
+            M.capa(('charla penumbra', tam), lambda: _penumbra(tam))
+            for _i, p, (x, _y, _z) in espaldas:
+                _de_espaldas(p, None, x > DT[0], d.get('sit'))
+        finally:
+            d['fondo_listo'] = True
+    if not d.get('fondo_listo'):
+        V.encargar(('charla fondo', id(d)), quieto, 0)
+    if not d.get('revisada'):                                     # las piezas pueden haber salido de la memoria desde la última charla
+        d['revisada'] = True
+        with marioneta._CANDADO:
+            if not all((p.clave, espejo) in marioneta._GUARDADAS
+                       for p, espejo in [(_dt(d, None, 0)[0], False)] + [(p, x > DT[0]) for _i, p, (x, _y, _z) in frente]):
+                VV._LISTAS.discard(clave)
+    lista = VV.alistar(clave, actuar, 2400, 0)
+    return lista and bool(d.get('fondo_listo'))
 
 
 def _entrar(screen, d: dict, estado: dict, teclas: list, clic, mouse_pos) -> bool:
-    """Un cuadro de la entrada; True cuando ya se puede hablar. Cualquier tecla o clic la salta."""
-    e = d.setdefault('entrada', {'desde': pygame.time.get_ticks(), 'foto': screen.copy(), 'latidos': 0})
-    t = pygame.time.get_ticks() - e['desde']
-    if not estado.get('animaciones', True) or M.LECTURA['quieto'] or (t > 150 and (teclas or clic)) or t >= LISTO:
-        d['desde'], e['foto'] = pygame.time.get_ticks(), None
+    """Un cuadro de la entrada; True cuando ya se puede hablar. Cualquier tecla o clic la salta,
+    pero la luz nunca se prende con el vestuario a medio dibujar."""
+    e = d.setdefault('entrada', {'desde': pygame.time.get_ticks(), 'inicio': pygame.time.get_ticks(), 'foto': screen.copy(), 'latidos': 0})
+    ahora = pygame.time.get_ticks()
+    if not e.get('todos'):
+        e['todos'] = _alistar(d) or ahora - e['inicio'] >= TOPE
+    t = ahora - e['desde']
+    if t >= ESPERA and not e['todos']:                            # el reloj de la entrada se detiene en negro
+        t, e['desde'] = ESPERA, ahora - ESPERA
+    quieto = not estado.get('animaciones', True) or M.LECTURA['quieto']
+    e['salta'] = e.get('salta') or quieto or (t > 150 and bool(teclas or clic))
+    if (e['salta'] and e['todos']) or t >= LISTO:
+        d['desde'], e['foto'] = ahora, None
         _dibujar(screen, d, estado, mouse_pos)
         return True
     navegacion.modal()
@@ -369,7 +414,7 @@ def _entrar(screen, d: dict, estado: dict, teclas: list, clic, mouse_pos) -> boo
         sonidos.tocar('latido')
     if t < PRENDE:
         screen.blit(e['foto'], (0, 0))
-        velo = min(1.0, t / APAGA)
+        velo = 1.0 if e['salta'] else min(1.0, t / APAGA)
     else:
         _dibujar(screen, d, estado, mouse_pos)
         velo = 1 - (t - PRENDE) / (LISTO - PRENDE)
@@ -377,7 +422,7 @@ def _entrar(screen, d: dict, estado: dict, teclas: list, clic, mouse_pos) -> boo
     negro.set_alpha(round(255 * velo))
     screen.blit(negro, (0, 0))
     a, b = FRASE
-    luz = max(0.0, min(1.0, (t - a) / 300, (b - t) / 250))
+    luz = 1.0 if e['salta'] else max(0.0, min(1.0, (t - a) / 300, (b - t) / 250))
     if luz:
         gris = round(255 * luz)
         M.texto(screen, d['oscuras'], (screen.get_width() // 2, screen.get_height() // 2), 58, 'titulo', (gris,) * 3, 'center', 1100)
@@ -436,8 +481,7 @@ def _dibujar(screen, d: dict, estado: dict, mouse_pos) -> None:
     adentro = R_ESCENA.inflate(-6, -6)
     tono = (CH.FINALES[res['tono']][2] if final else res['tono']) if res else None
     reac = d['reac'] if res else {}
-    actuar = _actuar(d, tono, reac)
-    clave = ('charla', d['dt'].clave, tuple(p.clave for p in d['gente']), tono, tuple(reac.items()), d.get('sit'), res['tono'] if res else None)
+    clave, actuar = _escena(d)
     antes = screen.get_clip()
     screen.set_clip(adentro)
     if VV.alistar(clave, actuar, 2400) or d.get('viva'):

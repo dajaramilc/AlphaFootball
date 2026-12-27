@@ -537,6 +537,10 @@ def _aplicar_estado_cargado(estado: dict, loaded) -> bool:
                 from alpha_football.desarrollo import migrar_potencial_jovenes
                 migrar_potencial_jovenes([e for l, _t, _d in ligas_de_la_partida(estado) for e in l.equipos])
                 estado['datos_carrera']['potencial_v238'] = True
+            if not estado['datos_carrera'].get('techo_neymar'):
+                from alpha_football.desarrollo import migrar_techo_neymar
+                migrar_techo_neymar([e for l, _t, _d in ligas_de_la_partida(estado) for e in l.equipos])
+                estado['datos_carrera']['techo_neymar'] = True
         except Exception as e_eco:
             logger.error(f"No se pudo preparar la economía de la partida: {e_eco}")
 
@@ -1265,6 +1269,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                         asignar_presupuestos_realistas(estado, incluir_usuario=True)
                         estado['datos_carrera']['presupuestos_v237'] = True
                         estado['datos_carrera']['potencial_v238'] = True  # ya nace con la tabla nueva
+                        estado['datos_carrera']['techo_neymar'] = True    # vale lo que diga la base
                         estado['datos_carrera']['plantillas_v250'] = True  # ya nace con la plantilla completa
                         from alpha_football.retiros import asignar_nacionalidades
                         asignar_nacionalidades(estado)

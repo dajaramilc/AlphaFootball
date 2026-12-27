@@ -126,6 +126,43 @@ def test_titulares_propios_y_de_tono():
         assert vistos == {False, True}
 
 
+def test_hablan_todos_y_el_molesto_no_abre():
+    e = _estado()
+    with patch.object(E, 'BANCO_DIARIOS', _banco()):
+        for i in range(30):
+            conf = _armar(e, i)
+            if len(conf['preguntas']) == 3:
+                assert {q['medio'] for q in conf['preguntas']} == set(conf['medios'])
+            for m in P.MEDIOS:
+                e['datos_carrera']['prensa']['medios'][m]['trato'] = 10 if i % 2 else 50
+            reclamo = e['datos_carrera']['prensa']['asientos'][f'{i}:pre']['reclamo']
+            assert not reclamo or conf['preguntas'][0]['medio'] != reclamo
+
+
+def test_copa_por_penales_no_es_un_empate():
+    e = _estado()
+    q = {'texto': 'Motivo', 'respuestas': {'humilde': 'Bien'}}
+    conf = {'clave': 'copa', 'fase': 'post', 'motivo': 'copa_final', 'resultado': 'empata', 'club': 'Club', 'rival': 'Rival',
+            'habla': 'dt', 'pregunta': q, 'respuesta': None}
+    with patch.object(E, 'BANCO_DIARIOS', _banco()):
+        E.armar(e, conf, {}, q, 'gana')
+    assert [' gana ' in x['texto'] for x in conf['preguntas'] if x.get('propia')] == [True]
+
+
+def test_si_habla_un_jugador_nadie_reclama():
+    e = _estado(); _armar(e, 0)
+    for m in P.MEDIOS:
+        e['datos_carrera']['prensa']['medios'][m]['trato'] = 10
+    conf = {'clave': '1', 'fase': 'pre', 'habla': 'jugador'}
+    assert E._asientos(e['datos_carrera']['prensa'], conf, E.random.Random(1))[2] == ''
+
+
+def test_periodista_se_recupera_por_su_nombre():
+    from alpha_football.ui import prensa_sala as PS
+    conf = {'medios': ['datos'], 'preguntas': [{'medio': 'datos', 'periodista': "Iker Porcentaje"}, {'medio': 'humor', 'periodista': "Lola Carcajada"}]}
+    assert PS.presentes(conf) == P.presentes(conf) and P.presentes(conf)[:2] == [('datos', 2), ('humor', 1)]
+
+
 if __name__ == '__main__':
     fallos = 0
     for nombre, f in sorted(globals().items()):

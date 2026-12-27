@@ -175,9 +175,11 @@ def _asientos(pr: dict, conf: dict, rng) -> tuple:
     orden = rng.sample(candidatos, len(candidatos))
     orden.sort(key=lambda m: edades.get(m) if type(edades.get(m)) is int else -1)
     molestos = [m for m in orden if pr['medios'][m]['trato'] <= TRATO_MALO]
-    reclamo = min(molestos, key=lambda m: pr['medios'][m]['trato']) if molestos else ''
+    reclamo = min(molestos, key=lambda m: pr['medios'][m]['trato']) if molestos and conf.get('habla') != 'jugador' else ''      # se le reclama al técnico
     elegidos = ([reclamo] if reclamo else []) + [m for m in orden if m != reclamo][:POR_RUEDA - bool(reclamo)]
     rng.shuffle(elegidos)
+    if elegidos[0] == reclamo:                                    # la primera pregunta es de otro
+        elegidos.append(elegidos.pop(0))
     turno = pr.get('turno_rueda')
     turno = turno + 1 if type(turno) is int and turno >= 0 else 1
     gente = {}
@@ -234,7 +236,8 @@ def armar(estado: dict, conf: dict, ctx: dict, pregunta_motivo: dict, clave_banc
                 return False
             vistas.add(q['texto'])
             usa = bool(q.get('usa_jugador'))
-            medio = medio or medios[len(lista) % len(medios)]
+            ya = [p['medio'] for p in lista]
+            medio = medio or min(medios, key=ya.count)                      # el que menos ha preguntado
             lista.append(dict(q, jugador=ctx.get('jugador', '') if usa else '',
                               jugador_id=ctx.get('jugador_id', '') if usa else '',
                               medio=medio, periodista=MEDIOS[medio]['periodistas'][gente[medio]], recuerda=recuerda))
@@ -265,6 +268,8 @@ def armar(estado: dict, conf: dict, ctx: dict, pregunta_motivo: dict, clave_banc
             if len(lista) < total:
                 azar_propia = random.Random(f"{conf['clave']}:{fase}:propia")
                 rueda = pr['asientos'][str(conf['clave']) + ':' + str(fase)]
+                # en una copa manda cómo quedó la llave: ganar por penales no es «un empate»
+                fase_banco = 'pre' if fase != 'post' else '' if clave_banco == 'campeon_sin_ganar' else clave_banco if clave_banco in ('gana', 'empata', 'pierde') else resultado
                 propia = rueda.get('propia')
                 if not isinstance(propia, dict):
                     usadas = pr.get('preguntas_diarios')
@@ -273,10 +278,9 @@ def armar(estado: dict, conf: dict, ctx: dict, pregunta_motivo: dict, clave_banc
                     ya = {q['medio'] for q in lista}
                     candidatos = sorted(azar_propia.sample(medios, len(medios)), key=lambda m: m in ya)      # mejor quien no ha preguntado
                     for medio in candidatos:
-                        banco = BANCO_DIARIOS.get(medio, {}).get(resultado if fase == 'post' else 'pre', [])
+                        banco = BANCO_DIARIOS.get(medio, {}).get(fase_banco, [])
                         if not isinstance(banco, list) or not banco:
                             continue
-                        fase_banco = resultado if fase == 'post' else 'pre'
                         clave_usadas = medio + ':' + str(fase_banco)
                         vistos = usadas.get(clave_usadas)
                         vistos = vistos if isinstance(vistos, list) else []
@@ -334,7 +338,12 @@ def _normalizar(conf: dict) -> dict:
             medios.append(m)
     gente = conf.get('gente') if isinstance(conf.get('gente'), dict) else {}
     conf['medios'] = medios
-    conf['gente'] = {m: gente[m] if type(gente.get(m)) is int and 0 <= gente[m] < len(MEDIOS[m]['periodistas']) else 0 for m in medios}
+    quien = {q.get('medio'): q.get('periodista') for q in conf['preguntas'] if isinstance(q, dict) and isinstance(q.get('medio'), str)}
+    conf['gente'] = {}
+    for m in medios:
+        nombres = MEDIOS[m]['periodistas']
+        conf['gente'][m] = gente[m] if type(gente.get(m)) is int and 0 <= gente[m] < len(nombres) else \
+            nombres.index(quien[m]) if quien.get(m) in nombres else 0
     conf.setdefault('i', 0)
     conf.setdefault('dadas', [])
     conf.setdefault('cierre', None)
@@ -708,9 +717,11 @@ def _cerrar(estado: dict, conf: dict) -> None:
         formas = (_TORCIDOS if favorable < 0 else _FAVORABLES)[tono]
         opciones = TITULARES.get(medio, {}).get('malo' if favorable < 0 else 'bueno', [])
         azar = random.Random(f"{conf['clave']}:{conf['fase']}:titular")
-        if isinstance(opciones, list) and opciones and azar.choice((True, False)):
+        if not es_jugador and isinstance(opciones, list) and opciones and azar.choice((True, False)):
             formas = azar.choice(opciones)
-        titular = _n.titular(formas.format(q=sujeto), formas.format(q=conf['orador'] if es_jugador else club))
+            titular = _n.titular(formas.format(q=sujeto), formas.format(q="El técnico"))
+        else:
+            titular = _n.titular(formas.format(q=sujeto), formas.format(q=conf['orador'] if es_jugador else club))
         extra_pop = _popularidad(estado, -.5 if favorable < 0 else .3, conf)
     elif es_jugador and tono in ('motivador', 'provocador', 'humilde', 'agresivo'):
         titular = P._titular_de_jugador(tono, club, rival_nombre, conf['orador'])

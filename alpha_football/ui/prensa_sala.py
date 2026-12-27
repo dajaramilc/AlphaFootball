@@ -85,7 +85,7 @@ def presentes(ov: dict) -> list:
                 if isinstance(k, str) and k in PG.DIARIOS and k not in medios:
                     medios.append(k)
         # Si no viene ov['medios'] (p. ej. antes de guardar ese campo), recupera los medios de las preguntas
-        if not medios and isinstance(datos.get('preguntas'), list):
+        if len(medios) < len(ASIENTOS) and isinstance(datos.get('preguntas'), list):
             for q in datos['preguntas']:
                 k = q.get('medio') if isinstance(q, dict) else None
                 if isinstance(k, str) and k in PG.DIARIOS and k not in medios:

@@ -13,6 +13,7 @@ import gzip
 import hashlib
 import logging
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -23,6 +24,7 @@ NOMBRE = 'AlphaFootball'
 # Archivos que vienen con el juego y que el jugador puede modificar: se copian solo la primera vez
 SEMILLAS = ('alpha_football_edited_db.json', 'musica.txt')
 _MARCA_SEMBRADO = '.sembrado'
+_MARCA_TECHO = '.techo_neymar'
 BASE_EDITADA = SEMILLAS[0]
 # md5 (sin \r) de las bases que salieron con versiones anteriores: quien tenga una de estas no la ha editado
 BASES_ANTERIORES = {'8257baa031e1465b3023df4a3e5b111b', 'a86703aec68e93bdfa441eeae8d97f68',
@@ -170,11 +172,31 @@ def renombrar_clubes(carpeta: Path) -> bool:
         return False
 
 
+def subir_techo_neymar(carpeta: Path) -> bool:
+    """Una sola vez: la base con cambios del jugador traía a Neymar con techo 85. La marca respeta lo que se edite después."""
+    final, marca = Path(carpeta) / BASE_EDITADA, Path(carpeta) / _MARCA_TECHO
+    try:
+        if marca.exists() or not final.exists():
+            return False
+        crudo = final.read_bytes()
+        nuevo = re.sub(rb'("nombre": "Neymar",\s*"apellido": "Duro-en-fiesta"[^{}]*?"potencial": )8[56]\b', rb'\g<1>92', crudo, count=1)
+        if nuevo != crudo:
+            temporal = final.with_name(BASE_EDITADA + '.tmp')
+            temporal.write_bytes(nuevo)
+            os.replace(temporal, final)
+        marca.write_text('1\n', encoding='utf-8')
+        return nuevo != crudo
+    except OSError as e:
+        logger.error(f"rutas: no se pudo subir el techo de Neymar: {e}")
+        return False
+
+
 def preparar() -> None:
     """Llamar al arrancar, antes de leer o escribir datos."""
     if not congelado():
         renovar_base(raiz_juego())
         renombrar_clubes(raiz_juego())
+        subir_techo_neymar(raiz_juego())
         return
     _restaurar_librerias()
     _buscar_certificados()
@@ -185,4 +207,5 @@ def preparar() -> None:
     renovar_base(destino)
     renovar_lista(destino)
     renombrar_clubes(destino)
+    subir_techo_neymar(destino)
     os.chdir(destino)
