@@ -3,6 +3,7 @@
 import gzip, json, os, sys, tempfile
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RAIZ)
+sys.path.insert(0, os.path.join(RAIZ, 'tests'))
 os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')
 from alpha_football import capitan as K, edicion as ED, noticias as N  # noqa: E402
 from alpha_football.aspecto import normal  # noqa: E402
@@ -88,6 +89,36 @@ def test_el_mito_se_escribe_bien():
     assert N.nombrar("El gol de X vale", "X", "el mito") == "El gol del mito X vale"
     assert N.nombrar("X vuelve", "X", "el crack") == "El crack X vuelve"
     assert N.nombrar("Quiere a X", "X", "la leyenda") == "Quiere a la leyenda X"
+
+
+def test_la_explicacion_no_estorba():
+    """Al abrir la ficha nada sale señalado, ni con el ratón justo encima; al moverlo, la explicación va arriba a la derecha."""
+    import pygame
+    tabla = K._de_la_tabla
+    import test_capitan as TC                               # apaga la tabla al importarse
+    K._de_la_tabla = tabla
+    from alpha_football.ui import ficha_jugador as FJ, navegacion as NAV
+    e, mi = TC._nueva()
+    TC.T.abrir('plantilla_screen', e)
+    e['plantilla_sel'], e['plantilla_centrar'], e['plantilla_ficha'] = 0, True, True
+    vistos, pinta, raton, pos = [], FJ.dibujar_recuadro, pygame.mouse.get_pos, [(0, 0)]
+    FJ.dibujar_recuadro = lambda sc: (vistos.append(FJ._recuadro), pinta(sc))
+    pygame.mouse.get_pos = lambda: pos[0]
+    try:
+        TC.cuadro(e)
+        casilla = next(b['rect'] for b in NAV.blancos() if b.get('informa'))
+        assert not NAV.enfocado().get('informa')
+        e['plantilla_ficha'], pos[0] = False, casilla.center
+        TC.cuadro(e)
+        e['plantilla_ficha'] = True
+        for _ in range(3):
+            TC.cuadro(e)
+        assert not any(vistos), vistos
+        pos[0] = (casilla.centerx + 3, casilla.centery)
+        TC.cuadro(e)
+        assert vistos[-1] and FJ._marco.width
+    finally:
+        FJ.dibujar_recuadro, pygame.mouse.get_pos = pinta, raton
 
 
 if __name__ == '__main__':

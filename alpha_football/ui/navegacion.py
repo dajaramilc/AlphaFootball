@@ -55,7 +55,7 @@ SIN_ESPACIO = {'menu', 'edit_screen', 'negociacion_screen', 'ofertas_screen', 'o
 def registrar(rect, texto: str = '', **datos) -> None:
     """Un botón dibujado. Datos: principal, forzar (el foco salta ahí al aparecer), fila=<lista>, sel,
     primera, ultima, enter (Enter llega a la pantalla), al_enfocar (en vez del clic al enfocar la fila),
-    pestana=<grupo>, activa, campo='texto'|'num', ok_enter, der=<rect al que lleva →>."""
+    informa (solo explica algo: nunca es el foco inicial), pestana=<grupo>, activa, campo='texto'|'num', ok_enter, der=<rect al que lleva →>."""
     try:
         r = pygame.Rect(rect)
         for b in _cuadro.blancos:
@@ -191,6 +191,9 @@ def vecino(blancos: list, origen: pygame.Rect, dx: int, dy: int):
 
 
 def _principal(blancos: list) -> int:
+    if any(b.get('informa') for b in blancos) and not all(b.get('informa') for b in blancos):      # lo que solo explica no sale elegido al entrar
+        utiles = [b for b in blancos if not b.get('informa')]
+        return next(i for i, b in enumerate(blancos) if b is utiles[_principal(utiles)])
     for i, b in enumerate(blancos):
         if b.get('principal'):
             return i

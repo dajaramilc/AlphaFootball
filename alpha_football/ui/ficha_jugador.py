@@ -282,7 +282,8 @@ def dibujar_ficha(screen, rect: pygame.Rect, j, estado_txt: str = "", extra: Opt
     """Dibuja la ficha de `j` dentro de `rect` (tarjeta, o grande si el rect lo es). Retorna la y final.
     `extra`: líneas [(texto, color)] al final (p. ej. amarillas). `club`: su equipo o el nombre; sin él se busca.
     `libre`: píxeles de abajo que se quedan sin tocar (ahí van los botones de cada pantalla)."""
-    rect = pygame.Rect(rect)
+    global _marco
+    rect = _marco = pygame.Rect(rect)
     try:
         equipo = equipo_de(j, club)
         if rect.width >= ANCHO_GRANDE:
@@ -373,6 +374,8 @@ def _tarjeta(screen, rect, j, estado_txt, extra, equipo, club, libre) -> int:
 
 
 _recuadro = None                         # (casilla, clave, fila) de la señalada en este cuadro
+_marco = pygame.Rect(0, 0, 0, 0)          # la ficha del último cuadro
+_raton_al_abrir = None                    # dónde estaba el ratón al abrirla: hasta que se mueva, no señala nada
 _estatus_de = (None, 0, None)             # (jugador, cuándo, su fila): se rehace cada segundo
 
 
@@ -400,9 +403,10 @@ def _estatus(j, equipo) -> Optional[dict]:
 
 def _dibujar_estatus(screen, x: int, y: int, ancho: int, j, equipo) -> int:
     """Tres casillas: lo famoso que es, cuánto lo quieren y las camisetas que vende."""
-    global _recuadro
+    global _recuadro, _raton_al_abrir
     from alpha_football import estatus as ES
     _recuadro = None
+    raton = pygame.mouse.get_pos()
     f = _estatus(j, equipo)
     if f is None:
         return y
@@ -411,10 +415,14 @@ def _dibujar_estatus(screen, x: int, y: int, ancho: int, j, equipo) -> int:
         casillas += [(ES.texto_carino(f['carino']), f"Cariño {f['carino']}", 'carino'),
                      (f"{f['camisetas']:,}".replace(',', '.'), "Camisetas al año", 'camisetas_jugador')]
     w = (ancho - 6 * (len(casillas) - 1)) // len(casillas)
-    for i, (v, t, clave) in enumerate(casillas):
-        r = pygame.Rect(x + i * (w + 6), y, w, 52)
-        navegacion.registrar(r, t)
-        elegida = r.collidepoint(pygame.mouse.get_pos()) or navegacion.tiene_foco(r)
+    rects = [pygame.Rect(x + i * (w + 6), y, w, 52) for i in range(len(casillas))]
+    if not any(b['rect'] == rects[0] for b in navegacion.blancos()):       # se acaba de abrir
+        _raton_al_abrir = raton
+    elif raton != _raton_al_abrir:
+        _raton_al_abrir = None
+    for r, (v, t, clave) in zip(rects, casillas):
+        navegacion.registrar(r, t, informa=True)
+        elegida = (_raton_al_abrir is None and r.collidepoint(raton)) or navegacion.tiene_foco(r)
         _casilla(screen, r, v, t, elegida, px=24)
         if elegida:
             _recuadro = (r, clave, f)
@@ -422,12 +430,12 @@ def _dibujar_estatus(screen, x: int, y: int, ancho: int, j, equipo) -> int:
 
 
 def dibujar_recuadro(screen) -> None:
-    """Encima de la ficha: qué significa la casilla señalada y qué puede hacer el jugador para subirla."""
+    """Arriba a la derecha de la ficha: qué significa la casilla señalada y qué puede hacer el jugador para subirla."""
     global _recuadro
     if _recuadro is None:
         return
     from alpha_football import estatus as ES
-    (sobre, clave, f), _recuadro = _recuadro, None
+    (_, clave, f), _recuadro = _recuadro, None
     if clave == 'camisetas_jugador':
         titulo, ideas = f"{f['puesto']}.º que más vende en su club", []
         parte = round(100 * f['camisetas'] / max(1, f['total']))
@@ -441,27 +449,28 @@ def dibujar_recuadro(screen) -> None:
         else:
             titulo, texto = "Para que lo quieran más", "Cuánto lo quiere la hinchada de su club, de 0 a 100."
     barra = clave == 'fama' and 0 < f['historia'] < ES.LEYENDA
-    ls = M.lineas(texto, 392, 17)
-    alto = 48 + 21 * len(ls) + 26 * len(ideas) + (8 if ideas else 0) + (52 if barra else 0) + 10
-    r = pygame.Rect(0, 0, 424, alto)
-    r.midbottom = (sobre.centerx, sobre.y - 8)
+    ancho = 328
+    ls = M.lineas(texto, ancho, 16)
+    alto = 42 + 20 * len(ls) + 24 * len(ideas) + (8 if ideas else 0) + (52 if barra else 0) + 10
+    r = pygame.Rect(0, 0, ancho + 28, alto)
+    r.topright = (_marco.right - 18, _marco.y + 62)
     r.clamp_ip((8, 8, 1264, 686))
     pygame.draw.rect(screen, M.PAPEL, r.inflate(8, 8))
     pygame.draw.rect(screen, M.TINTA, r)
-    M.texto(screen, titulo, (r.x + 16, r.y + 23), 28, 'titulo', M.PAPEL, 'midleft', 392)
-    y = r.y + 42
+    M.texto(screen, titulo, (r.x + 14, r.y + 21), 24, 'titulo', M.PAPEL, 'midleft', ancho)
+    y = r.y + 37
     for ln in ls:
-        M.texto(screen, ln, (r.x + 16, y), 17, color=M.GRIS_CLARO)
-        y += 21
+        M.texto(screen, ln, (r.x + 14, y), 16, color=M.GRIS_CLARO)
+        y += 20
     y += 8 if ideas else 0
     for t, n in ideas:
-        M.texto(screen, t[0].upper() + t[1:], (r.x + 16, y + 12), 19, 'negrita', M.PAPEL, 'midleft', 330)
-        M.texto(screen, f"+{n}", (r.right - 16, y + 12), 24, 'titulo', M.PAPEL, 'midright')
-        y += 26
+        M.texto(screen, t[0].upper() + t[1:], (r.x + 14, y + 12), 17, 'negrita', M.PAPEL, 'midleft', ancho - 44)
+        M.texto(screen, f"+{n}", (r.right - 14, y + 12), 21, 'titulo', M.PAPEL, 'midright')
+        y += 24
     if barra:
-        M.texto(screen, "Camino a leyenda mundial", (r.x + 16, y + 16), 17, 'negrita', M.PAPEL, 'midleft')
-        M.texto(screen, f"{f['historia']:.0f} de {ES.LEYENDA}", (r.right - 16, y + 16), 17, 'negrita', M.PAPEL, 'midright')
-        M.barra(screen, (r.x + 16, y + 30, 392, 10), f['historia'] / ES.LEYENDA, 1.0, M.PAPEL, (80, 80, 80))
+        M.texto(screen, "Camino a leyenda mundial", (r.x + 14, y + 16), 16, 'negrita', M.PAPEL, 'midleft')
+        M.texto(screen, f"{f['historia']:.0f} de {ES.LEYENDA}", (r.right - 14, y + 16), 16, 'negrita', M.PAPEL, 'midright')
+        M.barra(screen, (r.x + 14, y + 30, ancho, 10), f['historia'] / ES.LEYENDA, 1.0, M.PAPEL, (80, 80, 80))
 
 
 def _titulo(screen, t: str, x: int, y: int, ancho: int) -> int:
