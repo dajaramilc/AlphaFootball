@@ -87,6 +87,16 @@ def _edad_por_nombre(nombre: str) -> int:
     return random.Random(f"edad-dt-{nombre}").randint(38, 68)
 
 
+def _huella(x) -> int:
+    if isinstance(x, bool):
+        return 0
+    try:
+        n = int(x)
+    except (TypeError, ValueError):
+        return 0
+    return max(0, min(100, n))
+
+
 def _nuevo(estado: dict, nombre: str, estilo: str, calif: int, interino: bool = False,
            sueldo_anual: Optional[int] = None, nacionalidad: str = '', edad: Optional[int] = None,
            ex_jugador: bool = False) -> dict:
@@ -149,19 +159,27 @@ def asegurar_dts(estado: dict) -> None:
                   or (real[1] if real and not (getattr(eq, 'extras', None) or {}).get('estilo')
                       else getattr(eq, 'estilo_dt', 'anchelottismo')))
         calif = int(getattr(eq, 'dt_calif', 0) or 0) or calif_inicial(eq)
-        asignar(estado, eq, _nuevo(estado, nombre, estilo, calif, sueldo_anual=sueldo_inicial(eq, calif),
-                                   nacionalidad=(str(getattr(eq, 'dt_nacionalidad', '') or '')
-                                                 or _nacionalidad_dt(estado, nombre, eq)),
-                                   edad=int(getattr(eq, 'dt_edad', 0) or 0)))
+        huella = _huella((getattr(eq, 'extras', None) or {}).get('dt_huella'))
+        dt = _nuevo(estado, nombre, estilo, calif, sueldo_anual=sueldo_inicial(eq, calif),
+                    nacionalidad=(str(getattr(eq, 'dt_nacionalidad', '') or '')
+                                  or _nacionalidad_dt(estado, nombre, eq)),
+                    edad=int(getattr(eq, 'dt_edad', 0) or 0), ex_jugador=bool(huella))
+        if huella:
+            dt['huella'] = huella
+        asignar(estado, eq, dt)
     if not d.get('libres_editor_ok'):          # v4.6.0: los DTs libres creados en el editor
         d['libres_editor_ok'] = True
         for x in _dts_libres_editor():
             try:
-                d['libres'].append(_nuevo(estado, str(x['nombre']), x.get('estilo', 'anchelottismo'),
-                                          max(1, min(99, int(x.get('calif', 50) or 50))),
-                                          nacionalidad=(str(x.get('nacionalidad') or '')
-                                                        or _nacionalidad_dt(estado, str(x['nombre']))),
-                                          edad=int(x.get('edad') or 0)))
+                huella = _huella(x.get('huella'))
+                dt = _nuevo(estado, str(x['nombre']), x.get('estilo', 'anchelottismo'),
+                            max(1, min(99, int(x.get('calif', 50) or 50))),
+                            nacionalidad=(str(x.get('nacionalidad') or '')
+                                          or _nacionalidad_dt(estado, str(x['nombre']))),
+                            edad=int(x.get('edad') or 0), ex_jugador=bool(huella))
+                if huella:
+                    dt['huella'] = huella
+                d['libres'].append(dt)
             except Exception as e_dl:
                 logger.error(f"DT libre del editor inválido {x}: {e_dl}")
     if not d.get('libres_reales_ok'):          # v0.4.22.0: técnicos reales sin club (una vez; también en saves viejos)

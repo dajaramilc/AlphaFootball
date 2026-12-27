@@ -31,8 +31,8 @@ RASGOS_CARA = ('piel', 'pelo', 'color', 'barba', 'cejas', 'cara', 'nariz', 'cuer
 
 _PAGINAS = {
     'clubes': [('club', "Club"), ('estadio', "Estadio"), ('rivales', "Clásicos"), ('escudo', "Escudo")],
-    'jugadores': [('puesto', "Puesto"), ('cara', "Cara")],
-    'dts': [('cara', "Cara")],
+    'jugadores': [('puesto', "Puesto"), ('cara', "Cara"), ('fama', "Estatus")],
+    'dts': [('cara', "Cara"), ('fama', "Estatus")],
     'ligas': [('economia', "Economía")],
 }
 
@@ -83,6 +83,7 @@ def limpiar(extras) -> dict:
         'clima': lambda v: v in dict(CLIMAS),
         'clasicos': lambda v: v is True,
         'dt_cara': lambda v: isinstance(v, dict),
+        'dt_huella': lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 100,
     }
     salida = {}
     for k, v in extras.items():
@@ -268,10 +269,39 @@ def _campos_jugador(pagina, ficha) -> list:
         salida.append(_campo('cara_extras', "Extras", 'lista', [(e, nombres.get(e, e)) for e in EXTRAS],
                              maximo=len(EXTRAS)))
         return salida
+    if pagina == 'fama':
+        from alpha_football.models import Jugador
+        from alpha_football import estatus
+        fuente = ficha if isinstance(ficha, dict) else {}
+        base = {k: v for k, v in fuente.items()
+                if k not in ('legado', 'legado_fijo', 'carino_extra', 'carino_de', 'de_casa', '_fabrica')}
+        try:
+            j = Jugador.from_dict(base)
+            auto = estatus.texto_fama(estatus.fama(j), estatus.historia(j))
+        except Exception as e:
+            logger.error(f"edición: no se pudo leer la fama automática: {e}")
+            auto = "Poco conocido"
+        return [
+            _campo('historia', "Lugar en la historia", 'opcion',
+                   [(99, "Leyenda mundial: la cima"), (94, "Leyenda mundial"), (88, "Leyenda"),
+                    (80, "Estrella mundial"), (68, "Famoso en el mundo"), (52, "Muy conocido"),
+                    (34, "Conocido en su liga"), (0, "Sin historia")],
+                   vacio="Automático: " + auto,
+                   ayuda="Su fama nunca baja de aquí. Mueve camisetas, prensa y a qué clubes escucha."),
+            _campo('carino', "Cariño de la hinchada", 'opcion',
+                   [(40, "Ídolo desde el primer día"), (20, "Lo quieren más"),
+                    (-20, "Les cuesta quererlo"), (-40, "Lo silban")],
+                   vacio="Automático", ayuda="Vale mientras siga en este club."),
+            _campo('de_casa', "Formado en el club", 'opcion', [(True, "Sí")],
+                   ayuda="La hinchada quiere más al de la casa."),
+        ]
     return []
 
 
 def _campos_dt(pagina) -> list:
+    if pagina == 'fama':
+        return [_campo('huella', "Como jugador fue", 'opcion', [(95, "Leyenda mundial"), (88, "Leyenda")],
+                       vacio="Automático", ayuda="La prensa lo nombra como leyenda.")]
     if pagina != 'cara':
         return []
     from alpha_football import tecnico
@@ -359,7 +389,21 @@ def valor(db: dict, seccion: str, ficha, clave: str):
         return esc[ESCUDO.index(clave)] if isinstance(esc, (list, tuple)) and len(esc) == 4 else None
     if clave in ('pantalon', 'medias'):
         return ident.get(clave)
+    if seccion == 'dts' and clave == 'huella':
+        v = extras.get('dt_huella') if 'jugadores' in ficha else ficha.get('huella')
+        return v or None
     if seccion == 'jugadores':
+        if clave == 'historia':
+            if not ficha.get('legado_fijo'):
+                return None
+            try:
+                n = float(ficha.get('legado', 0) or 0)
+            except (TypeError, ValueError):
+                n = 0.0
+            n = max(0.0, min(100.0, n))
+            return int(n) if n.is_integer() else n
+        if clave == 'carino':
+            return ficha.get('carino_extra') or None
         return ficha.get(clave) or None
     original = ficha.get('_fabrica') if isinstance(ficha.get('_fabrica'), dict) else {}
     if clave in ('ciudad', 'estrellas'):
@@ -480,6 +524,13 @@ def fijar(db: dict, seccion: str, ficha, clave: str, v) -> str:
             esc[ESCUDO.index(clave)] = v
             ident['escudo'] = esc
         _poner(ficha, 'identidad', ident or None)
+    elif seccion == 'dts' and clave == 'huella':
+        if 'jugadores' in ficha:
+            extras = dict(ficha['extras']) if isinstance(ficha.get('extras'), dict) else {}
+            _poner(extras, 'dt_huella', v)
+            _poner(ficha, 'extras', extras or None)
+        else:
+            _poner(ficha, 'huella', v)
     elif seccion == 'jugadores':
         _fijar_jugador(ficha, clave, v)
     elif clave in ('ciudad', 'estrellas'):
@@ -489,21 +540,53 @@ def fijar(db: dict, seccion: str, ficha, clave: str, v) -> str:
     return ''
 
 
+def _fijar_historia(j: dict, v) -> None:
+    original = dict(j.get('_fabrica')) if isinstance(j.get('_fabrica'), dict) else {}
+    if v is None:
+        if '_legado_antes' in original:
+            antes = original.pop('_legado_antes')
+            if antes is None:
+                j.pop('legado', None)
+            else:
+                j['legado'] = antes
+        else:
+            j.pop('legado', None)
+        j.pop('legado_fijo', None)
+        _poner(j, '_fabrica', original or None)
+    else:
+        if '_legado_antes' not in original:
+            original['_legado_antes'] = j['legado'] if 'legado' in j else None
+        j['legado'] = v
+        j['legado_fijo'] = True
+        _poner(j, '_fabrica', original or None)
+
+
 def _fijar_jugador(j: dict, clave: str, v) -> None:
     from alpha_football.posiciones import PUESTOS
     if clave == 'puesto':
-        original = j.get('_fabrica') if isinstance(j.get('_fabrica'), dict) else {}
+        original = dict(j.get('_fabrica')) if isinstance(j.get('_fabrica'), dict) else {}
         if v is None:
-            j.update(original)
-            j.pop('_fabrica', None)
+            for k in ('puesto', 'posicion', 'puestos_sec'):
+                if k in original:
+                    j[k] = original.pop(k)
+            _poner(j, '_fabrica', original or None)
         else:
-            j.setdefault('_fabrica', {k: j.get(k, d) for k, d in (('puesto', ''), ('posicion', 'MED'), ('puestos_sec', []))})
+            for k, d in (('puesto', ''), ('posicion', 'MED'), ('puestos_sec', [])):
+                if k not in original:
+                    original[k] = j.get(k, d)
             j['puesto'], j['posicion'] = v, PUESTOS[v][1]
             j['puestos_sec'] = [p for p in j.get('puestos_sec') or [] if p != v]
+            _poner(j, '_fabrica', original or None)
     elif clave == 'puestos_sec':
         j['puestos_sec'] = [p for p in v or [] if p != j.get('puesto')]
         if v is None:
             j['puestos_sec'] = []
+    elif clave == 'historia':
+        _fijar_historia(j, v)
+    elif clave == 'carino':
+        _poner(j, 'carino_extra', v)
+    elif clave == 'de_casa':
+        _poner(j, 'de_casa', v)
     else:
         _poner(j, clave, v)
 

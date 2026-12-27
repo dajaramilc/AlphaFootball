@@ -124,7 +124,12 @@ def _historico(nombre: str, cara: str) -> int:
 
 def historia(j: Any) -> float:
     """Su lugar en la historia (0-100). El que nunca cerró una temporada en la partida lo trae de su media y su edad."""
-    guardada = float(getattr(j, 'legado', 0) or 0)
+    try:
+        guardada = float(getattr(j, 'legado', 0) or 0)
+    except (TypeError, ValueError):
+        guardada = 0.0
+    if getattr(j, 'legado_fijo', False):
+        return guardada
     if not guardada:
         media, edad = _por_media(int(j.overall)), int(j.edad)
         guardada = max(0.0, min(70.0, (media - 45) * 1.2 + max(0, edad - 20) * 1.5)) if media > 45 else 0.0
@@ -180,6 +185,12 @@ def carino(j: Any, equipo: Any, estado: Optional[dict] = None, _fama: Optional[i
         v -= 25
     elif int(getattr(j, 'moral', 70) or 0) < 40:
         v -= 6
+    try:
+        extra = int(getattr(j, 'carino_extra', 0) or 0)
+    except (TypeError, ValueError):
+        extra = 0
+    if extra and (getattr(j, 'carino_de', '') or '') == equipo.nombre:
+        v += extra
     return _limitar(v)
 
 
@@ -256,7 +267,7 @@ def cerrar_temporada(estado: dict, ligas: list, campeones: Any = ()) -> None:
                 antes, f = historia(j), fama(j, eq, estado, ap)
                 if f >= ESTRELLA:
                     famosos.append(j.nombre_completo)
-                if not j.legado:                       # partida de antes: sus Balones de Oro también cuentan
+                if not j.legado and not getattr(j, 'legado_fijo', False):
                     antes = min(100.0, antes + ORO_HISTORIA * ap['oro'].get(j.nombre_completo, 0))
                 suma = max(0, f - 70) / 4
                 if f >= 60:

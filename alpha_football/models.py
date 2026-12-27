@@ -26,6 +26,33 @@ logger = logging.getLogger(__name__)
 # Versión del esquema de datos
 SCHEMA_VERSION = 5
 
+
+def _verdadero(v) -> bool:
+    return v is True or (isinstance(v, int) and not isinstance(v, bool) and v == 1)
+
+
+def _entero_lim(v, lo: int, hi: int, defecto: int = 0) -> int:
+    try:
+        if isinstance(v, bool):
+            return defecto
+        n = int(v)
+    except (TypeError, ValueError, OverflowError):
+        return defecto
+    return max(lo, min(hi, n))
+
+
+def _float_lim(v, lo: float, hi: float, defecto: float = 0.0) -> float:
+    try:
+        if isinstance(v, bool):
+            return defecto
+        n = float(v)
+    except (TypeError, ValueError, OverflowError):
+        return defecto
+    if n != n:
+        return defecto
+    return max(lo, min(hi, n))
+
+
 # Enums de navegación y UI
 class Pantalla(str, Enum):
     MENU = "menu"
@@ -116,6 +143,9 @@ class Jugador:
     joya: bool = False                          # v4.8.0: joya de cantera (solo mientras está en la cantera)
     llegada: int = 0                            # temporada en que llegó a tu club (0 = ya estaba)
     legado: float = 0.0                         # su lugar en la historia, 0-100 (estatus.py); 0 = sin calcular
+    legado_fijo: bool = False                   # el editor puso su lugar en la historia
+    carino_extra: int = 0                       # el editor: cuánto más o menos lo quiere su hinchada
+    carino_de: str = ""                         # el club de ese cariño
     canterano: str = ""                         # v0.4.11.0: club que lo formó (subido desde su cantera); '' = no
     # v0.4.26.0: forma (forma.py). `forma` = nivel guardado ('' = se deriva de notas_recientes), `imparable_partidos` =
     # partidos que lleva en racha imparable, `racha_notas_altas` = notas seguidas >= 7.7 fuera de la racha y
@@ -334,7 +364,10 @@ class Jugador:
                 rebaja_motivo=str(datos.get("rebaja_motivo", "") or ""),
                 joya=bool(datos.get("joya", False)),
                 llegada=int(datos.get("llegada", 0) or 0),
-                legado=max(0.0, min(100.0, float(datos.get("legado", 0) or 0))),
+                legado=_float_lim(datos.get("legado", 0), 0.0, 100.0, 0.0),
+                legado_fijo=_verdadero(datos.get("legado_fijo", False)),
+                carino_extra=_entero_lim(datos.get("carino_extra", 0), -40, 40, 0),
+                carino_de=(datos.get("carino_de") if isinstance(datos.get("carino_de"), str) else "") or "",
                 canterano=str(datos.get("canterano", "") or ""),                     # v0.4.11.0
                 forma=(str(datos.get("forma", "") or "") if str(datos.get("forma", "") or "") in
                        ("pesima", "mala", "normal", "buena", "imparable") else ""),   # v0.4.26.0
@@ -506,6 +539,14 @@ class Equipo:
             from alpha_football.ordenes import limpias as _ordenes_limpias
             jugadores_datos = datos.get("jugadores", [])
             jugadores = [Jugador.from_dict(j) for j in jugadores_datos]
+            nombre_equipo = str(datos.get("nombre", "Equipo"))
+            for jd, j in zip(jugadores_datos, jugadores):
+                if not isinstance(jd, dict):
+                    continue
+                if j.carino_extra and not j.carino_de:
+                    j.carino_de = nombre_equipo
+                if _verdadero(jd.get("de_casa")) and not j.canterano:
+                    j.canterano = nombre_equipo
             
             # Soporte de mapeo balance vs presupuesto (esquema Claude millones vs enteros)
             if "balance" in datos:
@@ -515,7 +556,7 @@ class Equipo:
                 balance = int(float(10.0 if _pres is None else _pres) * 1_000_000)
 
             return cls(
-                nombre=str(datos.get("nombre", "Equipo")),
+                nombre=nombre_equipo,
                 ciudad=str(datos.get("ciudad", "Ciudad")),
                 estrellas=float(datos.get("estrellas", 3.0)),
                 estilo_dt=_normalizar_estilo(datos.get("estilo_dt", "cruyffismo")),  # v3.3.0
