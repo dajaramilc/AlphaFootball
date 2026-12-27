@@ -100,7 +100,7 @@ def test_calibrado_igual_que_antes_en_promedio():
     nuevo = dict(PC.MULT_HUECO)
     viejo = {k: (0.90, 0.85, 0.85) for k in nuevo}
 
-    def goles(tabla, pos, n=300):
+    def goles(tabla, pos, n=900):
         PC.MULT_HUECO.update(tabla); random.seed(3); gf = gc = 0
         try:
             for _ in range(n):

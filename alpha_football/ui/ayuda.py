@@ -1799,7 +1799,7 @@ def _ayuda_partido(estado: dict) -> list:
             (M.R_TACTICA, "Táctica", "Pausa y abre la dirección en vivo: formación, estilo y hasta 5 cambios (tecla T)."),
             (M.R_RIVAL, "Rival", "Pausa y muestra su cancha: notas, piernas, tarjetas, por dónde ataca y por dónde entrarle (tecla R)."),
             (_union(M._rects_tira_mentalidad()), "Mentalidad", "Cambia la actitud al instante sin pausar (teclas 1 a 5)."),
-            (M.R_SEGUNDO, "Tu segundo entrenador", "Te avisa qué cambió el rival y aconseja. Hazle caso (6 y 7) hasta 5 veces por partido. La Sala de análisis lo hace más certero."),
+            (M.R_SEGUNDO, "Tu segundo entrenador", "Avisa qué cambió el rival. Hazle caso (6 y 7) hasta 5 veces. La Sala de análisis lo afina."),
             (M.R_CAMBIO, "El cambio que pide", "Te avisa quién está fundido o con amarilla y quién puede entrar. La tecla 8 hace el cambio."),
         ]
     return its
