@@ -15,7 +15,7 @@ from typing import Optional
 
 # v0.6.0.4: las consecuencias (varias preguntas, medios, promesas, topes) viven en prensa_efectos
 from alpha_football import prensa_efectos as _efectos
-from alpha_football.prensa_efectos import (MEDIOS, pistas, resolver_promesa, responder, saltar, siguiente,  # noqa: F401
+from alpha_football.prensa_efectos import (MEDIOS, pistas, presentes, resolver_promesa, responder, saltar, siguiente,  # noqa: F401
                                            trato, vigente)
 
 logger = logging.getLogger(__name__)

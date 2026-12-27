@@ -48,10 +48,11 @@ def _favorito_es(n=None):
 
 
 def test_medios_y_tonos():
-    assert set(P.MEDIOS) == {'serio', 'sensacionalista', 'aficion'} and P.MEDIOS is E.MEDIOS
-    assert all(set(m) == {'nombre', 'periodista', 'estilo'} for m in P.MEDIOS.values())
-    assert len({m['nombre'] for m in P.MEDIOS.values()}) == len({m['periodista'] for m in P.MEDIOS.values()}) == 3
-    assert P.trato(_estado()) == {'serio': 50, 'sensacionalista': 50, 'aficion': 50}
+    assert len(P.MEDIOS) == 9 and P.MEDIOS is E.MEDIOS
+    assert all({'nombre', 'periodistas', 'estilo'} <= set(m) for m in P.MEDIOS.values())
+    assert len({m['nombre'] for m in P.MEDIOS.values()}) == 9
+    assert all(len(m['periodistas']) == 3 for m in P.MEDIOS.values())
+    assert P.trato(_estado()) == {m: 50 for m in P.MEDIOS}
 
 
 def test_textos_del_banco():
@@ -81,7 +82,7 @@ def test_numero_de_preguntas_sin_repetidas_y_deterministas():
     assert conf['grande'] and len(conf['preguntas']) == 3 and conf['i'] == 0 and conf['cierre'] is None
     assert len({q['texto'] for q in conf['preguntas']}) == 3
     assert conf['preguntas'][0]['texto'] == conf['pregunta']['texto']
-    assert all(q['medio'] in P.MEDIOS and q['periodista'] == P.MEDIOS[q['medio']]['periodista'] for q in conf['preguntas'])
+    assert all(q['medio'] in conf['medios'] and q['periodista'] == P.MEDIOS[q['medio']]['periodistas'][conf['gente'][q['medio']]] for q in conf['preguntas'])
     assert all(len(q['texto']) <= 150 and '{' not in q['texto'] for q in conf['preguntas'])
     copia = copy.deepcopy(conf['preguntas'])
     assert P.evaluar_pre(e, local, visit, 'liga') is conf and conf['preguntas'] == copia
@@ -203,7 +204,7 @@ def test_contradiccion():
     reaccion = conf['dadas'][-1]['reacciones']
     assert reaccion['contradice'] and "Te contradices y lo anotan" in r['efectos']
     assert all(b <= a for a, b in zip(morales, _morales(e['mi_equipo'])))         # no suma moral
-    gusto = 4 if medio == 'sensacionalista' else 0
+    gusto = 4 if 'provocador' in P.MEDIOS[medio]['gustan'] else -3 if 'provocador' in P.MEDIOS[medio]['molestan'] else 0
     assert P.trato(e)[medio] - antes[medio] == gusto - 4
     assert conf['preguntas'][2]['texto'] in {E._llenar(q, {'rival': conf['rival'], 'club': conf['club']})['texto']
                                              for q in BANCO_MEDIOS['contradiccion']}
@@ -322,16 +323,16 @@ def test_saltar_normal_grande_y_a_medias():
     P.saltar(e)
     assert set(P.trato(e).values()) == {50} and not _declaraciones(e)
     e = _estado()
-    _pre(e)
+    conf, _, _ = _pre(e)
     P.saltar(e)
-    assert set(P.trato(e).values()) == {46} and not _declaraciones(e) and 'prensa_overlay' not in e
+    assert P.trato(e) == {k: 46 if k in conf['medios'] else 50 for k in P.MEDIOS} and not _declaraciones(e) and 'prensa_overlay' not in e
     e = _estado()
     conf, _l, _v = _pre(e)
     conf['declaracion'] = None
     _decir(e, 'evasivo')
     medio = conf['preguntas'][0]['medio']
     P.saltar(e)
-    assert P.trato(e) == {k: (43 if k == medio else 48) for k in P.MEDIOS}
+    assert P.trato(e) == {k: (43 if k == medio else 48 if k in conf['medios'] else 50) for k in P.MEDIOS}
     assert len(_declaraciones(e)) == 1 and conf['cierre']['tonos'] == ['evasivo']
 
 

@@ -14,6 +14,10 @@ from typing import Optional
 
 from alpha_football.prensa_banco_medios import BANCO_MEDIOS
 from alpha_football.prensa_medios import MEDIOS, POR_RUEDA
+try:
+    from alpha_football.prensa_banco_diarios import BANCO_DIARIOS, TITULARES
+except ImportError:
+    BANCO_DIARIOS, TITULARES = {}, {}
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +63,10 @@ def _datos(estado: dict) -> dict:
     for clave in MEDIOS:
         if not isinstance(pr['medios'].get(clave), dict):
             pr['medios'][clave] = {'trato': TRATO_INICIAL}
+        try:
+            pr['medios'][clave]['trato'] = _acotar(int(pr['medios'][clave].get('trato', TRATO_INICIAL)), 0, 100)
+        except (TypeError, ValueError, OverflowError):
+            pr['medios'][clave]['trato'] = TRATO_INICIAL
     if not isinstance(pr.get('tonos'), list):
         pr['tonos'] = []
     return pr
@@ -140,6 +148,53 @@ def _racha_con_este_partido(ctx: dict, resultado: str) -> dict:
                 sin_ganar=0 if resultado == 'gana' else ctx.get('sin_ganar', 0) + 1)
 
 
+def _asientos(pr: dict, conf: dict, rng) -> tuple:
+    ruedas = pr.get('asientos')
+    if not isinstance(ruedas, dict):
+        ruedas = pr['asientos'] = {}
+    clave = str(conf['clave']) + ':' + str(conf['fase'])
+    guardada = ruedas.get(clave)
+    if isinstance(guardada, dict) and isinstance(guardada.get('medios'), list) and len(guardada['medios']) == POR_RUEDA and all(isinstance(m, str) and m in MEDIOS for m in guardada['medios']) and len(set(guardada['medios'])) == POR_RUEDA and isinstance(guardada.get('gente'), dict) and all(type(guardada['gente'].get(m)) is int and 0 <= guardada['gente'][m] < len(MEDIOS[m]['periodistas']) for m in guardada['medios']):
+        reclamo = guardada.get('reclamo')
+        return guardada['medios'][:], guardada['gente'].copy(), reclamo if isinstance(reclamo, str) and reclamo in guardada['medios'] else ''
+    anterior = pr.get('ultima_rueda')
+    anterior = anterior if isinstance(anterior, list) else []
+    candidatos = [m for m in MEDIOS if m not in anterior]
+    if len(candidatos) < POR_RUEDA:
+        candidatos = list(MEDIOS)
+    edades = pr.get('visitas') if isinstance(pr.get('visitas'), dict) else {}
+    orden = rng.sample(candidatos, len(candidatos))
+    orden.sort(key=lambda m: edades.get(m) if type(edades.get(m)) is int else -1)
+    molestos = [m for m in orden if pr['medios'][m]['trato'] <= TRATO_MALO]
+    reclamo = min(molestos, key=lambda m: pr['medios'][m]['trato']) if molestos else ''
+    elegidos = ([reclamo] if reclamo else []) + [m for m in orden if m != reclamo][:POR_RUEDA - bool(reclamo)]
+    rng.shuffle(elegidos)
+    turno = pr.get('turno_rueda')
+    turno = turno + 1 if type(turno) is int and turno >= 0 else 1
+    gente = {}
+    for m in elegidos:
+        reg = pr['medios'][m]
+        ultimo = reg.get('ultimo_periodista')
+        cuentas = reg.get('visitas_periodistas')
+        if not isinstance(cuentas, list) or len(cuentas) != len(MEDIOS[m]['periodistas']) or any(type(x) is not int or x < 0 for x in cuentas):
+            cuentas = [0] * len(MEDIOS[m]['periodistas'])
+        opciones = [i for i in range(len(cuentas)) if i != ultimo]
+        rng.shuffle(opciones)
+        elegido = min(opciones, key=lambda i: cuentas[i])
+        cuentas[elegido] += 1
+        reg.update(ultimo_periodista=elegido, visitas_periodistas=cuentas)
+        gente[m] = elegido
+        edades[m] = turno
+    pr.update(ultima_rueda=elegidos[:], visitas=edades, turno_rueda=turno)
+    ruedas[clave] = {'medios': elegidos[:], 'gente': gente.copy(), 'reclamo': reclamo}
+    return elegidos, gente, reclamo
+
+
+def presentes(conf: dict) -> list:
+    _normalizar(conf)
+    return [(m, conf['gente'][m]) for m in conf['medios']]
+
+
 def armar(estado: dict, conf: dict, ctx: dict, pregunta_motivo: dict, clave_banco: Optional[str] = None) -> dict:
     """Completa `conf` con la lista de preguntas de la rueda. La actual sigue siendo conf['pregunta']."""
     try:
@@ -156,9 +211,10 @@ def armar(estado: dict, conf: dict, ctx: dict, pregunta_motivo: dict, clave_banc
             conf.update(habla='dt', orador='', orador_id='', pregunta=pregunta_motivo,
                         jugador=ctx.get('jugador', '') if pregunta_motivo.get('usa_jugador') else '',
                         jugador_id=ctx.get('jugador_id', '') if pregunta_motivo.get('usa_jugador') else '')
-        medios = rng.sample(list(MEDIOS), POR_RUEDA)
+        medios, gente, reclamo = _asientos(pr, conf, random.Random(f"{conf['clave']}:{fase}:asientos"))
+        conf.update(medios=medios, gente=gente)
         lista = [dict(conf['pregunta'], jugador=conf.get('jugador', ''), jugador_id=conf.get('jugador_id', ''),
-                      medio=medios[0], periodista=MEDIOS[medios[0]]['periodistas'][0], recuerda='')]
+                      medio=medios[0], periodista=MEDIOS[medios[0]]['periodistas'][gente[medios[0]]], recuerda='')]
         vistas = {conf['pregunta']['texto']}
 
         def agregar(q: dict, medio: str = '', recuerda: str = '') -> bool:
@@ -169,7 +225,7 @@ def armar(estado: dict, conf: dict, ctx: dict, pregunta_motivo: dict, clave_banc
             medio = medio or medios[len(lista) % len(medios)]
             lista.append(dict(q, jugador=ctx.get('jugador', '') if usa else '',
                               jugador_id=ctx.get('jugador_id', '') if usa else '',
-                              medio=medio, periodista=MEDIOS[medio]['periodistas'][0], recuerda=recuerda))
+                              medio=medio, periodista=MEDIOS[medio]['periodistas'][gente[medio]], recuerda=recuerda))
             return True
 
         def uno_de(grupo: list, marcas: dict) -> bool:
@@ -190,11 +246,43 @@ def armar(estado: dict, conf: dict, ctx: dict, pregunta_motivo: dict, clave_banc
         else:
             if resuelta:                                                    # (a) la promesa
                 agregar(_de_promesa(rng, resuelta, marcas), recuerda=resuelta['frase'])
-            tratos = trato(estado)
-            peor = min(MEDIOS, key=lambda k: tratos[k])
-            if tratos[peor] <= TRATO_MALO:                                  # un medio molesto va a reclamar
+            if reclamo:
                 q = rng.choice(BANCO_MEDIOS['mal_trato'])
-                agregar(_llenar(q, dict(marcas, medio=MEDIOS[peor]['nombre'])), medio=peor)
+                if agregar(_llenar(q, dict(marcas, medio=MEDIOS[reclamo]['nombre'])), medio=reclamo):
+                    lista[-1]['reclamo'] = True
+            if len(lista) < total:
+                azar_propia = random.Random(f"{conf['clave']}:{fase}:propia")
+                rueda = pr['asientos'][str(conf['clave']) + ':' + str(fase)]
+                propia = rueda.get('propia')
+                if not isinstance(propia, dict):
+                    usadas = pr.get('preguntas_diarios')
+                    if not isinstance(usadas, dict):
+                        usadas = pr['preguntas_diarios'] = {}
+                    candidatos = azar_propia.sample(medios, len(medios))
+                    for medio in candidatos:
+                        banco = BANCO_DIARIOS.get(medio, {}).get(resultado if fase == 'post' else 'pre', [])
+                        if not isinstance(banco, list) or not banco:
+                            continue
+                        fase_banco = resultado if fase == 'post' else 'pre'
+                        clave_usadas = medio + ':' + str(fase_banco)
+                        vistos = usadas.get(clave_usadas)
+                        vistos = vistos if isinstance(vistos, list) else []
+                        disponibles = [i for i, q in enumerate(banco) if i not in vistos and _llenar(q, marcas)['texto'] not in vistas]
+                        if not disponibles and all(i in vistos for i in range(len(banco))):
+                            vistos = []
+                            disponibles = [i for i, q in enumerate(banco) if _llenar(q, marcas)['texto'] not in vistas]
+                        if disponibles:
+                            indice = azar_propia.choice(disponibles)
+                            propia = rueda['propia'] = {'medio': medio, 'fase': fase_banco, 'indice': indice}
+                            usadas[clave_usadas] = vistos + [indice]
+                            break
+                if isinstance(propia, dict):
+                    medio = propia.get('medio')
+                    banco = BANCO_DIARIOS.get(medio, {}).get(propia.get('fase'), []) if isinstance(medio, str) and isinstance(propia.get('fase'), str) else []
+                    indice = propia.get('indice')
+                    if medio in medios and isinstance(banco, list) and type(indice) is int and 0 <= indice < len(banco):
+                        if agregar(_llenar(banco[indice], marcas), medio=medio):
+                            lista[-1]['propia'] = True
             try:    # pregunta sobre la deuda del rescate mientras debas
                 from alpha_football import rescate as _RES
                 preg_res = _RES.preguntas_prensa(estado)
@@ -221,6 +309,19 @@ def _normalizar(conf: dict) -> dict:
                                     jugador_id=conf.get('jugador_id', ''), medio='serio',
                                     periodista=MEDIOS['serio']['periodistas'][0], recuerda='')],
                     i=0, dadas=[], grande=False, cierre=None)
+    medios = conf.get('medios')
+    medios = [m for m in medios if isinstance(m, str) and m in MEDIOS] if isinstance(medios, list) else []
+    medios = list(dict.fromkeys(medios))[:POR_RUEDA]
+    for q in conf['preguntas']:
+        m = q.get('medio') if isinstance(q, dict) else None
+        if isinstance(m, str) and m in MEDIOS and m not in medios and len(medios) < POR_RUEDA:
+            medios.append(m)
+    for m in ('serio', 'sensacionalista', 'aficion', *MEDIOS):
+        if m not in medios and len(medios) < POR_RUEDA:
+            medios.append(m)
+    gente = conf.get('gente') if isinstance(conf.get('gente'), dict) else {}
+    conf['medios'] = medios
+    conf['gente'] = {m: gente[m] if type(gente.get(m)) is int and 0 <= gente[m] < len(MEDIOS[m]['periodistas']) else 0 for m in medios}
     conf.setdefault('i', 0)
     conf.setdefault('dadas', [])
     conf.setdefault('cierre', None)
@@ -236,7 +337,7 @@ def _medio_actual(conf: dict) -> str:
         medio = conf['preguntas'][conf.get('i', 0)].get('medio')
     except (KeyError, IndexError, TypeError):
         medio = None
-    return medio if medio in MEDIOS else 'serio'
+    return medio if isinstance(medio, str) and medio in MEDIOS else 'serio'
 
 
 # ------------------------------------------------------------------ efectos con topes
@@ -522,7 +623,7 @@ def responder(estado: dict, conferencia: Optional[dict] = None, tono: str = 'hum
 def _repreguntar(conf: dict) -> None:
     """La siguiente pregunta pasa a ser sobre la contradicción (si no recuerda una promesa y habla el técnico)."""
     i = conf['i'] + 1
-    if i >= len(conf['preguntas']) or conf['preguntas'][i].get('recuerda') or conf.get('habla') == 'jugador':
+    if i >= len(conf['preguntas']) or conf['preguntas'][i].get('recuerda') or conf['preguntas'][i].get('propia') or conf['preguntas'][i].get('reclamo') or conf.get('habla') == 'jugador':
         return
     usadas = {q['texto'] for q in conf['preguntas']}
     if usadas & {q['texto'] for q in BANCO_MEDIOS['contradiccion']}:
@@ -586,10 +687,16 @@ def _cerrar(estado: dict, conf: dict) -> None:
     quien = f"{conf['orador']}, jugador de {club}," if es_jugador else f"el DT de {club}"
     sujeto = conf['orador'] if es_jugador else f"El DT de {club}"
     nivel = trato(estado)[medio]
+    _normalizar(conf)
+    periodista = MEDIOS[medio]['periodistas'][conf['gente'].get(medio, 0)]
     favorable = -1 if nivel <= TRATO_MALO else 1 if nivel >= TRATO_BUENO else 0
     extra_pop = 0.0
     if favorable:
         formas = (_TORCIDOS if favorable < 0 else _FAVORABLES)[tono]
+        opciones = TITULARES.get(medio, {}).get('malo' if favorable < 0 else 'bueno', [])
+        azar = random.Random(f"{conf['clave']}:{conf['fase']}:titular")
+        if isinstance(opciones, list) and opciones and azar.choice((True, False)):
+            formas = azar.choice(opciones)
         titular = _n.titular(formas.format(q=sujeto), formas.format(q=conf['orador'] if es_jugador else club))
         extra_pop = _popularidad(estado, -.5 if favorable < 0 else .3, conf)
     elif es_jugador and tono in ('motivador', 'provocador', 'humilde', 'agresivo'):
@@ -600,13 +707,15 @@ def _cerrar(estado: dict, conf: dict) -> None:
     otras = [f"«{d['texto']}»" for d in dadas if d is not fuerte]
     if otras:
         cuerpo += " También dijo: " + " ".join(otras)
+    if favorable:
+        cuerpo += f" ({MEDIOS[medio]['nombre']}, {periodista})"
     P._publicar(estado, titular, cuerpo, P._IMPORTANCIA[tono], f"prensa:{conf['clave']}:{conf['fase']}",
                 [mi, conf.get('rival_id')], [en_sala] if en_sala is not None else (),
                 lamina='rueda_prensa', habla=habla if en_sala is not None else 'dt')
     n = len(getattr(mi, 'jugadores', None) or []) or 1
     reales = sorted(((d, acum['nombres'][k]) for k, d in acum['real'].items()), key=lambda x: -x[0])
     conf['cierre'] = {
-        'titular': titular, 'medio': medio, 'favorable': favorable, 'cuerpo': cuerpo,
+        'titular': titular, 'medio': medio, 'periodista': periodista, 'favorable': favorable, 'cuerpo': cuerpo,
         'tonos': [d['tono'] for d in dadas],
         'reacciones': {
             'plantel': round(sum(d for d, _x in reales) / n, 1),
@@ -638,7 +747,7 @@ def saltar(estado: dict) -> None:
         if conf['cierre'] is None:
             if conf['grande'] and len(conf['dadas']) < len(conf['preguntas']):
                 castigo = _CASTIGO_SALTAR if not conf['dadas'] else _CASTIGO_SALTAR // 2
-                for medio in MEDIOS:
+                for medio in conf['medios']:
                     _mover_trato(estado, conf, medio, castigo)
             if any(q.get('recuerda') for q in conf['preguntas'][len(conf['dadas']):]):      # nadie la comentó
                 _noticia_promesa(estado)
@@ -757,9 +866,9 @@ def pistas(estado: dict, conf: dict, tono: str) -> list:
         if anteriores[-2:] == [tono, tono]:
             riesgos.append("Suena a lo de siempre")
         if tono in MEDIOS[medio]['gustan']:
-            gusto = "Cae bien a quien pregunta"
+            gusto = f"Le gusta a {MEDIOS[medio]['nombre']}"
         elif tono == 'evasivo' or tono in MEDIOS[medio]['molestan']:
-            gusto = "Cae mal a quien pregunta"
+            gusto = f"Le molesta a {MEDIOS[medio]['nombre']}"
         else:
             gusto = ''
         plantel = {'motivador': "Anima al plantel, más a los líderes", 'humilde': "Le gusta a los profesionales",
