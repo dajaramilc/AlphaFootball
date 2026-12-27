@@ -5,8 +5,8 @@ from test_prensa import _estado, _clasico, screen   # noqa: E402 (arma pygame)
 import pygame
 from contextlib import contextmanager
 from unittest.mock import patch
-from alpha_football import noticias as N, prensa as P, prensa_efectos as E
-from alpha_football.ui import manga as M, navegacion as NAV, prensa_overlay as PO, prensa_portada as PP, prensa_sala as PS, vinetas as V
+from alpha_football import aspecto, noticias as N, prensa as P, prensa_efectos as E, prensa_medios as PM, tecnico
+from alpha_football.ui import manga as M, navegacion as NAV, personajes as PJ, prensa_gente as PG, prensa_overlay as PO, prensa_portada as PP, prensa_sala as PS, vinetas as V
 
 FALLOS = []
 
@@ -358,6 +358,150 @@ def test_adelanta_reacciones_pregunta_y_fotos():
         assert {c.args[2] for c in foto.call_args_list} == {-1, 0, 1}
         assert all(c.kwargs['turno'] == 2 for c in sala.call_args_list + foto.call_args_list)
         assert 'respuesta' not in ov
+
+
+def _contraste_wcag(c1, c2):
+    def lum(c):
+        canales = []
+        for v in c:
+            x = v / 255.0
+            canales.append(x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4)
+        return 0.2126 * canales[0] + 0.7152 * canales[1] + 0.0722 * canales[2]
+    a, b = lum(c1), lum(c2)
+    return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+
+
+def test_veintisiete_periodistas_validos_y_distintos():
+    assert set(PG.DIARIOS) == set(PM.MEDIOS) == set(PG.GENTE)
+    assert len(PG.DIARIOS) == 9
+    pelos_validos = set(PJ.PEINADOS) | set(PJ.DEL_EDITOR)
+    barbas_validas = set(tecnico.OPCIONES['barba'])
+    bocas_validas = set(tecnico.OPCIONES['boca'])
+    perfiles = set()
+    objetos = set()
+    for clave, diario in PG.DIARIOS.items():
+        assert {'color', 'tinta', 'papel', 'objeto'} <= set(diario)
+        objetos.add(diario['objeto'])
+        grupo = PG.GENTE[clave]
+        assert len(grupo) == 3 == len(PM.MEDIOS[clave]['periodistas'])
+        for idx, ficha in enumerate(grupo):
+            assert 'ropa' in ficha and 'rasgos' in ficha
+            p = PS.periodista(clave, idx)
+            r = p.rasgos
+            assert r['piel'] in aspecto.VOCABULARIO['piel']
+            assert r['pelo'] in pelos_validos, (clave, idx, r['pelo'])
+            assert r['color'] in PJ.COLORES, (clave, idx, r['color'])
+            assert r['barba'] in barbas_validas, (clave, idx, r['barba'])
+            assert r['cara'] in PJ._Molde.FORMAS, (clave, idx, r['cara'])
+            assert r['mandibula'] in PJ.MANDIBULAS, (clave, idx, r['mandibula'])
+            assert r['orejas'] in PJ.OREJAS, (clave, idx, r['orejas'])
+            assert r['ojos'] in PJ.OJOS, (clave, idx, r['ojos'])
+            assert r['mirada'] in PJ.MIRADAS, (clave, idx, r['mirada'])
+            assert r['cejas'] in PJ.CEJAS, (clave, idx, r['cejas'])
+            assert r['nariz'] in aspecto.VOCABULARIO['nariz'], (clave, idx, r['nariz'])
+            assert r['labios'] in aspecto.GESTOS['labios'], (clave, idx, r['labios'])
+            assert r['boca'] in bocas_validas, (clave, idx, r['boca'])
+            assert r['cuerpo'] in aspecto.VOCABULARIO['cuerpo'], (clave, idx, r['cuerpo'])
+            assert r['talla'] in aspecto.VOCABULARIO['talla'], (clave, idx, r['talla'])
+            assert r['anos'] in (0, 1, 2), (clave, idx, r['anos'])
+            assert all(x in aspecto.EXTRAS for x in r['extras']), (clave, idx, r['extras'])
+            # Silueta y cara únicas entre los 27
+            firma = (r['pelo'], r['color'], r['barba'], r['extras'], r['piel'], r['cuerpo'], ficha['ropa'])
+            perfiles.add(firma)
+    assert len(perfiles) == 27, "los 27 periodistas deben distinguirse entre sí"
+    assert len(objetos) == 9, "cada diario debe tener su propio objeto"
+
+
+def test_colores_de_diarios_legibles_y_distintos():
+    colores = [(k, d['color'], d['tinta']) for k, d in PG.DIARIOS.items()]
+    for k, color, tinta in colores:
+        ratio = _contraste_wcag(color, tinta)
+        assert ratio >= 4.5, f"{k}: contraste insuficiente ({ratio:.2f})"
+    for i, (k1, c1, _) in enumerate(colores):
+        for k2, c2, _ in colores[i + 1:]:
+            dist = sum((a - b) ** 2 for a, b in zip(c1, c2)) ** 0.5
+            assert dist >= 55, f"{k1} y {k2} se parecen demasiado (dist={dist:.1f})"
+
+
+def test_escena_distinta_al_cambiar_periodista_y_asiento():
+    e, conf = _previa()
+    e['animaciones'] = False
+    conf.update(medios=['serio', 'economia', 'datos'], gente={'serio': 0, 'economia': 0, 'datos': 0}, cierre=None, respuesta=None, i=0)
+    conf['preguntas'] = [dict(conf['preguntas'][0], medio='serio')]
+    cuadro(e); V.esperar(30); cuadro(e)
+    img_a = pygame.image.tobytes(screen, 'RGB')
+    clave_a, _ = PS._escena(e, conf, 'serio')
+
+    # Mismo diario, otro periodista: debe cambiar la clave de caché y la imagen dibujada
+    conf['gente'] = {'serio': 1, 'economia': 2, 'datos': 1}
+    PO._vista['paso'] = None
+    cuadro(e); V.esperar(30); cuadro(e)
+    img_b = pygame.image.tobytes(screen, 'RGB')
+    clave_b, _ = PS._escena(e, conf, 'serio')
+    assert clave_a != clave_b and img_a != img_b, "al cambiar de periodista debe cambiar la escena"
+
+    # Mismos diarios en otro orden de asiento: también cambia clave e imagen
+    conf['medios'] = ['datos', 'serio', 'economia']
+    PO._vista['paso'] = None
+    cuadro(e); V.esperar(30); cuadro(e)
+    img_c = pygame.image.tobytes(screen, 'RGB')
+    clave_c, _ = PS._escena(e, conf, 'serio')
+    assert clave_b != clave_c and img_b != img_c, "al cambiar de asiento debe cambiar la escena"
+
+
+def test_partida_vieja_sin_medios_y_datos_malos():
+    assert PS.presentes({}) == [('serio', 0), ('sensacionalista', 0), ('aficion', 0)]
+    assert PS.presentes({'medios': ['no_existe', 99], 'gente': {'serio': 99}}) == [('serio', 0), ('sensacionalista', 0), ('aficion', 0)]
+    assert PS.presentes({'medios': ['mundo', 'humor', 'datos'], 'gente': {'mundo': True, 'humor': -1, 'datos': 2}}) == [
+        ('mundo', 0), ('humor', 0), ('datos', 2)]
+    e, conf = _previa()
+    conf.pop('medios', None)
+    conf.pop('gente', None)
+    conf['preguntas'] = [dict(conf['preguntas'][0], medio='serio')]
+    cuadro(e)
+    assert PS.presentes(conf) == [('serio', 0), ('sensacionalista', 0), ('aficion', 0)]
+
+
+def test_recuadro_letrero_no_preselecciona_ni_roba_foco():
+    e, conf = _previa()
+    conf.update(medios=['historia', 'humor', 'mundo'], gente={'historia': 0, 'humor': 1, 'mundo': 2}, cierre=None, respuesta=None, i=0)
+    conf['preguntas'] = [dict(conf['preguntas'][0], medio='mundo')]
+    # Aunque el ratón ya esté sobre un letrero al abrir, no debe salir preseleccionado
+    p_let = PO.rect_letrero(1).center
+    cuadro(e, raton=p_let)
+    assert PO._vista['rect_ficha'] is None, "no debe salir nada preseleccionado al entrar"
+    assert NAV.enfocado()['rect'] == PO.rect_respuesta(0), "el foco sigue en las respuestas"
+    # Al mover el ratón dentro del letrero, aparece el recuadro sin pisar pregunta ni respuestas ni robar foco
+    p_movido = (p_let[0] + 6, p_let[1])
+    cuadro(e, raton=p_movido)
+    ficha = PO._vista['rect_ficha']
+    assert ficha is not None, "debe mostrarse el recuadro al pasar el ratón por el letrero"
+    assert not ficha.colliderect(PO._vista['rect_globo']), "no puede tapar el globo de pregunta"
+    assert not any(ficha.colliderect(PO.rect_respuesta(i)) for i in range(4)), "no puede tapar las respuestas"
+    assert NAV.enfocado()['rect'] == PO.rect_respuesta(0), "el recuadro no roba el foco de teclado ni control"
+
+
+def test_portadas_de_los_nueve_diarios():
+    e, conf = _previa()
+    imagenes = []
+    for i, clave in enumerate(PM.MEDIOS):
+        conf['cierre'] = {
+            'titular': "El entrenador marca el pulso de una semana clave para el club",
+            'medio': clave,
+            'periodista': PM.MEDIOS[clave]['periodistas'][i % 3],
+            'favorable': (-1, 0, 1)[i % 3],
+            'cuerpo': "Antes del partido dijo varias frases contundentes sobre el trabajo del plantel y el apoyo de la hinchada. " * 2,
+            'tonos': ['motivador'],
+            'reacciones': {'plantel': 1.0, 'contentos': [], 'molestos': [], 'aficion': 0.5, 'directiva': 1, 'rival': 0, 'medio': 2},
+        }
+        PO._vista['paso'] = None
+        cuadro(e)
+        imagenes.append(pygame.image.tobytes(screen, 'RGB'))
+    assert len(set(imagenes)) == 9, "las nueve portadas deben verse distintas"
+    # También sin campo 'periodista' (partidas viejas o cierre parcial)
+    conf['cierre'].pop('periodista', None)
+    PO._vista['paso'] = None
+    cuadro(e)
 
 
 if __name__ == '__main__':

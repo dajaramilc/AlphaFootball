@@ -19,6 +19,7 @@ from alpha_football import prensa, sonidos
 from alpha_football.ui import botones_mando as PAD
 from alpha_football.ui import manga as M
 from alpha_football.ui import navegacion
+from alpha_football.ui import prensa_gente as PG
 from alpha_football.ui import prensa_portada as PP
 from alpha_football.ui import prensa_sala as PS
 
@@ -45,6 +46,13 @@ def tonos_de(ov: dict) -> list:
 
 def rect_respuesta(i: int) -> pygame.Rect:
     return pygame.Rect(20 + i * 313, _Y_RESPUESTAS, 301, 216)
+
+
+def rect_letrero(i: int) -> pygame.Rect:
+    """Rectángulo del letrero delantero del asiento `i` (0, 1 o 2)."""
+    r = pygame.Rect(0, 0, 204, 40)
+    r.midbottom = (PS.R_DENTRO.x + PS.ASIENTOS[i], PS.R_DENTRO.bottom - 4)
+    return r
 
 
 def activo(estado: dict, fase: Optional[str] = None) -> bool:
@@ -82,7 +90,8 @@ def _al_dia(ov: dict) -> dict:
     paso = (ov.get('clave'), ov.get('fase'), ov.get('i') or 0, ov.get('respuesta') is not None, bool(ov.get('cierre')))
     if _vista['rueda'] is not ov or _vista['paso'] != paso:
         _vista.update(rueda=ov, paso=paso, desde=None, cursor=None, raton=None, pistas={},
-                      inicio=None, fondo=None, aclara=None, adelantado=False, fallo=False)
+                      inicio=None, fondo=None, aclara=None, adelantado=False, fallo=False,
+                      raton_letrero='nuevo', rect_globo=None, rect_ficha=None)
     return _vista
 
 
@@ -168,22 +177,24 @@ def _lineas(screen, t: str, rect: pygame.Rect, px: int, estilo: str, maximo: int
         M.texto(screen, ln, (x, rect.centery + round((i - (len(ls) - 1) / 2) * px * 1.16)), px, estilo, color, ancla)
 
 
-def _pregunta_en_globo(screen, ov: dict, medio: str) -> None:
-    e, q = PS.R_DENTRO, PS.PERIODISTAS[medio]
+def _pregunta_en_globo(screen, ov: dict, medio: str) -> pygame.Rect:
+    e = PS.R_DENTRO
+    d = PG.DIARIOS.get(medio, PG.DIARIOS['serio'])
     t = str((ov.get('pregunta') or {}).get('texto', ''))
     ls, px = M.lineas_que_caben(t, 594, 27, 'negrita', 3, 16)
     paso = round(px * 1.16)
     r = pygame.Rect(e.x + 14, e.y + 12, 634, 58 + paso * len(ls))
-    x = e.x + q['x']
+    x = e.x + PS.x_de(ov, medio)
     _globo(screen, r, (x - 30, max(r.bottom + 22, e.y + 162)), max(r.x + 50, x - 60))
-    m = prensa.MEDIOS[medio]
+    m = prensa.MEDIOS.get(medio, prensa.MEDIOS['serio'])
     tira = pygame.Rect(r.x + 18, r.y + 10, 0, 30)
     tira.width = M.fuente(22, 'negrita').size(m['nombre'])[0] + 28
-    pygame.draw.rect(screen, q['color'], tira)
-    M.texto(screen, m['nombre'], tira.center, 22, 'negrita', q['tinta'], 'center')
-    M.texto(screen, m['periodista'], (tira.right + 14, tira.centery), 17, 'texto', M.GRIS, 'midleft', r.right - tira.right - 30)
+    pygame.draw.rect(screen, d['color'], tira)
+    M.texto(screen, m['nombre'], tira.center, 22, 'negrita', d['tinta'], 'center')
+    M.texto(screen, PS.periodista_nombre(ov, medio), (tira.right + 14, tira.centery), 17, 'texto', M.GRIS, 'midleft', r.right - tira.right - 30)
     for i, ln in enumerate(ls):
         M.texto(screen, ln, (r.x + 20, r.y + 48 + paso // 2 + i * paso), px, 'negrita', ancla='midleft')
+    return r
 
 
 def _respuesta_en_globo(screen, estado: dict, ov: dict) -> None:
@@ -236,21 +247,76 @@ def _recorte(screen, frase: str) -> None:
     screen.blit(img, img.get_rect(center=R_RINCON.center))
 
 
-def _letreros(screen, estado: dict, medio: str) -> None:
-    """Delante de cada periodista, su medio y cómo se lleva contigo."""
+def _letreros(screen, estado: dict, ov: dict, medio: str) -> None:
+    """Delante de cada periodista presente, su diario y cómo se lleva contigo. No toma foco de teclado ni control."""
     tratos = prensa.trato(estado)
-    for k, q in PS.PERIODISTAS.items():
-        r = pygame.Rect(0, 0, 204, 40)
-        r.midbottom = (PS.R_DENTRO.x + q['x'], PS.R_DENTRO.bottom - 4)
+    for i, (k, _idx) in enumerate(PS.presentes(ov)):
+        d, m = PG.DIARIOS[k], prensa.MEDIOS[k]
+        trato_k = int(tratos.get(k, 50))
+        r = rect_letrero(i)
         pygame.draw.rect(screen, M.TINTA, r.inflate(4, 4))
-        pygame.draw.rect(screen, q['color'] if k == medio else (52, 52, 52), r)
-        letra = q['tinta'] if k == medio else M.PAPEL
-        PP.carita(screen, (r.x + 18, r.centery), 12, 1 if tratos[k] >= 70 else -1 if tratos[k] <= 30 else 0)
-        M.texto(screen, prensa.MEDIOS[k]['nombre'], (r.x + 38, r.y + 14), 17, 'negrita', letra, 'midleft', r.width - 46, 14)
+        pygame.draw.rect(screen, d['color'] if k == medio else (52, 52, 52), r)
+        letra = d['tinta'] if k == medio else M.PAPEL
+        PP.carita(screen, (r.x + 18, r.centery), 12, 1 if trato_k >= 70 else -1 if trato_k <= 30 else 0)
+        M.texto(screen, m['nombre'], (r.x + 38, r.y + 14), 17, 'negrita', letra, 'midleft', r.width - 46, 14)
         b = pygame.Rect(r.x + 38, r.bottom - 13, r.width - 50, 8)
         pygame.draw.rect(screen, M.TINTA, b.inflate(4, 4))
         pygame.draw.rect(screen, (150, 150, 150), b)
-        pygame.draw.rect(screen, M.PAPEL, (b.x, b.y, round(b.width * tratos[k] / 100), b.height))
+        pygame.draw.rect(screen, M.PAPEL, (b.x, b.y, round(b.width * trato_k / 100), b.height))
+
+
+def _ficha_letrero(screen, ov: dict, mouse_pos, v: dict, globo: Optional[pygame.Rect]) -> Optional[pygame.Rect]:
+    """Recuadro chico al pasar el ratón por un letrero; no sale nada al entrar ni tapa pregunta ni respuestas."""
+    v['rect_ficha'] = None
+    if v.get('raton_letrero') == 'nuevo':
+        v['raton_letrero'] = mouse_pos
+        return None
+    if v.get('raton_letrero') is not None:
+        if mouse_pos == v['raton_letrero']:
+            return None
+        v['raton_letrero'] = None
+    elegido = None
+    for i, (k, _idx) in enumerate(PS.presentes(ov)):
+        r_let = rect_letrero(i)
+        if r_let.collidepoint(mouse_pos):
+            elegido = (k, r_let)
+            break
+    if elegido is None:
+        return None
+    k, r_let = elegido
+    d, m = PG.DIARIOS[k], prensa.MEDIOS[k]
+    nombre_p = PS.periodista_nombre(ov, k)
+    gustan = ", ".join(_ETIQUETA_TONO.get(t, t) for t in m.get('gustan') or ())
+    molestan = ", ".join(_ETIQUETA_TONO.get(t, t) for t in m.get('molestan') or ())
+    ancho, pad = 396, 12
+    interno = ancho - pad * 2
+    ls_car = M.lineas(m.get('caracter', ''), interno, 15, 'texto', 2)
+    alto = 28 + 24 + 19 * len(ls_car) + 6 + 19 + 19 + 10
+    r = pygame.Rect(0, 0, ancho, alto)
+    r.midbottom = (r_let.centerx, r_let.y - 6)
+    r.clamp_ip(PS.R_DENTRO.inflate(-16, -8))
+    # Garantiza que nunca tape el globo de pregunta ni las respuestas de abajo
+    if globo is not None and r.colliderect(globo):
+        r.x = min(PS.R_DENTRO.right - r.width - 10, max(globo.right + 10, r.x))
+    if r.bottom >= _Y_RESPUESTAS - 4:
+        r.bottom = _Y_RESPUESTAS - 4
+    pygame.draw.rect(screen, M.PAPEL, r.inflate(6, 6))
+    pygame.draw.rect(screen, M.TINTA, r)
+    tira = pygame.Rect(r.x, r.y, r.width, 28)
+    pygame.draw.rect(screen, d['color'], tira)
+    M.texto(screen, m['nombre'], (tira.x + pad, tira.centery), 18, 'negrita', d['tinta'], 'midleft', interno, 14)
+    y = tira.bottom + 14
+    M.texto(screen, f"{nombre_p} · pregunta por {m.get('tema', '')}", (r.x + pad, y), 16, 'negrita', M.PAPEL, 'midleft', interno, 13)
+    y += 12
+    for ln in ls_car:
+        M.texto(screen, ln, (r.x + pad, y + 9), 15, 'texto', M.GRIS_CLARO, 'midleft', interno, 13)
+        y += 19
+    y += 6
+    M.texto(screen, f"Le gusta: {gustan}", (r.x + pad, y + 8), 15, 'negrita', M.PAPEL, 'midleft', interno, 13)
+    y += 19
+    M.texto(screen, f"Le molesta: {molestan}", (r.x + pad, y + 8), 15, 'negrita', M.ROJO_CLARO, 'midleft', interno, 13)
+    v['rect_ficha'] = r
+    return r
 
 
 def _progreso(screen, ov: dict, derecha: int) -> None:
@@ -437,17 +503,20 @@ def _dibujar_rueda(screen, estado, ov, medio, mouse_pos, v, t, quieto):
                    fin_detalle=fin - 240, t_volver="Saltar y quedar mal" if ov.get('grande') else "Saltar")
         _progreso(screen, ov, fin)
         PS.dibujar(screen, estado, ov, medio, t, quieto)
-        _letreros(screen, estado, medio)
+        _letreros(screen, estado, ov, medio)
+        globo = None
         if resp is None:
             recuerda = _pregunta(ov).get('recuerda')
             if recuerda:
                 _recorte(screen, str(recuerda))
             elif ov.get('declaracion') and not ov.get('i'):
                 _tele(screen, estado, ov)
-            _pregunta_en_globo(screen, ov, medio)
+            globo = _pregunta_en_globo(screen, ov, medio)
             _opciones(screen, estado, ov, mouse_pos, v)
         else:
             _respuesta_en_globo(screen, estado, ov)
             _consecuencias(screen, estado, ov, mouse_pos, t)
+        v['rect_globo'] = globo
+        _ficha_letrero(screen, ov, mouse_pos, v, globo)
     except Exception as e:
         logger.error(f"Error al dibujar la conferencia de prensa: {e}", exc_info=True)

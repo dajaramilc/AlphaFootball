@@ -5,7 +5,7 @@ La escena de la rueda: tu técnico (y el jugador, si está) en la mesa, el table
 periodistas en primer plano. Aquí solo se dibuja; las teclas y las tarjetas están en prensa_overlay.py.
 
 - dibujar(screen, estado, ov, t, quieto, …): un cuadro de la escena dentro de R_ESCENA.
-- PERIODISTAS: la cara, la ropa y el color fijos de cada medio.
+- presentes(ov): los tres diarios sentados con el índice de su periodista, en orden de asiento.
 """
 from __future__ import annotations
 
@@ -17,7 +17,8 @@ import pygame
 
 from alpha_football import identidad, patrocinios, prensa, tecnico
 from alpha_football.ciudad import talla_estadio
-from alpha_football.ui import esqueleto as E, fondos, gol_animado as G, logos_marcas, manga as M, marioneta, muneco as Y, personajes as PJ, vineta_viva as VV, vinetas as V
+from alpha_football.prensa_medios import MEDIOS
+from alpha_football.ui import esqueleto as E, fondos, gol_animado as G, logos_marcas, manga as M, marioneta, muneco as Y, personajes as PJ, prensa_gente as PG, vineta_viva as VV, vinetas as V
 from alpha_football.ui.esqueleto import POSES
 from alpha_football.ui.muneco import ruido
 
@@ -35,23 +36,18 @@ PUBLICO = {'p': (), 'm': ((214, 400, .40), (424, 398, .40)),        # los demás
 
 _RASGOS = {**tecnico.rasgos_de(tecnico.de_fabrica('Prensa')), 'barba': 'no', 'anos': 0, 'extras': (), 'orejas': 'normales', 'ajuste': (0, 0, 0),
            'mandibula': 'normal', 'ojos': 'normales'}
-PERIODISTAS = {
-    'serio': {'x': 112, 'color': (38, 72, 128), 'tinta': M.PAPEL, 'ropa': ((58, 84, 130), M.PAPEL, True), 'rasgos': {
-        'pelo': 'mono', 'color': 'negro', 'extras': ('gafas', 'aretes'), 'labios': 'gruesos', 'cejas': 'finas', 'mirada': 'seria', 'boca': 'seria',
-        'cuerpo': 'delgado', 'piel': 1, 'cara': 'normal', 'nariz': 'fina', 'talla': 'media'}},
-    'sensacionalista': {'x': 326, 'color': (250, 204, 21), 'tinta': M.TINTA, 'ropa': ((196, 30, 40), (255, 214, 0), True), 'rasgos': {
-        'pelo': 'engominado', 'color': 'negro', 'barba': 'manubrio', 'labios': 'normales', 'cejas': 'tupidas', 'mirada': 'risuena', 'boca': 'risa',
-        'cuerpo': 'fuerte', 'piel': 2, 'cara': 'normal', 'nariz': 'larga', 'talla': 'media'}},
-    'aficion': {'x': 540, 'color': (20, 104, 62), 'tinta': M.PAPEL, 'ropa': ((24, 120, 70), M.PAPEL, False), 'rasgos': {
-        'pelo': 'melena_rizada', 'color': 'castano', 'extras': ('aretes', 'vincha'), 'labios': 'gruesos', 'cejas': 'finas', 'mirada': 'risuena',
-        'boca': 'sonrisa', 'cuerpo': 'normal', 'piel': 3, 'cara': 'normal', 'nariz': 'fina', 'talla': 'media'}},
-}
+ASIENTOS = (112, 326, 540)
+_DEFECTO = ('serio', 'sensacionalista', 'aficion')
 PISO, ESCALA = 672, .74                 # los tres están sentados: solo se les ve medio cuerpo
 
 ANOTA = E._pose(pies=(-44, 46, 2), gi=30, ca=12, mano1=(20, -96, 1), mano2=(58, -92, -1), manos=('puño', 'abierta'), delante=True)
 ANOTA2 = {**ANOTA, 'ca': 17, 'b2': ANOTA['b2'] + 5}
 PIDE = E._pose(pies=(-44, 46, 2), gi=24, ca=-4, bo=.7, a2=1, mano2=(132, -286, 1), manos=('suelta', 'índice'))      # la mano al lado de la cara: el globo no la tapa
 PIDE2 = {**PIDE, 'to': 3, 'ca': 3, 'bo': .1, 'b2': PIDE['b2'] - 6}
+PIDE_SENS = E._pose(pies=(-44, 46, 2), gi=24, to=6, ca=-6, bo=.7, a2=1, mano1=(26, -112, 1), mano2=(132, -282, 1), manos=('puño', 'índice'))
+PIDE_SENS2 = {**PIDE_SENS, 'to': 8, 'ca': 2, 'bo': .1, 'b2': PIDE_SENS['b2'] - 6}
+PIDE_AFIC = E._pose(pies=(-44, 46, 2), gi=24, to=4, ca=-4, bo=.8, a2=1, mano1=(22, -104, 1), mano2=(136, -260, 1), manos=('puño', 'puño'))
+PIDE_AFIC2 = {**PIDE_AFIC, 'to': 7, 'ca': 3, 'bo': .2, 'b2': PIDE_AFIC['b2'] - 8}
 APLAUDE = E._pose(pies=(-44, 46, 2), gi=20, ca=-4, bo=.6, mano1=(10, -150, 1), mano2=(26, -150, -1), manos=('abierta', 'abierta'), delante=True)
 APLAUDE2 = E._pose(pies=(-44, 46, 2), gi=20, ca=2, bo=.8, mano1=(-14, -150, 1), mano2=(56, -150, -1), manos=('abierta', 'abierta'), delante=True)
 PECHO = E._pose(pies=(-44, 46, 2), gi=18, ca=6, mano1=(6, -115, 1), manos=('abierta', 'suelta'))
@@ -78,11 +74,75 @@ def asientos_de(n: int) -> tuple:
     return (962,) if n == 1 else (850, 1090)
 
 
-def periodista(medio: str) -> Y.Persona:
-    q = PERIODISTAS[medio]
+def presentes(ov: dict) -> list:
+    """[(clave, índice)] de los tres diarios sentados, de izquierda a derecha. Tolera partidas viejas o datos malos."""
+    try:
+        datos = ov if isinstance(ov, dict) else {}
+        medios: list = []
+        crudos = datos.get('medios')
+        if isinstance(crudos, (list, tuple)):
+            for k in crudos:
+                if isinstance(k, str) and k in PG.DIARIOS and k not in medios:
+                    medios.append(k)
+        # Si no viene ov['medios'] (p. ej. antes de guardar ese campo), recupera los medios de las preguntas
+        if not medios and isinstance(datos.get('preguntas'), list):
+            for q in datos['preguntas']:
+                k = q.get('medio') if isinstance(q, dict) else None
+                if isinstance(k, str) and k in PG.DIARIOS and k not in medios:
+                    medios.append(k)
+        for k in _DEFECTO:
+            if len(medios) >= len(ASIENTOS):
+                break
+            if k not in medios:
+                medios.append(k)
+        medios = medios[:len(ASIENTOS)]
+        gente = datos.get('gente') if isinstance(datos.get('gente'), dict) else {}
+        preguntas = datos.get('preguntas') if isinstance(datos.get('preguntas'), list) else []
+        res = []
+        for k in medios:
+            tope = len(PG.GENTE[k])
+            idx = gente.get(k)
+            if isinstance(idx, bool) or not isinstance(idx, int) or not (0 <= idx < tope):
+                idx = 0
+                nombres_k = MEDIOS.get(k, {}).get('periodistas') or ()
+                for q in preguntas:
+                    if isinstance(q, dict) and q.get('medio') == k and q.get('periodista') in nombres_k:
+                        idx = nombres_k.index(q['periodista'])
+                        break
+            res.append((k, idx))
+        return res
+    except Exception as e:
+        logger.error(f"prensa: no se pudieron leer los medios presentes: {e}")
+        return [(k, 0) for k in _DEFECTO]
+
+
+def x_de(ov: dict, medio: str) -> int:
+    """Coordenada x del asiento donde está `medio` (o el primero si no figura entre los presentes)."""
+    for (k, _idx), x in zip(presentes(ov), ASIENTOS):
+        if k == medio:
+            return x
+    return ASIENTOS[0]
+
+
+def periodista_nombre(ov: dict, medio: str) -> str:
+    """Nombre del periodista sentado por ese diario en esta rueda."""
+    for k, idx in presentes(ov):
+        if k == medio:
+            lista = MEDIOS.get(k, MEDIOS['serio'])['periodistas']
+            return lista[idx] if 0 <= idx < len(lista) else lista[0]
+    lista = MEDIOS.get(medio, MEDIOS['serio'])['periodistas']
+    return lista[0]
+
+
+def periodista(medio: str, indice: int = 0) -> Y.Persona:
+    """La Persona lista para dibujar del periodista `indice` de `medio`; su clave incluye ambos."""
+    clave_medio = medio if medio in PG.GENTE else 'serio'
+    grupo = PG.GENTE[clave_medio]
+    idx = indice if isinstance(indice, int) and not isinstance(indice, bool) and 0 <= indice < len(grupo) else 0
+    q = grupo[idx]
     uno, dos, traje = q['ropa']
     ropa = {'uno': uno, 'dos': dos, 'diseno': 'liso', 'pantalon': (40, 40, 40), 'medias': (40, 40, 40), 'guantes': False, 'guante': False, 'traje': traje}
-    return Y.Persona({**_RASGOS, **q['rasgos']}, ropa, None, ('periodista', medio))
+    return Y.Persona({**_RASGOS, **q['rasgos']}, ropa, None, ('periodista', clave_medio, idx))
 
 
 def _mesa(estado: dict, ov: dict) -> list:
@@ -96,20 +156,50 @@ def _mesa(estado: dict, ov: dict) -> list:
     return [jugador] if ov['habla'] == 'jugador' else [dt, jugador]
 
 
-def _pose_periodista(medio: str, pregunta: bool, gusto, t: float) -> dict:
+def _estilo(medio: str) -> str:
+    return MEDIOS.get(medio, MEDIOS['serio']).get('estilo', 'serio')
+
+
+def _pose_periodista(medio: str, asiento: int, pregunta: bool, gusto, t: float) -> dict:
     """`gusto`: None mientras no hay respuesta; después, cuánto cambió su trato (los demás, 0)."""
-    t += {'serio': 0, 'sensacionalista': 410, 'aficion': 830}[medio]
+    estilo = _estilo(medio)
+    t += asiento * 410
     if gusto is None:
-        return VV._vaiven(PIDE, PIDE2, t, 420) if pregunta else VV._vaiven(ANOTA, ANOTA2, t, 700)
+        if pregunta:
+            if estilo == 'sensacionalista':
+                return VV._vaiven(PIDE_SENS, PIDE_SENS2, t, 340)
+            if estilo == 'aficion':
+                return VV._vaiven(PIDE_AFIC, PIDE_AFIC2, t, 380)
+            return VV._vaiven(PIDE, PIDE2, t, 460)
+        if estilo == 'sensacionalista':
+            return VV._vaiven(OIDO, {**OIDO, 'ca': 4, 'to': 3}, t, 640)
+        if estilo == 'aficion':
+            return VV._vaiven(ANOTA, {**ANOTA2, 'ca': 6}, t, 600)
+        return VV._vaiven(ANOTA, ANOTA2, t, 700)
     if gusto > 0:
-        return VV._vaiven(APLAUDE, APLAUDE2, t, 240) if medio != 'serio' else VV._vaiven(ANOTA, {**ANOTA2, 'ca': 2}, t, 260)
+        if estilo == 'serio':
+            return VV._vaiven(ANOTA, {**ANOTA2, 'ca': 2}, t, 260)
+        if estilo == 'aficion':
+            return VV._vaiven(G.ALZA_PUNO, G.BAJA_PUNO, t, 280)
+        return VV._vaiven(APLAUDE, APLAUDE2, t, 220)
     if gusto < 0:
-        return VV._vaiven(POSES['cruzado'], {**POSES['cruzado'], 'ca': 10}, t, 1100) if medio != 'aficion' else VV._vaiven(POSES['protesta'], POSES['cruzado'], t, 1000)
-    return VV._vaiven(ANOTA, ANOTA2, t, 330)
+        if estilo == 'serio':
+            return VV._vaiven(POSES['cruzado'], {**POSES['cruzado'], 'ca': 10}, t, 1100)
+        if estilo == 'sensacionalista':
+            return VV._vaiven(POSES['senala'], {**POSES['senala'], 'to': 8, 'ca': 8}, t, 420)
+        return VV._vaiven(POSES['protesta'], POSES['cruzado'], t, 900)
+    if estilo == 'aficion':
+        return VV._vaiven(OIDO, {**OIDO, 'ca': 10}, t, 650)
+    return VV._vaiven(ANOTA, {**ANOTA2, 'ca': 8} if estilo == 'sensacionalista' else ANOTA2, t, 310)
 
 
 def _cara_periodista(medio: str, gusto) -> tuple:
-    return ('sonrisa', 'risuena') if (gusto or 0) > 0 else ('dientes', 'fiera') if (gusto or 0) < 0 else (None, None)
+    estilo = _estilo(medio)
+    if (gusto or 0) > 0:
+        return ('sonrisa', 'tranquila') if estilo == 'serio' else ('sonrisa', 'risuena')
+    if (gusto or 0) < 0:
+        return ('seria', 'fiera') if estilo == 'serio' else ('dientes', 'fiera')
+    return (None, None)
 
 
 # ════════════════════════════════════════════════════════════ lo que no se mueve
@@ -206,7 +296,7 @@ def _micro(s, x: int, y: int, alto: int, giro: float, cubo, z: float = 1.0) -> N
         pygame.draw.line(s, (140, 140, 140), (px - 9 * z, py - (20 - k * 7) * z), (px + 9 * z, py - (22 - k * 7) * z), 1)
 
 
-def _mesa_puesta(talla: str, club: str, nombres: tuple, equipo) -> pygame.Surface:
+def _mesa_puesta(talla: str, club: str, nombres: tuple, equipo, medios: tuple = _DEFECTO) -> pygame.Surface:
     """La mesa con su mantel, los micrófonos, el agua y los letreros con el nombre de cada uno."""
     s = pygame.Surface((W, H), pygame.SRCALPHA)
     x, y = MESA
@@ -225,7 +315,8 @@ def _mesa_puesta(talla: str, club: str, nombres: tuple, equipo) -> pygame.Surfac
         pygame.draw.rect(s, M.TINTA, q.inflate(6, 6))
         pygame.draw.rect(s, M.PAPEL, q)
         M.texto(s, nombre, q.center, 20, 'negrita', ancla='center', ancho=q.width - 12, minimo=14)
-    cubos = (PERIODISTAS['serio']['color'], (196, 30, 40), PERIODISTAS['aficion']['color'], uno, (250, 204, 21))
+    colores_medios = tuple(PG.DIARIOS.get(k, PG.DIARIOS['serio'])['color'] for k in (medios or _DEFECTO))
+    cubos = colores_medios + (uno, dos)
     n = MICROS[talla]
     for i in range(n):
         d = i - (n - 1) / 2
@@ -233,7 +324,7 @@ def _mesa_puesta(talla: str, club: str, nombres: tuple, equipo) -> pygame.Surfac
         for cx in asientos if n > 4 else (sum(asientos) // len(asientos),):
             if len(asientos) == 2 and n > 4 and i % 2:
                 continue
-            _micro(s, round(cx + d * abre), y + 4, 24 + (i * 7) % 14, -d * .07 if n > 1 else -.18, cubos[i % 5] if talla != 'p' else None, .82 if n > 4 else 1.05)
+            _micro(s, round(cx + d * abre), y + 4, 24 + (i * 7) % 14, -d * .07 if n > 1 else -.18, cubos[i % len(cubos)] if talla != 'p' else None, .82 if n > 4 else 1.05)
     for bx in ((x + 62, W - 40) if talla != 'p' else (x + 90,)):          # el agua
         pygame.draw.rect(s, M.TINTA, (bx - 12, y - 48, 24, 52), border_radius=6)
         pygame.draw.rect(s, (206, 226, 238), (bx - 9, y - 45, 18, 46), border_radius=4)
@@ -263,9 +354,11 @@ def _haz() -> pygame.Surface:
 
 # ════════════════════════════════════════════════════════════ lo que se mueve
 def _utileria(screen, medio: str, p: Y.Persona, pose: dict, x: float, colores: tuple, pide: bool) -> None:
-    """Libreta, grabadora o bufanda: lo que distingue a cada uno también de lejos."""
+    """Un objeto propio por diario para distinguirlos también de lejos sin tapar la cara."""
+    d = PG.DIARIOS.get(medio, PG.DIARIOS['serio'])
+    objeto = d['objeto']
     h = marioneta.de(p).huesos(pose, x, PISO, ESCALA)
-    if medio == 'aficion':                                # la bufanda de tu club
+    if objeto == 'bufanda':                               # la bufanda de tu club
         cx, cy = h['cuello']
         uno, dos = colores
         for k in range(7):
@@ -277,19 +370,96 @@ def _utileria(screen, medio: str, p: Y.Persona, pose: dict, x: float, colores: t
             q = pygame.Rect(cx + 20, cy + 20 + k * 15, 24, 15)
             pygame.draw.rect(screen, uno if k % 2 else dos, q)
         pygame.draw.rect(screen, M.TINTA, (cx + 20, cy + 20, 24, 60), 3)
-    if pide and medio != 'sensacionalista':
         return
-    mx, my = h['mano1'] if pide or medio == 'sensacionalista' else h['mano2']
-    if medio == 'sensacionalista':                        # un micrófono amarillo, siempre
+    if pide and objeto not in ('bufanda', 'microfono'):
+        return
+    # Al pedir la palabra, la mano2 sube junto a la cara: el micrófono va en mano1 (pecho) para no taparla
+    mx, my = h['mano1'] if pide or objeto == 'microfono' else h['mano2']
+    mx, my = round(mx), min(round(my), H - 74) if objeto != 'microfono' else round(my)
+    if objeto == 'microfono':                             # micrófono amarillo, siempre
         pygame.draw.line(screen, M.TINTA, (mx, my + 16), (mx + 9, my - 26), 13)
         pygame.draw.circle(screen, M.TINTA, (mx + 11, my - 36), 17)
-        pygame.draw.circle(screen, PERIODISTAS[medio]['color'], (mx + 11, my - 36), 13)
-    elif medio == 'serio':
+        pygame.draw.circle(screen, d['color'], (mx + 11, my - 36), 13)
+    elif objeto == 'libreta':
         q = [(mx - 34, my - 26), (mx + 26, my - 36), (mx + 34, my + 14), (mx - 26, my + 24)]
         M.poligono(screen, q, M.PAPEL)
         pygame.draw.polygon(screen, M.TINTA, q, 4)
         for k in range(3):
             pygame.draw.line(screen, M.GRIS, (mx - 22 + k * 2, my - 14 + k * 11), (mx + 18 + k * 2, my - 21 + k * 11), 2)
+    elif objeto == 'calculadora':
+        cuerpo = pygame.Rect(mx - 20, my - 28, 40, 52)
+        pygame.draw.rect(screen, (96, 104, 114), cuerpo, border_radius=5)
+        pygame.draw.rect(screen, M.TINTA, cuerpo, 4, border_radius=5)
+        visor = pygame.Rect(cuerpo.x + 6, cuerpo.y + 6, cuerpo.w - 12, 13)
+        pygame.draw.rect(screen, (194, 224, 182), visor)
+        pygame.draw.rect(screen, M.TINTA, visor, 2)
+        pygame.draw.line(screen, M.TINTA, (visor.right - 14, visor.centery), (visor.right - 4, visor.centery), 2)
+        for fila in range(3):
+            for col in range(3):
+                btn = pygame.Rect(cuerpo.x + 6 + col * 10, cuerpo.y + 23 + fila * 8, 7, 6)
+                pygame.draw.rect(screen, d['color'] if (fila, col) == (2, 2) else M.PAPEL, btn)
+                pygame.draw.rect(screen, M.TINTA, btn, 1)
+    elif objeto == 'cuaderno_verde':
+        tapa = pygame.Rect(mx - 24, my - 24, 48, 46)
+        pygame.draw.rect(screen, d['color'], tapa, border_radius=3)
+        pygame.draw.rect(screen, M.TINTA, tapa, 4, border_radius=3)
+        for k in range(4):                                # anillas de espiral
+            pygame.draw.circle(screen, M.TINTA, (tapa.x, tapa.y + 8 + k * 10), 4)
+            pygame.draw.circle(screen, M.PAPEL, (tapa.x, tapa.y + 8 + k * 10), 2)
+        cx, cy = tapa.centerx + 2, tapa.centery + 8       # un brote con dos hojas
+        pygame.draw.line(screen, M.TINTA, (cx, cy + 8), (cx, cy - 10), 3)
+        M.poligono(screen, [(cx, cy - 4), (cx - 12, cy - 14), (cx - 10, cy - 2)], M.PAPEL)
+        pygame.draw.polygon(screen, M.TINTA, [(cx, cy - 4), (cx - 12, cy - 14), (cx - 10, cy - 2)], 2)
+        M.poligono(screen, [(cx, cy - 8), (cx + 12, cy - 18), (cx + 10, cy - 6)], M.PAPEL)
+        pygame.draw.polygon(screen, M.TINTA, [(cx, cy - 8), (cx + 12, cy - 18), (cx + 10, cy - 6)], 2)
+    elif objeto == 'tableta':
+        marco = pygame.Rect(mx - 30, my - 22, 60, 44)
+        pygame.draw.rect(screen, (36, 44, 54), marco, border_radius=6)
+        pygame.draw.rect(screen, M.TINTA, marco, 4, border_radius=6)
+        pantalla = marco.inflate(-10, -10)
+        pygame.draw.rect(screen, (232, 246, 252), pantalla)
+        pygame.draw.rect(screen, M.TINTA, pantalla, 2)
+        altos = (10, 22, 16, 26)
+        tonos = (d['color'], (38, 72, 128), (242, 118, 28), d['color'])
+        for i, (al, tono) in enumerate(zip(altos, tonos)):
+            br = pygame.Rect(pantalla.x + 5 + i * 11, pantalla.bottom - 4 - al, 8, al)
+            pygame.draw.rect(screen, tono, br)
+            pygame.draw.rect(screen, M.TINTA, br, 1)
+    elif objeto == 'libro':
+        lomo = pygame.Rect(mx - 24, my - 28, 46, 52)
+        pygame.draw.rect(screen, (242, 232, 208), lomo.move(5, 3))
+        pygame.draw.rect(screen, M.TINTA, lomo.move(5, 3), 3)
+        pygame.draw.rect(screen, d['color'], lomo)
+        pygame.draw.rect(screen, M.TINTA, lomo, 4)
+        for dy in (10, 38):                               # filetes dorados de encuadernación
+            pygame.draw.line(screen, (224, 184, 90), (lomo.x + 6, lomo.y + dy), (lomo.right - 6, lomo.y + dy), 3)
+        pygame.draw.polygon(screen, M.ROJO, [(lomo.centerx + 4, lomo.bottom - 2), (lomo.centerx + 12, lomo.bottom - 2),
+                                             (lomo.centerx + 12, lomo.bottom + 14), (lomo.centerx + 8, lomo.bottom + 9), (lomo.centerx + 4, lomo.bottom + 14)])
+        pygame.draw.polygon(screen, M.TINTA, [(lomo.centerx + 4, lomo.bottom - 2), (lomo.centerx + 12, lomo.bottom - 2),
+                                              (lomo.centerx + 12, lomo.bottom + 14), (lomo.centerx + 8, lomo.bottom + 9), (lomo.centerx + 4, lomo.bottom + 14)], 2)
+    elif objeto == 'tarjeta':                             # tarjeta satírica con garabato
+        q = [(mx - 28, my - 22), (mx + 26, my - 28), (mx + 30, my + 16), (mx - 24, my + 22)]
+        M.poligono(screen, q, (255, 244, 198))
+        pygame.draw.polygon(screen, M.TINTA, q, 4)
+        pygame.draw.polygon(screen, d['color'], [(mx - 28, my - 22), (mx + 26, my - 28), (mx + 27, my - 17), (mx - 27, my - 11)])
+        pygame.draw.circle(screen, M.TINTA, (mx - 8, my - 3), 4)
+        pygame.draw.circle(screen, M.TINTA, (mx + 8, my - 5), 4)
+        pygame.draw.lines(screen, M.TINTA, False, [(mx - 14, my + 7), (mx - 4, my + 13), (mx + 6, my + 11), (mx + 15, my + 4)], 3)
+    elif objeto == 'telefono':                            # móvil con mapa y chincheta
+        movil = pygame.Rect(mx - 17, my - 28, 34, 54)
+        pygame.draw.rect(screen, (34, 34, 42), movil, border_radius=6)
+        pygame.draw.rect(screen, M.TINTA, movil, 4, border_radius=6)
+        pantalla = movil.inflate(-8, -12)
+        pygame.draw.rect(screen, (148, 210, 242), pantalla)
+        pygame.draw.rect(screen, M.TINTA, pantalla, 2)
+        pygame.draw.polygon(screen, (82, 166, 92), [(pantalla.x + 3, pantalla.y + 8), (pantalla.x + 13, pantalla.y + 5),
+                                                    (pantalla.x + 11, pantalla.y + 18), (pantalla.x + 4, pantalla.y + 16)])
+        pygame.draw.polygon(screen, (82, 166, 92), [(pantalla.x + 14, pantalla.y + 16), (pantalla.right - 3, pantalla.y + 14),
+                                                    (pantalla.right - 4, pantalla.bottom - 5), (pantalla.x + 15, pantalla.bottom - 7)])
+        pin = (pantalla.centerx + 3, pantalla.centery - 2)
+        pygame.draw.circle(screen, M.TINTA, pin, 6)
+        pygame.draw.circle(screen, d['color'], pin, 4)
+        pygame.draw.circle(screen, M.PAPEL, pin, 2)
 
 
 def _destellos(screen, t: float) -> None:
@@ -307,22 +477,24 @@ def _destellos(screen, t: float) -> None:
 
 
 def _personajes(estado: dict, ov: dict, medio: str, resp, gusto) -> tuple:
-    """((persona, x) de la mesa, gesto del que contesta, {medio: persona})."""
+    """((persona, x) de la mesa, gesto del que contesta, [(medio, índice, x, persona)] en orden de asiento)."""
     gesto = GESTOS.get((resp or {}).get('tono'), OYE) if resp else OYE
     mesa = _mesa(estado, ov)
     asientos = asientos_de(len(mesa))
     mesa = [(con_cara(p, *(gesto[3:] if i == 0 else (None, None))), x) for i, (p, x) in enumerate(zip(mesa, asientos))]
-    return mesa, gesto, {k: con_cara(periodista(k), *_cara_periodista(k, gusto if k == medio else None)) for k in PERIODISTAS}
+    gente = [(k, idx, x, con_cara(periodista(k, idx), *_cara_periodista(k, gusto if k == medio else None)))
+             for (k, idx), x in zip(presentes(ov), ASIENTOS)]
+    return mesa, gesto, gente
 
 
-def _actuar(mesa: list, gesto: tuple, gente: dict, medio: str, resp, gusto):
+def _actuar(mesa: list, gesto: tuple, gente: list, medio: str, resp, gusto):
     """Todas las poses de la escena, para pintar las piezas antes de mostrarlas."""
     def f(c, t):
         for i, (p, _x) in enumerate(mesa):
             q = gesto if i == 0 else OYE
             c.muneco(p, VV._vaiven(*q[:2], t, q[2]), 0, espejo=True)
-        for k, p in gente.items():
-            c.muneco(p, _pose_periodista(k, k == medio, (gusto if k == medio else 0) if resp else None, t), 0)
+        for asiento, (k, _idx, _x, p) in enumerate(gente):
+            c.muneco(p, _pose_periodista(k, asiento, k == medio, (gusto if k == medio else 0) if resp else None, t), 0)
     return f
 
 
@@ -333,7 +505,8 @@ def _escena(estado, ov, medio):
     resp = ov.get('respuesta')
     gusto = ((ov.get('dadas') or [{}])[-1].get('reacciones') or {}).get('medio', 0) if resp else None
     mesa, gesto, gente = _personajes(estado, ov, medio, resp, gusto)
-    clave = ('prensa', tuple(p.clave for p, _x in mesa), medio, (resp or {}).get('tono'), (gusto > 0) - (gusto < 0) if resp else None)
+    gente_clave = tuple((k, idx, p.clave) for k, idx, _x, p in gente)
+    clave = ('prensa', tuple(p.clave for p, _x in mesa), gente_clave, medio, (resp or {}).get('tono'), (gusto > 0) - (gusto < 0) if resp else None)
     return clave, (mesa, gesto, gente, medio, resp, gusto)
 
 
@@ -352,7 +525,7 @@ def alistar(estado: dict, ov: dict, medio: str, turno: int = 0) -> bool:
     # Las piezas pueden haber salido de la memoria desde la última rueda.
     with marioneta._CANDADO:
         if not all((p.clave, espejo) in marioneta._GUARDADAS
-                   for p, espejo in [(p, True) for p, _x in mesa] + [(p, False) for p in gente.values()]):
+                   for p, espejo in [(p, True) for p, _x in mesa] + [(p, False) for _k, _idx, _x, p in gente]):
             VV._LISTAS.discard(clave)
     lista = VV.alistar(clave, _actuar(*escena), 2800, turno)
     return fondo_listo and lista
@@ -368,7 +541,8 @@ def dibujar(screen, estado: dict, ov: dict, medio: str, t: float, quieto: bool) 
     s = screen.subsurface(r)
     s.blit(fondo(talla, club, cuales, equipo), (0, 0))
     clave, escena = _escena(estado, ov, medio)
-    rueda = (ov.get('clave'), ov.get('fase'))
+    asientos_clave = tuple((k, idx) for k, idx, _x, _p in escena[2])
+    rueda = (ov.get('clave'), ov.get('fase'), asientos_clave)
     if clave in VV._LISTAS or VV.alistar(clave, _actuar(*escena), 2800):
         _viva.clear()
         _viva[rueda] = escena
@@ -381,25 +555,25 @@ def dibujar(screen, estado: dict, ov: dict, medio: str, t: float, quieto: bool) 
             callado = not quieto and (i > 0 or not resp)      # al que solo escucha le basta moverse de a ratos
             marioneta.de(p, True).dibujar(s, VV._vaiven(q[0], q[1], ms, q[2]), x, 584, .70, turno=(clave, i, int(ms // 90)) if callado else None)
     letreros = nombres(estado, ov)
-    s.blit(M.capa(('prensa mesa', talla, club, letreros), lambda: _mesa_puesta(talla, club, letreros, equipo)), (0, 0))
+    claves_medios = tuple(k for k, _idx in asientos_clave)
+    s.blit(M.capa(('prensa mesa', talla, club, letreros, claves_medios), lambda: _mesa_puesta(talla, club, letreros, equipo, claves_medios)), (0, 0))
     if ahora:
         _mesa_v, _gesto_v, gente_v, medio_v, resp_v, gusto_v = ahora
         ficha = identidad.de(equipo or club)
         colores = (tuple(ficha['principal']), tuple(ficha['secundario']))
-        for k, p in gente_v.items():
+        for asiento, (k, _idx, x, p) in enumerate(gente_v):
             pide = k == medio_v and not resp_v
-            pose = _pose_periodista(k, k == medio_v, (gusto_v if k == medio_v else 0) if resp_v else None, ms)
-            x = PERIODISTAS[k]['x']
-            marioneta.de(p).dibujar(s, pose, x, PISO, ESCALA, turno=None if k == medio_v or quieto else (clave, int(ms // 90)))
+            pose = _pose_periodista(k, asiento, k == medio_v, (gusto_v if k == medio_v else 0) if resp_v else None, ms)
+            marioneta.de(p).dibujar(s, pose, x, PISO, ESCALA, turno=None if k == medio_v or quieto else (clave, asiento, int(ms // 90)))
             _utileria(s, k, p, pose, x, colores, pide)
-    _luces(s, medio, resp, t, quieto)
+    _luces(s, ov, medio, resp, t, quieto)
     if resp and not quieto:
         _destellos(s, t)
 
 
-def _luces(s, medio: str, resp, t: float, quieto: bool) -> None:
+def _luces(s, ov: dict, medio: str, resp, t: float, quieto: bool) -> None:
     """La luz viaja hasta quien habla: el periodista mientras pregunta, la mesa cuando contestas."""
-    aqui, desde = PERIODISTAS[medio]['x'], MESA[0] + 280
+    aqui, desde = x_de(ov, medio), MESA[0] + 280
     if resp:
         aqui, desde = desde, aqui
     u = 1.0 if quieto else min(1.0, t / 380)
