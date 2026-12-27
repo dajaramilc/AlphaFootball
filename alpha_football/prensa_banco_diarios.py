@@ -348,7 +348,7 @@ BANCO_DIARIOS = {
                motivador="Superamos cualquier pronóstico porque este equipo cree sin límites."),
         ],
         'empata': [
-            _p("Empate cerrado. ¿Qué dato explica mejor por qué no se rompió el marcador?",
+            _p("Empate cerrado. ¿Qué dato explica mejor que nadie se llevara el partido?",
                humilde="Seguramente nuestra baja claridad en el último toque, culpa mía.",
                diplomatico="La paridad en las zonas de decisión marcó el ritmo de principio a fin.",
                ironico="Que los arcos parecían un poquito más angostos de lo normal.",
@@ -363,7 +363,7 @@ BANCO_DIARIOS = {
             _p("Al perder con {rival}, ¿qué cifra le preocupa más corregir esta semana?",
                humilde="Los errores no forzados en salida; ahí estamos fallando seguido.",
                diplomatico="Evaluamos la eficacia defensiva y las transiciones en bloque.",
-               ironico="El número cero en la casilla que nos hacía falta llenar.",
+               ironico="La del marcador, la única que me van a leer mañana.",
                motivador="Ninguna cifra: me preocupa mantener viva la llama del vestuario."),
             _p("¿Los datos ya le advertían de una caída o el resultado lo tomó por sorpresa?",
                humilde="Había señales claras que no supe atender con suficiente firmeza.",
@@ -445,7 +445,7 @@ BANCO_DIARIOS = {
                motivador="En ese donde el grupo se abraza y se anima a soñar en grande.",
                diplomatico="En una etapa de construcción paulatina dentro de la temporada."),
             _p("¿Qué es más difícil: descifrar a {rival} o entender su propia cara en el banco?",
-               ironico="Mi cara, sin duda. Ni mi esposa sabe si estoy bravo o con hambre.",
+               ironico="Mi cara, sin duda. Ni el espejo sabe si estoy bravo o con hambre.",
                provocador="Descifrar a {rival}, porque yo al menos sé muy bien qué quiero.",
                motivador="Ninguna: lo lindo es salir a divertirse y correr juntos en el verde.",
                diplomatico="El foco está en el desarrollo deportivo y el respeto profesional."),
@@ -503,7 +503,7 @@ BANCO_DIARIOS = {
                elogioso="La valentía de los equipos que juegan bonito y respetan la pelota.",
                motivador="El espíritu de los grupos que sueñan en grande sin pedir permiso.",
                provocador="El nuestro. Que copien los de afuera si les alcanza la memoria.",
-               agresivo="Me da igual Europa o cualquier lado; aquí mandamos a los golpes."),
+               agresivo="Me da igual Europa o cualquier lado; aquí se juega a nuestra manera."),
             _p("Un duelo entre {club} y {rival} también se sigue lejos. ¿Qué quiere mostrar?",
                provocador="Que el buen fútbol no pide pasaporte para dar un espectáculo.",
                motivador="Pasión pura, de esa que se entiende en cualquier idioma del planeta.",
@@ -554,113 +554,33 @@ BANCO_DIARIOS = {
     },
 }
 
+# Hablan de lo que se dijo en la rueda, nunca del resultado: salen también en la previa. {q} va primero (salvo ¡).
 TITULARES = {
     'serio': {
-        'malo': [
-            "{q} queda sin respuestas tácticas",
-            "Desorden en el plan de {q}",
-            "{q} cede el control del mediocampo",
-        ],
-        'bueno': [
-            "Pizarra impecable: acierto de {q}",
-            "{q} ordena el juego con criterio",
-            "Lección de equilibrio firmada por {q}",
-        ],
-    },
+        'malo': ["{q} no explicó su plan", "{q} deja dudas en la pizarra", "{q} habla mucho y aclara poco"],
+        'bueno': ["{q} explica su plan con claridad", "{q} da una clase de pizarra", "{q} razona cada respuesta"]},
     'sensacionalista': {
-        'malo': [
-            "¡Escándalo! {q} en el ojo del huracán",
-            "¡Arde todo! Duro golpe para {q}",
-            "¡Bombazo! {q} queda contra las cuerdas",
-        ],
-        'bueno': [
-            "¡Locura total! {q} tapa muchas bocas",
-            "¡Brutal! {q} se roba todas las tapas",
-            "¡Imparable! {q} desata el delirio",
-        ],
-    },
+        'malo': ["¡{q} pierde los papeles!", "¡{q} esconde algo!", "¡{q} enciende la polémica!"],
+        'bueno': ["¡{q} habla sin filtro!", "¡{q} suelta la bomba!", "¡{q} se roba la portada!"]},
     'aficion': {
-        'malo': [
-            "La grada exige mucho más a {q}",
-            "Tarde gris y silencio para {q}",
-            "La hinchada se fue dolida con {q}",
-        ],
-        'bueno': [
-            "La tribuna se rinde a los pies de {q}",
-            "Fiesta en el tablón gracias a {q}",
-            "¡Ovación total! {q} enciende a la gente",
-        ],
-    },
+        'malo': ["{q} no le habla a la grada", "{q} deja fría a la hinchada", "{q} le debe una respuesta a la gente"],
+        'bueno': ["{q} habla el idioma de la grada", "{q} se mete a la gente en el bolsillo", "{q} le pone garganta a la rueda"]},
     'economia': {
-        'malo': [
-            "Inversión en duda: mal negocio de {q}",
-            "Números en rojo para el plan de {q}",
-            "{q} deja más gastos que respuestas",
-        ],
-        'bueno': [
-            "Gran negocio: {q} multiplica su valor",
-            "Cuentas claras y éxito para {q}",
-            "Inversión redonda: acierto de {q}",
-        ],
-    },
+        'malo': ["{q} no presenta cuentas claras", "{q} gasta saliva y no rinde cuentas", "{q} deja la factura sin explicar"],
+        'bueno': ["{q} habla con las cuentas claras", "{q} cuida cada palabra y cada moneda", "{q} invierte bien sus palabras"]},
     'cantera': {
-        'malo': [
-            "Falta aire joven en la apuesta de {q}",
-            "El semillero espera señales de {q}",
-            "Tarde difícil para la ilusión de {q}",
-        ],
-        'bueno': [
-            "El semillero celebra junto a {q}",
-            "{q} ilumina el camino de los jóvenes",
-            "Promesa viva: gran paso de {q}",
-        ],
-    },
+        'malo': ["{q} se olvida de los jóvenes", "{q} deja al semillero sin respuesta", "{q} no riega la cantera"],
+        'bueno': ["{q} siembra confianza en los jóvenes", "{q} le abre la puerta al semillero", "{q} habla como un maestro"]},
     'datos': {
-        'malo': [
-            "Las cifras no favorecen hoy a {q}",
-            "Balance bajo en el registro de {q}",
-            "La planilla marca alerta para {q}",
-        ],
-        'bueno': [
-            "Los números respaldan hoy a {q}",
-            "Registro sobresaliente para {q}",
-            "Eficacia en alza: buen dato de {q}",
-        ],
-    },
+        'malo': ["{q} responde sin un solo dato", "{q} promedia pocas respuestas claras", "{q} redondea para no contestar"],
+        'bueno': ["{q} da respuestas exactas", "{q} convence con argumentos", "{q} sube su promedio de claridad"]},
     'historia': {
-        'malo': [
-            "Capítulo amargo en la ruta de {q}",
-            "La camiseta exige memoria a {q}",
-            "Una mancha en el libro de {q}",
-        ],
-        'bueno': [
-            "Página dorada en la vida de {q}",
-            "{q} honra el legado con altura",
-            "Digno de vitrina: tarde de {q}",
-        ],
-    },
+        'malo': ["{q} olvida el peso del escudo", "{q} habla sin mirar la vitrina", "{q} no está a la altura del pasado"],
+        'bueno': ["{q} honra la memoria del club", "{q} habla como los grandes de antes", "{q} deja una frase para el archivo"]},
     'humor': {
-        'malo': [
-            "{q} tropieza y deja tela para reír",
-            "¡Ay! {q} perdió hasta la brújula",
-            "{q} pide disculpas al balón hoy",
-        ],
-        'bueno': [
-            "¡Qué risa! {q} se dio un festín",
-            "{q} metió un caño y salió cantando",
-            "¡De lujo! {q} nos robó una sonrisa",
-        ],
-    },
+        'malo': ["{q} cuenta un chiste y nadie se ríe", "{q} hace bostezar a la sala", "{q} se tropieza con el micrófono"],
+        'bueno': ["{q} hace reír a toda la sala", "{q} le tira un caño a la prensa", "{q} se gana el aplauso y la risa"]},
     'mundo': {
-        'malo': [
-            "Eco frío en el exterior para {q}",
-            "El mundo mira de reojo a {q}",
-            "Tropiezo con eco global para {q}",
-        ],
-        'bueno': [
-            "Suena lejos: gran impacto de {q}",
-            "{q} conquista miradas en el mundo",
-            "Titular sin fronteras para {q}",
-        ],
-    },
+        'malo': ["{q} no cruza la frontera", "{q} se pierde en la traducción", "{q} deja al mundo sin respuesta"],
+        'bueno': ["{q} habla para el mundo entero", "{q} se entiende en cualquier idioma", "{q} pone al club en el mapa"]},
 }
