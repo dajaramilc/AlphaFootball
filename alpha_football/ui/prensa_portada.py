@@ -14,7 +14,9 @@ import pygame
 
 from alpha_football import identidad, prensa
 from alpha_football.aspecto import salto_guardado
+from alpha_football.prensa_medios import MEDIOS
 from alpha_football.ui import manga as M
+from alpha_football.ui import prensa_gente as PG
 from alpha_football.ui import prensa_sala as PS
 from alpha_football.ui import vinetas as V
 from alpha_football.ciudad import talla_estadio
@@ -220,18 +222,31 @@ def balance(screen, estado: dict, ov: dict, re: dict, rect: pygame.Rect, t: floa
 
 
 # ════════════════════════════════════════════════════════════ la portada
-PAPELES = {'serio': (243, 240, 230), 'sensacionalista': (255, 250, 232), 'aficion': (240, 246, 238)}
-LEMAS = {'serio': "Análisis, pizarra y café frío", 'sensacionalista': "Si no pasó, casi pasa", 'aficion': "Escrito desde la grada, con la garganta"}
+PAPELES = {k: v['papel'] for k, v in PG.DIARIOS.items()}
+LEMAS = {k: v['lema'] for k, v in MEDIOS.items()}
+_TITULARES = {
+    'serio': (42, 'negrita', False),
+    'sensacionalista': (66, 'titulo', True),
+    'aficion': (58, 'titulo', False),
+    'economia': (40, 'negrita', False),
+    'cantera': (56, 'titulo', False),
+    'datos': (42, 'negrita', False),
+    'historia': (42, 'negrita', False),
+    'humor': (62, 'titulo', True),
+    'mundo': (54, 'titulo', False),
+}
 
 
 def _cabecera(s, medio: str, w: int, colores: tuple) -> int:
     """El nombre del periódico con el estilo de cada uno. Devuelve la y donde sigue la página."""
-    m, q = prensa.MEDIOS[medio], PS.PERIODISTAS[medio]
+    medio = medio if medio in PG.DIARIOS else 'serio'
+    m, q = MEDIOS[medio], PG.DIARIOS[medio]
+    lema, color, tinta = m['lema'], q['color'], q['tinta']
     if medio == 'serio':
-        M.texto(s, m['nombre'], (w // 2, 40), 52, 'negrita', q['color'], 'center', w - 60)
+        M.texto(s, m['nombre'], (w // 2, 40), 52, 'negrita', color, 'center', w - 60)
         for y, g in ((72, 4), (79, 1), (101, 1)):
             pygame.draw.line(s, M.TINTA, (22, y), (w - 22, y), g)
-        M.texto(s, LEMAS[medio], (w // 2, 91), 16, 'texto', M.GRIS, 'center')
+        M.texto(s, lema, (w // 2, 91), 16, 'texto', M.GRIS, 'center')
         return 108
     if medio == 'sensacionalista':
         pygame.draw.rect(s, M.ROJO, (0, 0, w, 84))
@@ -239,19 +254,151 @@ def _cabecera(s, medio: str, w: int, colores: tuple) -> int:
         for i in range(28):
             a, largo = i * math.pi / 14, 74 if i % 2 else 52
             puntas.append((w - 74 + math.cos(a) * largo, 48 + math.sin(a) * largo * .78))
-        M.poligono(s, puntas, q['color'])
+        M.poligono(s, puntas, color)
         pygame.draw.polygon(s, M.TINTA, puntas, 3)
         M.texto(s, "¡YA!", (w - 74, 52), 40, 'titulo', M.TINTA, 'center')
-        M.texto(s, m['nombre'].upper(), (24, 46), 72, 'titulo', q['color'], 'midleft', w - 190)
+        M.texto(s, m['nombre'].upper(), (24, 46), 72, 'titulo', color, 'midleft', w - 190)
         pygame.draw.rect(s, M.TINTA, (0, 84, w - 150, 22))
-        M.texto(s, LEMAS[medio], (24, 95), 16, 'negrita', M.PAPEL, 'midleft')
+        M.texto(s, lema, (24, 95), 16, 'negrita', M.PAPEL, 'midleft')
         return 112
-    for i in range(24):                                    # la bufanda del club, de lado a lado
-        pygame.draw.rect(s, colores[i % 2], (i * w // 24, 0, w // 24 + 1, 14))
-    pygame.draw.rect(s, q['color'], (0, 14, w, 66))
-    M.texto(s, m['nombre'], (24, 50), 60, 'titulo', M.PAPEL, 'midleft', w - 60)
-    M.texto(s, LEMAS[medio], (24, 95), 17, 'negrita', q['color'], 'midleft')
-    pygame.draw.line(s, q['color'], (0, 108), (w, 108), 3)
+    if medio == 'aficion':
+        for i in range(24):                                    # la bufanda del club, de lado a lado
+            pygame.draw.rect(s, colores[i % 2], (i * w // 24, 0, w // 24 + 1, 14))
+        pygame.draw.rect(s, color, (0, 14, w, 66))
+        M.texto(s, m['nombre'], (24, 50), 60, 'titulo', M.PAPEL, 'midleft', w - 60)
+        M.texto(s, lema, (24, 95), 17, 'negrita', color, 'midleft')
+        pygame.draw.line(s, color, (0, 108), (w, 108), 3)
+        return 114
+    if medio == 'economia':                                    # diario financiero clásico sobre papel salmón
+        pygame.draw.line(s, color, (20, 10), (w - 20, 10), 4)
+        pygame.draw.line(s, color, (20, 17), (w - 20, 17), 1)
+        # Moneda-rombo con signo $ a la izquierda y sello financiero a la derecha
+        rombo = [(54, 24), (80, 48), (54, 72), (28, 48)]
+        M.poligono(s, rombo, color)
+        pygame.draw.polygon(s, M.TINTA, rombo, 2)
+        M.texto(s, "$", (54, 49), 30, 'negrita', tinta, 'center')
+        M.texto(s, m['nombre'].upper(), (w // 2, 48), 44, 'negrita', color, 'center', w - 210)
+        sello = pygame.Rect(w - 112, 30, 90, 36)
+        pygame.draw.rect(s, color, sello, 2)
+        M.texto(s, "BALANCES", (sello.centerx, sello.y + 11), 13, 'negrita', color, 'center')
+        M.texto(s, "▲ MERCADO", (sello.centerx, sello.y + 26), 13, 'texto', M.TINTA, 'center')
+        pygame.draw.line(s, color, (20, 80), (w - 20, 80), 2)
+        pygame.draw.line(s, color, (20, 104), (w - 20, 104), 2)
+        M.texto(s, "EDICIÓN ECONÓMICA", (26, 92), 13, 'negrita', color, 'midleft')
+        M.texto(s, lema, (w // 2, 92), 16, 'texto', M.TINTA, 'center')
+        M.texto(s, "CAJA", (w - 26, 92), 13, 'negrita', color, 'midright')
+        return 112
+    if medio == 'cantera':                                     # deportivo juvenil con banderín diagonal y brote
+        cinta = [(0, 0), (w, 0), (w, 13), (0, 23)]
+        M.poligono(s, cinta, color)
+        pygame.draw.line(s, M.TINTA, (0, 23), (w, 13), 3)
+        # Emblema redondo con semilla y dos hojas
+        cx, cy = 58, 56
+        pygame.draw.circle(s, M.TINTA, (cx, cy), 26)
+        pygame.draw.circle(s, color, (cx, cy), 22)
+        pygame.draw.line(s, M.TINTA, (cx, cy + 11), (cx, cy - 9), 4)
+        M.poligono(s, [(cx, cy - 2), (cx - 13, cy - 13), (cx - 9, cy + 2)], M.PAPEL)
+        pygame.draw.polygon(s, M.TINTA, [(cx, cy - 2), (cx - 13, cy - 13), (cx - 9, cy + 2)], 2)
+        M.poligono(s, [(cx, cy - 5), (cx + 14, cy - 16), (cx + 10, cy - 1)], M.PAPEL)
+        pygame.draw.polygon(s, M.TINTA, [(cx, cy - 5), (cx + 14, cy - 16), (cx + 10, cy - 1)], 2)
+        pygame.draw.rect(s, color, (98, 63, 286, 13))          # subrayado lima tras el título
+        M.texto(s, m['nombre'], (100, 58), 60, 'titulo', M.TINTA, 'midleft', w - 230)
+        etiqueta = pygame.Rect(w - 118, 36, 96, 30)
+        pygame.draw.rect(s, M.TINTA, etiqueta, border_radius=4)
+        M.texto(s, "CANTERA", etiqueta.center, 22, 'titulo', color, 'center')
+        for x0 in range(22, w - 22, 18):
+            pygame.draw.line(s, color, (x0, 88), (min(w - 22, x0 + 10), 88), 3)
+        M.texto(s, lema, (26, 101), 16, 'negrita', (48, 86, 20), 'midleft')
+        pygame.draw.line(s, M.TINTA, (22, 112), (w - 22, 112), 2)
+        return 116
+    if medio == 'datos':                                       # estilo planilla / infografía con cuadrícula y barras
+        for gx in range(0, w, 24):
+            pygame.draw.line(s, (212, 232, 242), (gx, 0), (gx, 82), 1)
+        for gy in range(0, 84, 18):
+            pygame.draw.line(s, (212, 232, 242), (0, gy), (w, gy), 1)
+        # Logo de gráfico de barras en caja
+        caja = pygame.Rect(22, 16, 54, 52)
+        pygame.draw.rect(s, M.PAPEL, caja)
+        pygame.draw.rect(s, M.TINTA, caja, 3)
+        for i, alto in enumerate((14, 28, 20, 36)):
+            br = pygame.Rect(caja.x + 6 + i * 11, caja.bottom - 6 - alto, 8, alto)
+            pygame.draw.rect(s, color if i % 2 == 0 else M.TINTA, br)
+        pygame.draw.line(s, M.TINTA, (88, 14), (88, 70), 4)
+        M.texto(s, m['nombre'].upper(), (104, 43), 48, 'negrita', M.TINTA, 'midleft', w - 230)
+        pildora = pygame.Rect(w - 114, 26, 92, 32)
+        pygame.draw.rect(s, color, pildora, border_radius=4)
+        pygame.draw.rect(s, M.TINTA, pildora, 2, border_radius=4)
+        M.texto(s, "90' DATA", pildora.center, 18, 'negrita', tinta, 'center')
+        pygame.draw.rect(s, M.TINTA, (0, 82, w, 24))
+        for sep in (160, w - 140):
+            pygame.draw.line(s, color, (sep, 85), (sep, 103), 2)
+        M.texto(s, "ÍNDICE", (24, 94), 14, 'negrita', color, 'midleft')
+        M.texto(s, lema, (w // 2, 94), 15, 'texto', M.PAPEL, 'center')
+        M.texto(s, "DATOS", (w - 24, 94), 14, 'negrita', color, 'midright')
+        return 112
+    if medio == 'historia':                                    # gaceta antigua con marco doble, esquinas y balones clásicos
+        marco = pygame.Rect(16, 10, w - 32, 96)
+        pygame.draw.rect(s, color, marco, 3)
+        pygame.draw.rect(s, color, marco.inflate(-10, -10), 1)
+        for ex, ey in (marco.topleft, marco.topright, marco.bottomleft, marco.bottomright):
+            pygame.draw.rect(s, color, (ex - 5, ey - 5, 10, 10))
+        # Dos balones antiguos con costuras a los lados del nombre
+        for bx in (56, w - 56):
+            pygame.draw.circle(s, (226, 206, 170), (bx, 46), 18)
+            pygame.draw.circle(s, color, (bx, 46), 18, 3)
+            pygame.draw.line(s, color, (bx - 16, 46), (bx + 16, 46), 2)
+            pygame.draw.arc(s, color, (bx - 10, 28, 20, 36), -1.1, 1.1, 2)
+            pygame.draw.arc(s, color, (bx - 10, 28, 20, 36), 2.0, 4.2, 2)
+        M.texto(s, m['nombre'], (w // 2, 44), 44, 'negrita', color, 'center', w - 180)
+        pygame.draw.line(s, (182, 140, 74), (92, 71), (w - 92, 71), 2)
+        M.texto(s, f"— {lema} —", (w // 2, 87), 16, 'texto', color, 'center')
+        return 114
+    if medio == 'humor':                                       # semanario satírico: banda naranja con dientes y logo del caño
+        pygame.draw.rect(s, color, (0, 0, w, 70))
+        dientes = [(0, 70)]
+        for i in range(24):
+            x0, x1 = i * w // 24, (i + 1) * w // 24
+            dientes.extend([((x0 + x1) // 2, 79), (x1, 70)])
+        dientes.extend([(w, 70), (w, 66), (0, 66)])
+        M.poligono(s, dientes, color)
+        pygame.draw.lines(s, M.TINTA, False, dientes[:-2], 3)
+        # Logo del caño: dos piernas abiertas y un balón pasando entre medias con líneas de velocidad
+        pygame.draw.circle(s, M.PAPEL, (56, 36), 25)
+        pygame.draw.circle(s, M.TINTA, (56, 36), 25, 3)
+        pygame.draw.line(s, M.TINTA, (44, 17), (38, 54), 5)
+        pygame.draw.line(s, M.TINTA, (68, 17), (74, 54), 5)
+        pygame.draw.circle(s, M.PAPEL, (56, 42), 9)
+        pygame.draw.circle(s, M.TINTA, (56, 42), 9, 3)
+        pygame.draw.circle(s, M.TINTA, (56, 42), 3)
+        for dy in (-6, 0, 6):
+            pygame.draw.line(s, M.TINTA, (44, 28 + dy // 2), (50, 28 + dy // 2), 2)
+        # Título con sombra de historieta
+        M.texto(s, m['nombre'].upper(), (104, 40), 68, 'titulo', M.TINTA, 'midleft', 260)
+        M.texto(s, m['nombre'].upper(), (100, 36), 68, 'titulo', M.PAPEL, 'midleft', 260)
+        # Viñeta con el lema a la derecha
+        bocadillo = pygame.Rect(w - 284, 16, 264, 40)
+        pygame.draw.rect(s, M.TINTA, bocadillo.inflate(6, 6), border_radius=12)
+        pygame.draw.rect(s, M.PAPEL, bocadillo, border_radius=10)
+        M.texto(s, lema, bocadillo.center, 16, 'negrita', M.TINTA, 'center', bocadillo.w - 16, 13)
+        pygame.draw.line(s, M.TINTA, (22, 105), (w - 22, 105), 2)
+        M.texto(s, "EDICIÓN SATÍRICA SEMANAL", (w // 2, 93), 13, 'negrita', (158, 64, 12), 'center')
+        return 112
+    # mundo: revista internacional con teletipo superior, globo terráqueo y bloque morado
+    pygame.draw.rect(s, M.TINTA, (0, 0, w, 20))
+    M.texto(s, "EDICIÓN INTERNACIONAL  •  LONDRES  •  MADRID  •  BUENOS AIRES  •  TOKIO", (w // 2, 10), 12, 'negrita', M.PAPEL, 'center', w - 20)
+    pygame.draw.rect(s, color, (0, 20, w - 92, 62))
+    pygame.draw.rect(s, M.TINTA, (w - 92, 20, 92, 62))
+    # Globo terráqueo en blanco sobre el bloque morado
+    gx, gy = 48, 51
+    pygame.draw.circle(s, M.PAPEL, (gx, gy), 20, 2)
+    pygame.draw.ellipse(s, M.PAPEL, (gx - 10, gy - 20, 20, 40), 2)
+    pygame.draw.line(s, M.PAPEL, (gx - 20, gy), (gx + 20, gy), 2)
+    pygame.draw.arc(s, M.PAPEL, (gx - 18, gy - 14, 36, 16), 3.3, 6.1, 2)
+    pygame.draw.arc(s, M.PAPEL, (gx - 18, gy - 2, 36, 16), 0.2, 2.9, 2)
+    M.texto(s, "CORRESPONSAL", (84, 53), 56, 'titulo', tinta, 'midleft', w - 190)
+    M.texto(s, "90", (w - 46, 54), 56, 'titulo', M.PAPEL, 'center')
+    M.texto(s, lema, (24, 96), 16, 'negrita', color, 'midleft', w - 48)
+    pygame.draw.line(s, color, (0, 109), (w, 109), 3)
     return 114
 
 
@@ -330,16 +477,19 @@ def _sello(s, favorable: int, c: tuple) -> None:
 
 def _pagina(estado: dict, ov: dict, gente: list) -> pygame.Surface:
     cierre = ov['cierre']
-    medio, favorable = cierre['medio'], int(cierre.get('favorable') or 0)
+    medio_raw = cierre.get('medio')
+    medio = medio_raw if medio_raw in PG.DIARIOS else 'serio'
+    favorable = int(cierre.get('favorable') or 0)
+    periodista = str(cierre.get('periodista') or '').strip()
     ficha = identidad.de(estado.get('mi_equipo') or str(ov.get('club') or ''))
     w, h = R_PORTADA.width - 26, R_PORTADA.height - 26
     s = pygame.Surface((w, h), pygame.SRCALPHA)
     s.fill(PAPELES[medio])
     y = _cabecera(s, medio, w, (tuple(ficha['principal']), tuple(ficha['secundario'])))
-    grita = medio != 'serio'
+    tam_tit, estilo, mayus = _TITULARES[medio]
     t = str(cierre['titular'])
-    t, estilo = (t.upper(), 'titulo') if medio == 'sensacionalista' else (t, 'titulo' if grita else 'negrita')
-    ls, px = M.lineas_que_caben(t, w - 48, {'serio': 42, 'sensacionalista': 66, 'aficion': 58}[medio], estilo, 2, 26)
+    t = t.upper() if mayus else t
+    ls, px = M.lineas_que_caben(t, w - 48, tam_tit, estilo, 2, 26)
     paso = round(px * (.94 if estilo == 'titulo' else 1.12))
     if favorable < 0:
         pygame.draw.rect(s, M.TINTA, (0, y, w, paso * len(ls) + 18))
@@ -347,7 +497,8 @@ def _pagina(estado: dict, ov: dict, gente: list) -> pygame.Surface:
     for i, ln in enumerate(ls):
         M.texto(s, ln, (w // 2, y + 10 + paso // 2 + i * paso), px, estilo, color, 'center')
     y += paso * len(ls) + 24
-    foto = pygame.Rect(24, y, w - 48, h - y - 128)
+    firma_h = 20 if periodista else 0
+    foto = pygame.Rect(24, y, w - 48, max(110, h - y - 128 - firma_h))
     s.blit(_foto(estado, gente, favorable, foto.size), foto)
     pygame.draw.rect(s, M.TINTA, foto, 4)
     if favorable < 0:                                      # el rotulador del editor
@@ -355,17 +506,23 @@ def _pagina(estado: dict, ov: dict, gente: list) -> pygame.Surface:
         _sello(s, -1, (foto.right - 138, foto.bottom - 40))
     elif favorable > 0:
         _sello(s, 1, (foto.right - 72, foto.y + 66))
+    y_cuerpo = foto.bottom + 14
+    if periodista:
+        M.texto(s, f"Por {periodista}", (24, foto.bottom + 13), 15, 'negrita', M.GRIS, 'midleft', w - 48, 13)
+        pygame.draw.line(s, M.PISTA, (24, foto.bottom + 24), (w - 24, foto.bottom + 24), 1)
+        y_cuerpo = foto.bottom + 30
     cuerpo, col = str(cierre.get('cuerpo') or ''), (w - 48 - 22) // 2
+    alto_cuerpo = max(60, h - y_cuerpo - 14)
     for px in range(20, 13, -1):                           # dos columnas, con la letra más grande que quepa
-        cabe = 100 // round(px * 1.2)
+        cabe = max(1, alto_cuerpo // round(px * 1.2))
         ls = M.lineas(cuerpo, col, px, 'texto')
         if len(ls) <= cabe * 2:
             break
     ls = M.lineas(cuerpo, col, px, 'texto', cabe * 2)
     mitad = max(1, math.ceil(len(ls) / 2))
     for i, ln in enumerate(ls):
-        M.texto(s, ln, (24 + (i // mitad) * (col + 22), foto.bottom + 14 + (i % mitad) * round(px * 1.2)), px, 'texto')
-    pygame.draw.line(s, M.PISTA, (24 + col + 11, foto.bottom + 14), (24 + col + 11, h - 16), 2)
+        M.texto(s, ln, (24 + (i // mitad) * (col + 22), y_cuerpo + (i % mitad) * round(px * 1.2)), px, 'texto')
+    pygame.draw.line(s, M.PISTA, (24 + col + 11, y_cuerpo), (24 + col + 11, h - 16), 2)
     pygame.draw.rect(s, M.TINTA, s.get_rect(), 4)
     return s
 
@@ -373,7 +530,9 @@ def _pagina(estado: dict, ov: dict, gente: list) -> pygame.Surface:
 def dibujar(screen, estado: dict, ov: dict, gente: list, mouse_pos, t: float) -> None:
     """El cierre: la portada cae sobre la mesa y al lado queda el balance de la rueda."""
     cierre = ov['cierre']
-    medio, favorable = cierre['medio'], int(cierre.get('favorable') or 0)
+    medio_raw = cierre.get('medio')
+    medio = medio_raw if medio_raw in PG.DIARIOS else 'serio'
+    favorable = int(cierre.get('favorable') or 0)
     equipo = estado.get('mi_equipo')
     club, talla, cuales = str(getattr(equipo, 'nombre', '')), talla_estadio(estado, equipo), PS.marcas(estado)
 
@@ -386,7 +545,8 @@ def dibujar(screen, estado: dict, ov: dict, gente: list, mouse_pos, t: float) ->
         return s
     screen.blit(M.capa(('prensa cierre', talla, club), fondo), (0, 0))
     M.cabecera(screen, "La portada de mañana", mouse_pos, {-1: "Tus palabras salieron torcidas", 0: "Contaron lo que dijiste", 1: "Hoy te trataron bien"}[favorable], r_volver=None)
-    clave = ('prensa portada', ov.get('clave'), ov.get('fase'), cierre['titular'], favorable, medio, tuple(p.clave for p, _b in gente))
+    clave = ('prensa portada', ov.get('clave'), ov.get('fase'), cierre['titular'], favorable, medio,
+             str(cierre.get('periodista') or ''), tuple(p.clave for p, _b in gente))
 
     def pagina():
         s = _pagina(estado, ov, gente)
