@@ -148,13 +148,22 @@ def _racha_con_este_partido(ctx: dict, resultado: str) -> dict:
                 sin_ganar=0 if resultado == 'gana' else ctx.get('sin_ganar', 0) + 1)
 
 
+def _asientos_validos(g) -> bool:
+    if not isinstance(g, dict) or not isinstance(g.get('medios'), list) or not isinstance(g.get('gente'), dict):
+        return False
+    medios = [m for m in g['medios'] if isinstance(m, str) and m in MEDIOS]
+    return len(set(medios)) == len(g['medios']) == POR_RUEDA and all(
+        type(g['gente'].get(m)) is int and 0 <= g['gente'][m] < len(MEDIOS[m]['periodistas']) for m in medios)
+
+
 def _asientos(pr: dict, conf: dict, rng) -> tuple:
+    """(diarios en orden de asiento, {diario: periodista}, el que viene a reclamar o ''). La misma rueda da siempre lo mismo."""
     ruedas = pr.get('asientos')
     if not isinstance(ruedas, dict):
         ruedas = pr['asientos'] = {}
     clave = str(conf['clave']) + ':' + str(conf['fase'])
     guardada = ruedas.get(clave)
-    if isinstance(guardada, dict) and isinstance(guardada.get('medios'), list) and len(guardada['medios']) == POR_RUEDA and all(isinstance(m, str) and m in MEDIOS for m in guardada['medios']) and len(set(guardada['medios'])) == POR_RUEDA and isinstance(guardada.get('gente'), dict) and all(type(guardada['gente'].get(m)) is int and 0 <= guardada['gente'][m] < len(MEDIOS[m]['periodistas']) for m in guardada['medios']):
+    if _asientos_validos(guardada):
         reclamo = guardada.get('reclamo')
         return guardada['medios'][:], guardada['gente'].copy(), reclamo if isinstance(reclamo, str) and reclamo in guardada['medios'] else ''
     anterior = pr.get('ultima_rueda')
@@ -187,10 +196,13 @@ def _asientos(pr: dict, conf: dict, rng) -> tuple:
         edades[m] = turno
     pr.update(ultima_rueda=elegidos[:], visitas=edades, turno_rueda=turno)
     ruedas[clave] = {'medios': elegidos[:], 'gente': gente.copy(), 'reclamo': reclamo}
+    for vieja in list(ruedas)[:-_RUEDAS_RECORDADAS]:
+        del ruedas[vieja]
     return elegidos, gente, reclamo
 
 
 def presentes(conf: dict) -> list:
+    """[(diario, número de periodista)] de los tres que están en la sala, de izquierda a derecha."""
     _normalizar(conf)
     return [(m, conf['gente'][m]) for m in conf['medios']]
 
@@ -258,7 +270,8 @@ def armar(estado: dict, conf: dict, ctx: dict, pregunta_motivo: dict, clave_banc
                     usadas = pr.get('preguntas_diarios')
                     if not isinstance(usadas, dict):
                         usadas = pr['preguntas_diarios'] = {}
-                    candidatos = azar_propia.sample(medios, len(medios))
+                    ya = {q['medio'] for q in lista}
+                    candidatos = sorted(azar_propia.sample(medios, len(medios)), key=lambda m: m in ya)      # mejor quien no ha preguntado
                     for medio in candidatos:
                         banco = BANCO_DIARIOS.get(medio, {}).get(resultado if fase == 'post' else 'pre', [])
                         if not isinstance(banco, list) or not banco:
@@ -623,7 +636,7 @@ def responder(estado: dict, conferencia: Optional[dict] = None, tono: str = 'hum
 def _repreguntar(conf: dict) -> None:
     """La siguiente pregunta pasa a ser sobre la contradicción (si no recuerda una promesa y habla el técnico)."""
     i = conf['i'] + 1
-    if i >= len(conf['preguntas']) or conf['preguntas'][i].get('recuerda') or conf['preguntas'][i].get('propia') or conf['preguntas'][i].get('reclamo') or conf.get('habla') == 'jugador':
+    if i >= len(conf['preguntas']) or conf['preguntas'][i].get('recuerda') or conf.get('habla') == 'jugador':
         return
     usadas = {q['texto'] for q in conf['preguntas']}
     if usadas & {q['texto'] for q in BANCO_MEDIOS['contradiccion']}:
