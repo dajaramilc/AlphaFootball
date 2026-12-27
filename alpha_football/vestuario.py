@@ -119,10 +119,10 @@ def actualizar_moral(equipo, reporte: list, gf: int, gc: int, es_clasico: bool, 
     gano, perdio = gf > gc, gf < gc
     d_equipo = ((MORAL_VICTORIA if gano else MORAL_DERROTA if perdio else 0) * (MORAL_ENEMIGO if enemigo else 1)
                 + ((MORAL_CLASICO_GANADO if gano else MORAL_CLASICO_PERDIDO if perdio else 0) if es_clasico else 0))
-    hay_lider = any(j.personalidad == 'lider' and j.id in jugaron_ids for j in js)
+    from alpha_football import capitan
+    hay_lider = any(j.id in jugaron_ids and capitan.es_lider(j) for j in js)
     if d_equipo < 0 and hay_lider:
         d_equipo = _mitad(d_equipo)
-    from alpha_football import capitan
     cap = capitan.de(equipo)
     if cap is not None and cap.id in jugaron_ids:                               # con la cinta puesta se nota más, según su rango
         r = capitan.rango(cap)

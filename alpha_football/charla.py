@@ -19,6 +19,7 @@ import random
 import zlib
 from typing import Optional
 
+from alpha_football import capitan as K
 from alpha_football.data import charlas as TX
 
 logger = logging.getLogger(__name__)
@@ -477,7 +478,7 @@ def dar_final(estado: dict, sit: str, op: str, plantel: list, visibles: list, mi
     from alpha_football.prensa import mover_moral
     azar = rng or random
     al_reves = azar.random() < _PEGA[op][2]
-    hay_lider = any(getattr(j, 'personalidad', '') == 'lider' for j in plantel)
+    hay_lider = any(K.es_lider(j) for j in plantel)
     puntos = {}
     for j in plantel:
         r = _puntos_final(j, op, resultado, int(minutos.get(j.id, 0)), hay_lider) + azar.choice((-1, 0, 0, 1)) - (3 if al_reves else 0)

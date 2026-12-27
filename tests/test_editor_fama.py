@@ -204,7 +204,7 @@ def test_huella_en_dt_de_club_y_libre():
         assert ES.trato(dt) == "la leyenda mundial"
         fl = next(x for x in EN.dts(e)['libres'] if x['nombre'] == 'Libre Huella')
         assert fl['ex_jugador'] is True and fl['huella'] == 88
-        assert ES.trato(fl) == "la leyenda"
+        assert ES.trato(fl) == "el mito"
     finally:
         EN._dts_libres_editor = orig
 
@@ -271,8 +271,8 @@ def test_el_pasado_viaja_con_el_tecnico():
 
 def test_un_libre_no_tiene_hinchada():
     j = _jugador(1)
-    assert [c['clave'] for c in ED.campos({'_libres': [j]}, 'jugadores', 'fama', j)] == ['historia']
-    assert len(ED.campos({}, 'jugadores', 'fama', j)) == 3
+    assert [c['clave'] for c in ED.campos({'_libres': [j]}, 'jugadores', 'fama', j)] == ['historia', 'lider']
+    assert len(ED.campos({}, 'jugadores', 'fama', j)) == 4
 
 
 def test_la_regla_de_camisetas_manda():

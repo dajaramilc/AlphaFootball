@@ -857,7 +857,7 @@ def _clave_estatus_jugador(jug: dict, club: Optional[dict], liga_sel: str, libre
         jug.get('fisico'), jug.get('tecnica'), jug.get('mental'), jug.get('overall'),
         jug.get('moral'), jug.get('personalidad'), jug.get('cinta'), jug.get('canterano'),
         jug.get('de_casa'), jug.get('legado'), jug.get('legado_fijo'),
-        jug.get('carino_extra'), jug.get('carino_de'),
+        jug.get('carino_extra'), jug.get('carino_de'), jug.get('lider_fijo'), jug.get('rasgo'),
     )
     if libre or not isinstance(club, dict):
         return ('libre', datos_jug)

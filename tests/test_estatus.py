@@ -19,7 +19,7 @@ def test_todos_los_clubes_tienen_los_suyos():
     famosos = sorted(m, key=lambda x: -x['fama'])
     leyendas = {x['j'].apellido for x in m if x['fama'] >= ES.LEYENDA}
     assert leyendas == {"Pecsi", "Siuuunaldo", "Duro-en-fiesta"}, leyendas
-    assert ES.texto_fama(famosos[3]['fama']) == "Estrella mundial"
+    assert ES.texto_fama(famosos[3]['fama']) == "Crack"
     ney = next(x for x in m if x['j'].apellido == "Duro-en-fiesta")
     suyos = ES.del_club(e, ney['club'])
     assert suyos[0]['j'] is ney['j'] and suyos[0]['camisetas'] > 5 * suyos[1]['camisetas'], "vende con mucha diferencia"
@@ -89,12 +89,12 @@ def test_llega_una_estrella():
     mi.jugadores.append(ney); ney.llegada = 1
     CR.por_pase(e, ney, "Otro", mi.nombre)
     assert F.ingreso_anual_camisetas(e) > antes * 1.3
-    assert CR.asegurar(e)['movs']['hinchada']["Llegó una leyenda"] > 4
+    assert CR.asegurar(e)['movs']['hinchada']["Llegó una leyenda mundial"] > 4
     assert correo.bandeja(e)[0]['asunto'].startswith("Locura por Neymar")
 
 
 def test_nombres_de_leyenda():
-    assert ES.texto_fama(97, 97) == "Leyenda mundial" and ES.texto_fama(88, 90) == "Leyenda" and ES.texto_fama(88, 40) == "Estrella mundial"
+    assert ES.texto_fama(97, 97) == "Leyenda mundial" and ES.texto_fama(88, 90) == "Mito" and ES.texto_fama(88, 40) == "Crack"
     m = {x['j'].apellido: x for x in ES.del_mundo(T.nueva())}
     assert ES.historia(m["Muerdez"]['j']) == 90 <= m["Muerdez"]['fama']
 
@@ -113,7 +113,7 @@ def test_la_prensa_nombra_a_las_leyendas():
     su.jugadores.remove(suarez); otro.jugadores.append(suarez)
     NG._noticia_fichaje(e, suarez, su.nombre, otro.nombre, 1_000_000, False, False)        # con 78 de media antes ni salía
     n = N.lista(e)[0]
-    assert "a leyenda" in n['titular'] and "la leyenda Luis Muerdez" in n['cuerpo'] and "camisetas" in n['cuerpo'], n
+    assert "l mito" in n['titular'] and "el mito Luis Muerdez" in n['cuerpo'] and "camisetas" in n['cuerpo'], n
     assert n['fama'] == 'leyenda' and n['importancia'] >= 4
     N.publicar(e, 'lesion', f"Lesión grave de {comun.nombre_completo}", f"{comun.nombre_completo} para un mes.", equipos=[su], jugadores=[comun])
     assert 'fama' not in N.lista(e)[0] and N.lista(e)[0]['cuerpo'].startswith(comun.nombre_completo)
@@ -130,15 +130,15 @@ def test_la_prensa_nombra_a_las_leyendas():
                 j.edad = min(j.edad, 30)
     R.procesar_retiros(e, Siempre(1))
     adios = next(x for x in N.lista(e) if x.get('variante') == 'adios')
-    assert "leyenda Luis Muerdez" in adios['titular'] and adios['importancia'] == 5 and N.etiqueta(adios) == "SE RETIRA"
+    assert "mito Luis Muerdez" in adios['titular'] and adios['importancia'] == 5 and N.etiqueta(adios) == "SE RETIRA"
     banco = next(d for d in EN.dts(e)['libres'] if d['nombre'] == "Luis Muerdez") if suarez.overall >= EN.OVR_RETIRADO_DT else \
         {'nombre': "Luis Muerdez", 'ex_jugador': True}
-    assert ES.trato(banco) == "la leyenda" and ES.trato({**banco, 'ex_jugador': False}) == ""
+    assert ES.trato(banco) == "el mito" and ES.trato({**banco, 'ex_jugador': False}) == ""
     # el que llega a leyenda en tu partida
     joven = max((j for eq in clubes for j in eq.jugadores if ES.historia(j) < ES.GRANDE), key=lambda j: j.overall)
     joven.legado = 80
     ES.premiar(e, {'nombre': joven.nombre_completo})
-    assert "ya es leyenda" in N.lista(e)[0]['titular'] and ES.trato(joven) == "la leyenda"
+    assert "ya es un mito" in N.lista(e)[0]['titular'] and ES.trato(joven) == "el mito"
     assert G._cierre_camisetas(e, e['liga'], {}) == 1 and N.etiqueta(N.lista(e)[0]) == "CAMISETAS"
 
 

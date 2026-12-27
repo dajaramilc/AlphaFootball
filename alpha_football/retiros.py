@@ -259,26 +259,26 @@ def _para_la_prensa(estado: dict, j: Any, eq: Any) -> dict:
         from alpha_football import estatus
         era = j.nombre_completo in ((estado.get('datos_carrera') or {}).get('famosos_cierre') or ())
         return {'huella': round(estatus.historia(j), 1), 'ultimo': eq.nombre,
-                'trato': estatus.trato(j, eq, estado) or ("la estrella mundial" if era else "")}
+                'trato': estatus.trato(j, eq, estado) or ("el crack" if era else "")}
     except Exception as e:
         logger.error(f"retiros: no se pudo medir la fama de {getattr(j, 'nombre', '?')}: {e}")
         return {}
 
 
 def _noticias_adios(estado: dict, retiros: list) -> None:
-    """El adiós de una leyenda o de una estrella mundial es noticia, juegue donde juegue."""
+    """El adiós de una leyenda o de un crack es noticia, juegue donde juegue."""
     try:
         from alpha_football import noticias as N
-        from alpha_football.estatus import _apuntes
-        famosos = sorted((r for r in retiros if r.get('trato')), key=lambda r: ('leyenda' in r['trato'], r['es_user'], r['huella']))[-MAX_ADIOS:]
+        from alpha_football.estatus import _apuntes, en_corto
+        famosos = sorted((r for r in retiros if r.get('trato')), key=lambda r: (bool(en_corto(r['trato'])), r['es_user'], r['huella']))[-MAX_ADIOS:]
         oros = _apuntes(estado)['oro'] if famosos else {}
         for r in famosos:
-            grande, n = 'leyenda' in r['trato'], oros.get(r['nombre'], 0)
+            grande, n = en_corto(r['trato']), oros.get(r['nombre'], 0)
             cuerpo = (f"{r['trato'][0].upper()}{r['trato'][1:]} {r['nombre']} deja el fútbol a los {r['edad']} años. Su último club fue {r['ultimo']}."
                       + (f" Se va con {n} {'Balón' if n == 1 else 'Balones'} de Oro." if n else "")
                       + (" Hoy el fútbol se pone de pie." if grande else "")
                       + f" Su puesto lo toma {r['regen']}, de {r['regen_edad']} años. Suerte con eso.")
-            formas = (f"Se retira la leyenda {r['nombre']}",) if grande else ()
+            formas = (f"Se retira {grande} {r['nombre']}",) if grande else ()
             N.publicar(estado, 'otro', N.titular(*formas, f"Se retira {r['nombre']}", "Se retira una figura mundial"), cuerpo,
                        importancia=5 if grande else 4, categoria='veterano', variante='adios', fama='leyenda' if grande else 'estrella')
     except Exception as e:

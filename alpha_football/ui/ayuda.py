@@ -877,7 +877,7 @@ def _ayuda_capitan(estado: dict) -> list:
     from alpha_football.ui import capitan_ventana as V
     n = len(V.lista(estado))
     return [(_union(V.rect_carta(i, n) for i in range(n)), "Candidatos",
-             "De Líder 1 a ALPHA. Cuentan el rasgo, el carácter, la edad, lo mental y los partidos con la cinta."),
+             "De «Con voz» a «Líder ALPHA». Cuentan cómo llegó, el carácter, la edad y los partidos con la cinta."),
             (R(V.R_VENTANA.x + 18, V.R_CERRAR.y - 142, V.R_VENTANA.width - 36, 134), "Qué cambia",
              "Lo que da según su rango y a quién le mueve la moral. Si queda corto para el club, el plantel se desanima."),
             (V.R_CONFIRMAR, "Darle la cinta", "Lo nombra capitán (Enter)."), (V.R_CERRAR, "Cerrar", "Todo queda como estaba (Esc).")]

@@ -18,6 +18,9 @@ from alpha_football.models import Equipo                                        
 from alpha_football.ui import capitan_ventana as CV, momento_screen as MS, muneco as Y, plantilla_screen as P, team_screen as TS, vinetas  # noqa: E402
 
 
+K._de_la_tabla = lambda nombre, cara: None               # aquí nadie trae nivel de casa: eso lo prueba test_lideres
+
+
 def _nueva():
     """Una carrera sin capitán, con un solo líder conocido: jugadores[4]."""
     e = TP.nueva()
@@ -164,7 +167,7 @@ def _lider(j, rango):
 def test_rangos():
     e, mi = _nueva()
     j = mi.jugadores[6]
-    assert K.rango(j) == 0 and K.nombre_rango(j) == "No es líder"
+    assert K.rango(j) == 0 and K.nombre_rango(j) == "Callado"
     da = []
     for r in range(1, 6):
         _lider(j, r)
@@ -184,7 +187,7 @@ def test_rangos():
 
 def test_la_cinta_le_queda_grande():
     from alpha_football import crecimiento as CR, directiva as D
-    e, mi = _nueva()                                        # un gigante: espera un Líder 4
+    e, mi = _nueva()                                        # un gigante: espera un Mariscal
     assert K.pedido(e) == 4 and CR.escalon(mi) == 5
     cap, bueno, otro = mi.jugadores[6], mi.jugadores[4], mi.jugadores[8]
     _lider(bueno, 5)

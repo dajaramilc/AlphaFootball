@@ -36,7 +36,7 @@ TEXTOS = {
                          "con un curso o, si queda cerca del suyo, jugando mucho ahí."),
     'rasgo': ("Rasgo", "Una maña que le cambia el juego. Se puede enseñar uno con un curso especial en Plantilla, "
                        "Entrenamiento."),
-    'capitan': ("Capitán", "El de la cinta. Los líderes van de Líder 1 a Líder ALPHA: cuanto más alto, más rinden sus compañeros y mejor el ánimo. "
+    'capitan': ("Capitán", "El de la cinta. De menos a más: Con voz, Referente, Capitán, Mariscal y Líder ALPHA. Cuanto más alto, más rinden sus compañeros y mejor el ánimo. "
                            "Un club grande pide uno alto; si queda corto (en rojo), el plantel se desanima."),
     'gastar': ("Puedes gastar hoy", "Lo que puedes soltar sin quedar bajo el saldo mínimo, ni hoy ni al cierre. Si no "
                                     "cabe otro sueldo, es cero."),

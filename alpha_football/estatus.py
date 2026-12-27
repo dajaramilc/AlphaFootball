@@ -26,15 +26,15 @@ logger = logging.getLogger(__name__)
 MAX_NUEVAS = 3                                    # noticias de «ya es leyenda» por cierre
 PRECIO = 90                                       # lo que le queda al club por camiseta ($)
 LEYENDA, TOPE_VIVO = 92, 91                     # más de 91 solo se llega con la historia
-FAMA = ((LEYENDA, "Leyenda mundial"), (78, "Estrella mundial"), (64, "Famoso en el mundo"), (48, "Muy conocido"), (30, "Conocido en su liga"), (0, "Poco conocido"))
-CARINO = ((74, "Ídolo"), (58, "Muy querido"), (44, "Lo quieren"), (26, "Les da igual"), (0, "Lo silban"))
+FAMA = ((LEYENDA, "Leyenda mundial"), (78, "Crack"), (64, "Estrella"), (48, "Conocido"), (30, "De la casa"), (0, "Poco conocido"))
+CARINO = ((74, "Intocable"), (58, "Querido"), (44, "Aplaudido"), (26, "Indiferente"), (0, "Resistido"))
 TIRON = {'DEL': 1.3, 'MED': 1.1, 'DEF': 0.8, 'POR': 0.7}
 FAMA_VENDE = 60                                   # desde ahí, su llegada se nota en la tienda
 ORO_HISTORIA, TOPE_TIRON = 10, 2.5
 IDOLO, POP_IDOLO, HINCHADA_IDOLO = 74, -6.0, -1.0
 
 
-ESTRELLA, GRANDE = 78, 84                         # GRANDE: desde esta historia ya se le dice leyenda, aunque no sea de las mundiales
+ESTRELLA, GRANDE = 78, 84                         # GRANDE: desde esta historia ya es un mito, aunque no sea leyenda mundial
 HISTORICOS = {                                    # por el nombre real de su ficha de aspecto, que sigue al jugador si lo renombran
     'Lionel Messi': 99, 'Cristiano Ronaldo': 99, 'Neymar': 97, 'Luis Suárez': 90, 'Luka Modrić': 90, 'Robert Lewandowski': 90,
     'Kevin De Bruyne': 88, 'Mohamed Salah': 88, 'Manuel Neuer': 86, 'Antoine Griezmann': 85, 'Harry Kane': 85, 'Ángel Di María': 85,
@@ -53,22 +53,27 @@ def _nivel(tabla: tuple, v: float) -> str:
 
 def texto_fama(v: float, historia_: float = 0) -> str:
     if GRANDE <= historia_ and v < LEYENDA:
-        return "Leyenda"
+        return "Mito"
     return _nivel(FAMA, v)
 
 
 def trato(x: Any, equipo: Any = None, estado: Optional[dict] = None, ap: Optional[dict] = None) -> str:
-    """Cómo lo nombra la prensa: "la leyenda mundial", "la leyenda", "la estrella mundial" o ''. `x`: un jugador o un técnico
+    """Cómo lo nombra la prensa: "la leyenda mundial", "el mito", "el crack" o ''. `x`: un jugador o un técnico
     (dict): el que fue leyenda en la cancha lo sigue siendo en el banquillo."""
     if isinstance(x, dict):
         h = max(float(x.get('huella', 0) or 0), _historico(str(x.get('nombre', '')), '')) if x.get('ex_jugador') else 0
-        return "" if h < GRANDE else "la leyenda mundial" if h >= LEYENDA else "la leyenda"
+        return "" if h < GRANDE else "la leyenda mundial" if h >= LEYENDA else "el mito"
     if not hasattr(x, 'overall'):
         return ""
     h = historia(x)
     if h >= GRANDE:
-        return "la leyenda mundial" if h >= LEYENDA else "la leyenda"
-    return "la estrella mundial" if fama(x, equipo, estado, ap) >= ESTRELLA else ""
+        return "la leyenda mundial" if h >= LEYENDA else "el mito"
+    return "el crack" if fama(x, equipo, estado, ap) >= ESTRELLA else ""
+
+
+def en_corto(t: str) -> str:
+    """El trato que cabe en un titular; '' si no es de los grandes de la historia."""
+    return "la leyenda" if 'leyenda' in t else "el mito" if 'mito' in t else ''
 
 
 def media_prensa(j: Any) -> int:
@@ -286,6 +291,7 @@ def _ya_es_leyenda(estado: dict, j: Any, eq: Any) -> None:
     try:
         from alpha_football import noticias as N
         que = trato(j)[3:]
+        que = f"un {que}" if que == 'mito' else que
         N.publicar(estado, 'record', N.titular(f"{j.nombre_completo} ya es {que}", f"{j.apellido} ya es {que}"),
                    f"A los {j.edad} años, {j.nombre_completo} entra en la historia del fútbol"
                    + (f" con la camiseta de {eq.nombre}" if eq is not None else "") + ". Lo que haga de aquí en adelante ya no lo borra nadie.",
@@ -361,7 +367,7 @@ def por_pase(estado: dict, j: Any, llega: bool) -> float:
     if llega and f >= FAMA_VENDE:
         F._cambiar_popularidad(estado, (f - FAMA_VENDE) / 5 + 2)
         if f >= ESTRELLA:
-            crecimiento.mover(estado, 'hinchada', (f - 70) / 5, "Llegó una leyenda" if f >= LEYENDA else "Llegó una estrella mundial")
+            crecimiento.mover(estado, 'hinchada', (f - 70) / 5, "Llegó una leyenda mundial" if f >= LEYENDA else "Llegó un crack")
             _avisar(estado, j, f)
     elif not llega and carino(j, mi, estado, f) >= IDOLO:
         F._cambiar_popularidad(estado, POP_IDOLO)

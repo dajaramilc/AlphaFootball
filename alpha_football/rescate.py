@@ -632,7 +632,7 @@ def _comentario_vestuario_atraso(estado: dict, reg: dict, rng: Optional[random.R
         except Exception as error_cap:
             logger.debug(f"rescate: sin capitán para comentario de vestuario: {error_cap}")
         if referente is None:
-            referente = max(jugadores, key=lambda j: (getattr(j, 'personalidad', '') == 'lider', int(getattr(j, 'overall', 0) or 0)))
+            referente = max(jugadores, key=lambda j: (capitan.rango(j), int(getattr(j, 'overall', 0) or 0)))
         texto = _elegir_texto(reg, 'vestuario_atraso', TEXTOS_VESTUARIO_ATRASO, rng)
         C.enviar(
             estado, 'jugador',

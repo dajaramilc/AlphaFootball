@@ -162,7 +162,7 @@ def dibujar(screen, estado: dict, mouse_pos) -> None:
     M.ventana(screen, R_VENTANA, "¿Quién lleva la cinta?")
     from alpha_football import crecimiento
     pide = K.pedido(estado)
-    M.texto(screen, f"Club {crecimiento.nombre_escalon(crecimiento.escalon(estado['mi_equipo'])).lower()}: " + (f"el plantel espera un {K.RANGO[pide]} o más" if pide else "el plantel sigue a cualquiera"),
+    M.texto(screen, f"Club {crecimiento.nombre_escalon(crecimiento.escalon(estado['mi_equipo'])).lower()}: " + (f"el plantel espera un {K.en_frase(pide)} o más" if pide else "el plantel sigue a cualquiera"),
             (R_VENTANA.right - 18, R_VENTANA.y + 24), 18, 'negrita', M.PAPEL, 'midright', 600, 14)
     for i, x in enumerate(js):
         r = rect_carta(i, len(js))

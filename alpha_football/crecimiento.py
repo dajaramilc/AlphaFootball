@@ -545,8 +545,8 @@ def _la_cinta(estado: dict) -> str:
     cap = K.de(estado['mi_equipo'])
     if cap is None or not K.falta(estado, cap):
         return ""
-    return (f"\n\nY una cosa más: para lo que somos, la cinta pide al menos un {K.RANGO[K.pedido(estado)]}. "
-            f"{cap.nombre_corto} {'es ' + K.nombre_rango(cap) if K.rango(cap) else 'no es líder'}.")
+    return (f"\n\nY una cosa más: para lo que somos, la cinta pide al menos un {K.en_frase(K.pedido(estado))}. "
+            f"{cap.nombre_corto} {'es ' + K.en_frase(K.rango(cap)) if K.rango(cap) else 'no es líder'}.")
 
 
 # --- lo que da cada pilar (1.0 = como siempre) ────────────────────────────────

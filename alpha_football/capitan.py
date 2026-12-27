@@ -3,6 +3,7 @@
 ALPHA FOOTBALL — EL CAPITÁN
 Quién lleva la cinta, qué da y qué pasa cuando cambia de brazo. Sin UI.
 
+- natural(j): el nivel con que llega cada quien (data/lideres.py, revisado uno por uno, o el que ponga el editor); None si no consta.
 - liderazgo(j): de 0 a 100. Ser líder (rasgo o personalidad) pesa más que todo lo demás.
 - de(equipo, en_cancha): el elegido si sigue en el club (y en la cancha); si no, el de más liderazgo.
 - nombrar(estado, j): le da la cinta a otro en tu club. La primera vez es gratis; después alguien se enoja.
@@ -18,14 +19,16 @@ from __future__ import annotations
 
 import logging
 from datetime import date
+from functools import lru_cache
 from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
 
 # Los rangos de líder: 0 = no es líder, 1 a 4, y 5 = ALPHA. Salen del liderazgo; el ALPHA además se gana.
 ALPHA = 5
-RANGO = {0: "No es líder", 1: "Líder 1", 2: "Líder 2", 3: "Líder 3", 4: "Líder 4", ALPHA: "Líder ALPHA"}
+RANGO = {0: "Callado", 1: "Con voz", 2: "Referente", 3: "Capitán", 4: "Mariscal", ALPHA: "Líder ALPHA"}
 CORTES = ((85, 4), (76, 3), (66, 2))                   # liderazgo desde el que se llega a cada uno
+ANCLA = {1: 58, 2: 68, 3: 78, 4: 88, ALPHA: 95}        # el liderazgo con que llega cada nivel natural; la cinta le suma encima
 ALPHA_LIDERAZGO, ALPHA_MEDIA, ALPHA_CINTA = 88, 88, 40  # mucho mando y, además, ser una estrella o llevar años con la cinta
 CINTA_COPA = 8                                         # levantar una copa vale por ocho partidos con la cinta
 BONO = {0: 1.0, 1: 1.005, 2: 1.01, 3: 1.015, 4: 1.02, ALPHA: 1.03}     # lo que rinden de más sus compañeros
@@ -45,12 +48,45 @@ MORAL_PLANTEL, MORAL_PLANTEL_FLOJO, MORAL_PRONTO, MORAL_SE_VA = 1, -2, -3, -4
 
 
 # ════════════════════════════════════════════════════════════ quién manda
+@lru_cache(maxsize=1)
+def _tabla() -> dict:
+    from alpha_football.data.lideres import NIVELES
+    return {k: n for n, nombres in NIVELES.items() for k in nombres.split()}
+
+
+@lru_cache(maxsize=16384)
+def _de_la_tabla(nombre: str, cara: str) -> Optional[int]:
+    from alpha_football.aspecto import normal
+    t = _tabla()
+    return t.get(normal(nombre), t.get(normal(cara)) if cara else None)
+
+
+def natural(j: Any) -> Optional[int]:
+    """El nivel de líder que trae de casa (0 a 5): el del editor o el de la tabla. None: nadie lo ha revisado (cantera, inventados)."""
+    fijo = getattr(j, 'lider_fijo', -1)
+    if fijo >= 0:
+        return fijo
+    nombre = getattr(j, 'nombre_completo', '')
+    return _de_la_tabla(nombre, getattr(j, 'cara', '') or '') if nombre else None
+
+
 def es_lider(j: Any) -> bool:
+    n = natural(j)
+    if n or (n == 0 and getattr(j, 'lider_fijo', -1) == 0):
+        return bool(n)
     return 'lider' in (getattr(j, 'rasgo', None), getattr(j, 'personalidad', ''))
+
+
+def _con_cinta(j: Any, base: int) -> float:
+    return ANCLA[base] + min(12, int(getattr(j, 'cinta', 0) or 0) * .3)
 
 
 def liderazgo(j: Any) -> int:
     """De 0 a 100: cuánto le hace caso el vestuario."""
+    base = natural(j)
+    if base:
+        v = _con_cinta(j, base)
+        return int(max(0, min(100, round(v - (25 if getattr(j, 'pide_salir', False) else 0) - (20 if getattr(j, 'prestamo', None) else 0)))))
     edad = int(getattr(j, 'edad', 25) or 25)
     v = 5 + (45 if es_lider(j) else 0)
     v += max(0, min(22, (edad - 18) * 1.7))
@@ -71,10 +107,18 @@ def rango(j: Any) -> int:
     """0 si no es líder; de 1 a 4 según su liderazgo; 5 (ALPHA) si manda mucho y además es una estrella o ya es historia con la cinta."""
     if j is None or not es_lider(j):
         return 0
-    v = liderazgo(j)
+    base = natural(j)
+    if base == ALPHA:
+        return ALPHA
+    v = _con_cinta(j, base) if base else liderazgo(j)      # el nivel natural no se pierde por querer irse ni por estar cedido
     if v >= ALPHA_LIDERAZGO and (j.overall >= ALPHA_MEDIA or int(getattr(j, 'cinta', 0) or 0) >= ALPHA_CINTA):
         return ALPHA
     return next((r for corte, r in CORTES if v >= corte), 1)
+
+
+def en_frase(r: int) -> str:
+    """El rango dentro de un texto: que «Capitán» no se confunda con llevar la cinta."""
+    return RANGO[r] if r == ALPHA else f"líder «{RANGO[r]}»" if r else "no es líder"
 
 
 def nombre_rango(j: Any) -> str:
@@ -322,19 +366,19 @@ def _correo(estado: dict, j: Any, motivo: str, antes: str) -> None:
         asunto, cuerpo = {
             'estreno': (f"Falta capitán: por ahora, {j.nombre_corto}",
                         f"Míster, la cinta andaba en el fondo de una maleta. Se la puse a {C.negrita(_nombre(j))} por ser el que más "
-                        f"manda del vestuario ({RANGO[rango(j)] if rango(j) else 'no es líder, pero es lo que hay'}). Confírmelo o elija a otro: esta primera vez nadie se enoja."),
+                        f"manda del vestuario ({en_frase(rango(j)) if rango(j) else 'no es líder, pero es lo que hay'}). Confírmelo o elija a otro: esta primera vez nadie se enoja."),
             'venta': (f"Se fue {antes} con la cinta puesta",
                       f"{C.negrita(antes)} se fue y el plantel lo sintió: la moral bajó. Mientras usted decide, la lleva "
-                      f"{C.negrita(_nombre(j))} ({RANGO[rango(j)] if rango(j) else 'no es líder, pero es lo que hay'}). Elija al nuevo capitán."),
+                      f"{C.negrita(_nombre(j))} ({en_frase(rango(j)) if rango(j) else 'no es líder, pero es lo que hay'}). Elija al nuevo capitán."),
             'cesion': (f"Cedimos al capitán: {antes}",
                        f"Prestar al capitán es como prestar las llaves de la casa: la moral del plantel bajó. Mientras usted decide, la "
-                       f"lleva {C.negrita(_nombre(j))} ({RANGO[rango(j)] if rango(j) else 'no es líder, pero es lo que hay'}). Elija al nuevo capitán."),
+                       f"lleva {C.negrita(_nombre(j))} ({en_frase(rango(j)) if rango(j) else 'no es líder, pero es lo que hay'}). Elija al nuevo capitán."),
             'retiro': (f"{antes} se retira y deja la cinta",
                        f"{C.negrita(antes)} colgó los botines y dejó la cinta en la percha. La toma {C.negrita(_nombre(j))} "
-                       f"({RANGO[rango(j)] if rango(j) else 'no es líder, pero es lo que hay'}). Si prefiere a otro, está a tiempo."),
+                       f"({en_frase(rango(j)) if rango(j) else 'no es líder, pero es lo que hay'}). Si prefiere a otro, está a tiempo."),
         }.get(motivo) or (f"{antes} ya no está: la cinta pasa a {j.nombre_corto}",
                           f"{C.negrita(antes)} dejó el club y la cinta no se manda por correo. La toma {C.negrita(_nombre(j))} "
-                          f"({RANGO[rango(j)] if rango(j) else 'no es líder, pero es lo que hay'}). Si prefiere a otro, está a tiempo.")
+                          f"({en_frase(rango(j)) if rango(j) else 'no es líder, pero es lo que hay'}). Si prefiere a otro, está a tiempo.")
         C.enviar(estado, 'club', asunto, cuerpo, C.accion('team_screen', "ELEGIR CAPITÁN", ventana='capitan'), jugador=j)
     except Exception as e:
         logger.error(f"capitán: no se pudo avisar ({motivo}): {e}", exc_info=True)
@@ -381,7 +425,7 @@ def _suma_cinta(estado: dict, j: Any, cuanto: int) -> None:
                    "también la única silla con cojín.", importancia=4, equipos=[estado['mi_equipo']], jugadores=[j])
     else:
         C.enviar(estado, 'club', f"{j.nombre_corto} sube a {RANGO[ahora]}",
-                 f"La cinta le está sentando bien a {C.negrita(nombre)}: pasó de {RANGO[antes]} a {RANGO[ahora]}. El plantel le hace más "
+                 f"La cinta le está sentando bien a {C.negrita(nombre)}: pasó de «{RANGO[antes]}» a «{RANGO[ahora]}». El plantel le hace más "
                  "caso y se nota en la cancha y en el ánimo.", C.accion('plantilla_screen', "VER PLANTILLA"), jugador=j)
 
 
@@ -430,7 +474,7 @@ def _reclama_plantel(estado: dict, cap: Any, mejor: Any) -> None:
     if habla is None:
         return
     if rango(cap):
-        que = (f"{nombre} se esfuerza, pero es {RANGO[rango(cap)]} y este club pide al menos {RANGO[pedido(estado)]}. Cuando el partido "
+        que = (f"{nombre} se esfuerza, pero es {en_frase(rango(cap))} y este club pide al menos un {en_frase(pedido(estado))}. Cuando el partido "
                "se pone feo, lo miramos y él nos mira a nosotros.")
     else:
         que = (f"{nombre} lleva la cinta y nadie le hace caso. Ayer pidió silencio y le subieron a la música. En un club {_que_club(estado)} "
@@ -447,10 +491,10 @@ def _reclama_presidente(estado: dict, cap: Any, mejor: Any, primera: bool) -> No
     from alpha_football import correo as C, directiva as D, noticias as N
     mi, dc = estado['mi_equipo'], estado['datos_carrera']
     dc['confianza'] = max(0, min(100, D.confianza(estado) + CONFIANZA_CORTO))
-    salida = (f"En el plantel está {C.negrita(_nombre(mejor))}, que es {RANGO[rango(mejor)]}. Yo solo digo." if mejor is not None else
-              f"Si no hay a quién dársela, busque en el mercado un {RANGO[pedido(estado)]}. O forme uno, pero rápido: no quiero verlo por televisión desde el asilo.")
+    salida = (f"En el plantel está {C.negrita(_nombre(mejor))}, que es {en_frase(rango(mejor))}. Yo solo digo." if mejor is not None else
+              f"Si no hay a quién dársela, busque en el mercado un {en_frase(pedido(estado))}. O forme uno, pero rápido: no quiero verlo por televisión desde el asilo.")
     C.enviar(estado, 'presidente', "Tenemos que hablar de la cinta" if primera else "Otra vez la cinta, míster",
-             f"Míster, esto es un club {_que_club(estado)} y {C.negrita(_nombre(cap))} es {RANGO[rango(cap)] if rango(cap) else 'cualquier cosa menos un líder'}. "
+             f"Míster, esto es un club {_que_club(estado)} y {C.negrita(_nombre(cap))} es {en_frase(rango(cap)) if rango(cap) else 'cualquier cosa menos un líder'}. "
              f"El plantel está desanimado y en el palco ya lo comentan: la directiva confía un poco menos en usted. {salida}",
              C.accion('team_screen', "ELEGIR CAPITÁN", ventana='capitan'), jugador=cap)
     if primera:
@@ -466,6 +510,8 @@ def _se_hace_lider(estado: dict, c: dict, j: Any) -> None:
         j.personalidad = 'lider'
     else:
         return
+    if j.lider_fijo == 0:                    # el editor lo puso en cero, pero la cinta se lo ganó
+        j.lider_fijo = 1
     c['camino'].pop(str(j.id), None)
     c['formados'] += 1
     from alpha_football import crecimiento
@@ -474,7 +520,7 @@ def _se_hace_lider(estado: dict, c: dict, j: Any) -> None:
     nombre, club = _nombre(j), estado['mi_equipo'].nombre
     C.enviar(estado, 'club', f"{j.nombre_corto} ya es un líder",
              f"{PARTIDOS_FORMARSE} partidos con la cinta y {C.negrita(nombre)} cambió: ahora habla él y se callan todos, incluido el "
-             f"del parlante. Desde hoy es {RANGO[rango(j)]} y con él en la cancha los compañeros rinden un poco más.",
+             f"del parlante. Desde hoy es {en_frase(rango(j))} y con él en la cancha los compañeros rinden un poco más.",
              C.accion('plantilla_screen', "VER PLANTILLA"), jugador=j)
     N.publicar(estado, 'otro', N.titular(f"{nombre} se hizo líder con la cinta de {club}", f"{j.apellido} se hizo líder con la cinta"),
                f"Empezó pidiendo permiso para pedir la palabra y hoy {nombre} da la charla él solo. En {club} dicen que la cinta le quedaba "

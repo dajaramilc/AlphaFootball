@@ -238,6 +238,8 @@ def nombrar(texto: str, nombre: str, trato: str) -> str:
         trato = trato[0].upper() + trato[1:]
     elif not re.search(rf'(?:\b(?:{_ANTES_DE})|:)\s$', antes, re.I):
         return texto
+    if trato.startswith('el ') and re.search(r'\b(?:a|de) $', antes, re.I):       # «a el mito» no: «al mito»
+        antes, trato = antes[:-1], trato[1:]                      # «de » + «el mito» = «del mito»
     return f"{antes}{trato} {texto[i:]}"
 
 
@@ -252,10 +254,11 @@ def _apellido_solo(texto: str, jugador, clubes=()) -> str:
 def formas_con_fama(jugador, *formas: str) -> tuple:
     """Los titulares posibles de un jugador; si es una leyenda, primero los que lo dicen."""
     from alpha_football import estatus
-    if 'leyenda' not in estatus.trato(jugador):
+    que = estatus.en_corto(estatus.trato(jugador))
+    if not que:
         return formas
     nombre, ap = jugador.nombre_completo, jugador.apellido
-    dichas = [t for f in formas for t in (nombrar(f, nombre, "la leyenda"), nombrar(_apellido_solo(f, jugador), ap, "la leyenda")) if 'leyenda' in t]
+    dichas = [t for f in formas for t in (nombrar(f, nombre, que), nombrar(_apellido_solo(f, jugador), ap, que)) if que[3:] in t]
     return tuple(t for t in dichas if len(t) <= MAX_TITULAR) + formas
 
 
@@ -271,14 +274,15 @@ def _con_fama(estado: dict, titular: str, cuerpo: str, equipos, jugadores, dts) 
         if not trato or nombre not in f"{titular} {cuerpo}":
             continue
         cuerpo = nombrar(cuerpo, nombre, trato)
-        if 'leyenda' not in trato:
+        que = estatus.en_corto(trato)
+        if not que:
             clase = clase or 'estrella'
             continue
         clase = 'leyenda'
         corto = _apellido_solo(titular, x, clubes)
-        if 'leyenda' not in titular.lower():
-            titular = next((t for t in (nombrar(titular, nombre, "la leyenda"), nombrar(corto, getattr(x, 'apellido', ''), "la leyenda"))
-                            if 'leyenda' in t and len(t) <= MAX_TITULAR), titular)
+        if que[3:] not in titular.lower():
+            titular = next((t for t in (nombrar(titular, nombre, que), nombrar(corto, getattr(x, 'apellido', ''), que))
+                            if que[3:] in t and len(t) <= MAX_TITULAR), titular)
     return titular, cuerpo, clase
 
 

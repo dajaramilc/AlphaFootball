@@ -146,6 +146,7 @@ class Jugador:
     legado_fijo: bool = False                   # el editor puso su lugar en la historia
     carino_extra: int = 0                       # el editor: cuánto más o menos lo quiere su hinchada
     carino_de: str = ""                         # el club de ese cariño
+    lider_fijo: int = -1                        # el editor puso su nivel de líder (0 a 5, capitan.py); -1 = el suyo
     canterano: str = ""                         # v0.4.11.0: club que lo formó (subido desde su cantera); '' = no
     # v0.4.26.0: forma (forma.py). `forma` = nivel guardado ('' = se deriva de notas_recientes), `imparable_partidos` =
     # partidos que lleva en racha imparable, `racha_notas_altas` = notas seguidas >= 7.7 fuera de la racha y
@@ -175,6 +176,9 @@ class Jugador:
             if not self.personalidad:
                 from alpha_football.vestuario import personalidad_inicial
                 self.personalidad = personalidad_inicial(self.rasgo, semilla)
+                if self.personalidad == 'lider' and self.rasgo != 'lider':      # el sorteo no hace líder al que ya se revisó y no lo es
+                    from alpha_football.capitan import natural
+                    self.personalidad = 'normal' if natural(self) == 0 else 'lider'
         except Exception:
             self.resistencia = self.resistencia or 50
             self.personalidad = self.personalidad or 'normal'
@@ -367,6 +371,7 @@ class Jugador:
                 legado=_float_lim(datos.get("legado", 0), 0.0, 100.0, 0.0),
                 legado_fijo=_verdadero(datos.get("legado_fijo", False)),
                 carino_extra=_entero_lim(datos.get("carino_extra", 0), -40, 40, 0),
+                lider_fijo=_entero_lim(datos.get("lider_fijo", -1), -1, 5, -1),
                 carino_de=(datos.get("carino_de") if isinstance(datos.get("carino_de"), str) else "") or "",
                 canterano=str(datos.get("canterano", "") or ""),                     # v0.4.11.0
                 forma=(str(datos.get("forma", "") or "") if str(datos.get("forma", "") or "") in

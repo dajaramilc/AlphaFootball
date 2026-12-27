@@ -275,33 +275,37 @@ def _campos_jugador(pagina, ficha) -> list:
         from alpha_football import estatus
         fuente = ficha if isinstance(ficha, dict) else {}
         base = {k: v for k, v in fuente.items()
-                if k not in ('legado', 'legado_fijo', 'carino_extra', 'carino_de', 'de_casa', '_fabrica')}
+                if k not in ('legado', 'legado_fijo', 'carino_extra', 'carino_de', 'de_casa', '_fabrica', 'lider_fijo')}
         try:
             j = Jugador.from_dict(base)
             auto = estatus.texto_fama(estatus.fama(j), estatus.historia(j))
         except Exception as e:
             logger.error(f"edición: no se pudo leer la fama automática: {e}")
             auto = "Poco conocido"
+        from alpha_football import capitan
+        lider = capitan.nombre_rango(Jugador.from_dict(base))
         return [
             _campo('historia', "Lugar en la historia", 'opcion',
-                   [(99, "Leyenda mundial: la cima"), (94, "Leyenda mundial"), (88, "Leyenda"),
-                    (80, "Estrella mundial"), (68, "Famoso en el mundo"), (52, "Muy conocido"),
-                    (34, "Conocido en su liga"), (0, "Sin historia")],
+                   [(99, "Leyenda mundial: la cima"), (94, "Leyenda mundial"), (88, "Mito"),
+                    (80, "Crack"), (68, "Estrella"), (52, "Conocido"),
+                    (34, "De la casa"), (0, "Sin historia")],
                    vacio="Automático: " + auto,
                    ayuda="Su fama nunca baja de aquí. Mueve camisetas, prensa y a qué clubes escucha."),
+            _campo('lider', "Nivel de líder", 'opcion', list(capitan.RANGO.items()), vacio=f"Automático: {lider}",
+                   ayuda="Con cuánto mando llega al vestuario. Con la cinta puesta puede subir."),
             _campo('carino', "Cariño de la hinchada", 'opcion',
-                   [(40, "Ídolo desde el primer día"), (20, "Lo quieren más"),
-                    (-20, "Les cuesta quererlo"), (-40, "Lo silban")],
+                   [(40, "Intocable desde el primer día"), (20, "Lo quieren más"),
+                    (-20, "Les cuesta quererlo"), (-40, "Resistido")],
                    vacio="Automático", ayuda="Vale mientras siga en este club."),
             _campo('de_casa', "Formado en el club", 'opcion', [(True, "Sí")],
-                   ayuda="La hinchada quiere más al de la casa."),
+                   ayuda="La hinchada quiere más a sus canteranos."),
         ]
     return []
 
 
 def _campos_dt(pagina) -> list:
     if pagina == 'fama':
-        return [_campo('huella', "Como jugador fue", 'opcion', [(95, "Leyenda mundial"), (88, "Leyenda")],
+        return [_campo('huella', "Como jugador fue", 'opcion', [(95, "Leyenda mundial"), (88, "Mito")],
                        vacio="Automático", ayuda="La prensa lo nombra como leyenda.")]
     if pagina != 'cara':
         return []
@@ -358,7 +362,7 @@ def campos(db: dict, seccion: str, pagina: str, ficha) -> list:
         if seccion == 'jugadores':
             salida = _campos_jugador(pagina, ficha)
             libre = pagina == 'fama' and any(ficha is x for x in db.get('_libres') or ())
-            return salida[:1] if libre else salida              # sin club no hay hinchada que lo quiera
+            return salida[:2] if libre else salida              # sin club no hay hinchada que lo quiera
         if seccion == 'dts':
             return _campos_dt(pagina)
         if seccion == 'ligas':
@@ -432,6 +436,8 @@ def valor(db: dict, seccion: str, ficha, clave: str):
                 n = 0.0
             n = max(0.0, min(100.0, n))
             return int(n) if n.is_integer() else n
+        if clave == 'lider':
+            return ficha.get('lider_fijo')
         if clave == 'carino':
             return ficha.get('carino_extra') or None
         return ficha.get(clave) or None
@@ -624,6 +630,8 @@ def _fijar_jugador(j: dict, clave: str, v) -> None:
             j['puestos_sec'] = []
     elif clave == 'historia':
         _fijar_historia(j, v)
+    elif clave == 'lider':
+        _poner(j, 'lider_fijo', v)
     elif clave == 'carino':
         _poner(j, 'carino_extra', v)
     elif clave == 'de_casa':

@@ -271,7 +271,7 @@ def test_estatus_jugador_club_y_libre_clic_teclado_deshacer_fabrica_y_cache():
     assert _cuadro(e) is None
     jug_actual = e['edited_db']['premier'][0]['jugadores'][0]
     assert ED.valor(e['edited_db'], 'jugadores', jug_actual, 'carino') == 40
-    assert F.estatus_jugador_preview(e, jug_actual, e['edited_db']['premier'][0], False)['texto_carino'] == "Ídolo"
+    assert F.estatus_jugador_preview(e, jug_actual, e['edited_db']['premier'][0], False)['texto_carino'] == "Intocable"
 
     # Cambio con clic en 'de_casa'
     r_casa = e['_edit_gen_rects']['de_casa']

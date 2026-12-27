@@ -14,6 +14,7 @@ import logging
 import random
 from typing import Optional
 
+from alpha_football import capitan
 from alpha_football import correo as C
 
 logger = logging.getLogger(__name__)
@@ -394,7 +395,7 @@ EVENTOS: list = [
           'noticia': "El entrenador de {club} no respondió a las críticas de {j}. En la directiva no gustó la falta de autoridad."},
      ]},
     {'id': 'charla_lider', 'peso': 5, 'peso_mal': 12, 'solo_mal': True, 'remitente': 'jugador', 'defecto': 1,
-     'elige': lambda e, r: _uno(e, r, lambda j: j.personalidad == 'lider'),
+     'elige': lambda e, r: _uno(e, r, lambda j: capitan.es_lider(j)),
      'asunto': "{j}: quiero reunir al vestuario",
      'cuerpo': "Míster, esto no puede seguir así. Quiero juntar a los muchachos, solos, sin cuerpo técnico, "
                "y decirnos las cosas a la cara. Necesito su permiso.\n{j}",

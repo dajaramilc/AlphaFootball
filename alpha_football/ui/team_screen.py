@@ -369,7 +369,7 @@ def _dibujar_ficha(screen, estado, mi_equipo, alin, jsel, sel, en_partido: bool,
         M.texto(screen, "La cinta y el balón parado", (x, r.y + 120), 22, 'titulo', M.TINTA, 'midleft')
         cap, lleva = K.de(mi_equipo), K.de(mi_equipo, once)
         if cap is not None:
-            d = M.texto(screen, f"Capitán: {cap.apellido}, {K.RANGO[K.rango(cap)] if K.rango(cap) else 'no es líder'}" + ("" if lleva is cap else f". Hoy: {lleva.apellido}"),
+            d = M.texto(screen, f"Capitán: {cap.apellido}, {K.en_frase(K.rango(cap))}" + ("" if lleva is cap else f". Hoy: {lleva.apellido}"),
                         (x, r.y + 144), 15, 'negrita', M.ROJO if estado.get('mi_equipo') is mi_equipo and K.falta(estado, cap) else M.TINTA,
                         ancla='midleft', ancho=r.width - 28, minimo=DC.minimo(14))
             EXP.registrar(d, 'capitan')

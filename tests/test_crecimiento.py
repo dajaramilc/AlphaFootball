@@ -317,12 +317,12 @@ def test_el_capitan_convence_y_pesa():
     figura.ataque = figura.defensa = figura.fisico = figura.tecnica = figura.mental = 90
     figura.edad, figura.pide_salir, figura.nacionalidad = 25, True, ''
     for j in mi.jugadores:
-        j.rasgo, j.personalidad = '', 'normal'
+        j.rasgo, j.personalidad, j.lider_fijo = '', 'normal', 0
     cap = mi.jugadores[0]
     mi.capitan = cap.id
     res = {'quiere': True, 'exigencia': 1.0, 'texto': 'Le gusta tu club'}
     V._mirar_escalon(figura, mi, sin := dict(res))
-    cap.rasgo, cap.edad, cap.mental, cap.partidos_jugados = 'lider', 33, 90, 30
+    cap.lider_fijo, cap.edad, cap.mental, cap.partidos_jugados = 4, 33, 90, 30
     assert K.convence(cap)
     V._mirar_escalon(figura, mi, con := dict(res))
     assert sin['exigencia'] > 1 and con['exigencia'] == 1.0 and cap.apellido in con['texto'], (sin, con)
