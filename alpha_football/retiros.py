@@ -250,6 +250,39 @@ def despedida(estado: dict, j: Any, eq: Any, regen: Any = None, a_cantera: bool 
         logger.error(f"No se pudo enviar la despedida de {getattr(j, 'nombre', '?')}: {e}")
 
 
+MAX_ADIOS = 4                   # despedidas de famosos que cuenta la prensa en un cierre
+
+
+def _para_la_prensa(estado: dict, j: Any, eq: Any) -> dict:
+    """Lo que hay que saber del que se va antes de que deje su plantilla: su lugar en la historia y cómo se le nombra."""
+    try:
+        from alpha_football import estatus
+        return {'huella': round(estatus.historia(j), 1), 'trato': estatus.trato(j, eq, estado)}
+    except Exception as e:
+        logger.error(f"retiros: no se pudo medir la fama de {getattr(j, 'nombre', '?')}: {e}")
+        return {}
+
+
+def _noticias_adios(estado: dict, retiros: list) -> None:
+    """El adiós de una leyenda o de una estrella mundial es noticia, juegue donde juegue."""
+    try:
+        from alpha_football import noticias as N
+        from alpha_football.estatus import _apuntes
+        famosos = sorted((r for r in retiros if r.get('trato')), key=lambda r: ('leyenda' in r['trato'], r['es_user'], r['huella']))[-MAX_ADIOS:]
+        oros = _apuntes(estado)['oro'] if famosos else {}
+        for r in famosos:
+            grande, n = 'leyenda' in r['trato'], oros.get(r['nombre'], 0)
+            cuerpo = (f"{r['trato'][0].upper()}{r['trato'][1:]} {r['nombre']} deja el fútbol a los {r['edad']} años. Su último club fue {r['equipo']}."
+                      + (f" Se va con {n} {'Balón' if n == 1 else 'Balones'} de Oro." if n else "")
+                      + (" Hoy el fútbol se pone de pie." if grande else "")
+                      + f" Su puesto lo toma {r['regen']}, de {r['regen_edad']} años. Suerte con eso.")
+            formas = (f"Se retira la leyenda {r['nombre']}",) if grande else ()
+            N.publicar(estado, 'otro', N.titular(*formas, f"Se retira {r['nombre']}", "Se retira una figura mundial"), cuerpo,
+                       importancia=5 if grande else 4, categoria='veterano', variante='adios', fama='leyenda' if grande else 'estrella')
+    except Exception as e:
+        logger.error(f"No se pudo contar el adiós de los famosos: {e}")
+
+
 def procesar_retiros(estado: dict, rng: Optional[random.Random] = None) -> list[dict]:
     """
     Sortea los retiros de las 10 ligas y pone un regen en el lugar de cada retirado.
@@ -274,6 +307,7 @@ def procesar_retiros(estado: dict, rng: Optional[random.Random] = None) -> list[
                 try:
                     if azar.random() >= prob_retiro(getattr(j, 'edad', 25), getattr(j, 'promedio_nota', 0)):
                         continue
+                    prensa = _para_la_prensa(estado, j, eq)
                     regen = generar_regen(j, azar, siguiente_id, usados, pais_club=PAIS_POR_LIGA.get(tipo, ''))
                     siguiente_id += 1
                     registrar_region_jugador(regen, tipo)
@@ -305,7 +339,7 @@ def procesar_retiros(estado: dict, rng: Optional[random.Random] = None) -> list[
                         'nombre': j.nombre_completo, 'edad': j.edad, 'ovr': j.overall, 'equipo': eq.nombre,
                         'regen': regen.nombre_completo, 'regen_edad': regen.edad, 'regen_pot': regen.potencial,
                         'posicion': j.posicion, 'es_user': eq is mi_equipo, 'a_cantera': a_cantera,
-                        'nacionalidad': getattr(j, 'nacionalidad', '') or '',
+                        'nacionalidad': getattr(j, 'nacionalidad', '') or '', **prensa,
                     })
                     if es_prestado_ajeno:
                         a_dueno.append((eq, regen, p['dueno'], retiros[-1]))   # el regen es del dueño
@@ -343,6 +377,7 @@ def procesar_retiros(estado: dict, rng: Optional[random.Random] = None) -> list[
             r['equipo'], r['es_user'], r['a_cantera'] = dueno.nombre, dueno is mi_equipo, False
         except Exception as e_du:
             logger.error(f"No se pudo pasar el regen {getattr(regen, 'nombre', '?')} a {nombre_dueno}: {e_du}")
+    _noticias_adios(estado, retiros)
     try:    # v0.4.22.0: algunas figuras retiradas se hacen entrenadores y entran al banco de técnicos
         from alpha_football.entrenadores import retirados_a_banco
         retirados_a_banco(estado, retiros, azar)

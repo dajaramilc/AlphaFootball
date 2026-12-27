@@ -219,10 +219,11 @@ def _entregar(estado: dict, p: dict, gala: bool = True, frenar: bool = True) -> 
     dc.setdefault(cfg['palmares'], []).append(datos)
     from alpha_football import album
     album.anotar_premio(estado, p['premio'], datos)
+    quien = None
     if p['premio'] == 'balon_oro':
         try:
             from alpha_football import estatus
-            estatus.premiar(estado, g)
+            quien = estatus.premiar(estado, g)
         except Exception as e:
             logger.error(f"No se pudo sumar el Balón de Oro a su historia: {e}")
     podio = datos.get('podio') or [g]
@@ -238,7 +239,7 @@ def _entregar(estado: dict, p: dict, gala: bool = True, frenar: bool = True) -> 
                           f"temporada {nombre_t}: {g.get('goles', 0)} goles, {g.get('asistencias', 0)} "
                           f"asistencias y nota {float(g.get('nota', 0) or 0):.2f}.{otros}",
                           importancia=5, accion=C.accion('career_screen', "VER PALMARÉS"),
-                          jugadores=[g])           # v0.4.27.0: Enter abre la ficha del ganador (por su nombre)
+                          jugadores=[quien if quien is not None else g])           # v0.4.27.0: Enter abre la ficha del ganador (por su nombre)
     except Exception as e:
         logger.error(f"No se pudo anunciar el {cfg['nombre']}: {e}")
     club = estado.get('mi_equipo')

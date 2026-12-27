@@ -172,6 +172,7 @@ def _de_la_tabla(estado, m, rng):
 
 
 def _de_jugadores(estado, m, rng):
+    from alpha_football.estatus import media_prensa
     liga, mi, t = estado['liga'], estado['mi_equipo'], estado.get('temporada', 1)
     j, todos = G._ultima_jugada(liga), list(G._jugadores(liga))
     # el que manda en la tabla de goleadores
@@ -194,13 +195,13 @@ def _de_jugadores(estado, m, rng):
         vistos.add(clave)
         if dias > 0:
             m['lesionados'][clave] = max(dias, int(m['lesionados'].get(clave, 0) or 0))
-        elif m['lesionados'].pop(clave, 0) >= LESION_LARGA and p.overall >= minimo:
+        elif m['lesionados'].pop(clave, 0) >= LESION_LARGA and media_prensa(p) >= minimo:
             yield peso, f"regreso:{t}:{j}:{clave}", 'regreso', (
                 f"{G._nombre(p)} está de vuelta", "Vuelve una figura"), (
                 f"{G._nombre(p)} ({eq.nombre}) recibió el alta y ya puede jugar. {_remate(estado, 'regreso', rng)}"), \
                 dict(equipos=[eq], jugadores=[p], importancia=4 if eq is mi else 3)
         s = int(p.partidos_sancion or 0)
-        if s > 0 and p.overall >= minimo:
+        if s > 0 and media_prensa(p) >= minimo:
             yield peso, f"sancion:{t}:{j // 4}:{clave}", 'sancion', (
                 f"{G._nombre(p)}, suspendido {s} partido{'s' if s > 1 else ''}", f"{G._nombre(p)}, suspendido", "Figura suspendida"), (
                 f"{G._nombre(p)} ({eq.nombre}, media {p.overall}) se pierde {'el próximo partido' if s == 1 else f'los próximos {s} partidos'} de liga. "
@@ -211,7 +212,7 @@ def _de_jugadores(estado, m, rng):
         viejos = [(eq, p) for eq, p in todos if p.edad >= 34 and (p.goles_liga >= 5 or (p.partidos_jugados >= 6 and p.promedio_nota >= 7.2))
                   and f"veterano:{t}:{G._clave_j(eq, p)}" not in m['vistas']]
         if viejos:
-            eq, p = max(viejos, key=lambda x: (x[0] is mi, x[1].edad, x[1].promedio_nota))
+            eq, p = max(viejos, key=lambda x: (x[0] is mi, media_prensa(x[1]) > x[1].overall, x[1].edad, x[1].promedio_nota))
             cifras = f"{p.goles_liga} goles" if p.goles_liga >= 5 else f"una nota media de {p.promedio_nota:.1f}".replace('.', ',')
             yield (7 if eq is mi else 3), f"veterano:{t}:{G._clave_j(eq, p)}", 'veterano', (
                 f"A los {p.edad}, {G._nombre(p)} sigue dando cátedra", f"{G._nombre(p)}, {p.edad} años de clase"), (

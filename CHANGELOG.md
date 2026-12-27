@@ -25,6 +25,9 @@
 - **Camisetas y cariño** (tecla Z en la ficha, o ¿DE QUIÉN? en Finanzas): quién vende más y a quién quieren más en cada club, y los más famosos del mundo.
 - Pecsi, Siuuunaldo y Neymar son leyendas mundiales, un nivel aparte. Cualquiera puede llegar, pero cuesta muchas temporadas en la cima, con títulos, goles y Balones de Oro. La historia no se borra al envejecer.
 - Debajo de ellos hay más leyendas de hoy: Suárez, Modrić, Lewandowski, De Bruyne, Salah, Neuer, Griezmann, Di María, James, Falcao...
+- Las noticias llaman a cada uno por lo que es: leyenda mundial, leyenda o estrella mundial. Una leyenda es noticia aunque su media haya bajado.
+- El adiós de una leyenda o de una estrella mundial sale en las noticias. Si después se hace técnico, la prensa lo sigue llamando leyenda.
+- También es noticia que un jugador se vuelva leyenda en tu partida y, al cierre, las cinco camisetas más vendidas del mundo.
 - Una estrella mundial que ya está mayor o viene en mal nivel puede aceptar un club más modesto: su último baile.
 - Fichar a una estrella mundial ilusiona a la hinchada y dispara la venta de camisetas, más cuanto más chico es tu club. Vender a un ídolo la enfada.
 - Su fama también decide a qué clubes escucha y si acepta ir al tuyo.

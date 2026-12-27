@@ -117,6 +117,7 @@ def generar(estado: dict, rng: Optional[random.Random] = None, clase: Optional[s
     """Crea un rumor y publica su noticia (None si ya hay MAX_VIVOS o no hay de quién hablar). `clase`
     ('ia' | 'user') fuerza el tipo; sin ella, PROB_SOBRE_USER de que sea sobre un jugador tuyo."""
     from alpha_football import noticias
+    from alpha_football.estatus import media_prensa
     from alpha_football.negociacion import dinero_exacto
     azar = rng or random.Random()
     d = _datos(estado)
@@ -131,11 +132,12 @@ def generar(estado: dict, rng: Optional[random.Random] = None, clase: Optional[s
     nombre, media = j.nombre_completo, int(j.overall)
     n = noticias.publicar(
         estado, 'rumor',
-        noticias.titular(f"Rumor: {destino.nombre} quiere a {nombre}", f"Rumor: {nombre} suena en {destino.nombre}",
-                         f"Rumor: quieren a {nombre}", f"Rumor: {nombre} puede cambiar de club"),
+        noticias.titular(*noticias.formas_con_fama(
+            j, f"Rumor: {destino.nombre} quiere a {nombre}", f"Rumor: {nombre} suena en {destino.nombre}",
+            f"Rumor: quieren a {nombre}", f"Rumor: {nombre} puede cambiar de club")),
         f"Según la prensa, {destino.nombre} prepara una oferta de unos {dinero_exacto(precio)} por {nombre} "
         f"({j.posicion}, media {media}), de {origen.nombre}. Ninguno de los dos clubes lo confirma.",
-        importancia=_importancia(media, clase), equipos=[destino, origen], jugadores=[j])
+        importancia=_importancia(media_prensa(j), clase), equipos=[destino, origen], jugadores=[j])
     rumor = {'id': int(d.get('sig_id', 1) or 1), 'clase': clase, 'jugador_id': j.id, 'jugador': nombre,
              'origen': origen.nombre, 'destino': destino.nombre, 'precio': int(precio),
              'real': azar.random() < PROB_REAL, 'vence': azar.randint(*PLAZO), 'noticia_id': n['id']}
@@ -209,12 +211,13 @@ def _resolver(estado: dict, r: dict, rng: random.Random, humo: bool = False) -> 
     if rng.random() >= PROB_DESMENTIDO:
         return
     nombre, destino = r.get('jugador', '?'), r.get('destino', '?')
+    j = _jugador(_club(estado, r.get('origen'))[0], r)
     noticias.publicar(
         estado, 'rumor',
         noticias.titular(f"{nombre} desmiente su salida al {destino}", f"{nombre} desmiente su salida",
                          "Desmentido: el fichaje del rumor no se hará"),
         f"«No hay nada», dijo {nombre} sobre el supuesto interés de {destino}. En {r.get('origen', 'su club')} "
-        "dan el asunto por cerrado.", importancia=3 if r.get('clase') == 'user' else 2)
+        "dan el asunto por cerrado.", importancia=3 if r.get('clase') == 'user' else 2, jugadores=[j] if j is not None else [])
 
 
 PROB_RUMOR_HORA = 0.5          # v0.4.25.0: por hora del último día de fichajes (si hay cupo de rumores vivos)

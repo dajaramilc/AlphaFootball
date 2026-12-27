@@ -233,6 +233,7 @@ def retirados_a_banco(estado: dict, retiros: list, rng: Optional[random.Random] 
                     min(65, 45 + (ovr - OVR_RETIRADO_DT) * 2),
                     nacionalidad=str(r.get('nacionalidad') or '') or _nacionalidad_dt(estado, nombre, rng=azar),
                     edad=int(r.get('edad', 0) or 0), ex_jugador=True)
+        dt['huella'] = r.get('huella', 0)      # el que fue leyenda en la cancha lo sigue siendo en el banquillo
         d['libres'].append(dt)
         creados.append(dt)
         try:

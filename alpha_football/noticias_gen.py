@@ -367,12 +367,13 @@ def _casas(estado: dict, rng) -> int:
 # --- lesiones, promesas, balón de oro, récords, polémico -----------------------------------------------------------
 
 def _lesiones(estado: dict, rng) -> int:
+    from alpha_football.estatus import media_prensa
     liga = estado.get('liga')
     m = _memoria(estado)
     ja = _jornada_abs(estado)
     n = 0
     for eq, j in _jugadores(liga):
-        if int(getattr(j, 'lesion_dias', 0) or 0) < LESION_MIN_DIAS or j.overall < OVR_FIGURA:
+        if int(getattr(j, 'lesion_dias', 0) or 0) < LESION_MIN_DIAS or media_prensa(j) < OVR_FIGURA:
             continue
         k = _clave_j(eq, j)
         if ja - m['lesiones'].get(k, -10_000) < JORNADAS_ENTRE_LESIONES:
@@ -382,7 +383,7 @@ def _lesiones(estado: dict, rng) -> int:
         fuera = f"unos {dias // 30} meses" if dias >= 60 else f"unos {dias} días"
         N.publicar(estado, 'lesion', f"Lesión grave de {_nombre(j)}",
                    f"{_nombre(j)} ({eq.nombre}, media {j.overall}) estará {fuera} fuera de las canchas.",
-                   importancia=4 if (j.overall >= 85 or dias >= 60) else 3, equipos=[eq], jugadores=[j])
+                   importancia=4 if (media_prensa(j) >= 85 or dias >= 60) else 3, equipos=[eq], jugadores=[j])
         n += 1
     return n
 
@@ -1011,6 +1012,21 @@ def _cierre_equipo_del_anio(estado: dict, liga, kw: dict) -> int:
     return 1
 
 
+def _cierre_camisetas(estado: dict, liga, kw: dict) -> int:
+    """Las cinco camisetas más vendidas del mundo en el año que se cierra: las mismas cuentas de la ventana «Camisetas y cariño»."""
+    from alpha_football import correo as C, estatus
+    top = sorted(estatus.del_mundo(estado), key=lambda x: (-x['camisetas'], -x['fama']))[:5]
+    if len(top) < 5 or not top[0]['camisetas']:
+        return 0
+    uno = top[0]
+    lineas = [f"{i + 1}. {N.negrita(_nombre(x['j']))} · {x['club'].nombre} · {x['camisetas']:,}".replace(',', '.') for i, x in enumerate(top)]
+    N.publicar(estado, 'economia', N.titular(f"{_nombre(uno['j'])}, la camiseta más vendida del mundo", f"{uno['j'].apellido}, la camiseta más vendida"),
+               "Las que más se vendieron en el año:\n\n" + "\n\n".join(lineas), importancia=4 if uno['club'] is estado.get('mi_equipo') else 3,
+               equipos=[x['club'] for x in top], jugadores=[x['j'] for x in top], variante='camisetas',
+               accion=C.accion('finanzas_screen', "VER LAS CAMISETAS"), **kw)
+    return 1
+
+
 def _cierre_club_propio(estado: dict, liga, movimientos, kw: dict) -> int:
     from alpha_football import club_propio
     return club_propio.noticia_ascenso(estado, movimientos, kw)
@@ -1041,7 +1057,7 @@ def generar_cierre_temporada(estado: dict, temporada, campeon_liga, campeones_co
     Se publican con la temporada que se cierra aunque el contador ya haya subido. Hay que llamarla con la tabla
     final todavía intacta (antes de intercambiar los clubes entre divisiones); los ascensos y descensos pueden venir
     después con `generar_cierre_movimientos`. Devuelve cuántas publicó."""
-    pasos = [(_cierre_campeones, (campeon_liga, campeones_copas)), (_cierre_equipo_del_anio, ())]
+    pasos = [(_cierre_campeones, (campeon_liga, campeones_copas)), (_cierre_equipo_del_anio, ()), (_cierre_camisetas, ())]
     if movimientos is not None:
         pasos.insert(1, (_cierre_movimientos, (movimientos,)))
         pasos.append((_cierre_club_propio, (movimientos,)))

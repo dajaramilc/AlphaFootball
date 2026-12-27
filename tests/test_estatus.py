@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Estatus del jugador: fama, cariño y camisetas de cualquier club; la ventana que los junta y la de reglas de Objetivos."""
+import random
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_comparar_salto as T
@@ -96,6 +97,46 @@ def test_nombres_de_leyenda():
     assert ES.texto_fama(97, 97) == "Leyenda mundial" and ES.texto_fama(88, 90) == "Leyenda" and ES.texto_fama(88, 40) == "Estrella mundial"
     m = {x['j'].apellido: x for x in ES.del_mundo(T.nueva())}
     assert ES.historia(m["Muerdez"]['j']) == 90 <= m["Muerdez"]['fama']
+
+
+def test_la_prensa_nombra_a_las_leyendas():
+    from alpha_football import entrenadores as EN, negociacion as NG, noticias as N, noticias_gen as G, retiros as R
+    assert N.nombrar("X (Club) vuelve", "X", "la leyenda") == "La leyenda X (Club) vuelve"
+    assert N.nombrar("Quiere a X. Y a X", "X", "la leyenda") == "Quiere a la leyenda X. Y a X"
+    assert N.nombrar("El polémico X habla", "X", "la leyenda") == "El polémico X habla"
+    e = T.nueva()
+    clubes = [eq for lg, _d in ES._ligas(e) for eq in lg.equipos]
+    suarez, su = next((j, eq) for eq in clubes for j in eq.jugadores if j.apellido == "Muerdez")
+    comun = next(j for j in su.jugadores if ES.historia(j) < 60)
+    e['datos_carrera']['noticias'] = []
+    otro = next(eq for eq in clubes if eq not in (su, e['mi_equipo']))
+    su.jugadores.remove(suarez); otro.jugadores.append(suarez)
+    NG._noticia_fichaje(e, suarez, su.nombre, otro.nombre, 1_000_000, False, False)        # con 78 de media antes ni salía
+    n = N.lista(e)[0]
+    assert "a leyenda" in n['titular'] and "la leyenda Luis Muerdez" in n['cuerpo'] and "camisetas" in n['cuerpo'], n
+    assert n['fama'] == 'leyenda' and n['importancia'] >= 4
+    N.publicar(e, 'lesion', f"Lesión grave de {comun.nombre_completo}", f"{comun.nombre_completo} para un mes.", equipos=[su], jugadores=[comun])
+    assert 'fama' not in N.lista(e)[0] and N.lista(e)[0]['cuerpo'].startswith(comun.nombre_completo)
+    # se retira, lo cuentan, se hace técnico y lo siguen llamando leyenda
+    class Siempre(random.Random):
+        def random(self):
+            return 0.0
+    for eq in clubes:
+        for j in eq.jugadores:
+            if j is not suarez:
+                j.edad = min(j.edad, 30)
+    R.procesar_retiros(e, Siempre(1))
+    adios = next(x for x in N.lista(e) if x.get('variante') == 'adios')
+    assert "leyenda Luis Muerdez" in adios['titular'] and adios['importancia'] == 5 and N.etiqueta(adios) == "SE RETIRA"
+    banco = next(d for d in EN.dts(e)['libres'] if d['nombre'] == "Luis Muerdez") if suarez.overall >= EN.OVR_RETIRADO_DT else \
+        {'nombre': "Luis Muerdez", 'ex_jugador': True}
+    assert ES.trato(banco) == "la leyenda" and ES.trato({**banco, 'ex_jugador': False}) == ""
+    # el que llega a leyenda en tu partida
+    joven = max((j for eq in clubes for j in eq.jugadores if ES.historia(j) < ES.GRANDE), key=lambda j: j.overall)
+    joven.legado = 80
+    ES.premiar(e, {'nombre': joven.nombre_completo})
+    assert "ya es leyenda" in N.lista(e)[0]['titular'] and ES.trato(joven) == "la leyenda"
+    assert G._cierre_camisetas(e, e['liga'], {}) == 1 and N.etiqueta(N.lista(e)[0]) == "CAMISETAS"
 
 
 def test_los_pases_mueven_la_tienda():

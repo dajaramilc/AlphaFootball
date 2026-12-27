@@ -562,6 +562,23 @@ def _noticia_record_traspaso(estado: dict, jugador, de: str, a: str, monto: int,
         return False
 
 
+def _frase_famoso(estado: dict, jugador, club) -> str:
+    """Lo que cambia con la llegada de un famoso: su último baile y las camisetas que va a vender (las mismas de su ficha)."""
+    try:
+        from alpha_football import estatus
+        if not estatus.trato(jugador, club, estado):
+            return ""
+        frase = f" Con {jugador.edad} años, puede ser su último baile." if jugador.edad >= 35 else ""
+        if club is not None and any(j is jugador for j in club.jugadores):
+            n = next(x['camisetas'] for x in estatus.del_club(estado, club) if x['j'] is jugador)
+            if n >= 1000:
+                frase += f" En la tienda de {club.nombre} esperan vender unas {n // 1000}.000 camisetas suyas al año."
+        return frase
+    except Exception as e:
+        logger.error(f"No se pudo contar lo que mueve {getattr(jugador, 'nombre', '?')}: {e}")
+        return ""
+
+
 def _noticia_fichaje(estado: dict, jugador, de: str, a: str, monto: int, propio: bool, confirmado: bool) -> None:
     """v0.4.23.0: un traspaso relevante es noticia.
     Tuyo (compra o venta): siempre; media >= 85 → importancia 5, >= 80 → 4, resto → 3.
@@ -572,6 +589,7 @@ def _noticia_fichaje(estado: dict, jugador, de: str, a: str, monto: int, propio:
     fichaje no se repite); si no, puede salir como TRAICIÓN (entre clubes rivales), GANGA (≤ 60 % del valor) o PAGO
     GENEROSO (≥ 150 %): el mismo fichaje con otro titular, +1 de importancia y sujeto al mismo tope."""
     from alpha_football import noticias
+    from alpha_football.estatus import media_prensa
     from alpha_football.mercado_ia import ligas_de_la_partida
     from alpha_football.salidas import _clave_jornada
     media = int(getattr(jugador, 'overall', 0) or 0)
@@ -579,13 +597,14 @@ def _noticia_fichaje(estado: dict, jugador, de: str, a: str, monto: int, propio:
         return                               # v0.4.27.0: el récord de traspaso es su propia noticia; el fichaje no se repite
     tuyas = {c.nombre for c in getattr(estado.get('liga'), 'equipos', None) or []}
     de_tu_liga = str(a) in tuyas or str(de) in tuyas
-    puntaje = media + (BONO_TU_LIGA if de_tu_liga else 0)
+    prensa = media_prensa(jugador)            # una leyenda es noticia aunque su media haya bajado
+    puntaje = prensa + (BONO_TU_LIGA if de_tu_liga else 0)
     if propio:
-        importancia = 5 if media >= 85 else 4 if media >= 80 else 3
+        importancia = 5 if prensa >= 85 else 4 if prensa >= 80 else 3
     else:
-        if not confirmado and media < (76 if de_tu_liga else 80):
+        if not confirmado and prensa < (76 if de_tu_liga else 80):
             return
-        importancia = 5 if media >= 90 else 4 if media >= 85 else 3
+        importancia = 5 if prensa >= 90 else 4 if prensa >= 85 else 3
     clubes = {c.nombre: c for liga, _t, _d in ligas_de_la_partida(estado) for c in liga.equipos}
     variante, pct = _variante_fichaje(jugador, de, a, monto, clubes)     # v0.4.27.0: traición / ganga / pago generoso
     if variante:
@@ -622,7 +641,8 @@ def _noticia_fichaje(estado: dict, jugador, de: str, a: str, monto: int, propio:
                 cuerpo += f" Allí {frase_s}."
     except Exception as e_s:
         logger.debug(f"negociacion: sin frase de sueldo para noticia: {e_s}")
-    noticias.publicar(estado, 'fichaje', noticias.titular(*formas), cuerpo,
+    cuerpo += _frase_famoso(estado, jugador, clubes.get(str(a)))
+    noticias.publicar(estado, 'fichaje', noticias.titular(*noticias.formas_con_fama(jugador, *formas)), cuerpo,
                       importancia=importancia, equipos=[clubes[n] for n in (str(a), str(de)) if n in clubes],
                       jugadores=[jugador], media=media, propio=bool(propio), confirmado=bool(confirmado),
                       puntaje=puntaje, **({'variante': variante} if variante else {}),
@@ -636,18 +656,20 @@ def _noticia_liberacion(estado: dict, jugador, de: str, propio: bool) -> None:
     jornada (o de cada hora del último día). Es una noticia de tipo 'otro' con la imagen de fichajes y la marca
     `liberacion` (su etiqueta es LIBERADO); no cuenta para el tope de fichajes."""
     from alpha_football import noticias
+    from alpha_football.estatus import media_prensa
     from alpha_football.mercado_ia import ligas_de_la_partida
     from alpha_football.salidas import _clave_jornada
     media = int(getattr(jugador, 'overall', 0) or 0)
     tuyas = {c.nombre for c in getattr(estado.get('liga'), 'equipos', None) or []}
     de_tu_liga = str(de) in tuyas
-    puntaje = media + (BONO_TU_LIGA if de_tu_liga else 0)
+    prensa = media_prensa(jugador)            # una leyenda es noticia aunque su media haya bajado
+    puntaje = prensa + (BONO_TU_LIGA if de_tu_liga else 0)
     if propio:
-        importancia = 5 if media >= 85 else 4 if media >= 80 else 3
+        importancia = 5 if prensa >= 85 else 4 if prensa >= 80 else 3
     else:
-        if media < (76 if de_tu_liga else 80):
+        if prensa < (76 if de_tu_liga else 80):
             return
-        importancia = 5 if media >= 90 else 4 if media >= 85 else 3
+        importancia = 5 if prensa >= 90 else 4 if prensa >= 85 else 3
     hora = _hora_del_ultimo_dia(estado)
     if not propio:
         ahora = tuple(_clave_jornada(estado))
@@ -663,7 +685,7 @@ def _noticia_liberacion(estado: dict, jugador, de: str, propio: bool) -> None:
     cuerpo = (f"{de} rescindió el contrato de {nombre} ({puesto_de(jugador)}, media {media}). El jugador queda como agente "
               "libre y cualquier club puede ficharlo sin pagar traspaso.")
     clubes = {c.nombre: c for liga, _t, _d in ligas_de_la_partida(estado) for c in liga.equipos}
-    noticias.publicar(estado, 'otro', noticias.titular(*formas), cuerpo, importancia=importancia, categoria='fichaje',
+    noticias.publicar(estado, 'otro', noticias.titular(*noticias.formas_con_fama(jugador, *formas)), cuerpo, importancia=importancia, categoria='fichaje',
                       equipos=[clubes[str(de)]] if str(de) in clubes else [], jugadores=[jugador],
                       liberacion=True, media=media, propio=bool(propio), puntaje=puntaje,
                       **({'hora': hora} if hora is not None else {}))

@@ -47,7 +47,7 @@ ETIQUETA = {'resultado': "RESULTADO", 'fichaje': "FICHAJE", 'dt_cambio': "ENTREN
             'club': "CLUB NUEVO", 'escalon': "CAMBIO DE TAMAÑO"}
 
 # v0.4.27.0: un fichaje atípico (negociacion._variante_fichaje) cambia solo la etiqueta de su tarjeta
-ETIQUETA_VARIANTE = {'ganga': "GANGA", 'generoso': "PAGO GENEROSO", 'traicion': "TRAICIÓN"}
+ETIQUETA_VARIANTE = {'ganga': "GANGA", 'generoso': "PAGO GENEROSO", 'traicion': "TRAICIÓN", 'adios': "SE RETIRA", 'camisetas': "CAMISETAS"}
 
 # categoría -> fondo de la tarjeta cuando la categoría no tiene imágenes
 COLOR = {'resultado': (38, 84, 150), 'fichaje': (22, 122, 92), 'rumor': (112, 72, 150),
@@ -225,6 +225,54 @@ def titular(*formas: str) -> str:
     return next((f for f in formas if len(f) <= MAX_TITULAR), formas[-1])
 
 
+_ANTES_DE = 'a|de|por|con|y|sobre|para|contra|ante|que|en|como|entre|según'
+
+
+def nombrar(texto: str, nombre: str, trato: str) -> str:
+    """La primera vez que sale `nombre`, con su `trato` delante ("a la leyenda X"). Si ahí no suena natural, queda igual."""
+    i = texto.find(nombre) if nombre and trato else -1
+    if i < 0:
+        return texto
+    antes = texto[:i]
+    if not antes or re.search(r'[.!?]\s+$', antes):
+        trato = trato[0].upper() + trato[1:]
+    elif not re.search(rf'(?:\b(?:{_ANTES_DE})|:)\s$', antes, re.I):
+        return texto
+    return f"{antes}{trato} {texto[i:]}"
+
+
+def formas_con_fama(jugador, *formas: str) -> tuple:
+    """Los titulares posibles de un jugador; si es una leyenda, primero los que lo dicen."""
+    from alpha_football import estatus
+    if 'leyenda' not in estatus.trato(jugador):
+        return formas
+    nombre, ap = jugador.nombre_completo, jugador.apellido
+    dichas = [t for f in formas for t in (nombrar(f, nombre, "la leyenda"), nombrar(f.replace(nombre, ap), ap, "la leyenda")) if 'leyenda' in t]
+    return tuple(t for t in dichas if len(t) <= MAX_TITULAR) + formas
+
+
+def _con_fama(estado: dict, titular: str, cuerpo: str, equipos, jugadores, dts) -> tuple:
+    """(titular, cuerpo, '' | 'estrella' | 'leyenda'): a los famosos se les nombra como lo que son; solo las leyendas van en el titular."""
+    from alpha_football import estatus
+    clubes, clase = [e for e in equipos or () if hasattr(e, 'jugadores')], ''
+    for x in (list(jugadores or ()) + list(dts or ()))[:4]:
+        club = next((e for e in clubes if any(j is x for j in e.jugadores)), None)
+        trato = estatus.trato(x, club, estado)
+        nombre = x.get('nombre', '') if isinstance(x, dict) else getattr(x, 'nombre_completo', '')
+        if not trato or nombre not in f"{titular} {cuerpo}":
+            continue
+        cuerpo = nombrar(cuerpo, nombre, trato)
+        if 'leyenda' not in trato:
+            clase = clase or 'estrella'
+            continue
+        clase = 'leyenda'
+        corto = titular.replace(nombre, getattr(x, 'apellido', '') or nombre, 1)
+        if 'leyenda' not in titular.lower():
+            titular = next((t for t in (nombrar(titular, nombre, "la leyenda"), nombrar(corto, getattr(x, 'apellido', '') or nombre, "la leyenda"))
+                            if len(t) <= MAX_TITULAR), titular)
+    return titular, cuerpo, clase
+
+
 def _recortar(titular: str) -> str:
     t = ' '.join(sin_marcas(titular).split())      # v0.4.27.0: un titular nunca lleva negrita
     return t if len(t) <= MAX_TITULAR else t[:MAX_TITULAR - 1].rstrip() + '…'
@@ -240,6 +288,14 @@ def publicar(estado: dict, tipo: str, titular: str, cuerpo: str, importancia: in
     if tipo not in TIPOS:
         logger.debug(f"noticias: tipo desconocido {tipo!r}, se publica como 'otro'")
         tipo = 'otro'
+    try:
+        titular, cuerpo, clase = _con_fama(estado, str(titular), str(cuerpo), equipos, jugadores, dts)
+        if clase:
+            extra.setdefault('fama', clase)
+        if clase == 'leyenda':
+            importancia = max(4, _entero(importancia, IMPORTANCIA_FEED))
+    except Exception as e:
+        logger.error(f"noticias: no se pudo nombrar a los famosos: {e}")
     t, j = _ahora(estado)
     ids_jug, nombres_jug = _refs_jugadores(jugadores)      # v0.4.27.0: con su nombre, para abrir la ficha desde la noticia
     n = dict(extra)

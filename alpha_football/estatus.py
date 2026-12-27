@@ -23,6 +23,7 @@ from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
 
+MAX_NUEVAS = 3                                    # noticias de «ya es leyenda» por cierre
 PRECIO = 90                                       # lo que le queda al club por camiseta ($)
 LEYENDA, TOPE_VIVO = 92, 91                     # más de 91 solo se llega con la historia
 FAMA = ((LEYENDA, "Leyenda mundial"), (78, "Estrella mundial"), (64, "Famoso en el mundo"), (48, "Muy conocido"), (30, "Conocido en su liga"), (0, "Poco conocido"))
@@ -54,6 +55,26 @@ def texto_fama(v: float, historia_: float = 0) -> str:
     if GRANDE <= historia_ and v < LEYENDA:
         return "Leyenda"
     return _nivel(FAMA, v)
+
+
+def trato(x: Any, equipo: Any = None, estado: Optional[dict] = None) -> str:
+    """Cómo lo nombra la prensa: "la leyenda mundial", "la leyenda", "la estrella mundial" o ''. `x`: un jugador o un técnico
+    (dict): el que fue leyenda en la cancha lo sigue siendo en el banquillo."""
+    if isinstance(x, dict):
+        h = max(float(x.get('huella', 0) or 0), _historico(str(x.get('nombre', '')), '')) if x.get('ex_jugador') else 0
+        return "" if h < GRANDE else "la leyenda mundial" if h >= LEYENDA else "la leyenda"
+    if not hasattr(x, 'overall'):
+        return ""
+    h = historia(x)
+    if h >= GRANDE:
+        return "la leyenda mundial" if h >= LEYENDA else "la leyenda"
+    return "la estrella mundial" if fama(x, equipo, estado) >= ESTRELLA else ""
+
+
+def media_prensa(j: Any) -> int:
+    """La media con la que la prensa decide si es noticia: una leyenda lo es aunque ya no juegue como antes."""
+    h = historia(j)
+    return max(int(j.overall), 91 if h >= LEYENDA else 86 if h >= GRANDE else 0)
 
 
 def texto_carino(v: float) -> str:
@@ -225,7 +246,7 @@ def tiron(estado: Optional[dict], equipo: Any) -> float:
 
 def cerrar_temporada(estado: dict, ligas: list, campeones: Any = ()) -> None:
     """Suma a la historia de los que terminan la temporada siendo famosos. Va antes de poner a cero los goles."""
-    ap, campeones = _apuntes(estado), set(campeones)
+    ap, campeones, nuevas = _apuntes(estado), set(campeones), []
     for lg in ligas:
         tabla = sorted(lg.equipos, key=lambda e: (e.puntos, e.gf - e.gc, e.gf), reverse=True)
         for eq in lg.equipos:
@@ -238,16 +259,37 @@ def cerrar_temporada(estado: dict, ligas: list, campeones: Any = ()) -> None:
                 if f >= 60:
                     suma += (1.5 if gano else 0) + (1 if _goles(j, eq, ap) >= 20 else 0)
                 if antes or suma:
+                    era = historia(j)
                     j.legado = round(min(100.0, antes + suma), 1)
+                    if j.legado >= GRANDE > era or j.legado >= LEYENDA > era:
+                        nuevas.append((j, eq))
+    for j, eq in sorted(nuevas, key=lambda x: -x[0].legado)[:MAX_NUEVAS]:
+        _ya_es_leyenda(estado, j, eq)
 
 
-def premiar(estado: dict, ganador: dict) -> None:
-    """Un Balón de Oro queda para siempre en su historia."""
-    todos = [j for lg, _d in _ligas(estado) for eq in lg.equipos for j in eq.jugadores] + list(estado.get('free_agents_list') or [])
-    for j in todos:
+def _ya_es_leyenda(estado: dict, j: Any, eq: Any) -> None:
+    try:
+        from alpha_football import noticias as N
+        que = trato(j)[3:]
+        N.publicar(estado, 'record', N.titular(f"{j.nombre_completo} ya es {que}", f"{j.apellido} ya es {que}"),
+                   f"A los {j.edad} años, {j.nombre_completo} entra en la historia del fútbol"
+                   + (f" con la camiseta de {eq.nombre}" if eq is not None else "") + ". Lo que haga de aquí en adelante ya no lo borra nadie.",
+                   importancia=5, equipos=[eq] if eq is not None else [], jugadores=[j], fama='leyenda')
+    except Exception as e:
+        logger.error(f"No se pudo contar que {j.nombre_completo} ya es leyenda: {e}")
+
+
+def premiar(estado: dict, ganador: dict) -> Any:
+    """Un Balón de Oro queda para siempre en su historia. Devuelve al jugador (None si ya no está)."""
+    todos = [(j, eq) for lg, _d in _ligas(estado) for eq in lg.equipos for j in eq.jugadores] + [(j, None) for j in estado.get('free_agents_list') or []]
+    for j, eq in todos:
         if j.nombre_completo == ganador.get('nombre'):
-            j.legado = round(min(100.0, historia(j) + ORO_HISTORIA), 1)
-            return
+            era = historia(j)
+            j.legado = round(min(100.0, era + ORO_HISTORIA), 1)
+            if j.legado >= GRANDE > era or j.legado >= LEYENDA > era:
+                _ya_es_leyenda(estado, j, eq)
+            return j
+    return None
 
 
 def del_club(estado: Optional[dict], equipo: Any, donde: Optional[tuple] = None, ap: Optional[dict] = None) -> list:
