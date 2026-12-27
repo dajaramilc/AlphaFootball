@@ -341,7 +341,8 @@ def test_la_popularidad_parte_de_50_y_el_ingreso_sigue_al_tamano_del_club():
     e = estado_carrera()
     mi, liga = e['mi_equipo'], e['liga']
     assert F.popularidad(e) == 50.0
-    base = F.base_ingresos(mi, liga.tipo, liga.division)
+    from alpha_football import estatus
+    base = F.base_ingresos(mi, liga.tipo, liga.division) * estatus.tiron(e, mi)      # sus estrellas mundiales venden aparte
     assert abs(F.ingreso_anual_camisetas(e) - int(base * F.CAMISETAS_FRAC)) <= 1
     e['datos_carrera']['camisetas'] = {'popularidad': 100.0}
     assert abs(F.ingreso_anual_camisetas(e) - int(base * F.CAMISETAS_FRAC * 2)) <= 1

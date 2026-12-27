@@ -92,7 +92,7 @@ def test_no_hay_que_esperar_la_caminada():
     assert d['fase'] == 'tiro' and len(d['t']['tiros']) == 1
     _cuadro(e, d, PV.SELLO + 200, [pygame.K_RETURN])
     assert d['fase'] == 'tiro', "el resultado alcanza a verse"
-    _cuadro(e, d, PV.SELLO + 400, [pygame.K_RETURN])
+    _cuadro(e, d, PV.SELLO + 400 + 240, [pygame.K_RETURN])      # la parada del golpe corre el sello hasta 240 ms
     assert d['fase'] == 'elige' and not d['oidos'] - {'murmullo 0'}
 
 

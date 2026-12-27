@@ -71,7 +71,7 @@ def test_modos_y_no_regreso():
     # MODOS trae las tres fichas con cifras de las constantes
     for k in ('holgada', 'realista', 'estricta'):
         f = E.MODOS[k]
-        assert f['nombre'] and f['frase'] and 3 <= len(f['reglas']) <= 4
+        assert f['nombre'] and f['frase'] and 3 <= len(f['reglas']) <= 5
     assert f"{int(round(E.FUNCIONAMIENTO_PCT * 100))} %" in " ".join(E.MODOS['estricta']['reglas'])
     assert f"{int(round(E.TOPE_COSTO_PLANTILLA * 100))} %" in " ".join(E.MODOS['estricta']['reglas'])
 
@@ -483,10 +483,11 @@ def test_cuentas_estrictas_y_finanzas_comun():
 
     # finanzas_comun en estricta refleja proyección con funcionamiento y gastable acotado por 70 % + 10 % comisión
     c_est = FC.cuentas(e)
-    r = base('realista')
-    r['mi_equipo'].balance = e['mi_equipo'].balance
-    c_real = FC.cuentas(r)
-    assert c_est['proyeccion'] < c_real['proyeccion']
+    e['datos_carrera']['economia'] = 'realista'          # el mismo club: también paga el funcionamiento
+    c_real = FC.cuentas(e)
+    e['datos_carrera']['economia'] = 'holgada'
+    assert c_real['proyeccion'] < FC.cuentas(e)['proyeccion']
+    e['datos_carrera']['economia'] = 'estricta'
     assert c_est['gastable'] <= c_real['gastable']
 
     # Préstamo del banco reflejado en deuda de finanzas_comun

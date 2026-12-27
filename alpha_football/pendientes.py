@@ -55,6 +55,10 @@ def _ofertas(estado: dict) -> list:
     n = len(estado.get('ofertas_recibidas') or [])
     if n:
         salida.append(_item(f"{_plural(n, 'oferta', 'ofertas')} sin responder", 'ofertas_screen'))
+    from alpha_football.tratos import por_ver
+    r = por_ver(estado)
+    if r:
+        salida.append(_item(f"{_plural(r, 'club o jugador te respondió', 'respuestas a tus ofertas')}", 'mira_screen'))
     from alpha_football.entrenadores import ofertas_activas
     k = len(ofertas_activas(estado))
     if k:

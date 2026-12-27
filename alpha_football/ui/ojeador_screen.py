@@ -12,7 +12,7 @@ from typing import Optional
 
 import pygame
 
-from alpha_football import negociacion as N
+from alpha_football import negociacion as N, tratos
 from alpha_football.posiciones import puesto_de
 from alpha_football.ui import manga as M, mercado_comun as MC, mundo, navegacion
 
@@ -275,7 +275,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             _dibujar_vacio(screen, estado, mi, mouse_pos)
         for n, (rec, caja, bf, bs) in enumerate(zip(recs, _rects_tarjetas(len(recs)), _rects_fichar(len(recs)), _rects_favorito(len(recs)))):
             _dibujar_informe(screen, estado, n, rec, caja, mouse_pos)
-            M.boton(screen, bf, "FICHAR", bf.collidepoint(mouse_pos), principal=n == foco)
+            M.boton(screen, bf, "CONTINUAR" if tratos.vivo(estado, rec[0], 'fichaje') else "FICHAR", bf.collidepoint(mouse_pos), principal=n == foco)
             fav = N.es_favorito(estado, rec[0])
             M.boton(screen, bs, "★ DEJAR" if fav else "☆ SEGUIR", bs.collidepoint(mouse_pos), marcado=fav)
         if 0 < len(recs) < 3:

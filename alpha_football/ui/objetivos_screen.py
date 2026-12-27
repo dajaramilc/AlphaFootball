@@ -29,9 +29,8 @@ R_LOCAL = pygame.Rect(428, 148, 406, 252)
 R_FIN = pygame.Rect(850, 148, 406, 252)
 R_INTER, R_NAC, R_MARCA, R_JUV, R_CIUDAD = (pygame.Rect(428, 450 + i * 49, 828, 45) for i in range(5))
 R_AYUDA_META = pygame.Rect(R_LOCAL.right - 46, R_LOCAL.y + 10, 34, 32)
-R_REGLAS = pygame.Rect(260, 150, 760, 368)   # v0.4.11.0: una fila más (antes 330)
-# v0.4.17.0: pasarse del tope además trae la sanción de la liga (sancion_liga.py)
-TEXTO_REGLA_TOPE = "Pasar el tope o el saldo mínimo = objetivo fallado; el tope, además, un año sin fichar"
+R_REGLAS = pygame.Rect(190, 96, 900, 520)
+R_ENTENDIDO = pygame.Rect(R_REGLAS.right - 218, R_REGLAS.bottom - 60, 200, 44)
 
 
 def rect_boton(tarjeta: pygame.Rect) -> pygame.Rect:
@@ -324,6 +323,63 @@ def _extras(screen, estado) -> None:
                "La directiva no pide nada aquí. Aprovecha.")
 
 
+def textos_reglas(estado: dict, liga, c: dict) -> dict:
+    """Lo que dice la ventana «?»: {'finales': [(título, puesto, dinero, qué más, malo)], 'echan': [...], 'falla': [...]}."""
+    obj, meta, n = c['obj'], int(c['meta']), len(liga.equipos)
+    ref = int(obj.get('presupuesto_ref', 0) or 0)
+    avisado = bool((estado.get('datos_carrera') or {}).get('advertencia_dt'))
+
+    credito = (estado.get('datos_carrera') or {}).get('credito_titulo') == int(estado.get('temporada', 1) or 1)
+
+    def dinero(clave: str) -> str:
+        return ("−" if D.PREMIO[clave] < 0 else "+") + FC.dinero(abs(ref * D.PREMIO[clave]))
+    finales = [("Superas", f"Quedas {meta - 1}.º o mejor" if meta > 2 else "Quedas campeón", dinero('superado'), "Confían más en ti", False)] if meta > 1 else []
+    finales += [("Cumples", f"Quedas {meta}.º" if meta > 1 else "Quedas campeón", dinero('cumplido'), "Sigues tranquilo", False),
+                ("Fallas", f"Quedas {meta + 1}.º o peor", dinero('fallado'), "Te despiden" if avisado and not credito else "Recibes un aviso", True)]
+    echan = ["Fallas otra vez: ya tienes un aviso." if avisado else "Fallas dos temporadas seguidas."]
+    if meta + D.PUESTOS_CATASTROFE <= n and not avisado:
+        echan.append(f"Quedas {meta + D.PUESTOS_CATASTROFE}.º o peor con la confianza por debajo de {D.CONFIANZA_PERDON}.")
+    if D._desciende(estado, n):
+        echan.append("El equipo desciende.")
+    falla = []
+    if c['tope']:
+        falla.append(f"Pagar más de {FC.dinero(c['tope'])} al año en sueldos. Además, un año sin fichar.")
+    falla.append(f"Cerrar la temporada con menos de {FC.dinero(c['minimo'])} en caja.")
+    if credito:
+        echan = [echan[-1] + " Eso no lo salva nada."] if D._desciende(estado, n) else []
+        echan.append("De lo demás te salva, por esta vez, el título de la temporada pasada.")
+    return {'finales': finales, 'echan': echan, 'falla': falla}
+
+
+def _reglas(screen, estado: dict, liga, c: dict, mouse_pos) -> None:
+    """La ventana «?»: los tres finales posibles con su dinero, y debajo por qué te echan y qué más cuenta como fallar."""
+    t = textos_reglas(estado, liga, c)
+    M.ventana(screen, R_REGLAS, "¿Qué pasa al final de la temporada?")
+    x, ancho = R_REGLAS.x + 18, R_REGLAS.width - 36
+    w = (ancho - 14 * (len(t['finales']) - 1)) // len(t['finales'])
+    for i, (titulo, puesto, dinero, mas, malo) in enumerate(t['finales']):
+        r = pygame.Rect(x + i * (w + 14), R_REGLAS.y + 64, w, 168)
+        color = M.ROJO if malo else M.TINTA
+        pygame.draw.rect(screen, M.PAPEL, r)
+        pygame.draw.rect(screen, color, r, 3)
+        cab = pygame.Rect(r.x, r.y, r.width, 40)
+        pygame.draw.rect(screen, color, cab)
+        M.texto(screen, titulo, (cab.centerx, cab.centery + 1), 28, 'titulo', M.PAPEL, 'center')
+        M.texto(screen, puesto, (r.centerx, r.y + 60), 19, 'negrita', ancla='center', ancho=w - 16)
+        M.texto(screen, dinero, (r.centerx, r.y + 102), 46, 'titulo', color, 'center', w - 16)
+        M.texto(screen, mas, (r.centerx, r.y + 146), 18, 'negrita', color, 'center', w - 16)
+    y = R_REGLAS.y + 262
+    for titulo, lineas in (("Te despiden si…", t['echan']), ("También es fallar…", t['falla'])):
+        M.texto(screen, titulo, (x, y), 26, 'titulo', ancla='midleft')
+        y += 26
+        for ln in lineas:
+            pygame.draw.rect(screen, M.ROJO, (x + 2, y - 4, 8, 8))
+            M.texto(screen, ln, (x + 20, y), 18, 'texto', ancla='midleft', ancho=ancho - 24)
+            y += 24
+        y += 14
+    M.boton(screen, R_ENTENDIDO, "ENTENDIDO (Esc)", R_ENTENDIDO.collidepoint(mouse_pos), principal=True, px=18)
+
+
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
     """Retorna la siguiente pantalla o None para seguir aquí."""
     try:
@@ -376,24 +432,8 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             rb = rect_boton(_RECTS[clave])
             M.boton(screen, rb, t, rb.collidepoint(mouse_pos), principal=clave == urgente and not reglas, px=17)
 
-        if reglas:      # v4.6.0: reglas del objetivo (antes ocupaban el panel)
-            M.ventana(screen, R_REGLAS, "Reglas del objetivo")
-            ref = int(obj.get('presupuesto_ref', 0) or 0)
-            filas = [(f"Si lo superas: +{int(D.PREMIO['superado'] * 100)}% del presupuesto inicial "
-                      f"(+{FC.dinero(ref * D.PREMIO['superado'])})", False),
-                     (f"Si lo cumples: +{int(D.PREMIO['cumplido'] * 100)}% (+{FC.dinero(ref * D.PREMIO['cumplido'])})", False),
-                     (f"Si fallas: −{abs(int(D.PREMIO['fallado'] * 100))}% (−{FC.dinero(abs(ref * D.PREMIO['fallado']))}) y "
-                      + ("TE ECHAN (ya tenías advertencia)" if (estado.get('datos_carrera') or {}).get('advertencia_dt')
-                         else "advertencia (segunda oportunidad)"), True),
-                     ("Descenso = despido; 4+ puestos bajo la meta, también si la confianza es menor de 60", True),
-                     (TEXTO_REGLA_TOPE, True),
-                     (f"Ranking de tu plantilla al empezar: {obj.get('ranking_inicial', '?')}º por media", False),
-                     ("Del saldo pasa el 25% a la temporada siguiente (tope: 30% del presupuesto base)", False)]
-            for i, (t, malo) in enumerate(filas):
-                M.texto(screen, t, (R_REGLAS.x + 20, R_REGLAS.y + 76 + i * 36), 19, 'negrita' if malo else 'texto',
-                        M.ROJO if malo else M.TINTA, 'midleft', R_REGLAS.width - 40)
-            M.texto(screen, "Clic o ESC para cerrar", (R_REGLAS.x + 20, R_REGLAS.bottom - 24), 17, 'texto', M.GRIS,
-                    'midleft')
+        if reglas:
+            _reglas(screen, estado, liga, c, mouse_pos)
         return None
     except Exception as e:
         logger.error(f"Error en objetivos_screen: {e}", exc_info=True)

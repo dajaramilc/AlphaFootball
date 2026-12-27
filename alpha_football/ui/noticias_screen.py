@@ -94,8 +94,9 @@ def _dibujar_overlay_ficha(screen, estado: dict, mouse_pos) -> None:
     jugador, club = refs[idx]
     M.velo(screen)
     try:
-        from alpha_football.ui.ficha_jugador import dibujar_ficha
+        from alpha_football.ui.ficha_jugador import dibujar_ficha, dibujar_recuadro
         dibujar_ficha(screen, R_OVERLAY_FICHA, jugador, club=club, libre=56)
+        dibujar_recuadro(screen)
     except Exception as e:
         logger.error(f"noticias_screen: no se pudo dibujar la ficha: {e}", exc_info=True)
     rs = rects_overlay_ficha()

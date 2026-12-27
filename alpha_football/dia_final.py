@@ -221,16 +221,17 @@ def avanzar_hora(estado: dict, rng: Optional[random.Random] = None) -> dict:
 
 def _caer_analisis(estado: dict) -> int:
     """Los 'lo analizamos' con hora de respuesta que no llegaron a responder se caen, cada uno con su correo."""
-    from alpha_football import correo as C
+    from alpha_football import correo as C, tratos
     dc = estado.setdefault('datos_carrera', {})
     n = 0
-    for clave in ('analisis_compras', 'analisis_contratos', 'analisis_prestamos'):
+    for que, clave in tratos.ANALISIS.items():
         vivos = []
         for a in dc.get(clave) or []:
             if a.get('hora_resp') is None:
                 vivos.append(a)
                 continue
             n += 1
+            tratos.responder(estado, que, a, "Se acabó el mercado antes de que respondieran.", caido=True)
             C.enviar(estado, 'club', f"Se cayó el trato por {a.get('jugador', 'el jugador')}",
                      "Se acabó el mercado antes de que respondieran: el trato queda sin efecto.")
         dc[clave] = vivos

@@ -197,8 +197,8 @@ def test_compra_analizada_correo_y_reanudar():
     e['liga'].jornada_actual = 2
     CO.resolver_analisis(e, rng=RngFijo(0.0))
     msg = C.bandeja(e)[0]
-    assert msg['accion']['compra']['jugador_id'] == j.id and not e['datos_carrera']['analisis_compras']
-    assert N.reanudar_compra(e, msg['accion']['compra']) == 'negociacion_screen'
+    assert msg['accion'] == {'pantalla': 'mira_screen', 'texto': "SEGUIR NEGOCIANDO", 'trato': j.nombre_completo} and not e['datos_carrera']['analisis_compras']
+    assert N.reanudar_compra(e, {'jugador_id': j.id, 'club_id': club.id, 'monto': monto, 'temporada': 1}) == 'negociacion_screen'
     assert e['neg']['etapa'] == 'jugador' and e['neg']['monto'] == monto and e['neg']['jugador'] is j
     print("  test_compra_analizada_correo_y_reanudar: OK")
 

@@ -257,6 +257,38 @@ def calibrar(modo):
               'fichajes', sum(' ficha a ' in s for s in compras), 'compras', len(pagos), 'exoticos', exotic, 'niveles', niveles, flush=True)
 
 
+def test_funcionamiento():
+    """Mantener el club se cobra por jornada, una sola vez, y también a la IA; en holgada no existe."""
+    from alpha_football.ui import finanzas_comun as FC
+    e = base()
+    mi, liga = e['mi_equipo'], e['liga']
+    anual = E.funcionamiento_anual(E.ingresos(e))
+    cobrado = 0
+    for j in range(1, liga.num_jornadas + 1):
+        liga.jornada_actual = j
+        antes = mi.balance
+        cobro = E.cobrar_funcionamiento(e, liga.num_jornadas)
+        assert cobro > 0 and mi.balance == antes - cobro and E.cobrar_funcionamiento(e, liga.num_jornadas) == 0
+        cobrado += cobro
+    assert cobrado == anual and E.funcionamiento_info(e) == (anual, anual)
+    # una partida que ya iba empezada paga solo lo que falta
+    e = base()
+    liga = e['liga']
+    liga.jornada_actual = liga.num_jornadas // 2 + 1
+    con = FC.cuentas(e)['proyeccion']
+    cobro = E.cobrar_funcionamiento(e, liga.num_jornadas)
+    assert abs(cobro - anual / liga.num_jornadas) <= 2
+    assert e['datos_carrera']['funcionamiento']['funcionamiento_plan']['pendiente'] < anual / 2
+    assert 'estricta' not in e['datos_carrera']
+    e['datos_carrera']['economia'] = 'holgada'
+    assert E.cobrar_funcionamiento(e, liga.num_jornadas) == 0 and E.funcionamiento_info(e) == (0, 0)
+    assert FC.cuentas(e)['proyeccion'] > con
+    club = e['liga'].equipos[3]
+    holgado = MI.cuentas(e, club, 'premier', 1)
+    e['datos_carrera']['economia'] = 'realista'
+    assert MI.cuentas(e, club, 'premier', 1)[1] == holgado[1] + E.funcionamiento_anual(holgado[0])
+
+
 def calibrar_usuario():
     from alpha_football import patrocinios as P
     from alpha_football.paises import BONO_LIGA

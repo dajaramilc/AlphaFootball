@@ -196,6 +196,7 @@ def test_direccion_por_pantalla():
         'calendario_screen': (carrera(), None, HUB),
         'buscador_screen': (carrera(), 'BUSCAR', HUB),
         'favoritos_screen': (con_favoritos(), None, HUB),
+        'mira_screen': (dict(con_ofertas(), mira_sec='todo'), None, HUB),
         'historial_pases_screen': (carrera(), None, HUB),
         'notificaciones_screen': (con_correo(), None, HUB),
         'finanzas_screen': (carrera(), None, HUB),

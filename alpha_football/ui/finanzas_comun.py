@@ -387,7 +387,7 @@ def cuentas(estado: dict) -> dict:
     except Exception as e:
         logger.error(f"No se pudo contar la ciudad deportiva: {e}")
     proyeccion = saldo + (patro + camisetas - masa // n - mantenimiento // n) * restantes + taquilla - deuda
-    if es_est:
+    if ECO.realista(estado):
         proyeccion += ECO.ajuste_proyeccion(estado, saldo, restantes, n)
     sancion = None
     try:

@@ -129,6 +129,7 @@ class Cuadro:
     def __init__(self, screen, rect, camara):
         self.s, self.r, (self.cx, self.cy, self.z) = screen, pygame.Rect(rect), camara
         self.poses: dict = {}
+        self.v, self.mas = {}, {}                   # la viñeta y los demás que salen en ella (jugadas_vivas.py)
 
     def m(self, x: float, y: float) -> tuple:
         return self.r.centerx + (x - self.cx) * self.z, self.r.centery + (y - self.cy) * self.z
@@ -878,9 +879,15 @@ def _camara(v: dict) -> tuple:
     return CAMARA_GUION.get(guion(v)) or CAMARAS.get(v['escena']) or V.CAMARA.get(v['escena'], V.CAMARA_NORMAL)
 
 
+def _actuar(c: Cuadro, v: dict, personas: tuple, ms: float) -> None:
+    """`personas`: (a, b) y después los de v['mas'], en ese orden."""
+    c.v, c.mas = v, dict(zip(v.get('mas') or {}, personas[2:]))
+    GUIONES[guion(v)](c, personas[0], personas[1], ms, v.get('n', 0))
+
+
 def preparar(v: dict, personas: tuple) -> None:
     """Deja pintadas las piezas que pide el guion (lo pesado), sin tocar la pantalla."""
-    ensayar(lambda c, t: GUIONES[guion(v)](c, personas[0], personas[1], t, v.get('n', 0)), camara=_camara(v))
+    ensayar(lambda c, t: _actuar(c, v, personas, t), camara=_camara(v))
 
 
 def ensayar(actuar, hasta: int = MS_GUION, camara: tuple = (640, 300, .5)) -> None:
@@ -913,7 +920,7 @@ def dibujar(screen, v: dict, personas: tuple, rect, ms: float) -> bool:
     r, antes = pygame.Rect(rect), screen.get_clip()
     screen.set_clip(r.clip(antes))
     try:
-        GUIONES[guion(v)](Cuadro(screen, r, _camara(v)), personas[0], personas[1], ms, v.get('n', 0))
+        _actuar(Cuadro(screen, r, _camara(v)), v, personas, ms)
         return True
     except Exception as e:
         logger.error(f"No se pudo animar la viñeta {guion(v)}: {e}", exc_info=True)

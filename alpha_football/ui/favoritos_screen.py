@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-ALPHA FOOTBALL — NEGOCIACIONES > FAVORITOS (Pygame)
+ALPHA FOOTBALL — NEGOCIACIONES > EN LA MIRA > FAVORITOS (Pygame)
 El tablero de seguimiento: una tarjeta con foto por cada jugador que marcaste, y en ella qué cambió desde que lo sigues (media,
 precio, club). Abajo, lo que puedes hacer con el elegido. Con pocos seguidos, el ojeador rellena los huecos con propuestas.
 Teclado: flechas elegir · Enter negociar · V ficha · Supr quitar · clic en la caja para escribir · Esc volver.
@@ -12,20 +12,20 @@ from typing import Optional
 
 import pygame
 
-from alpha_football import negociacion as N
+from alpha_football import negociacion as N, tratos
 from alpha_football.posiciones import puesto_de
-from alpha_football.ui import buscador_screen as B, ficha_jugador as FJ, manga as M, mercado_comun as MC, mundo, navegacion
+from alpha_football.ui import buscador_screen as B, ficha_jugador as FJ, manga as M, mercado_comun as MC, mira_screen as MI, mundo, navegacion
 
 logger = logging.getLogger(__name__)
 
 R_VOLVER = pygame.Rect(M.R_VOLVER)
-R_NOMBRE = pygame.Rect(24, 116, 360, 36)
+R_NOMBRE = pygame.Rect(930, 116, 326, 36)          # a la derecha de las secciones de En la mira
 N_PROPUESTAS = COLUMNAS = 3
 FILAS_VISIBLES = 2                                 # filas de tarjetas a la vista
 R_LISTA = pygame.Rect(24, 164, 1232, 460)
 ALTO = 224
 R_PIE = pygame.Rect(24, 636, 1232, 58)             # el elegido y lo que puedes hacer con él
-R_IR = pygame.Rect(956, 124, 300, 48)
+R_IR = pygame.Rect(956, 166, 300, 48)
 
 
 def rect_tarjeta(i: int) -> pygame.Rect:
@@ -37,7 +37,7 @@ def rects_propuestas(vacia: bool = True) -> list:
     """Las propuestas: grandes si aún no sigues a nadie; si no, en la segunda fila del tablero."""
     if not vacia:
         return [rect_tarjeta(COLUMNAS + i) for i in range(N_PROPUESTAS)]
-    return [pygame.Rect(24 + i * 414, 192, 404, 500) for i in range(N_PROPUESTAS)]
+    return [pygame.Rect(24 + i * 414, 232, 404, 464) for i in range(N_PROPUESTAS)]
 
 
 def rects_seguir(vacia: bool = True) -> list:
@@ -129,13 +129,6 @@ def _rodar(f: dict, fila: int, n: int) -> None:
 def hay_huecos(estado: dict) -> bool:
     """¿Sobra la segunda fila del tablero? Ahí van las propuestas."""
     return len(N._favs(estado)) <= COLUMNAS and not _estado(estado)['nombre'].strip()
-
-
-def _resumen(estado: dict, res: list) -> str:
-    movidos = sum(1 for frases in cambios(estado, res).values() if frases)
-    if not res:
-        return ""
-    return f"{movidos} con novedades desde que los sigues" if movidos > 1 else "Uno trae novedades" if movidos else "Sin novedades: siguen igual que cuando los marcaste"
 
 
 def _mensaje(estado, texto, color='verde') -> None:
@@ -248,8 +241,8 @@ def _dibujar_tarjeta(screen, r: pygame.Rect, estado: dict, item, elegida: bool, 
 def _dibujar_propuestas(screen, estado: dict, mouse_pos, vacia: bool = True) -> None:
     """Los que te convienen y aún no sigues: tres afiches si la lista está vacía; si no, tarjetas azules en los huecos del tablero."""
     if vacia:
-        M.texto(screen, "Todavía no le echas el ojo a nadie", (24, 138), 46, 'titulo', M.PAPEL, 'midleft', 900)
-        M.texto(screen, "Estos te convienen. Síguelos y aquí verás si suben, si bajan o si se mudan sin avisar.", (24, 172), 19, 'negrita', MC.AZUL_CLARO,
+        M.texto(screen, "Todavía no le echas el ojo a nadie", (24, 180), 40, 'titulo', M.PAPEL, 'midleft', 900)
+        M.texto(screen, "Estos te convienen. Síguelos y aquí verás si suben, si bajan o si se mudan sin avisar.", (24, 212), 19, 'negrita', MC.AZUL_CLARO,
                 'midleft', 900)
         M.boton(screen, R_IR, "BUSCAR EN NEGOCIAR", R_IR.collidepoint(mouse_pos), principal=True)
     for i, ((j, club, _et), r, bs) in enumerate(zip(propuestas(estado), rects_propuestas(vacia), rects_seguir(vacia))):
@@ -257,7 +250,7 @@ def _dibujar_propuestas(screen, estado: dict, mouse_pos, vacia: bool = True) -> 
         if vacia:
             k = MC.entrada(estado, f'afiche{i}', id(j), 220 + i * 90)
             mundo.hoja(screen, MC.SECCION, r, mundo.MANILA)
-            foto = pygame.Rect(r.x, r.y, r.width, 300)
+            foto = pygame.Rect(r.x, r.y, r.width, 264)
             MC.cara(screen, foto, estado, j, club, 1.06, round((1 - k) * 60))
             M.insignia(screen, club, (r.right - 44, r.y + 46), 64)
             chip = pygame.Rect(r.x, foto.bottom - 30, 130, 30)
@@ -281,7 +274,7 @@ def _dibujar_propuestas(screen, estado: dict, mouse_pos, vacia: bool = True) -> 
 
 def rect_mirar(r: pygame.Rect, vacia: bool) -> pygame.Rect:
     """La foto de una propuesta: un clic abre su ficha."""
-    return pygame.Rect(r.x, r.y, r.width, 300) if vacia else pygame.Rect(r.x, r.y, 150, r.height)
+    return pygame.Rect(r.x, r.y, r.width, 264) if vacia else pygame.Rect(r.x, r.y, 150, r.height)
 
 
 def _dibujar_pie(screen, estado: dict, item, mouse_pos) -> None:
@@ -297,7 +290,7 @@ def _dibujar_pie(screen, estado: dict, item, mouse_pos) -> None:
             (x, R_PIE.y + 19), 22, 'negrita', M.PAPEL, 'midleft', w, 15)
     M.texto(screen, f"Pide {B._dinero(trato['sueldo'])} al año. {trato['texto']}", (x, R_PIE.y + 42), 17, 'texto',
             MC.AZUL_CLARO if trato['quiere'] else M.ROJO_CLARO, 'midleft', w, 14)
-    for clave, t in (('fichar', "NEGOCIAR (Enter)"), ('prestamo', "PRÉSTAMO"), ('ficha', "FICHA (V)"), ('favorito', "QUITAR")):
+    for clave, t in (('fichar', "CONTINUAR (Enter)" if tratos.vivo(estado, j, 'fichaje') else "NEGOCIAR (Enter)"), ('prestamo', "PRÉSTAMO"), ('ficha', "FICHA (V)"), ('favorito', "QUITAR")):
         r = _rects()[clave]
         M.boton(screen, r, t, r.collidepoint(mouse_pos), principal=clave == 'fichar', activo=clave != 'prestamo' or club is not None, px=18)
 
@@ -325,6 +318,12 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         elif not ficha_grande:
             destino, eventos = MC.atender(estado, 'favoritos_screen', eventos)
             if destino:
+                return destino
+        for ev in [] if ficha else list(eventos):           # las otras secciones de En la mira
+            pide = None if f['texto_activo'] and ev.type == pygame.KEYDOWN else MI.seccion_pedida(ev)
+            destino = MI.ir_a(estado, pide, 'favoritos_screen') if pide else None
+            if destino:
+                estado['texto_activo'] = f['texto_activo'] = False
                 return destino
         vacia = not N._favs(estado)
         for ev in eventos:
@@ -420,15 +419,13 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
 
         # --- Dibujo ---
         MC.cabecera(screen, estado, 'favoritos_screen', mouse_pos, R_VOLVER)
+        MI.dibujar_secciones(screen, estado, 'favoritos', mouse_pos)
         item, vacia = None, not N._favs(estado)
         if vacia:
             _dibujar_propuestas(screen, estado, mouse_pos)
         else:
-            total = len(N._favs(estado))
             navegacion.registrar(R_NOMBRE, campo='texto', ok_enter=True)
-            M.campo(screen, R_NOMBRE, f['nombre'], f['texto_activo'], "Buscar entre tus favoritos...", registrar=False)
-            M.texto(screen, f"{total} en la mira", (R_NOMBRE.right + 18, R_NOMBRE.centery), 30, 'titulo', M.PAPEL, 'midleft')
-            M.texto(screen, _resumen(estado, res), (R_LISTA.right, R_NOMBRE.centery), 19, 'negrita', MC.AZUL_CLARO, 'midright', 640)
+            M.campo(screen, R_NOMBRE, f['nombre'], f['texto_activo'], "Buscar en favoritos...", registrar=False)
             for i, x in enumerate(res[f['scroll'] * COLUMNAS:(f['scroll'] + FILAS_VISIBLES) * COLUMNAS]):
                 k, r = f['scroll'] * COLUMNAS + i, rect_tarjeta(i)
                 navegacion.registrar(r, x[0].apellido, fila='favoritos', sel=k == f['sel'], primera=k < COLUMNAS,

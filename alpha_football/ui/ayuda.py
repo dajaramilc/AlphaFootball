@@ -457,6 +457,7 @@ _TEXTO_TARJETA = {
     'crecimiento_screen': "Qué tan grande es tu club: los cinco pilares, su historia y los demás clubes de tu liga.",
     'calendario_screen': "Tus partidos de liga y copa con su fecha real. Van con 3 días entre sí: si chocan, uno se reprograma.",   # v0.4.11.0
     'buscador_screen': "Busca jugadores de todas las ligas por nombre, posición y rangos, y negocia su fichaje.",
+    'mira_screen': "Tus tratos en una lista: ofertas recibidas y enviadas, lo firmado, lo que se cayó y tus favoritos.",
     'favoritos_screen': "Tu lista de jugadores seguidos: búscalos y negocia su fichaje cuando quieras.",
     'ofertas_screen': "Ofertas que otros clubes hacen por tus jugadores: acepta, rechaza o contraoferta.",
     'historial_pases_screen': "Todos los traspasos de la temporada en las ligas y los tuyos.",
@@ -974,11 +975,12 @@ def _ayuda_ficha_grande(FJ, n: int) -> list:
     g, pie = FJ.R_GRANDE, FJ.rects_acciones(n)
     alto = pie[0].y - g.y - 64
     return [(R(g.x + 14, g.y + 58, 300, alto), "Quién es", "Su dibujo con el dorsal, media, potencial, forma y valor."),
-            (R(g.x + 326, g.y + 58, 452, alto), "Qué sabe hacer", "Atributos, energía, moral, su temporada, rasgo y carácter."),
+            (R(g.x + 326, g.y + 58, 452, alto), "Qué sabe hacer", "Atributos, su temporada, lo famoso que es, cuánto lo quieren, las camisetas que vende, rasgo y carácter."),
             (R(g.x + 792, g.y + 58, 414, alto), "Dónde rinde",
              "Negro: su puesto. Blanco: también lo juega. Amarillo cumple, naranja sufre, rojo ni lo intentes."),
             (_union(pie), "Acciones", "Lo que puedes hacer con él. Esc o un clic fuera cierra la ficha."),
-            (FJ.R_COMPARAR, "Comparar", "Lo pone al lado de otro de tu plantilla o de favoritos (tecla X).")]
+            (FJ.R_COMPARAR, "Comparar", "Lo pone al lado de otro de tu plantilla o de favoritos (tecla X)."),
+            (FJ.R_HINCHADA, "Hinchada", "Las camisetas más vendidas y los más queridos de su club, y los del mundo (tecla Z).")]
 
 
 AYUDA['plantilla_screen'] = _ayuda_plantilla
@@ -1066,6 +1068,23 @@ def _ayuda_favoritos(estado: dict) -> list:
 
 
 AYUDA['favoritos_screen'] = _ayuda_favoritos
+
+
+def _ayuda_mira(estado: dict) -> list:
+    if estado.get('ficha_mercado'):
+        return _ayuda_ficha_mercado(estado)
+    from alpha_football.ui import mira_screen as MI
+    its = _ayuda_mercado() + [(_union(MI.rects_secciones().values()), "Secciones", "Todo junto, favoritos, recibidas, enviadas, concretadas y caídas. Teclas 1 a 6.")]
+    filas = MI._datos(estado)[estado.get('mira_sec') if estado.get('mira_sec') in MI.VACIOS else 'todo']
+    if filas:
+        its += [(MI.R_LISTA, "Los tratos", "Rojo: te toca. Negro: lo están pensando. ↑ ↓ o clic elige; otro clic abre su ficha."),
+                (MI.R_FICHA, "El elegido", "Lo último que se dijo y qué puedes hacer. CONTINUAR sigue la negociación donde la dejaste.")]
+    else:
+        its.append((MI.R_BUSCAR, "Empezar", "Te lleva a buscar jugadores o a poner en venta a los tuyos."))
+    return its + [(MI.R_VOLVER, "Volver", "Regresa al hub (también ESC).")]
+
+
+AYUDA['mira_screen'] = _ayuda_mira
 
 
 # ---------------------------------------------------------------- historial de pases
@@ -1433,7 +1452,7 @@ def _ayuda_finanzas(estado: dict) -> list:
         (F.R_ESPALDARAZO_COMPACTO if hay_rescate else F.R_ESPALDARAZO, "Espaldarazo",
          "Las tres ofertas lado a lado: te dan plata hoy, la meta sube y devuelves al cierre."),
         (F.R_CAM_COMPACTO if hay_rescate else F.R_CAMISETAS, "Venta de camisetas",      # v0.4.26.0
-         "Popularidad 0-100: sube al superar la meta de la directiva, más tus tres marcas vigentes."),
+         "Popularidad 0-100, tus tres marcas y, con ¿DE QUIÉN? (tecla Z), quién vende y a quién quieren."),
         (F._volver(), "Volver", "Regresa al hub (también ESC)."),
     ]
     return its
@@ -1554,7 +1573,7 @@ AYUDA['tecnico_screen'] = _ayuda_tecnico
 def _ayuda_economia(estado: dict) -> list:
     from alpha_football.ui import economia_screen as E
     return [(E.R_HOJAS['holgada'], "Holgada", "La directiva te da presupuesto nuevo cada año."),
-            (E.R_HOJAS['realista'], "Realista", "Vives de lo que ganas y ahorras. Ascender también sube los sueldos."),
+            (E.R_HOJAS['realista'], "Realista", "Vives de lo que ganas y ahorras. Mantener el club cuesta, y ascender sube los sueldos."),
             (E.R_HOJAS['estricta'], "Estricta", "Nadie pone plata, hay tope de gasto en plantilla y te sancionan si te pasas."),
             (E.R_FIRMAR, "Firmar", "Fija la hoja elegida para toda la carrera."),
             (E.R_VOLVER, "Volver", "Lo dejas para la próxima vez que cargues la partida.")]

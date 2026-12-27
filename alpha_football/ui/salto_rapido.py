@@ -43,6 +43,7 @@ PANTALLAS = (
     ("El club", "Su tamaño, los cinco pilares y su historia", 'crecimiento_screen', {}),
     ("Calendario", "Partidos día por día", 'calendario_screen', {}),
     ("Buscador de fichajes", "Negociar", 'buscador_screen', {}),
+    ("En la mira", "Tratos abiertos, ofertas recibidas, enviadas y concretadas", 'mira_screen', {}),
     ("Favoritos", "Los que sigues", 'favoritos_screen', {}),
     ("Ofertas por tus jugadores", "Aceptar o rechazar", 'ofertas_screen', {}),
     ("Historial de pases", "Quién fue a dónde", 'historial_pases_screen', {}),
@@ -196,7 +197,7 @@ def disponible(estado: dict) -> bool:
     return bool(estado.get('mi_equipo') and estado.get('liga')
                 and estado.get('current_screen', 'menu') not in NO_SALE
                 and estado.get('team_contexto') != 'amistoso'
-                and not any(estado.get(k) for k in ('comparar', 'texto_activo', 'ayuda_abierta', 'aviso_musica',
+                and not any(estado.get(k) for k in ('comparar', 'estatus', 'texto_activo', 'ayuda_abierta', 'aviso_musica',
                                                     'anim_horas', 'osk', 'team_form_abierto', 'team_afines_abierto'))
                 and not navegacion.hay_ventana())
 

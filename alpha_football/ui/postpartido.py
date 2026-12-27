@@ -144,8 +144,7 @@ def consecuencias(estado: dict, datos: dict) -> list:
             out.append(f"Subes del {antes}.º al {ahora}.º" if ahora < antes else f"Bajas del {antes}.º al {ahora}.º" if ahora > antes
                        else f"Sigues {ahora}.º")
         elif datos.get('modo') == 'copa':
-            from alpha_football import competiciones as K
-            out.append(K.linea_estado_user(estado))
+            out.append(_linea_copa(estado, datos))
         equipos = datos.get('equipos') or (None, None)
         lado = 'filas_l' if getattr(equipos[0], 'id', None) == getattr(mi, 'id', -1) else 'filas_v'
         for clave_, frase in (('lesion', "Lesión: "), ('roja', "Suspendidos: ")):
@@ -432,8 +431,33 @@ def _dibujar_tabla_liga(screen, estado: dict, datos: dict) -> None:
         M.insignia(screen, e, (R_PANEL.x + 78, R_PANEL.y + 31 + i * alto + alto // 2), alto - 6)
 
 
-def _dibujar_tabla_copa(screen, estado: dict) -> None:
+def _es_nacional(datos: dict) -> bool:
+    return (datos.get('resultados_ref') or {}).get('tipo') == 'nacional'
+
+
+def _linea_copa(estado: dict, datos: dict) -> str:
+    """Cómo quedas en la copa del partido que se acaba de jugar: la nacional o la internacional."""
+    if _es_nacional(datos):
+        from alpha_football import copas_nacionales as NAC
+        return f"{NAC.nombre((NAC.copa_user(estado) or {}).get('pais') or NAC.pais_user(estado))} · {NAC.linea_user(estado)}"
+    from alpha_football import competiciones as K
+    return K.linea_estado_user(estado)
+
+
+def _dibujar_tabla_copa(screen, estado: dict, datos: dict) -> None:
     try:
+        if _es_nacional(datos):
+            from alpha_football import copas_nacionales as NAC
+            from alpha_football.ui import copa_nacional_screen as CNS
+            c = NAC.copa_user(estado)
+            if not c:
+                _vacio(screen, "La copa nacional ya se cerró.")
+                return
+            M.vineta(screen, R_PANEL)
+            M.texto(screen, _linea_copa(estado, datos), (R_PANEL.x + 18, R_PANEL.y + 24), 21, 'negrita', ancla='midleft', ancho=R_PANEL.width - 36)
+            CNS._cuadro(screen, estado, c, CNS._equipos(estado),
+                        pygame.Rect(R_PANEL.x + 14, R_PANEL.y + 44, R_PANEL.width - 10, R_PANEL.height - 54))
+            return
         from alpha_football import competiciones as K
         from alpha_football.ui import copa_screen as CS
         t = K.tipo_copa_user(estado)
@@ -464,6 +488,10 @@ def _dibujar_resultados(screen, estado: dict, datos: dict) -> None:
         return
     M.vineta(screen, R_PANEL)
     titulo = f"Jornada {ref['jornada']}" if ref.get('tipo') == 'liga' else "Fecha de copa"
+    if _es_nacional(datos):
+        from alpha_football import copas_nacionales as NAC
+        c = NAC.copa_user(estado)
+        titulo = f"{NAC.nombre(c['pais'])} · {c['rondas'][ref['fecha']]['nombre']}" if c else titulo
     M.texto(screen, titulo, (R_PANEL.x + 18, R_PANEL.y + 28), 32, 'titulo', ancla='midleft')
     y0 = R_PANEL.y + 50
     libre = R_PANEL.bottom - 10 - y0
@@ -596,7 +624,7 @@ def render(screen, estado: dict, mouse_pos, click_pos, teclas: list) -> Optional
             _dibujar_resultados(screen, estado, datos)
         elif tab == 'tabla' and con_tabla:
             if datos.get('modo') == 'copa':
-                _dibujar_tabla_copa(screen, estado)
+                _dibujar_tabla_copa(screen, estado, datos)
             else:
                 _dibujar_tabla_liga(screen, estado, datos)
         else:

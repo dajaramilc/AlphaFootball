@@ -1167,6 +1167,12 @@ def plantilla_corta(estado: dict, club) -> bool:
     return len(club.jugadores) - salen <= PLANTILLA_MIN_IA
 
 
+def _sin_analisis(estado: dict, jugador) -> None:
+    """El club ya dijo que sí: no queda una oferta anterior por responder."""
+    from alpha_football import tratos
+    tratos.olvidar_analisis(estado, jugador, 'club')
+
+
 def evaluar_compra(estado: dict, jugador, club, monto: int) -> tuple:
     """v3.5.0: ('acepta'|'analiza'|'rechaza', mensaje, contraoferta) para una oferta del user."""
     from alpha_football.finanzas import asegurar_contrato
@@ -1209,6 +1215,7 @@ def evaluar_compra(estado: dict, jugador, club, monto: int) -> tuple:
     if traspasado_en_ventana(estado, jugador) and (club is estado.get('mi_equipo') or monto < clausula or clausula <= 0):
         return 'rechaza', f"{club.nombre} lo acaba de fichar: solo por la cláusula de {dinero_exacto(clausula)} o a préstamo.", clausula
     if monto >= clausula > 0:
+        _sin_analisis(estado, jugador)
         return 'acepta', f"Pagas la cláusula: {club.nombre} no puede negarse.", 0
     if plantilla_corta(estado, club) and not getattr(jugador, 'remate', False):     # v0.4.20.0 (v0.4.21.0: un remate no se frena)
         return 'rechaza', f"{club.nombre} tiene la plantilla corta: solo por la cláusula de {dinero_exacto(clausula)}.", clausula
@@ -1218,16 +1225,17 @@ def evaluar_compra(estado: dict, jugador, club, monto: int) -> tuple:
     minimo = minimo_club(jugador, club)
     en_rebaja = int(getattr(jugador, 'rebaja_pct', 0) or 0) > 0
     if monto >= minimo or (en_rebaja and monto >= int(minimo * 0.95)):
+        _sin_analisis(estado, jugador)
         return 'acepta', f"{club.nombre} acepta {dinero_exacto(monto)}.", 0
     if monto >= int(minimo * UMBRAL_ANALISIS):
-        from alpha_football import dia_final as DF      # v0.4.14.0
+        from alpha_football import dia_final as DF, tratos      # v0.4.14.0
         ok, hora = DF.analisis(estado)
         if not ok:
             return 'rechaza', f"{club.nombre}: no hay tiempo para analizarlo hoy.", minimo
         dc = estado.setdefault('datos_carrera', {})
         pend = [a for a in dc.get('analisis_compras', []) if a.get('jugador_id') != jugador.id]
         pend.append({'jugador_id': jugador.id, 'club_id': club.id, 'club': club.nombre,
-                     'jugador': jugador.nombre_completo, 'monto': monto,
+                     'jugador': jugador.nombre_completo, 'monto': monto, 'abierta': tratos._abierta(estado),
                      'jornada': int(getattr(estado.get('liga'), 'jornada_actual', 1) or 1),
                      'temporada': int(estado.get('temporada', 1) or 1)})
         dias = DF.fijar_respuesta(estado, pend[-1], hora)      # v0.4.26.0: responde a los 1-3 días
@@ -1248,6 +1256,9 @@ def reanudar_compra(estado: dict, compra: dict) -> Optional[str]:
         motivo = "La ventana de fichajes está cerrada."
     elif j is None:
         motivo = "El jugador ya no está en ese club."
+    from alpha_football import tratos
+    if motivo is None and tratos.se_cayo(estado, j):
+        motivo = "Ese acuerdo ya se cayó: haz una oferta nueva."
     from alpha_football import sancion_liga as SL       # v0.4.17.0: el corto (el correo recorta el aviso a 60)
     motivo = SL.motivo_bloqueo(estado, corto=True) or motivo
     from alpha_football import rescate as _RES
@@ -1256,8 +1267,9 @@ def reanudar_compra(estado: dict, compra: dict) -> Optional[str]:
         estado['correo_aviso'] = motivo
         return None
     iniciar_negociacion(estado, j, club, 'fichaje', 'correo_screen')
-    estado['neg']['etapa'] = 'jugador'
-    estado['neg']['monto'] = int(compra['monto'])
+    if estado['neg']['etapa'] != 'jugador':              # si ya hablabas con él, manda lo último pactado
+        estado['neg']['etapa'] = 'jugador'
+        estado['neg']['monto'] = int(compra['monto'])
     return 'negociacion_screen'
 
 
@@ -1388,6 +1400,8 @@ def completar_fichaje(estado: dict, jugador, club, monto: int, salario: int, ani
     ok, msg = fichar(estado, jugador, club, precio=monto, salario=salario, anios=anios)
     if ok:
         _fijar_contrato(jugador, salario, anios, clausula_mult)
+        from alpha_football import tratos
+        tratos.cerrar(estado, jugador, 'fichaje')
         try:   # agente libre que llega en la ventana: se guarda con su contrato nuevo
             from alpha_football.traspasos_pendientes import actualizar_datos
             actualizar_datos(estado, jugador)
@@ -1418,6 +1432,9 @@ def renovar(estado: dict, jugador, salario: int, anios: int, clausula_mult: floa
         logger.error(f"No se pudo aplicar la renovación a la moral: {e_sal}")
     estado.setdefault('transfer_log', []).append(
         f"Renovación: {jugador.nombre_completo} hasta {anios} años por {_dinero(salario)}/año")
+    from alpha_football import tratos
+    tratos.cerrar(estado, jugador, 'renovar', f"Renovó por {anios} año{'s' if anios != 1 else ''}, {dinero_exacto(salario)} al año.",
+                  {'salario': int(salario), 'anios': int(anios), 'clausula_mult': clausula_mult})
     return True, ""
 
 
@@ -1466,4 +1483,6 @@ def iniciar_negociacion(estado: dict, jugador, club, modo: str, volver: str) -> 
         if bloqueo_s:
             estado['neg']['salario'] = int(getattr(jugador, 'salario', 0) or estado['neg']['salario'])
             estado['neg']['msg'] = (bloqueo_s, 'rojo')
+    from alpha_football import tratos                   # si ya estaban hablando, sigue donde quedó
+    tratos.retomar(estado, estado['neg'])
     return 'negociacion_screen'

@@ -280,6 +280,9 @@ def por_pase(estado: dict, jugador: Any, de: str, a: str) -> None:
     if not activo(estado) or a.startswith('Libre'):
         return
     mi = estado['mi_equipo']
+    if mi.nombre in (de, a):
+        from alpha_football import estatus
+        estatus.por_pase(estado, jugador, a == mi.nombre)
     otros = sorted((int(j.overall) for j in mi.jugadores if j is not jugador), reverse=True)
     figura = len(otros) >= 3 and int(jugador.overall) >= otros[2]        # de los tres mejores del plantel
     if a == mi.nombre and figura:

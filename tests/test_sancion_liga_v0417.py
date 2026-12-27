@@ -338,7 +338,8 @@ def test_el_juego_avisa_de_la_sancion_antes():
     aviso = C.bandeja(e)[0]
     assert aviso['asunto'] == "Te pasaste del tope salarial"
     assert "la liga sancionará al club" in aviso['cuerpo'] and "sin fichar" in aviso['cuerpo']
-    assert "sin fichar" in OS.TEXTO_REGLA_TOPE
+    from alpha_football.ui import finanzas_comun as FC
+    assert any("sin fichar" in t for t in OS.textos_reglas(e, e["liga"], FC.cuentas(e))["falla"])
     print("  test_el_juego_avisa_de_la_sancion_antes: OK")
 
 

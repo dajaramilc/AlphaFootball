@@ -46,7 +46,7 @@ RECTS = {
     },
     'negociaciones': {
         'buscador_screen': pygame.Rect(20, 90, 1240, 330),
-        'ofertas_screen': pygame.Rect(20, 466, 380, 224), 'favoritos_screen': pygame.Rect(424, 466, 264, 224),
+        'ofertas_screen': pygame.Rect(20, 466, 380, 224), 'mira_screen': pygame.Rect(424, 466, 264, 224),
         'ojeador_screen': pygame.Rect(712, 466, 264, 224), 'historial_pases_screen': pygame.Rect(1000, 466, 260, 224),
     },
     'oficina': {
@@ -363,12 +363,13 @@ def _ofertas(screen, r, dato, estado, fuerte) -> None:
         M.texto(screen, "RESPONDE", (sello.centerx, sello.centery + 2), 36, 'titulo', M.ROJO, 'center', 132)
 
 
-def _favoritos(screen, r, dato, estado, fuerte) -> None:
-    _carpeta(screen, r, "Favoritos", MANILA, fuerte)
-    M.signo(screen, '★', pygame.Rect(r.right - 92, r.y + 20, 72, 72), M.ROJO if dato[0] != '0' else MANILA_2)
+def _mira(screen, r, dato, estado, fuerte) -> None:
+    """Los tratos abiertos en grande y tus favoritos debajo."""
+    _carpeta(screen, r, "En la mira", MANILA, fuerte)
+    M.signo(screen, '★', pygame.Rect(r.right - 92, r.y + 20, 72, 72), M.ROJO if dato[2][0][1] else MANILA_2)
     M.texto(screen, dato[0], (r.x + 20, r.y + 70), 104, 'titulo', TINTA, 'midleft', 130)
-    M.texto(screen, dato[1] if dato[0] != '0' else "nadie en la mira", (r.x + 22, r.y + 136), 18, 'negrita', TINTA, 'midleft', r.width - 40, 14)
-    if dato[0] != '0':
+    M.texto(screen, dato[1] if dato[0] != '0' else "nada en marcha", (r.x + 22, r.y + 136), 18, 'negrita', M.ROJO if dato[3] else TINTA, 'midleft', r.width - 40, 14)
+    if dato[2][0][0]:
         M.texto(screen, dato[2][0][0], (r.x + 22, r.y + 166), 17, 'texto', (92, 70, 30), 'midleft', r.width - 40, 14)
 
 
@@ -699,7 +700,7 @@ def _patrocinios(screen, r, dato, estado, fuerte) -> None:
 DIBUJOS = {
     'team_screen': _formacion, 'plantilla_screen': _plantilla, 'calendario_screen': _calendario, 'entrenamiento': _entrenamiento,
     'cantera_screen': _cantera, 'ciudad_screen': _ciudad,
-    'buscador_screen': _negociar, 'ofertas_screen': _ofertas, 'favoritos_screen': _favoritos, 'ojeador_screen': _ojeador,
+    'buscador_screen': _negociar, 'ofertas_screen': _ofertas, 'mira_screen': _mira, 'ojeador_screen': _ojeador,
     'historial_pases_screen': _historial,
     'tecnico_screen': _tecnico, 'notificaciones_screen': _notificaciones, 'objetivos_screen': _objetivos, 'contrato_dt_screen': _contrato,
     'ofertas_dt_screen': _ofertas_dt, 'noticias_screen': _noticias, 'stats_screen': _estadisticas, 'otras_ligas_screen': _otras_ligas,

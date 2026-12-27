@@ -219,6 +219,12 @@ def _entregar(estado: dict, p: dict, gala: bool = True, frenar: bool = True) -> 
     dc.setdefault(cfg['palmares'], []).append(datos)
     from alpha_football import album
     album.anotar_premio(estado, p['premio'], datos)
+    if p['premio'] == 'balon_oro':
+        try:
+            from alpha_football import estatus
+            estatus.premiar(estado, g)
+        except Exception as e:
+            logger.error(f"No se pudo sumar el Balón de Oro a su historia: {e}")
     podio = datos.get('podio') or [g]
     try:    # v0.4.23.0: es una noticia (antes, un correo de Prensa)
         from alpha_football import correo as C, noticias

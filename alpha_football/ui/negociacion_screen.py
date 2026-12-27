@@ -18,6 +18,7 @@ from alpha_football.cantera_vida import pot_texto
 from alpha_football.posiciones import texto_puestos
 from alpha_football.ui import manga as M, mercado_comun as MC, mundo, navegacion
 from alpha_football.data.charla_mercado import frase
+from alpha_football import tratos
 from alpha_football.ui.entrada_monto import CampoMonto
 
 logger = logging.getLogger(__name__)
@@ -376,6 +377,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
 
         def salir():
             destino = neg.get('volver', 'league_screen')
+            tratos.guardar(estado, neg)
             estado.pop('neg', None)
             return destino
 
@@ -527,8 +529,13 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
 
         # --- Dibujo ---
         _anotar_respuesta(neg)
+        va = (len(neg.get('charla', [])), neg['etapa'], neg.get('msg'))
+        if va != neg.get('_guardado'):                       # queda anotada: se sigue otro día, desde cualquier pantalla
+            neg['_guardado'] = va
+            tratos.guardar(estado, neg)
+        en_pie = neg['etapa'] == 'hecho' or any(q == 'tu' for q, _t, _m in neg.get('charla', []))
         titulo = {"renovar": "Renovación", "prestamo": "Préstamo"}.get(modo, "Negociación")
-        MC.cabecera(screen, estado, 'negociacion_screen', mouse_pos, rects['volver'], titulo, "VOLVER" if neg['etapa'] == 'hecho' else "CANCELAR")
+        MC.cabecera(screen, estado, 'negociacion_screen', mouse_pos, rects['volver'], titulo, "VOLVER" if en_pie else "CANCELAR")
         M.texto(screen, f"Masa salarial {_m(F.masa_salarial(mi, estado))} al año", (1256, MC.Y_LENGUAS + 20), 18, 'negrita', MC.AZUL_CLARO, 'midright')
         _dibujar_jugador(screen, estado, neg, mouse_pos)
         from alpha_football.ui.ficha_jugador import dibujar_boton_favorito, puede_ser_favorito
@@ -627,9 +634,9 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         else:
             paso("La mesa se levanta", "Hecho")
             if not neg.get('acuerdo_club', True):
-                cierre = "El club lo analiza: respuesta por correo."
+                cierre = "El club lo analiza. Síguelo en «En la mira»."
             elif not neg.get('acuerdo_jugador', True):     # v4.4.0
-                cierre = ("El jugador lo analiza: respuesta por correo." if (neg.get('msg') or ('', ''))[1] == 'azul'
+                cierre = ("El jugador lo analiza. Síguelo en «En la mira»." if (neg.get('msg') or ('', ''))[1] == 'azul'
                          else "El jugador dijo que no. Otro día será.")
             elif (neg.get('msg') or ('', ''))[1] == 'rojo':
                 cierre = "No hubo trato. Cada uno a su casa."

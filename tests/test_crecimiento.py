@@ -338,7 +338,7 @@ def test_el_capitan_convence_y_pesa():
 def test_pase_de_figuras():
     e = _e()
     mi = e['mi_equipo']
-    CR.asegurar(e)
+    CR.asegurar(e)['pilares']['hinchada'] = 50.0             # lejos del tope de 100
     j = max(mi.jugadores, key=lambda x: x.overall)
     CR.por_pase(e, j, mi.nombre, "Otro")
     m = CR.asegurar(e)['movs']['hinchada']

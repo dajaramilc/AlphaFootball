@@ -527,7 +527,8 @@ def _dibujar_expediente(screen, estado, item, mouse_pos) -> None:
     malo = not trato['quiere'] or (trato['pega'] and precio <= caja)
     frase = trato['pega'] if trato['pega'] and precio <= caja and trato['quiere'] else trato['texto']
     M.texto(screen, f"Pide {_dinero(trato['sueldo'])} al año. {frase}", (x, y + 263), 19, 'negrita', M.ROJO if malo else M.TINTA, 'midleft', ancho, 14)
-    M.boton(screen, rects['fichar'], "FICHAR", rects['fichar'].collidepoint(mouse_pos), principal=True)
+    from alpha_football import tratos
+    M.boton(screen, rects['fichar'], "CONTINUAR" if tratos.vivo(estado, j, 'fichaje') else "FICHAR", rects['fichar'].collidepoint(mouse_pos), principal=True)
     M.boton(screen, rects['prestamo'], "PRÉSTAMO" if club is not None else "ES LIBRE", rects['prestamo'].collidepoint(mouse_pos), activo=club is not None)
     f, fav = rects['favorito'], N.es_favorito(estado, j)
     M.boton(screen, f, "★ DEJAR" if fav else "☆ SEGUIR", f.collidepoint(mouse_pos), marcado=fav)

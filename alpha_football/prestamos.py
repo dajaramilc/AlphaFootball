@@ -167,11 +167,13 @@ def cedidos(estado: dict, nombre_club: Optional[str] = None) -> list:
     return list(res)
 
 
-def _correo(estado: dict, asunto: str, cuerpo: str, pantalla: str = 'plantilla_screen') -> None:
+def _correo(estado: dict, asunto: str, cuerpo: str, pantalla: str = 'plantilla_screen',
+            trato: Optional[str] = None) -> None:
+    """Con `trato` (el nombre del jugador) es la respuesta a una negociación: lleva a En la mira."""
     try:
-        from alpha_football import correo as C
+        from alpha_football import correo as C, tratos
         C.enviar(estado, 'club', asunto, cuerpo,
-                 C.accion(pantalla, "VER OFERTAS" if pantalla == 'ofertas_screen' else "VER PLANTILLA"))
+                 tratos.enlace(trato) if trato else C.accion(pantalla, "VER OFERTAS" if pantalla == 'ofertas_screen' else "VER PLANTILLA"))
     except Exception as e:
         logger.error(f"No se pudo enviar el correo del préstamo: {e}")
 
@@ -367,6 +369,8 @@ def cancelar_pendiente(estado: dict, p: dict) -> str:
         _pendientes(estado).remove(p)
     if p.get('tipo') == 'fin':
         return f"{p.get('jugador')} sigue a préstamo."
+    from alpha_football import tratos
+    tratos.deshacer(estado, p.get('jugador'), "Cancelaste el préstamo antes de que empezara.")
     return f"Cancelaste el préstamo de {p.get('jugador')}."
 
 
@@ -383,13 +387,16 @@ def _ejecutar_pendientes(estado: dict) -> None:
                 continue
             dueno, destino = _club(estado, p.get('dueno')), _club(estado, p.get('club'))
             j = next((x for x in getattr(dueno, 'jugadores', []) or [] if _nombre(x) == nombre), None)
+            from alpha_football import tratos
             if dueno is None or destino is None or j is None:
+                tratos.deshacer(estado, nombre, "Ya no estaba disponible: el préstamo quedó sin efecto.")
                 if _afecta_al_user(estado, p.get('dueno'), p.get('club')):
                     _correo(estado, f"Se cayó el préstamo de {nombre}",
                             f"{nombre} ya no está disponible: el préstamo quedó sin efecto.")
                 continue
             from alpha_football.market import PLANTILLA_MAXIMA
             if destino is _mi(estado) and len(destino.jugadores) >= PLANTILLA_MAXIMA:
+                tratos.deshacer(estado, nombre, "Tu plantilla estaba llena: no pudo llegar.")
                 _correo(estado, f"Se cayó el préstamo de {nombre}",
                         f"Tu plantilla está llena ({PLANTILLA_MAXIMA}): {nombre} no pudo llegar y el préstamo quedó sin efecto.")
                 continue
@@ -498,6 +505,8 @@ def evaluar_pedido(estado: dict, jugador, club, meses: int, pct_user: int) -> tu
         logger.error(f"No se pudo revisar el clásico en el préstamo: {e}")
     minimo = PCT_MIN_TITULAR if _titular_en(club, jugador) else PCT_MIN_SUPLENTE
     if pct_user >= minimo:
+        from alpha_football import tratos
+        tratos.olvidar_analisis(estado, jugador, 'prestamo')      # el pedido anterior ya no vale
         return 'acepta', f"{club.nombre} acepta: pagas el {pct_user}% del sueldo."
     if pct_user >= minimo - MARGEN_ANALISIS_PEDIDO:
         from alpha_football import dia_final as DF      # v0.4.14.0
@@ -507,7 +516,7 @@ def evaluar_pedido(estado: dict, jugador, club, meses: int, pct_user: int) -> tu
         t, jor, _n = _momento(estado)
         # un solo análisis por jugador: el nuevo pedido reemplaza al anterior
         pend = [a for a in _dc(estado).get('analisis_prestamos', []) if a.get('jugador') != _nombre(jugador)]
-        pend.append({'jugador': _nombre(jugador), 'club': club.nombre, 'meses': int(meses), 'pct': pct_user,
+        pend.append({'jugador': _nombre(jugador), 'jugador_id': jugador.id, 'club': club.nombre, 'meses': int(meses), 'pct': pct_user,
                      'jornada': jor, 'temporada': t, 'destino': getattr(mi, 'nombre', None)})
         dias = DF.fijar_respuesta(estado, pend[-1], hora)      # v0.4.26.0: responde a los 1-3 días
         _dc(estado)['analisis_prestamos'] = pend
@@ -545,7 +554,10 @@ def cerrar_pedido(estado: dict, jugador, club, meses: int, pct_user: int) -> tup
         return False, f"Plantilla llena ({PLANTILLA_MAXIMA}): libera un lugar antes de pedir a préstamo."
     if pendiente_de(estado, jugador) is not None or getattr(jugador, 'prestamo', None):
         return False, f"{_nombre(jugador)} ya tiene un préstamo acordado."
-    return True, iniciar(estado, jugador, club, mi, meses, 100 - int(pct_user))
+    from alpha_football import tratos
+    msg = iniciar(estado, jugador, club, mi, meses, 100 - int(pct_user))
+    tratos.cerrar(estado, jugador, 'prestamo', msg)
+    return True, msg
 
 
 def resolver_analisis(estado: dict, azar) -> None:
@@ -562,23 +574,28 @@ def resolver_analisis(estado: dict, azar) -> None:
             if a.get('destino') and a['destino'] != getattr(_mi(estado), 'nombre', None):
                 logger.info(f"Pedido de préstamo de {a.get('jugador')} descartado: el DT ya no dirige {a['destino']}")
                 continue
+            from alpha_football import tratos
             club = _club(estado, a.get('club'))
             j = next((x for x in getattr(club, 'jugadores', []) or [] if _nombre(x) == a.get('jugador')), None)
             if club is None or j is None:
-                _correo(estado, f"Préstamo sin efecto: {a.get('jugador')}", "El jugador ya no está en ese club.")
+                _correo(estado, f"Préstamo sin efecto: {a.get('jugador')}", "El jugador ya no está en ese club.", trato=a.get('jugador'))
                 continue
             if azar.random() >= PROB_ACEPTA_ANALISIS:
+                tratos.responder(estado, 'prestamo', a, f"No lo prestamos si solo pagas el {a['pct']}% del sueldo.")
                 _correo(estado, f"{club.nombre} no presta a {a['jugador']}",
-                        f"No acepta que pagues el {a['pct']}% del sueldo.")
+                        f"No acepta que pagues el {a['pct']}% del sueldo.", trato=a['jugador'])
                 continue
             ok_j, msg_j = acepta_jugador(estado, j, club)
             if not ok_j:
-                _correo(estado, f"{a['jugador']} no acepta el préstamo", msg_j)
+                tratos.responder(estado, 'prestamo', a, msg_j, caido=True)
+                _correo(estado, f"{a['jugador']} no acepta el préstamo", msg_j, trato=a['jugador'])
                 continue
             ok, msg = cerrar_pedido(estado, j, club, a['meses'], a['pct'])
+            if not ok:
+                tratos.responder(estado, 'prestamo', a, msg)
             asunto = (f"{club.nombre} acepta prestarte a {a['jugador']}" if ok
                       else f"Préstamo de {a['jugador']} sin efecto")
-            _correo(estado, asunto, msg)
+            _correo(estado, asunto, msg, trato=a['jugador'])
         except Exception as e:
             logger.error(f"No se pudo resolver el análisis del préstamo de {a.get('jugador')}: {e}", exc_info=True)
     _resolver_contras(estado, azar)      # contraofertas de préstamo (Ceder)
@@ -634,7 +651,10 @@ def aceptar_oferta(estado: dict, of: dict) -> str:
     """Acepta una oferta de préstamo de la IA: se borran las ofertas por ese jugador y arranca la cesión."""
     j, comp = of['jugador'], of['comprador']
     estado['ofertas_recibidas'] = [o for o in estado.get('ofertas_recibidas') or [] if o.get('jugador') is not j]
-    return iniciar(estado, j, _mi(estado), comp, of['prestamo']['meses'], 100 - int(of['prestamo']['pct_ellos']))
+    from alpha_football import tratos
+    msg = iniciar(estado, j, _mi(estado), comp, of['prestamo']['meses'], 100 - int(of['prestamo']['pct_ellos']))
+    tratos.anotar(estado, j, 'cesion', comp.nombre, 'cerrado', msg, {'meses': of['prestamo']['meses']})
+    return msg
 
 
 def contraofertar(estado: dict, of: dict, pct_pedido: int) -> tuple:
@@ -677,9 +697,9 @@ def _resolver_contras(estado: dict, azar) -> None:
             comp = getattr(of.get('comprador'), 'nombre', 'El club')
             if azar.random() < PROB_ACEPTA_ANALISIS and of['jugador'] in getattr(_mi(estado), 'jugadores', []):
                 of['prestamo']['pct_ellos'] = int(c['pedido'])
-                _correo(estado, f"{comp} acepta tu contraoferta de préstamo", aceptar_oferta(estado, of))
+                _correo(estado, f"{comp} acepta tu contraoferta de préstamo", aceptar_oferta(estado, of), trato=_nombre(of['jugador']))
             else:
                 estado['ofertas_recibidas'] = [o for o in estado.get('ofertas_recibidas') or [] if o is not of]
-                _correo(estado, f"{comp} se retira", f"No pagará el {c['pedido']}% por {_nombre(of['jugador'])}.")
+                _correo(estado, f"{comp} se retira", f"No pagará el {c['pedido']}% por {_nombre(of['jugador'])}.", trato=_nombre(of['jugador']))
         except Exception as e:
             logger.error(f"No se pudo resolver la contraoferta de préstamo: {e}", exc_info=True)

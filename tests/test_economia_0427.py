@@ -152,7 +152,7 @@ def test_venta_de_camisetas_sin_los_textos_de_abajo():
     e = estado_carrera()
     pygame.event.clear()
     textos = _textos(FS, FS.render, screen, e)
-    assert "Venta de camisetas" in textos and any(t.startswith("Popularidad") for t in textos)
+    assert "Camisetas" in textos and any(t.startswith("Popularidad") for t in textos)
     assert not any(t.startswith("Suma ") and "al valor del club" in t for t in textos)
     assert not any("Se dispara" in t for t in textos)
 

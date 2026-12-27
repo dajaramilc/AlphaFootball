@@ -115,6 +115,7 @@ class Jugador:
     rebaja_motivo: str = ""                     # motivo de la rebaja del club en apuros
     joya: bool = False                          # v4.8.0: joya de cantera (solo mientras está en la cantera)
     llegada: int = 0                            # temporada en que llegó a tu club (0 = ya estaba)
+    legado: float = 0.0                         # su lugar en la historia, 0-100 (estatus.py); 0 = sin calcular
     canterano: str = ""                         # v0.4.11.0: club que lo formó (subido desde su cantera); '' = no
     # v0.4.26.0: forma (forma.py). `forma` = nivel guardado ('' = se deriva de notas_recientes), `imparable_partidos` =
     # partidos que lleva en racha imparable, `racha_notas_altas` = notas seguidas >= 7.7 fuera de la racha y
@@ -333,6 +334,7 @@ class Jugador:
                 rebaja_motivo=str(datos.get("rebaja_motivo", "") or ""),
                 joya=bool(datos.get("joya", False)),
                 llegada=int(datos.get("llegada", 0) or 0),
+                legado=max(0.0, min(100.0, float(datos.get("legado", 0) or 0))),
                 canterano=str(datos.get("canterano", "") or ""),                     # v0.4.11.0
                 forma=(str(datos.get("forma", "") or "") if str(datos.get("forma", "") or "") in
                        ("pesima", "mala", "normal", "buena", "imparable") else ""),   # v0.4.26.0

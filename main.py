@@ -168,6 +168,7 @@ MODULOS_PANTALLA = {
     'crecimiento_screen': 'alpha_football.ui.crecimiento_screen',
     'calendario_screen': 'alpha_football.ui.calendario_screen',        # v0.4.11.0
     'buscador_screen': 'alpha_football.ui.buscador_screen',
+    'mira_screen': 'alpha_football.ui.mira_screen',
     'favoritos_screen': 'alpha_football.ui.favoritos_screen',
     'historial_pases_screen': 'alpha_football.ui.historial_pases_screen',
     'ojeador_screen': 'alpha_football.ui.ojeador_screen',

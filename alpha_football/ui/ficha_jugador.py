@@ -25,6 +25,7 @@ ANCHO_GRANDE = 900
 R_GRANDE = pygame.Rect(30, 24, 1220, 664)
 ALTO_BOTON = 44
 R_COMPARAR = pygame.Rect(R_GRANDE.right - 168, R_GRANDE.y + 10, 154, 32)   # en la cabecera de la ventana
+R_HINCHADA = R_COMPARAR.move(-R_COMPARAR.width - 8, 0)       # camisetas y cariño (estatus_ventana)
 NOMBRE_ATRIBUTO = (('ataque', "Ataque"), ('defensa', "Defensa"), ('fisico', "Físico"), ('tecnica', "Técnica"),
                    ('mental', "Mental"), ('penales', "Penales"), ('resistencia', "Resistencia"))
 EFECTO_RASGO = {'regateador': "+15 % atacando, -5 de resistencia", 'lider': "+8 % defendiendo",
@@ -371,6 +372,98 @@ def _tarjeta(screen, rect, j, estado_txt, extra, equipo, club, libre) -> int:
     return y
 
 
+_recuadro = None                         # (casilla, clave, fila) de la señalada en este cuadro
+_estatus_de = (None, 0, None)             # (jugador, cuándo, su fila): se rehace cada segundo
+
+
+def _estatus(j, equipo) -> Optional[dict]:
+    """Su fama, su cariño y sus camisetas; sin club, solo la fama."""
+    global _estatus_de
+    ahora = pygame.time.get_ticks()
+    if _estatus_de[0] is j and ahora - _estatus_de[1] < 1000:
+        return _estatus_de[2]
+    try:
+        from alpha_football import estatus as ES
+        estado = _estado_activo()
+        fila = next((f for f in ES.del_club(estado, equipo) if f['j'] is j), None) if equipo is not None else None
+        fila = dict(fila or {'fama': ES.fama(j, None, estado)}, consejos=ES.consejos(j, equipo, estado), historia=ES.historia(j))
+        if 'carino' in fila:
+            filas = ES.del_club(estado, equipo)
+            fila['puesto'] = next(i for i, f in enumerate(filas) if f['j'] is j) + 1
+            fila['total'] = sum(f['camisetas'] for f in filas)
+    except Exception as e:
+        logger.error(f"No se pudo sacar el estatus de {getattr(j, 'apellido', '?')}: {e}")
+        fila = None
+    _estatus_de = (j, ahora, fila)
+    return fila
+
+
+def _dibujar_estatus(screen, x: int, y: int, ancho: int, j, equipo) -> int:
+    """Tres casillas: lo famoso que es, cuánto lo quieren y las camisetas que vende."""
+    global _recuadro
+    from alpha_football import estatus as ES
+    _recuadro = None
+    f = _estatus(j, equipo)
+    if f is None:
+        return y
+    casillas = [(ES.texto_fama(f['fama'], f['historia']), f"Fama {f['fama']}", 'fama')]
+    if 'carino' in f:
+        casillas += [(ES.texto_carino(f['carino']), f"Cariño {f['carino']}", 'carino'),
+                     (f"{f['camisetas']:,}".replace(',', '.'), "Camisetas al año", 'camisetas_jugador')]
+    w = (ancho - 6 * (len(casillas) - 1)) // len(casillas)
+    for i, (v, t, clave) in enumerate(casillas):
+        r = pygame.Rect(x + i * (w + 6), y, w, 52)
+        navegacion.registrar(r, t)
+        elegida = r.collidepoint(pygame.mouse.get_pos()) or navegacion.tiene_foco(r)
+        _casilla(screen, r, v, t, elegida, px=24)
+        if elegida:
+            _recuadro = (r, clave, f)
+    return y + 62
+
+
+def dibujar_recuadro(screen) -> None:
+    """Encima de la ficha: qué significa la casilla señalada y qué puede hacer el jugador para subirla."""
+    global _recuadro
+    if _recuadro is None:
+        return
+    from alpha_football import estatus as ES
+    (sobre, clave, f), _recuadro = _recuadro, None
+    if clave == 'camisetas_jugador':
+        titulo, ideas = f"{f['puesto']}.º que más vende en su club", []
+        parte = round(100 * f['camisetas'] / max(1, f['total']))
+        texto = f"De cada 100 camisetas del club, {parte} llevan su nombre. Las venden la fama y el cariño: sube cualquiera de los dos y vende más."
+    else:
+        ideas = f['consejos']['fama' if clave == 'fama' else 'carino'][:4]
+        if clave == 'fama':
+            titulo, texto = "Para ser más conocido", "Lo famoso que es en el mundo, de 0 a 100."
+            if f['historia'] >= ES.LEYENDA:
+                titulo, texto, ideas = "Ya es historia", "Lo que hizo en su carrera no se borra: su fama no baja aunque baje su nivel.", []
+        else:
+            titulo, texto = "Para que lo quieran más", "Cuánto lo quiere la hinchada de su club, de 0 a 100."
+    barra = clave == 'fama' and 0 < f['historia'] < ES.LEYENDA
+    ls = M.lineas(texto, 392, 17)
+    alto = 48 + 21 * len(ls) + 26 * len(ideas) + (8 if ideas else 0) + (52 if barra else 0) + 10
+    r = pygame.Rect(0, 0, 424, alto)
+    r.midbottom = (sobre.centerx, sobre.y - 8)
+    r.clamp_ip((8, 8, 1264, 686))
+    pygame.draw.rect(screen, M.PAPEL, r.inflate(8, 8))
+    pygame.draw.rect(screen, M.TINTA, r)
+    M.texto(screen, titulo, (r.x + 16, r.y + 23), 28, 'titulo', M.PAPEL, 'midleft', 392)
+    y = r.y + 42
+    for ln in ls:
+        M.texto(screen, ln, (r.x + 16, y), 17, color=M.GRIS_CLARO)
+        y += 21
+    y += 8 if ideas else 0
+    for t, n in ideas:
+        M.texto(screen, t[0].upper() + t[1:], (r.x + 16, y + 12), 19, 'negrita', M.PAPEL, 'midleft', 330)
+        M.texto(screen, f"+{n}", (r.right - 16, y + 12), 24, 'titulo', M.PAPEL, 'midright')
+        y += 26
+    if barra:
+        M.texto(screen, "Camino a leyenda mundial", (r.x + 16, y + 16), 17, 'negrita', M.PAPEL, 'midleft')
+        M.texto(screen, f"{f['historia']:.0f} de {ES.LEYENDA}", (r.right - 16, y + 16), 17, 'negrita', M.PAPEL, 'midright')
+        M.barra(screen, (r.x + 16, y + 30, 392, 10), f['historia'] / ES.LEYENDA, 1.0, M.PAPEL, (80, 80, 80))
+
+
 def _titulo(screen, t: str, x: int, y: int, ancho: int) -> int:
     M.texto(screen, t, (x, y + 14), 28, 'titulo', ancla='midleft', ancho=ancho)
     pygame.draw.line(screen, M.TINTA, (x, y + 31), (x + ancho - 1, y + 31), 2)
@@ -428,7 +521,7 @@ def _grande(screen, rect, j, estado_txt, extra, equipo, club, libre, hueco_cab: 
     for b in _barras(j):
         _barra(screen, x, y + 8, ancho, b, 104, 18, 13)
         _explicar_barra(b[0], x, y + 8, ancho)
-        y += 25
+        y += 23
     y = _titulo(screen, "Temporada", x, y + 6, ancho)
     nota = float(getattr(j, 'promedio_nota', 0.0) or 0.0)
     marcas = [(j.partidos_jugados, "Partidos"), (_goles(j), "Goles"), (getattr(j, 'asistencias', 0), "Asistencias"),
@@ -438,7 +531,7 @@ def _grande(screen, rect, j, estado_txt, extra, equipo, club, libre, hueco_cab: 
     w = (ancho - 6 * (len(marcas) - 1)) // len(marcas)
     for i, (v, t) in enumerate(marcas):
         _casilla(screen, pygame.Rect(x + i * (w + 6), y, w, 56), v, t, px=30)
-    y += 66
+    y = _dibujar_estatus(screen, x, y + 62, ancho, j, equipo)
     rasgo = texto_rasgo(j)
     filas = [("Rasgo", f"{rasgo}: {EFECTO_RASGO[j.rasgo]}" if j.rasgo in EFECTO_RASGO else rasgo or "Ninguno. Todavía."),
              ("Carácter", texto_personalidad(j) + (", canterano" if getattr(j, 'canterano', '') else ""))]
@@ -503,12 +596,14 @@ def dibujar_ventana(screen, j, acciones: list, mouse_pos, estado_txt: str = "", 
     """La ficha grande encima de la pantalla. `acciones`: [(clave, texto, tecla)]; la primera es la principal."""
     navegacion.modal()
     M.velo(screen)
-    dibujar_ficha(screen, R_GRANDE, j, estado_txt, extra, club, ALTO_BOTON + 12, R_COMPARAR.width + 12)
+    dibujar_ficha(screen, R_GRANDE, j, estado_txt, extra, club, ALTO_BOTON + 12, 2 * R_COMPARAR.width + 20)
     from alpha_football.ui import comparar
     comparar.hay_ficha(j)
+    M.boton(screen, R_HINCHADA, "HINCHADA (Z)", R_HINCHADA.collidepoint(mouse_pos), px=17)
     M.boton(screen, R_COMPARAR, "COMPARAR (X)", R_COMPARAR.collidepoint(mouse_pos), px=17)
     for i, ((_c, t, _k), r) in enumerate(zip(acciones, rects_acciones(len(acciones)))):
         M.boton(screen, r, t, r.collidepoint(mouse_pos), principal=i == 0 and len(acciones) > 1, px=18)
+    dibujar_recuadro(screen)
 
 
 def accion_ventana(acciones: list, teclas: list, click) -> Optional[str]:

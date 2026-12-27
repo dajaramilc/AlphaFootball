@@ -126,10 +126,11 @@ def _buscador(estado, mi):
     return str(dias), _plural(dias, "día para el cierre", "días para el cierre"), filas, dias <= 3
 
 
-def _favoritos(estado, mi):
-    favs = list(_dc(estado).get('favoritos') or [])
-    return (str(len(favs)), _plural(len(favs), "jugador en la mira", "jugadores en la mira"),
-            [(n, "") for n in favs] or [("Todavía no le echas el ojo a nadie", "")], False)
+def _mira(estado, mi):
+    from alpha_football import tratos
+    favs, n, nuevos = list(_dc(estado).get('favoritos') or []), len(tratos.vivos(estado)), tratos.por_ver(estado)
+    return (str(n), f"{nuevos} con respuesta" if nuevos else _plural(n, "trato abierto", "tratos abiertos"),
+            [(f"{len(favs)} {_plural(len(favs), 'favorito', 'favoritos')}" if favs else "Sin favoritos todavía", bool(favs))], bool(nuevos))
 
 
 def _ofertas(estado, mi):
@@ -364,7 +365,7 @@ DATOS = {
     'entrenamiento': _entrenamiento,
     'team_screen': _formacion, 'plantilla_screen': _plantilla, 'cantera_screen': _cantera,
     'calendario_screen': _calendario, 'ciudad_screen': _ciudad,
-    'buscador_screen': _buscador, 'favoritos_screen': _favoritos, 'ofertas_screen': _ofertas,
+    'buscador_screen': _buscador, 'mira_screen': _mira, 'ofertas_screen': _ofertas,
     'historial_pases_screen': _historial, 'ojeador_screen': _ojeador,
     'notificaciones_screen': _notificaciones, 'noticias_screen': _noticias, 'stats_screen': _estadisticas,
     'copa_screen': _copa, 'copa_nacional_screen': _copa_nacional, 'career_screen': _carrera, 'album_screen': _album, 'momentos_screen': _momentos, 'libro_screen': _historias, 'crecimiento_screen': _club, 'otras_ligas_screen': _otras_ligas,

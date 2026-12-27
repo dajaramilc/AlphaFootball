@@ -54,12 +54,13 @@ def _equipos(estado: dict) -> dict:
     return {e.nombre: e for lg in CP._ligas_vivas(estado) for e in (getattr(lg, 'equipos', None) or [])}
 
 
-def posiciones(c: dict) -> list:
+def posiciones(c: dict, area: Optional[pygame.Rect] = None) -> list:
     """[[rect de cada cruce] por ronda]: cada caja queda entre las dos que la alimentan."""
+    area = area or R_CUADRO
     rondas = c['rondas']
     previa = bool(rondas) and rondas[0]['nombre'] == NAC.PREVIA
-    ancho_col = R_CUADRO.width // max(1, len(rondas))
-    y0, alto = R_CUADRO.y + 26, R_CUADRO.height - 26
+    ancho_col = area.width // max(1, len(rondas))
+    y0, alto = area.y + 26, area.height - 26
     base = 1 if previa else 0
     n0 = max(1, len(c['cuadro']) // 2)
     paso = alto / n0
@@ -77,7 +78,7 @@ def posiciones(c: dict) -> list:
             orden = sorted(range(n), key=lambda k: hueco.get(k, 0))
             centros[0] = [y0 + alto / n * (orden.index(k) + .5) for k in range(n)]
     alto_caja = min(ALTO_CAJA, int(alto / max(1, max(len(x) for x in centros))) - 4)
-    return [[pygame.Rect(R_CUADRO.x + r * ancho_col, int(cy - alto_caja / 2), ancho_col - 18, alto_caja)
+    return [[pygame.Rect(area.x + r * ancho_col, int(cy - alto_caja / 2), ancho_col - 18, alto_caja)
              for cy in centros[r]] for r in range(len(rondas))]
 
 
@@ -137,12 +138,12 @@ def _linea(screen, a: pygame.Rect, b: pygame.Rect, hueco: int, fuerte: bool) -> 
     pygame.draw.lines(screen, color, False, [(a.right, ya), (xm, ya), (xm, yb), (b.x, yb)], ancho)
 
 
-def _cuadro(screen, estado: dict, c: dict, equipos: dict) -> None:
-    user = NAC._user(estado)
-    rects = posiciones(c)
+def _cuadro(screen, estado: dict, c: dict, equipos: dict, area: Optional[pygame.Rect] = None) -> None:
+    user, area = NAC._user(estado), area or R_CUADRO
+    rects = posiciones(c, area)
     for r, ronda in enumerate(c['rondas']):
         if rects[r]:
-            col = pygame.Rect(rects[r][0].x, R_CUADRO.y, rects[r][0].width, 22)
+            col = pygame.Rect(rects[r][0].x, area.y, rects[r][0].width, 22)
             pygame.draw.rect(screen, M.TINTA, col)
             M.texto(screen, ronda['nombre'], col.center, 17, 'negrita', M.PAPEL, 'center', col.width - 8)
     # las líneas primero (las tuyas al final, encima)
@@ -160,10 +161,11 @@ def _cuadro(screen, estado: dict, c: dict, equipos: dict) -> None:
             nombres = [p['local'], p['visitante']] if p else _previstos(c, r, k)
             _caja(screen, rect, nombres, p, user, equipos)
     if rects and rects[-1]:
-        _trofeo(screen, estado, c, c.get('pais') or pais_visto(estado), rects[-1][0], equipos)
+        _trofeo(screen, estado, c, c.get('pais') or pais_visto(estado), rects[-1][0], equipos, area)
 
 
-def _trofeo(screen, estado: dict, c: dict, pais: str, final: pygame.Rect, equipos: dict) -> None:
+def _trofeo(screen, estado: dict, c: dict, pais: str, final: pygame.Rect, equipos: dict,
+            area: pygame.Rect = R_CUADRO) -> None:
     """La copa del país encima de la final y, debajo, quién la tiene hoy."""
     from alpha_football import identidad
     from alpha_football.ui import copas
@@ -171,12 +173,12 @@ def _trofeo(screen, estado: dict, c: dict, pais: str, final: pygame.Rect, equipo
     dueno = c.get('campeon') or (antes[-1]['campeon'] if antes else None)
     club = equipos.get(dueno)
     ropa = identidad.de(club or dueno) if dueno else {'principal': M.ROJO, 'secundario': M.PAPEL}
-    alto = min(208, final.y - R_CUADRO.y - 58)
+    alto = min(208, final.y - area.y - 58)
     if alto >= 90:
         copa = copas.imagen(copas.codigo('nac', pais), alto, True, 5, ropa['principal'], ropa['secundario'])
         screen.blit(copa, copa.get_rect(midbottom=(final.centerx, final.y - 8)))
     r = pygame.Rect(final.x, final.bottom + 24, final.width, 74)
-    if dueno and r.bottom <= R_CUADRO.bottom:
+    if dueno and r.bottom <= area.bottom:
         mundo.hoja(screen, SECCION, r, mundo.NOTA)
         M.insignia(screen, club or dueno, (r.x + 34, r.centery), 48)
         M.texto(screen, "Campeón" if c.get('campeon') else "Defiende el título", (r.x + 66, r.y + 22), 16, 'texto', M.TINTA, 'midleft', r.width - 74)

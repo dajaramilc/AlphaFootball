@@ -362,6 +362,11 @@ def _libro(screen: pygame.Surface, estado: dict, mi, c: dict) -> None:
         rotulo = f"Mantenimiento ({FC.dinero(mant)}/año)" if mant else "Mantenimiento"
         salidas.append((rotulo, int(lib.get('mantenimiento', 0) or 0)))
 
+    from alpha_football import economia as ECO
+    func_anual, func_pagado = ECO.funcionamiento_info(estado)
+    if func_anual:
+        salidas.append((f"Funcionamiento ({FC.dinero(func_anual)}/año)", func_pagado))
+
     # Un rubro que cerró en contra (la multa a una marca) pesa del lado que sale
     salidas += [(t, -v) for t, v in entradas if v < 0]
     entradas = [(t, max(0, v)) for t, v in entradas]
@@ -583,13 +588,20 @@ def _trato(screen: pygame.Surface, estado: dict, obj: dict, c: dict, mouse_pos, 
                 'midleft', r.right - r_btn.right - 22, FC.minimo(14))
 
 
+def rect_ver_camisetas(compacto: bool = False) -> pygame.Rect:
+    r = R_CAM_COMPACTO if compacto else R_CAMISETAS
+    return pygame.Rect(r.x + 186, r.y + (6 if compacto else 9), 124, 28 if compacto else 30)
+
+
 def _camisetas(screen: pygame.Surface, estado: dict, compacto: bool = False) -> None:
     """Venta de camisetas (popularidad, ritmo anual y cobrado) y placas de tus tres marcas."""
     r = R_CAM_COMPACTO if compacto else R_CAMISETAS
     FC.hoja_prensa(screen, r, M.PAPEL)
     x, ancho = r.x + 16, r.width - 32
-    M.texto(screen, "Venta de camisetas", (x, r.y + (20 if compacto else 24)), 24 if compacto else 26,
-            'titulo', M.TINTA, 'midleft', 250, 18)
+    M.texto(screen, "Camisetas", (x, r.y + (20 if compacto else 24)), 24 if compacto else 26,
+            'titulo', M.TINTA, 'midleft', 164, 18)
+    rb = rect_ver_camisetas(compacto)      # quién las vende: estatus_ventana
+    M.boton(screen, rb, "¿DE QUIÉN? (Z)", rb.collidepoint(pygame.mouse.get_pos()), px=15)
 
     try:
         cam = F.info_camisetas(estado)
@@ -776,6 +788,9 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 return 'league_screen'
             if hay_rescate and (tecla == pygame.K_p or (clic and R_PAGAR_RESCATE.collidepoint(clic))):
                 pagar_rescate = True
+            elif tecla == pygame.K_z or (clic and rect_ver_camisetas(hay_rescate).collidepoint(clic)):
+                from alpha_football.ui import estatus_ventana
+                estatus_ventana.abrir(estado, mi)
             elif clic and r_btn_esp.collidepoint(clic) and not obj.get('espaldarazo'):
                 estado['espaldarazo_abierto'] = abierto = True
                 estado.pop('espaldarazo_sel', None)

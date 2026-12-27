@@ -426,6 +426,8 @@ def cerrar_continente(estado: dict, cont: str) -> dict:
     paso("tablas finales para la copa", lambda: guardar_ranking_copas(estado, paises=paises))
     paso("nivel de temporada", lambda: NT.preparar(estado, paises=paises))
     paso("despidos de DTs", lambda: EN.cierre_temporada(estado, paises=paises))
+    from alpha_football import estatus as EST
+    paso("historia de los jugadores", lambda: EST.cerrar_temporada(estado, [lg for lg, _t, _d in ligas(estado, paises)], [res['copa']]))
     paso("ascensos y descensos", _ascensos)
     paso("tamaño de los clubes", lambda: CRE.cerrar_temporada(estado, anio_cerrado, res['movimientos'], paises, [res['copa']]))
     paso("bajón por objetivos", lambda: NT.aplicar_objetivos(estado, paises=paises))

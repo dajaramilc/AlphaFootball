@@ -68,7 +68,7 @@ def acreditar_venta(estado: dict, jugador, comprador, monto: int, asunto: Option
     except Exception as e_res:
         logger.error(f"acreditar_venta: no se pudo abonar al rescate: {e_res}")
     try:
-        from alpha_football import correo as C
+        from alpha_football import correo as C, tratos
         from alpha_football.negociacion import dinero_exacto
         nombre = getattr(jugador, 'nombre_completo', None) or f"{jugador.nombre} {jugador.apellido}"
         C.enviar(estado, remitente, asunto or f"Venta cerrada: {nombre}",
@@ -76,7 +76,7 @@ def acreditar_venta(estado: dict, jugador, comprador, monto: int, asunto: Option
                  f"{dinero_exacto(monto)}. El club retiene el {round(retencion * 100)}%{motivo} y designamos "
                  f"{dinero_exacto(neto)} a su presupuesto de fichajes."
                  + (f" {extra}" if extra else ""),
-                 C.accion('historial_pases_screen', "VER HISTORIAL"))
+                 tratos.enlace(nombre) if remitente == 'club' else C.accion('historial_pases_screen', "VER HISTORIAL"))
     except Exception as e:
         logger.error(f"acreditar_venta: no se pudo enviar el correo: {e}")
     return neto
@@ -165,12 +165,6 @@ def vender(estado: dict, of: dict, asunto: Optional[str] = None, remitente: str 
         from alpha_football.mercado_ia import instalar_en_liga
         from alpha_football.voluntad import liga_de
         instalar_en_liga(jug, *liga_de(estado, comp))
-        jug.transferible = jug.pide_salir = False     # v3.1.0
-        try:  # v4.4.0: se borra la escalada de salida
-            from alpha_football.salidas import limpiar as _limpiar_salida
-            _limpiar_salida(jug)
-        except Exception as e_lim:
-            logger.error(f"No se pudo limpiar la salida: {e_lim}")
         try:
             comp.balance = max(0, comp.balance - monto)
         except Exception:
@@ -180,6 +174,12 @@ def vender(estado: dict, of: dict, asunto: Optional[str] = None, remitente: str 
             registrar_pase(estado, jug, mi_equipo.nombre, comp.nombre, monto, True)
         except Exception as e_hist:
             logger.error(f"No se pudo registrar la venta: {e_hist}")
+        jug.transferible = jug.pide_salir = False     # v3.1.0 (después del pase: la hinchada juzga la venta sabiendo si pedía salir)
+        try:  # v4.4.0: se borra la escalada de salida
+            from alpha_football.salidas import limpiar as _limpiar_salida
+            _limpiar_salida(jug)
+        except Exception as e_lim:
+            logger.error(f"No se pudo limpiar la salida: {e_lim}")
         # v0.8.2: solo generar suplente si la plantilla cae por debajo de 15.
         try:
             from alpha_football.finanzas import completar_plantilla
@@ -252,15 +252,18 @@ def _resolver_ventas(estado: dict, azar: random.Random) -> None:
                 retirar(estado, of)      # no quedarse "analizando" para siempre
         else:
             retirar(estado, of)
+            from alpha_football import tratos
+            tratos.anotar(estado, jug, 'venta', comp.nombre, 'caido', f"No quiso pagar {dinero_exacto(c['pedido'])} y se retiró.", {'monto': int(of.get('monto', 0) or 0)})
             C.enviar(estado, 'club', f"{comp.nombre} se retira",
                      f"Tras estudiar su contraoferta, le comunicamos que no pagaremos {dinero_exacto(c['pedido'])} "
-                     f"por {nombre}. Damos por retirada nuestra oferta.", firma=f"La Directiva de {comp.nombre}")
+                     f"por {nombre}. Damos por retirada nuestra oferta.", tratos.enlace(nombre), firma=f"La Directiva de {comp.nombre}")
 
 
 def _resolver_compras(estado: dict, azar: random.Random) -> None:
     from alpha_football import correo as C
     from alpha_football import dia_final as DF      # v0.4.14.0
     from alpha_football.negociacion import dinero_exacto, minimo_club, buscar_en_club
+    from alpha_football import tratos
     dc = estado.setdefault('datos_carrera', {})
     pend = dc.setdefault('analisis_compras', [])
     for a in list(pend):
@@ -270,17 +273,25 @@ def _resolver_compras(estado: dict, azar: random.Random) -> None:
         club, j = buscar_en_club(estado, a['club_id'], a['jugador_id'])
         if club is None or j is None:
             continue
+        if a.get('hora_resp') is None and a.get('abierta', False) and not tratos._abierta(estado):      # hecha con la ventana abierta, que ya cerró
+            tratos.responder(estado, 'club', a, "Se cerró la ventana antes de que respondieran.", caido=True)
+            C.enviar(estado, 'club', f"{club.nombre} no alcanzó a responder",
+                     f"Se cerró la ventana de pases y su oferta por {j.nombre_completo} queda sin efecto.",
+                     tratos.enlace(j.nombre_completo), firma=f"La Directiva de {club.nombre}")
+            continue
         if azar.random() < PROB_ACEPTA_ANALISIS:
-            compra = {k: a[k] for k in ('jugador_id', 'club_id', 'monto', 'temporada')}
+            tratos.responder(estado, 'club', a, f"Aceptamos {dinero_exacto(a['monto'])}. Ahora convence al jugador.", acepta=True)
             C.enviar(estado, 'club', f"{club.nombre} acepta tu oferta",
                      f"Aceptamos su oferta de {dinero_exacto(a['monto'])} por {j.nombre_completo}. Puede negociar "
                      "el contrato con el jugador mientras la ventana de pases siga abierta.",
-                     {'pantalla': 'negociacion_screen', 'texto': "NEGOCIAR CONTRATO", 'compra': compra},
+                     tratos.enlace(j.nombre_completo, "SEGUIR NEGOCIANDO"),
                      firma=f"La Directiva de {club.nombre}")
         else:
+            tratos.responder(estado, 'club', a, f"Por {dinero_exacto(a['monto'])} no sale. Estudiaríamos {dinero_exacto(minimo_club(j, club))}.")
             C.enviar(estado, 'club', f"{club.nombre} rechaza tu oferta",
                      f"Lamentamos comunicarle que no venderemos a {j.nombre_completo} por "
                      f"{dinero_exacto(a['monto'])}. Estudiaríamos una oferta de {dinero_exacto(minimo_club(j, club))}.",
+                     tratos.enlace(j.nombre_completo, "SEGUIR NEGOCIANDO"),
                      firma=f"La Directiva de {club.nombre}")
 
 
@@ -313,6 +324,7 @@ def _resolver_contratos(estado: dict, azar: random.Random) -> None:
     from alpha_football import correo as C
     from alpha_football import negociacion as N
     from alpha_football import dia_final as DF      # v0.4.14.0
+    from alpha_football import tratos
     dc = estado.setdefault('datos_carrera', {})
     pend = dc.setdefault('analisis_contratos', [])
     temporada = int(estado.get('temporada', 1) or 1)
@@ -323,14 +335,16 @@ def _resolver_contratos(estado: dict, azar: random.Random) -> None:
         nombre, renueva = a.get('jugador', '?'), a['modo'] == 'renovar'
         j, club, motivo = _ubicar_contrato(estado, a)
         if j is None:
-            C.enviar(estado, 'jugador', f"{nombre}: contrato sin efecto", motivo or "No se pudo cerrar el contrato.")
+            tratos.responder(estado, 'jugador', a, motivo or "No se pudo cerrar el contrato.", caido=True)
+            C.enviar(estado, 'jugador', f"{nombre}: contrato sin efecto", motivo or "No se pudo cerrar el contrato.", tratos.enlace(nombre))
             continue
         if azar.random() >= PROB_ACEPTA_ANALISIS:
             pedido = N.salario_pedido(j, a['modo'], a['clausula_mult'], estado=estado, club=club)
+            tratos.responder(estado, 'jugador', a, f"Por {N.dinero_exacto(a['salario'])} al año no firmo. Lo justo son {N.dinero_exacto(pedido)}.")
             C.enviar(estado, 'jugador', f"{nombre} no acepta tu propuesta",
                      f"Míster, lo pensé bien y por {N.dinero_exacto(a['salario'])} al año no firmo. Creo que "
                      f"lo justo son {N.dinero_exacto(pedido)}. Si lo mejoran, hablamos.",
-                     C.accion('plantilla_screen', "VER PLANTILLA") if renueva else None,
+                     tratos.enlace(nombre, "SEGUIR NEGOCIANDO"),
                      jugador=j if renueva else None)
             continue
         if renueva:
@@ -338,17 +352,19 @@ def _resolver_contratos(estado: dict, azar: random.Random) -> None:
             if ECO.estricta(estado):
                 ok_r, mot_r = ECO.puede_renovar(estado, j, a['salario'], a['anios'])
                 if not ok_r:
-                    C.enviar(estado, 'jugador', f"{nombre} aceptó renovar, pero no se pudo cerrar", mot_r)
+                    tratos.responder(estado, 'jugador', a, mot_r)
+                    C.enviar(estado, 'jugador', f"{nombre} aceptó renovar, pero no se pudo cerrar", mot_r, tratos.enlace(nombre))
                     continue
             N.renovar(estado, j, a['salario'], a['anios'], a['clausula_mult'])
             C.enviar(estado, 'jugador', f"{nombre} acepta renovar",
                      f"Míster, acepto: firmo por {a['anios']} años y {N.dinero_exacto(a['salario'])} al año. "
                      "Gracias por la confianza, voy a devolverla en la cancha.",
-                     C.accion('plantilla_screen', "VER PLANTILLA"), jugador=j)
+                     tratos.enlace(nombre), jugador=j)
             continue
         ok, msg = N.completar_fichaje(estado, j, club, a['monto'], a['salario'], a['anios'], a['clausula_mult'])
         if not ok:   # si ficha, fichar() ya manda el correo de llegada
-            C.enviar(estado, 'jugador', f"{nombre} aceptó, pero no se pudo cerrar", msg)
+            tratos.responder(estado, 'jugador', a, msg)
+            C.enviar(estado, 'jugador', f"{nombre} aceptó, pero no se pudo cerrar", msg, tratos.enlace(nombre))
 
 
 def resolver_analisis(estado: dict, rng: Optional[random.Random] = None) -> None:
@@ -359,3 +375,5 @@ def resolver_analisis(estado: dict, rng: Optional[random.Random] = None) -> None
             paso(estado, azar)
         except Exception as e:
             logger.error(f"resolver_analisis ({paso.__name__}): {e}", exc_info=True)
+    from alpha_football import tratos
+    tratos.repasar(estado)

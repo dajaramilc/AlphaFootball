@@ -224,6 +224,35 @@ def test_pantalla_de_todos_los_paises():
     assert hub_tarjetas.DATOS['copa_nacional_screen'](e, e['mi_equipo'])[0] in ('Dentro', 'Fuera', 'Campeón')
 
 
+def test_final_del_partido_muestra_la_copa_nacional():
+    """El final de un partido de copa nacional enseña esa copa, aunque no se juegue ninguna internacional."""
+    from alpha_football.ui import postpartido as PP
+    e = _nueva()
+    e['liga'].jornada_actual = 22
+    pend = None
+    for _ in range(8):
+        pend = N.pendiente_user(e)
+        if pend:
+            break
+    assert pend, "tu club no tiene partido de copa nacional"
+    N.registrar_resultado(e, pend['id'], 3, 0)
+    e['partido_copa_dict'] = pend
+    datos = {'modo': 'copa', 'resultados_ref': PP._ref_resultados(e, 'copa', None, None)}
+    assert datos['resultados_ref'] == {'tipo': 'nacional', 'fecha': pend['fecha']}
+    linea = PP.consecuencias(e, datos)[0]
+    assert N.nombre(pend['pais']) in linea and 'internacional' not in linea, linea
+    vacios, real = [], PP._vacio
+    PP._vacio = lambda s, t: vacios.append(t)
+    try:
+        PP._dibujar_tabla_copa(screen, e, datos)
+        PP._dibujar_resultados(screen, e, datos)
+    finally:
+        PP._vacio = real
+    assert not vacios, vacios
+    filas = PP.resultados_fecha(e, datos['resultados_ref'])
+    assert any(f[4] and f[5] and (f[1], f[2]) == (3, 0) for f in filas)
+
+
 if __name__ == '__main__':
     for nombre, f in list(globals().items()):
         if nombre.startswith('test_'):

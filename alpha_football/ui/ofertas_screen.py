@@ -119,6 +119,10 @@ def _rechazar_sel(estado: dict, of: dict) -> None:
     comp = getattr(of.get('comprador'), 'nombre', 'el club')
     estado['oferta_msg'] = (f"Rechazaste la oferta de {comp}.", 'blanco')
     _cerrar_contra(estado)
+    if of.get('jugador') is not None:
+        from alpha_football import tratos
+        tratos.anotar(estado, of['jugador'], 'cesion' if of.get('prestamo') else 'venta', comp, 'caido', "Le dijiste que no.",
+                      {'monto': int(of.get('monto', 0) or 0), **{k: v for k, v in (of.get('prestamo') or {}).items() if k == 'meses'}})
     if of.get('prestamo'):          # rechazar un préstamo no es rechazar una venta: sin moral ni escalón
         return
     try:  # v4.4.0: rechazar por un jugador que pide salir enoja al jugador y a la directiva

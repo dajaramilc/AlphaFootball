@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Lo que va encima de cualquier pantalla (salto rápido, comparar, explicaciones y el aviso de copia
+"""Lo que va encima de cualquier pantalla (salto rápido, comparar, camisetas y cariño, explicaciones y el aviso de copia
 recuperada). main.py solo llama a `filtrar` antes de la pantalla y a `dibujar` después."""
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import logging
 import pygame
 
 from alpha_football import save
-from alpha_football.ui import comparar, explicaciones, manga as M, salto_rapido
+from alpha_football.ui import comparar, estatus_ventana, explicaciones, manga as M, salto_rapido
 
 logger = logging.getLogger(__name__)
 
@@ -18,10 +18,13 @@ _aviso = ('', 0)
 
 def filtrar(estado: dict, eventos: list) -> list:
     """Los eventos que no se quedó ninguna ventana de encima."""
-    quedan = []
+    quedan, cerro = [], False
     for ev in eventos:
         try:
-            if salto_rapido.manejar_evento(estado, ev) or comparar.manejar_evento(estado, ev):
+            if any(v.manejar_evento(estado, ev) for v in (salto_rapido, estatus_ventana, comparar)):
+                cerro = True
+                continue
+            if cerro and ev.type == pygame.MOUSEBUTTONDOWN:      # el clic doble que cerró la ventana no toca lo de abajo
                 continue
         except Exception as e:
             logger.error(f"Error en una ventana de encima: {e}", exc_info=True)
@@ -32,6 +35,7 @@ def filtrar(estado: dict, eventos: list) -> list:
 def dibujar(screen, estado: dict) -> None:
     """Las ventanas; va antes de navegacion.terminar para que se lleven el foco."""
     comparar.dibujar(screen, estado)
+    estatus_ventana.dibujar(screen, estado)
     salto_rapido.dibujar(screen, estado)
 
 

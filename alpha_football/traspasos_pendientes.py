@@ -193,11 +193,6 @@ def _ejecutar_venta(estado: dict, p: dict) -> None:
         from alpha_football.voluntad import liga_de
         instalar_en_liga(j, *liga_de(estado, destino))
         destino.alineacion_activa = None
-    try:
-        from alpha_football.salidas import limpiar
-        limpiar(j)
-    except Exception as e:
-        logger.error(f"No se pudo limpiar la salida de {p['jugador']}: {e}")
     if origen is estado.get('mi_equipo'):
         from alpha_football.voluntad import liga_de
         completar_plantilla(origen, *liga_de(estado, origen))
@@ -206,6 +201,11 @@ def _ejecutar_venta(estado: dict, p: dict) -> None:
         registrar_pase(estado, j, p['origen'], p['destino'], p['monto'], origen is estado.get('mi_equipo'))
     except Exception as e:
         logger.error(f"No se pudo registrar el pase de {p['jugador']}: {e}")
+    try:
+        from alpha_football.salidas import limpiar
+        limpiar(j)
+    except Exception as e:
+        logger.error(f"No se pudo limpiar la salida de {p['jugador']}: {e}")
     C.enviar(estado, 'club', f"{p['jugador']} ya se fue",
              f"Con la apertura del mercado, {p['jugador']} ha dejado el club y ya es jugador de {p['destino']}.",
              C.accion('plantilla_screen', "VER PLANTILLA"))

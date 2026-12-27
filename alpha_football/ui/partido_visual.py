@@ -18,6 +18,7 @@ from alpha_football.partido_ctx import clave, nota_en_vivo
 from alpha_football.ui import botones_mando as PAD, manga as M
 from alpha_football.ui import gol_animado as G
 from alpha_football.ui import vineta_viva as VV
+from alpha_football.ui import jugadas_vivas as JV
 from alpha_football.ui import navegacion
 from alpha_football.ui import rival_visual as RV
 from alpha_football.ui import vinetas as V
@@ -156,7 +157,27 @@ def vineta_de(ev: dict, ctx) -> dict:
     titulo = titulos[n % len(titulos)]
     if t == 'ocasion':
         titulo = "¡AL PALO!" if ev.get('palo') or 'palo' in str(ev.get('detalle', '')).lower() else titulos[1 + n % 2]
-    return {'tipo': t, 'escena': escena, 'guion': guion, 'a': a, 'b': b, 'n': n, 'titulo': titulo, 'minuto': m, 'lado': lado}
+    return {'tipo': t, 'escena': escena, 'guion': guion, 'a': a, 'b': b, 'n': n, 'titulo': titulo, 'minuto': m, 'lado': lado, **JV.de(ev, ctx, lado, n)}
+
+
+def vineta_previa(ev: dict, ctx) -> Optional[dict]:
+    """La jugada que termina en ese gol, para verla antes de su página. None si no hay."""
+    v = vineta_de(ev, ctx)
+    p = JV.previa(ev, ctx, _lado_gol(ev, ctx), v['n'])
+    return {**v, 'tipo': 'ataque', 'escena': 'tiro', 'titulo': TITULOS['ataque'][v['n'] % 3], **p} if p else None
+
+
+def dura_previa(estado: dict, v: dict) -> int:
+    return round(JV.ARRANQUES[v['partes'][0]][0] / RITMO.get(estado.get('sim_velocidad_factor'), 1))
+
+
+def previa_vista(estado: dict, v: dict) -> bool:
+    """¿Ya se vio entera la jugada `v`? (si no se pudo mover, no se espera; si aún se pinta, `sim_gol_espera` pone el tope)."""
+    if v.get('guion_roto'):
+        return True
+    if _actual.get('vista') is not v or not _actual.get('viva'):
+        return False
+    return pygame.time.get_ticks() - _actual['desde'] >= dura_previa(estado, v)
 
 
 def vineta_libre(ctx, minuto: int) -> dict:
@@ -166,8 +187,14 @@ def vineta_libre(ctx, minuto: int) -> dict:
     otro = 'v' if lado == 'l' else 'l'
     a, b = (_mejor(ctx, lado, tramo), _mejor(ctx, otro, tramo, ('DEF', 'MED'))) if minuto else (_capitan(ctx, lado), _capitan(ctx, otro))
     t = TITULOS['ataque']
-    return {'tipo': 'ataque' if minuto else 'inicio', 'escena': 'ataque' if minuto else 'inicio', 'a': (a, lado) if a else None, 'b': (b, otro) if b else None,
+    v = {'tipo': 'ataque' if minuto else 'inicio', 'escena': 'ataque' if minuto else 'inicio', 'a': (a, lado) if a else None, 'b': (b, otro) if b else None,
             'n': tramo % 12, 'titulo': t[tramo % len(t)] if minuto else TITULOS['inicio'][0], 'minuto': minuto, 'lado': lado}
+    if minuto:
+        v.update(JV.libre(ctx, tramo, lado))
+        socio = _mejor(ctx, lado, tramo + 1)
+        if v.get('guion') == 'toque' and socio is not None and a is not socio:
+            v['mas'] = {'socio': (socio, lado)}
+    return v
 
 
 _ORDENES_DT = ('mentalidad', 'plan', 'estilo')
@@ -176,14 +203,14 @@ _ORDENES_DT = ('mentalidad', 'plan', 'estilo')
 def _personas(p: dict, v: dict) -> tuple:
     r = p['reparto']
     amb = getattr(p['ctx'], 'ambiente', None)
-    a, b = (V.arbitro(getattr(amb, 'arbitro', '')) if x == 'arbitro' else r.de(x[0], x[1]) if x else None for x in (v['a'], v['b']))
+    a, b, *mas = (V.arbitro(getattr(amb, 'arbitro', '')) if x == 'arbitro' else r.de(x[0], x[1]) if x else None for x in (v['a'], v['b'], *(v.get('mas') or {}).values()))
     if v['escena'] == 'dt' and v.get('tipo') in _ORDENES_DT:             # el que grita desde la raya es el técnico
         a = r.tecnico(v['lado']) or a
-    return a, b
+    return a, b, *mas
 
 
 def _capas(p: dict, v: dict, tam: tuple, ya: bool = False) -> Optional[tuple]:
-    a, b = _personas(p, v)
+    a, b = _personas(p, v)[:2]
     return V.escena(v['escena'], tam, a, b, v['n'], ya=ya, talla=p['reparto'].talla)
 
 
@@ -192,7 +219,7 @@ def _alistar_viva(p: dict, v: dict) -> bool:
     if VV.guion(v) is None or v.get('guion_roto'):
         return False
     personas = _personas(p, v)
-    marca = (VV.guion(v), v['n'] % 6, *(x.clave if x else None for x in personas))
+    marca = (VV.guion(v), v.get('partes'), v['n'] % 6, *(x.clave if x else None for x in personas))
     if marca not in p['vivas_pedidas']:
         p['vivas_pedidas'].add(marca)
 
@@ -273,6 +300,10 @@ def adelantar(estado: dict, local, visitante, minuto: int, cuantos: int = 6, mio
         for ev in estado.get('sim_eventos', []):
             if ev.get('tipo') == 'gol' and minuto < ev['minuto'] <= minuto + MINUTOS_ANTES_GOL:
                 _alistar_gol(p, plan_gol(estado, ev, mio))
+                previa = vineta_previa(ev, ctx) if ev['minuto'] <= minuto + cuantos and estado.get('animaciones', True) else None
+                if previa:
+                    _capas(p, previa, R_ESCENA.size)
+                    _alistar_viva(p, previa)
             if minuto < ev['minuto'] <= minuto + cuantos:
                 v = vineta_de(ev, ctx)
                 _capas(p, v, R_ESCENA.size)
@@ -349,6 +380,9 @@ def marcador(screen, local, visitante, gl: int, gv: int, centro: str, debajo: tu
 MS_ESPERA_VIVA = 450                    # lo más que se espera a que estén las piezas; si no, sale el dibujo quieto
 
 
+RITMO = {2: 1.35, 5: 2.2}                 # con el partido acelerado la jugada también corre, para que alcance a verse el final
+
+
 def llueve(estado: dict) -> bool:
     """¿Se está jugando bajo el agua? Por el clima del partido o porque ya cayó el aguacero (incidente)."""
     if getattr(getattr(estado.get('sim_ctx'), 'ambiente', None), 'clima', '') == 'lluvia':
@@ -374,7 +408,7 @@ def vineta(screen, estado: dict, local, visitante, v: dict, animada: bool) -> No
     if p.get('capas'):
         if p.get('viva') and animada and not w.get('guion_roto'):
             V.fondo(screen, p['capas'], R_ESCENA, p['desde'])
-            VV.dibujar(screen, w, _personas(p, w), R_ESCENA, pygame.time.get_ticks() - p['desde'])
+            VV.dibujar(screen, w, _personas(p, w), R_ESCENA, (pygame.time.get_ticks() - p['desde']) * RITMO.get(estado.get('sim_velocidad_factor'), 1))
         else:
             V.dibujar(screen, p['capas'], R_ESCENA, p.get('desde', 0), animada)
         if llueve(estado) and (VV.guion(w) or w.get('escena')) not in ('lluvia', 'charco'):       # esos dos ya traen la suya

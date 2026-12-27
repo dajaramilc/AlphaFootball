@@ -16,7 +16,7 @@ import math
 import pygame
 
 from alpha_football import sonidos, tanda as T
-from alpha_football.ui import gol_animado as G, manga as M, marioneta, momentos_motor as MM, navegacion, penales_ambiente as A, vineta_viva as VV, vinetas as V
+from alpha_football.ui import gol_animado as G, manga as M, marioneta, momentos_motor as MM, navegacion, penales_ambiente as A, penales_manga as PM, vineta_viva as VV, vinetas as V
 from alpha_football.ui.esqueleto import POSES
 from alpha_football.ui.gol_animado import _01, _acelera, _entre_poses, _frena, _mix, _rebote, _suave
 
@@ -436,7 +436,7 @@ def _letrero_pateador(screen, d: dict) -> None:
 def _marcador(screen, d: dict) -> None:
     r, t, amb = R_MARCADOR, d['t'], d['amb']
     tuyos, suyos = T.marcador(t)
-    tapado = d['fase'] == 'tiro' and pygame.time.get_ticks() - d['desde'] < SELLO                        # todavía no se sabe
+    tapado = d['fase'] == 'tiro' and d.get('ms', 0) < SELLO                        # todavía no se sabe
     if tapado and d['x']['res'] == 'gol':
         tuyos, suyos = tuyos - d['x']['mio'], suyos - (not d['x']['mio'])
     n = max(T.RONDAS, T.ronda(t) if not T.terminada(t) else max(x['ronda'] for x in t['tiros']))
@@ -674,6 +674,19 @@ def _quien_fue(e: dict) -> str:
 
 
 # ════════════════════════════════════════════════════════════ el turno
+def _lo_manga(screen, d: dict, pateador, portero, ms: float, real: float) -> None:
+    """Las miradas mientras corre, y con el golpe las líneas y el «¡PUM!»."""
+    x, amb, define = d['x'], d['amb'], d['peso'][0] >= 1
+    PM.miradas(screen, R_ARCO, ms, PEGA - 130, define, pateador, portero, (amb.color[x['mio']], amb.color[not x['mio']]))
+    if ms >= PEGA:
+        fin = _destino(x, portero)
+        bajo = 64 if d['peso'][1] else 0                            # el cartel de arriba no se raya
+        PM.lineas(screen, pygame.Rect(R_ARCO.x, R_ARCO.y + bajo, R_ARCO.width, R_ARCO.height - bajo), (R_ARCO.x + fin[0], R_ARCO.y + fin[1] - VER), real - PEGA, VUELO + 160, define)
+        PM.pum(screen, R_PATEA, (R_PATEA.right - 122, R_PATEA.bottom - 92), real - PEGA, define, A.ORO)
+    for r in (R_ARCO, R_PATEA):
+        pygame.draw.rect(screen, M.TINTA, r, M.BORDE)
+
+
 def _tirar(d: dict) -> None:
     t, lado = d['t'], T.LADOS[d['lado']]
     d['peso'], d['corte'] = A.peso(t), pygame.time.get_ticks() - d['desde'] < LISTO
@@ -708,6 +721,9 @@ def paso(screen, d: dict, estado: dict, teclas: list, clic, mouse_pos) -> bool:
     """Un cuadro de la tanda. True cuando el jugador cierra el resultado."""
     t, animada = d['t'], bool(estado.get('animaciones', True))
     ms, d['animada'] = pygame.time.get_ticks() - d['desde'], animada
+    real = ms                                                       # sin la parada del golpe
+    if d['fase'] == 'tiro':
+        ms = PM.congela(ms, PEGA, d['peso'][0] >= 1)
     acepta = any(k in navegacion.ACEPTAR for k in teclas)
     if d['fase'] == 'elige':
         mio = T.turno_mio(t)
@@ -739,7 +755,7 @@ def paso(screen, d: dict, estado: dict, teclas: list, clic, mouse_pos) -> bool:
                     d['lado'], acepta = k - pygame.K_1, True
             if acepta:
                 _tirar(d)
-                ms = 0
+                ms = real = 0
     elif d['fase'] == 'tiro':
         if not animada:
             ms = max(ms, SELLO + 900)
@@ -747,7 +763,7 @@ def paso(screen, d: dict, estado: dict, teclas: list, clic, mouse_pos) -> bool:
             d['sono'] = True
             if d['x']['res'] == 'gol':
                 sonidos.gol(d['x']['mio'], 'agonico' if T.terminada(t) else 'normal', getattr(d['reparto'], 'talla', ''))      # el que define, a grito roto
-        if ms >= MS_TIRO or ((acepta or clic) and ms > SELLO + 350):
+        if real >= MS_TIRO or ((acepta or clic) and ms > SELLO + 350):
             _despues(d, animada)
             ms = 0
     elif d['fase'] == 'pagina':
@@ -767,14 +783,19 @@ def paso(screen, d: dict, estado: dict, teclas: list, clic, mouse_pos) -> bool:
     M.papel(screen)
     pateador, portero, mio = _personas(d)
     _alistar(d, pateador, portero)
+    for p, suyo in ((pateador, mio), (portero, not mio)):
+        PM.alistar(p, R_ARCO.width, d['peso'][0] >= 1, d['amb'].color[suyo], p is portero)
     if d['fase'] == 'tiro':
         _adelantar(d)
     elif not animada:
         ms += LISTO                                                 # sin animaciones ya está parado frente al balón
+    d['ms'] = ms
     _suena(d, ms)
     _marcador(screen, d)
     _pateador(screen, d, pateador, ms)
     _arco(screen, d, portero, ms)
+    if d['fase'] == 'tiro' and animada:
+        _lo_manga(screen, d, pateador, portero, ms, real)
     if d['fase'] == 'tiro':
         _relato(screen, d, ms)
     else:

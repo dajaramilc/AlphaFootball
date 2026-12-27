@@ -146,6 +146,8 @@ def ingresos_fin_temporada(estado: dict, rng: Optional[random.Random] = None, pa
                 resultado, campeon = resultados.pop(eq.nombre, ('', False))
                 eq.balance = ECO.presupuesto_ia(estado, eq, tipo, ing_esp, resultado, campeon, 0)
             else:
+                if ECO.realista(estado):
+                    eq.balance -= ECO.funcionamiento_anual(ing_esp)
                 if eq.balance < -COLCHON_QUIEBRA_IA * ingreso:
                     quebrados.append(eq)
                 try:    # v0.4.26.0: el presupuesto de la temporada nueva (se consume el resultado: no pasa a la siguiente)
@@ -321,6 +323,8 @@ def cuentas(estado: dict, eq: Any, tipo: str, division: int) -> tuple[int, int, 
     from alpha_football.entrenadores import dt_de, sueldo as sueldo_dt
     ingresos = ingresos_esperados(eq, tipo, division)
     gasto = ECO.masa_salarial_ia(estado, eq) + sueldo_dt(dt_de(estado, eq))
+    if ECO.realista(estado):
+        gasto += ECO.funcionamiento_anual(ingresos)
     margen = int(getattr(eq, 'balance', 0) or 0) + int(ingresos * VARIACION_INGRESOS_IA[0]) - gasto
     return ingresos, gasto, margen
 

@@ -27,7 +27,7 @@ def test_tab_clic_y_hombros():
     claves = [c for c, _t in MC.PESTANAS]
     for i, clave in enumerate(claves):
         mod = importlib.import_module('alpha_football.ui.' + clave)
-        e = _estado()
+        e = _estado(); e['mira_sec'] = 'todo'
         pygame.event.clear()
         assert cuadro(mod, e) is None, clave
         key(pygame.K_TAB)

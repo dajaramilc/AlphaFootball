@@ -593,14 +593,25 @@ def _resimular(estado: dict, local: Any, visitante: Any, user_eq: Any, minuto: i
     PV.adelantar(estado, local, visitante, minuto, mio=_lado_user(local, user_eq))      # cambió lo que viene: a dibujarlo
 
 
-def _pausar(estado: dict, tipo: str, texto: str, gol: Optional[dict] = None) -> None:
+def _pausar(estado: dict, tipo: str, texto: str, gol: Optional[dict] = None, previa: Optional[dict] = None) -> None:
     """v4.1.0: detiene el reloj con la viñeta de lo que pasó (Enter/Espacio lo salta). Si ya hay uno en
     pantalla (dos incidencias en el mismo minuto), el nuevo espera su turno en la cola."""
-    aviso = {'tipo': tipo, 'texto': texto, 'vineta': estado.get('sim_vineta'), 'gol': gol}
+    aviso = {'tipo': tipo, 'texto': texto, 'vineta': estado.get('sim_vineta'), 'gol': gol, 'previa': previa}
     if pygame.time.get_ticks() < estado.get('sim_pausa_hasta', 0) and estado.get('sim_aviso'):
         estado.setdefault('sim_avisos_cola', []).append(aviso)
         return
     _mostrar_aviso(estado, aviso)
+
+
+def _previa_de(estado: dict, ev: dict, minuto: int) -> Optional[dict]:
+    """La jugada de ese gol y lo que se sabía justo antes: mientras se ve, ni el marcador ni el relato la adelantan."""
+    try:
+        v = PV.vineta_previa(ev, estado.get('sim_ctx'))
+    except Exception as e:
+        logger.error(f"No se pudo armar la jugada del gol: {e}", exc_info=True)
+        return None
+    linea = [f"Min {minuto}: {ev['previa']}"] if ev.get('previa') else []
+    return {'vineta': v, 'comentarios': estado['sim_comentarios'] + linea, 'eventos': estado['sim_eventos_procesados'][:-1]} if v else None
 
 
 def _mostrar_aviso(estado: dict, aviso: dict) -> None:
@@ -611,7 +622,9 @@ def _mostrar_aviso(estado: dict, aviso: dict) -> None:
     if aviso.get('gol'):                      # se abre su página (si había otro aviso, cuando le toca)
         ms = GA.duracion(aviso['gol'], bool(estado.get('animaciones', True))) + round(MS_VUELVE_DEL_GOL * aviso['gol']['k'])
         estado['sim_flash_goles'], estado['sim_gol_desde'], estado['sim_gol_vineta'] = 1, ahora, aviso['gol']
-        estado['sim_gol_espera'] = ahora + MS_ESPERA_GOL
+        previa = aviso.get('previa') if estado.get('animaciones', True) and not manga.LECTURA['quieto'] else None
+        estado['sim_gol_previa'] = previa         # primero se ve cómo se armó
+        estado['sim_gol_espera'] = ahora + MS_ESPERA_GOL + (PV.dura_previa(estado, previa['vineta']) if previa else 0)
     estado['sim_pausa_hasta'] = ahora + ms
     PSO.aviso(estado, aviso.get('tipo'))
 
@@ -808,7 +821,7 @@ _CLAVES_SIM = ('sim_resultado', 'sim_eventos', 'sim_desarrollo', 'sim_desarrollo
                'sim_cambio_forzado', 'sim_cambio_sel', 'postpartido', 'postpartido_tab', 'postpartido_scroll',
                'sim_penales_resuelto', 'sim_penales_marcador', 'sim_penales_gana_user', 'sim_penales_sel',
                'sim_penales_secuencia', 'sim_penales_cobradores_l', 'sim_penales_cobradores_v',
-               'sim_ment', 'sim_rival_abierto', 'sim_filas', 'sim_vineta', 'sim_gol_desde', 'sim_gol_vineta', 'sim_gol_espera', 'sim_banca', 'sim_cambio_pedido', 'sim_cambiaron', 'sim_descanso_equipo',
+               'sim_ment', 'sim_rival_abierto', 'sim_filas', 'sim_vineta', 'sim_gol_desde', 'sim_gol_vineta', 'sim_gol_espera', 'sim_gol_previa', 'sim_banca', 'sim_cambio_pedido', 'sim_cambiaron', 'sim_descanso_equipo',
                'sim_penales_cursor', 'sim_charla', 'sim_charla_final', 'sim_entrada', 'sim_tanda', 'sim_pausado', 'sim_pausado_desde',
                'sim_pausado_visto', 'sim_sonido')   # la mentalidad de la IA no pasa al marcador del próximo partido
 
@@ -1378,7 +1391,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                                 estado['sim_goles_v'] += 1
                                 goles_v = estado['sim_goles_v']
                             detalle = f"{e['detalle']} ({goles_l}-{goles_v})"
-                            _pausar(estado, 'gol', f"{nombre_ev} ({eq_ev.nombre})", plan)
+                            _pausar(estado, 'gol', f"{nombre_ev} ({eq_ev.nombre})", plan, _previa_de(estado, e, minuto))
 
                         elif tipo in ('amarilla', 'roja', 'lesion'):
                             # v4.1.0: tarjetas y lesiones detienen el reloj con un aviso
@@ -1456,7 +1469,8 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         pasados = 0
         if estado['sim_flash_goles'] > 0 and en_pausa and estado.get('sim_gol_espera'):      # ¿ya están sus dibujos?
             ahora = pygame.time.get_ticks()
-            if ahora >= estado['sim_gol_espera'] or PV.gol_listo(estado, local, visitante, estado['sim_gol_vineta']):
+            listo, previa = PV.gol_listo(estado, local, visitante, estado['sim_gol_vineta']), estado.get('sim_gol_previa')
+            if ahora >= estado['sim_gol_espera'] or (listo and (not previa or PV.previa_vista(estado, previa['vineta']))):
                 estado['sim_gol_espera'] = 0
             estado['sim_pausa_hasta'] += ahora - estado['sim_gol_desde']
             estado['sim_gol_desde'] = ahora
@@ -1470,7 +1484,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
         tapado = estado['sim_flash_goles'] > 0 and not gol_aparte and GA.tapa(estado['sim_gol_vineta'], pasados, animado)
         en_descanso = (sim_state == 'medio_tiempo' and user_eq is not None and not en_pausa and estado['sim_flash_goles'] == 0
                        and estado.get('sim_cambio_forzado') is None)
-        a_pantalla = en_descanso or sim_state == 'finalizado' or estado.get('sim_tactico_abierto')   # la tapa otra vista
+        a_pantalla = en_descanso or (sim_state == 'finalizado' and estado['sim_flash_goles'] <= 0) or estado.get('sim_tactico_abierto')   # la tapa otra vista
 
         # v2.5.0: mentalidad actual de cada equipo (la del user es la suya; la del rival, la del último
         # cambio revelado o la que decide la IA al empezar).
@@ -1499,13 +1513,23 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             v = estado.get('sim_vineta')
             if not v or (not en_pausa and minuto - v['minuto'] > MINUTOS_VINETA):
                 v = PV.vineta_libre(ctx, minuto)
+            comentarios, gl_vis, gv_vis = estado['sim_comentarios'], goles_l, goles_v
+            en_camino = estado['sim_flash_goles'] > 0 and (estado.get('sim_gol_espera') or pasados < GA.MS_ENTRA * estado['sim_gol_vineta']['k'])
+            previa = estado.get('sim_gol_previa') if en_camino else None
+            sigue = next((a for a in estado.get('sim_avisos_cola') or [] if a.get('gol') and a.get('previa')), None)
+            if previa:
+                v, comentarios, procesados = previa['vineta'], previa['comentarios'], previa['eventos']
+                gl_vis, gv_vis = estado['sim_gol_vineta']['antes']
+            elif sigue:                                  # otro gol del mismo minuto espera su turno: tampoco se adelanta
+                comentarios, procesados = sigue['previa']['comentarios'], sigue['previa']['eventos']
+                gl_vis, gv_vis = sigue['gol']['antes']
             fin = int(estado.get('sim_fin', 90))   # v4.4.0: 90+X' en la adición
             manga.papel(screen)
-            PV.marcador(screen, local, visitante, goles_l, goles_v, PV.reloj(minuto, fin), tuple(debajo),
+            PV.marcador(screen, local, visitante, gl_vis, gv_vis, PV.reloj(minuto, fin), tuple(debajo),
                         (PV.goleadores(ctx, procesados, 'l'), PV.goleadores(ctx, procesados, 'v')), RJ.real(minuto) / max(1, RJ.real(fin)))
             PV.vineta(screen, estado, local, visitante, v, animado)
             PA.encima(screen, estado)
-            PV.relato(screen, estado['sim_comentarios'], estado.get('sim_filas', {}), en_pausa)
+            PV.relato(screen, comentarios, estado.get('sim_filas', {}), en_pausa)
             PV.panel(screen, estado, local, visitante, mouse_pos, user_eq is not None,
                      getattr(user_eq, 'mentalidad', 'normal'), int(estado.get('sim_subs_realizadas', 0) or 0),
                      _banca(estado, user_eq, local, visitante, minuto),

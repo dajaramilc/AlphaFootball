@@ -65,6 +65,7 @@ def _construir_modos() -> dict:
             'reglas': [
                 f"Aporte de la directiva entre {int(round(APORTE['cumplido'] * 100))} y {int(round(APORTE['superado'] * 100))} % de los ingresos.",
                 f"Al ascender cobras TV ({int(round(TV_INICIAL * 100))} % al inicio, el resto por jornada) y los sueldos suben {int(round((SUELDO_DIVISION - 1) * 100))} %.",
+                f"Mantener el club cuesta el {int(round(FUNCIONAMIENTO_PCT * 100))} % de los ingresos al año, y a los demás también.",
                 f"Espaldarazo del {int(round(ESPALDARAZO_PCT[0] * 100))}/{int(round(ESPALDARAZO_PCT[1] * 100))}/{int(round(ESPALDARAZO_PCT[2] * 100))} % de los ingresos anuales.",
                 f"Si fallas el espaldarazo devuelves {int(round(RECARGO * 100))} % y pierdes {abs(CALIF_FALLO)} puntos de calificación.",
             ],
@@ -1042,20 +1043,63 @@ def puede_renovar(estado, jugador, salario_nuevo: int, anios_nuevos: int) -> tup
 # --- Reglas 4, 5, 6 y 7 por jornada -------------------------------------------
 
 def _plan_funcionamiento(estado, mi, liga) -> dict:
-    """Plan anual de gastos de funcionamiento (20 % de ingresos esperados), sin perder pesos."""
-    c = _club_datos(estado, mi.nombre)
+    """Plan anual de gastos de funcionamiento (FUNCIONAMIENTO_PCT de los ingresos esperados), sin perder pesos."""
+    dc = estado.setdefault('datos_carrera', {})
+    c = _club_datos(estado, mi.nombre) if estricta(estado) else dc.setdefault('funcionamiento', {})
     temp = int(estado.get('temporada', 1) or 1)
     plan = c.get('funcionamiento_plan')
-    if not isinstance(plan, dict) or plan.get('temporada') != temp:
+    if not isinstance(plan, dict) or plan.get('temporada') != temp or plan.get('club', mi.nombre) != mi.nombre:
         total_anual = int(round(ingresos(estado) * FUNCIONAMIENTO_PCT))
         n = max(1, int(getattr(liga, 'num_jornadas', 10) or 10))
         jornada = max(1, int(getattr(liga, 'jornada_actual', 1) or 1))
         # Si llega a mitad de temporada por cambio de club, prorratea las jornadas restantes
         pend = total_anual if jornada <= 1 else int(round(total_anual * max(1, n - jornada + 1) / n))
         plan = c['funcionamiento_plan'] = {
-            'temporada': temp, 'total': total_anual, 'pendiente': pend, 'ultima_jornada': 0
+            'temporada': temp, 'club': mi.nombre, 'total': total_anual, 'pendiente': pend, 'pagado': 0, 'ultima_jornada': 0
         }
     return plan
+
+
+def cobrar_funcionamiento(estado, n_jornadas: int) -> int:
+    """Lo que cuesta operar el club (personal, viajes, luz) en una jornada: realista y estricta. Una vez por jornada."""
+    if not realista(estado) or not _carrera(estado):
+        return 0
+    from alpha_football.finanzas import anotar_movimiento
+    mi, liga = estado['mi_equipo'], estado['liga']
+    jornada = int(getattr(liga, 'jornada_actual', 1) or 1)
+    n = max(1, int(n_jornadas or getattr(liga, 'num_jornadas', 10) or 10))
+    estrena = not estricta(estado) and 'funcionamiento' not in estado['datos_carrera']
+    plan = _plan_funcionamiento(estado, mi, liga)
+    if plan.get('ultima_jornada') == jornada or int(plan.get('pendiente', 0) or 0) <= 0:
+        return 0
+    cobro = int(plan['pendiente']) // max(1, n - jornada + 1)
+    plan.update(pendiente=int(plan['pendiente']) - cobro, pagado=int(plan.get('pagado', 0) or 0) + cobro, ultima_jornada=jornada)
+    mi.balance = int(mi.balance) - cobro
+    anotar_movimiento(estado, f"Funcionamiento del club · jornada {jornada}", -cobro, 'funcionamiento')
+    if estrena:
+        try:
+            from alpha_football import correo as C
+            C.enviar(estado, 'directiva', "Lo que cuesta abrir el club",
+                     f"Personal, viajes, luz y agua: mantener el club cuesta ${plan['total'] / 1e6:.1f}M al año, el "
+                     f"{round(FUNCIONAMIENTO_PCT * 100)} % de lo que se espera que gane. Sale de la caja en cada jornada de liga, "
+                     f"unos ${cobro / 1e6:.1f}M. Los demás clubes también lo pagan.",
+                     C.accion('finanzas_screen', "VER FINANZAS"))
+        except Exception as exc:
+            logger.error("No se pudo avisar el gasto de funcionamiento: %s", exc)
+    return cobro
+
+
+def funcionamiento_info(estado) -> tuple[int, int]:
+    """(lo que cuesta al año, lo pagado esta temporada); (0, 0) en holgada."""
+    if not realista(estado) or not _carrera(estado):
+        return 0, 0
+    if estricta(estado):
+        plan = _plan_funcionamiento(estado, estado['mi_equipo'], estado['liga'])
+        return int(plan['total']), int(_actual_club(estado, estado['mi_equipo'].nombre).get('funcionamiento', 0) or 0)
+    plan = (estado['datos_carrera'].get('funcionamiento') or {}).get('funcionamiento_plan') or {}
+    if plan.get('temporada') != int(estado.get('temporada', 1) or 1) or plan.get('club') != estado['mi_equipo'].nombre:
+        return funcionamiento_anual(ingresos(estado)), 0
+    return int(plan['total']), int(plan.get('pagado', 0) or 0)
 
 
 def jornada_estricta(estado, n_jornadas: int) -> dict:
@@ -1071,16 +1115,8 @@ def jornada_estricta(estado, n_jornadas: int) -> dict:
     act['ingresos_esperados'] = ingresos(estado)
 
     # Regla 4: funcionamiento del club, repartido sin pérdida por redondeo
-    func_cobrado = 0
-    plan = _plan_funcionamiento(estado, mi, liga)
-    if plan.get('ultima_jornada') != jornada and int(plan.get('pendiente', 0) or 0) > 0:
-        restantes = max(1, n - jornada + 1)
-        func_cobrado = int(plan['pendiente']) // restantes
-        plan['pendiente'] = int(plan['pendiente']) - func_cobrado
-        plan['ultima_jornada'] = jornada
-        mi.balance = int(mi.balance) - func_cobrado
-        act['funcionamiento'] = int(act.get('funcionamiento', 0) or 0) + func_cobrado
-        anotar_movimiento(estado, f"Funcionamiento del club · jornada {jornada}", -func_cobrado, 'funcionamiento')
+    func_cobrado = cobrar_funcionamiento(estado, n)
+    act['funcionamiento'] = int(act.get('funcionamiento', 0) or 0) + func_cobrado
 
     # Regla 5: intereses del 12 % anual por jornada si la caja está en rojo
     interes = 0
@@ -1614,15 +1650,17 @@ def deuda_estimada(estado) -> int:
 
 
 def ajuste_proyeccion(estado, saldo: int, restantes: int, n_jornadas: int) -> int:
-    """Ajuste neto a la proyección de caja en estricta: +TV pendiente − funcionamiento − intereses."""
-    if not estricta(estado) or not _carrera(estado):
+    """Ajuste neto a la proyección de caja: +TV pendiente − funcionamiento − intereses (estos, solo en estricta)."""
+    if not realista(estado) or not _carrera(estado):
         return 0
     mi, liga = estado['mi_equipo'], estado['liga']
     tv_pend = int((_television(estado).get(mi.nombre) or {}).get('pendiente', 0) or 0)
-    plan = _plan_funcionamiento(estado, mi, liga)
-    func_pend = int(plan.get('pendiente', 0) or 0)
+    if estricta(estado) or funcionamiento_info(estado)[1]:
+        func_pend = int(_plan_funcionamiento(estado, mi, liga).get('pendiente', 0) or 0)
+    else:                                                # aún no se ha cobrado: solo las jornadas que faltan
+        func_pend = funcionamiento_anual(ingresos(estado)) * int(restantes) // max(1, int(n_jornadas))
     intereses_est = 0
-    if int(saldo) < 0 and int(restantes) > 0:
+    if estricta(estado) and int(saldo) < 0 and int(restantes) > 0:
         intereses_est = int(round(abs(int(saldo)) * INTERES_ROJO_ANUAL * int(restantes) / max(1, int(n_jornadas))))
     return tv_pend - func_pend - intereses_est
 

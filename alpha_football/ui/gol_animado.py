@@ -105,6 +105,8 @@ def clase_de(ev: dict, n: int) -> str:
         return 'contra'
     if ev.get('penal'):
         return 'panenka' if 'panenka' in t else 'penal'
+    if ev.get('clase'):
+        return ev['clase']
     if ev.get('jugada') == 'libre':
         return 'libre'
     if ev.get('jugada') in ('corner', 'centro') or 'cabece' in t or 'de cabeza' in t:

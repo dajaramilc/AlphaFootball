@@ -39,7 +39,7 @@ ACEPTAR = (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE)
 ENTRE_PASOS = 55            # ms: con la flecha sostenida no se amontonan
 MAX_CAMINO = 40
 SIN_PEDIDO = 400            # ms: el ambiente que nadie pide se apaga
-MERCADO = ('negociacion_screen', 'ofertas_screen', 'buscador_screen', 'favoritos_screen', 'ojeador_screen',
+MERCADO = ('negociacion_screen', 'ofertas_screen', 'buscador_screen', 'mira_screen', 'favoritos_screen', 'ojeador_screen',
            'notificaciones_screen', 'correo_screen')   # donde cambiar de plantel es fichar o vender
 
 _sonidos: dict = {}

@@ -217,7 +217,7 @@ TARJETAS = {
     ],
     'negociaciones': [
         ("NEGOCIAR", "Buscador de jugadores de todas las ligas", 'buscador_screen'),
-        ("FAVORITOS", "Jugadores que sigues para ficharlos después", 'favoritos_screen'),
+        ("EN LA MIRA", "Ofertas, tratos abiertos, firmas y tus favoritos", 'mira_screen'),
         ("OFERTAS", "Ofertas recibidas por tus jugadores", 'ofertas_screen'),
         ("HISTORIAL", "Pases de todas las ligas y los tuyos", 'historial_pases_screen'),
         ("OJEADOR", "3 fichajes recomendados por ventana", 'ojeador_screen'),
@@ -1361,6 +1361,9 @@ def _pendientes(estado, destino: str) -> int:
     try:
         if destino == 'ofertas_screen':
             return len(estado.get('ofertas_recibidas') or [])
+        if destino == 'mira_screen':                                  # respuestas a lo que ofreciste
+            from alpha_football.tratos import por_ver
+            return por_ver(estado)
         if destino == 'notificaciones_screen':                        # v3.1.0
             from alpha_football.correo import no_leidos
             return no_leidos(estado)
@@ -1752,7 +1755,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
 
         # --- Barra de secciones y cabecera ---
         try:
-            cuentas = {'negociaciones': _pendientes(estado, 'ofertas_screen'), 'oficina': _pendientes(estado, 'ofertas_dt_screen')}
+            cuentas = {'negociaciones': _pendientes(estado, 'ofertas_screen') + _pendientes(estado, 'mira_screen'), 'oficina': _pendientes(estado, 'ofertas_dt_screen')}
             M.barra_nav(screen, tab, mouse_pos, _pendientes(estado, 'notificaciones_screen'), cuentas)
             _color_barra(screen, tab, cuentas)
             if bar_foco >= len(PESTANAS) and not navegacion.activa(estado):

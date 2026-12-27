@@ -45,7 +45,8 @@ ATAJOS = {
     'crecimiento_screen': "Tab Vista · Flechas Elegir · Enter Ir a mejorarlo · H Ayuda · ESC Volver",
     'calendario_screen': "← → Mes · Clic en un día Simular hasta ahí · O Opciones · H Ayuda · ESC Volver",   # v0.4.14.1
     'buscador_screen': "↑ ↓ Jugador · V o Enter Ficha · Tab Sección · Clic en una nota Quitarla · H Ayuda · ESC Volver",
-    'favoritos_screen': "Tab Sección · Flechas Jugador · V Ficha · Enter Negociar · Supr Quitar · H Ayuda · ESC Volver",
+    'mira_screen': "Tab Sección · 1-6 Lista · ↑ ↓ Trato · Enter Seguir · A Aceptar · C Pedir más · R Rechazar / Retirarme · V Ficha · H Ayuda · ESC Volver",
+    'favoritos_screen': "Tab Sección · 1-6 Lista · Flechas Jugador · V Ficha · Enter Negociar · Supr Quitar · H Ayuda · ESC Volver",
     'historial_pases_screen': "Tab Sección · ← → General/Propio · ↑ ↓ RePág AvPág Pase · V o Enter Ficha · H Ayuda · ESC Volver",
     'ojeador_screen': "Tab Sección · ← → Informe · Enter Fichar · V Ficha · F Favorito · H Ayuda · ESC Volver",
     'objetivos_screen': "Tab Pestaña · I Reglas · H Ayuda · ESC Volver",
@@ -53,7 +54,7 @@ ATAJOS = {
     'notificaciones_screen': "Flechas Elegir · Enter Abrir · V Ficha · O Opciones · H Ayuda · ESC Volver",   # v0.4.10.0
     'noticias_screen': "↑ ↓ Noticia · RePág AvPág Saltar · Enter Ver ficha / Ir al botón · F Favorito (en la ficha) · O Opciones · H Ayuda · ESC Volver",   # v0.4.27.0
     'despido_screen': "← → Club · Enter Aceptar · H Ayuda",
-    'finanzas_screen': "Tab Pestaña · T Movimientos · P Pagar rescate · Enter Elegir · H Ayuda · ESC Volver",   # v0.4.27.0
+    'finanzas_screen': "Tab Pestaña · T Movimientos · Z Camisetas · P Pagar rescate · Enter Elegir · H Ayuda · ESC Volver",   # v0.4.27.0
     'patrocinios_screen': "Tab Pestaña · ← → Espacio · ↑ ↓ Oferta · F Firmar · P Prima · 1 2 Negociar · R Rechazar · X Rescindir · H Ayuda · ESC Volver",
     'negociacion_screen': "← → Tab Botón · Enter Pulsar · 0-9 Monto · V Ficha · F Favorito · H Ayuda · ESC Cancelar",
     'contrato_dt_screen': "↑ ↓ Oferta · Enter Aceptar · R Rechazar renovación · H Ayuda · ESC Volver",
@@ -112,7 +113,7 @@ def _modo_contrato(estado: dict) -> str:
     return modo(estado)
 
 
-DE_NEGOCIACIONES = ('buscador_screen', 'favoritos_screen', 'ofertas_screen', 'historial_pases_screen', 'ojeador_screen', 'negociacion_screen')
+DE_NEGOCIACIONES = ('buscador_screen', 'mira_screen', 'favoritos_screen', 'ofertas_screen', 'historial_pases_screen', 'ojeador_screen', 'negociacion_screen')
 
 
 def base(nombre_pantalla: str, estado: dict) -> str:
@@ -137,6 +138,8 @@ def texto_teclado(nombre_pantalla: str, estado: dict) -> str:
             return "↑ ↓ Elegir · Enter Abrir · ESC Cerrar"
         if estado.get('comparar'):
             return "Clic Elegir · Tab Plantilla o favoritos · RePág AvPág Página · ESC Cerrar"
+        if estado.get('estatus'):
+            return "Tab Su club o el mundo · RePág AvPág Otro club · ESC Cerrar"
         if nombre_pantalla == 'menu':
             paso = str(estado.get('menu_step') or '')
             return ATAJOS['crear_club'] if paso.startswith('club_') else MENU.get(paso) or SIN_LETRERO['menu']

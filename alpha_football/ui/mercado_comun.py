@@ -18,11 +18,12 @@ from alpha_football.ui import manga as M, mundo, navegacion, personajes, vinetas
 logger = logging.getLogger(__name__)
 
 SECCION = 'negociaciones'
-PESTANAS = [('buscador_screen', "Negociar"), ('favoritos_screen', "Favoritos"), ('ofertas_screen', "Ofertas"),
+PESTANAS = [('buscador_screen', "Negociar"), ('mira_screen', "En la mira"), ('ofertas_screen', "Ofertas"),
             ('historial_pases_screen', "Historial"), ('ojeador_screen', "Ojeador")]
 AZUL, AZUL_CLARO, CELESTE = (62, 100, 156), (190, 208, 236), (128, 178, 240)
-LENGUA = {'buscador_screen': M.TINTA, 'favoritos_screen': mundo.MANILA, 'ofertas_screen': M.PAPEL,
+LENGUA = {'buscador_screen': M.TINTA, 'mira_screen': mundo.MANILA, 'ofertas_screen': M.PAPEL,
           'historial_pases_screen': AZUL, 'ojeador_screen': mundo.MANILA}       # las mismas carpetas de la portada
+DENTRO_DE = {'favoritos_screen': 'mira_screen'}      # el tablero de favoritos es una sección de En la mira
 R_ESTADO = pygame.Rect(24, 8, 1070, 48)
 Y_LENGUAS = 62
 R_FILO = pygame.Rect(0, 98, 1280, 6)          # el borde de la carpeta abierta, del color de su lengüeta
@@ -50,7 +51,7 @@ def _limpiar(estado: dict) -> None:
 
 def atender(estado: dict, actual: str, eventos: list) -> tuple:
     """Tab / Mayús+Tab y el clic en una pestaña (LB / RB llegan como ese clic). Devuelve (destino, lo demás)."""
-    claves = [c for c, _t in PESTANAS]
+    claves, actual = [c for c, _t in PESTANAS], DENTRO_DE.get(actual, actual)
     destino, resto = None, []
     for ev in eventos:
         nuevo = None
@@ -170,7 +171,9 @@ def cabecera(screen, estado: dict, actual: str, mouse_pos, r_volver=M.R_VOLVER, 
         pygame.draw.rect(screen, M.PAPEL, R_FILO)
         M.texto(screen, titulo, (r.centerx, r.centery + 2), 30, 'titulo', ancla='center')
         return
-    pendientes = len(estado.get('ofertas_recibidas') or [])
+    from alpha_football import tratos
+    actual = DENTRO_DE.get(actual, actual)
+    pendientes = {'ofertas_screen': len(estado.get('ofertas_recibidas') or []), 'mira_screen': tratos.por_ver(estado)}
     for clave, t in PESTANAS:
         r, aqui = rects_pestanas()[clave], clave == actual
         navegacion.registrar(r, t, pestana='mercado', activa=aqui)
@@ -178,8 +181,8 @@ def cabecera(screen, estado: dict, actual: str, mouse_pos, r_volver=M.R_VOLVER, 
         _lengua(screen, r if aqui else r.move(0, 5), color)
         d = M.texto(screen, t, (r.centerx, r.centery + (2 if aqui else 5)), 30 if aqui else 26, 'titulo',
                     M.TINTA if sum(color) > 380 else M.PAPEL, 'center', r.width - 60)
-        if clave == 'ofertas_screen' and pendientes:
-            M.punto(screen, (d.right + 18, r.centery + 2), pendientes)
+        if pendientes.get(clave):
+            M.punto(screen, (d.right + 18, r.centery + 2), pendientes[clave])
     pygame.draw.rect(screen, LENGUA[actual], R_FILO)
 
 

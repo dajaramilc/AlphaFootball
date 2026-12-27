@@ -511,6 +511,11 @@ def _aplicar_estado_cargado(estado: dict, loaded) -> bool:
             restaurar_cierre(estado)
         except Exception as e_rc:
             logger.error(f"No se pudo restaurar el cierre de temporada: {e_rc}")
+        try:    # las leyendas que se retiraron demasiado pronto vuelven, una sola vez por partida
+            from alpha_football import leyendas
+            leyendas.volver(estado, load_league_teams)
+        except Exception as e_ley:
+            logger.error(f"No se pudieron traer de vuelta las leyendas: {e_ley}")
         # v2.3.7: valores según la región de cada liga (antes los de las ligas de fondo
         # sudamericanas salían a precio europeo) y, en saves viejos, presupuestos
         # realistas para los clubes de la IA (el del user no se toca).

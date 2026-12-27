@@ -51,6 +51,7 @@ ACCION_X = {
     'plantilla_screen': ('T', "Vender"),
     'cantera_screen': ('S', "Subir"),
     'ciudad_screen': ('C', "Construir"),
+    'mira_screen': ('R', "Rechazar"),
     'favoritos_screen': ('Supr', "Quitar"),
     'ojeador_screen': ('F', "Favorito"),
     'correo_screen': ('Supr', "Borrar"),

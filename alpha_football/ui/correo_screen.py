@@ -102,6 +102,9 @@ def _ir(estado: dict, msg: dict) -> Optional[str]:
     estado['volver_notif'] = destino            # v0.4.11.0: VOLVER/ESC regresa a este mensaje
     if destino == 'league_screen':              # el destino es una pestaña del hub
         estado['volver_notif_tab'] = estado.get('hub_tab')
+    if destino == 'mira_screen':
+        from alpha_football.ui import mira_screen
+        mira_screen.mostrar(estado, acc.get('trato'))
     if destino == 'plantilla_screen':           # v0.4.14.1: la plantilla abre con el jugador del mensaje elegido
         j = C.jugador_de(estado, msg)
         plantel = getattr(estado.get('mi_equipo'), 'jugadores', []) or []

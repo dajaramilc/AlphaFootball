@@ -341,6 +341,11 @@ def _avanzar(estado: dict) -> None:
         # user y en las demás ligas los últimos seguían en 1ª la temporada siguiente).
         # v0.4.16.0: el bucle de ascensos y descensos vive en temporadas.py (lo comparte el cierre del otro continente)
         from alpha_football import temporadas as _TS
+        try:   # la historia de cada jugador, con las tablas y los goles de la temporada todavía puestos
+            from alpha_football import estatus as _EST
+            _EST.cerrar_temporada(estado, [lg for lg, _t, _d in _TS.ligas(estado, _paises)], [c for c in campeones_copas.values() if c])
+        except Exception as e_est:
+            logger.error(f"Error sumando la historia de los jugadores: {e_est}")
         estado['_recien_ascendidos'] = []
         _promo = _TS.ascensos_descensos(estado, _paises, temp_anterior)
         user_asc, user_des = _promo['user_asc'], _promo['user_des']

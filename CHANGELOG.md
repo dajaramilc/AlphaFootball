@@ -2,6 +2,46 @@
 
 ## Sin publicar
 
+### El partido, jugada por jugada
+
+- La viñeta del partido ahora dibuja lo que cuenta el relato: 21 formas de llegar (gambeta, pared, filtrado, desborde, córner, robo...) y 20 desenlaces (palo, atajada, despeje, tarjeta...), que se combinan entre sí.
+- Las jugadas importantes parten la viñeta en dos cuadros.
+- Cada gol se cuenta y se ve entero: primero cómo se armó («Doku corre por la banda, levanta el centro y Haaland salta a cabecear») y luego la página del gol con ese mismo remate. El marcador no cambia hasta que entra.
+- Con el partido acelerado, las jugadas también van más rápido.
+
+### Penales
+
+- Cruce de miradas antes del tiro, líneas de velocidad, un instante congelado al pegarle y «¡PUM!». Lo más fuerte queda para el penal que define.
+
+### En la mira
+
+- La pestaña Favoritos de Negociaciones pasa a ser **En la mira**: todas tus ofertas y tratos en una lista, por secciones: favoritos, recibidas, enviadas, concretadas y caídas. Desde ahí respondes, contraofertas, sigues o te retiras.
+- Las negociaciones ya no empiezan de cero: si dejas una a medias o esperas respuesta, al volver a entrar sigue con la misma conversación, la misma cifra y el mismo paso. También después de guardar y cargar.
+- El hub y la pestaña avisan cuando alguien te responde, y el correo de cada respuesta abre En la mira con ese trato ya elegido.
+
+### Fama, cariño y camisetas
+
+- La ficha de cada jugador muestra lo famoso que es en el mundo, cuánto lo quiere su hinchada y cuántas camisetas vende. Al pasar el ratón o seleccionar la casilla, un recuadro dice qué puede hacer para subir.
+- **Camisetas y cariño** (tecla Z en la ficha, o ¿DE QUIÉN? en Finanzas): quién vende más y a quién quieren más en cada club, y los más famosos del mundo.
+- Pecsi, Siuuunaldo y Neymar son leyendas mundiales, un nivel aparte. Cualquiera puede llegar, pero cuesta muchas temporadas en la cima, con títulos, goles y Balones de Oro. La historia no se borra al envejecer.
+- Debajo de ellos hay más leyendas de hoy: Suárez, Modrić, Lewandowski, De Bruyne, Salah, Neuer, Griezmann, Di María, James, Falcao...
+- Las leyendas se retiran más tarde. Si en tu carrera ya se habían ido, vuelven una sola vez a su club, con los años que pasaron.
+- Una estrella mundial que ya está mayor o viene en mal nivel puede aceptar un club más modesto: su último baile.
+- Fichar a una estrella mundial ilusiona a la hinchada y dispara la venta de camisetas, más cuanto más chico es tu club. Vender a un ídolo la enfada.
+- Su fama también decide a qué clubes escucha y si acepta ir al tuyo.
+
+### Economía
+
+- El funcionamiento del club (personal, viajes, luz) cuesta el 25 % de lo que se espera que gane, también en la economía realista. Sale por jornada y los demás clubes también lo pagan.
+
+### Objetivos
+
+- La ventana «?» explica en tres pasos qué te piden, qué te echa y qué pasa si fallas, con los datos de tu club.
+
+### Final del partido
+
+- Al jugar la copa nacional, la pestaña «Copa» muestra su cuadro completo y quién sigue. Antes decía que no jugabas copa si no estabas en una internacional.
+
 ### Licencia
 
 - El juego tiene [licencia propia](LICENSE): código a la vista, uso personal y mods gratis. Solo el autor puede venderlo.

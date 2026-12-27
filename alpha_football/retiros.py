@@ -259,9 +259,11 @@ def procesar_retiros(estado: dict, rng: Optional[random.Random] = None) -> list[
     from alpha_football.mercado_ia import ligas_de_la_partida
     from alpha_football.market import calcular_valor, registrar_region_jugador
     from alpha_football.finanzas import quitar_de_plantilla
+    from alpha_football import estatus, leyendas
     azar = rng or random.Random()
     asignar_nacionalidades(estado)
     datos = estado.setdefault('datos_carrera', {})
+    datos[leyendas.MARCA] = True               # el que se retire desde aquí ya no vuelve
     siguiente_id = int(datos.get('regen_id', 700000) or 700000)
     mi_equipo = estado.get('mi_equipo')
     retiros = []
@@ -272,7 +274,7 @@ def procesar_retiros(estado: dict, rng: Optional[random.Random] = None) -> list[
             reemplazados = []
             for j in list(eq.jugadores):
                 try:
-                    if azar.random() >= prob_retiro(getattr(j, 'edad', 25), getattr(j, 'promedio_nota', 0)):
+                    if azar.random() >= prob_retiro(getattr(j, 'edad', 25), getattr(j, 'promedio_nota', 0)) * estatus.aguante(j):
                         continue
                     regen = generar_regen(j, azar, siguiente_id, usados, pais_club=PAIS_POR_LIGA.get(tipo, ''))
                     siguiente_id += 1

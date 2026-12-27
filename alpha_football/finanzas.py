@@ -182,7 +182,8 @@ def ingreso_anual_camisetas(estado: dict) -> int:
         return 0
     base = base_ingresos(mi, getattr(liga, 'tipo', ''), getattr(liga, 'division', 1) or 1)
     from alpha_football import ciudad      # la tienda y museo (1.0 sin obras)
-    return int(base * CAMISETAS_FRAC * popularidad(estado) / 50.0 * ciudad.factor(estado, 'camisetas'))
+    from alpha_football import estatus     # una estrella mundial dispara la tienda
+    return int(base * CAMISETAS_FRAC * popularidad(estado) / 50.0 * ciudad.factor(estado, 'camisetas') * estatus.tiron(estado, mi))
 
 
 def valor_camisetas(estado: dict) -> int:
@@ -532,7 +533,7 @@ def procesar_jornada(estado: dict, es_local: bool, gf: int, gc: int) -> dict:
         ciudad.revisar_jornada(estado)
     except Exception as e_obra:
         logger.error(f"Error en el mantenimiento de la ciudad: {e_obra}")
-    est_j = ECO.jornada_estricta(estado, n) if ECO.estricta(estado) else {}
+    est_j = ECO.jornada_estricta(estado, n) if ECO.estricta(estado) else {'funcionamiento': ECO.cobrar_funcionamiento(estado, n)}
     estado.pop('aviso_finanzas', None)
     try:   # rescate del presidente (en vez de venta forzada) y cuotas de deuda
         from alpha_football import rescate as _RES
