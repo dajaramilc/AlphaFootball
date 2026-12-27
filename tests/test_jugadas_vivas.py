@@ -19,7 +19,7 @@ screen = T.screen
 
 def _todas():
     """Cada evento posible del motor, con su frase."""
-    f = lambda t: t.format(j='Pérez', d='Gómez', c='Ruiz', eq='X')
+    f = lambda t: t.format(j='Pérez', a='Díaz', d='Gómez', c='Ruiz', eq='X')
     for a in EN._ATAQUE:
         yield from ({'tipo': 'tiro', 'detalle': f"{f(a)} {f(b)}"} for b in EN._FALLO)
         for defensas in EN._FRASES_DEFENSA_POR_POSICION.values():
@@ -39,9 +39,21 @@ def test_el_dibujo_sigue_el_relato():
     assert vistos == set(J.ARRANQUES) | set(J.DESENLACES), (set(J.ARRANQUES) | set(J.DESENLACES)) - vistos
     de = lambda tipo, frase, **k: J.partes({'tipo': tipo, 'detalle': frase, **k})
     assert len({J._busca(J._DICE_ARRANQUE, a.lower(), '?') for a in EN._ATAQUE} - {'?'}) == len(EN._ATAQUE), "cada arranque del relato, su animación"
-    assert de('tiro', "Pérez tira una pared en la frontal y encara... Pérez se enreda con el balon") == ('pared', 'enreda')
+    assert de('tiro', "Pérez tira una pared con Díaz en la frontal y encara... Pérez se enreda con el balon") == ('pared', 'enreda')
     assert de('ocasion', "Córner de Ruiz... El travesaño salva al rival", jugada='corner') == ('corner', 'travesano')
     assert de('penal_fallado', "Penal atajado! El portero adivina el remate de Pérez!") == ('penal', 'vuela')
+    assert de('tiro', "Pérez corre solo tras un pase filtrado de Díaz...", pasador=object())[0] == 'pase'
+    for lista in (EN._GOL_CON_PASE, EN._GOL_SOLO):
+        assert all(g[0] == 'filtrado' or g[0] in J.ARRANQUES for g in lista)
+        assert all((g[0] in ('filtrado', *J.CON_PASE)) == (lista is EN._GOL_CON_PASE) for g in lista)
+    nuevas = [J._busca(J._DICE_ARRANQUE, a.lower(), '?') for a in EN._ATAQUE[EN._N_ATAQUE:]]
+    assert nuevas == ['cambio', 'taco', 'raso', 'lateral', 'saque_largo', 'dos_uno', 'cano', 'sombrero', 'bicicleta', 'ruleta'], nuevas
+    f = lambda t: t.format(j='Pérez', d='Gómez')
+    for tipo, frases, esperadas in (
+            ('tiro', EN._FALLO[EN._N_FALLO:], ['red_lateral', 'al_aire', 'companero']), ('ocasion', EN._PALO[EN._N_PALO:], ['doble_palo']),
+            ('atajada', EN._ATAJADA[EN._N_ATAJADA:], ['punos', 'pie', 'unas', 'doble_atajada']), ('defensa', EN._DEFENSA_POR[4:], ['punos', 'pie', 'unas', 'doble_atajada']),
+            ('defensa', EN._DEFENSA[5:], ['bloqueo', 'chilena_defensa']), ('defensa', EN._DEFENSA_MED[3:], ['bloqueo'])):
+        assert [de(tipo, f(t))[1] for t in frases] == esperadas, (tipo, [de(tipo, f(t)) for t in frases])
     assert de('gol', "GOOOL") == () and de('cambio', "Sale uno") == ()
 
 
@@ -110,8 +122,9 @@ def test_cada_gol_se_arma_y_se_mete_como_se_cuenta():
             assert G.clase_de(ev, 3) == clase and clase in clases, (como, clase)
         v = PV.vineta_previa(ev, ctx)
         assert v and v['partes'][1] is None and '¡GO' not in v['titulo'], (como, clase)
-        if como in ('desborde', 'filtrado'):
-            assert v['mas']['cobrador'][0] is a and v['mas']['at'][0] is j, "el pase es del que asistió y el gol del que lo metió"
+        if pase and como:
+            clave = J.CON_PASE[v['partes'][0]]
+            assert v['mas'][clave][0] is a and v['mas']['at'][0] is j, "el pase es del que asistió y el gol del que lo metió"
         gente = PV._personas(p, v)
         VV.preparar(v, gente)
         for t in range(0, J.ARRANQUES[v['partes'][0]][0] + 600, 150):
@@ -136,6 +149,48 @@ def test_el_motor_cuenta_la_jugada_del_gol():
             if con_pase:
                 assert ev['asistente'].nombre_completo in ev['previa']
     assert vistos > 3, vistos
+
+
+def test_el_pase_cuenta():
+    import random
+    e = T.estado_carrera()
+    T._vivo(e)
+    a, b = e['liga'].equipos[:2]
+    ctx = e['sim_ctx']
+    ja = list(ctx.en_cancha['l'])
+    goles = pases = 0
+    for partido in range(200):
+        random.seed(partido)
+        atacante = random.choice([j for j in ja if j.posicion != 'POR'])
+        for resultado in ('gol', 'tiro', 'atajada', 'defensa'):
+            antes = dict(ctx.asist)
+            ev = EN._evento_jugada(1 + partido % 89, resultado, a, b, atacante, b.jugadores[3], b.jugadores[0], ja, 'l', ctx)
+            sumadas = {k: n - antes.get(k, 0) for k, n in ctx.asist.items() if n != antes.get(k, 0)}
+            if ev['tipo'] == 'gol':
+                goles += 1
+                assert 'pasador' not in ev
+                como, asis = ev.get('como'), ev['asistente']
+                assert sumadas == ({id(asis): 1} if asis is not None else {}), "la asistencia es del que dio el pase"
+                if not como:
+                    continue
+                assert (asis is not None) == (como == 'filtrado' or como in J.CON_PASE), ev['detalle']
+                v = PV.vineta_previa(ev, ctx)
+                if asis is None:
+                    assert v['partes'][0] not in J.CON_PASE
+                    continue
+                pases += 1
+                assert any(x is asis for x in ja) and asis is not atacante and asis.nombre_completo in ev['previa']
+                assert ev['asistente_id'] == asis.id and v['mas'][J.CON_PASE[v['partes'][0]]][0] is asis, (como, ev['detalle'])
+            else:
+                assert not sumadas
+                v = PV.vineta_de(ev, ctx)
+                uno, p = v['partes'][0], ev.get('pasador')
+                if p is None:
+                    assert uno not in J.CON_PASE, (uno, ev['detalle'])
+                else:
+                    assert any(x is p for x in ja) and p is not atacante and p.nombre_completo in ev['detalle']
+                    assert uno in J.CON_PASE and v['mas'][J.CON_PASE[uno]][0] is p, (uno, ev['detalle'])
+    assert goles >= 180 and pases > 80, (goles, pases)
 
 
 def test_ni_el_marcador_ni_el_relato_adelantan_el_gol():
