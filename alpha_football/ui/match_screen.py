@@ -450,7 +450,7 @@ def _cambiar_mentalidad_en_vivo(estado: dict, user_eq: Any, local: Any, visitant
 
 
 MINUTOS_BANCA = 5        # cada cuánto vuelve a mirar el segundo entrenador aunque no pase nada
-MINUTOS_AVISO_PLAN = 5   # lo que dura el «¡Cambiaron!»
+MINUTOS_AVISO_PLAN = 8   # lo que dura el «¡Cambiaron!» con lo que él vio
 
 
 def _banca(estado: dict, user_eq: Any, local: Any, visitante: Any, minuto: int) -> Optional[dict]:
@@ -459,14 +459,16 @@ def _banca(estado: dict, user_eq: Any, local: Any, visitante: Any, minuto: int) 
     if lado is None or ctx is None:
         return None
     gl, gv = estado.get('sim_goles_l', 0), estado.get('sim_goles_v', 0)
-    marca = (id(ctx), gl, gv, minuto // MINUTOS_BANCA, repr(ctx.planes), repr(ctx.estilos), repr(getattr(user_eq, 'ordenes', None)),
+    usados = int(estado.get('sim_consejos', 0) or 0)
+    marca = (id(ctx), usados, gl, gv, minuto // MINUTOS_BANCA, repr(ctx.planes), repr(ctx.estilos), repr(getattr(user_eq, 'ordenes', None)),
              user_eq.estilo_dt, getattr(getattr(user_eq, 'alineacion_activa', None), 'formacion', ''),
              tuple(id(j) for l in 'lv' for j in ctx.en_cancha.get(l, [])))
     guardada = estado.get('sim_banca')
     if not guardada or guardada['marca'] != marca:
-        from alpha_football import ordenes
+        from alpha_football import ciudad, ordenes
         try:
-            datos = ordenes.banca(ctx, local, visitante, lado, gl - gv if lado == 'l' else gv - gl, minuto)
+            datos = ordenes.banca(ctx, local, visitante, lado, gl - gv if lado == 'l' else gv - gl, minuto,
+                                  ciudad.nivel_analisis(estado), usados)
         except Exception as e:
             logger.error(f"El segundo entrenador se quedó callado: {e}", exc_info=True)
             datos = {'lectura': ["No les encuentro nada raro."], 'consejos': []}
@@ -481,6 +483,7 @@ def _hacer_caso(estado: dict, user_eq: Any, local: Any, visitante: Any, i: int, 
     if i >= len(lista):
         return
     ordenes.aplicar(user_eq, lista[i]['cambio'])
+    estado['sim_consejos'] = int(estado.get('sim_consejos', 0) or 0) + 1
     _resimular(estado, local, visitante, user_eq, minuto)
     linea = f"Min {minuto}: » DT: {lista[i]['titulo']}"
     estado.setdefault('sim_comentarios', []).append(linea)
@@ -821,7 +824,7 @@ _CLAVES_SIM = ('sim_resultado', 'sim_eventos', 'sim_desarrollo', 'sim_desarrollo
                'sim_cambio_forzado', 'sim_cambio_sel', 'postpartido', 'postpartido_tab', 'postpartido_scroll',
                'sim_penales_resuelto', 'sim_penales_marcador', 'sim_penales_gana_user', 'sim_penales_sel',
                'sim_penales_secuencia', 'sim_penales_cobradores_l', 'sim_penales_cobradores_v',
-               'sim_ment', 'sim_rival_abierto', 'sim_filas', 'sim_vineta', 'sim_gol_desde', 'sim_gol_vineta', 'sim_gol_espera', 'sim_gol_previa', 'sim_banca', 'sim_cambio_pedido', 'sim_cambiaron', 'sim_descanso_equipo',
+               'sim_ment', 'sim_rival_abierto', 'sim_filas', 'sim_vineta', 'sim_gol_desde', 'sim_gol_vineta', 'sim_gol_espera', 'sim_gol_previa', 'sim_banca', 'sim_consejos', 'sim_observa', 'sim_cambio_pedido', 'sim_cambiaron', 'sim_descanso_equipo',
                'sim_penales_cursor', 'sim_charla', 'sim_charla_final', 'sim_entrada', 'sim_tanda', 'sim_pausado', 'sim_pausado_desde',
                'sim_pausado_visto', 'sim_sonido')   # la mentalidad de la IA no pasa al marcador del próximo partido
 
@@ -1422,7 +1425,9 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                         elif tipo in ('caotico', 'poseidos'):
                             detalle = f"(!) {detalle}"   # v4.1.0: sin emoji (la fuente no lo tiene)
                         elif tipo == 'plan' and lado_ev != _lado_user(local, user_eq):
-                            estado['sim_cambiaron'] = minuto      # el recuadro del segundo entrenador avisa
+                            from alpha_football.ordenes import observacion
+                            estado['sim_cambiaron'] = minuto      # el recuadro del segundo entrenador avisa y dice qué vio
+                            estado['sim_observa'] = observacion(e.get('cambio') or {'': 0})
                         elif tipo == 'mentalidad':
                             # v2.5.0: la IA cambió de mentalidad (se ve en el marcador).
                             estado.setdefault('sim_ment', {})[e.get('equipo_id')] = e.get('mentalidad')

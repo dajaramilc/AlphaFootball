@@ -319,9 +319,9 @@ def previa_tactica(estado: dict, local, visitante, lado_user: str, match_mode: s
     """Lo que espera el cuerpo técnico, con el mismo ambiente y el mismo plan del partido: {'esperamos': [frases],
     'podria': [lo que podría hacerles daño], 'cuidar': [lo que podría ahorrarnos sustos]}. Es una apuesta: nunca se
     afirma que algo les hace daño."""
-    from alpha_football import ambiente, ordenes
+    from alpha_football import ambiente, ciudad, ordenes
     amb = ambiente.para_partido(estado, local, visitante, match_mode)
-    datos = ordenes.previa(local, visitante, lado_user, amb)
+    datos = ordenes.previa(local, visitante, lado_user, amb, ciudad.nivel_analisis(estado))
     vispera = amb.linea_vispera()
     mio = local if lado_user == 'l' else visitante
     plan = ordenes.plan(mio, mio.estilo_dt)

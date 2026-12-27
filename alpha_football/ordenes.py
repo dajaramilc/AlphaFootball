@@ -364,7 +364,9 @@ def ordenadas(yo: tuple, otro: tuple, ventaja: int = 0, minuto: int = 0) -> list
 
 
 # ── El DT rival ──────────────────────────────────────────────────────────────
-MINUTOS_DT = (24, 46, 58, 70, 81)       # cuándo mira la pizarra
+MINUTOS_DT = (14, 26, 46, 56, 65, 74, 83)       # cuándo mira la pizarra
+DESCANSO = 46                           # en el vestuario hay tiempo de pensar: casi siempre sale con algo distinto
+CAPAZ_DESCANSO = 0.92
 MEJORA_DT = 0.035                       # menos que esto no vale la pena
 EXIGE = {'roles': 3.0, 'zonas': 2.0}     # en pleno partido, cambiar un encargo o un bloque pide bastante más
 PROB_LOCURA = 0.12                      # y a veces inventa algo que no está en ningún libreto
@@ -427,14 +429,15 @@ def plan_inicial(equipo: Any, rival: Any, estilo: str, estilo_rival: str, once: 
 
 def decidir(yo: tuple, otro: tuple, ventaja: int, minuto: int, capaz: float, azar: Any = random) -> Optional[dict]:
     """El cambio que hace el DT rival en este minuto, o None si se queda igual."""
-    if azar.random() >= capaz:
+    descanso = minuto == DESCANSO
+    if azar.random() >= (max(capaz, CAPAZ_DESCANSO) if descanso else capaz):
         return None
     lista = ordenadas(yo, otro, ventaja, minuto)
     if azar.random() < PROB_LOCURA:
         return azar.choice(lista)[1]
     buenas = [x for x in lista if x[0] >= MEJORA_DT * EXIGE.get(next(iter(x[1])), 1)]
     if not buenas:
-        return None
+        return lista[0][1] if descanso and lista and lista[0][0] > 0 else None
     return buenas[0][1] if azar.random() < capaz else azar.choice(buenas[:3])[1]
 
 
@@ -565,13 +568,74 @@ def _porque(cambio: dict, p: dict, mio: dict) -> str:
     return "nos conviene"
 
 
-def consejos(yo: tuple, otro: tuple, ventaja: int = 0, minuto: int = 0, n: int = 2) -> list:
+MAX_CONSEJOS = 5                        # veces que le puedes hacer caso en un partido
+ACIERTA = (0.35, 0.5, 0.65, 0.8, 0.95)  # qué tan seguido da con lo mejor, según el nivel de la Sala de análisis
+_OBSERVA = {
+    ('linea', 1): "Adelantaron la línea: hay espacio a su espalda.", ('linea', 0): "Pusieron la línea a media altura: ya no hay tanto espacio.",
+    ('linea', -1): "Se metieron atrás: va a costar entrar.",
+    ('presion', 1): "Ahora muerden arriba: cuidado al salir jugando, pero se van a cansar.", ('presion', 0): "Aflojaron la presión: podemos salir más tranquilos.",
+    ('presion', -1): "Ya no presionan: nos regalan el balón y esperan.",
+    ('ritmo', 1): "Van a buscar el balón largo: ojo a la espalda de los centrales.", ('ritmo', 0): "Volvieron a un ritmo normal.",
+    ('ritmo', -1): "Van a tocar con paciencia: toca correr detrás del balón.",
+    ('ancho', 1): "Abrieron la cancha: los laterales van a tener trabajo.", ('ancho', 0): "Recogieron a los extremos.",
+    ('ancho', -1): "Se cierran por el centro: las bandas quedan más libres.",
+    ('contra', 1): "Salen volando cuando la roban: no perdamos el balón arriba.", ('contra', 0): "Ya no salen tan rápido a la contra.",
+    ('contra', -1): "Van a guardar el balón.",
+    ('entradas', 1): "Vienen a meter la pierna: cuidado con los tobillos.", ('entradas', 0): "Bajaron la pierna en las entradas.",
+    ('entradas', -1): "Entran con cuidado: encarémoslos.",
+}
+
+
+def observacion(cambio: dict) -> str:
+    """Lo que ve tu segundo entrenador cuando el rival cambia algo, dicho para nosotros."""
+    k, v = next(iter(cambio.items()))
+    if k == 'ataque':
+        return f"Ahora cargan por su {_banda(v)}: reforcemos nuestra {_banda(-v)}." if v else "Volvieron a atacar por todos lados."
+    if k == 'defensa':
+        return f"Refuerzan su banda {_banda(v)}: entremos por la otra." if v else "Repartieron otra vez la defensa."
+    if k == 'zonas':
+        c, h, pone = cambio['_bloque']
+        donde = f"por nuestra {_banda(-c)}" if c else "por el centro"
+        return f"Nos presionan {donde}: saquemos el balón por otro lado." if pone else f"Dejaron de presionar {donde}: por ahí hay aire."
+    if k == 'roles':
+        nombre, rol = cambio['_papel']
+        return f"Le cambiaron el encargo a {nombre}: no lo pierdan de vista." if rol else f"{nombre} vuelve a jugar normal."
+    if k == 'marca':
+        return f"Le pusieron marca personal a {v[1]}: busquemos a otro." if v else "Soltaron la marca personal."
+    if k == 'sin_balon':
+        return f"Sin el balón se paran {v}: van a dejar otros espacios." if v else "Volvieron a su dibujo de siempre."
+    return _OBSERVA.get((k, v), "Movieron la pizarra: atentos.")
+
+
+def _con_errores(lista: list, acierta: float, azar: Any) -> list:
+    """`lista` como la ve un cuerpo técnico que no siempre da con lo mejor: [(mejora que cree ver, cambio)]. Si no hay nada que mejorar, lo sabe."""
+    if not lista or lista[0][0] < 0.015:
+        return []
+    quedan, dudas = [x for x in lista if x[0] >= 0.015], [x for x in lista if -0.03 < x[0] < 0.015][:3]
+    res = []
+    while quedan and len(res) < 6:
+        x = quedan[0]
+        if azar.random() >= acierta:
+            real_, cambio = x = azar.choice(quedan[1:6] + dudas or quedan)
+            res.append((max(0.02, real_ + azar.uniform(0, 0.08)), cambio))
+        else:
+            res.append(x)
+        quedan, dudas = [y for y in quedan if y is not x], [y for y in dudas if y is not x]
+    return res
+
+
+def consejos(yo: tuple, otro: tuple, ventaja: int = 0, minuto: int = 0, n: int = 2, nivel: Optional[int] = None,
+             semilla: str = '') -> list:
     """
     [{'cambio', 'titulo', 'porque', 'mejora'}] lo que más nos ayudaría ahora, de verdad según el motor. `mejora` es
-    1 a 3 (cuánto pesa). Vacío = vamos bien así.
+    1 a 3 (cuánto pesa). Vacío = vamos bien así. Con `nivel` (el de la Sala de análisis) puede equivocarse, y también en
+    cuánto pesa; con la misma `semilla` siempre piensa lo mismo.
     """
     res, vistas = [], set()
-    for mejora, cambio in ordenadas(yo, otro, ventaja, minuto):
+    lista = ordenadas(yo, otro, ventaja, minuto)
+    if nivel is not None:
+        lista = _con_errores(lista, ACIERTA[max(1, min(len(ACIERTA), int(nivel))) - 1], random.Random(semilla))
+    for mejora, cambio in lista:
         k, v = next(iter(cambio.items()))
         if mejora < 0.015 or len(res) >= n:
             break
@@ -613,7 +677,7 @@ def preparar(ctx: Any, local: Any, visitante: Any, lado_user: Optional[str]) -> 
         logging.getLogger(__name__).error(f"El rival sale sin plan propio: {e}")
 
 
-def previa(local: Any, visitante: Any, lado_user: str, ambiente: Any) -> dict:
+def previa(local: Any, visitante: Any, lado_user: str, ambiente: Any, nivel: Optional[int] = None) -> dict:
     """Lo que el cuerpo técnico espera del rival: {'lectura': [...], 'puede_doler': [...]}. Es el mismo plan con
     el que saldrá, salvo que cambies tus órdenes antes del pitazo (te está mirando)."""
     from alpha_football.engine import _once_titular
@@ -622,16 +686,18 @@ def previa(local: Any, visitante: Any, lado_user: str, ambiente: Any) -> dict:
                        auto_l=lado_user != 'l', auto_v=lado_user != 'v')
     ctx.ambiente = ambiente
     preparar(ctx, local, visitante, lado_user)
-    return banca(ctx, local, visitante, lado_user, 0, 0)
+    return banca(ctx, local, visitante, lado_user, 0, 0, nivel)
 
 
-def banca(ctx: Any, local: Any, visitante: Any, lado_user: str, ventaja: int, minuto: int) -> dict:
+def banca(ctx: Any, local: Any, visitante: Any, lado_user: str, ventaja: int, minuto: int, nivel: Optional[int] = None,
+          usados: int = 0) -> dict:
     """El segundo entrenador: {'lectura': cómo juegan ellos, 'consejos': qué cambiar, 'puede_doler': en frases}."""
     from alpha_football.engine import _lado_plan
     otro = 'v' if lado_user == 'l' else 'l'
     mio, suyo = (local, visitante) if lado_user == 'l' else (visitante, local)
     yo, el = _lado_plan(ctx, lado_user, mio), _lado_plan(ctx, otro, suyo)
-    lista = consejos(yo, el, ventaja, minuto)
+    clave = getattr(ctx.ambiente, 'clave', '') or f"{local.nombre}|{visitante.nombre}"
+    lista = [] if usados >= MAX_CONSEJOS else consejos(yo, el, ventaja, minuto, nivel=nivel, semilla=f"banca|{clave}|{usados}|{minuto // 15}")
     return {'lectura': lectura(el[1], el[2], yo[3]), 'consejos': lista,
             'puede_doler': [f"{c['titulo']}: {c['porque']}." for c in lista]}
 

@@ -923,6 +923,8 @@ def de(ev: dict, ctx, lado: str, n: int) -> dict:
     at = at or _uno_de(ctx, la, ('DEL', 'MED'), [], n)
     df = quien if tipo in ('defensa', 'amarilla', 'roja') else ev.get('defensor')
     po = quien if tipo == 'atajada' else ev.get('portero') or _uno_de(ctx, ld, ('POR',), [])
+    if tipo == 'defensa' and dos[1] in ('doble_atajada', 'punos', 'pie', 'unas', 'vuela', 'achica', 'bloca'):
+        po = quien                                                  # la ataja el que nombra el relato
     df = df if df is not None and df is not po else _uno_de(ctx, ld, ('DEF', 'MED'), [], n)
     otro_df = _uno_de(ctx, ld, ('DEF', 'MED'), [df], n + 1)
     gente = {'at': (at, la), 'df': (df, ld), 'po': (po, ld), 'otro': (otro_df, ld), 'tercero': (_uno_de(ctx, ld, ('DEF', 'MED'), [df, otro_df], n + 2), ld),
@@ -931,7 +933,7 @@ def de(ev: dict, ctx, lado: str, n: int) -> dict:
     if pasa is not None and dos[0] in CON_PASE:
         gente[CON_PASE[dos[0]]] = (pasa, la)
     if dos[1] == 'companero':
-        gente['compa'] = (_uno_de(ctx, la, ('DEL', 'MED'), [at, pasa], n + 1), la)
+        gente['compa'] = (_uno_de(ctx, la, ('DEL', 'MED'), [at, pasa], n + 1) or _uno_de(ctx, la, ('DEF', 'MED', 'DEL'), [at, pasa], n + 1), la)
     # solo la que sale en esta jugada: cada una hay que pintarla
     sobra = {'otro': ('gambeta', 'descaro', 'libre'), 'tercero': ('libre',), 'socio': ('pared',), 'cobrador': tuple(k for k, v in CON_PASE.items() if v == 'cobrador')}
     mas = {k: q for k, q in gente.items() if q[0] is not None and (k not in sobra or dos[0] in sobra[k])}

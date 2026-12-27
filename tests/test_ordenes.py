@@ -163,9 +163,35 @@ def test_el_dt_rival_se_adapta():
     nb, nm = sum(map(len, buenos)), sum(map(len, malos))
     print("   cambios de pizarra en 60 partidos: DT de 90:", nb, "· DT de 20:", nm)
     assert iguales, "el estado revelado tiene que terminar igual al simulado"
-    assert nb > nm > 0 and nb / 60 <= 4
+    assert nb > nm > 0 and nb / 60 <= 5.5
     textos = {e['detalle'] for p in buenos for e in p}
     assert len(textos) > 4 and all(t.startswith("Don Pizarra ") for t in textos)
+
+
+def test_en_el_descanso_casi_siempre_cambia():
+    planes, _ = _partido_user(40)
+    n = sum(any(e['minuto'] == O.DESCANSO for e in p) for p in planes)
+    print("   cambia en el descanso con un DT de 40:", n, "de 60")
+    assert n >= 48
+    assert all(O.observacion(e['cambio']) for p in planes for e in p)
+
+
+def test_la_sala_de_analisis_lo_hace_mas_certero():
+    a, b = gemelos()
+    acierta = {}
+    for nivel in (1, 3, 5):
+        bien = total = 0
+        for eb in O.PLAN_ESTILO:
+            b.estilo_dt = eb
+            mejor = O.consejos(lado(a), lado(b), n=1)
+            for i in range(60 if mejor else 0):
+                c = O.consejos(lado(a), lado(b), n=1, nivel=nivel, semilla=str(i))
+                assert c == O.consejos(lado(a), lado(b), n=1, nivel=nivel, semilla=str(i))
+                bien += c[0]['titulo'] == mejor[0]['titulo']
+                total += 1
+        acierta[nivel] = bien / total
+    print("   da con lo mejor:", acierta)
+    assert acierta[1] < acierta[3] < acierta[5] and acierta[1] < .5 and acierta[5] > .88
 
 
 def test_entre_clubes_de_la_ia_no_hay_pizarra():

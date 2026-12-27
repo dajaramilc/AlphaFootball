@@ -595,7 +595,7 @@ def _dos_renglones(screen, r: pygame.Rect, tecla: str, uno: str, dos: str, encim
             M.texto(screen, ln, (r.centerx, r.centery + dy), 16, 'negrita', color, 'center', r.width - 8)
 
 
-def segundo_entrenador(screen, banca: Optional[dict], cambiaron: bool, mouse_pos) -> None:
+def segundo_entrenador(screen, banca: Optional[dict], cambiaron: bool, mouse_pos, usados: int = 0, observa: str = '') -> None:
     """Lo que ve el de al lado en el banco: cómo juegan ellos y hasta dos consejos con su botón (teclas 6 y 7)."""
     z = R_SEGUNDO
     M.vineta(screen, z, borde=2)
@@ -603,13 +603,20 @@ def segundo_entrenador(screen, banca: Optional[dict], cambiaron: bool, mouse_pos
     pygame.draw.rect(screen, M.ROJO if cambiaron else M.TINTA, cab)
     M.texto(screen, "¡Cambiaron! Ojo con esto" if cambiaron else "Tu segundo entrenador", (cab.x + 12, cab.centery), 18, 'negrita', M.PAPEL, 'midleft')
     x, ancho = z.x + 12, z.width - 24
+    from alpha_football.ordenes import MAX_CONSEJOS
+    if banca is not None:
+        M.texto(screen, f"Consejos {usados}/{MAX_CONSEJOS}", (cab.right - 14, cab.centery), 16, 'texto', M.PAPEL, 'midright')
     if banca is None:
         M.parrafo(screen, "Hoy miras desde la tribuna: nadie te pide consejo.", (x, cab.bottom + 12, ancho, 60), 17, 'texto', M.GRIS)
         return
-    ls, px = M.lineas_que_caben(" ".join(banca['lectura'][:2]), ancho, 16, 'texto', 2, 14)
+    ls, px = M.lineas_que_caben(observa if cambiaron and observa else " ".join(banca['lectura'][:2]), ancho, 16, 'texto', 2, 14)
     for i, ln in enumerate(ls):
         M.texto(screen, ln, (x, cab.bottom + 14 + i * 18), px, 'texto', M.TINTA, 'midleft', ancho, 13)
     pygame.draw.line(screen, M.TINTA, (x, z.y + 76), (z.right - 13, z.y + 76), 2)
+    if usados >= MAX_CONSEJOS:
+        M.texto(screen, "Ya te dije todo.", (z.centerx, z.y + 124), 32, 'titulo', M.TINTA, 'center')
+        M.texto(screen, f"Fueron {MAX_CONSEJOS} consejos. Ahora decides tú.", (z.centerx, z.y + 156), 17, 'texto', M.GRIS, 'center')
+        return
     if not banca['consejos']:
         M.texto(screen, "Vamos bien así.", (z.centerx, z.y + 124), 32, 'titulo', M.TINTA, 'center')
         M.texto(screen, "No toques nada, jefe.", (z.centerx, z.y + 156), 17, 'texto', M.GRIS, 'center')
@@ -674,7 +681,7 @@ def panel(screen, estado: dict, local, visitante, mouse_pos, con_equipo: bool, m
     else:
         for r, t in ((R_TACTICA, "Táctica (T)"), (R_RIVAL, "Rival (R)")):
             M.boton(screen, r, t, activo=False, px=19, registrar=False)
-    segundo_entrenador(screen, banca if con_equipo else None, cambiaron, mouse_pos)
+    segundo_entrenador(screen, banca if con_equipo else None, cambiaron, mouse_pos, int(estado.get('sim_consejos', 0) or 0), estado.get('sim_observa') or '')
     cambio_sugerido(screen, cambio if con_equipo else None, subs, mouse_pos, estado['sim_ctx'].tope_cambios)
     pygame.draw.rect(screen, M.PAPEL, R_NUMEROS)
     filas = estadisticas(estado.get('sim_eventos_procesados', []), estado.get('sim_ctx'))

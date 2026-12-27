@@ -699,7 +699,7 @@ _GOL_SOLO: list[tuple] = [
     ("zapatazo", "lejos", "{j} la ve picando en la frontal y toma vuelo..."),
     ("giro", "rincon", "{j} recibe de espaldas, gira sobre su marca y mira el arco..."),
     ("cano", "cruzado", "{j} le hace un caño al defensa y entra al área..."),
-    ("sombrero", "volea", "{j} le hace un sombrero al defensa y no la deja caer..."),
+    ("sombrero", "cruzado", "{j} le hace un sombrero al defensa y se va derecho al arco..."),
     ("bicicleta", "angulo", "{j} amaga con una bicicleta, sale de su marca y apunta..."),
     ("ruleta", "rincon", "{j} pisa la pelota, gira en ruleta y mira el arco..."),
 ]
@@ -717,16 +717,18 @@ _GOL_CIERRE_DE: dict = {            # además de los de arriba, los que solo sir
 }
 
 
-def _portero_de(ja: list):
-    return next((j for j in ja if getattr(j, "posicion", "") == "POR"), None)
+def _portero_de(ja: list, ctx: Any = None):
+    """El que está en el arco; sin saber los puestos, el primero que sea portero."""
+    from alpha_football.partido_ctx import clave
+    puestos = getattr(ctx, "puestos", None) or {}
+    return next((j for j in ja if puestos.get(clave(j)) == "POR"), None) or next((j for j in ja if getattr(j, "posicion", "") == "POR"), None)
 
 
-def _contar_gol(ev: dict, goleador, asistente, equipo, ja: list = ()):
+def _contar_gol(ev: dict, goleador, asistente, equipo, portero=None):
     """La jugada entera de un gol: cómo llegó la pelota y con qué la metió, según haya habido pase o no. Con su propio azar: contar el gol
     no puede cambiar lo que pasa después en el partido. Devuelve quién dio el pase (en el pelotazo, el portero)."""
     azar = random.Random(f"gol|{ev.get('minuto')}|{goleador.nombre_completo}|{ev['detalle']}|{getattr(asistente, 'nombre_completo', '')}")
     # el pelotazo es del portero y solo sale donde no había asistente: quitársela a uno de campo movería su nota (y los cambios)
-    portero = _portero_de(ja)
     saque = [g for g in _GOL_CON_PASE if g[0] == "saque_largo"]
     if asistente is not None:
         jugadas = [g for g in _GOL_CON_PASE if g not in saque]
@@ -948,12 +950,12 @@ def _emitir_narrativa(
         print(f"{pfx} | " + _frase_defensa(defensor))
 
 
-def _armar_ataque(plantilla: str, atacante, ja: list, azar) -> tuple:
+def _armar_ataque(plantilla: str, atacante, ja: list, azar, ctx=None) -> tuple:
     """(frase, quién da el pase) de cómo llegó una jugada que no fue gol; None si nadie se la pasa."""
     pasador = None
     if "{a}" in plantilla:
         if "desde su arco" in plantilla:
-            pasador = _portero_de(ja)
+            pasador = _portero_de(ja, ctx)
         else:
             cands = [j for j in ja if j is not atacante and getattr(j, "posicion", "") in ("MED", "DEL")]
             cands = cands or [j for j in ja if j is not atacante and getattr(j, "posicion", "") != "POR"]
@@ -995,7 +997,8 @@ def _evento_jugada(minuto: int, resultado: str, eq_a, eq_d, atacante, defensor, 
         frases = _PENAL_GOL if ev["penal"] else _GOL
         ev["detalle"] = random.choice(frases).format(j=atacante.nombre_completo, eq=eq_a.nombre)
         if jugada:
-            ev["detalle"] = f"{nb} {ev['detalle']}"
+            remate = _GOL_CIERRE + (_GOL_CIERRE_DE["cabezazo"] * 2 if jugada != "libre" else [])     # el cierre dice lo mismo que el dibujo
+            ev["detalle"] = f"{nb} {azar.choice(remate).format(j=atacante.nombre_completo, eq=eq_a.nombre)}"
             ev["previa"] = nb
         asistente = pasador = None
         if jugada in ("corner", "centro"):
@@ -1007,7 +1010,7 @@ def _evento_jugada(minuto: int, resultado: str, eq_a, eq_d, atacante, defensor, 
         ev["asistente"] = asistente
         ev["asistente_id"] = getattr(asistente, "id", None)
         if not jugada and not ev["penal"]:
-            asistente = _contar_gol(ev, atacante, asistente, eq_a, ja)
+            asistente = _contar_gol(ev, atacante, asistente, eq_a, _portero_de(ja, ctx))
             ev["asistente"], ev["asistente_id"] = asistente, getattr(asistente, "id", None)
         if asistente is not None:
             ev["detalle"] += f" (asist. {getattr(asistente, 'apellido', '')})"
@@ -1030,13 +1033,13 @@ def _evento_jugada(minuto: int, resultado: str, eq_a, eq_d, atacante, defensor, 
         else:
             random.choice(_FALLO[:_N_FALLO])
             if nb is None:
-                nb, pasador = _armar_ataque(azar.choice(_ATAQUE), atacante, ja, azar)
+                nb, pasador = _armar_ataque(azar.choice(_ATAQUE), atacante, ja, azar, ctx)
             ev["detalle"] = f"{nb} {azar.choice(_FALLO).format(j=atacante.nombre_completo)}"
     else:
         ev.update(tipo="defensa", jugador=defensor, jugador_id=getattr(defensor, "id", None),
                   atacante=atacante, equipo_id=eq_d.id, lado=lado_d)
         if nb is None:
-            nb, pasador = _armar_ataque(azar.choice(_ATAQUE), atacante, ja, azar)
+            nb, pasador = _armar_ataque(azar.choice(_ATAQUE), atacante, ja, azar, ctx)
         ev["detalle"] = f"{nb} " + _frase_defensa(defensor, azar)
     if pasador is not None:
         ev["pasador"] = pasador

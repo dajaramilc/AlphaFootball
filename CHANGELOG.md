@@ -4,10 +4,17 @@
 
 ### El partido, jugada por jugada
 
-- La viñeta del partido ahora dibuja lo que cuenta el relato: 31 formas de llegar (gambeta, pared, filtrado, desborde, córner, robo...) y 30 desenlaces (palo, atajada, despeje, tarjeta...), que se combinan entre sí.
+- La viñeta del partido ahora dibuja lo que cuenta el relato: 33 formas de llegar (gambeta, pared, filtrado, desborde, córner, robo...) y 30 desenlaces (palo, atajada, despeje, tarjeta...), que se combinan entre sí.
 - Las jugadas importantes parten la viñeta en dos cuadros.
 - Cada gol se cuenta y se ve entero: primero cómo se armó («Doku corre por la banda, levanta el centro y Haaland salta a cabecear») y luego la página del gol con ese mismo remate. El marcador no cambia hasta que entra.
 - Con el partido acelerado, las jugadas también van más rápido.
+
+### Tu segundo entrenador y el rival
+
+- Puedes hacerle caso cinco veces por partido; el recuadro lleva la cuenta.
+- Cuánto acierta depende de la Sala de análisis: 35 % en el nivel 1, 50, 65, 80 y 95 % en el nivel 5. Lo mismo vale para lo que dice antes del partido.
+- Cuando el rival cambia algo, te dice qué cambió y qué significa para ti. Eso no gasta consejos.
+- El técnico rival mueve la pizarra más seguido, y en el descanso casi siempre.
 
 ### Penales
 

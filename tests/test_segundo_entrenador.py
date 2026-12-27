@@ -105,6 +105,20 @@ def test_hacerle_caso_con_tecla_clic_y_control():
     _con_banca([CONSEJO, {**CONSEJO, 'cambio': {'ritmo': 1}, 'titulo': "Balón largo a la espalda"}], prueba)
 
 
+def test_cinco_por_partido_y_despues_calla():
+    e, _lado = _partido()
+    e['sim_consejos'] = O.MAX_CONSEJOS - 1
+    def prueba(_llamadas):
+        _cuadro(e, _tecla(pygame.K_6))
+        assert e['sim_consejos'] == O.MAX_CONSEJOS and e['mi_equipo'].ordenes == CAMBIO
+    _con_banca([CONSEJO], prueba)
+    _cuadro(e)
+    assert not any(b['rect'] in PV.rects_consejo() for b in navegacion._cuadro.blancos)
+    antes = dict(e['mi_equipo'].ordenes)
+    _cuadro(e, _tecla(pygame.K_6))
+    assert e['mi_equipo'].ordenes == antes and e['sim_consejos'] == O.MAX_CONSEJOS
+
+
 def test_sin_consejos_no_hay_botones():
     def prueba(_llamadas):
         e, _lado = _partido()
@@ -125,6 +139,7 @@ def test_el_plan_del_rival_va_al_relato_y_avisa():
     linea = "Min 11: El DT manda a morder arriba."
     assert linea in e['sim_comentarios'] and e['sim_filas'][linea] == 'plan'
     assert ctx.planes[otro]['presion'] == 1 and e['sim_cambiaron'] == 11
+    assert e['sim_observa'].startswith("Ahora muerden arriba")
     cabecera = (PV.R_SEGUNDO.right - 10, PV.R_SEGUNDO.y + 14)
     _cuadro(e)
     assert screen.get_at(cabecera)[:3] == PV.M.ROJO

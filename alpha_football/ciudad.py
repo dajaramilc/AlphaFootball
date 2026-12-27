@@ -69,7 +69,7 @@ INSTALACIONES = {
                    'niveles': ("Carpa y olla común", "Casa de huéspedes", "Residencia con comedor", "Hotel del club",
                                "Hotel con chef propio")},
     'analisis': {'nombre': "Sala de análisis", 'peso': 0.6,
-                 'hace': "Estudia al próximo rival y da una pequeña ventaja en cada partido.",
+                 'hace': "Estudia al próximo rival, da una pequeña ventaja y hace más certero a tu segundo entrenador.",
                  'niveles': ("Un televisor prestado", "Cuarto de videos", "Sala con pizarra", "Centro de datos",
                              "Cerebro del club")},
     'plaza': {'nombre': "Plaza del hincha", 'peso': 0.6,
@@ -252,6 +252,16 @@ def _obra_valida(o) -> bool:
 def nivel(estado: dict, k: str) -> int:
     c = asegurar(estado)
     return c['nivel'][k] if c else 1
+
+
+def nivel_analisis(estado: dict) -> int:
+    """El nivel de la Sala de análisis para tu segundo entrenador. Sin ciudad (torneos, retos), uno intermedio. Nunca falla."""
+    try:
+        c = asegurar(estado)
+        return int(c['nivel']['analisis']) if c else 3
+    except Exception as e:
+        logger.debug(f"ciudad: sin sala de análisis: {e}")
+        return 3
 
 
 def nivel_ref(estado: dict, k: str) -> int:
@@ -941,7 +951,9 @@ def efectos(estado: dict, k: str, n: int) -> list:
     if k == 'residencia':
         return [("Moral por semana", f"+{_coma(x)}"), ("Hasta llegar a", str(MORAL_OBJETIVO))]
     if k == 'analisis':
-        return [("Ventaja en cada partido", f"+{_coma(PASO_RINDE * x * 100)}%"), ("Informe del rival", f"{n} dato{'s' if n > 1 else ''}")]
+        from alpha_football.ordenes import ACIERTA
+        return [("Ventaja en cada partido", f"+{_coma(PASO_RINDE * x * 100)}%"), ("Informe del rival", f"{n} dato{'s' if n > 1 else ''}"),
+                ("Aciertos del segundo entrenador", _pct(ACIERTA[n - 1]))]
     if k == 'plaza':
         return [("Taquilla", f"+{_pct(PASO_PLAZA * x)}"), ("Confianza al mes", f"+{_coma(x)}")]
     if k == 'estadio':
