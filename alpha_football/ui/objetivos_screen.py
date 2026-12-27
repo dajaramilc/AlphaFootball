@@ -343,7 +343,7 @@ def textos_reglas(estado: dict, liga, c: dict) -> dict:
         echan.append("El equipo desciende.")
     falla = []
     if c['tope']:
-        falla.append(f"Pagar más de {FC.dinero(c['tope'])} al año en sueldos. Además, un año sin fichar.")
+        falla.append(f"Pagar más de {FC.dinero(c['tope'])} al año en sueldos. Consecuencia: un año sin fichar.")
     falla.append(f"Cerrar la temporada con menos de {FC.dinero(c['minimo'])} en caja.")
     if credito:
         echan = [echan[-1] + " Eso no lo salva nada."] if D._desciende(estado, n) else []

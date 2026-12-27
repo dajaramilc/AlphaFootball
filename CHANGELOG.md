@@ -25,7 +25,6 @@
 - **Camisetas y cariño** (tecla Z en la ficha, o ¿DE QUIÉN? en Finanzas): quién vende más y a quién quieren más en cada club, y los más famosos del mundo.
 - Pecsi, Siuuunaldo y Neymar son leyendas mundiales, un nivel aparte. Cualquiera puede llegar, pero cuesta muchas temporadas en la cima, con títulos, goles y Balones de Oro. La historia no se borra al envejecer.
 - Debajo de ellos hay más leyendas de hoy: Suárez, Modrić, Lewandowski, De Bruyne, Salah, Neuer, Griezmann, Di María, James, Falcao...
-- Las leyendas se retiran más tarde. Si en tu carrera ya se habían ido, vuelven una sola vez a su club, con los años que pasaron.
 - Una estrella mundial que ya está mayor o viene en mal nivel puede aceptar un club más modesto: su último baile.
 - Fichar a una estrella mundial ilusiona a la hinchada y dispara la venta de camisetas, más cuanto más chico es tu club. Vender a un ídolo la enfada.
 - Su fama también decide a qué clubes escucha y si acepta ir al tuyo.

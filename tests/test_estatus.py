@@ -92,26 +92,10 @@ def test_llega_una_estrella():
     assert correo.bandeja(e)[0]['asunto'].startswith("Locura por Neymar")
 
 
-def test_las_leyendas_se_retiran_tarde_y_vuelven_una_vez():
-    from alpha_football import leyendas as L
-    from alpha_football.ui.menu import load_league_teams
-    e = T.nueva()
-    e['datos_carrera'].pop(L.MARCA, None)
-    clubes = [eq for lg, _d in ES._ligas(e) for eq in lg.equipos]
-    messi = next(j for eq in clubes for j in eq.jugadores if j.apellido == "Pecsi")
-    normal = next(j for eq in clubes for j in eq.jugadores if ES.historia(j) < 50 and j.edad > 33)
-    assert ES.aguante(messi) < .5 and ES.aguante(normal) == 1
-    for eq in clubes:
-        eq.jugadores = [j for j in eq.jugadores if j.apellido != "Pecsi"]
-    e['temporada'] = 2
-    hubo = {j.apellido for j, _c in L.volver(e, load_league_teams)}
-    assert "Pecsi" in hubo and "Siuuunaldo" not in hubo, hubo               # el que sigue jugando no se duplica
-    vuelto = [j for eq in clubes for j in eq.jugadores if j.apellido == "Pecsi"]
-    assert len(vuelto) == 1 and vuelto[0].edad == 40 and vuelto[0].overall < 89
-    ids = [j.id for eq in clubes for j in eq.jugadores]
-    assert ids.count(vuelto[0].id) == 1
-    assert L.volver(e, load_league_teams) == []
-    assert ES.texto_fama(ES.fama(messi, clubes[0], e), ES.historia(messi)) == "Leyenda mundial" and ES.texto_fama(88, 90) == "Leyenda"
+def test_nombres_de_leyenda():
+    assert ES.texto_fama(97, 97) == "Leyenda mundial" and ES.texto_fama(88, 90) == "Leyenda" and ES.texto_fama(88, 40) == "Estrella mundial"
+    m = {x['j'].apellido: x for x in ES.del_mundo(T.nueva())}
+    assert ES.historia(m["Muerdez"]['j']) == 90 <= m["Muerdez"]['fama']
 
 
 def test_los_pases_mueven_la_tienda():

@@ -595,7 +595,6 @@ def _pool(estado: dict, tipo: str) -> dict:
         anios = max(0, temporada - 1)
         if anios and equipos:
             from alpha_football.desarrollo import progresar_pasivo
-            from alpha_football.estatus import aguante
             from alpha_football.retiros import prob_retiro, generar_regen, PAIS_POR_LIGA
             from alpha_football.market import calcular_valor
             rng = random.Random(f"pool-{tipo}-{anios}")   # hash() de un str cambia en cada arranque
@@ -605,7 +604,7 @@ def _pool(estado: dict, tipo: str) -> dict:
                 for _ in range(anios):
                     progresar_pasivo(eq, 1, rng)
                     for idx, j in enumerate(list(eq.jugadores)):
-                        if rng.random() < prob_retiro(getattr(j, 'edad', 25), getattr(j, 'promedio_nota', 0)) * aguante(j):
+                        if rng.random() < prob_retiro(getattr(j, 'edad', 25), getattr(j, 'promedio_nota', 0)):
                             regen = generar_regen(j, rng, siguiente_id, usados,
                                                   pais_club=PAIS_POR_LIGA.get(tipo, ''))
                             siguiente_id += 1

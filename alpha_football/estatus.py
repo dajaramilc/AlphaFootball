@@ -110,11 +110,6 @@ def historia(j: Any) -> float:
     return max(guardada, float(_historico(j.nombre_completo, getattr(j, 'cara', '') or '')))
 
 
-def aguante(j: Any) -> float:
-    """Por cuánto se multiplica su probabilidad de retirarse: una leyenda estira la carrera hasta pasados los 40."""
-    return 1.0 if historia(j) < ESTRELLA or int(j.edad) >= 44 else 0.3 if int(j.edad) <= 41 else 0.6
-
-
 def renombre_normal(media: int) -> float:
     """La fama que da por sí sola esa media, en un club mediano."""
     return _por_media(int(media)) + 6
