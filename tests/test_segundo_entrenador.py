@@ -109,6 +109,7 @@ def test_cinco_por_partido_y_despues_calla():
     e, _lado = _partido()
     e['sim_consejos'] = O.MAX_CONSEJOS - 1
     def prueba(_llamadas):
+        _cuadro(e)
         _cuadro(e, _tecla(pygame.K_6))
         assert e['sim_consejos'] == O.MAX_CONSEJOS and e['mi_equipo'].ordenes == CAMBIO
     _con_banca([CONSEJO], prueba)
@@ -117,6 +118,23 @@ def test_cinco_por_partido_y_despues_calla():
     antes = dict(e['mi_equipo'].ordenes)
     _cuadro(e, _tecla(pygame.K_6))
     assert e['mi_equipo'].ordenes == antes and e['sim_consejos'] == O.MAX_CONSEJOS
+
+
+def test_dos_pulsaciones_juntas_gastan_un_solo_consejo():
+    def prueba(_llamadas):
+        e, _lado = _partido()
+        _cuadro(e, _tecla(pygame.K_6), _tecla(pygame.K_7))
+        assert e['sim_consejos'] == 1 and e['mi_equipo'].ordenes == CAMBIO
+    _con_banca([CONSEJO, {**CONSEJO, 'cambio': {'ritmo': 1}, 'titulo': "Otra cosa"}], prueba)
+
+
+def test_pulsar_seguido_no_pasa_de_cinco():
+    e, _lado = _partido()
+    def prueba(_llamadas):
+        for _ in range(20):
+            _cuadro(e, _tecla(pygame.K_6))
+        assert e['sim_consejos'] == O.MAX_CONSEJOS, e['sim_consejos']
+    _con_banca([CONSEJO], prueba)
 
 
 def test_sin_consejos_no_hay_botones():

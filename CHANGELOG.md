@@ -12,7 +12,7 @@
 ### Tu segundo entrenador y el rival
 
 - Puedes hacerle caso cinco veces por partido; el recuadro lleva la cuenta.
-- Cuánto acierta depende de la Sala de análisis: 35 % en el nivel 1, 50, 65, 80 y 95 % en el nivel 5. Lo mismo vale para lo que dice antes del partido.
+- Cuánto acierta depende de la Sala de análisis: 45 % en el nivel 1, 60, 75, 85 y 95 % en el nivel 5. Lo mismo vale para lo que dice antes del partido.
 - Cuando el rival cambia algo, te dice qué cambió y qué significa para ti. Eso no gasta consejos.
 - El técnico rival mueve la pizarra más seguido, y en el descanso casi siempre.
 

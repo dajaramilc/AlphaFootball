@@ -437,7 +437,7 @@ def decidir(yo: tuple, otro: tuple, ventaja: int, minuto: int, capaz: float, aza
         return azar.choice(lista)[1]
     buenas = [x for x in lista if x[0] >= MEJORA_DT * EXIGE.get(next(iter(x[1])), 1)]
     if not buenas:
-        return lista[0][1] if descanso and lista and lista[0][0] > 0 else None
+        return lista[0][1] if descanso and lista and lista[0][0] > -0.02 else None      # si nada mejora, algo que no le cueste
     return buenas[0][1] if azar.random() < capaz else azar.choice(buenas[:3])[1]
 
 
@@ -569,7 +569,7 @@ def _porque(cambio: dict, p: dict, mio: dict) -> str:
 
 
 MAX_CONSEJOS = 5                        # veces que le puedes hacer caso en un partido
-ACIERTA = (0.35, 0.5, 0.65, 0.8, 0.95)  # qué tan seguido da con lo mejor, según el nivel de la Sala de análisis
+ACIERTA = (0.45, 0.6, 0.75, 0.85, 0.95)  # qué tan seguido da con lo mejor, según el nivel de la Sala de análisis
 _OBSERVA = {
     ('linea', 1): "Adelantaron la línea: hay espacio a su espalda.", ('linea', 0): "Pusieron la línea a media altura: ya no hay tanto espacio.",
     ('linea', -1): "Se metieron atrás: va a costar entrar.",
@@ -595,11 +595,11 @@ def observacion(cambio: dict) -> str:
         return f"Refuerzan su banda {_banda(v)}: entremos por la otra." if v else "Repartieron otra vez la defensa."
     if k == 'zonas':
         c, h, pone = cambio['_bloque']
-        donde = f"por nuestra {_banda(-c)}" if c else "por el centro"
+        donde = (f"por nuestra {_banda(-c)}" if c else "por el centro") + (" cerca de su área", "", " en nuestra salida")[h]
         return f"Nos presionan {donde}: saquemos el balón por otro lado." if pone else f"Dejaron de presionar {donde}: por ahí hay aire."
     if k == 'roles':
         nombre, rol = cambio['_papel']
-        return f"Le cambiaron el encargo a {nombre}: no lo pierdan de vista." if rol else f"{nombre} vuelve a jugar normal."
+        return f"{nombre} ahora hace de «{ROLES[rol][0].lower()}»: no lo pierdan de vista." if rol else f"{nombre} vuelve a jugar normal."
     if k == 'marca':
         return f"Le pusieron marca personal a {v[1]}: busquemos a otro." if v else "Soltaron la marca personal."
     if k == 'sin_balon':
@@ -608,19 +608,18 @@ def observacion(cambio: dict) -> str:
 
 
 def _con_errores(lista: list, acierta: float, azar: Any) -> list:
-    """`lista` como la ve un cuerpo técnico que no siempre da con lo mejor: [(mejora que cree ver, cambio)]. Si no hay nada que mejorar, lo sabe."""
+    """`lista` como la ve un cuerpo técnico que no siempre da con lo mejor: [(mejora que cree ver, cambio)]. Si se equivoca, propone algo que
+    le conviene más al rival. Si no hay nada que mejorar, lo sabe."""
     if not lista or lista[0][0] < 0.015:
         return []
-    quedan, dudas = [x for x in lista if x[0] >= 0.015], [x for x in lista if -0.03 < x[0] < 0.015][:3]
+    quedan, malas = [x for x in lista if x[0] >= 0.015], [x for x in lista if -0.15 < x[0] < -0.004] or [x for x in lista if x[0] < 0.012]
     res = []
     while quedan and len(res) < 6:
-        x = quedan[0]
-        if azar.random() >= acierta:
-            real_, cambio = x = azar.choice(quedan[1:6] + dudas or quedan)
-            res.append((max(0.02, real_ + azar.uniform(0, 0.08)), cambio))
+        if malas and azar.random() >= acierta:
+            x = malas.pop(azar.randrange(len(malas)))
+            res.append((azar.uniform(0.02, 0.12), x[1]))
         else:
-            res.append(x)
-        quedan, dudas = [y for y in quedan if y is not x], [y for y in dudas if y is not x]
+            res.append(quedan.pop(0))
     return res
 
 

@@ -718,10 +718,8 @@ _GOL_CIERRE_DE: dict = {            # además de los de arriba, los que solo sir
 
 
 def _portero_de(ja: list, ctx: Any = None):
-    """El que está en el arco; sin saber los puestos, el primero que sea portero."""
-    from alpha_football.partido_ctx import clave
-    puestos = getattr(ctx, "puestos", None) or {}
-    return next((j for j in ja if puestos.get(clave(j)) == "POR"), None) or next((j for j in ja if getattr(j, "posicion", "") == "POR"), None)
+    """El que está bajo los tres palos, el mismo que ataja."""
+    return _D.arquero(ctx, ja)[0] if ja else None
 
 
 def _contar_gol(ev: dict, goleador, asistente, equipo, portero=None):
@@ -733,7 +731,7 @@ def _contar_gol(ev: dict, goleador, asistente, equipo, portero=None):
     if asistente is not None:
         jugadas = [g for g in _GOL_CON_PASE if g not in saque]
     else:
-        jugadas = _GOL_SOLO + (saque if portero is not None else [])
+        jugadas = _GOL_SOLO + (saque if portero is not None and portero is not goleador else [])
     ev["como"], ev["clase"], frase = azar.choice(jugadas)
     if ev["como"] == "saque_largo":
         asistente = portero
@@ -979,6 +977,9 @@ def _evento_jugada(minuto: int, resultado: str, eq_a, eq_d, atacante, defensor, 
         nb = random.choice(_CORNER if jugada == "corner" else _CENTRO).format(c=quien_cobra.nombre_completo, j=atacante.nombre_completo)
     else:
         nb = random.choice(_ATAQUE[:_N_ATAQUE])
+    corto = jugada == "corner" and ctx is not None and _O.plan(eq_a, _estilo(ctx, lado_a, eq_a), ctx.planes.get(lado_a))["esquina"] == "corto"
+    if corto:
+        nb = f"Córner en corto de {quien_cobra.nombre_completo}, {atacante.nombre_completo} la espera y le pega..."
     ev = {"minuto": minuto, "tipo": resultado, "equipo_id": eq_a.id, "lado": lado_a,
           "jugador": atacante, "jugador_id": getattr(atacante, "id", None),
           "defensor": defensor, "defensor_id": getattr(defensor, "id", None),
@@ -997,7 +998,9 @@ def _evento_jugada(minuto: int, resultado: str, eq_a, eq_d, atacante, defensor, 
         frases = _PENAL_GOL if ev["penal"] else _GOL
         ev["detalle"] = random.choice(frases).format(j=atacante.nombre_completo, eq=eq_a.nombre)
         if jugada:
-            remate = _GOL_CIERRE + (_GOL_CIERRE_DE["cabezazo"] * 2 if jugada != "libre" else [])     # el cierre dice lo mismo que el dibujo
+            if corto:
+                ev["clase"] = "volea"                               # en corto se remata con el pie
+            remate = _GOL_CIERRE + (_GOL_CIERRE_DE["volea" if corto else "cabezazo"] * 2 if jugada != "libre" else [])     # el cierre dice lo mismo que el dibujo
             ev["detalle"] = f"{nb} {azar.choice(remate).format(j=atacante.nombre_completo, eq=eq_a.nombre)}"
             ev["previa"] = nb
         asistente = pasador = None

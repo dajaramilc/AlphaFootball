@@ -257,7 +257,7 @@ def nivel(estado: dict, k: str) -> int:
 def nivel_analisis(estado: dict) -> int:
     """El nivel de la Sala de análisis para tu segundo entrenador. Sin ciudad (torneos, retos), uno intermedio. Nunca falla."""
     try:
-        c = asegurar(estado)
+        c = asegurar(estado) if estado.get('match_mode') != 'amistoso' else None
         return int(c['nivel']['analisis']) if c else 3
     except Exception as e:
         logger.debug(f"ciudad: sin sala de análisis: {e}")

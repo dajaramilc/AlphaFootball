@@ -590,7 +590,7 @@ def _trato(screen: pygame.Surface, estado: dict, obj: dict, c: dict, mouse_pos, 
 
 def rect_ver_camisetas(compacto: bool = False) -> pygame.Rect:
     r = R_CAM_COMPACTO if compacto else R_CAMISETAS
-    return pygame.Rect(r.x + 186, r.y + (6 if compacto else 9), 124, 28 if compacto else 30)
+    return pygame.Rect(r.x + 178, r.y + (4 if compacto else 7), 138, 32 if compacto else 34)
 
 
 def _camisetas(screen: pygame.Surface, estado: dict, compacto: bool = False) -> None:
@@ -601,7 +601,7 @@ def _camisetas(screen: pygame.Surface, estado: dict, compacto: bool = False) -> 
     M.texto(screen, "Camisetas", (x, r.y + (20 if compacto else 24)), 24 if compacto else 26,
             'titulo', M.TINTA, 'midleft', 164, 18)
     rb = rect_ver_camisetas(compacto)      # quién las vende: estatus_ventana
-    M.boton(screen, rb, "¿DE QUIÉN? (Z)", rb.collidepoint(pygame.mouse.get_pos()), px=15)
+    M.boton(screen, rb, "¿DE QUIÉN? (Z)", rb.collidepoint(pygame.mouse.get_pos()), px=18)
 
     try:
         cam = F.info_camisetas(estado)

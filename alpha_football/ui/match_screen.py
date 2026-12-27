@@ -463,7 +463,7 @@ def _banca(estado: dict, user_eq: Any, local: Any, visitante: Any, minuto: int) 
     marca = (id(ctx), usados, gl, gv, minuto // MINUTOS_BANCA, repr(ctx.planes), repr(ctx.estilos), repr(getattr(user_eq, 'ordenes', None)),
              user_eq.estilo_dt, getattr(getattr(user_eq, 'alineacion_activa', None), 'formacion', ''),
              tuple(id(j) for l in 'lv' for j in ctx.en_cancha.get(l, [])))
-    guardada = estado.get('sim_banca')
+    guardada = estado['sim_banca_vista'] = estado.get('sim_banca')       # lo del cuadro anterior: eso es lo que ve quien pulsa
     if not guardada or guardada['marca'] != marca:
         from alpha_football import ciudad, ordenes
         try:
@@ -479,9 +479,10 @@ def _banca(estado: dict, user_eq: Any, local: Any, visitante: Any, minuto: int) 
 def _hacer_caso(estado: dict, user_eq: Any, local: Any, visitante: Any, i: int, minuto: int) -> None:
     """Pone el consejo `i` y vuelve a jugar lo que falta de la mitad. Vale solo para este partido (_restaurar_alineacion)."""
     from alpha_football import ordenes
-    lista = (_banca(estado, user_eq, local, visitante, minuto) or {}).get('consejos', [])
-    if i >= len(lista):
+    lista = ((estado.pop('sim_banca_vista', None) or {}).get('datos') or {}).get('consejos', [])     # lo que se estaba leyendo, no lo recién pensado
+    if i >= len(lista) or int(estado.get('sim_consejos', 0) or 0) >= ordenes.MAX_CONSEJOS:
         return
+    estado.pop('sim_banca', None)                       # ya se usó: hasta que no se vea el siguiente no se puede volver a pulsar
     ordenes.aplicar(user_eq, lista[i]['cambio'])
     estado['sim_consejos'] = int(estado.get('sim_consejos', 0) or 0) + 1
     _resimular(estado, local, visitante, user_eq, minuto)
@@ -824,7 +825,7 @@ _CLAVES_SIM = ('sim_resultado', 'sim_eventos', 'sim_desarrollo', 'sim_desarrollo
                'sim_cambio_forzado', 'sim_cambio_sel', 'postpartido', 'postpartido_tab', 'postpartido_scroll',
                'sim_penales_resuelto', 'sim_penales_marcador', 'sim_penales_gana_user', 'sim_penales_sel',
                'sim_penales_secuencia', 'sim_penales_cobradores_l', 'sim_penales_cobradores_v',
-               'sim_ment', 'sim_rival_abierto', 'sim_filas', 'sim_vineta', 'sim_gol_desde', 'sim_gol_vineta', 'sim_gol_espera', 'sim_gol_previa', 'sim_banca', 'sim_consejos', 'sim_observa', 'sim_cambio_pedido', 'sim_cambiaron', 'sim_descanso_equipo',
+               'sim_ment', 'sim_rival_abierto', 'sim_filas', 'sim_vineta', 'sim_gol_desde', 'sim_gol_vineta', 'sim_gol_espera', 'sim_gol_previa', 'sim_banca', 'sim_banca_vista', 'sim_consejos', 'sim_observa', 'sim_cambio_pedido', 'sim_cambiaron', 'sim_descanso_equipo',
                'sim_penales_cursor', 'sim_charla', 'sim_charla_final', 'sim_entrada', 'sim_tanda', 'sim_pausado', 'sim_pausado_desde',
                'sim_pausado_visto', 'sim_sonido')   # la mentalidad de la IA no pasa al marcador del próximo partido
 
