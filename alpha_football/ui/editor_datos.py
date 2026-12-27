@@ -26,7 +26,7 @@ COPIAS = 3                      # copias .bak1 … .bak3 de lo guardado antes
 RASGOS_JUGADOR = ["ninguno", "regateador", "pulmon_de_hierro", "rustico", "lider"]
 POSICIONES = ["POR", "DEF", "MED", "DEL"]
 SECCIONES = [('clubes', 'Clubes'), ('jugadores', 'Jugadores'), ('entrenadores', 'DT'), ('ligas', 'Ligas y copas'),
-             ('marcas', 'Marcas')]
+             ('marcas', 'Marcas'), ('reglas', 'Reglas')]
 LIBRES = '_libres'            # valor de edit_liga_sel en modo "sin club"
 ID_BASE_LIBRES = 90000        # ids de los jugadores libres creados en el editor
 COPAS = ('libertadores', 'champions')                      # claves con clubes de copa en la base

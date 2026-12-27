@@ -36,6 +36,7 @@ ALTO_FILA_DROP = 26
 MS_ESTADIO = 50
 GIRO_ESTADIO = 0.14
 _ESTADIO_CACHE: dict[str, Any] = {}
+_ESTATUS_CACHE: dict[str, Any] = {'clave': None, 'dato': None}
 _FABRICA_CACHE: dict[str, dict] = {}
 _CLAVES_CACHE: dict[tuple, tuple] = {}
 
@@ -112,6 +113,8 @@ def contexto_ficha(estado: dict, s: dict) -> tuple[str, Any, bool]:
         return 'ligas', liga, False
     if seccion == 'marcas':
         return 'marcas', estado.get('edit_marca_sel') or None, False
+    if seccion == 'reglas':
+        return 'reglas', 'juego', False
     return 'clubes', None, False
 
 
@@ -122,7 +125,8 @@ def paginas_de_ficha(estado: dict, s: dict) -> list[tuple[str, str]]:
     seccion_api, ficha, _libre = contexto_ficha(estado, s)
     if ficha is None:
         return []
-    base: list[tuple[str, str]] = [('general', "General")]
+    # Reglas usa directamente su página genérica 'juego', sin página 'general'
+    base: list[tuple[str, str]] = [] if seccion_api == 'reglas' else [('general', "General")]
     if seccion_api == 'jugadores':
         base.append(('atributos', "Atributos"))
     ed_mod = obtener_edicion(estado)
@@ -136,6 +140,9 @@ def paginas_de_ficha(estado: dict, s: dict) -> list[tuple[str, str]]:
                 vistos.add(pid)
         except Exception as error:
             logger.warning("Página de edición ignorada por formato inesperado (%r): %s", par, error)
+    if not base and seccion_api == 'reglas':
+        # Alternativa segura si un doble de edición en pruebas no define la sección reglas
+        base.append(('juego', "Reglas"))
     return base
 
 
@@ -841,6 +848,189 @@ def dibujar_preview_puesto(screen, rect: pygame.Rect, db: dict, jug: dict, club:
         M.texto(screen, principal, pill.center, 14, 'negrita', M.PAPEL, 'center')
 
 
+def _clave_estatus_jugador(jug: dict, club: Optional[dict], liga_sel: str, libre: bool) -> tuple:
+    """Clave ligera para recalcular el estatus solo cuando cambie algún dato de la ficha."""
+    tipo, div = D._tipo_div(liga_sel)
+    datos_jug = (
+        id(jug), jug.get('id'), jug.get('nombre'), jug.get('apellido'), jug.get('cara'),
+        jug.get('posicion'), jug.get('edad'), jug.get('ataque'), jug.get('defensa'),
+        jug.get('fisico'), jug.get('tecnica'), jug.get('mental'), jug.get('overall'),
+        jug.get('moral'), jug.get('personalidad'), jug.get('cinta'), jug.get('canterano'),
+        jug.get('de_casa'), jug.get('legado'), jug.get('legado_fijo'),
+        jug.get('carino_extra'), jug.get('carino_de'),
+    )
+    if libre or not isinstance(club, dict):
+        return ('libre', datos_jug)
+    datos_club = (
+        id(club), tipo, div or 1, club.get('nombre'), club.get('estrellas'),
+        club.get('balance'), club.get('capitan'), len(club.get('jugadores') or ()),
+    )
+    return ('club', datos_club, datos_jug)
+
+
+def estatus_jugador_preview(estado: dict, jug: dict, club: Optional[dict], libre: bool) -> dict[str, Any]:
+    """Calcula y guarda en caché cómo arranca el jugador en fama, cariño y camisetas al año."""
+    liga_sel = str(estado.get('edit_liga_sel', '') or '')
+    clave = _clave_estatus_jugador(jug, club, liga_sel, libre)
+    if _ESTATUS_CACHE.get('clave') == clave and _ESTATUS_CACHE.get('dato') is not None:
+        return _ESTATUS_CACHE['dato']
+
+    dato: dict[str, Any] = {
+        'fama': 0, 'historia': 0.0, 'texto_fama': "Poco conocido",
+        'carino': None, 'texto_carino': None, 'camisetas': None,
+    }
+    try:
+        from alpha_football import estatus as ES
+        from alpha_football.models import Equipo, Jugador
+
+        if not libre and isinstance(club, dict):
+            # Arma el Equipo completo del club para repartir fama, cariño y camisetas como en la carrera
+            tipo, div = D._tipo_div(liga_sel)
+            equipo = Equipo.from_dict(club)
+            filas = ES.del_club(None, equipo, (tipo, div or 1))
+            plantilla = club.get('jugadores') or []
+            idx_j = next((i for i, x in enumerate(plantilla) if x is jug), None)
+            objetivo = equipo.jugadores[idx_j] if (idx_j is not None and idx_j < len(equipo.jugadores)) else None
+            fila = next((f for f in filas if objetivo is not None and f['j'] is objetivo), None)
+            if fila is None:
+                # Alternativa si el dict no coincidió por identidad: localizar por id
+                jid = jug.get('id')
+                fila = next((f for f in filas if jid is not None and f['j'].id == jid), None)
+            if fila is not None:
+                hist_val = float(ES.historia(fila['j']))
+                fama_val = int(fila['fama'])
+                carino_val = int(fila['carino'])
+                dato = {
+                    'fama': fama_val,
+                    'historia': hist_val,
+                    'texto_fama': ES.texto_fama(fama_val, hist_val),
+                    'carino': carino_val,
+                    'texto_carino': ES.texto_carino(carino_val),
+                    'camisetas': int(fila['camisetas']),
+                }
+            else:
+                j_obj = Jugador.from_dict(jug)
+                hist_val = float(ES.historia(j_obj))
+                fama_val = int(ES.fama(j_obj, equipo, None))
+                dato['fama'] = fama_val
+                dato['historia'] = hist_val
+                dato['texto_fama'] = ES.texto_fama(fama_val, hist_val)
+        else:
+            # Jugador libre: solo la fama (sin cariño ni camisetas de un club)
+            j_obj = Jugador.from_dict(jug)
+            hist_val = float(ES.historia(j_obj))
+            fama_val = int(ES.fama(j_obj, None, None))
+            dato['fama'] = fama_val
+            dato['historia'] = hist_val
+            dato['texto_fama'] = ES.texto_fama(fama_val, hist_val)
+    except Exception as error:
+        logger.error("No se pudo calcular el estatus del jugador en el editor: %s", error)
+    _ESTATUS_CACHE['clave'] = clave
+    _ESTATUS_CACHE['dato'] = dato
+    return dato
+
+
+def dibujar_preview_estatus_jugador(screen, rect: pygame.Rect, estado: dict, db: dict, jug: dict,
+                                    club: Optional[dict], libre: bool, ed_mod) -> None:
+    """Vista previa estilo manga de la página Estatus del jugador: retrato, rango, barras y camisetas."""
+    from alpha_football import estatus as ES
+    from alpha_football.ui import estatus_ventana as EV, ficha_jugador as FJ
+
+    pygame.draw.rect(screen, M.PAPEL, rect)
+    pygame.draw.rect(screen, M.TINTA, rect, 2)
+    dato = estatus_jugador_preview(estado, jug, club, libre)
+
+    # Retrato sobre trama diagonal (mismo recurso visual de ficha_jugador)
+    r_foto = pygame.Rect(rect.x + 2, rect.y + 2, rect.width - 4, 152)
+    pygame.draw.rect(screen, M.TONO, r_foto)
+    M.trama(screen, r_foto, [(r_foto.width, 0), (r_foto.width, r_foto.height), (0, r_foto.height)],
+            8, 1.3, (120, 120, 120))
+    img = retrato_jugador(db, jug, None if libre else club, 146, ed_mod)
+    if img is not None:
+        antes = screen.get_clip()
+        screen.set_clip(r_foto.clip(antes))
+        screen.blit(img, img.get_rect(midbottom=(r_foto.centerx, r_foto.bottom + 4)))
+        screen.set_clip(antes)
+
+    # Banda en tinta con el estatus en grande
+    r_banda = pygame.Rect(rect.x, rect.y + 154, rect.width, 54)
+    pygame.draw.rect(screen, M.TINTA, r_banda)
+    destacado = dato['fama'] >= ES.ESTRELLA or dato['historia'] >= ES.GRANDE
+    if destacado:
+        pygame.draw.rect(screen, M.ROJO, pygame.Rect(r_banda.x, r_banda.y, 5, r_banda.height))
+    M.texto(screen, "ESTATUS AL ARRANCAR", (r_banda.x + 12, r_banda.y + 13), 14, 'negrita',
+            M.ROJO_CLARO if destacado else M.GRIS_CLARO, 'midleft', r_banda.width - 24, 14)
+    M.texto(screen, dato['texto_fama'], (r_banda.x + 12, r_banda.y + 38), 28, 'titulo',
+            M.PAPEL, 'midleft', r_banda.width - 24, 18)
+
+    # Barras de fama y cariño + casilla de camisetas reutilizando piezas del juego
+    x_in, w_in, x_der = rect.x + 12, rect.width - 24, rect.right - 12
+    y_f = rect.y + 224
+    M.texto(screen, "Fama", (x_in, y_f), 15, 'negrita', M.TINTA, 'midleft')
+    M.texto(screen, f"{dato['fama']} / 100", (x_der, y_f), 15, 'negrita', M.TINTA, 'midright')
+    M.barra(screen, pygame.Rect(x_in, y_f + 12, w_in, 12), dato['fama'], 100)
+
+    if not libre and dato['carino'] is not None:
+        y_c = rect.y + 272
+        M.texto(screen, f"Cariño: {dato['texto_carino']}", (x_in, y_c), 15, 'negrita',
+                M.TINTA, 'midleft', w_in - 62, 14)
+        M.texto(screen, f"{dato['carino']} / 100", (x_der, y_c), 15, 'negrita', M.TINTA, 'midright')
+        M.barra(screen, pygame.Rect(x_in, y_c + 12, w_in, 12), dato['carino'], 100)
+
+        r_cam = pygame.Rect(x_in, rect.y + 314, w_in, 64)
+        FJ._casilla(screen, r_cam, EV.miles(dato['camisetas']), "Camisetas al año", px=30)
+    else:
+        M.parrafo(screen, "Jugador libre: solo tiene fama. El cariño y las camisetas dependen del club que lo fiche.",
+                  pygame.Rect(x_in, rect.y + 272, w_in, 96), 14, 'texto', M.GRIS)
+
+
+def dibujar_preview_estatus_dt(screen, rect: pygame.Rect, db: dict, dt: dict, libre: bool, ed_mod) -> None:
+    """Vista previa estilo manga de la página Estatus del técnico: retrato y cómo lo nombra la prensa."""
+    pygame.draw.rect(screen, M.PAPEL, rect)
+    pygame.draw.rect(screen, M.TINTA, rect, 2)
+
+    r_foto = pygame.Rect(rect.x + 2, rect.y + 2, rect.width - 4, 212)
+    pygame.draw.rect(screen, M.TONO, r_foto)
+    img = retrato_dt(db, dt, libre, r_foto.width - 6, r_foto.height - 6, ed_mod)
+    if img is not None:
+        antes = screen.get_clip()
+        screen.set_clip(r_foto.clip(antes))
+        screen.blit(img, img.get_rect(midbottom=(r_foto.centerx, r_foto.bottom)))
+        screen.set_clip(antes)
+
+    nombre = str(dt.get('nombre', '') or "DT sin club") if libre else (D.dt_efectivo(dt)[0] or "DT al azar")
+    r_banda = pygame.Rect(rect.x, rect.y + 214, rect.width, 46)
+    pygame.draw.rect(screen, M.TINTA, r_banda)
+    M.texto(screen, nombre, (r_banda.x + 12, r_banda.centery), 24, 'titulo', M.PAPEL,
+            'midleft', r_banda.width - 24, 16)
+
+    huella = _llamar_edicion(ed_mod, 'valor', db, 'dts', dt, 'huella', defecto=None)
+    if huella is None and ed_mod is None:
+        huella = dt.get('huella') if libre else (dt.get('extras') or {}).get('dt_huella')
+    try:
+        from alpha_football import estatus as ES
+        trato_txt = ES.trato({'nombre': nombre, 'huella': huella or 0,
+                              'ex_jugador': bool(huella or dt.get('ex_jugador'))})
+    except Exception as error:
+        logger.error("No se pudo calcular el trato del técnico en el editor: %s", error)
+        trato_txt = ''
+
+    x_in, w_in = rect.x + 12, rect.width - 24
+    M.texto(screen, "LA PRENSA LO NOMBRA", (x_in, r_banda.bottom + 20), 14, 'negrita', M.GRIS, 'midleft', w_in, 14)
+    if trato_txt:
+        pygame.draw.rect(screen, M.ROJO, pygame.Rect(x_in, r_banda.bottom + 36, 5, 34))
+        titulo = trato_txt[0].upper() + trato_txt[1:]
+        M.texto(screen, titulo, (x_in + 12, r_banda.bottom + 53), 28, 'titulo', M.TINTA,
+                'midleft', w_in - 12, 18)
+        M.parrafo(screen, "Su pasado como jugador lo precede en titulares y conferencias.",
+                  pygame.Rect(x_in, r_banda.bottom + 78, w_in, 46), 14, 'texto', M.GRIS)
+    else:
+        M.texto(screen, "Un técnico más", (x_in, r_banda.bottom + 53), 28, 'titulo', M.TINTA,
+                'midleft', w_in, 18)
+        M.parrafo(screen, "Sin apodo de leyenda en la prensa.",
+                  pygame.Rect(x_in, r_banda.bottom + 78, w_in, 46), 14, 'texto', M.GRIS)
+
+
 # ════════════════════════════════════════════════════════════ dibujante genérico de campos
 
 def _campos_pagina(estado: dict, s: dict, pagina: str) -> list[dict]:
@@ -961,6 +1151,8 @@ def _zona_campos_y_preview(seccion_api: str, pagina: str) -> tuple[str, Optional
     """Decide la composición de la página genérica según su vista previa viva."""
     if seccion_api == 'clubes' and pagina == 'estadio':
         return 'arriba', pygame.Rect(592, 198, 660, 186), pygame.Rect(592, 392, 660, 200)
+    if seccion_api in ('jugadores', 'dts') and pagina == 'fama':
+        return 'lado', pygame.Rect(592, 198, 268, 392), pygame.Rect(872, 198, 380, 394)
     if (seccion_api in ('jugadores', 'dts') and pagina == 'cara') or \
             (seccion_api == 'clubes' and pagina == 'escudo') or \
             (seccion_api == 'jugadores' and pagina == 'puesto'):
@@ -1022,6 +1214,11 @@ def _dibujar_preview_generica(screen, estado: dict, s: dict, seccion_api: str, p
                 r_prev.width - 16, 15)
     elif seccion_api == 'jugadores' and pagina == 'puesto' and s.get('jugador'):
         dibujar_preview_puesto(screen, r_prev, db, s['jugador'], s.get('equipo') if not s.get('libres') else None, ed_mod)
+    elif seccion_api == 'jugadores' and pagina == 'fama' and s.get('jugador'):
+        dibujar_preview_estatus_jugador(screen, r_prev, estado, db, s['jugador'],
+                                        s.get('equipo'), bool(s.get('libres')), ed_mod)
+    elif seccion_api == 'dts' and pagina == 'fama' and s.get('dt'):
+        dibujar_preview_estatus_dt(screen, r_prev, db, s['dt'], bool(s.get('libres')), ed_mod)
     elif seccion_api == 'clubes' and pagina == 'marcas' and s.get('equipo'):
         pygame.draw.rect(screen, M.TONO, r_prev)
         pygame.draw.rect(screen, M.TINTA, r_prev, 1)

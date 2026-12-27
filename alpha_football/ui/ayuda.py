@@ -770,7 +770,7 @@ def _ayuda_editor(estado: dict) -> list:
         return its_drop
     seccion = estado.get('edit_seccion', 'clubes')
     its = [(_union(E.rect_seccion(i) for i in range(len(E.SECCIONES))), "Secciones",
-            "Clubes, jugadores, DT, ligas y copas o marcas (Tab).")]
+            "Clubes, jugadores, DT, ligas y copas, marcas o reglas (Tab).")]
     if seccion == 'ligas':
         its += [(E.R_COL_LISTAS, "Ligas y copas", "Primeras divisiones, copas y segundas. Busca o usa ↑ ↓."),
                 (E.R_SUBTABS, "Páginas de la ficha", "Cambia entre nombre y reglas económicas (RePág / AvPág)."),
@@ -779,6 +779,9 @@ def _ayuda_editor(estado: dict) -> list:
         its += [(_union(E.rect_tab_liga(i) for i in range(len(E.REGIONES))), "Región", "Filtra las marcas por región."),
                 (E.R_COL_LISTAS, "Marcas", "Busca por nombre y elige una marca de la lista."),
                 (E.R_NOMBRE_MARCA, "Nombre", "Clic y escribe el nuevo nombre de la marca.")]
+    elif seccion == 'reglas':
+        its += [(E.R_COL_LISTAS, "Reglas del juego", "Una sola entrada para ajustar las reglas de carreras nuevas."),
+                (E.R_CONTENIDO, "Reglas", "Ajusta consejos, pizarra, mantenimiento, último baile y camisetas para carreras nuevas.")]
     else:
         its.append((_union(E.rect_tab_liga(i) for i in range(len(E.pestanas_editor()))), "País y copa",
                     "País o copa que se edita; abajo, 1ª o 2ª división."))
@@ -791,9 +794,18 @@ def _ayuda_editor(estado: dict) -> list:
                      "Lo editado va en negrita con marca roja; el botón de reinicio devuelve un campo."),
                     (E.R_NUEVO, "Club nuevo", "Entra en lugar del elegido: la liga sigue con 12 clubes.")]
         else:
-            its += [(E.R_LIBRES, "Sin club", "Los DT o jugadores que no tienen club."),
-                    (E.R_CONTENIDO, "Ficha y vista previa",
-                     "Edita campos y mira el cambio en vivo; cada campo se devuelve con un clic.")]
+            pag_actual = (estado.get('edit_paginas') or {}).get('dts' if seccion == 'entrenadores' else 'jugadores')
+            its.append((E.R_LIBRES, "Sin club", "Los DT o jugadores que no tienen club."))
+            if pag_actual == 'fama':
+                its += [(pygame.Rect(592, 198, 268, 392), "Estatus",
+                         "Muestra cómo arranca con lo editado: fama, cariño, camisetas o trato en prensa."),
+                        (pygame.Rect(872, 198, 380, 394), "Campos de estatus",
+                         "Edita historia, cariño, cantera o huella; cada campo se devuelve con un clic.")]
+            else:
+                its += [(E.R_CONTENIDO, "Ficha y vista previa",
+                         "Edita campos y mira el cambio en vivo; cada campo se devuelve con un clic."),
+                        (E.R_FORMULARIO, "Estatus",
+                         "En la página Estatus defines fama, cariño o huella y ves cómo arranca en carrera.")]
             if seccion == 'jugadores':
                 its.append((E.R_NUEVO, "Nuevo jugador", "Crea uno en el club elegido o sin club."))
     its += [(E.R_RESET_PAG, "Volver página a fábrica",

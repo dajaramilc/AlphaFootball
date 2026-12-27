@@ -119,8 +119,8 @@ REGIONES = (('todas', "Todas"), ('global', "Globales"), ('europa', "Europa"), ('
 
 
 def rect_seccion(i: int) -> pygame.Rect:
-    """Pestaña i (Clubes, Jugadores, DT, Ligas y copas, Marcas)."""
-    return pygame.Rect(16 + i * 154, 58, 148, 34)
+    """Pestaña i (Clubes, Jugadores, DT, Ligas y copas, Marcas, Reglas)."""
+    return pygame.Rect(16 + i * 140, 58, 134, 34)
 
 
 def rect_tab_liga(i: int) -> pygame.Rect:
@@ -200,7 +200,7 @@ def _resolver(estado: dict) -> dict:
         liga = estado['edit_liga_sel'] = 'premier'
     s = {'seccion': seccion, 'libres': liga == LIBRES and seccion in ('entrenadores', 'jugadores'),
          'copa': liga in COPAS, 'equipos': [], 'equipo': None, 'jugadores': [], 'jugador': None, 'dt': None}
-    if seccion in ('ligas', 'marcas'):
+    if seccion in ('ligas', 'marcas', 'reglas'):
         return s
     if s['libres'] and seccion == 'entrenadores':
         lst = db.setdefault('_dts_libres', [])
@@ -237,6 +237,10 @@ def _nombre_jugador(j: dict) -> str:
 def _filas(estado: dict, s: dict) -> list:
     """Lista central: [(índice o clave, texto, dato a la derecha, club, conteo_editados)], ya filtrada."""
     db, seccion = estado['edited_db'], s['seccion']
+    if seccion == 'reglas':
+        # Una sola entrada fija para las reglas generales del juego, con su conteo de cambios
+        n_ed = F.contar_editados_pagina(db, estado, s, 'juego', F.obtener_edicion(estado))
+        return [('juego', "Reglas del juego", "", None, n_ed)]
     if seccion == 'marcas':
         rubro = {m[0]: m[1] for m in MARCAS}
         editadas = db.get('_marcas') or {}
@@ -273,6 +277,8 @@ def _filas(estado: dict, s: dict) -> list:
 
 def _actual(estado: dict, s: dict):
     """La clave de la fila elegida."""
+    if s['seccion'] == 'reglas':
+        return 'juego'
     if s['seccion'] == 'marcas':
         return estado['edit_marca_sel']
     if s['seccion'] == 'ligas':
@@ -284,7 +290,9 @@ def _actual(estado: dict, s: dict):
 
 def _elegir(estado: dict, s: dict, clave) -> None:
     F.confirmar_borrador(estado, s)
-    if s['seccion'] == 'marcas':
+    if s['seccion'] == 'reglas':
+        pass
+    elif s['seccion'] == 'marcas':
         estado['edit_marca_sel'] = clave
     elif s['seccion'] == 'ligas':
         estado['edit_liga_sel'] = clave
@@ -671,8 +679,15 @@ def _izquierda(ui: _Ui, s: dict) -> None:
     # Carril editorial limpio sin acumular cajas redundantes
     pygame.draw.rect(ui.screen, M.TONO, R_COL_PAISES)
     pygame.draw.rect(ui.screen, M.TINTA, pygame.Rect(R_COL_PAISES.x, R_COL_PAISES.y, R_COL_PAISES.width, 24))
-    encab = "GUÍA" if seccion == 'ligas' else "REGIÓN" if seccion == 'marcas' else "PAÍS Y COPA"
+    encab = "GUÍA" if seccion in ('ligas', 'reglas') else "REGIÓN" if seccion == 'marcas' else "PAÍS Y COPA"
     M.texto(ui.screen, encab, (R_COL_PAISES.x + 10, R_COL_PAISES.y + 12), 16, 'titulo', M.PAPEL, 'midleft')
+
+    if seccion == 'reglas':
+        M.parrafo(ui.screen, "Ajusta las reglas generales del juego para todas las carreras nuevas.",
+                  pygame.Rect(R_COL_PAISES.x + 12, R_COL_PAISES.y + 38, R_COL_PAISES.width - 24, 150), 16, 'texto', M.TINTA)
+        M.parrafo(ui.screen, "Lo editado queda en negrita con marca roja y se devuelve a lo de fábrica con un clic.",
+                  pygame.Rect(R_COL_PAISES.x + 12, R_COL_PAISES.y + 186, R_COL_PAISES.width - 24, 180), 15, 'texto', M.GRIS)
+        return
 
     if seccion == 'ligas':
         M.parrafo(ui.screen, "Elige una liga o una copa de la lista para cambiar su nombre o sus reglas económicas.",
@@ -680,6 +695,10 @@ def _izquierda(ui: _Ui, s: dict) -> None:
         M.parrafo(ui.screen, "Lo editado queda marcado en negrita y se puede devolver a lo de fábrica con un clic.",
                   pygame.Rect(R_COL_PAISES.x + 12, R_COL_PAISES.y + 190, R_COL_PAISES.width - 24, 180), 15, 'texto', M.GRIS)
         return
+    if seccion == 'reglas':
+        # Una sola entrada fija para las reglas generales del juego, con su conteo de cambios
+        n_ed = F.contar_editados_pagina(db, estado, s, 'juego', F.obtener_edicion(estado))
+        return [('juego', "Reglas del juego", "", None, n_ed)]
     if seccion == 'marcas':
         for i, (clave, texto) in enumerate(REGIONES):
             if ui.boton(rect_tab_liga(i), texto, marcado=clave == estado['edit_region'], px=16):
@@ -738,7 +757,12 @@ def _lista(ui: _Ui, s: dict) -> None:
     if plantilla and ui.boton(R_ATRAS, "◀ Clubes", px=16):
         _ir(estado, edit_equipo_idx=estado['edit_equipo_idx'])
         return
-    ui.campo(R_BUSCAR_PLANTILLA if plantilla else R_BUSCAR, 'buscar', estado['edit_buscar'], "Buscar por nombre")
+    if s['seccion'] == 'reglas':
+        # Sin buscador ni lista de clubes: una sola entrada «Reglas del juego»
+        pygame.draw.rect(screen, M.TINTA, pygame.Rect(R_COL_LISTAS.x, R_COL_LISTAS.y, R_COL_LISTAS.width, 24))
+        M.texto(screen, "REGLAS", (R_COL_LISTAS.x + 10, R_COL_LISTAS.y + 12), 16, 'titulo', M.PAPEL, 'midleft')
+    else:
+        ui.campo(R_BUSCAR_PLANTILLA if plantilla else R_BUSCAR, 'buscar', estado['edit_buscar'], "Buscar por nombre")
     filas = _filas(estado, s)
     off = estado['edit_lista_off'] = max(0, min(int(estado['edit_lista_off'] or 0), len(filas) - FILAS))
     actual = _actual(estado, s)
@@ -752,7 +776,7 @@ def _lista(ui: _Ui, s: dict) -> None:
     db = estado.get('edited_db') or {}
     for k, idx in enumerate(range(off, min(len(filas), off + FILAS))):
         clave, izq, der, club, n_ed = filas[idx]
-        r = rect_fila_lista(k)
+        r = pygame.Rect(R_COL_LISTAS.x, 140, R_COL_LISTAS.width, 32) if s['seccion'] == 'reglas' else rect_fila_lista(k)
         navegacion.fila(r, 'editor', idx, sel, len(filas))
         elegida = idx == sel
         color, gris = M.fila(screen, r, elegida, r.collidepoint(ui.mouse))
@@ -1283,6 +1307,20 @@ def _ficha_marca(ui: _Ui, s: dict) -> None:
     _pie_reset_pagina(ui, s, 'general', "General")
 
 
+def _ficha_reglas(ui: _Ui, s: dict) -> None:
+    """Ficha de la sección Reglas: cabecera con conteo, página genérica y reinicio a fábrica."""
+    estado, screen, db = ui.estado, ui.screen, ui.estado['edited_db']
+    ed_mod = F.obtener_edicion(estado)
+    n_ed = F.contar_editados_pagina(db, estado, s, 'juego', ed_mod)
+    _cabecera_ficha(ui, "Reglas del juego", "Valen para carreras nuevas; las partidas empezadas no cambian.",
+                    f"{n_ed} editada{'s' if n_ed != 1 else ''}" if n_ed else '', 520)
+    M.texto(screen, "Lo editado va en negrita con marca roja; el botón de reinicio devuelve cada regla.",
+            (R_SUBTABS.x, R_SUBTABS.centery), 14, 'texto', M.GRIS, 'midleft', R_SUBTABS.width, 14)
+    pygame.draw.line(screen, M.TINTA, (R_FORMULARIO.x, 190), (R_FORMULARIO.right, 190), 2)
+    F.dibujar_pagina_generica(ui, s, 'juego')
+    _pie_reset_pagina(ui, s, 'juego', "Reglas")
+
+
 # --- barra inferior y desplegables -------------------------------------------------------------
 
 def _abajo(ui: _Ui, s: dict):
@@ -1370,7 +1408,7 @@ def _teclado(estado: dict, s: dict, ev):
         _mensaje(estado, "Deshecho." if deshacer(estado) else "No hay nada que deshacer.")
     elif ev.key == pygame.K_TAB:
         claves = [c for c, _t in SECCIONES]
-        cambiar_seccion(estado, claves[(claves.index(seccion) + (-1 if ev.mod & pygame.KMOD_SHIFT else 1)) % 5])
+        cambiar_seccion(estado, claves[(claves.index(seccion) + (-1 if ev.mod & pygame.KMOD_SHIFT else 1)) % len(claves)])
     elif ev.key in (pygame.K_PAGEDOWN, pygame.K_RIGHTBRACKET):
         F.mover_pagina(estado, s, 1)
     elif ev.key in (pygame.K_PAGEUP, pygame.K_LEFTBRACKET):
@@ -1510,7 +1548,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
         pygame.draw.rect(screen, (218, 218, 218), R_FORMULARIO.move(4, 4))
         M.vineta(screen, R_FORMULARIO)
         {'clubes': _ficha_club, 'jugadores': _ficha_jugador, 'entrenadores': _ficha_dt,
-         'ligas': _ficha_nombre, 'marcas': _ficha_marca}[s['seccion']](ui, s)
+         'ligas': _ficha_nombre, 'marcas': _ficha_marca, 'reglas': _ficha_reglas}[s['seccion']](ui, s)
         destino = _abajo(ui, _resolver(estado))
         if destino:
             return destino
@@ -1524,7 +1562,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
             malo = not any(p in msg for p in ("Guardado", "Exportado", "Importado", "creado", "asignado", "quitado",
                                               "entra", "sube", "restaurada", "Deshecho", "borrado", "Borrado",
                                               "devuelta"))
-            M.aviso(screen, msg, (1026, 75), malo=malo, px=16)
+            M.aviso(screen, msg, (1058, 75), malo=malo, px=16)
 
         if estado.get('edit_modal'):
             destino = _ventana(screen, estado, s, eventos if modal else [], click if modal else None, mouse)
