@@ -23,6 +23,7 @@ from alpha_football.ui.muneco import PAPEL, TINTA
 
 LAMENTO, LAMENTO2 = VV.LAMENTO, VV.LAMENTO2
 _corre, _poses, _tramos, _vaiven, _patea = VV._corre, VV._poses, VV._tramos, VV._vaiven, VV._patea
+_llega = VV._llega
 PIE = 170                                       # a cuánto del cuerpo queda la pelota al pegarle
 LADO = (690, 306, .385)                         # la jugada de costado
 FRENTE = (650, 250, .3)                         # el arco de frente
@@ -300,7 +301,170 @@ def _reclama(c, at, df, po, t, n):
     c.cosa('garabato', 900, 90, .9 + .12 * math.sin(t / 90), 8 * math.sin(t / 130))
 
 
+def _raya(c, x0: float, y0: float, x1: float, y1: float, ancho: float = 16) -> None:
+    """Una raya de cal entre dos puntos."""
+    if c.s is not None:
+        pygame.draw.line(c.s, TINTA, c.m(x0, y0), c.m(x1, y1), max(3, round((ancho + 8) * c.z)))
+        pygame.draw.line(c.s, PAPEL, c.m(x0, y0), c.m(x1, y1), max(1, round(ancho * c.z)))
+
+
+def _banderin(c, x: float) -> None:
+    if c.s is not None:
+        pygame.draw.line(c.s, TINTA, c.m(x, 700), c.m(x, 250), 4)
+        _poli(c.s, [c.m(x, 250), c.m(x - 130, 300), c.m(x, 350)], VV.ROJO)
+
+
+TACO = {**G.TOQUE, 'm1': -30, 'r1': 112, 't1': 40, 'to': 16}
+BRAZOS_ARRIBA = {**POSES['parado'], 'b1': 172, 'c1': 22, 'a1': 0, 'b2': 178, 'c2': 22, 'a2': 0, 'to': -14, 'ca': -8}
+PATA_A = {**G.TOQUE, 'm1': 78, 'r1': 8, 'to': 16, 'ca': 22}
+PATA_B = {**G.TOQUE, 'm1': -6, 'r1': 34, 'm2': 66, 'r2': 14, 'to': 2, 'ca': 22}
+
+
+def _cambio(c, at, df, po, t, n):
+    """De una banda a la otra, por encima de todos."""
+    c.muneco(df, _vaiven(G.ESPERA, G.AGACHADO, t, 280) if t < 620 else _poses(t, (620, G.AGACHADO, _suave), (840, POSES['salto'], _frena), (1200, G.AGACHADO, _suave)),
+             640, 40 * math.sin(math.pi * _01((t - 650) / 500)), True)
+    c.muneco(c.mas.get('cobrador'), _patea(t, 120, 380, G.PASADO), _mix(-60, 40, _01(t / 380)))
+    c.muneco(at, _vaiven(G.ESPERA, G.ABRE, t, 240) if t < 1150 else _poses(t, (1150, G.ESPERA, _suave), (1300, POSES['domina'], _frena), (1500, POSES['domina'], _suave)), 1180, espejo=t < 1150)
+    if t < 1180:
+        u = _01((t - 380) / 800)
+        c.balon(_mix(210, 1110, u), _mix(645, 420, u) - 2100 * u * (1 - u), t * .7)
+    else:
+        c.balon(*_tramos(t, [(1180, 1110, 420), (1350, 1290, 500), (1500, 1340, 650)]), t * .3)
+    c.golpe(210, 630, t - 380, 170)
+
+
+def _taco(c, at, df, po, t, n):
+    """De espaldas al arco la toca de taco y el compañero pasa de largo."""
+    pasa = c.mas.get('cobrador')
+    c.muneco(df, _vaiven(G.ESPERA, G.AGACHADO, t, 260) if t < 700 else _poses(t, (700, G.AGACHADO, _suave), (950, LAMENTO, _suave)), _mix(1000, 780, _suave((t - 200) / 600)), espejo=True)
+    c.muneco(at, _corre(t, 1.25, ca=6), _tramos(t, [(0, -180, 0), (900, 640, 0), (1400, 1230, 0)])[0])
+    c.muneco(pasa, _poses(t, (0, G.ESPERA, _suave), (360, G.TOQUE, _suave), (560, TACO, _acelera), (900, TACO, _suave), (1200, G.ESPERA, _suave)), 480, espejo=True)
+    c.balon(*_tramos(t, [(0, -200, 650), (360, 340, 650), (520, 600, 650), (900, 900, 650), (1400, 1400, 650)]), t * .8)
+    c.golpe(610, 640, t - 540, 130)
+
+
+def _raso(c, at, df, po, t, n):
+    """Llega a la línea de fondo y la cede atrás, a ras del piso."""
+    pasa = c.mas.get('cobrador')
+    _raya(c, 1380, 560, 1290, 760)
+    _banderin(c, 1380)
+    x = _mix(380, 1120, _frena(t / 620))
+    c.muneco(df, _corre(t, 1.1) if t < 800 else _poses(t, (800, _corre(800), _suave), (1000, G.PALOMITA0, _frena), (1400, LAMENTO, _suave)), _mix(120, 820, _frena(t / 900)))
+    c.muneco(pasa, _corre(t) if t < 580 else _poses(t, (580, _corre(580), _suave), (700, G.ARMADO, _suave), (820, G.TOQUE, _acelera), (1150, G.ESPERA, _suave)), x, espejo=t >= 620)
+    c.muneco(at, _corre(t) if t < 940 else _patea(t - 700, 240, 620, G.PASADO), _mix(-260, 300, _suave((t - 500) / 750)))
+    c.balon(*((x + PIE, 650) if t < 620 else _tramos(t, [(620, x + PIE, 650), (820, 990, 650), (1320, 470, 650), (1500, 470, 645)])), t * .6)
+    c.golpe(990, 640, t - 820, 150)
+
+
+def _lateral(c, at, df, po, t, n):
+    """Saque de banda con las manos, hasta el área."""
+    pasa = c.mas.get('cobrador')
+    _raya(c, -80, 722, 500, 722)
+    pose = _poses(t, (0, G.ESPERA, _suave), (260, {**BRAZOS_ARRIBA, 'to': -30}, _suave), (480, BRAZOS_ARRIBA, _acelera), (640, G.TOQUE, _acelera), (1000, G.ESPERA, _suave))
+    c.muneco(df, _vaiven(G.ESPERA, G.AGACHADO, t, 260) if t < 980 else _poses(t, (980, G.AGACHADO, _suave), (1180, POSES['salto'], _frena), (1500, G.AGACHADO, _suave)),
+             1220, 30 * math.sin(math.pi * _01((t - 1000) / 450)), True)
+    c.muneco(pasa, pose, 180)
+    u = t - 800
+    c.muneco(at, _poses(u, (0, G.ESPERA, _suave), (200, G.AGACHADO, _suave), (420, G.ARQUEADO, _frena), (540, POSES['cabezazo'], _acelera), (700, G.AGACHADO, _suave)),
+             820, 50 * math.sin(math.pi * _01((u - 200) / 560)))
+    mano = c.parte(pasa, BRAZOS_ARRIBA, 'mano2', 180) if pasa is not None else (220, 100)
+    mx, my = mano[0], max(10, mano[1] - 30)
+    if t < 540:
+        c.balon(mx, my, 0)
+    elif t < 1340:
+        w = (t - 540) / 800
+        c.balon(_mix(mx, 970, w), _mix(my, 130, w) - 260 * w * (1 - w), t * .5)
+    else:
+        c.balon(*_tramos(t, [(1340, 970, 130), (1600, 1420, 330)]), t * .7)
+    c.golpe(970, 130, t - 1340, 180)
+
+
+def _saque_largo(c, at, df, po, t, n):
+    """El pelotazo del portero, y el delantero que le gana la espalda al defensa."""
+    for x in (-90, 10):
+        _raya(c, x, 690, x, 180, 12)
+    _raya(c, -90, 180, 10, 180, 12)
+    c.muneco(c.mas.get('cobrador'), _patea(t, 200, 480, G.PASADO), _mix(140, 230, _01(t / 480)))
+    c.muneco(df, _corre(t, .9), _mix(900, 960, _01(t / 1500)))
+    c.muneco(at, _corre(t, 1.3) if t < 1300 else _poses(t, (1300, _corre(1300, 1.3), _suave), (1500, POSES['domina'], _frena)), _mix(560, 1220, _01(t / 1450)))
+    if t < 1350:
+        u = _01((t - 480) / 870)
+        c.balon(_mix(400, 1310, u), _mix(645, 420, u) - 1200 * u * (1 - u), t * .7)
+    else:
+        c.balon(*_tramos(t, [(1350, 1310, 420), (1550, 1390, 650)]), t * .3)
+    c.golpe(400, 630, t - 480, 220)
+
+
+def _dos_uno(c, at, df, po, t, n):
+    """Dos que corren contra uno solo: lo atrae y la suelta."""
+    pasa = c.mas.get('cobrador')
+    c.rapidas(t, 1.1)
+    c.muneco(df, _corre(t, .8) if t < 760 else _poses(t, (760, _corre(760, .8), _suave), (960, POSES['barrida'], _frena)), _mix(1000, 700, _frena(t / 1200)), espejo=True)
+    x = _mix(-140, 260, _frena(t / 900))
+    c.muneco(pasa, _corre(t, 1.2) if t < 560 else _poses(t, (560, _corre(560, 1.2), _suave), (700, G.ARMADO, _suave), (800, G.TOQUE, _acelera), (1100, _corre(1100), _suave)) if t < 1100 else _corre(t, .8), x)
+    xa = _mix(520, 1230, _suave(t / 1450))
+    c.muneco(at, _corre(t, 1.35, ca=6), xa)
+    c.balon(*((x + PIE, 650) if t < 800 else _tramos(t, [(800, x + PIE, 650), (1250, xa + PIE, 650), (1500, 1400, 650)])), t * .8)
+    c.golpe(x + PIE, 640, t - 800, 150)
+
+
+def _cano(c, at, df, po, t, n):
+    """El túnel: la pelota por entre las piernas y él por un lado."""
+    abierto = {**G.ESPERA, 'ca': 24}
+    x = _tramos(t, [(0, 90, 0), (560, 420, 0), (1200, 1060, 0), (1400, 1140, 0)])[0]
+    c.muneco(at, _corre(t, 1.1) if t < 430 else _poses(t, (430, _corre(430, 1.1), _suave), (560, G.TOQUE, _acelera), (760, _corre(760, 1.2), _suave)) if t < 760 else _corre(t, 1.2), x)
+    c.muneco(df, abierto if t < 760 else _poses(t, (760, abierto, _suave), (1100, LAMENTO, _suave)), 760, espejo=True)
+    c.balon(*_tramos(t, [(0, 260, 650), (480, 590, 650), (620, 660, 652), (860, 790, 655), (1150, 1150, 650), (1400, 1320, 650)]), t * .8)
+
+
+def _sombrero(c, at, df, po, t, n):
+    """Se la levanta por encima y la busca del otro lado."""
+    c.muneco(df, _corre(t) if t < 520 else _poses(t, (520, _corre(520), _suave), (780, {**G.ABRE, 'ca': -34}, _frena), (1400, LAMENTO, _suave)), _llega(t, 700, 1050, 760), espejo=True)
+    x = _tramos(t, [(0, 60, 0), (540, 420, 0), (1300, 1080, 0), (1400, 1100, 0)])[0]
+    c.muneco(at, _corre(t) if t < 380 else _poses(t, (380, _corre(380), _suave), (540, POSES['domina'], _acelera), (760, _corre(760), _suave)) if t < 760 else _corre(t, 1.2), x)
+    if t < 540:
+        c.balon(x + PIE, 650, t * .6)
+    else:
+        u = _01((t - 540) / 760)
+        c.balon(_mix(590, 1270, u), _mix(600, 650, u) - 2400 * u * (1 - u), t * .7)
+    c.golpe(590, 590, t - 540, 140)
+
+
+def _bicicleta(c, at, df, po, t, n):
+    """Pasa las piernas por encima de la pelota y arranca."""
+    finta = t < 850
+    paso = (t % 420) / 420
+    x = 470 if finta else _mix(470, 1150, _acelera((t - 850) / 550))
+    lado = math.sin(t / 420 * math.pi * 2)
+    c.muneco(df, _vaiven(G.ESPERA, G.ABRE, t, 210) if t < 950 else _poses(t, (950, G.ABRE, _suave), (1200, G.PALOMITA0, _frena)), 920 + 50 * lado if finta else _mix(920, 760, _frena((t - 850) / 400)), espejo=True)
+    c.muneco(at, VV.E.intermedia(PATA_A, PATA_B, .5 - .5 * math.cos(paso * math.pi * 2)) if finta else _corre(t, 1.35, to=20), x)
+    bx = 640 if finta else x + PIE
+    c.balon(bx, 650, 0 if finta else t)
+    if finta and c.s is not None:                                  # el giro de la pierna, dibujado
+        for i, desde in enumerate((paso, paso + .5)):
+            a = desde * math.pi * 2
+            pts = [c.m(bx + 125 * math.cos(a + k / 8), 610 + 95 * math.sin(a + k / 8)) for k in range(12)]
+            pygame.draw.lines(c.s, VV.ROJO, False, pts, max(2, round(16 * c.z)))
+
+
+def _ruleta(c, at, df, po, t, n):
+    """Pisa, gira sobre la pelota y deja al defensa mirando."""
+    x = _tramos(t, [(0, 80, 0), (420, 460, 0), (900, 620, 0), (1400, 1140, 0)])[0]
+    girando = 420 <= t < 900
+    vuelta = girando and 540 <= t < 780
+    c.muneco(df, _corre(t) if t < 420 else _poses(t, (420, _corre(420), _suave), (700, POSES['barrida'], _frena)), _llega(t, 700, 1150, 860), espejo=True)
+    c.muneco(at, VV.E.intermedia(G.TOQUE, POSES['domina'], abs(math.sin(t / 120))) if girando else _corre(t, 1.15), x, 40 * math.sin(math.pi * _01((t - 420) / 480)), vuelta)
+    c.balon(x + (PIE if not girando else PIE * math.cos((t - 420) / 480 * math.pi * 2)), 650, t * .5)
+    if girando and c.s is not None:                                # la vuelta, dibujada
+        a1 = (t - 420) / 480 * math.pi * 2
+        pts = [c.m(x + 250 * math.cos(a1 - k / 6), 610 + 85 * math.sin(a1 - k / 6)) for k in range(22)]
+        pygame.draw.lines(c.s, VV.ROJO, False, pts, max(2, round(18 * c.z)))
+
+
 ARRANQUES = {
+    'cambio': (1500, LADO, _cambio), 'taco': (1400, LADO, _taco), 'raso': (1500, LADO, _raso), 'lateral': (1500, LADO, _lateral), 'saque_largo': (1550, LADO, _saque_largo),
+    'dos_uno': (1500, LADO, _dos_uno), 'cano': (1400, LADO, _cano), 'sombrero': (1400, LADO, _sombrero), 'bicicleta': (1400, LADO, _bicicleta), 'ruleta': (1400, LADO, _ruleta),
     'gambeta': (1350, LADO, _gambeta), 'giro': (1280, LADO, _giro), 'mano': (1300, LADO, _mano), 'volea': (1180, LADO, _volea), 'filtrado': (1300, LADO, _filtrado),
     'rebote': (1080, LADO, _rebote), 'descaro': (1300, LADO, _descaro), 'pared': (1350, LADO, _pared), 'carrera': (1250, LADO, _carrera), 'robo': (1250, LADO, _robo),
     'zapatazo': (1200, LADO, _zapatazo), 'pecho': (1280, LADO, _pecho), 'banda': (1300, LADO, _banda), 'libre': (1380, LADO, _libre), 'cabezazo': (980, VV.AIRE, _cabezazo),
@@ -473,8 +637,120 @@ def _roja(c, at, df, po, t, n):
     VV._g_tarjeta(c, df, c.mas.get('arbitro'), t, n, True)
 
 
+PUNOS = {**POSES['salto'], 'b1': 168, 'c1': 14, 'a1': 0, 'b2': 174, 'c2': 14, 'a2': 0, 'ca': -18, 'to': -8}
+PATADA = {**G.ABRE, 'm1': 82, 'r1': 4, 't1': 0, 'to': -18, 'pe': -10}
+ESCUDO = {**POSES['salto'], 'b1': -16, 'c1': 30, 'b2': 16, 'c2': 30, 'to': -16, 'ca': 18}
+
+
+def _doble_palo(c, at, df, po, t, n):
+    _arco(c, _tiembla(t) + _tiembla(t - 420))
+    c.muneco(po, _poses(t, (0, G.ESPERA, _suave), (200, G.AGACHADO, _suave), (420, G.ABRE, _frena), (780, G.ABRE2, _suave), (1300, LAMENTO, _suave)), 400)
+    for x, y, ms in ((POSTE_I, 280, 400), (POSTE_D, 330, 820)):
+        c.golpe(x, y, t - ms, 330, VV.ROJO)
+        c.golpe(x, y, t - ms - 60, 200)
+    _tiro_al_arco(c, t, [(0, 200, 1000, 1.5), (400, POSTE_I, 280, .62), (820, POSTE_D, 330, .62), (1400, 620, 640, 1.0)], 1.1)
+
+
+def _red_lateral(c, at, df, po, t, n):
+    """La red se mueve y parece gol, pero es por fuera."""
+    _arco(c)
+    if c.s is not None:
+        infla = 50 * math.exp(-max(0, t - 450) / 260) * math.sin(max(0, t - 450) / 45)
+        x1, fondo = POSTE_D, POSTE_D + 340
+        for i in range(8):
+            u = i / 7
+            pygame.draw.line(c.s, (120, 120, 120), c.m(x1, _mix(TRAVESANO, VV.SUELO, u)), c.m(fondo + infla, _mix(120, VV.SUELO - 40, u)), 2)
+            pygame.draw.line(c.s, (120, 120, 120), c.m(_mix(x1, fondo + infla, u), _mix(TRAVESANO, 120, u)), c.m(_mix(x1, fondo + infla, u), _mix(VV.SUELO, VV.SUELO - 40, u)), 2)
+    _tira(c, po, t, (G.ESPERA, G.AGACHADO), corre=230)
+    c.muneco(at, _poses(t, (0, G.PASADO, _suave), (450, G.ALZA_PUNO, _frena), (950, G.ALZA_PUNO, _suave), (1250, LAMENTO, _suave)), -180)
+    _tiro_al_arco(c, t, [(0, 60, 1000, 1.5), (450, POSTE_D + 210, 420, .65), (800, POSTE_D + 240, 620, .65), (2000, POSTE_D + 230, 660, .65)], .2)
+    c.golpe(POSTE_D + 210, 420, t - 450, 220)
+
+
+def _doble_atajada(c, at, df, po, t, n):
+    """La tapa, le queda al que venía y la vuelve a tapar."""
+    _arco(c)
+    if t < 620:
+        c.muneco(po, _poses(t, (0, G.ESPERA, _suave), (150, G.AGACHADO, _suave), (330, G.ABRE, _frena), (620, G.AGACHADO, _suave)), 300)
+    else:
+        _tira(c, po, t - 620, (G.ALZA_PUNO, G.BAJA_PUNO), 1, 300, 210)
+    mano = c.parte(po, _lanza(430, G.ALZA_PUNO), 'mano2', 510) if po is not None else (800, 210)
+    _tiro_al_arco(c, t, [(0, 100, 1000, 1.5), (330, 340, 370, .72), (750, 120, 760, 1.0), (1040, mano[0], mano[1], .65), (1500, mano[0] + 380, mano[1] - 280, .7), (2000, 1800, -300, .8)], .8)
+    c.golpe(340, 370, t - 330, 220)
+    c.golpe(120, 760, t - 750, 190)
+    c.golpe(*mano, t - 1040, 280)
+
+
+def _punos(c, at, df, po, t, n):
+    _arco(c)
+    x = 440
+    alza = 110 * math.sin(math.pi * _01((t - 130) / 640))
+    c.muneco(po, _poses(t, (0, G.ESPERA, _suave), (170, G.AGACHADO, _suave), (420, PUNOS, _frena), (700, PUNOS, _suave), (1000, G.AGACHADO, _suave), (1400, G.ALZA_PUNO, _frena)), x, alza)
+    mano = c.parte(po, PUNOS, 'mano2', x) if po is not None else (x, 100)
+    mx, my = mano[0], mano[1] - 110
+    c.golpe(mx, my, t - 420, 300)
+    _tiro_al_arco(c, t, [(0, 200, 1000, 1.5), (420, mx, my, .65), (800, mx - 400, my - 210, .8), (1300, -120, 640, 1.0)], .8)
+
+
+def _pie(c, at, df, po, t, n):
+    _arco(c)
+    x = 330
+    c.muneco(po, _poses(t, (0, G.ESPERA, _suave), (150, G.AGACHADO, _suave), (380, PATADA, _frena), (900, PATADA, _suave), (1400, G.ALZA_PUNO, _suave)), x)
+    pie = c.parte(po, PATADA, 'suela1', x) if po is not None else (640, 560)
+    _tiro_al_arco(c, t, [(0, 200, 1000, 1.5), (380, pie[0] + 40, pie[1], .75), (800, 1150, 150, .8), (1300, 1800, -200, .9)])
+    c.golpe(pie[0] + 40, pie[1], t - 380, 260)
+
+
+def _unas(c, at, df, po, t, n):
+    _arco(c)
+    mx, my = _tira(c, po, t, (G.ESPERA, G.AGACHADO), 1, 330, 250)
+    _tiro_al_arco(c, t, [(0, 200, 1000, 1.5), (430, mx + 30, my - 40, .62), (850, POSTE_D + 140, my - 60, .62), (1400, POSTE_D + 420, my + 260, .7), (2000, POSTE_D + 520, 660, .7)], .8)
+    c.golpe(mx + 30, my - 20, t - 430, 130)
+
+
+def _bloqueo(c, at, df, po, t, n):
+    c.muneco(at, _poses(t, (0, G.PASADO, _suave), (600, G.PASADO, _suave), (900, LAMENTO, _suave)) if t < 900 else _vaiven(LAMENTO, LAMENTO2, t - 900), 250)
+    c.muneco(df, _poses(t, (0, G.AGACHADO, _suave), (300, ESCUDO, _frena), (800, ESCUDO, _suave), (1100, G.AGACHADO, _suave), (1500, G.ALZA_PUNO, _frena)),
+             930 + 60 * _01((t - 330) / 200), 60 * math.sin(math.pi * _01((t - 100) / 600)), True)
+    c.balon(*_tramos(t, [(0, 440, 640), (330, 840, 380), (650, 640, 200), (1000, 540, 650), (1250, 500, 560), (1500, 470, 650)]), t * .7)
+    c.golpe(850, 380, t - 330, 280)
+
+
+def _al_aire(c, at, df, po, t, n):
+    """Le tira con todo y la pelota pasa de largo."""
+    c.muneco(df, _vaiven(G.ESPERA, G.AGACHADO, t, 280), 1220, espejo=True)
+    c.muneco(at, _poses(t, (0, G.ARMADO, _suave), (320, G.ARMADO, _suave), (480, {**POSES['volea'], 'altura': 0}, _acelera), (760, G.VOLTEO, _frena), (1100, VV.CAIDO, _acelera)), 560)
+    c.balon(*_tramos(t, [(0, 260, 650), (1700, 1560, 650)]), t * .7)
+    if c.s is not None and 380 < t < 900:                          # el viento del pie que no pega
+        for r in (150, 200):
+            pts = [c.m(640 + r * math.cos(k / 10), 520 + r * math.sin(k / 10)) for k in range(-10, 13)]
+            pygame.draw.lines(c.s, TINTA, False, pts, max(2, round(12 * c.z)))
+
+
+def _companero(c, at, df, po, t, n):
+    otro = c.mas.get('compa')
+    c.muneco(at, _poses(t, (0, G.PASADO, _suave), (600, G.PASADO, _suave), (900, LAMENTO, _suave)) if t < 900 else _vaiven(LAMENTO, LAMENTO2, t - 900), 250)
+    c.muneco(df, _vaiven(G.ESPERA, G.AGACHADO, t, 280), 1280, espejo=True)
+    c.muneco(otro, G.ESPERA if t < 330 else _poses(t, (330, G.ESPERA, _suave), (520, {**G.AGACHADO, 'to': 44, 'ca': 24}, _frena), (1300, {**G.AGACHADO, 'to': 44, 'ca': 24}, _suave),
+                                                   (1600, VV.PROTESTA, _suave)), 870 + 70 * _01((t - 330) / 200))
+    c.balon(*_tramos(t, [(0, 440, 640), (330, 800, 420), (650, 660, 300), (1000, 620, 650), (1250, 600, 570), (1500, 590, 650)]), t * .7)
+    c.golpe(810, 420, t - 330, 270, VV.ROJO)
+
+
+def _chilena_defensa(c, at, df, po, t, n):
+    c.muneco(at, _corre(t) if t < 500 else _poses(t, (500, _corre(500), _suave), (900, LAMENTO, _suave)) if t < 900 else _vaiven(LAMENTO, LAMENTO2, t - 900), _llega(t, 800, -20, 300))
+    chilena = {**POSES['chilena'], 'altura': 40}
+    c.muneco(df, _poses(t, (0, G.AGACHADO, _suave), (220, G.VOLTEO, _frena), (430, chilena, _acelera), (650, {**chilena, 'to': -118}, _suave),
+                        (1000, VV.CAIDO, _acelera), (1700, VV.CAIDO, _suave), (2100, G.AGACHADO, _suave)), 920)
+    pie = c.parte(df, chilena, 'suela1', 920) if df is not None else (780, 200)
+    c.balon(*_tramos(t, [(0, 1420, 260), (430, pie[0], pie[1]), (850, 180, 40), (1300, 40, 640)]), t * .7)
+    c.golpe(pie[0], pie[1], t - 430, 200)
+
+
 TARJETA = (690, 95, .4)
 DESENLACES = {
+    'doble_palo': (FRENTE, _doble_palo), 'red_lateral': (FRENTE, _red_lateral), 'doble_atajada': (FRENTE, _doble_atajada), 'punos': (FRENTE, _punos), 'pie': (FRENTE, _pie),
+    'unas': (FRENTE, _unas), 'bloqueo': (LADO, _bloqueo), 'al_aire': (LADO, _al_aire), 'companero': (LADO, _companero), 'chilena_defensa': (LADO, _chilena_defensa),
     'alto': (FRENTE, _alto), 'afuera': (FRENTE, _afuera), 'solo': (FRENTE, _solo), 'mordido': (FRENTE, _mordido), 'palo': (FRENTE, _palo), 'travesano': (FRENTE, _travesano),
     'enreda': (LADO, _enreda), 'lejos': (FRENTE, _lejos), 'vuela': (FRENTE, _vuela), 'achica': (FRENTE, _achica), 'bloca': (FRENTE, _bloca), 'despeja': (LADO, _despeja),
     'roba': (LADO, _roba), 'corta': (LADO, _corta), 'linea': (FRENTE, _linea), 'arriba': (VV.AIRE, _arriba), 'resbala': (LADO, _resbala), 'falta': (VV.V.CAMARA_NORMAL, _suelo),
@@ -588,21 +864,25 @@ VV.CAMARA_GUION.update({g: LADO for g in LIBRES}, jugada=LADO)
 
 # ════════════════════════════════════════════════════════════ quién escoge
 _DICE_ARRANQUE = (
+    ('cambia el frente', 'cambio'), ('de taco', 'taco'), ('la cede atrás', 'raso'), ('saca de banda', 'lateral'), ('pelotazo', 'saque_largo'), ('dos contra uno', 'dos_uno'),
+    ('un caño', 'cano'), ('un sombrero', 'sombrero'), ('bicicleta', 'bicicleta'), ('ruleta', 'ruleta'),
     ('gambetea dos', 'gambeta'), ('recibe de espaldas', 'giro'), ('mano a mano', 'mano'), ('de volea', 'volea'), ('pase filtrado', 'filtrado'), ('recoge el rebote', 'rebote'),
     ('con descaro', 'descaro'), ('tira una pared', 'pared'), ('desde mitad de cancha', 'carrera'), ('error en la salida', 'robo'), ('de segunda linea', 'zapatazo'),
     ('con el pecho', 'pecho'), ('por la banda', 'banda'), ('al cabezazo', 'cabezazo'), ('en la banda', 'banda'), ('regate', 'gambeta'), ('agarron', 'agarron'),
     ('protestar', 'reclama'), ('perder tiempo', 'reclama'))
 _DICE_DESENLACE = {
-    'tiro': (('por encima', 'alto'), ('a las gradas', 'alto'), ('solo ante el arco', 'solo'), ('el palo le dice', 'palo'), ('mordido', 'mordido'), ('a su merced', 'solo'),
+    'tiro': (('red lateral', 'red_lateral'), ('al aire', 'al_aire'), ('en un compañero', 'companero'), ('por encima', 'alto'), ('a las gradas', 'alto'), ('solo ante el arco', 'solo'), ('el palo le dice', 'palo'), ('mordido', 'mordido'), ('a su merced', 'solo'),
              ('rozando el poste', 'afuera'), ('se enreda', 'enreda'), ('prueba de lejos', 'lejos')),
-    'ocasion': (('travesaño', 'travesano'),),
-    'atajada': (('achica', 'achica'), ('esta atento', 'bloca'), ('bloca', 'bloca')),
-    'defensa': (('achica', 'achica'), ('dos tiempos', 'bloca'), ('tapada monumental', 'vuela'), ('la saca del angulo', 'vuela'), ('en la linea', 'linea'), ('por arriba', 'arriba'),
+    'ocasion': (('doble palo', 'doble_palo'), ('travesaño', 'travesano')),
+    'atajada': (('de puños', 'punos'), ('con el pie', 'pie'), ('con las uñas', 'unas'), ('doble atajada', 'doble_atajada'), ('achica', 'achica'), ('esta atento', 'bloca'), ('bloca', 'bloca')),
+    'defensa': (('pone el cuerpo', 'bloqueo'), ('de chilena', 'chilena_defensa'), ('de puños', 'punos'), ('con el pie', 'pie'), ('con las uñas', 'unas'), ('doble atajada', 'doble_atajada'),
+                ('achica', 'achica'), ('dos tiempos', 'bloca'), ('tapada monumental', 'vuela'), ('la saca del angulo', 'vuela'), ('en la linea', 'linea'), ('por arriba', 'arriba'),
                 ('sin falta', 'roba'), ('anticipa', 'corta'), ('recupera', 'roba'), ('roba el balon', 'roba'), ('intercepta', 'corta'), ('la salida rival', 'corta'), ('quita el balon', 'roba')),
     'penal_fallado': (('atajado', 'vuela'), ('travesaño', 'alto'), ('en el palo', 'palo'), ('resbala', 'resbala')),
 }
 _POR_DEFECTO = {'tiro': 'afuera', 'ocasion': 'palo', 'atajada': 'vuela', 'defensa': 'despeja', 'penal_fallado': 'afuera', 'falta': 'falta', 'amarilla': 'amarilla', 'roja': 'roja'}
-_SUELTOS = ('zapatazo', 'pared', 'volea', 'giro', 'carrera', 'pecho')     # el relato no dice cómo llegó
+CON_PASE = {'pared': 'socio', **{k: 'cobrador' for k in ('desborde', 'pase', 'corner', 'centro', 'cambio', 'taco', 'raso', 'lateral', 'saque_largo', 'dos_uno')}}
+_SUELTOS = ('zapatazo', 'volea', 'giro', 'carrera', 'pecho')     # el relato no dice cómo llegó
 PARTIDAS = ('ocasion', 'atajada', 'penal_fallado', 'roja')
 
 
@@ -621,6 +901,8 @@ def partes(ev: dict, n: int = 0) -> tuple:
         uno = ev['jugada']
     else:
         uno = _busca(_DICE_ARRANQUE, texto, 'entrada' if tipo in ('amarilla', 'roja') else 'carrera' if tipo == 'falta' else _SUELTOS[n % len(_SUELTOS)])
+    if uno == 'filtrado' and ev.get('pasador') is not None:
+        uno = 'pase'                                                # se ve quién la filtra
     return uno, _busca(_DICE_DESENLACE.get(tipo, ()), texto, _POR_DEFECTO[tipo])
 
 
@@ -645,8 +927,13 @@ def de(ev: dict, ctx, lado: str, n: int) -> dict:
     otro_df = _uno_de(ctx, ld, ('DEF', 'MED'), [df], n + 1)
     gente = {'at': (at, la), 'df': (df, ld), 'po': (po, ld), 'otro': (otro_df, ld), 'tercero': (_uno_de(ctx, ld, ('DEF', 'MED'), [df, otro_df], n + 2), ld),
              'socio': (_uno_de(ctx, la, ('DEL', 'MED'), [at], n), la), 'cobrador': (ev.get('cobrador'), la)}
+    pasa = ev.get('pasador')
+    if pasa is not None and dos[0] in CON_PASE:
+        gente[CON_PASE[dos[0]]] = (pasa, la)
+    if dos[1] == 'companero':
+        gente['compa'] = (_uno_de(ctx, la, ('DEL', 'MED'), [at, pasa], n + 1), la)
     # solo la que sale en esta jugada: cada una hay que pintarla
-    sobra = {'otro': ('gambeta', 'descaro', 'libre'), 'tercero': ('libre',), 'socio': ('pared',), 'cobrador': ('corner', 'centro')}
+    sobra = {'otro': ('gambeta', 'descaro', 'libre'), 'tercero': ('libre',), 'socio': ('pared',), 'cobrador': tuple(k for k, v in CON_PASE.items() if v == 'cobrador')}
     mas = {k: q for k, q in gente.items() if q[0] is not None and (k not in sobra or dos[0] in sobra[k])}
     if tipo in ('amarilla', 'roja'):
         mas['arbitro'] = 'arbitro'
@@ -659,10 +946,11 @@ def previa(ev: dict, ctx, lado: str, n: int) -> dict:
     if ev.get('tipo') != 'gol' or ev.get('en_contra') or uno not in ARRANQUES:
         return {}
     v = de({**ev, 'tipo': 'tiro', 'detalle': ''}, ctx, lado, n)
-    if ev.get('asistente') is not None and uno in ('desborde', 'pase', 'pared'):
-        v['mas']['socio' if uno == 'pared' else 'cobrador'] = (ev['asistente'], lado)
-    elif uno in ('corner', 'centro') and ev.get('cobrador') is not None:
-        v['mas']['cobrador'] = (ev['cobrador'], lado)
+    pasa = ev.get('asistente')
+    if pasa is None and uno in ('corner', 'centro'):
+        pasa = ev.get('cobrador')
+    if pasa is not None and uno in CON_PASE:
+        v['mas'][CON_PASE[uno]] = (pasa, lado)
     otro = 'v' if lado == 'l' else 'l'
     df = v['mas'].get('df', (None,))[0]
     for i, k in enumerate(('otro', 'tercero') if uno == 'libre' else ('otro',) if uno == 'gambeta' else ()):
