@@ -6,6 +6,8 @@
 
 - Editor: página «Estatus» en jugadores (lugar en la historia, nivel de líder, cariño de la hinchada, formado en el club) y técnicos, con vista previa; y sección «Reglas» (consejos por partido, cuánto cambia el rival, costo del club, último baile y camisetas de las estrellas).
 - Liderazgo revisado jugador por jugador (6.845): ya no sale de un sorteo. Neymar siempre es Mariscal. La cinta lo sube.
+- Pausar justo al caer un gol ya no cierra la página del gol.
+- La ficha del jugador abre sin nada elegido y explica el estatus en un recuadro pequeño, arriba a la derecha.
 - Rangos con nombres nuevos. Fama: Leyenda mundial, Mito, Crack, Estrella, Conocido, De la casa y Poco conocido. Hinchada: Intocable, Querido, Aplaudido, Indiferente y Resistido. Líder: Líder ALPHA, Mariscal, Capitán, Referente, Con voz y Callado.
 - La viñeta del partido ahora dibuja lo que cuenta el relato: 33 formas de llegar (gambeta, pared, filtrado, desborde, córner, robo...) y 30 desenlaces (palo, atajada, despeje, tarjeta...), que se combinan entre sí.
 - Las jugadas importantes parten la viñeta en dos cuadros.

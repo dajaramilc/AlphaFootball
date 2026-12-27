@@ -846,6 +846,8 @@ def _correr_relojes(estado: dict, local: Any, visitante: Any) -> None:
     for k in ('sim_last_tick', 'sim_pausa_hasta', 'sim_gol_desde', 'sim_gol_espera'):
         if estado.get(k):
             estado[k] += ms
+    if (estado.get('sim_gol_desde') or 0) > ahora:       # el gol empezó a mitad del cuadro anterior: en el futuro se cerraría solo
+        estado['sim_gol_desde'] = ahora
     PV.correr(estado, local, visitante, ms)
 
 
