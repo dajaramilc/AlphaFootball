@@ -32,7 +32,7 @@ MEDIOS = {
         'periodistas': ("Prudencia Saldo", "Ernesto Factura", "Olga Centavo")},
     'cantera': {
         'nombre': "El Semillero", 'lema': "Hoy suplentes, mañana figuras", 'estilo': 'aficion',
-        'tema': "los juveniles", 'caracter': "Quiere oír que confías en los pelados",
+        'tema': "los juveniles", 'caracter': "Quiere oír que confías en los jóvenes",
         'gustan': ('motivador', 'elogioso', 'humilde'), 'molestan': ('ironico',),
         'periodistas': ("Benjamín Brote", "Alba Potrero", "Don Lucho Vivero")},
     'datos': {
