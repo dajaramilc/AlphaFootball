@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-ALPHA FOOTBALL — Consecuencias de la rueda de prensa: varias preguntas, tres medios, promesas, reacciones por
+ALPHA FOOTBALL — Consecuencias de la rueda de prensa: varias preguntas, los diarios, promesas, reacciones por
 personalidad, coherencia, topes y cierre con una sola noticia. Lógica pura (sin pygame); `prensa.py` la llama.
 Todo lo que se guarda va en datos_carrera['prensa'] como JSON simple.
 """
@@ -13,16 +13,10 @@ import re
 from typing import Optional
 
 from alpha_football.prensa_banco_medios import BANCO_MEDIOS
+from alpha_football.prensa_medios import MEDIOS, POR_RUEDA
 
 logger = logging.getLogger(__name__)
 
-MEDIOS = {
-    'serio': {'nombre': "El Cuaderno Táctico", 'periodista': "Amalia Renglones", 'estilo': 'serio'},
-    'sensacionalista': {'nombre': "¡Bombazo Deportivo!", 'periodista': "Rufino Alarma", 'estilo': 'sensacionalista'},
-    'aficion': {'nombre': "La Voz del Tablón", 'periodista': "Marisol Bombo", 'estilo': 'aficion'},
-}
-_GUSTOS = {'serio': ('diplomatico', 'humilde', 'elogioso'), 'sensacionalista': ('provocador', 'agresivo', 'ironico'),
-           'aficion': ('motivador', 'elogioso', 'ironico')}
 GRANDES = ('copa_final', 'copa_semi', 'clasico', 'titulo', 'descenso', 'titulo_cerca', 'ultima_jornada', 'campeon_ya',
            'descendido', 'copa_penales')
 TRATO_INICIAL, TRATO_MALO, TRATO_BUENO = 50, 30, 70
@@ -162,9 +156,9 @@ def armar(estado: dict, conf: dict, ctx: dict, pregunta_motivo: dict, clave_banc
             conf.update(habla='dt', orador='', orador_id='', pregunta=pregunta_motivo,
                         jugador=ctx.get('jugador', '') if pregunta_motivo.get('usa_jugador') else '',
                         jugador_id=ctx.get('jugador_id', '') if pregunta_motivo.get('usa_jugador') else '')
-        medios = rng.sample(list(MEDIOS), len(MEDIOS))
+        medios = rng.sample(list(MEDIOS), POR_RUEDA)
         lista = [dict(conf['pregunta'], jugador=conf.get('jugador', ''), jugador_id=conf.get('jugador_id', ''),
-                      medio=medios[0], periodista=MEDIOS[medios[0]]['periodista'], recuerda='')]
+                      medio=medios[0], periodista=MEDIOS[medios[0]]['periodistas'][0], recuerda='')]
         vistas = {conf['pregunta']['texto']}
 
         def agregar(q: dict, medio: str = '', recuerda: str = '') -> bool:
@@ -175,7 +169,7 @@ def armar(estado: dict, conf: dict, ctx: dict, pregunta_motivo: dict, clave_banc
             medio = medio or medios[len(lista) % len(medios)]
             lista.append(dict(q, jugador=ctx.get('jugador', '') if usa else '',
                               jugador_id=ctx.get('jugador_id', '') if usa else '',
-                              medio=medio, periodista=MEDIOS[medio]['periodista'], recuerda=recuerda))
+                              medio=medio, periodista=MEDIOS[medio]['periodistas'][0], recuerda=recuerda))
             return True
 
         def uno_de(grupo: list, marcas: dict) -> bool:
@@ -225,7 +219,7 @@ def _normalizar(conf: dict) -> dict:
     if not isinstance(conf.get('preguntas'), list) or not conf['preguntas']:
         conf.update(preguntas=[dict(conf.get('pregunta') or {}, jugador=conf.get('jugador', ''),
                                     jugador_id=conf.get('jugador_id', ''), medio='serio',
-                                    periodista=MEDIOS['serio']['periodista'], recuerda='')],
+                                    periodista=MEDIOS['serio']['periodistas'][0], recuerda='')],
                     i=0, dadas=[], grande=False, cierre=None)
     conf.setdefault('i', 0)
     conf.setdefault('dadas', [])
@@ -485,7 +479,7 @@ def responder(estado: dict, conferencia: Optional[dict] = None, tono: str = 'hum
                 efectos.append("No dices nada que pueda traerte problemas")
 
         # el medio que pregunta
-        gusto = 4 if tono in _GUSTOS[medio] else -5 if tono == 'evasivo' else -3 if (tono, medio) == ('agresivo', 'serio') else 0
+        gusto = 4 if tono in MEDIOS[medio]['gustan'] else -5 if tono == 'evasivo' else -3 if tono in MEDIOS[medio]['molestan'] else 0
         if contradice:
             gusto -= 4
             marcas.append('contradice')
@@ -762,9 +756,9 @@ def pistas(estado: dict, conf: dict, tono: str) -> list:
             riesgos.append("Riesgo: más tarjetas")
         if anteriores[-2:] == [tono, tono]:
             riesgos.append("Suena a lo de siempre")
-        if tono in _GUSTOS[medio]:
+        if tono in MEDIOS[medio]['gustan']:
             gusto = "Cae bien a quien pregunta"
-        elif tono == 'evasivo' or (tono, medio) == ('agresivo', 'serio'):
+        elif tono == 'evasivo' or tono in MEDIOS[medio]['molestan']:
             gusto = "Cae mal a quien pregunta"
         else:
             gusto = ''
