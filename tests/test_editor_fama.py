@@ -249,6 +249,28 @@ def test_datos_danados_no_rompen():
         assert Equipo.from_dict(_club(nombre='Club X', extras={'dt_huella': malo})).extras == {}
 
 
+def test_devolver_un_puesto_sin_editar_no_borra_nada():
+    j = _jugador(1)
+    antes = dict(j)
+    assert ED.fijar({}, 'jugadores', j, 'puesto', None) == ''
+    assert j == antes
+    ED.fijar({}, 'jugadores', j, 'historia', 94)
+    ED.fijar({}, 'jugadores', j, 'puesto', None)
+    assert j['posicion'] == 'MED' and ED.valor({}, 'jugadores', j, 'historia') == 94
+
+
+def test_la_regla_de_camisetas_manda():
+    from alpha_football import paises
+    eq, viejo = Equipo.from_dict(_club(jugadores=[_jugador(1)])), paises._overrides
+    try:
+        normal = ES.aporte(97, eq)
+        for pct in (0, 200):
+            paises._overrides = lambda clave='ligas', pct=pct: {'camisetas': pct} if clave == 'reglas' else {}
+            assert abs(ES.aporte(97, eq) - normal * pct / 100) < 1e-9
+    finally:
+        paises._overrides = viejo
+
+
 if __name__ == '__main__':
     TESTS = [v for k, v in sorted(globals().items()) if k.startswith('test_') and callable(v)]
     fallos = 0

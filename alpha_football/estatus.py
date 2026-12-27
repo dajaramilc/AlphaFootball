@@ -246,7 +246,8 @@ def ingreso_camisetas(estado: Optional[dict], equipo: Any, donde: Optional[tuple
 def aporte(f: float, equipo: Any) -> float:
     """Cuánto más vende la tienda por tener a uno así de famoso (0.5 = la mitad más). A un club chico le cambia la vida."""
     from alpha_football.crecimiento import tamano
-    return max(0.0, f - ESTRELLA) / 20 * (1.35 - tamano(equipo) / 100)
+    from alpha_football import reglas
+    return max(0.0, f - ESTRELLA) / 20 * (1.35 - tamano(equipo) / 100) * reglas.de('camisetas') / 100
 
 
 def tiron(estado: Optional[dict], equipo: Any) -> float:
