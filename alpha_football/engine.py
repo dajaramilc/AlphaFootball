@@ -1388,8 +1388,8 @@ def simular_partido(
     from alpha_football.partido_ctx import notas_finales, minutos_por_id, incidencias_de
     if aplicar_fisico:   # v3.1.0: partidos de la IA (el user cierra su parte en vestuario)
         from alpha_football.energia import cerrar_partido
-        cerrar_partido(local, minutos_por_id(ctx, 'l'), incidencias=incidencias_de(ctx, 'l'))
-        cerrar_partido(visitante, minutos_por_id(ctx, 'v'), incidencias=incidencias_de(ctx, 'v'))
+        cerrar_partido(local, minutos_por_id(ctx, 'l'), incidencias=incidencias_de(ctx, 'l', local))
+        cerrar_partido(visitante, minutos_por_id(ctx, 'v'), incidencias=incidencias_de(ctx, 'v', visitante))
     return Resultado(local.nombre, visitante.nombre, gl, gv, eventos=eventos_partido,
                      ctx=ctx, notas=notas_finales(ctx, gl, gv))
 
@@ -1409,24 +1409,18 @@ def suplentes_disponibles(ctx, lado: str, equipo) -> list:
             and getattr(j, "lesion_dias", 0) == 0 and not _sancionado(j)]
 
 
-def _energia_hoy(ctx, j, minuto: int) -> float:
-    from alpha_football.energia import energia_en_minuto
-    from alpha_football.partido_ctx import clave
-    energia = energia_en_minuto(j, max(0, ctx.transcurrido(minuto) - ctx.transcurrido(ctx.entrada.get(clave(j), 0))))
-    return energia + ctx.energia.get(clave(j), 0)
-
-
 def elegir_cambio_ia(ctx, lado: str, equipo, minuto: int, sale=None) -> Optional[tuple]:
     """
     v4.0.0: (sale, entra) de un cambio de la IA. Sale el de campo más cansado (desempate: peor
     nota en vivo) o `sale` si ya viene dado; entra el mejor suplente de su puesto (o el mejor).
     """
+    from alpha_football.energia import UMBRAL_AMARILLO
     from alpha_football.partido_ctx import clave, nota_en_vivo
     if sale is None:
         campo = [j for j in ctx.en_cancha[lado] if getattr(j, "posicion", "") != "POR"]
         if not campo:
             return None
-        sale = min(campo, key=lambda j: (_energia_hoy(ctx, j, minuto), nota_en_vivo(ctx, clave(j))))
+        sale = min(campo, key=lambda j: (energia_viva(ctx, lado, equipo, j, minuto), nota_en_vivo(ctx, clave(j))))
     sups = suplentes_disponibles(ctx, lado, equipo)
     if not sups:
         return None
@@ -1436,7 +1430,8 @@ def elegir_cambio_ia(ctx, lado: str, equipo, minuto: int, sale=None) -> Optional
         if _clave(sale) not in ctx.fuera:
             return None
         aptos = sups
-    return sale, max(aptos, key=lambda j: getattr(j, "overall", 0) * _P.rendimiento(j, puesto) * min(1.0, _energia_hoy(ctx, j, 0) / 70))
+    return sale, max(aptos, key=lambda j: getattr(j, "overall", 0) * _P.rendimiento(j, puesto) 
+               * min(1.0, float(getattr(j, "energia", 100.0)) / UMBRAL_AMARILLO))
 
 
 def evento_cambio(minuto: int, lado: str, equipo, sale, entra, ya_fuera: bool = False) -> dict:
@@ -1673,7 +1668,7 @@ def _reaccion_ia(m: int, lado: str, equipo, rival, ventaja: int, ctx, eventos: l
     delanteros = [j for j in suplentes_disponibles(ctx, lado, equipo) if getattr(j, "posicion", "") == "DEL"]
     if len(defensas) <= MIN_DEFENSAS - 1 or not delanteros:
         return
-    sale = min(defensas, key=lambda j: _energia_hoy(ctx, j, m))
+    sale = min(defensas, key=lambda j: energia_viva(ctx, lado, equipo, j, m))
     entra = max(delanteros, key=lambda j: getattr(j, "overall", 0))
     ev = evento_cambio(m, lado, equipo, sale, entra)
     ev.update(puesto="DC", reaccion="formacion",
@@ -1700,6 +1695,34 @@ def _lado_plan(ctx, lado: str, equipo) -> tuple:
     return equipo, _O.plan(equipo, estilo, ctx.planes.get(lado)), estilo, ctx.en_cancha[lado], ctx.puestos
 
 
+CADA_CANSANCIO = 5          # cada cuántos minutos se vuelve a mirar la energía de los que están en la cancha
+
+
+def gasto_de_lado(ctx, lado: str, equipo):
+    """Función jugador -> por cuánto se multiplica su gasto hoy: estilo, clima, presión y ritmo, papel y marca. La usan
+    el motor, el cierre del partido y las pantallas: la barra que se ve es la energía con la que se juega."""
+    from alpha_football.estilos import factor_gasto_estilo
+    mult = factor_gasto_estilo(_estilo(ctx, lado, equipo))
+    if ctx is None:
+        return lambda j: mult
+    if ctx.ambiente is not None:
+        mult *= ctx.ambiente.gasto[lado]
+    if not (ctx.planes.get(lado) or getattr(equipo, "ordenes", None)):
+        return lambda j: mult
+    _e, plan, estilo = _lado_plan(ctx, lado, equipo)[:3]
+    mult *= _O.gasto(plan, estilo)
+    marcador = _O.perro(ctx.en_cancha[lado]) if _O.marcado(plan, ctx.en_cancha["v" if lado == "l" else "l"]) is not None else None
+    return lambda j: mult * _O.gasto_de(j, plan, marcador, ctx.puestos.get(_clave(j)))
+
+
+def energia_viva(ctx, lado: str, equipo, j, minuto: int) -> float:
+    """La energía (0-100) con la que `j` llega a `minuto`."""
+    from alpha_football.energia import energia_en_minuto
+    k = _clave(j)
+    jugado = max(0, ctx.transcurrido(minuto) - ctx.transcurrido(ctx.entrada[k])) if k in ctx.entrada else 0
+    return max(0.0, min(100.0, energia_en_minuto(j, jugado, gasto_de_lado(ctx, lado, equipo)(j)) + ctx.energia.get(k, 0)))
+
+
 def _simular_minutos(local, visitante, jl, jv, minutos, gl, gv, narrativa, al, dl, av, dv,
                      eventos, suerte_l, suerte_v, ment_l, ment_v, d, previas,
                      minutos_previos: Optional[dict] = None, ctx: Any = None) -> tuple[int, int]:
@@ -1710,41 +1733,37 @@ def _simular_minutos(local, visitante, jl, jv, minutos, gl, gv, narrativa, al, d
     'mentalidad' (el valor inicial no). `previas` guarda la última de cada lado entre tramos.
     v3.1.0: `minutos_previos` = {id(jugador): minutos ya jugados}; por defecto, desde el 1'.
     """
-    # v3.1.0: cada jugador juega el tramo con la energía que tiene al empezarlo.
-    from alpha_football.energia import energia_en_minuto
-    from alpha_football.estilos import factor_gasto_estilo
     primer = minutos[0] if len(minutos) else 1
     if ctx is not None:
         jl, jv = ctx.en_cancha['l'], ctx.en_cancha['v']
-    # v3.3.0: el gasto depende del estilo de cada equipo (Kloppismo gasta más).
-    for eq_j, lista_j in ((local, jl), (visitante, jv)):
-        lado_g = 'l' if eq_j is local else 'v'
-        mult = factor_gasto_estilo(_estilo(ctx, lado_g, eq_j))
-        if ctx is not None and ctx.ambiente is not None:
-            mult *= ctx.ambiente.gasto[lado_g]
-        plan_g = marcador = None
-        if ctx is not None and (ctx.planes.get(lado_g) or getattr(eq_j, "ordenes", None)):
-            _e, plan_g, estilo_g = _lado_plan(ctx, lado_g, eq_j)[:3]
-            mult *= _O.gasto(plan_g, estilo_g)
-            if _O.marcado(plan_g, ctx.en_cancha["v" if lado_g == "l" else "l"]) is not None:
-                marcador = _O.perro(lista_j)
-        for j in list(lista_j):
-            # un suplente que entró en el partido gasta desde su minuto de entrada, no desde el 1'
-            jugado = ctx.transcurrido(primer - 1) - ctx.transcurrido(ctx.entrada.get(id(j), 0)) if ctx is not None else primer - 1
-            prev = (minutos_previos or {}).get(id(j), max(0, jugado))
-            j.energia_vivo = energia_en_minuto(j, prev, mult * _O.gasto_de(j, plan_g, marcador, ctx.puestos.get(_clave(j))) if plan_g else mult)
-            extra = ctx.energia.get(id(j)) if ctx is not None else None
-            if extra:
-                j.energia_vivo = max(0.0, min(100.0, j.energia_vivo + extra))
-    probs = _probs_ataque(local, visitante, jl, jv)   # v3.7.0: una vez por tramo
     amb = ctx.ambiente if ctx is not None else None
-    if amb is not None and amb.k_tecnica != 1.0:      # la posesión por técnica se empareja
-        probs = tuple(PROB_ATAQUE + (p - PROB_ATAQUE) * amb.k_tecnica for p in probs)
+
+    def cansar(minuto: int) -> tuple:
+        """Pone a cada uno la energía con la que llega a `minuto` y devuelve las probabilidades de ataque con ella."""
+        from alpha_football.energia import energia_en_minuto
+        for lado, eq, lista in (('l', local, jl), ('v', visitante, jv)):
+            mult = gasto_de_lado(ctx, lado, eq)
+            for j in list(lista):
+                # un suplente que entró en el partido gasta desde su minuto de entrada, no desde el 1'
+                jugado = ctx.transcurrido(minuto - 1) - ctx.transcurrido(ctx.entrada.get(id(j), 0)) if ctx is not None else minuto - 1
+                previos = (minutos_previos or {}).get(id(j))
+                llevaba = max(0, jugado) if previos is None else previos + minuto - primer
+                j.energia_vivo = energia_en_minuto(j, llevaba, mult(j))
+                extra = ctx.energia.get(id(j)) if ctx is not None else None
+                if extra:
+                    j.energia_vivo = max(0.0, min(100.0, j.energia_vivo + extra))
+        p = _probs_ataque(local, visitante, jl, jv)
+        if amb is not None and amb.k_tecnica != 1.0:      # la posesión por técnica se empareja
+            p = tuple(PROB_ATAQUE + (x - PROB_ATAQUE) * amb.k_tecnica for x in p)
+        return p
+    probs = cansar(primer)
     # Si el tramo llega al final, los descuentos de los incidentes lo alargan sobre la marcha
     hasta_el_final = ctx is not None and len(minutos) > 0 and minutos[-1] > 45 and minutos[-1] >= ctx.fin
     m = primer - 1
     while len(minutos) and m < (max(minutos[-1], ctx.fin) if hasta_el_final else minutos[-1]):
         m += 1
+        if m > primer and (m - primer) % CADA_CANSANCIO == 0:
+            probs = cansar(m)
         if m == _RJ.INICIO + 1 and ctx is not None:      # el cambio extra tapa al lesionado que se quedó sin relevo
             for lado_x, eq_x in (("l", local), ("v", visitante)):
                 if (herido := ctx.lesionado_sin_relevo(lado_x)) is not None:

@@ -91,7 +91,7 @@ def _simular_instantaneo(estado: dict, local: any, visitante: any) -> None:
         lado_r = 'v' if lado_u == 'l' else 'l'
         if ctx is not None:
             minutos_user = minutos_por_id(ctx, lado_u)
-        cierre_fisico = ({'incidencias': incidencias_de(ctx, lado_u), 'incidencias_rival': incidencias_de(ctx, lado_r),
+        cierre_fisico = ({'incidencias': incidencias_de(ctx, lado_u, local if lado_u == 'l' else visitante), 'incidencias_rival': incidencias_de(ctx, lado_r, local if lado_r == 'l' else visitante),
                           'minutos_rival': minutos_por_id(ctx, lado_r), 'puestos': puestos_por_id(ctx, lado_u)} if ctx is not None else {})
         # v4.1.0: línea de tiempo (goles, tarjetas, lesiones, cambios) y pantalla post-partido
         from alpha_football.ui import postpartido as PP

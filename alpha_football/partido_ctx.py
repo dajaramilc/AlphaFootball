@@ -364,7 +364,7 @@ def puestos_por_id(ctx: EstadoPartido, lado: str) -> dict:
             if ctx.lado_jugador.get(k) == lado and k in ctx.puestos}
 
 
-def incidencias_de(ctx: EstadoPartido, lado: str) -> list:
+def incidencias_de(ctx: EstadoPartido, lado: str, equipo=None) -> list:
     """Incidencias (lesión/sanción) de un lado, con el objeto jugador en 'jugador', más una
     'amarilla' por cada amonestado que terminó el partido (la doble amarilla ya es roja y no suma
     a la acumulación: sanciones.py)."""
@@ -377,14 +377,19 @@ def incidencias_de(ctx: EstadoPartido, lado: str) -> list:
     for tipo, suma in (('energia', ctx.energia), ('moral', ctx.moral)):
         out += [{'tipo': tipo, 'jugador_id': k, 'valor': v, 'jugador': ctx.jugadores.get(k)}
                 for k, v in suma.items() if v and ctx.lado_jugador.get(k) == lado]
-    gasto = ctx.ambiente.gasto[lado] if ctx.ambiente is not None else 1.0
-    if gasto > 1.0:      # calor o altura: se llega más cansado al siguiente partido
-        from alpha_football.energia import gasto_por_minuto
-        for k, m in minutos_jugados(ctx).items():
-            j = ctx.jugadores.get(k)
-            if m > 0 and ctx.lado_jugador.get(k) == lado:
-                out.append({'tipo': 'energia', 'jugador_id': k, 'jugador': j,
-                            'valor': -gasto_por_minuto(j) * (gasto - 1.0) * m})
+    # Lo que cansaron de más (o de menos) el clima, la presión, el papel y la marca: energia.cerrar_partido solo sabe del estilo
+    from alpha_football.energia import gasto_por_minuto
+    from alpha_football.engine import gasto_de_lado
+    from alpha_football.estilos import factor_gasto_estilo
+    if equipo is not None:
+        mult, base = gasto_de_lado(ctx, lado, equipo), factor_gasto_estilo(getattr(equipo, 'estilo_dt', ''))
+    else:
+        gasto = ctx.ambiente.gasto[lado] if ctx.ambiente is not None else 1.0
+        mult, base = (lambda _j: gasto), 1.0
+    for k, m in minutos_jugados(ctx).items():
+        j = ctx.jugadores.get(k)
+        if m > 0 and j is not None and ctx.lado_jugador.get(k) == lado and abs(mult(j) - base) > 1e-6:
+            out.append({'tipo': 'energia', 'jugador_id': k, 'jugador': j, 'valor': -gasto_por_minuto(j) * (mult(j) - base) * m})
     return out
 
 

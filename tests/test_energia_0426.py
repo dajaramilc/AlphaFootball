@@ -117,6 +117,47 @@ def test_la_ia_rota_al_cansado_con_puntaje_once():
     assert plantel[-1] in _once_titular(eq)
 
 
+def _dos_clubes():
+    liga = load_league_teams('premier')
+    a, b = liga.equipos[0], liga.equipos[1]
+    for j in a.jugadores + b.jugadores:
+        j.energia, j.lesion_dias = 100.0, 0
+    return a, b
+
+
+def test_el_cansancio_pesa_dentro_del_mismo_tiempo():
+    """Antes la energía se miraba solo al empezar cada tiempo: del 46 al 90 nadie se cansaba."""
+    from alpha_football import engine as EN
+    a, b = _dos_clubes()
+    visto, original = [], EN.procesar_minuto
+
+    def espia(m, local, visitante, jl, jv, *r, **k):
+        visto.append((m, min(j.energia_vivo for j in jl)))
+        return original(m, local, visitante, jl, jv, *r, **k)
+    EN.procesar_minuto = espia
+    try:
+        EN.simular_rango(a, b, 46, 90, minutos_previos={id(j): 45 for j in a.jugadores})
+    finally:
+        EN.procesar_minuto = original
+    por_minuto = dict(visto)
+    assert por_minuto[46] - por_minuto[64] > 5, (por_minuto[46], por_minuto[64])
+
+
+def test_la_barra_es_la_energia_con_la_que_se_juega_y_con_la_que_se_acaba():
+    from alpha_football import engine as EN, ambiente as AM, partido_ctx as PC
+    a, b = _dos_clubes()
+    once_a, once_b = EN._once_titular(a), EN._once_titular(b)
+    ctx = PC.nuevo_estado(a, b, once_a, once_b, False, False)
+    ctx.ambiente = AM.Ambiente(clima='calor')
+    a.ordenes = {'presion': 5}
+    j = next(x for x in once_a if x.posicion != 'POR')
+    suave = E.energia_en_minuto(j, ctx.fin)
+    barra = EN.energia_viva(ctx, 'l', a, j, ctx.fin)
+    assert barra < suave - 5                                               # el calor y la presión se ven
+    E.cerrar_partido(a, PC.minutos_por_id(ctx, 'l'), incidencias=PC.incidencias_de(ctx, 'l', a))
+    assert abs(j.energia - barra) < 1e-6, (j.energia, barra)               # y es la que le queda al acabar
+
+
 if __name__ == '__main__':
     from arranque import correr
     correr(globals())

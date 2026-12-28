@@ -3,6 +3,8 @@
 ## Sin publicar
 
 - Los partidos cansan más: un titular en buena forma entra en amarillo pasada la hora y acaba cerca del 60 %, y el cansancio le quita más rendimiento. En una semana se recupera; jugando cada tres o cuatro días hay que rotar. Vale igual para los rivales. El arquero se cansa menos.
+- El cansancio baja el rendimiento a lo largo de todo el partido. Antes solo se miraba al empezar cada tiempo, y un fundido en el 80 jugaba como en el 46.
+- La barra de energía durante el partido cuenta también el calor, la altura, la presión y el papel de cada uno, y es la misma con la que termina.
 - Al hacer un cambio, los técnicos rivales tienen en cuenta el cansancio del que entra.
 - Las noticias de los campeones de liga y de los que descienden muestran cada club con su escudo y la bandera de su país.
 

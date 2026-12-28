@@ -55,7 +55,7 @@ def test_campeones_y_descensos_salen_con_un_recuadro_por_club():
     assert NS.clubes_de(None) is None and NS.clubes_de(dict(camp, cuerpo="Ganó la liga con 80 puntos.")) is None
     assert NS.clubes_de(dict(camp, cuerpo="Entrada:\n\nGoleador: Pepe")) is None                 # otra lista: como siempre
     vistos, insignia = [], NS.M.insignia
-    NS.M.insignia = lambda s, club, *a, **k: (vistos.append(club), insignia(s, club, *a, **k))[1]
+    NS.M.insignia = lambda s, club, *a, **k: (vistos.append(getattr(club, 'nombre', club)), insignia(s, club, *a, **k))[1]
     try:
         for n in (camp, baja):
             e = estado_carrera()

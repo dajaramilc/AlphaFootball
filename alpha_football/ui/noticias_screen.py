@@ -273,14 +273,14 @@ def clubes_de(n: Optional[dict]) -> Optional[tuple]:
     entrada, _sep, resto = str((n or {}).get('cuerpo') or '').partition('\n\n')
     patron = {'campeon': r'(?P<pais>[^:]+): (?P<club>.+)', 'descenso': r'(?P<club>.+) \((?P<pais>[^()]+)\)'}.get((n or {}).get('tipo'))
     filas = [re.fullmatch(patron, ln.strip()) for ln in resto.splitlines() if ln.strip()] if patron else []
-    if not filas or not all(filas) or not all(f['pais'] in _LIGA_DE for f in filas):
+    if not 0 < len(filas) <= 8 or n.get('accion') or n.get('jugadores_ids') or not all(filas) or not all(f['pais'] in _LIGA_DE for f in filas):
         return None
     return entrada.rstrip(':'), [(f['club'], f['pais']) for f in filas]
 
 
-def _dibujar_clubes(screen, entrada: str, clubes: list, baja: bool) -> None:
+def _dibujar_clubes(screen, estado: dict, entrada: str, clubes: list, baja: bool) -> None:
     """Un recuadro por club: su escudo, su nombre en grande y la bandera de su país."""
-    from alpha_football.ui import trofeos
+    from alpha_football.ui import torneo, trofeos
     r = R_CLUBES
     M.texto(screen, entrada, (r.x, r.y + 12), 20, 'negrita', O.CAFE, 'midleft', r.width)
     columnas = 2 if len(clubes) > 1 else 1
@@ -295,7 +295,7 @@ def _dibujar_clubes(screen, entrada: str, clubes: list, baja: bool) -> None:
         pygame.draw.rect(screen, M.TINTA, q, 3)
         pygame.draw.rect(screen, M.ROJO if baja else M.TINTA, (q.x, q.y, 8, q.height))
         lado = min(92, alto - 18)
-        M.insignia(screen, club, (q.x + 22 + lado // 2, q.centery), lado)
+        torneo.escudo(screen, torneo.club(estado, club), (q.x + 22 + lado // 2, q.centery), lado)
         x, b = q.x + 36 + lado, pygame.Rect(0, 0, 33, 22)
         b.bottomleft = (x, q.bottom - 12)
         O.titular(screen, club, (x, q.y + 8, q.right - x - 12, b.y - q.y - 12), 36, 2)
@@ -351,7 +351,7 @@ def _dibujar_detalle(screen, estado: dict, n: Optional[dict], mouse_pos) -> None
         O.titular(screen, N.sin_marcas(n.get('titular')), (foto.right + 22, foto.y, R_DETALLE.right - foto.right - 46, foto.height), 46, 3)
         clubes = clubes_de(n)
         if clubes:
-            _dibujar_clubes(screen, *clubes, baja=n.get('tipo') == 'descenso')
+            _dibujar_clubes(screen, estado, *clubes, baja=n.get('tipo') == 'descenso')
         tam, lineas, hueco = _cuerpo_ajustado('' if clubes else n.get('cuerpo'), R_TEXTO.width, R_TEXTO.height - ALTO_FECHA)
         x, y, paso = R_TEXTO.x, R_TEXTO.y, get_font(tam).get_linesize()
         for ln in lineas:

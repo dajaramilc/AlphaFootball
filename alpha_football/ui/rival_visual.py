@@ -16,6 +16,7 @@ import pygame
 
 from alpha_football import formaciones as F
 from alpha_football import reloj_partido as RJ
+from alpha_football.engine import energia_viva
 from alpha_football.partido_ctx import clave, nota_en_vivo
 from alpha_football.ui import manga as M
 from alpha_football.ui import vinetas as V
@@ -67,14 +68,6 @@ def _en_puestos(formacion: str, cancha: list, ctx) -> list:
     return [tuple(z) for z in lugares]
 
 
-def _energia(ctx, j, minuto: int, estilo: str) -> float:
-    from alpha_football.energia import energia_en_minuto
-    from alpha_football.estilos import factor_gasto_estilo
-    k = clave(j)
-    e = energia_en_minuto(j, max(0, ctx.transcurrido(minuto) - ctx.transcurrido(ctx.entrada.get(k, 0))), factor_gasto_estilo(estilo)) + ctx.energia.get(k, 0)
-    return max(0.0, min(100.0, e))
-
-
 def _porque(d: Optional[dict], hueco: str) -> str:
     """La razón, en una frase, de que por ahí esté flojo."""
     if hueco:
@@ -109,7 +102,7 @@ def leer(estado: dict, eq: Any, lado: str) -> dict:
     def ficha(j) -> dict:
         k = clave(j)
         return {'j': j, 'k': k, 'nombre': getattr(j, 'apellido', '') or getattr(j, 'nombre_completo', '?'), 'nota': nota_en_vivo(ctx, k),
-                'energia': _energia(ctx, j, minuto, estilo), 'goles': ctx.goles.get(k, 0), 'asist': ctx.asist.get(k, 0),
+                'energia': energia_viva(ctx, lado, eq, j, minuto), 'goles': ctx.goles.get(k, 0), 'asist': ctx.asist.get(k, 0),
                 'amarilla': bool(ctx.amarillas.get(k)), 'entro': int(ctx.entrada.get(k, 0)), 'media': getattr(j, 'overall', 0)}
     lugares = [(p, x, y, ficha(j) if j is not None else None) for p, x, y, j in _en_puestos(formacion, cancha, ctx)]
 

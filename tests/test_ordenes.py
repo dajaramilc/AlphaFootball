@@ -78,9 +78,9 @@ def test_se_nota_en_el_marcador_sin_romperlo():
 
 def test_defender_con_otra_formacion():
     a, b = gemelos()
-    normal = promedio(a, b)
+    normal = promedio(a, b, 5000)          # la diferencia es de 4 o 5 centésimas: con menos partidos manda el azar
     a.ordenes = {'sin_balon': '5-3-2'}
-    atras = promedio(a, b)
+    atras = promedio(a, b, 5000)
     print("   normal", normal, "con 5-3-2 sin balón", atras)
     assert atras[1] < normal[1] and atras[0] < normal[0]
 

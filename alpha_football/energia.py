@@ -140,7 +140,7 @@ def puntaje_once(j) -> float:
 def recuperacion(j) -> float:
     """v0.4.26.0: energía que recupera en UN día de descanso (fija, no depende de la duración de la temporada).
     Antes era lo de una jornada repartido en `dias_por_jornada` (13-17 días con el calendario real): en 17 días
-    un jugador recuperaba solo 26-34 y llegaba cansado al siguiente partido. Ahora ≈ 28-38 por semana."""
+    un jugador recuperaba solo 26-34 y llegaba cansado al siguiente partido. Ahora ≈ 41-51 por semana."""
     r = RECUP_BASE_DIA + RECUP_RES_DIA * _res(j)
     r = r - RECUP_VETERANO_DIA if _edad(j) > 30 else r
     return r * getattr(j, 'f_gimnasio', 1.0)          # ciudad deportiva: el gimnasio

@@ -1101,8 +1101,8 @@ def _cerrar_partido_vivo(estado: dict, match_mode: str, liga: Any, mi_equipo: An
                                   goles_l if user_is_local else goles_v,
                                   goles_v if user_is_local else goles_l,
                                   estado['sim_desarrollo'] or [], PCX.minutos_por_id(ctx, lu),
-                                  incidencias=PCX.incidencias_de(ctx, lu),
-                                  incidencias_rival=PCX.incidencias_de(ctx, lr),
+                                  incidencias=PCX.incidencias_de(ctx, lu, mi_equipo),
+                                  incidencias_rival=PCX.incidencias_de(ctx, lr, visitante if user_is_local else local),
                                   minutos_rival=PCX.minutos_por_id(ctx, lr), puestos=PCX.puestos_por_id(ctx, lu),
                                   penales=estado.get('sim_penales_marcador') if estado.get('sim_penales_resuelto') else None)
             except Exception as e_ves:

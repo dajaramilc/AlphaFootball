@@ -483,6 +483,11 @@ def _energia_de(estado, j, en_partido: bool) -> float:
     """v3.1.0: energía a mostrar (en vivo = la del minuto actual según lo que lleva jugado)."""
     from alpha_football import energia as E
     if en_partido:
+        ctx, mi = estado.get('sim_ctx'), estado.get('mi_equipo')
+        if ctx is not None and mi is not None:
+            from alpha_football.engine import energia_viva
+            lado = next((l for l, i in ctx.ids_equipo.items() if i == mi.id), 'l')
+            return energia_viva(ctx, lado, mi, j, int(estado.get('sim_minuto', 0) or 0))
         # v3.3.0: mismo multiplicador de gasto que el motor (Kloppismo gasta más).
         from alpha_football.estilos import factor_gasto_estilo
         mult = factor_gasto_estilo(getattr(estado.get('mi_equipo'), 'estilo_dt', ''))
