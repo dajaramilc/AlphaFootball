@@ -42,6 +42,9 @@ def test_partida_empezada():
     otro = Jugador.from_dict(dict(j.to_dict(), nombre='Otro'))
     migrar_techo_neymar([NS(jugadores=[otro, j])])
     assert (j.potencial, otro.potencial) == (92, 85)
+    j.potencial = 85
+    migrar_techo_neymar([[j]])                                     # libre, sin club
+    assert j.potencial == 92
     j.potencial = 89
     migrar_techo_neymar([NS(jugadores=[j])])
     assert j.potencial == 89

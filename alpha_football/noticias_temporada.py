@@ -23,7 +23,7 @@ HITOS_CRISIS = (4, 6, 8, 10, 13)                    # derrotas seguidas
 HITOS_MURALLA = (4, 6, 8, 10)                       # partidos seguidos sin recibir goles
 RACHA_LEJOS = 7                                     # de las otras primeras, solo las rachas así de largas
 OVR_TUYO, OVR_LIGA = 72, 80                         # quién es noticia en tu club y en el resto de tu liga
-LESION_LARGA = 21
+LESION_LARGA = 30
 
 REMATES = {                                         # la última frase, que cambia de una noticia a otra
     'racha': ("En el vestuario nadie se cambia las medias, por si acaso.", "El utilero jura que es por el detergente.",

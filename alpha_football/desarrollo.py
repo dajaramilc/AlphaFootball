@@ -511,9 +511,9 @@ def _bono_por_edad(tabla, edad: int) -> int:
 
 
 def migrar_techo_neymar(equipos) -> None:
-    """Una sola vez por partida: su techo venía pegado a su media (85 u 86) y el que tuvo de verdad es 92."""
+    """Una sola vez por partida (`equipos`: clubes o listas de jugadores): su techo venía pegado a su media (85 u 86) y el que tuvo de verdad es 92."""
     for eq in equipos:
-        for j in getattr(eq, 'jugadores', []) or []:
+        for j in (eq if isinstance(eq, list) else getattr(eq, 'jugadores', None) or []):
             if (j.nombre, j.apellido) == ("Neymar", "Duro-en-fiesta") and int(getattr(j, 'potencial', 0) or 0) in (0, 85, 86):
                 j.potencial = 92
 

@@ -44,7 +44,7 @@ PROGRESO_MINIMO = -1.0                               # tope de lo que se puede "
 ALFA_RITMO = 0.15                                    # memoria del ritmo (media móvil de días fuertes)
 PROB_LESION_FUERTE = 0.0004                          # por jugador y día fuerte
 MULT_SOBRECARGA = 3.0                                # con el ritmo pasado de FO.RITMO_FUERTE
-MAX_DIAS_LESION = 28
+MAX_DIAS_LESION = 60
 MAX_FUERTES = 3                                      # más de estos por semana: aviso
 MAX_SEGUIDOS = 2                                     # más fuertes seguidos: aviso
 

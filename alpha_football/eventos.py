@@ -427,10 +427,10 @@ EVENTOS: list = [
      'cuerpo': "{j} sintió un pinchazo muscular en el entrenamiento. Podemos darle reposo completo o "
                "infiltrarlo para que vuelva antes, con riesgo de recaída.",
      'opciones': [
-         {'texto': "REPOSO COMPLETO", 'efectos': [('lesion', 'j', (2, 3))],
+         {'texto': "REPOSO COMPLETO", 'efectos': [('lesion', 'j', (3, 6))],
           'titular': "{j}, baja por una lesión muscular",
           'noticia': "{club} no quiso arriesgar: {j} hará reposo completo tras resentirse en un entrenamiento."},
-         {'texto': "INFILTRARLO", 'efectos': [('lesion', 'j', 1), ('azar', 0.3, [('lesion', 'j', 3), ('texto', "Recaída: la lesión se agravó.")], [])],
+         {'texto': "INFILTRARLO", 'efectos': [('lesion', 'j', 2), ('azar', 0.3, [('lesion', 'j', 7), ('texto', "Recaída: la lesión se agravó.")], [])],
           'titular': "{j} fuerza para volver cuanto antes",
           'noticia': "{j} fue infiltrado para acortar los plazos de su lesión muscular. En el cuerpo médico de {club} cruzan los dedos."},
      ]},

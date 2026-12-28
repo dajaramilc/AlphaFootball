@@ -27,7 +27,7 @@ PAIS_POR_LIGA = {p['liga_id']: p['nombre'] for p in PAISES}
 DIFERENCIA_GOLEADA = 4          # goles de diferencia para contar como goleada
 GAP_SORPRESA = 5                # puntos de nivel (media del mejor XI) que el ganador tiene de menos
 MAX_RESULTADOS_TUYOS = 2        # noticias de resultados de tu liga por jornada
-LESION_MIN_DIAS = 21
+LESION_MIN_DIAS = 30
 OVR_FIGURA = 80
 JORNADAS_ENTRE_LESIONES = 8     # no se repite la lesión de un mismo jugador antes de estas jornadas
 CADA_N_JORNADAS_PROMESAS = 6
@@ -378,8 +378,8 @@ def _lesiones(estado: dict, rng) -> int:
         k = _clave_j(eq, j)
         if ja - m['lesiones'].get(k, -10_000) < JORNADAS_ENTRE_LESIONES:
             continue
-        m['lesiones'][k] = ja
         dias = int(j.lesion_dias)
+        m['lesiones'][k] = ja + dias // 7             # la misma baja larga no se vuelve a anunciar mientras dura
         fuera = f"unos {dias // 30} meses" if dias >= 60 else f"unos {dias} días"
         N.publicar(estado, 'lesion', f"Lesión grave de {_nombre(j)}",
                    f"{_nombre(j)} ({eq.nombre}, media {j.overall}) estará {fuera} fuera de las canchas.",

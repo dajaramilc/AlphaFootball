@@ -539,7 +539,7 @@ def _aplicar_estado_cargado(estado: dict, loaded) -> bool:
                 estado['datos_carrera']['potencial_v238'] = True
             if not estado['datos_carrera'].get('techo_neymar'):
                 from alpha_football.desarrollo import migrar_techo_neymar
-                migrar_techo_neymar([e for l, _t, _d in ligas_de_la_partida(estado) for e in l.equipos])
+                migrar_techo_neymar([e for l, _t, _d in ligas_de_la_partida(estado) for e in l.equipos] + [estado.get('free_agents_list') or []])
                 estado['datos_carrera']['techo_neymar'] = True
         except Exception as e_eco:
             logger.error(f"No se pudo preparar la economía de la partida: {e_eco}")

@@ -13,14 +13,13 @@ def _altas(e):
     return [m for m in C.bandeja(e) if m['remitente'] == 'medico' and m['asunto'].startswith("Alta médica")]
 
 
-def test_la_duracion_va_en_dias_con_las_cuatro_gravedades():
+def test_la_duracion_va_en_dias_con_las_cinco_gravedades():
     azar = random.Random(7)
     ds = [E.duracion_lesion(azar) for _ in range(4000)]
-    assert min(ds) >= 3 and max(ds) <= 180
-    assert sum(1 for d in ds if d <= 10) > 0.4 * len(ds)                     # leves: la mitad
-    assert any(d <= 10 for d in ds) and any(14 <= d <= 28 for d in ds)
-    assert any(30 <= d <= 60 for d in ds) and any(d >= 90 for d in ds)       # y a veces meses
-    assert not any(11 <= d <= 13 or 29 == d or 61 <= d <= 89 for d in ds)    # sin huecos inventados
+    parte = lambda a, b: sum(a <= d <= b for d in ds) / len(ds)  # noqa: E731
+    assert min(ds) >= 6 and max(ds) <= 240 and 42 <= sum(ds) / len(ds) <= 53      # en promedio, mes y medio
+    assert .18 < parte(6, 13) < .26 and .26 < parte(14, 28) < .34 and .24 < parte(30, 60) < .32
+    assert .10 < parte(75, 120) < .16 and .05 < parte(150, 240) < .09             # una de cada cinco, dos meses y medio o más
 
 
 def test_el_texto_dice_dias_semanas_o_meses():

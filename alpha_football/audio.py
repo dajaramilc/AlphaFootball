@@ -787,6 +787,8 @@ def guardar_preferencias(prefs: dict) -> None:
     """Guarda las preferencias del usuario (fail-soft)."""
     try:
         actual = cargar_preferencias()
+        if 'volumen' in (prefs or {}) and actual.get('volumen_efectos') is None:
+            actual['volumen_efectos'] = EFFECTS_VOLUME       # al mover solo la música, los efectos se quedan donde estaban
         actual.update({k: v for k, v in (prefs or {}).items() if k in _PREFS_DEFECTO})
         with open(_PREFS_PATH, "w", encoding="utf-8") as f:
             json.dump(actual, f, ensure_ascii=False, indent=2)

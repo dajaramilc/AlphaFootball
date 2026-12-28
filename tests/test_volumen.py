@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """El control de volumen: barras que se tocan y se arrastran, silencio y la tarjeta de + y -."""
-import os, sys
+import os, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ['SDL_VIDEODRIVER'] = 'dummy'
 os.environ['SDL_AUDIODRIVER'] = 'dummy'
@@ -9,7 +9,7 @@ screen = pygame.display.set_mode((1280, 720))
 from alpha_football import audio
 from alpha_football.ui import options_screen as O, volumen as V
 
-prefs = {}
+prefs, _guardar = {}, audio.guardar_preferencias
 audio.guardar_preferencias = lambda d: prefs.update(d)
 
 
@@ -72,6 +72,27 @@ def test_la_musica_y_los_efectos_van_aparte():
     e['opt_foco'] = O.ITEMS_OPCIONES.index('efectos'); pygame.event.clear()
     pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RIGHT, mod=0, unicode='')); O.render(screen, e)
     assert V.nivel(audio.EFFECTS_VOLUME) == 2 and V.nivel(audio.CURRENT_VOLUME) == 6
+
+
+def test_apagados_no_pierden_su_nivel_y_salir_arrastrando_lo_guarda():
+    e, r = {}, O.rects_opciones(); audio.fijar_efectos(.8); O.sonidos.activar(False); e['last_non_zero_effects'] = .3
+    _clic(e, r['ef_menos'].center); assert abs(audio.EFFECTS_VOLUME - .8) < 1e-6
+    _clic(e, r['ef_mute'].center); assert abs(audio.EFFECTS_VOLUME - .8) < 1e-6 and O.sonidos.activos()
+    e['opt_vol_arrastre'] = 'efectos'; audio.fijar_efectos(.9); O._elegir(e, 'volver')
+    assert 'opt_vol_arrastre' not in e and abs(prefs['volumen_efectos'] - .9) < 1e-6
+
+
+def test_mover_la_musica_no_arrastra_los_efectos():
+    ruta, d = audio._PREFS_PATH, tempfile.TemporaryDirectory()
+    audio._PREFS_PATH = os.path.join(d.name, 'preferencias.json')
+    try:
+        with open(audio._PREFS_PATH, 'w') as f:
+            f.write('{"volumen": 0.7}')
+        audio.aplicar_volumen_guardado(); audio.set_volume(0); _guardar({'volumen': 0.0})
+        audio.fijar_efectos(.1); audio.aplicar_volumen_guardado()              # se cierra y se vuelve a abrir
+        assert audio.CURRENT_VOLUME == 0 and abs(audio.EFFECTS_VOLUME - .7) < 1e-6
+    finally:
+        audio._PREFS_PATH = ruta; d.cleanup()
 
 
 def test_quien_ya_jugaba_los_oye_igual():

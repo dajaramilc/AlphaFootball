@@ -120,17 +120,22 @@ def _silenciar(estado: dict, cual: str = 'volumen') -> None:
         estado[guardado] = _nivel(cual)
         _fijar(cual, 0.0)
     else:
-        _fijar(cual, estado.get(guardado) or (audio.EFFECTS_VOLUME if cual == 'efectos' else 0) or 0.5)
+        _fijar(cual, (audio.EFFECTS_VOLUME if cual == 'efectos' else 0) or estado.get(guardado) or 0.5)
     _persistir(cual)
 
 
 def _subir(delta: float, cual: str = 'volumen') -> None:
+    if delta < 0 and _nivel(cual) <= 0:
+        return
     _fijar(cual, _nivel(cual) + delta)
     _persistir(cual)
 
 
 def _elegir(estado: dict, item: str) -> str | None:
     """Lo que hace cada cosa que se pulsa; devuelve la pantalla a la que se va, si se va."""
+    arrastre = estado.pop('opt_vol_arrastre', None)        # si aún tenía el dedo en una barra, vale lo que marcaba
+    if arrastre:
+        _persistir(arrastre)
     if item in ('volumen', 'efectos'):                     # Enter en un volumen = silenciar
         _silenciar(estado, item)
     elif item in ('importar', 'playlist'):

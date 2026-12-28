@@ -33,8 +33,9 @@ RECUP_RES_DIA = 0.025
 RECUP_VETERANO_DIA = 0.4
 DIAS_SIN_CALENDARIO = 7.0   # descanso que se asume cuando no se sabe cuántos días pasaron (una semana)
 # v0.4.19.0: la lesión dura DÍAS (se cura con el calendario): (mínimo, máximo, peso) por gravedad.
-# Leve 3-10 días, moderada 2-4 semanas, grave 1-2 meses, muy grave 3-6 meses.
-DURACION_LESION = ((3, 10, 50), (14, 28, 27), (30, 60, 17), (90, 180, 6))
+# Leve 6-13 días, moderada 2-4 semanas, seria 1-2 meses, grave 2 meses y medio a 4, de las que cambian la temporada 5-8 meses.
+# Media: mes y medio de baja (antes, tres semanas y media).
+DURACION_LESION = ((6, 13, 22), (14, 28, 30), (30, 60, 28), (75, 120, 13), (150, 240, 7))
 
 
 def duracion_lesion(azar=None) -> int:

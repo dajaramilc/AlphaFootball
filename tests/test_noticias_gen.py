@@ -126,7 +126,10 @@ def test_lesion_grave_y_sin_repetir():
         jornada[0] = 6                                                   # 3 jornadas después: no repite
         G.generar_jornada(e, rng=random.Random(1))
         assert len(_de_tipo(e, 'lesion')) == 1
-        jornada[0] = 12                                                  # 9 jornadas después: sí
+        jornada[0] = 12                                                  # sigue siendo la misma baja: tampoco
+        G.generar_jornada(e, rng=random.Random(1))
+        assert len(_de_tipo(e, 'lesion')) == 1
+        jornada[0] = 16                                                  # ya debía estar sano hace rato: es otra
         G.generar_jornada(e, rng=random.Random(1))
         assert len(_de_tipo(e, 'lesion')) == 2
         j.lesion_dias = 10                                               # una lesión corta no es noticia
