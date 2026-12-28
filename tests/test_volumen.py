@@ -51,9 +51,38 @@ def test_silenciar_y_devolver():
 
 def test_nada_se_pisa():
     r = O.rects_opciones()
-    zonas = [r[k] for k in ('mute', 'menos', 'barra', 'mas')]
-    assert all(r['volumen'].contains(z) for z in zonas)
-    assert all(a.right < b.left for a, b in zip(zonas, zonas[1:]))
+    for fila, k in O.FILAS_VOLUMEN:
+        zonas = [r[k + q] for q in ('mute', 'menos', 'barra', 'mas')]
+        assert all(r[fila].contains(z) for z in zonas) and O.R_VOLUMEN.contains(r[fila])
+        assert all(a.right < b.left for a, b in zip(zonas, zonas[1:]))
+    assert not r['volumen'].colliderect(r['efectos'])
+
+
+def test_la_musica_y_los_efectos_van_aparte():
+    e, r = {}, O.rects_opciones(); audio.set_volume(.7); audio.fijar_efectos(.4); O.sonidos.activar(True)
+    b = r['ef_barra']
+    _clic(e, (int(b.x + 8.5 * b.width / 10), b.centery))
+    assert V.nivel(audio.EFFECTS_VOLUME) == 9 and abs(audio.CURRENT_VOLUME - .7) < 1e-6 and abs(prefs['volumen_efectos'] - .9) < 1e-6
+    _clic(e, r['menos'].center)
+    assert V.nivel(audio.CURRENT_VOLUME) == 6 and V.nivel(audio.EFFECTS_VOLUME) == 9
+    _clic(e, r['ef_mute'].center); assert audio.EFFECTS_VOLUME == 0 and V.nivel(audio.CURRENT_VOLUME) == 6
+    _clic(e, r['ef_mute'].center); assert V.nivel(audio.EFFECTS_VOLUME) == 9
+    O.sonidos.activar(False); _clic(e, r['ef_mas'].center)            # apagados en Ajustes: subirlos los enciende
+    assert O.sonidos.activos() and V.nivel(audio.EFFECTS_VOLUME) == 1 and prefs['sonidos']
+    e['opt_foco'] = O.ITEMS_OPCIONES.index('efectos'); pygame.event.clear()
+    pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RIGHT, mod=0, unicode='')); O.render(screen, e)
+    assert V.nivel(audio.EFFECTS_VOLUME) == 2 and V.nivel(audio.CURRENT_VOLUME) == 6
+
+
+def test_quien_ya_jugaba_los_oye_igual():
+    orig = audio.cargar_preferencias
+    try:
+        audio.cargar_preferencias = lambda: {'volumen': .3, 'volumen_efectos': None}
+        audio.aplicar_volumen_guardado(); assert audio.CURRENT_VOLUME == audio.EFFECTS_VOLUME == .3
+        audio.cargar_preferencias = lambda: {'volumen': .3, 'volumen_efectos': .8}
+        audio.aplicar_volumen_guardado(); assert (audio.CURRENT_VOLUME, audio.EFFECTS_VOLUME) == (.3, .8)
+    finally:
+        audio.cargar_preferencias = orig
 
 
 def test_la_tarjeta_sale_con_mas_y_se_va():

@@ -7,6 +7,8 @@
 - Editor: página «Estatus» en jugadores (lugar en la historia, nivel de líder, cariño de la hinchada, formado en el club) y técnicos, con vista previa; y sección «Reglas» (consejos por partido, cuánto cambia el rival, costo del club, último baile y camisetas de las estrellas).
 - Liderazgo revisado jugador por jugador (6.845): ya no sale de un sorteo. Neymar siempre es Mariscal. La cinta lo sube.
 - Rueda de prensa con nueve diarios que rotan: van tres por rueda y cada uno manda a uno de sus tres periodistas (27 caras). Cada diario tiene su tema, su portada, sus preguntas y las respuestas que le gustan o le molestan; pasa el ratón por su letrero para verlo.
+- Opciones: la música y los efectos tienen cada uno su volumen.
+- En el partido ya no titila una cuña negra a la izquierda justo antes de un gol.
 - La luz del vestuario no se prende hasta que el técnico y todos los jugadores están dibujados.
 - Neymar tiene techo de 92, también en partidas empezadas.
 - Pausar justo al caer un gol ya no cierra la página del gol.

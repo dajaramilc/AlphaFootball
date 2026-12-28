@@ -618,14 +618,15 @@ def _ayuda_opciones(estado: dict) -> list:
             (r['volver'], "Volver", "Regresa a las opciones (también ESC)."),
         ]
     return [
-        (r['volumen'], "Volumen", "Toca o arrastra las barras. ← → lo ajustan; también - y + en cualquier pantalla."),
+        (r['volumen'], "Volumen de la música", "Toca o arrastra las barras. ← → lo ajustan; también - y + en cualquier pantalla."),
+        (r['efectos'], "Volumen de los efectos", "El del menú, el silbato, la tribuna y el grito de gol. Va aparte del de la música."),
         (r['mute'], "Silenciar", "Calla la música o la devuelve a como estaba (tecla M, solo aquí). − y + la mueven de 10 en 10."),
         (r['pantalla'], "Pantalla completa", "Alterna entre ventana y pantalla completa."),
         (r['texto_grande'], "Texto grande", "Agranda la letra chica en todo el juego."),
         (r['daltonicos'], "Daltónicos", "Lo que va mal o el puesto ajeno llevan trama, puntos o letra además del color."),
         (r['animaciones'], "Menos movimiento", "Sin transiciones, temblores ni parpadeos."),
         (r['explicaciones'], "Explicaciones", "El cartel que explica un dato al dejar el ratón quieto encima."),
-        (r['sonidos'], "Sonidos", "Los efectos del menú y el grito de gol de la hinchada. Siguen el volumen del juego."),
+        (r['sonidos'], "Sonidos", "Los efectos del menú y el grito de gol de la hinchada. Su volumen va aparte."),
         (r['importar'], "Agregar música", "Busca por nombre, pega un enlace o copia tus archivos."),
         (r['siguiente'], "Siguiente", "Pasa a otra canción (Ctrl+S o Mayús+S en cualquier pantalla)."),
         (r['volver'], "Volver", "Regresa a la pantalla anterior (también ESC)."),

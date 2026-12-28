@@ -12,7 +12,7 @@ from alpha_football import audio, rutas, sonidos as S
 from alpha_football.ui import gol_animado as GA, momento_screen as MS, momentos_sonido as SO, partido_sonido as PSO
 
 audio.cargar_preferencias = lambda: dict(audio._PREFS_DEFECTO)
-audio.CURRENT_VOLUME = .5
+audio.EFFECTS_VOLUME = .5
 oidos, reloj = [], [10_000]
 _tocar, _ticks = S.tocar, pygame.time.get_ticks
 CARPETA = rutas.raiz_juego() / 'alpha_football/assets/sonidos'
@@ -99,8 +99,8 @@ def test_murmullo():
     reloj[0] += 10; S.cuadro(); assert S._v['ambiente'] is None, 'sonidos apagados'
     assert not S.ambiente('murmullo', .2)
     S.activar(True)
-    audio.CURRENT_VOLUME = 0; assert not S.ambiente('murmullo', .2), 'silenciado'
-    audio.CURRENT_VOLUME = .5
+    audio.EFFECTS_VOLUME = 0; assert not S.ambiente('murmullo', .2), 'silenciado'
+    audio.EFFECTS_VOLUME = .5
     assert bajo <= .1, bajo
 
 

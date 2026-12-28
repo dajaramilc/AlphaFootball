@@ -1660,7 +1660,8 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 plan = estado['sim_gol_vineta']
                 if not estado.get('sim_gol_espera'):
                     PSO.gol(plan, pasados, animado)
-                PV.pagina_gol(screen, estado, local, visitante, plan, pasados, animado)
+                if not estado.get('sim_gol_espera') or not GA.se_mueve(animado):      # mientras espera, su mancha de tinta no asoma
+                    PV.pagina_gol(screen, estado, local, visitante, plan, pasados, animado)
             except Exception as e_gol:
                 logger.error(f"No se pudo dibujar el gol: {e_gol}", exc_info=True)
                 estado['sim_flash_goles'] = 0

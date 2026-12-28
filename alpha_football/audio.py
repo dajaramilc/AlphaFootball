@@ -38,6 +38,7 @@ _EXT_REPRODUCIBLE = (".mp3", ".wav", ".ogg", ".m4a")
 
 PLAYLIST: list[str] = []
 CURRENT_VOLUME = 0.5
+EFFECTS_VOLUME = 0.5
 IS_PLAYING = False
 _DOWNLOAD_THREAD_STARTED = False
 
@@ -755,9 +756,9 @@ def buscar_canciones_async(query: str, n: int = 5) -> None:
     threading.Thread(target=_worker, args=(query,), daemon=True).start()
 
 
-# Preferencias persistentes (volumen, música activada, liga por defecto).
+# Preferencias persistentes (volumen de la música y de los efectos —sin valor propio, el mismo—, música activada, liga por defecto).
 _PREFS_PATH = os.path.join(PROJECT_ROOT, "preferencias.json")
-_PREFS_DEFECTO = {"volumen": 0.5, "musica_activada": True, "liga_por_defecto": None,
+_PREFS_DEFECTO = {"volumen": 0.5, "volumen_efectos": None, "musica_activada": True, "liga_por_defecto": None,
                   "pantalla_completa": False,     # v4.7.0
                   "explicaciones": True,          # el cartel al quedarse quieto sobre un dato
                   "sonidos": True,                # efectos al moverse, elegir, entrar y volver
@@ -799,6 +800,11 @@ def aplicar_volumen_guardado() -> None:
         set_volume(float(cargar_preferencias()["volumen"]))
     except (TypeError, ValueError) as e:
         logger.warning(f"El volumen guardado no es válido, queda en {CURRENT_VOLUME}: {e}")
+    try:
+        propio = cargar_preferencias()["volumen_efectos"]
+        fijar_efectos(CURRENT_VOLUME if propio is None else float(propio))
+    except (KeyError, TypeError, ValueError) as e:
+        logger.warning(f"El volumen de los efectos no es válido, queda en {EFFECTS_VOLUME}: {e}")
 
 
 def start_music() -> None:
@@ -1017,6 +1023,12 @@ def set_volume(volumen: float) -> None:
             pygame.mixer.music.set_volume(CURRENT_VOLUME)
     except Exception as e:
         logger.error(f"Error al cambiar volumen de musica: {e}")
+
+def fijar_efectos(volumen: float) -> None:
+    """El volumen de los efectos: menú, silbato, tribuna y gritos de gol (sonidos.py)."""
+    global EFFECTS_VOLUME
+    EFFECTS_VOLUME = max(0.0, min(1.0, volumen))
+
 
 def stop_music() -> None:
     """Detiene por completo la reproducción de la música."""

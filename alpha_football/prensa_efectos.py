@@ -265,6 +265,13 @@ def armar(estado: dict, conf: dict, ctx: dict, pregunta_motivo: dict, clave_banc
                 q = rng.choice(BANCO_MEDIOS['mal_trato'])
                 if agregar(_llenar(q, dict(marcas, medio=MEDIOS[reclamo]['nombre'])), medio=reclamo):
                     lista[-1]['reclamo'] = True
+            try:    # pregunta sobre la deuda del rescate mientras debas
+                from alpha_football import rescate as _RES
+                preg_res = _RES.preguntas_prensa(estado)
+                if preg_res:
+                    agregar(_llenar(rng.choice(preg_res), marcas))
+            except Exception as e_res:
+                logger.error(f"prensa: no se pudo agregar pregunta de rescate: {e_res}")
             if len(lista) < total:
                 azar_propia = random.Random(f"{conf['clave']}:{fase}:propia")
                 rueda = pr['asientos'][str(conf['clave']) + ':' + str(fase)]
@@ -300,13 +307,6 @@ def armar(estado: dict, conf: dict, ctx: dict, pregunta_motivo: dict, clave_banc
                     if medio in medios and isinstance(banco, list) and type(indice) is int and 0 <= indice < len(banco):
                         if agregar(_llenar(banco[indice], marcas), medio=medio):
                             lista[-1]['propia'] = True
-            try:    # pregunta sobre la deuda del rescate mientras debas
-                from alpha_football import rescate as _RES
-                preg_res = _RES.preguntas_prensa(estado)
-                if preg_res:
-                    agregar(_llenar(rng.choice(preg_res), marcas))
-            except Exception as e_res:
-                logger.error(f"prensa: no se pudo agregar pregunta de rescate: {e_res}")
             propias = P.BANCO[motivo]['pre'] if fase == 'pre' else P._grupo_post(motivo, clave_banco)
             uno_de(propias, marcas)                                         # (b) otra del mismo motivo
             for grupo in _contextuales(estado, ctx_hoy, fase, resultado, motivo):     # (c) lo que también se cumple

@@ -13,7 +13,7 @@ from alpha_football.ui import gol_animado as G, gol_grito as GR, manga as M, par
 from alpha_football.ui.menu import load_league_teams
 
 audio.cargar_preferencias = lambda: dict(audio._PREFS_DEFECTO)
-audio.CURRENT_VOLUME = .5
+audio.EFFECTS_VOLUME = .5
 A, B = load_league_teams('premier').equipos[:2]
 REP = V.Reparto(A, B, {})
 J = next(x for x in A.jugadores if x.posicion == 'DEL')

@@ -71,17 +71,17 @@ def test_entrar_y_volver():
 
 
 def test_volumen_y_apagado():
-    limpio(); S.tocar = _tocar; antes = audio.CURRENT_VOLUME
+    limpio(); S.tocar = _tocar; antes = audio.EFFECTS_VOLUME
     try:
-        audio.CURRENT_VOLUME = .5; assert S.tocar('mover')
-        audio.CURRENT_VOLUME = 0; assert not S.tocar('mover'), 'silenciado, nada suena'
-        audio.CURRENT_VOLUME = .5
+        audio.EFFECTS_VOLUME = .5; assert S.tocar('mover')
+        audio.EFFECTS_VOLUME = 0; assert not S.tocar('mover'), 'silenciado, nada suena'
+        audio.EFFECTS_VOLUME = .5
         O._alternar({}, 'sonidos'); assert guardado == {'sonidos': False} and not S.tocar('mover')
         S.reiniciar(); assert not S.tocar('mover'), 'se recuerda al volver a abrir'
         O._alternar({}, 'sonidos'); assert guardado == {'sonidos': True} and S.tocar('mover')
         assert not S.tocar('no_existe')
     finally:
-        audio.CURRENT_VOLUME = antes
+        audio.EFFECTS_VOLUME = antes
 
 
 def test_el_gol_no_se_repite():

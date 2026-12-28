@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 _es_url = opciones_musica.es_url
 
 # v3.6.0: elementos navegables con ↑/↓ (orden visual). ←/→ ajustan el volumen, Enter activa.
-ITEMS_OPCIONES = ['volumen', 'importar', 'playlist', 'siguiente', 'pantalla', 'texto_grande', 'daltonicos', 'animaciones',
+ITEMS_OPCIONES = ['volumen', 'efectos', 'importar', 'playlist', 'siguiente', 'pantalla', 'texto_grande', 'daltonicos', 'animaciones',
                   'explicaciones', 'sonidos', 'botones_mando', 'volver']
 # columna «Ajustes»: (clave, rótulo, para qué sirve)
 AJUSTES = (('pantalla', "Pantalla completa", "Ocupa todo el monitor, como los grandes."),
@@ -31,6 +31,7 @@ R_SUENA = pygame.Rect(24, 64, 736, 372)
 R_VOLUMEN = pygame.Rect(24, 448, 736, 248)
 R_AJUSTES = pygame.Rect(776, 64, 480, 632)
 ALTO_AJUSTE = 84
+FILAS_VOLUMEN = (('volumen', ''), ('efectos', 'ef_'))              # (qué se ajusta, cómo empiezan los nombres de sus rects)
 
 
 def items_opciones(estado: dict) -> list:
@@ -48,14 +49,14 @@ def rects_opciones() -> dict:
         'importar': pygame.Rect(s.x + 340, s.bottom - 132, 372, 54),
         'playlist': pygame.Rect(s.x + 340, s.bottom - 68, 200, 46),
         'siguiente': pygame.Rect(s.x + 552, s.bottom - 68, 160, 46),
-        'volumen': pygame.Rect(v.x + 14, v.y + 52, v.width - 28, v.height - 66),
-        'mute': pygame.Rect(v.x + 28, v.y + 76, 84, 84),
-        'menos': pygame.Rect(v.x + 128, v.y + 92, 52, 52),
-        'barra': pygame.Rect(v.x + 196, v.y + 64, 300, 104),
-        'mas': pygame.Rect(v.x + 512, v.y + 92, 52, 52),
         'volver': pygame.Rect(M.R_VOLVER),
         'guardar': pygame.Rect(M.R_VOLVER.x - 212, M.R_VOLVER.y, 200, M.R_VOLVER.height),
     }
+    for i, (item, k) in enumerate(FILAS_VOLUMEN):
+        y = v.y + 48 + i * 68
+        r.update({item: pygame.Rect(v.x + 14, y, v.width - 28, 66), k + 'mute': pygame.Rect(v.x + 128, y + 8, 50, 50),
+                  k + 'menos': pygame.Rect(v.x + 194, y + 10, 46, 46), k + 'barra': pygame.Rect(v.x + 256, y + 6, 300, 52),
+                  k + 'mas': pygame.Rect(v.x + 572, y + 10, 46, 46)})
     for i, (clave, _t, _d) in enumerate(AJUSTES):
         r[clave] = pygame.Rect(R_AJUSTES.x + 3, R_AJUSTES.y + 43 + i * ALTO_AJUSTE, R_AJUSTES.width - 6, ALTO_AJUSTE - 1)
     return r
@@ -69,7 +70,7 @@ def _encendido(estado: dict, clave: str) -> bool:
     if clave == 'explicaciones':
         return explicaciones.activas(estado)
     if clave == 'sonidos':
-        return sonidos.activos()
+        return _nivel('efectos') > 0
     if clave == 'botones_mando':
         return mando.MARCA != 'auto'
     return M.LECTURA[clave]
@@ -89,29 +90,49 @@ def _alternar(estado: dict, clave: str) -> None:
             estado['explicaciones'] = nuevo
         elif clave == 'sonidos':
             sonidos.activar(nuevo)
+            if nuevo and audio.EFFECTS_VOLUME <= 0:           # estaban en cero: encenderlos se tiene que oír
+                audio.fijar_efectos(estado.get('last_non_zero_effects') or .5)
+                audio.guardar_preferencias({'volumen_efectos': audio.EFFECTS_VOLUME})
         else:
             M.fijar_lectura(**{clave: nuevo})
         audio.guardar_preferencias({clave: nuevo})
 
 
-def _silenciar(estado: dict) -> None:
-    if audio.CURRENT_VOLUME > 0.0:
-        estado['last_non_zero_volume'] = audio.CURRENT_VOLUME
-        audio.set_volume(0.0)
+def _nivel(cual: str) -> float:
+    if cual == 'volumen':
+        return audio.CURRENT_VOLUME
+    return audio.EFFECTS_VOLUME if sonidos.activos() else 0.0         # apagados en Ajustes: mudos
+
+
+def _fijar(cual: str, valor: float) -> None:
+    valor = max(0.0, min(1.0, valor))
+    if cual == 'volumen':
+        audio.set_volume(valor)
+        return
+    audio.fijar_efectos(valor)
+    if valor > 0 and not sonidos.activos():                           # subirlos los vuelve a encender
+        sonidos.activar(True)
+
+
+def _silenciar(estado: dict, cual: str = 'volumen') -> None:
+    guardado = 'last_non_zero_volume' if cual == 'volumen' else 'last_non_zero_effects'
+    if _nivel(cual) > 0.0:
+        estado[guardado] = _nivel(cual)
+        _fijar(cual, 0.0)
     else:
-        audio.set_volume(estado.get('last_non_zero_volume', 0.5))
-    _persistir()
+        _fijar(cual, estado.get(guardado) or (audio.EFFECTS_VOLUME if cual == 'efectos' else 0) or 0.5)
+    _persistir(cual)
 
 
-def _subir(delta: float) -> None:
-    audio.set_volume(max(0.0, min(1.0, audio.CURRENT_VOLUME + delta)))
-    _persistir()
+def _subir(delta: float, cual: str = 'volumen') -> None:
+    _fijar(cual, _nivel(cual) + delta)
+    _persistir(cual)
 
 
 def _elegir(estado: dict, item: str) -> str | None:
     """Lo que hace cada cosa que se pulsa; devuelve la pantalla a la que se va, si se va."""
-    if item == 'volumen':                                  # Enter en volumen = silenciar
-        _silenciar(estado)
+    if item in ('volumen', 'efectos'):                     # Enter en un volumen = silenciar
+        _silenciar(estado, item)
     elif item in ('importar', 'playlist'):
         opciones_musica.abrir(estado, escribir=item == 'importar')
     elif item == 'siguiente':
@@ -151,20 +172,23 @@ def render(screen, estado: dict):
     items = items_opciones(estado)   # v4.2.0: con GUARDAR en carrera
     estado['opt_foco'] = int(estado.get('opt_foco', 0) or 0) % len(items)   # v3.6.0
     r = rects_opciones()
-    pulsables = [k for k in items if k != 'volumen']
+    pulsables = [k for k in items if k not in ('volumen', 'efectos')]
     for event in eventos:
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             cp = event.pos
-            if r['menos'].collidepoint(cp):
-                _subir(-.1)
-            elif r['mas'].collidepoint(cp):
-                _subir(.1)
-            elif r['barra'].collidepoint(cp):
-                estado['opt_vol_arrastre'] = True
-                audio.set_volume(V.volumen_en(r['barra'], cp[0]))
-                _persistir()
-            elif r['mute'].collidepoint(cp):
-                _silenciar(estado)
+            fila = next(((q, k) for q, k in FILAS_VOLUMEN if r[q].collidepoint(cp)), None)
+            if fila:
+                cual, k = fila
+                if r[k + 'menos'].collidepoint(cp):
+                    _subir(-.1, cual)
+                elif r[k + 'mas'].collidepoint(cp):
+                    _subir(.1, cual)
+                elif r[k + 'barra'].collidepoint(cp):
+                    estado['opt_vol_arrastre'] = cual
+                    _fijar(cual, V.volumen_en(r[k + 'barra'], cp[0]))
+                    _persistir(cual)
+                elif r[k + 'mute'].collidepoint(cp):
+                    _silenciar(estado, cual)
             else:
                 item = next((k for k in pulsables if r[k].collidepoint(cp)), None)
                 if item:
@@ -179,8 +203,8 @@ def render(screen, estado: dict):
                 return _elegir(estado, 'volver')
             elif event.key in (pygame.K_UP, pygame.K_DOWN):          # v3.6.0: foco con ↑/↓
                 estado['opt_foco'] = (estado['opt_foco'] + (-1 if event.key == pygame.K_UP else 1)) % len(items)
-            elif event.key in (pygame.K_LEFT, pygame.K_RIGHT) and item == 'volumen':
-                _subir(-.1 if event.key == pygame.K_LEFT else .1)
+            elif event.key in (pygame.K_LEFT, pygame.K_RIGHT) and item in ('volumen', 'efectos'):
+                _subir(-.1 if event.key == pygame.K_LEFT else .1, item)
             elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
                 destino = _elegir(estado, item)
                 if destino or estado['opt_view'] != 'main':
@@ -195,11 +219,12 @@ def render(screen, estado: dict):
                 audio.next_track()
 
     if estado.get('opt_vol_arrastre'):                    # el dedo sigue puesto en las barras
+        cual = estado['opt_vol_arrastre']
         if pygame.mouse.get_pressed()[0]:
-            audio.set_volume(V.volumen_en(r['barra'], mouse_pos[0]))
+            _fijar(cual, V.volumen_en(r[dict(FILAS_VOLUMEN)[cual] + 'barra'], mouse_pos[0]))
         else:
             estado.pop('opt_vol_arrastre')
-            _persistir()
+            _persistir(cual)
 
     M.papel(screen)
     en_carrera = 'guardar' in items
@@ -212,7 +237,7 @@ def render(screen, estado: dict):
     _dibujar_ajustes(screen, estado, r, mouse_pos)
     if not navegacion.activa(estado):                     # v3.6.0: resaltado del elemento con foco de teclado
         item = items[estado['opt_foco']]
-        pygame.draw.rect(screen, M.ROJO, r[item] if item == 'volumen' else r[item].inflate(8, 8), width=3)
+        pygame.draw.rect(screen, M.ROJO, r[item] if item in ('volumen', 'efectos') else r[item].inflate(8, 8), width=3)
     return None
 
 
@@ -253,21 +278,22 @@ def _de_quien(ruta: str) -> str:
 
 
 def _dibujar_volumen(screen, r: dict, mouse: tuple) -> None:
-    volumen = audio.CURRENT_VOLUME
     M.vineta(screen, R_VOLUMEN)
     M.titulo_bloque(screen, R_VOLUMEN, "Volumen", "Toca o arrastra las barras", 40)
-    M.boton(screen, r['mute'], "", r['mute'].collidepoint(mouse), registrar=False)
-    navegacion.registrar(r['mute'], 'SILENCIAR')
-    V.altavoz(screen, r['mute'].center, volumen, M.PAPEL if M.es_oscuro(screen, r['mute']) else M.TINTA, 1.4)
-    V.boton_signo(screen, r['menos'], False, r['menos'].collidepoint(mouse), principal=True)
-    barra = r['barra']
-    V.barras(screen, barra, volumen, V.nivel(V.volumen_en(barra, mouse[0])) if barra.collidepoint(mouse) else 0)
-    V.boton_signo(screen, r['mas'], True, r['mas'].collidepoint(mouse))
-    V.numero(screen, volumen, (R_VOLUMEN.right - 26, r['barra'].centery + 6), 100)
-    _dibujar_atajos(screen, r['mute'].x, R_VOLUMEN.bottom - 36)
+    for (cual, k), rotulo in zip(FILAS_VOLUMEN, ("Música", "Efectos")):
+        volumen, mute, barra = _nivel(cual), r[k + 'mute'], r[k + 'barra']
+        M.texto(screen, rotulo, (R_VOLUMEN.x + 28, barra.centery + 2), 24, 'negrita', ancla='midleft', ancho=92)
+        M.boton(screen, mute, "", mute.collidepoint(mouse), registrar=False)
+        navegacion.registrar(mute, 'SILENCIAR' if cual == 'volumen' else 'SILENCIAR EFECTOS')
+        V.altavoz(screen, mute.center, volumen, M.PAPEL if M.es_oscuro(screen, mute) else M.TINTA, .85)
+        V.boton_signo(screen, r[k + 'menos'], False, r[k + 'menos'].collidepoint(mouse), principal=cual == 'volumen')
+        V.barras(screen, barra, volumen, V.nivel(V.volumen_en(barra, mouse[0])) if barra.collidepoint(mouse) else 0)
+        V.boton_signo(screen, r[k + 'mas'], True, r[k + 'mas'].collidepoint(mouse))
+        V.numero(screen, volumen, (R_VOLUMEN.right - 26, barra.centery + 4), 54)
+    _dibujar_atajos(screen, R_VOLUMEN.x + 28, R_VOLUMEN.bottom - 32)
 
 
-ATAJOS_MUSICA = ((('+', '−'), "Volumen"), (('Ctrl+S',), "Otra canción"), (('M',), "Silenciar (solo aquí)"))
+ATAJOS_MUSICA = ((('+', '−'), "Música"), (('Ctrl+S',), "Otra canción"), (('M',), "Silenciarla (solo aquí)"))
 
 
 def _dibujar_atajos(screen, x: int, y: int) -> None:
@@ -444,6 +470,10 @@ def _leer_portapapeles() -> str:
     return ""
 
 
-def _persistir() -> None:
-    """Guarda el volumen actual en las preferencias."""
-    audio.guardar_preferencias({"volumen": audio.CURRENT_VOLUME})
+def _persistir(cual: str = 'volumen') -> None:
+    """Guarda el volumen actual en las preferencias; al mover el de los efectos, suena uno de muestra."""
+    if cual == 'volumen':
+        audio.guardar_preferencias({"volumen": audio.CURRENT_VOLUME})
+    else:
+        audio.guardar_preferencias({"volumen_efectos": audio.EFFECTS_VOLUME, "sonidos": sonidos.activos()})
+        sonidos.seguido('elegir', cada=150)

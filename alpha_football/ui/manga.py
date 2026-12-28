@@ -383,11 +383,15 @@ def _bytes(s) -> int:
     return s.get_width() * s.get_height() * 4 if isinstance(s, pygame.Surface) else 4096
 
 
+_LAPIZ = threading.Lock()               # gfxdraw guarda los cruces en una memoria común: dos hilos a la vez se dañan los dibujos
+
+
 def poligono(s, pts, color) -> None:
     """Polígono relleno de borde suave."""
     p = [(int(round(x)), int(round(y))) for x, y in pts]
-    pygame.gfxdraw.filled_polygon(s, p, color)
-    pygame.gfxdraw.aapolygon(s, p, color)
+    with _LAPIZ:
+        pygame.gfxdraw.filled_polygon(s, p, color)
+        pygame.gfxdraw.aapolygon(s, p, color)
 
 
 def _puntos(w: int, h: int, paso: int, radio: float, color) -> pygame.Surface:

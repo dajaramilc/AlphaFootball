@@ -2,7 +2,7 @@
 """
 ALPHA FOOTBALL — Efectos de sonido de los menús
 main.py llama a `eventos()` con lo que hizo el jugador en el cuadro y a `pantalla()` con lo que quedó dibujado; ninguna
-pantalla tiene que pedir su sonido. Suenan al volumen del juego y se apagan en OPCIONES (preferencia 'sonidos').
+pantalla tiene que pedir su sonido. Tienen su propio volumen y se apagan en OPCIONES (preferencia 'sonidos').
 Los .wav salen de herramientas/generar_sonidos.py; los .ogg son grabaciones de hinchadas (assets/sonidos/CREDITOS.txt).
 El grito de gol lo pide el partido con `gol()`: hay uno para cada momento, hechos con grabaciones de tribuna
 (la receta está en herramientas/generar_goles.py).
@@ -108,13 +108,13 @@ def tocar(nombre: str, fuerza: float = 1.0) -> bool:
     """Suena una vez. Nunca lanza: sin tarjeta de sonido el juego sigue callado."""
     try:
         from alpha_football import audio
-        if not activos() or audio.CURRENT_VOLUME <= 0 or not pygame.mixer.get_init():
+        if not activos() or audio.EFFECTS_VOLUME <= 0 or not pygame.mixer.get_init():
             return False
         sonido = _cargar(nombre)
         canal = pygame.mixer.find_channel()
         if canal is None:
             return False
-        canal.set_volume(min(1.0, audio.CURRENT_VOLUME * fuerza))
+        canal.set_volume(min(1.0, audio.EFFECTS_VOLUME * fuerza))
         canal.play(sonido)
         if nombre in GOLES:
             _v['canal_gol'] = canal
@@ -146,14 +146,14 @@ def ambiente(nombre, fuerza: float = 1.0) -> bool:
     """El fondo en bucle, en canal propio. Hay que pedirlo en cada cuadro; None lo apaga."""
     try:
         from alpha_football import audio
-        if not nombre or not activos() or audio.CURRENT_VOLUME <= 0 or not pygame.mixer.get_init():
+        if not nombre or not activos() or audio.EFFECTS_VOLUME <= 0 or not pygame.mixer.get_init():
             _callar_ambiente()
             return False
         if _v['canal_amb'] is None:
             pygame.mixer.set_reserved(1)                # find_channel() ya no lo da
             _v['canal_amb'] = pygame.mixer.Channel(0)
         canal = _v['canal_amb']
-        canal.set_volume(min(1.0, audio.CURRENT_VOLUME * fuerza))
+        canal.set_volume(min(1.0, audio.EFFECTS_VOLUME * fuerza))
         if _v['ambiente'] != nombre or not canal.get_busy():
             canal.play(_cargar(nombre), loops=-1, fade_ms=700)
             _v['ambiente'] = nombre
