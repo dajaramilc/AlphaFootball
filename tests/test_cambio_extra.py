@@ -4,7 +4,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_energia_0426 import _dos_clubes   # noqa: E402 (arma pygame)
 import pygame
 from alpha_football import engine as EN, partido_ctx as PC
-from alpha_football.ui import match_screen as MS, partido_visual as PV
+from alpha_football.ui import match_screen as MS
 
 
 def _ctx(auto_l):
@@ -54,8 +54,7 @@ def test_el_tuyo_se_elige_en_la_ventana():
     assert ctx.puede_relevar('l', PC.MAX_CAMBIOS)
     e['sim_cambio_forzado'], e['sim_cambio_sel'] = PC.clave(j), 0
     pantalla = pygame.display.get_surface() or pygame.display.set_mode((1280, 720))
-    MS_f = next(getattr(MS, n) for n in dir(MS) if n.endswith('cambio_forzado') and callable(getattr(MS, n)))
-    MS_f(pantalla, e, a, b, a, [pygame.K_RETURN], None, (0, 0))
+    MS._selector_cambio(pantalla, e, a, a, b, [pygame.K_RETURN], (0, 0), None)
     assert e['sim_subs_realizadas'] == PC.MAX_CAMBIOS + 1 and len(ctx.en_cancha['l']) == 11
     assert ctx.extra_lesion == {'l'} and ctx.tope_usuario == PC.MAX_CAMBIOS + 1
     assert not ctx.puede_relevar('l', e['sim_subs_realizadas'])
