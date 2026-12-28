@@ -146,7 +146,7 @@ def test_resultado_consistente():
             entraron = sum(1 for k, m in r.ctx.entrada.items() if m > 0 and r.ctx.lado_jugador[k] == lado)
             salieron = sum(1 for k in r.ctx.salida if r.ctx.lado_jugador[k] == lado)
             assert len(r.ctx.en_cancha[lado]) == 11 + entraron - salieron   # nadie desaparece sin evento
-            assert r.ctx.cambios[lado] <= 5 and entraron == r.ctx.cambios[lado]
+            assert r.ctx.cambios[lado] <= r.ctx.tope(lado) and entraron == r.ctx.cambios[lado]
         for e in r.eventos:
             if e['tipo'] in ('gol', 'tiro', 'ocasion', 'amarilla') and e.get('jugador') is not None:
                 assert e['minuto'] <= r.ctx.salida.get(K(e['jugador']), 999), f"{e['tipo']} de alguien que ya salió"

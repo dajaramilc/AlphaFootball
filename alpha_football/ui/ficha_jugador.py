@@ -494,11 +494,16 @@ def _grande(screen, rect, j, estado_txt, extra, equipo, club, libre, hueco_cab: 
         pygame.draw.rect(screen, M.ROJO if lesion else M.PAPEL, r)
         M.texto(screen, aviso, r.center, 18, 'negrita', M.PAPEL if lesion else M.TINTA, 'center', w - 16)
         fin = r.x - 16
-    d = M.texto(screen, f"{j.nombre} {j.apellido}", (cab.x + 18, cab.centery + 1), 36, 'titulo', M.PAPEL, 'midleft', 520, 22)
+    d = M.texto(screen, f"{j.nombre} {j.apellido}", (cab.x + 18, cab.centery + 1), 36, 'titulo', M.PAPEL, 'midleft', min(520, fin - cab.x - 34 - 200), 20)
     puesto = PS.puesto_de(j)
     datos = ", ".join(t for t in (PS.PUESTOS[puesto][0], f"{j.edad} años", getattr(j, 'nacionalidad', ''),
                                   getattr(equipo, 'nombre', None) or (club if isinstance(club, str) else '')) if t)
-    M.texto(screen, datos, (d.right + 16, cab.centery + 1), 18, color=M.GRIS_CLARO, ancla='midleft', ancho=fin - d.right - 16)
+    libre_cab = fin - d.right - 16
+    ls, px = [datos], 18
+    if M.fuente(18).size(datos)[0] > libre_cab:                  # no cabe en una línea: en dos, enteros
+        ls, px = M.lineas_que_caben(datos, libre_cab, 17, 'texto', 2, 13)
+    for i, ln in enumerate(ls):
+        M.texto(screen, ln, (d.right + 16, cab.centery + 1 + (i * 2 - len(ls) + 1) * 10), px, color=M.GRIS_CLARO, ancla='midleft', ancho=libre_cab)
     y0, fondo = cab.bottom + 14, rect.bottom - 14 - libre
 
     # quién es: dibujo, dorsal y los cuatro números que importan

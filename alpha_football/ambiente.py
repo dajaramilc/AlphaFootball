@@ -24,7 +24,7 @@ FRASE_ARBITRO = {
     "permisivo": "si no hay sangre, siga siga.",
     "localista": "cena con la directiva local.",
     "ciego": "pita de oído y a los dos.",
-    "protagonista": "quiere salir en la foto, con penales y descuento.",
+    "protagonista": "busca cámara con penales y descuento.",
     "apurado": "tiene almuerzo y adiciona poquito.",
 }
 # (local, visitante)

@@ -11,6 +11,7 @@
 - Los porteros ya no cobran penales ni rematan. La excepción: en el descuento, si su equipo pierde por uno, el portero puede subir a un córner o tiro libre y cabecear.
 - Titulares: cada tipo de noticia tiene muchas formas y no repite las últimas que salieron. Las declaraciones a veces titulan con la frase que se dijo.
 - Quien mejora su propio récord sale como tal, no como un récord nuevo cada jornada.
+- El previo del partido y la ficha del jugador muestran los textos enteros, sin «…». El nombre del estadio va al lado de su botón.
 - La prensa pregunta por tu mercado: por qué fichaste a alguien si ya tenías a otro en el puesto, si buscabas un salto de calidad, si viene a reemplazar al que se fue, por qué dejaste ir a una figura, por qué rechazaste una oferta y por qué no fichaste a nadie.
 - Si se filtra que negocias por un jugador, te preguntan por él. Si lo elogias pide menos sueldo, y si lo desprecias pide más.
 - Lo que contestas le llega a los jugadores nombrados, a la afición y a la directiva.

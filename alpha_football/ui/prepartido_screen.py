@@ -304,7 +304,7 @@ def lineas_previa(estado: dict, local, visitante, rival, match_mode: str) -> lis
     amb = ambiente.para_partido(estado, local, visitante, match_mode)
     lineas = []
     if amb.enemigo:
-        lineas.append((f"ENEMIGO: {amb.enemigo}. Más tarjetas y la moral va al doble.", 'rojo'))
+        lineas.append((f"ENEMIGO: más tarjetas y la moral va al doble.", 'rojo'))
     if amb.arbitro:
         lineas.append((amb.linea_arbitro(), 'blanco'))
     if amb.linea_clima():
@@ -590,11 +590,11 @@ def _datos_previa(estado: dict, local, visitante, controlado, match_mode: str) -
         cansados = [js[i] for i in titulares if 0 <= i < len(js) and float(getattr(js[i], 'energia', 100)) < 60]
         if cansados and match_mode != 'amistoso':
             n = len(cansados)
-            notas.append((f"{n} titular{'es' if n != 1 else ''} con menos de 60 de energía: " + ", ".join(j.apellido for j in cansados[:3])
-                          + ("…" if n > 3 else "."), True))
+            quienes = [j.apellido for j in cansados[:3 if n == 3 else 2]] + ([f"{n - 2} más"] if n > 3 else [])
+            notas.append((f"Cansados: {', '.join(quienes[:-1])}{' y ' if n > 1 else ''}{quienes[-1]}.", True))
         if match_mode == 'liga':
             from alpha_football import estadios
-            notas.append((f"Estadio: {estadios.nombre(estado, local)}.", False))
+            d['estadio'] = estadios.nombre(estado, local)
     except Exception as e:
         logger.error(f"No se pudo armar la previa del partido: {e}")
     d['notas'] = notas
@@ -687,13 +687,16 @@ def _dibujar_cartel(screen, estado: dict, local, visitante, d: dict) -> None:
         M.etiqueta(screen, "Enemigo: aquí hay cuentas pendientes", (r.right - 14, r.y + 14), 18, M.ROJO, 'topright')
 
 
-def _parrafos(textos: list, ancho: int, alto: int) -> tuple:
-    """([líneas de cada texto], letra, paso): la letra más grande con la que todo cabe; si no, una línea por texto."""
-    for px in (17, 16, 15, 14):
-        bloques = [M.lineas(t, ancho, px, maximo=3) for t in textos]
-        if sum(map(len, bloques)) * (px + 4) + 3 * len(bloques) <= alto:
-            return bloques, px, px + 4
-    return [[M.recortar(t, M.fuente(14), ancho)] for t in textos], 14, min(18, alto // max(1, len(textos)) - 3)
+def _parrafos(textos: list, ancho: int, alto: int, estilo: str = 'texto') -> tuple:
+    """([líneas de cada texto], letra, paso, hueco): la letra más grande con la que todo cabe entero. Nunca corta una
+    frase: si ni con la más chica caben todas, se quedan fuera las últimas."""
+    for px, paso, hueco in ((17, 21, 3), (16, 20, 3), (15, 19, 3), (14, 18, 2), (14, 17, 1), (14, 16, 0), (13, 15, 0)):
+        bloques = [M.lineas(t, ancho, px, estilo) for t in textos]
+        if sum(map(len, bloques)) * paso + hueco * len(bloques) <= alto:
+            break
+    while len(bloques) > 1 and sum(map(len, bloques)) * paso + hueco * len(bloques) > alto:
+        bloques.pop()
+    return bloques, px, paso, hueco
 
 
 def _arrancar(estado: dict, local, visitante, accion: str) -> Optional[str]:
@@ -777,14 +780,19 @@ def _dibujar_previa(screen, d: dict) -> None:
     notas = d['notas']
     if not notas:
         M.parrafo(screen, "Sin novedades: árbitro normal, cielo normal, gente normal.", (r.x + 18, y + 4, izq, 60), 17, color=M.GRIS)
-    bloques, px, paso = _parrafos([t for t, _malo in notas], izq - 18, R_ESTADIO.y - 6 - y)
+    if d.get('estadio'):                                        # al lado del botón que lo muestra
+        ancho = R_ESPERAMOS.x - 24 - R_ESTADIO.right - 10
+        ls, px = M.lineas_que_caben(d['estadio'], ancho, 16, 'negrita', 2, 13)
+        for i, ln in enumerate(ls):
+            M.texto(screen, ln, (R_ESTADIO.right + 10, R_ESTADIO.centery + (i * 2 - len(ls) + 1) * 9), px, 'negrita', M.TINTA, 'midleft', ancho)
+    bloques, px, paso, hueco = _parrafos([t for t, _malo in notas], izq - 18, R_ESTADIO.y - 4 - y, 'negrita')
     yy = y + 2
     for ls, (_t, malo) in zip(bloques, notas):
         pygame.draw.rect(screen, M.ROJO if malo else M.TINTA, (r.x + 18, yy + paso // 2 - 4, 8, 8))
         for linea in ls:
             M.texto(screen, linea, (r.x + 34, yy + paso // 2), px, 'negrita' if malo else 'texto', M.TINTA, 'midleft', izq - 18)
             yy += paso
-        yy += 3
+        yy += hueco
     t = d['tactica']
     if not t:
         return
@@ -793,7 +801,7 @@ def _dibujar_previa(screen, d: dict) -> None:
     esperamos = " ".join(t['esperamos'])
     grupos = [("Lo que podría hacerles daño", t['podria']), ("Lo que podría ahorrarnos sustos", t['cuidar'])]
     grupos = [g for g in grupos if g[1]] or [("Lo que podría hacerles daño", ["Nada claro: con lo que tienes puesto vamos bien."])]
-    bloques, px, paso = _parrafos([esperamos] + [f for _t, fs in grupos for f in fs], ancho, fin - y - 27 * (1 + len(grupos)))
+    bloques, px, paso, hueco = _parrafos([esperamos] + [f for _t, fs in grupos for f in fs], ancho, fin + 3 - y - 27 * (1 + len(grupos)))
     M.texto(screen, "Cómo los esperamos", (x, y + 13), 23, 'titulo', ancla='midleft')
     yy = y + 26
     titulos = {1: grupos[0][0], 1 + len(grupos[0][1]): grupos[1][0] if len(grupos) > 1 else ''}
@@ -804,7 +812,7 @@ def _dibujar_previa(screen, d: dict) -> None:
         for linea in ls:
             M.texto(screen, linea, (x, yy + paso // 2), px, 'texto', M.TINTA, 'midleft', ancho)
             yy += paso
-        yy += 3
+        yy += hueco
 
 
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
