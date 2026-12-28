@@ -399,6 +399,12 @@ def opinion(estado: Optional[dict], jugador: Any, club: Any) -> dict:
     if not res['quiere'] and _sobra(jugador) > 0 and estatus.renombre(jugador) >= estatus.LEYENDA and 'grande' in res['texto']:
         from alpha_football.crecimiento import nombre_escalon, escalon
         res['texto'] = f"No quiere ir: es una leyenda y tu club todavía es {nombre_escalon(escalon(mi)).lower()}"
+    from alpha_football.prensa_mercado import exigencia as por_la_prensa
+    dijiste = por_la_prensa(estado, jugador)         # lo que soltaste de él en la rueda de prensa
+    if res['quiere'] and dijiste != 1.0:
+        res['exigencia'] = round(res['exigencia'] * dijiste, 2)
+        if dijiste > 1 or res['texto'].startswith("Le gusta"):
+            res['texto'] = "Le gustó lo que dijiste de él en la prensa" if dijiste < 1 else "Pide más sueldo: le cayó mal lo que dijiste de él"
     jugador.exigencia = res['exigencia']
     return res
 

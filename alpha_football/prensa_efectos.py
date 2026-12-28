@@ -12,6 +12,7 @@ import random
 import re
 from typing import Optional
 
+from alpha_football import prensa_mercado
 from alpha_football.prensa_banco_medios import BANCO_MEDIOS
 from alpha_football.prensa_medios import MEDIOS, POR_RUEDA
 try:
@@ -265,6 +266,12 @@ def armar(estado: dict, conf: dict, ctx: dict, pregunta_motivo: dict, clave_banc
                 q = rng.choice(BANCO_MEDIOS['mal_trato'])
                 if agregar(_llenar(q, dict(marcas, medio=MEDIOS[reclamo]['nombre'])), medio=reclamo):
                     lista[-1]['reclamo'] = True
+            # (b) tu mercado: fichajes, ventas y negociaciones que se filtran (prensa_mercado)
+            del_mercado = prensa_mercado.pregunta(estado, pr, f"{conf['clave']}:{fase}", conf['club']) if len(lista) < total else None
+            if del_mercado:
+                de = del_mercado.pop('de')
+                if agregar(del_mercado):
+                    lista[-1].update(de)
             try:    # pregunta sobre la deuda del rescate mientras debas
                 from alpha_football import rescate as _RES
                 preg_res = _RES.preguntas_prensa(estado)
@@ -507,6 +514,7 @@ def responder(estado: dict, conferencia: Optional[dict] = None, tono: str = 'hum
         pr, mi, acum = _datos(estado), estado.get('mi_equipo'), conf['acum']
         club, rival = conf.get('club') or getattr(mi, 'nombre', 'tu club'), conf.get('rival', 'el rival')
         texto = conf['pregunta']['respuestas'][tono]
+        del_mercado = bool(conf['pregunta'].get('mercado'))      # habla de fichajes: ni promete ganar ni pica al rival de hoy
         medio, fase = _medio_actual(conf), conf['fase']
         post_perdido = fase == 'post' and conf.get('resultado') == 'pierde'
         primera = not conf['dadas']
@@ -563,7 +571,7 @@ def responder(estado: dict, conferencia: Optional[dict] = None, tono: str = 'hum
 
         # el rival
         rival_delta, rival_nombre = 0, ''
-        if tono in ('provocador', 'ironico'):
+        if tono in ('provocador', 'ironico') and not del_mercado:
             objetivo = _objetivo(estado, conf)
             if objetivo is not None:
                 delta = P._MORAL_RIVAL if tono == 'provocador' else P._MORAL_RIVAL_IRONICO
@@ -581,7 +589,7 @@ def responder(estado: dict, conferencia: Optional[dict] = None, tono: str = 'hum
                 efectos.append("No te queda un rival al que provocar")
 
         aficion, directiva = 0.0, 0
-        if tono == 'agresivo':
+        if tono == 'agresivo' and not del_mercado:
             pr['tension'] = P.FACTOR_TENSION
             marcas.append('tarjetas')
             efectos.append("Más tarjetas en tu próximo partido, para los dos equipos")
@@ -601,6 +609,9 @@ def responder(estado: dict, conferencia: Optional[dict] = None, tono: str = 'hum
             else:
                 efectos.append("No dices nada que pueda traerte problemas")
 
+        textos, a, d = prensa_mercado.aplicar(estado, conf, tono, _moral, _popularidad, _confianza)
+        efectos, aficion, directiva = textos + efectos, aficion + a, directiva + d
+
         # el medio que pregunta
         gusto = 4 if tono in MEDIOS[medio]['gustan'] else -5 if tono == 'evasivo' else -3 if tono in MEDIOS[medio]['molestan'] else 0
         if contradice:
@@ -613,7 +624,7 @@ def responder(estado: dict, conferencia: Optional[dict] = None, tono: str = 'hum
             efectos.append(f"{MEDIOS[medio]['nombre']} queda {'más' if movido > 0 else 'menos'} a gusto contigo")
 
         # promesa: en la previa, si la frase dice que se va a ganar, hay que ganar ese partido
-        promesa = promete(fase, tono, texto)
+        promesa = not del_mercado and promete(fase, tono, texto)
         if promesa:
             previa = pr.get('promesa')
             if not (isinstance(previa, dict) and previa.get('clave') == conf['clave'] and previa.get('tono') == 'provocador'):
@@ -628,7 +639,7 @@ def responder(estado: dict, conferencia: Optional[dict] = None, tono: str = 'hum
             'contentos': [n for d, n in sorted(difs, key=lambda x: -x[0]) if d > 0][:3],
             'molestos': [n for d, n in sorted(difs, key=lambda x: x[0]) if d < 0][:3],
             'aficion': aficion, 'directiva': directiva, 'rival': rival_delta, 'rival_nombre': rival_nombre,
-            'medio': movido, 'tarjetas': tono == 'agresivo', 'promesa': promesa, 'cansado': cansado,
+            'medio': movido, 'tarjetas': tono == 'agresivo' and not del_mercado, 'promesa': promesa, 'cansado': cansado,
             'contradice': contradice}
         conf['respuesta'] = {'tono': tono, 'texto': texto, 'efectos': efectos}
         conf['dadas'].append({'tono': tono, 'texto': texto, 'efectos': efectos, 'reacciones': reacciones,
@@ -673,7 +684,7 @@ def siguiente(estado: dict) -> bool:
         if conf['i'] + 1 < len(conf['preguntas']):
             conf['i'] += 1
             q = conf['preguntas'][conf['i']]
-            conf.update(pregunta={k: q[k] for k in ('texto', 'respuestas', 'usa_jugador') if k in q},
+            conf.update(pregunta={k: q[k] for k in ('texto', 'respuestas', 'usa_jugador', 'mercado') if k in q},
                         jugador=q.get('jugador', ''), jugador_id=q.get('jugador_id', ''), respuesta=None)
             return True
         _cerrar(estado, conf)
@@ -876,16 +887,19 @@ def pistas(estado: dict, conf: dict, tono: str) -> list:
         dichos = [d['tono'] for d in conf.get('dadas') or []]
         anteriores = [t for rueda in _datos(estado)['tonos'] for t in rueda]
         res, riesgos = [], []
-        if promete(fase, tono, ((conf.get('pregunta') or {}).get('respuestas') or {}).get(tono, '')):
+        del_mercado = bool((conf.get('pregunta') or {}).get('mercado'))
+        if del_mercado and prensa_mercado.pista(conf, tono):
+            res.append(prensa_mercado.pista(conf, tono))
+        if not del_mercado and promete(fase, tono, ((conf.get('pregunta') or {}).get('respuestas') or {}).get(tono, '')):
             res.append("Prometes ganar")
         if (tono in _BRAVOS and any(t in _PRUDENTES for t in dichos)) or \
                 (tono in _PRUDENTES and any(t in _BRAVOS for t in dichos)):
             riesgos.append("Riesgo: te contradices")
-        if tono == 'provocador':
+        if tono == 'provocador' and not del_mercado:
             objetivo = _objetivo(estado, conf)
             if objetivo is not None and _favorito(estado, objetivo) == -1:
                 riesgos.append("Riesgo: el rival es mejor")
-        if tono == 'agresivo':
+        if tono == 'agresivo' and not del_mercado:
             riesgos.append("Riesgo: más tarjetas")
         if anteriores[-2:] == [tono, tono]:
             riesgos.append("Suena a lo de siempre")
@@ -897,7 +911,7 @@ def pistas(estado: dict, conf: dict, tono: str) -> list:
             gusto = ''
         plantel = {'motivador': "Anima al plantel, más a los líderes", 'humilde': "Le gusta a los profesionales",
                    'provocador': "Le gusta a los polémicos", 'agresivo': "Le gusta a los polémicos",
-                   'ironico': "Pincha un poco al rival", 'diplomatico': "Calma a la directiva",
+                   'ironico': "Le saca una sonrisa al plantel" if del_mercado else "Pincha un poco al rival", 'diplomatico': "Calma a la directiva",
                    'elogioso': "Ojo con los celos", 'evasivo': "El vestuario ni se entera"}[tono]
         return [x for x in res + riesgos + [gusto, plantel] if x][:3]
     except Exception as e:
