@@ -31,6 +31,7 @@ GRIS = (84, 84, 84)           # texto secundario sobre papel
 APAGADO = (120, 120, 120)     # texto de un botón que no se puede pulsar
 ROJO = (179, 0, 36)
 ROJO_VIVO, ROJO_HONDO = (214, 14, 52), (126, 0, 26)      # el botón principal con el ratón encima y pulsado
+AMARILLO = (242, 180, 0)      # la energía que se está acabando
 ROJO_CLARO = (255, 122, 138)  # el rojo como texto sobre tinta
 GRIS_CLARO = (205, 205, 205)  # texto secundario sobre tinta
 
@@ -595,6 +596,12 @@ def barra(screen, rect, valor: float, maximo: float = 100, color=None, fondo=PIS
     pygame.draw.rect(screen, color, lleno)
     if LECTURA['daltonicos'] and tuple(color[:3]) in (ROJO, ROJO_CLARO):
         rayas(screen, lleno)
+
+
+def color_energia(e: float, bien=TINTA) -> tuple:
+    """El color de la barra de energía en todo el juego: `bien`, amarilla (se le está acabando) o roja (fundido)."""
+    from alpha_football.energia import AVISO_AMARILLO, UMBRAL_ROJO
+    return ROJO if e < UMBRAL_ROJO else AMARILLO if e < AVISO_AMARILLO else bien
 
 
 def rayas(screen, rect, color=PAPEL) -> None:

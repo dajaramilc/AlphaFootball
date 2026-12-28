@@ -197,7 +197,7 @@ def _barras(j) -> list:
 def _barra(screen, x: int, y: int, ancho: int, dato: tuple, etiqueta: int, px: int = 16, alto: int = 9) -> None:
     nombre, valor, maximo = dato
     M.texto(screen, nombre, (x, y), px, ancla='midleft', ancho=etiqueta - 6)
-    M.barra(screen, (x + etiqueta, y - alto // 2, ancho - etiqueta - 32, alto), valor, maximo)
+    M.barra(screen, (x + etiqueta, y - alto // 2, ancho - etiqueta - 32, alto), valor, maximo, M.color_energia(valor) if nombre == "Energía" else None)
     M.texto(screen, valor, (x + ancho, y), px + 1, 'negrita', ancla='midright')
 
 

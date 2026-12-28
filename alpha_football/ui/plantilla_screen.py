@@ -488,7 +488,7 @@ def _dibujar_etiquetas(screen, estados: list, x: int, y: int, ancho: int, sobre_
 
 
 def _dibujar_lista(screen, estado, jugadores: list, orden: list, sel: int, scroll: int, mouse_pos) -> None:
-    from alpha_football.energia import UMBRAL_AMARILLO, UMBRAL_ROJO
+    from alpha_football.energia import UMBRAL_ROJO
     from alpha_football.vestuario import UMBRAL_MORAL_SALIR
     mi = estado['mi_equipo']
     DC.hoja(screen, R_LISTA, M.PAPEL, banda_top=M.TINTA)
@@ -596,7 +596,7 @@ def _dibujar_lista(screen, estado, jugadores: list, orden: list, sel: int, scrol
         FF.poner(screen, j, (xs['forma'] + 22, yc), 24)
         # Energía y Moral con barras dibujadas
         energia, moral = _num(getattr(j, 'energia', 100)), _num(getattr(j, 'moral', 70))
-        col_en = DC.ACENTO if tinta else (DC.CESPED if energia >= UMBRAL_AMARILLO else DC.AMBAR)
+        col_en = DC.ACENTO if tinta else M.color_energia(energia, DC.CESPED)
         col_mo = DC.ACENTO if tinta else (DC.CESPED if moral >= 65 else DC.AMBAR)
         _barrita(screen, xs['energia'], yc, energia, 54, color, energia < UMBRAL_ROJO, tinta, col_en)
         _barrita(screen, xs['moral'], yc, moral, 54, color, moral < UMBRAL_MORAL_SALIR, tinta, col_mo)
@@ -631,7 +631,6 @@ def _estado_txt(estado: dict, j, titular: bool) -> str:
 
 def _dibujar_ficha(screen, j, titular: bool, mouse_pos, estado: dict) -> None:
     """El elegido manda en grande a la derecha: retrato heroico, media/techo enormes, estado, barras y acciones."""
-    from alpha_football.energia import UMBRAL_AMARILLO, UMBRAL_ROJO
     from alpha_football.prestamos import en_lista
     from alpha_football.vestuario import UMBRAL_MORAL_SALIR
     mi = estado['mi_equipo']
@@ -712,7 +711,7 @@ def _dibujar_ficha(screen, j, titular: bool, mouse_pos, estado: dict) -> None:
     moral = _num(getattr(j, 'moral', 70))
     nota = float(getattr(j, 'promedio_nota', 0.0) or 0.0)
     attrs_der = (
-        ("Energía", energia, 100, M.ROJO if energia < UMBRAL_ROJO else (DC.AMBAR if energia < UMBRAL_AMARILLO else DC.CESPED), 'energia'),
+        ("Energía", energia, 100, M.color_energia(energia, DC.CESPED), 'energia'),
         ("Moral", moral, 100, M.ROJO if moral < UMBRAL_MORAL_SALIR else (DC.AMBAR if moral < 65 else DC.CESPED), 'moral'),
         ("Resistencia", _num(getattr(j, 'resistencia', 70)), 99, M.TINTA, None),
         ("Penales", _num(getattr(j, 'penales', 60)), 99, M.TINTA, None),
@@ -722,7 +721,7 @@ def _dibujar_ficha(screen, j, titular: bool, mouse_pos, estado: dict) -> None:
         by = y0 + i * 26
         val_txt = f"{val:.1f}" if exp_k is None and etq == "Nota media" else str(int(val))
         M.texto(screen, etq, (x_der, by + 7), 15, 'negrita', M.TINTA, 'midleft', 110, DC.minimo(14))
-        M.texto(screen, val_txt, (x_der + w_col, by + 7), 16, 'negrita', col_b if exp_k else M.TINTA, 'midright')
+        M.texto(screen, val_txt, (x_der + w_col, by + 7), 16, 'negrita', col_b if exp_k and col_b != M.AMARILLO else M.TINTA, 'midright')
         DC.barra_metrica(screen, x_der, by + 17, w_col, 6, val, tope_v, col_b, DC.HOJA_SUAVE)
         if exp_k:
             EXP.registrar((x_der, by, w_col, 24), exp_k)

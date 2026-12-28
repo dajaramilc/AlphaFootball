@@ -347,7 +347,6 @@ def _dibujar_tactica(screen, mi_equipo, alin, ment: str, mouse_pos) -> None:
 
 def _dibujar_ficha(screen, estado, mi_equipo, alin, jsel, sel, en_partido: bool, mouse_pos) -> None:
     """Los datos del jugador elegido, o cómo se hacen los cambios y quién cobra el balón parado."""
-    from alpha_football.energia import UMBRAL_AMARILLO, UMBRAL_ROJO
     from alpha_football.vestuario import UMBRAL_MORAL_SALIR
     r = DC.hoja(screen, _FICHA, M.PAPEL, banda_top=M.TINTA)
     x = r.x + 14
@@ -417,12 +416,12 @@ def _dibujar_ficha(screen, estado, mi_equipo, alin, jsel, sel, en_partido: bool,
         ("Mental", jsel.mental, M.TINTA),
         ("Moral", mo_val, M.ROJO if mo_val < UMBRAL_MORAL_SALIR else (DC.AMBAR if mo_val < 65 else DC.CESPED)),
         ("Resist.", getattr(jsel, 'resistencia', 50), M.TINTA),
-        ("Energía", en_val, M.ROJO if en_val < UMBRAL_ROJO else (DC.AMBAR if en_val < UMBRAL_AMARILLO else DC.CESPED)),
+        ("Energía", en_val, M.color_energia(en_val, DC.CESPED)),
     ]
     for n, (nombre, v, col_b) in enumerate(barras):
         bx, by = x + n % 2 * 130, cab_j.bottom + 5 + n // 2 * 22
         M.texto(screen, nombre, (bx, by + 7), 14, 'negrita', M.TINTA, 'midleft', 76, DC.minimo(14))
-        M.texto(screen, v, (bx + 118, by + 7), 15, 'negrita', col_b if nombre in ("Moral", "Energía") else M.TINTA, 'midright')
+        M.texto(screen, v, (bx + 118, by + 7), 15, 'negrita', col_b if nombre in ("Moral", "Energía") and col_b != M.AMARILLO else M.TINTA, 'midright')
         DC.barra_metrica(screen, bx, by + 16, 118, 5, max(0, min(99, v)), 99, col_b, DC.HOJA_SUAVE)
         if nombre in ("Moral", "Energía"):
             EXP.registrar((bx, by, 118, 22), 'moral' if nombre == "Moral" else 'energia')
@@ -562,10 +561,8 @@ def _icono_baja(screen, tipo: str, centro: tuple) -> None:
 
 
 def _barra_energia(screen, x, y, ancho, e, alto: int = 5) -> None:
-    """Negra si está bien, gris si ya rinde menos y roja si está fundido."""
-    from alpha_football.energia import UMBRAL_AMARILLO, UMBRAL_ROJO   # v4.4.0
-    M.barra(screen, (x, y, ancho, alto), max(0.0, min(100.0, e)), 100,
-            M.TINTA if e >= UMBRAL_AMARILLO else (M.GRIS if e >= UMBRAL_ROJO else M.ROJO))
+    """Negra si está bien, amarilla si se le está acabando y roja si está fundido."""
+    M.barra(screen, (x, y, ancho, alto), max(0.0, min(100.0, e)), 100, M.color_energia(e))
 
 
 def _dibujar_tarjeta(screen, rect, j, seleccionada, hover, sustituido=False, energia=None, baja=None,

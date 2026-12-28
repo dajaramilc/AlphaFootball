@@ -117,6 +117,12 @@ def test_la_ia_rota_al_cansado_con_puntaje_once():
     assert plantel[-1] in _once_titular(eq)
 
 
+def test_la_barra_avisa_en_amarillo_antes_de_que_rinda_menos():
+    from alpha_football.ui import manga as M
+    assert [M.color_energia(e) for e in (100, 75, 74.9, 55, 54.9)] == [M.TINTA, M.TINTA, M.AMARILLO, M.AMARILLO, M.ROJO]
+    assert E.factor_energia(74) == E.factor_energia(70) == 1.0 > E.factor_energia(69)
+
+
 def _dos_clubes():
     liga = load_league_teams('premier')
     a, b = liga.equipos[0], liga.equipos[1]

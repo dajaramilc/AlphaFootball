@@ -305,7 +305,7 @@ def _uno(screen, d: dict, q: tuple, cx: int, y: int, reparto, lado: str) -> None
     barra = pygame.Rect(placa.x, placa.bottom, placa.width, 9)
     pygame.draw.rect(screen, M.TINTA, barra)
     pygame.draw.rect(screen, M.PAPEL, barra.inflate(-4, -4))
-    pygame.draw.rect(screen, M.TINTA if f['energia'] < FUNDIDO else M.GRIS if f['energia'] < CANSADO else (150, 150, 150),
+    pygame.draw.rect(screen, M.color_energia(f['energia']),
                      (barra.x + 2, barra.y + 2, round((barra.width - 4) * f['energia'] / 100), barra.height - 4))
     # la nota: blanca lo normal, negra si está fino
     r = pygame.Rect(cx + 26, y + 38, 38, 26)

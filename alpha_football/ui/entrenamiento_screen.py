@@ -15,7 +15,7 @@ import pygame
 
 from alpha_football import desarrollo as DES, entrenamiento as E, posiciones as PS
 from alpha_football.cantera_vida import pot_texto
-from alpha_football.energia import UMBRAL_AMARILLO, UMBRAL_ROJO, texto_lesion
+from alpha_football.energia import AVISO_AMARILLO, UMBRAL_ROJO, texto_lesion
 from alpha_football.ui import direccion_comun as DC, manga as M, mercado_comun as MC, navegacion
 from alpha_football.ui.ficha_jugador import EFECTO_RASGO, chip_puesto
 
@@ -498,7 +498,7 @@ def _dibujar_balance(screen, estado, mouse_pos) -> None:
             en = int(getattr(j, 'energia', 100) or 0)
             sub = f"{PS.puesto_de(j)} · {j.edad} años"
             val_t = f"{en}%"
-            col_v = M.ROJO if en < UMBRAL_ROJO else (DC.AMBAR if en < UMBRAL_AMARILLO else DC.VERDE_TINTA)
+            col_v = M.ROJO if en < UMBRAL_ROJO else (DC.AMBAR if en < AVISO_AMARILLO else DC.VERDE_TINTA)
         _dibujar_mini_jugador(screen, estado, rc, j, sub, val_t, col_v, mouse_pos)
         clics_jug.append((rc, j, sub))
     if not fundidos:
