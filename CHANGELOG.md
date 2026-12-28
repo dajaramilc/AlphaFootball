@@ -8,6 +8,9 @@
 - Posesión: se ve durante el partido, en el descanso y al final. Sale de la técnica de los que juegan, el estilo, tus órdenes, la mentalidad, los expulsados y el marcador.
 - La posesión pesa en el resultado: con un dominio claro llegas más y el rival menos. El que sale a la contra llega poco pero con más peligro, así que a veces gana sin la pelota. La prensa te pregunta por eso.
 - Si se te lesiona un jugador y ya gastaste todos los cambios, puedes hacer uno más. Es uno por partido, solo para el lesionado, y el rival también lo tiene.
+- Los porteros ya no cobran penales ni rematan. La excepción: en el descuento, si su equipo pierde por uno, el portero puede subir a un córner o tiro libre y cabecear.
+- Titulares: cada tipo de noticia tiene muchas formas y no repite las últimas que salieron. Las declaraciones a veces titulan con la frase que se dijo.
+- Quien mejora su propio récord sale como tal, no como un récord nuevo cada jornada.
 - La prensa pregunta por tu mercado: por qué fichaste a alguien si ya tenías a otro en el puesto, si buscabas un salto de calidad, si viene a reemplazar al que se fue, por qué dejaste ir a una figura, por qué rechazaste una oferta y por qué no fichaste a nadie.
 - Si se filtra que negocias por un jugador, te preguntan por él. Si lo elogias pide menos sueldo, y si lo desprecias pide más.
 - Lo que contestas le llega a los jugadores nombrados, a la afición y a la directiva.

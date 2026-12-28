@@ -181,10 +181,10 @@ def test_noticias_y_ui_buscador_y_ofertas():
     DI.hoy(e)
     items = REB.actualizar_mercado(e, rng=random.Random(9), forzar=True)
     nots = NO.lista(e)
-    apertura = next((n for n in nots if n['titular'] == 'Rebajas del mercado'), None)
+    apertura = next((n for n in nots if "arrancan la ventana" in n['cuerpo']), None)
     assert apertura is not None and apertura['tipo'] == 'economia'
     assert len(apertura['jugadores_ids']) == min(5, len(items))
-    sueltas = [n for n in nots if n['tipo'] == 'economia' and n['titular'] != 'Rebajas del mercado']
+    sueltas = [n for n in nots if n['tipo'] == 'economia' and "arrancan la ventana" not in n['cuerpo']]
     assert 1 <= len(sueltas) <= 2
     assert all(n['jugadores_ids'] for n in sueltas)
 

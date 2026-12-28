@@ -152,10 +152,15 @@ def cobrador(equipo, once: list, atributo: str):
     jid = getattr(equipo, atributo, 0) or 0
     campo = [j for j in once if j.posicion != "POR"] or once
     if jid:
-        elegido = next((j for j in once if getattr(j, "id", None) == jid), None)
+        elegido = next((j for j in campo if getattr(j, "id", None) == jid), None)
         if elegido is not None:
             return elegido
     return max(campo, key=lambda j: j.tecnica)
+
+
+PROB_SUBE_PORTERO = 0.5     # de las pelotas paradas del descuento cuando pierde por uno
+REMATE_PORTERO = 80.0       # no sabe rematar, pero nadie lo marca
+VENTAJA_PORTERO = 55.0      # lo mismo, en el salto
 
 
 def cabeceador(ctx, once: list, quien_cobra, centrales: bool = True):
@@ -164,6 +169,14 @@ def cabeceador(ctx, once: list, quien_cobra, centrales: bool = True):
              and (centrales or puesto(ctx, j) != "DFC")] or once
     pesos = [PESO_CABEZA.get(puesto(ctx, j), 0.6) * (j.fisico / 80.0) ** 4 for j in campo]
     return random.choices(campo, weights=pesos)[0]
+
+
+def portero_que_sube(ctx, once: list, jugada: str, en_descuento: bool, ventaja: int):
+    """El arquero que se va a cabecear: solo en el descuento, con pelota parada al área y perdiendo por uno. Si no, None."""
+    if not en_descuento or ventaja != -1 or jugada not in ("corner", "centro") or random.random() >= PROB_SUBE_PORTERO:
+        return None
+    por, de_verdad = arquero(ctx, once)
+    return por if de_verdad else None
 
 
 def poder_cabeza(j, mult: float) -> float:

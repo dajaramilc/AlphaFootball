@@ -674,7 +674,7 @@ def _vender(estado: dict, j: Any, club: str, monto: int) -> bool:
     destino.jugadores.append(j)
     try:
         from alpha_football.negociacion import registrar_pase
-        registrar_pase(estado, j, mi.nombre, destino.nombre, monto, True)
+        registrar_pase(estado, j, mi.nombre, destino.nombre, monto, True, cantera=True)
     except Exception as e:
         logger.error(f"cantera: no se pudo anotar el pase de {j.apellido}: {e}")
     return True

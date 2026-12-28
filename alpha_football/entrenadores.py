@@ -424,10 +424,10 @@ def _importancia(estado: dict, liga) -> int:
     return 2
 
 
-def _noticia(estado: dict, liga, titulares: tuple, cuerpo: str, equipos: list, tecnicos: list) -> None:
+def _noticia(estado: dict, liga, titular: dict, cuerpo: str, equipos: list, tecnicos: list) -> None:
     try:
-        from alpha_football import noticias
-        noticias.publicar(estado, 'dt_cambio', noticias.titular(*titulares), cuerpo,
+        from alpha_football import noticias, titulares
+        noticias.publicar(estado, 'dt_cambio', titulares.elegir(estado, **titular), cuerpo,
                           importancia=_importancia(estado, liga), equipos=equipos, dts=tecnicos)
     except Exception as e:
         logger.error(f"No se pudo publicar la noticia de DT: {e}")
@@ -442,14 +442,13 @@ def _noticia_llegada(estado: dict, equipo, liga, dt: dict, origen=None, saliente
     llega = f"que deja el banquillo de {origen.nombre}" if origen is not None else "que estaba sin club"
     equipos = [equipo] + ([origen] if origen is not None else [])
     if not saliente or saliente.get('interino'):
-        _noticia(estado, liga, (f"{nom} firma por el {club}", f"{club} ficha a {nom}", f"{club} ya tiene nuevo técnico"),
+        _noticia(estado, liga, dict(clave='dt_llega', n=nom, a=club),
                  f"{club} presentó como su nuevo entrenador a {nom}, {llega}.", equipos, [dt])
         return
     viejo = saliente.get('nombre', 'su entrenador')
     causa = (f"{viejo} dejó {club} para dirigir a {se_fue_a}." if se_fue_a
              else f"{club} despidió a {viejo}{f' ({motivo})' if motivo else ''}.")
-    _noticia(estado, liga, (f"{nom} reemplaza a {viejo} en el {club}", f"{club}: {nom} por {viejo}",
-                            f"{club} cambia de técnico"),
+    _noticia(estado, liga, dict(clave='dt_cambio', n=nom, d=viejo, a=club),
              f"{causa} Su reemplazo es {nom}, {llega}.", equipos, [dt, saliente])
 
 
@@ -496,15 +495,14 @@ def cubrir_vacante(estado: dict, equipo, liga, rng: Optional[random.Random] = No
        PROB_ACEPTA_ROBO; el club de origen queda vacante y repite el proceso (`se_fue_a` = adónde se fue su DT).
     3) Sin robo, o agotados los MAX_CADENA movimientos de la jornada, contrata del banco.
     `saliente` (el DT que dejó la vacante, despedido con `motivo` o marchado a `se_fue_a`) va a la noticia: una
-    sola por vacante, "{nuevo} reemplaza a {viejo} en el {club}"."""
+    sola por vacante."""
     if _es_mi(estado, equipo):
         return None
     azar = rng or random.Random()
     if ofrecer and en_banda(estado, equipo) and puede_ofrecer_al_user(estado) and azar.random() < PROB_OFERTA_USER:
         if saliente and not saliente.get('interino') and not se_fue_a:     # el reemplazo tardará: el despido ya es noticia
             nom = saliente.get('nombre', 'su entrenador')
-            _noticia(estado, liga, (f"El {equipo.nombre} despide a {nom}", f"{equipo.nombre} despide a {nom}",
-                                    f"{equipo.nombre} despide a su técnico"),
+            _noticia(estado, liga, dict(clave='dt_despido', n=nom, a=equipo.nombre),
                      f"{equipo.nombre} anunció la salida de {nom}{f' ({motivo})' if motivo else ''}. Un interino "
                      "dirige al equipo mientras la directiva busca a su reemplazo.", [equipo], [saliente])
         _ofrecer_al_user(estado, equipo, liga, motivo, se_fue_a)

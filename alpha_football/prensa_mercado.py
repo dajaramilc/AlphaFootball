@@ -164,7 +164,8 @@ EFECTOS = {
     'sin_fichar': {'motivador': {'plantel': 2}, 'humilde': {'aficion': .3}, 'agresivo': {'directiva': -3, 'aficion': .4}, 'diplomatico': {'directiva': 1},
                    'provocador': {'plantel': 1, 'aficion': -.3}, 'evasivo': {'aficion': -.3}},
     'sin_moverse': {'motivador': {'plantel': 2}, 'humilde': {'plantel': -1, 'aficion': .2}, 'agresivo': {'directiva': -3, 'aficion': .3}, 'evasivo': {'aficion': -.2}},
-    **{k: _LLEGA for k in ('reemplazo', 'salto', 'repetido', 'joven', 'veterano', 'caro', 'llega')},
+    **{k: _LLEGA for k in ('reemplazo', 'salto', 'repetido')},
+    **{k: {**_LLEGA, 'elogioso': {}, 'diplomatico': {'n': 1}, 'agresivo': {'n': -2}} for k in ('joven', 'veterano', 'caro', 'llega')},
     **{k: _SALE for k in ('se_va_figura', 'sin_relevo', 'al_rival', 'se_va', 'gratis')},
 }
 
@@ -186,13 +187,13 @@ def _fecha(t) -> Optional[datetime.date]:
         return None
 
 
-def _pases(estado: dict, mio: str) -> list:
-    """Tus pases de los últimos DIAS_VIGENTE días, del más nuevo al más viejo."""
+def _pases(estado: dict, mio: str, dias: int = DIAS_VIGENTE) -> list:
+    """Tus pases del primer equipo de los últimos `dias` días, del más nuevo al más viejo. Los guardados viejos no traen el puesto."""
     hoy, out = _hoy(estado), []
     for h in reversed((estado.get('datos_carrera') or {}).get('historial_pases') or []):
         f = _fecha(h.get('fecha'))
-        if h.get('propio') and hoy and f and 0 <= (hoy - f).days <= DIAS_VIGENTE and mio in (h.get('de'), h.get('a')):
-            out.append(h)
+        if h.get('propio') and not h.get('cantera') and hoy and f and 0 <= (hoy - f).days <= dias and mio in (h.get('de'), h.get('a')):
+            out.append({'monto': 0, 'media': 0, 'jugador': '', 'de': '', 'a': '', **h, 'puesto': h.get('puesto') or h.get('posicion') or ''})
     return out
 
 
@@ -232,7 +233,7 @@ def asuntos(estado: dict) -> list:
         if t.get('mio') != mi.nombre or t.get('temporada') != temp:
             continue
         nombre, modo = t['jugador'], t['modo']
-        if modo in ('fichaje', 'prestamo') and t['estado'] in T.VIVOS and t.get('club'):
+        if modo == 'fichaje' and t['estado'] in T.VIVOS and t.get('club'):
             j = _de_club(estado, t)
             if j is not None and _se_filtro(estado, t, j.overall):
                 pon('negocia', f"negocia|{nombre}", j, next(iter(_del_puesto(mi, puesto_de(j))), None), n=_corto(nombre), de=t['club'], puesto=puesto_de(j))
@@ -252,6 +253,7 @@ def asuntos(estado: dict) -> list:
         j = plantel.get(h['jugador'])
         if j is None:                                       # llegó y ya no está
             continue
+        h['puesto'] = puesto_de(j) if h['puesto'] not in PUESTOS else h['puesto']
         rivales = _del_puesto(mi, h['puesto'], h['jugador'])
         ido = next((s for s in salen if s['puesto'] == h['puesto'] and s['jugador'] != h['jugador']), None)
         mejor = rivales[0] if rivales else None
@@ -271,6 +273,8 @@ def asuntos(estado: dict) -> list:
             tema = 'veterano'
         else:
             tema = 'llega'
+        if tema in ('caro', 'joven', 'veterano', 'llega'):      # aquí no se habla de nadie más
+            otro = None
         pon(tema, f"llega|{h['jugador']}|{h['fecha']}", j, otro, **datos, **extra)
     for h in salen:
         datos = dict(n=_corto(h['jugador']), puesto=h['puesto'])
@@ -288,11 +292,10 @@ def asuntos(estado: dict) -> list:
         pon(tema, f"sale|{h['jugador']}|{h['fecha']}", **datos, a='' if str(h['a']).startswith('Libre') else h['a'])
 
     # 3. la ventana entera
-    ventana, abierta, dias = _ventana(estado)
+    ventana, abierta, dias, desde = _ventana(estado)
     if ventana:
         hoy = _hoy(estado)
-        # de esta ventana: desde que abrió (cerrada, las que caben en un mes largo antes del cierre)
-        nuevos = [h for h in llegan if (hoy - _fecha(h['fecha'])).days <= dias + (0 if abierta else 62)] if hoy else []
+        nuevos = [h for h in _pases(estado, mi.nombre, (hoy - desde).days) if h['a'] == mi.nombre] if hoy else []      # de esta ventana
         if len(nuevos) >= MUCHOS:
             pon('muchos', f"muchos|{ventana}", cuantos=len(nuevos))
         elif not nuevos and not abierta and dias <= DIAS_SIN_FICHAR:
@@ -313,18 +316,18 @@ def _de_club(estado: dict, t: dict):
 
 
 def _ventana(estado: dict) -> tuple:
-    """(clave, si está abierta, días que lleva abierta o cerrada) de la última ventana que empezó."""
+    """(clave, si está abierta, días que lleva abierta o cerrada, cuándo abrió) de la última ventana que empezó."""
     from alpha_football import temporada as TP
     from alpha_football.market import _con_fechas
     if not _con_fechas(estado):
-        return '', False, 0
+        return '', False, 0, None
     h = TP.fecha(estado)
     empezadas = [(a, b, n) for n, (a, b) in TP.ventanas(estado).items() if a <= h]
     if not empezadas:
-        return '', False, 0
+        return '', False, 0, None
     a, b, n = max(empezadas)
     abierta = TP.ventana_actual(estado) == n
-    return n, abierta, (h - a).days if abierta else max(0, (h - b).days)
+    return n, abierta, (h - a).days if abierta else max(0, (h - b).days), a
 
 
 # ════════════════════════════════════════════════════════════ la pregunta

@@ -227,7 +227,7 @@ def _alistar_viva(p: dict, v: dict) -> bool:
         def pintar():
             try:
                 VV.preparar(v, personas)
-                p['vivas_hechas'].add(marca)
+                p.setdefault('vivas_hechas', set()).add(marca)          # si el partido se cerró mientras se pintaba
             except Exception as e:
                 logger.error(f"No se pudo preparar la viñeta {marca[0]}: {e}", exc_info=True)
         V.encargar(('viva', id(p['reparto']), *marca), pintar)

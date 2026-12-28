@@ -157,7 +157,8 @@ def test_resim_respeta_expulsado():
 
 def test_lesion_sin_cambios():
     e = estado_carrera(); p, lado = _vivo(e)
-    ctx = e['sim_ctx']; e['sim_subs_realizadas'] = 5
+    ctx = e['sim_ctx']; e['sim_subs_realizadas'] = 6
+    ctx.cambios[lado], ctx.extra_lesion = 6, {lado}           # los cinco y el extra por lesión, ya gastados
     j = ctx.en_cancha[lado][6]
     _inyectar(e, {'minuto': 20, 'tipo': 'lesion', 'lado': lado, 'equipo_id': ctx.ids_equipo[lado], 'jugador': j,
                   'jugador_id': j.id, 'dias': 14, 'detalle': 'lesion'})

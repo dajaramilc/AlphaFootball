@@ -572,6 +572,8 @@ def _resimular(estado: dict, local: Any, visitante: Any, user_eq: Any, minuto: i
                 estado.setdefault('sim_eventos_procesados', []).append(ev)
         nuevos = []
         if minuto < fin:
+            if ctx is not None:                                  # lo que se había simulado de aquí en adelante ya no va
+                ctx.posesion = {m: p for m, p in ctx.posesion.items() if m <= minuto}
             ctx_sim = ctx.copia() if ctx is not None else None
             _gl, _gv, nuevos = simular_rango(
                 local, visitante, minuto + 1, fin, mult=estado.get("sim_suerte"),
@@ -1013,6 +1015,7 @@ def _arrancar_a_mitad(estado: dict, local: Any, visitante: Any, user_eq: Any) ->
     a = RT.arranque(p)
     if not a:
         return
+    estado['sim_ctx'].posesion.clear()              # lo de antes de que entraras no se jugó
     previos = RT.goles_previos_eventos(d['t'], p, local, visitante)
     mins = {j.id: a['min'] for j in _once_de(user_eq)} if user_eq is not None else {}
     estado.update(sim_eventos=list(previos), sim_eventos_procesados=list(previos), sim_minuto=a['min'],

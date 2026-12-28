@@ -166,7 +166,7 @@ def test_no_ven_a_un_bueno_y_sano_una_vez_por_racha():
     assert G._no_ven(e, None) == 0                                   # empieza el rastreo
     eq.pj += 4                                                       # su club juega 4 y él no suma minutos
     assert G._no_ven(e, None) == 1
-    nots = [x for x in N.lista(e) if x['tipo'] == 'vestuario' and x['titular'].startswith("No ven a")]
+    nots = [x for x in N.lista(e) if x['tipo'] == 'vestuario' and "sin sumar minutos" in x['cuerpo']]
     assert len(nots) == 1 and j.id in nots[0]['jugadores_ids']
     eq.pj += 2
     assert G._no_ven(e, None) == 0                                   # la misma racha no se repite

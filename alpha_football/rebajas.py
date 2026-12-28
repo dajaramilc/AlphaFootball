@@ -19,6 +19,8 @@ import random
 from datetime import date, timedelta
 from typing import Any, Optional
 
+from alpha_football import titulares
+
 logger = logging.getLogger(__name__)
 
 # Constantes de rebajas del usuario
@@ -36,15 +38,6 @@ MAX_REBAJADOS_MUNDO = 25
 MEDIA_MIN_DESTACADO = 78
 DIAS_VENTAJA_USER = 7                  # ventaja para el usuario, igual que remates (DIAS_REMATE)
 MAX_NOTICIAS_SUELTAS_JORNADA = 2
-
-TITULARES_CLUB_SUELTO = (
-    "{nombre} debe salir para cuadrar las cuentas de {club}",
-    "{club} pone en oferta a {nombre} por apuros en la caja",
-    "Urgencia en {club}: rebaja de {pct} % por {nombre}",
-    "{club} busca hacer caja y baja el precio de {nombre}",
-    "Oportunidad de mercado: {club} descuenta a {nombre}",
-    "{nombre}, en liquidación en {club} para equilibrar cuentas",
-)
 
 CUERPOS_CLUB_SUELTO = (
     "{club} necesita aliviar sus finanzas y bajó el precio de {nombre_b} ({puesto} {ovr}) un {pct} %. "
@@ -443,7 +436,7 @@ def _publicar_apertura(estado: dict, items: list, cierre: Optional[date]) -> Non
         )
         noticias.publicar(
             estado, 'economia',
-            "Rebajas del mercado",
+            titulares.elegir(estado, 'rebajas'),
             cuerpo,
             importancia=4,
             equipos=equipos[:3],
@@ -483,13 +476,8 @@ def _publicar_clubes_sueltos(estado: dict, items: list, cierre: Optional[date], 
             if eq.nombre in clubes_vistos:
                 continue
             clubes_vistos.add(eq.nombre)
-            tpl_tit = rng.choice(TITULARES_CLUB_SUELTO)
             tpl_cue = rng.choice(CUERPOS_CLUB_SUELTO)
-            tit = noticias.titular(
-                tpl_tit.format(nombre=j.nombre_completo, club=eq.nombre, pct=pct),
-                f"{j.nombre_completo} sale rebajado de {eq.nombre}",
-                f"Rebaja en {eq.nombre}",
-            )
+            tit = titulares.elegir(estado, 'rebaja', j, n=j.nombre_completo, e=eq.nombre, v=pct)
             cuerpo = tpl_cue.format(
                 club=eq.nombre,
                 nombre_b=noticias.negrita(j.nombre_completo),

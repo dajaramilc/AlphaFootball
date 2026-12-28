@@ -1306,33 +1306,6 @@ def _publicar(estado: dict, titular: str, cuerpo: str, importancia: int, clave: 
                 equipos=equipos, clave=clave, jugadores=jugadores, **extra)
 
 
-def _titular_de_jugador(tono: str, club: str, objetivo: str, quien: str) -> str:
-    from alpha_football import noticias as _n
-    return _n.titular(*{
-        'motivador': (f"{quien} levanta la moral de {club}", f"{quien} levanta la moral"),
-        'provocador': (f"{quien} provoca a {objetivo}", f"{quien} provoca al rival"),
-        'humilde': (f"{quien} pide humildad en {club}", f"{quien} pide humildad"),
-        'agresivo': (f"{quien} promete pelear cada pelota", f"{quien} promete pelea"),
-    }[tono])
-
-
-def _titular_de(tono: str, club: str, objetivo: str, jugador: str = '') -> str:
-    from alpha_football import noticias as _n
-    elogio = ((f"El DT de {club} elogia a {jugador}", f"{club}: el DT elogia a {jugador}")
-              if jugador else ())
-    formas = {
-        'motivador': (f"El DT de {club} levanta la moral del vestuario", f"{club}: el DT levanta la moral"),
-        'provocador': (f"El DT de {club} provoca a {objetivo}", f"{club} provoca al rival"),
-        'humilde': (f"El DT de {club} pide humildad y respeto", f"{club}: el DT pide humildad"),
-        'agresivo': (f"El DT de {club} promete un partido muy duro", f"{club}: promete un partido duro"),
-        'ironico': (f"El DT de {club} responde con ironía", f"{club}: el DT ironiza"),
-        'diplomatico': (f"El DT de {club} pide calma y respeto", f"{club}: el DT pide calma"),
-        'elogioso': elogio + (f"El DT de {club} elogia a su plantel", f"{club}: el DT elogia al plantel"),
-        'evasivo': (f"El DT de {club} evita responder", f"{club}: el DT evita hablar"),
-    }[tono]
-    return _n.titular(*formas)
-
-
 def _jugador_de(estado: dict, conf: dict):
     """El jugador de tu plantel por el que preguntaron (None si la pregunta no lo menciona)."""
     jid = str(conf.get('jugador_id') or '')

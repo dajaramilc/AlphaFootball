@@ -78,7 +78,7 @@ def test_sorpresa_y_clasico():
         _jugar(liga, p, 1, 0)                                            # el flojo gana por 15 de diferencia
         G.generar_jornada(e, rng=random.Random(1))
         n = _de_tipo(e, 'resultado')[0]
-        assert n['titular'].startswith("Sorpresa") and n['importancia'] == 4
+        assert "1-0" in n['titular'] and n['importancia'] == 4
     finally:
         G._nivel = _orig_nivel
     e2 = _estado()
@@ -89,7 +89,7 @@ def test_sorpresa_y_clasico():
     _jugar(liga2, p2, 2, 1)
     G.generar_jornada(e2, rng=random.Random(1))
     n2 = _de_tipo(e2, 'resultado')[0]
-    assert n2['titular'].startswith("Clásico") and n2['importancia'] in (3, 4)
+    assert "clásico" in n2['titular'].lower() and n2['importancia'] in (3, 4)
     e3 = _estado()
     liga3 = e3['liga']
     for k in range(5):                                                   # 5 goleadas el mismo día: salen las 2 mejores
@@ -330,21 +330,21 @@ def test_titulo_asegurado_sale_en_el_momento_y_no_se_repite():
     e = _estado()
     liga, lider, segundo = _liga_con_lider(e, e['liga'].num_jornadas - 1)   # solo falta la última jornada
     G.generar_jornada(e, rng=random.Random(1))
-    camp = [n for n in _de_tipo(e, 'campeon') if "asegura" in n['titular']]
+    camp = [n for n in _de_tipo(e, 'campeon') if n['clave'].endswith(':asegurado')]
     assert len(camp) == 1 and lider.nombre in camp[0]['titular'] and camp[0]['importancia'] == 5
     assert "puntos" in camp[0]['cuerpo'] and len(camp[0]['titular']) <= 60
     G.generar_jornada(e, rng=random.Random(1))
-    assert len([n for n in _de_tipo(e, 'campeon') if "asegura" in n['titular']]) == 1
+    assert len([n for n in _de_tipo(e, 'campeon') if n['clave'].endswith(':asegurado')]) == 1
     # con la liga terminada se proclama campeón (una sola vez) y el cierre de temporada no lo repite
     for p in liga.calendario:
         p.jugado = True
         p.goles_local = p.goles_visitante = 0
     G.generar_jornada(e, rng=random.Random(1))
     G.generar_jornada(e, rng=random.Random(1))
-    campeon = [n for n in _de_tipo(e, 'campeon') if "se proclama campeón" in n['titular']]
+    campeon = [n for n in _de_tipo(e, 'campeon') if n.get('clave', '').endswith(':final')]
     assert len(campeon) == 1 and "2026/27" in campeon[0]['cuerpo']
     G.generar_cierre_temporada(e, 1, lider, {}, [])
-    assert len([n for n in _de_tipo(e, 'campeon') if "campeón de" in n['titular']]) == 1
+    assert len([n for n in _de_tipo(e, 'campeon') if n.get('clave', '').endswith(':final') or "campeón de" in n['titular'] and 'clave' not in n]) == 1
 
 
 def test_titulo_no_se_asegura_si_el_segundo_aun_alcanza():
@@ -358,7 +358,7 @@ def test_titulo_no_se_asegura_si_el_segundo_aun_alcanza():
     segundo.puntos = 62                                                  # 62 + 9 = 71 ≥ 70 → todavía se puede perder
     assert G.estado_del_titulo(liga) is None
     G.generar_jornada(e, rng=random.Random(1))
-    assert not [n for n in _de_tipo(e, 'campeon') if "asegura" in n['titular'] or "proclama" in n['titular']]
+    assert not _de_tipo(e, 'campeon')
 
 
 def test_copa_se_anuncia_al_jugar_la_final_y_el_cierre_no_la_repite():

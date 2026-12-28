@@ -768,6 +768,11 @@ _CORNER: list[str] = [
     "{c} la cuelga desde la esquina y aparece {j}...",
     "Córner cerrado de {c}: {j} se anticipa de cabeza...",
 ]
+_SUBE_PORTERO: list[str] = [      # en el descuento y perdiendo por uno
+    "¡Sube hasta el portero! {c} la cuelga y {j} salta a cabecear...",
+    "{j} deja el arco solo y corre al área: la pone {c}, salta el portero...",
+    "Última bala: {c} la manda al área y aparece {j}, ¡el portero!...",
+]
 _CENTRO: list[str] = [
     "Tiro libre de {c} al área y {j} la busca de cabeza...",
     "{c} la cuelga de tiro libre, salta {j}...",
@@ -978,6 +983,8 @@ def _evento_jugada(minuto: int, resultado: str, eq_a, eq_d, atacante, defensor, 
         nb = random.choice(_CORNER if jugada == "corner" else _CENTRO).format(c=quien_cobra.nombre_completo, j=atacante.nombre_completo)
     else:
         nb = random.choice(_ATAQUE[:_N_ATAQUE])
+    if jugada in ("corner", "centro") and getattr(atacante, "posicion", "") == "POR":
+        nb = random.choice(_SUBE_PORTERO).format(c=quien_cobra.nombre_completo, j=atacante.nombre_completo)
     corto = jugada == "corner" and ctx is not None and _O.plan(eq_a, _estilo(ctx, lado_a, eq_a), ctx.planes.get(lado_a))["esquina"] == "corto"
     if corto:
         nb = f"Córner en corto de {quien_cobra.nombre_completo}, {atacante.nombre_completo} la espera y le pega..."
@@ -1235,6 +1242,12 @@ def procesar_minuto(
             if tac is not None and atacante is tac["victima"] and tac["perro"] is not None:
                 ma *= _O.MARCA_RINDE         # el perro de presa no lo suelta
                 defensor = tac["perro"]
+        sube = None
+        if not (jugada == "corner" and plan_a["esquina"] == "corto"):
+            sube = _D.portero_que_sube(ctx, ja, jugada, _RJ.real(minuto) > (120 if _RJ.en_prorroga(minuto) else 90), ventaja)
+            if sube is quien_cobra:
+                sube = None
+            atacante = sube or atacante
         # Fuera de puesto se aporta menos (1.0 si está en el suyo)
         r_a = r_d = 1.0
         if ctx is not None:
@@ -1250,6 +1263,7 @@ def procesar_minuto(
             if jugada and not (jugada == "corner" and plan_a["esquina"] == "corto"):
                 primero = jugada == "corner" and plan_a["esquina"] == "primero"      # manda el pie, no la altura
                 poder = (_D.poder_cabeza(atacante, ma * r_a) - (2.0 if primero else 0.0)
+                         + (_D.VENTAJA_PORTERO if sube is not None else 0.0)
                          + _D.PESO_CENTRO * (2.0 if primero else 1.0) * (quien_cobra.tecnica - 80))
             else:
                 poder = atacante.poder_ataque_efectivo(ma * r_a)
@@ -1261,7 +1275,7 @@ def procesar_minuto(
                 suerte,
                 k_tecnica,
             )
-            remate = atacante.poder_ataque_efectivo(r_a) / 1.8
+            remate = atacante.poder_ataque_efectivo(r_a) / 1.8 if sube is None else _D.REMATE_PORTERO
         envion = None
         if resultado == "puerta":
             extra = amb.gol_extra if amb is not None else 0.0
@@ -1612,11 +1626,11 @@ def _incidencias_minuto(m: int, local, visitante, ctx, eventos: list) -> None:
                     _relevo_lesion(ctx, eventos, lado, eq, m, j)
             elif r < c_penal:
                 # los penales convertidos salen de los goles normales (ver _evento_jugada)
-                j = max(cancha, key=lambda x: getattr(x, "penales", 0) or 0)
+                j = max(campo, key=lambda x: getattr(x, "penales", 0) or 0)
                 emitir({**base, "tipo": "penal_fallado", "jugador": j, "jugador_id": j.id,
                         "detalle": random.choice(_PENAL_FALLO).format(j=j.nombre_completo, eq=eq.nombre)})
             else:   # falta peligrosa: solo comentario
-                j = random.choice(cancha)
+                j = random.choice(campo)
                 eventos.append({**base, "tipo": "falta", "jugador": j, "jugador_id": j.id,
                                 "detalle": random.choice(_FALTA).format(j=j.nombre_completo)})
         # Cambios de la IA por cansancio

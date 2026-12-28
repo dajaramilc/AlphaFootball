@@ -141,7 +141,7 @@ def test_titulares():
         assert set(grupos) == {'malo', 'bueno'}, f"TITULARES.{clave}: claves {set(grupos)}"
         for tipo in ('malo', 'bueno'):
             lista = grupos[tipo]
-            assert len(lista) == 3, f"TITULARES.{clave}.{tipo}: {len(lista)} != 3"
+            assert len(lista) == 6, f"TITULARES.{clave}.{tipo}: {len(lista)} != 6"
             for t in lista:
                 assert isinstance(t, str) and t.strip()
                 assert '{q}' in t, f"Falta {{q}} en titular: {t}"
@@ -152,14 +152,14 @@ def test_titulares():
                 assert '—' not in t, f"Raya larga en titular: {t}"
                 assert t not in vistos, f"Titular repetido: {t}"
                 vistos.add(t)
-    assert len(vistos) == 54
+    assert len(vistos) == 108
 
 
 def main():
     test_estructura_y_cantidades()
     test_reglas_de_preguntas_y_tonos()
     test_titulares()
-    print("OK: prensa_banco_diarios paso todas las pruebas (90 preguntas, 360 respuestas, 54 titulares).")
+    print("OK: prensa_banco_diarios paso todas las pruebas (90 preguntas, 360 respuestas, 108 titulares).")
 
 
 if __name__ == '__main__':

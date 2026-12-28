@@ -12,7 +12,7 @@ import random
 import re
 from typing import Optional
 
-from alpha_football import prensa_mercado
+from alpha_football import prensa_mercado, titulares as T
 from alpha_football.prensa_banco_medios import BANCO_MEDIOS
 from alpha_football.prensa_medios import MEDIOS, POR_RUEDA
 try:
@@ -38,14 +38,24 @@ _PROMESA = {('motivador', 'gana'): (2, .6, 0), ('provocador', 'gana'): (3, 1.0, 
 _COMPROMISO = re.compile(r"^ganar|a ganar\b|para ganar|vamos a por|vamos con todo|ir con todo|por la copa|el título|la final es|vuelta a esto|dar la vuelta|una alegría|la sorpresa|cerrar el trabajo"
                          r"|nos pare|ser mejores|imponer|en ridículo|callarse|acabar el cuento|sufrir como|quien nos|son para nosotros", re.I)
 # titulares de un medio que te trata mal o bien ({q} = quien habló)
-_TORCIDOS = {'motivador': "{q} vende ilusión y habrá que verlo", 'provocador': "{q} habla de más antes de demostrar",
-             'humilde': "{q} se achica ante el micrófono", 'agresivo': "{q} pierde las formas",
-             'ironico': "{q} se burla y no responde", 'diplomatico': "{q} se esconde en frases hechas",
-             'elogioso': "{q} reparte flores y no explica nada", 'evasivo': "{q} no da la cara"}
-_FAVORABLES = {'motivador': "{q} contagia confianza", 'provocador': "{q} no se guarda nada",
-               'humilde': "{q} da una lección de humildad", 'agresivo': "{q} saca carácter",
-               'ironico': "{q} brilla con su ingenio", 'diplomatico': "{q} pone calma y clase",
-               'elogioso': "{q} respalda a los suyos", 'evasivo': "{q} prefiere hablar en la cancha"}
+_TORCIDOS = {
+    'motivador': ("{q} vende ilusión y habrá que verlo", "{q} promete la luna", "Mucho discurso y poco plan de {q}", "{q} arenga, pero no convence"),
+    'provocador': ("{q} habla de más antes de demostrar", "{q} busca pelea donde no la hay", "A {q} le sobra boca", "{q} se calienta solo"),
+    'humilde': ("{q} se achica ante el micrófono", "{q} pide perdón antes de jugar", "{q} suena a derrota", "{q} baja los brazos y la voz"),
+    'agresivo': ("{q} pierde las formas", "{q} golpea la mesa y no explica", "{q} levanta la voz y baja el nivel", "{q} se pelea hasta con el micrófono"),
+    'ironico': ("{q} se burla y no responde", "El chiste de {q} no hizo reír", "{q} se esconde detrás de la broma", "{q} ríe solo"),
+    'diplomatico': ("{q} se esconde en frases hechas", "{q} habla mucho y no dice nada", "{q} recita el manual", "{q} aburre hasta a su escudo"),
+    'elogioso': ("{q} reparte flores y no explica nada", "{q} aplaude para no contestar", "{q} se pasa de dulce", "{q} vive en un jardín"),
+    'evasivo': ("{q} no da la cara", "{q} huye de las preguntas", "{q} se queda mudo cuando toca hablar", "{q} mira para otro lado")}
+_FAVORABLES = {
+    'motivador': ("{q} contagia confianza", "{q} pone a todos a creer", "{q} enciende el ánimo", "Con {q} dan ganas de jugar"),
+    'provocador': ("{q} no se guarda nada", "{q} habla claro y sin miedo", "{q} le pone sal a la semana", "{q} mete el dedo donde duele"),
+    'humilde': ("{q} da una lección de humildad", "{q} habla con los pies en la tierra", "{q} da ejemplo", "La sencillez de {q} enamora"),
+    'agresivo': ("{q} saca carácter", "{q} muestra los dientes", "{q} no se deja de nadie", "{q} defiende lo suyo a muerte"),
+    'ironico': ("{q} brilla con su ingenio", "{q} se gana a la sala entre risas", "{q}, rápido de mente", "{q} responde con gracia"),
+    'diplomatico': ("{q} pone calma y clase", "{q} responde como un señor", "{q} apaga el ruido con elegancia", "{q} da una lección de temple"),
+    'elogioso': ("{q} respalda a los suyos", "{q} abraza a su plantel", "{q} saca pecho por su gente", "{q} reparte el mérito"),
+    'evasivo': ("{q} prefiere hablar en la cancha", "{q} se guarda su plan", "{q} no regala pistas", "{q} deja la intriga servida")}
 
 
 def _P():
@@ -280,6 +290,13 @@ def armar(estado: dict, conf: dict, ctx: dict, pregunta_motivo: dict, clave_banc
                 q = rng.choice(BANCO_MEDIOS['mal_trato'])
                 if agregar(_llenar(q, dict(marcas, medio=MEDIOS[reclamo]['nombre'])), medio=reclamo):
                     lista[-1]['reclamo'] = True
+            try:    # pregunta sobre la deuda del rescate mientras debas
+                from alpha_football import rescate as _RES
+                preg_res = _RES.preguntas_prensa(estado)
+                if preg_res:
+                    agregar(_llenar(rng.choice(preg_res), marcas))
+            except Exception as e_res:
+                logger.error(f"prensa: no se pudo agregar pregunta de rescate: {e_res}")
             # (b) tu mercado: fichajes, ventas y negociaciones que se filtran (prensa_mercado)
             del_mercado = prensa_mercado.pregunta(estado, pr, f"{conf['clave']}:{fase}", conf['club']) if len(lista) < total else None
             if del_mercado:
@@ -289,13 +306,6 @@ def armar(estado: dict, conf: dict, ctx: dict, pregunta_motivo: dict, clave_banc
             grupo, pct = _de_la_pelota(estado, resultado) if fase == 'post' else (None, 0)       # quién tuvo la pelota
             if grupo:
                 uno_de(BANCO_MEDIOS[grupo], dict(marcas, posesion=pct))
-            try:    # pregunta sobre la deuda del rescate mientras debas
-                from alpha_football import rescate as _RES
-                preg_res = _RES.preguntas_prensa(estado)
-                if preg_res:
-                    agregar(_llenar(rng.choice(preg_res), marcas))
-            except Exception as e_res:
-                logger.error(f"prensa: no se pudo agregar pregunta de rescate: {e_res}")
             if len(lista) < total:
                 azar_propia = random.Random(f"{conf['clave']}:{fase}:propia")
                 rueda = pr['asientos'][str(conf['clave']) + ':' + str(fase)]
@@ -559,13 +569,14 @@ def responder(estado: dict, conferencia: Optional[dict] = None, tono: str = 'hum
                     for j in plantel:
                         _moral(conf, j, P._MORAL_POR_DT_RIVAL)
                     efectos.append(f"Las palabras de {conf['dt_rival']} te cuestan {P._MORAL_POR_DT_RIVAL} de moral")
-                from alpha_football import noticias as _n
-                P._publicar(estado, _n.titular(f"{conf['dt_rival']} manda un mensaje antes del partido",
-                                               f"El DT de {rival} manda un mensaje"),
+                citas = T.con_cita(estado, (conf['dt_rival'],), conf['declaracion'])
+                P._publicar(estado, citas[0] if citas and random.Random(f"{conf['clave']}:dt").random() < .6 else
+                            T.elegir(estado, 'rival_habla', n=conf['dt_rival'], a=rival),
                             f"{conf['dt_rival']}, entrenador de {rival}: «{conf['declaracion']}»", 2,
                             f"prensa:{conf['clave']}:dt", [mi, conf.get('rival_id')])
 
-        cambios = _por_personalidad(estado, conf, tono)
+        # del mercado: solo se mueve la gente de la que hablas (prensa_mercado.aplicar) y el que elogias
+        cambios = [] if del_mercado and not (tono == 'elogioso' and P._jugador_de(estado, conf) is not None) else _por_personalidad(estado, conf, tono)
         if contradice:
             cambios = [(j, min(0, d)) for j, d in cambios]
         elif cansado:
@@ -613,6 +624,8 @@ def responder(estado: dict, conferencia: Optional[dict] = None, tono: str = 'hum
             if post_perdido:
                 directiva = _confianza(estado, -1, conf)
                 efectos.append("La directiva no quiere broncas después de perder")
+        elif del_mercado:
+            pass
         elif tono == 'diplomatico' and 'diplomatico' not in dichos:
             directiva = _confianza(estado, 1, conf)
             efectos.append("La directiva agradece la calma")
@@ -627,6 +640,8 @@ def responder(estado: dict, conferencia: Optional[dict] = None, tono: str = 'hum
                 efectos.append("No dices nada que pueda traerte problemas")
 
         textos, a, d = prensa_mercado.aplicar(estado, conf, tono, _moral, _popularidad, _confianza)
+        if del_mercado and not textos and not efectos:
+            efectos.append("No dices nada que pueda traerte problemas")
         efectos, aficion, directiva = textos + efectos, aficion + a, directiva + d
 
         # el medio que pregunta
@@ -660,7 +675,7 @@ def responder(estado: dict, conferencia: Optional[dict] = None, tono: str = 'hum
             'contradice': contradice}
         conf['respuesta'] = {'tono': tono, 'texto': texto, 'efectos': efectos}
         conf['dadas'].append({'tono': tono, 'texto': texto, 'efectos': efectos, 'reacciones': reacciones,
-                              'pregunta': conf['pregunta']['texto'], 'medio': medio, 'jugador': conf.get('jugador', '')})
+                              'pregunta': conf['pregunta']['texto'], 'medio': medio, 'jugador': conf.get('jugador', ''), 'mercado': del_mercado})
         P._marcar_hecha(estado, conf['clave'], fase)
         if contradice:
             _repreguntar(conf)
@@ -726,7 +741,6 @@ def _cerrar(estado: dict, conf: dict) -> None:
     if not dadas:
         conf['cierre'] = {}
         return
-    from alpha_football import noticias as _n
     fuerte = max(dadas, key=lambda d: P._IMPORTANCIA[d['tono']])          # a igualdad, la primera
     tono, medio = fuerte['tono'], fuerte['medio']
     mi = estado.get('mi_equipo')
@@ -736,6 +750,7 @@ def _cerrar(estado: dict, conf: dict) -> None:
     es_jugador = habla == 'jugador' and bool(conf.get('orador'))
     quien = f"{conf['orador']}, jugador de {club}," if es_jugador else f"el DT de {club}"
     sujeto = conf['orador'] if es_jugador else f"El DT de {club}"
+    corto = conf['orador'] if es_jugador else club
     nivel = trato(estado)[medio]
     _normalizar(conf)
     periodista = MEDIOS[medio]['periodistas'][conf['gente'].get(medio, 0)]
@@ -744,17 +759,17 @@ def _cerrar(estado: dict, conf: dict) -> None:
     if favorable:
         formas = (_TORCIDOS if favorable < 0 else _FAVORABLES)[tono]
         opciones = TITULARES.get(medio, {}).get('malo' if favorable < 0 else 'bueno', [])
-        azar = random.Random(f"{conf['clave']}:{conf['fase']}:titular")
-        if not es_jugador and isinstance(opciones, list) and opciones and azar.choice((True, False)):
-            formas = azar.choice(opciones)
-            titular = _n.titular(formas.format(q=sujeto), formas.format(q="El técnico"))
-        else:
-            titular = _n.titular(formas.format(q=sujeto), formas.format(q=conf['orador'] if es_jugador else club))
+        propio = not es_jugador and bool(opciones) and random.Random(f"{conf['clave']}:{conf['fase']}:titular").random() < .6
+        lado = 'malo' if favorable < 0 else 'bueno'
+        titular = (T.escoger(estado, f'{medio}_{lado}', opciones, q=sujeto, cortos={'q': "El técnico"}) if propio else
+                   T.escoger(estado, f'{tono}_{lado}', formas, q=sujeto, cortos={'q': corto}))
         extra_pop = _popularidad(estado, -.5 if favorable < 0 else .3, conf)
-    elif es_jugador and tono in ('motivador', 'provocador', 'humilde', 'agresivo'):
-        titular = P._titular_de_jugador(tono, club, rival_nombre, conf['orador'])
-    else:
-        titular = P._titular_de(tono, club, rival_nombre, fuerte.get('jugador', '') if tono == 'elogioso' else '')
+    else:                                   # sin favoritismos: la mitad de las veces, tu propia frase entre comillas
+        figura = fuerte.get('jugador', '') if tono == 'elogioso' else ''
+        clave = 'mercado' if fuerte.get('mercado') else 'elogio_a' if figura else tono
+        citas = T.con_cita(estado, (sujeto, corto), fuerte['texto'])
+        titular = (citas[0] if citas and random.Random(f"{conf['clave']}:{conf['fase']}:cita").random() < .5 else
+                   T.elegir(estado, f'dice_{clave}', q=sujeto, p=rival_nombre, n=figura, cortos={'q': corto}))
     cuerpo = f"{_cuando(conf)}, {quien} dijo: «{fuerte['texto']}»"
     otras = [f"«{d['texto']}»" for d in dadas if d is not fuerte]
     if otras:
@@ -928,8 +943,11 @@ def pistas(estado: dict, conf: dict, tono: str) -> list:
             gusto = ''
         plantel = {'motivador': "Anima al plantel, más a los líderes", 'humilde': "Le gusta a los profesionales",
                    'provocador': "Le gusta a los polémicos", 'agresivo': "Le gusta a los polémicos",
-                   'ironico': "Le saca una sonrisa al plantel" if del_mercado else "Pincha un poco al rival", 'diplomatico': "Calma a la directiva",
+                   'ironico': "Pincha un poco al rival", 'diplomatico': "Calma a la directiva",
                    'elogioso': "Ojo con los celos", 'evasivo': "El vestuario ni se entera"}[tono]
+        if del_mercado:
+            elogia = tono == 'elogioso' and _P()._jugador_de(estado, conf) is not None
+            plantel = plantel if elogia else '' if res else "El vestuario ni se entera"
         return [x for x in res + riesgos + [gusto, plantel] if x][:3]
     except Exception as e:
         logger.error(f"prensa: no se pudieron armar las pistas: {e}")

@@ -17,7 +17,7 @@ import logging
 import random
 from typing import Optional
 
-from alpha_football import capitan, noticias as N
+from alpha_football import capitan, noticias as N, titulares as T
 from alpha_football.paises import PAISES
 from alpha_football.posiciones import puesto_de
 
@@ -197,27 +197,20 @@ def _frase_resultado(c: dict, estadio: str) -> str:
     return formas[(int(c['p'].jornada) + gl * 3 + gv) % len(formas)]
 
 
-def _texto_resultado(liga, c: dict, estadio: str) -> tuple:
+def _texto_resultado(estado: dict, liga, c: dict, estadio: str) -> tuple:
     """(titular, cuerpo) a partir de datos reales del partido."""
     loc, vis, gl, gv = c['loc'], c['vis'], c['gl'], c['gv']
     g, per = c['gana'], c['pierde']
     marcador = f"{max(gl, gv)}-{min(gl, gv)}"
     if c['tipo'] == 'clasico':
-        titular = (N.titular(f"Clásico para {g.nombre}: {marcador} ante {per.nombre}",
-                             f"{g.nombre} gana el clásico {marcador}", f"Clásico: {marcador}") if g is not None
-                   else N.titular(f"Clásico igualado: {loc.nombre} {gl}-{gv} {vis.nombre}",
-                                  f"Clásico igualado {gl}-{gv}"))
+        titular = (T.elegir(estado, 'clasico', g=g.nombre, p=per.nombre, m=marcador) if g is not None else
+                   T.elegir(estado, 'clasico_empate', a=loc.nombre, b=vis.nombre, m=marcador))
     elif c['tipo'] == 'sorpresa':
-        frases = (f"Sorpresa: {g.nombre} vence a {per.nombre} ({marcador})",
-                  f"Sorpresa: {per.nombre} hace el ridículo ({marcador})",
-                  f"Sorpresa: {g.nombre} estaba poseído ({marcador})")
-        titular = frases[(int(c['p'].jornada) + gl * 3 + gv) % len(frases)]
+        titular = T.elegir(estado, 'sorpresa', g=g.nombre, p=per.nombre, m=marcador)
     elif c['tipo'] == 'caida':
-        titular = N.titular(f"{per.nombre} cae de local ante {g.nombre} ({gl}-{gv})",
-                            f"{per.nombre} cae de local ({gl}-{gv})")
+        titular = T.elegir(estado, 'caida', g=g.nombre, p=per.nombre, m=f"{gl}-{gv}")
     else:
-        titular = N.titular(f"{g.nombre} golea {marcador} a {per.nombre}", f"{g.nombre} golea {marcador}",
-                            f"Goleada por {marcador}")
+        titular = T.elegir(estado, 'goleada', g=g.nombre, p=per.nombre, m=marcador)
     cuerpo = f"{liga.nombre}, jornada {c['p'].jornada}. {_frase_resultado(c, estadio)}"
     if g is not None:
         cuerpo += f" {g.nombre} queda en el puesto {_posicion(liga, g)}; {per.nombre}, en el {_posicion(liga, per)}."
@@ -231,13 +224,14 @@ def _publicar_resultado(estado: dict, liga, c: dict, importancia: int) -> int:
     if _ya(estado, clave):
         return 0
     from alpha_football import estadios
-    titular, cuerpo = _texto_resultado(liga, c, estadios.en(estado, c['loc']))
+    titular, cuerpo = _texto_resultado(estado, liga, c, estadios.en(estado, c['loc']))
     mi = estado.get('mi_equipo')
     if c['tipo'] == 'clasico' and mi is not None and mi.id in (c['loc'].id, c['vis'].id):
         from alpha_football import rivalidades as RV
         otro = c['vis'] if c['loc'].id == mi.id else c['loc']
         cuerpo += f" El historial contigo al mando de {mi.nombre}: {RV.frase(estado, otro.nombre)}"
-    N.publicar(estado, 'resultado', titular, cuerpo, importancia=importancia, equipos=[c['loc'], c['vis']], clave=clave)
+    N.publicar(estado, 'resultado', titular, cuerpo, importancia=importancia, equipos=[c['loc'], c['vis']], clave=clave,
+               **({'empate': True} if c['gana'] is None else {}))
     return 1
 
 
@@ -381,7 +375,7 @@ def _lesiones(estado: dict, rng) -> int:
         dias = int(j.lesion_dias)
         m['lesiones'][k] = ja + dias // 7             # la misma baja larga no se vuelve a anunciar mientras dura
         fuera = f"unos {dias // 30} meses" if dias >= 60 else f"unos {dias} días"
-        N.publicar(estado, 'lesion', f"Lesión grave de {_nombre(j)}",
+        N.publicar(estado, 'lesion', T.elegir(estado, 'lesion', j, n=_nombre(j), e=eq.nombre),
                    f"{_nombre(j)} ({eq.nombre}, media {j.overall}) estará {fuera} fuera de las canchas.",
                    importancia=4 if (media_prensa(j) >= 85 or dias >= 60) else 3, equipos=[eq], jugadores=[j])
         n += 1
@@ -405,7 +399,7 @@ def _promesas(estado: dict, rng) -> int:
     eq, j, pot = elegido
     m['promesa_ultima'] = ja
     m['promesas'].append(_clave_j(eq, j))
-    N.publicar(estado, 'promesa', f"{_nombre(j)}, la joven promesa de {eq.nombre}",
+    N.publicar(estado, 'promesa', T.elegir(estado, 'promesa', j, n=_nombre(j), e=eq.nombre),
                f"A los {j.edad} años ya apunta a una media de {pot}; hoy marca {j.overall}. El mundo del fútbol lo sigue de cerca.",
                importancia=3, equipos=[eq], jugadores=[j])
     return 1
@@ -449,12 +443,10 @@ def _carrera(estado: dict, memoria: str, solo_sudamerica: bool, num: int, den: i
               f"{j.asistencias} asistencias, nota {j.promedio_nota:.1f}" for i, (_p, eq, j) in enumerate(top)]
     lider = _nombre(top[0][2])
     if solo_sudamerica:
-        titular = N.titular(f"Carrera al Sudamericano del Año: {lider} lidera",
-                            f"Sudamericano del Año: {lider} lidera la carrera", f"Sudamericano del Año: lidera {lider}")
+        titular = T.elegir(estado, 'carrera', top[0][2], n=lider, c="Sudamericano del Año")
         intro = "Con la temporada en su tramo final, los candidatos a Jugador Sudamericano del Año son:\n"
     else:
-        titular = N.titular(f"Carrera al Balón de Oro: {lider} lidera",
-                            f"Balón de Oro: {lider} lidera la carrera", f"Balón de Oro: lidera {lider}")
+        titular = T.elegir(estado, 'carrera', top[0][2], n=lider, c="Balón de Oro")
         intro = "A mitad de temporada los candidatos al Balón de Oro son:\n"
     N.publicar(estado, 'premio', titular, intro + "\n" + "\n\n".join(lineas), importancia=4,
                equipos=[x[1] for x in top], jugadores=[x[2] for x in top])
@@ -495,8 +487,9 @@ def _records(estado: dict, rng) -> int:
         rec = records[stat]
         clave = f"{t}:{stat}:{_clave_j(eq, j)}"
         if v > rec['valor']:
+            suyo = rec.get('nombre') == _nombre(j)              # ya era el dueño: lo mejora
             records[stat] = {'valor': v, 'nombre': _nombre(j), 'temporada': t}
-            N.publicar(estado, 'record', f"{_nombre(j)} bate el récord de {NOMBRE_STAT[stat]}: {v}",
+            N.publicar(estado, 'record', T.elegir(estado, 'record_mejora' if suyo else 'record_bate', j, n=_nombre(j), s=NOMBRE_STAT[stat], v=v),
                        f"{_nombre(j)} ({eq.nombre}) llega a {v} {NOMBRE_STAT[stat]} en la temporada y supera la marca anterior ({rec['valor']})."
                        f" En {_casa_de(estado, eq)} ya piden placa.",
                        importancia=4, equipos=[eq], jugadores=[j])
@@ -505,7 +498,7 @@ def _records(estado: dict, rng) -> int:
         elif rec['valor'] - v <= CERCA_DEL_RECORD and clave + ":cerca" not in avisos:
             avisos.append(clave + ":cerca")
             falta = rec['valor'] - v
-            N.publicar(estado, 'record', f"{_nombre(j)} acecha el récord de {NOMBRE_STAT[stat]}",
+            N.publicar(estado, 'record', T.elegir(estado, 'record_cerca', j, n=_nombre(j), s=NOMBRE_STAT[stat]),
                        f"{_nombre(j)} ({eq.nombre}) lleva {v} {NOMBRE_STAT[stat]}: " +
                        (f"le faltan {falta} para el récord de {rec['valor']}." if falta else f"iguala el récord de {rec['valor']}."),
                        importancia=4, equipos=[eq], jugadores=[j])
@@ -626,8 +619,7 @@ def _no_ven(estado: dict, rng) -> int:
         previo[k][3] = 1
         nombre = _nombre(j)
         N.publicar(estado, 'vestuario',
-                   N.titular(f"No ven a {nombre} en el equipo de {eq.nombre}", f"No ven a {nombre} en {eq.nombre}",
-                             f"No ven a {nombre} en el equipo"),
+                   T.elegir(estado, 'no_ven', j, n=nombre, e=eq.nombre),
                    f"{nombre} ({puesto_de(j)}, media {j.overall}) lleva {racha} partidos sin sumar minutos con "
                    f"{eq.nombre} pese a estar sano. En su entorno ya se pregunta si el técnico cuenta con él.",
                    importancia=4 if j.overall >= 85 else 3, equipos=[eq], jugadores=[j])
@@ -746,14 +738,12 @@ def _titulo_liga(estado: dict, liga, tuya: bool) -> int:
         cont = _continente_de(liga)
         nombre_t = N.nombre_anio(cont, _anio_continente(estado, cont))
     if est['terminado']:
-        titular = N.titular(f"{lider.nombre} se proclama campeón de {liga.nombre}",
-                            f"{lider.nombre}, campeón de {liga.nombre}", f"{lider.nombre} es campeón")
+        titular = T.elegir(estado, 'campeon_liga', g=lider.nombre, l=liga.nombre)
         cuerpo = (f"{lider.nombre} termina primero en {liga.nombre} ({pais}) con {est['puntos']} puntos y se lleva el "
                   f"título de la temporada {nombre_t}.{capitan.frase_copa(estado, lider)}{_fiesta(estado, lider)}")
         clave = ganado
     else:
-        titular = N.titular(f"{lider.nombre} asegura el título de {liga.nombre}", f"{lider.nombre} asegura el título",
-                            f"{lider.nombre}, campeón matemático")
+        titular = T.elegir(estado, 'asegura_liga', g=lider.nombre, l=liga.nombre)
         falta = est['faltan']
         cuerpo = (f"Con {est['puntos']} puntos y {falta} partido{'s' if falta != 1 else ''} por jugar, {lider.nombre} ya no "
                   f"puede ser alcanzado en {liga.nombre} ({pais}): {est['segundo'].nombre} solo llegaría a {est['techo']} "
@@ -781,7 +771,7 @@ def anunciar_copa(estado: dict, c: Optional[dict]) -> int:
     nombre_t = N.nombre_anio(cont, anio) if anio is not None else N.nombre_temporada(estado, c.get('temporada', 1), cont)
     campeon = c['campeon']
     N.publicar(estado, 'campeon',
-               N.titular(f"{campeon} es el campeón de la {copa}", f"{campeon} gana la {copa}", f"La {copa} ya tiene campeón"),
+               T.elegir(estado, 'campeon_copa', g=campeon, c=copa),
                f"{campeon} conquista la {copa} de la temporada {nombre_t}.{capitan.frase_copa(estado, campeon)}{_fiesta(estado, campeon)}",
                importancia=5, clave=clave)
     return 1
@@ -821,8 +811,9 @@ def _cuentas_pendientes(estado: dict, rng) -> int:
         clave = f"cuentas:{t}:{p.jornada}:{getattr(rival, 'nombre', '')}"
         if RV.tipo(estado, mi, rival) == 'enemigo' and not _ya(estado, clave):       # el clásico ya sale en los resultados
             gf, gc = (p.goles_local, p.goles_visitante) if p.local_id == mi.id else (p.goles_visitante, p.goles_local)
-            titular = (f"{mi.nombre} le cobró la cuenta a {rival.nombre}: {gf}-{gc}" if gf > gc else
-                       f"{rival.nombre} se rio en la cara de {mi.nombre}: {gc}-{gf}" if gf < gc else f"{mi.nombre} y {rival.nombre} siguen sin saludarse: {gf}-{gc}")
+            titular = (T.elegir(estado, 'cuenta_cobrada', g=mi.nombre, p=rival.nombre, m=f"{gf}-{gc}") if gf > gc else
+                       T.elegir(estado, 'cuenta_perdida', g=rival.nombre, p=mi.nombre, m=f"{gc}-{gf}") if gf < gc else
+                       T.elegir(estado, 'cuenta_empate', a=mi.nombre, b=rival.nombre, m=f"{gf}-{gc}"))
             casa = _casa_de(estado, mi if p.local_id == mi.id else rival)
             N.publicar(estado, 'resultado', titular, f"En {casa} se tenían ganas y se notó en cada pelota. {RV.frase(estado, rival.nombre)}", importancia=4, equipos=[mi, rival], clave=clave)
             n += 1
@@ -830,7 +821,7 @@ def _cuentas_pendientes(estado: dict, rng) -> int:
         rival = rival_de(siguiente)
         tipo, clave = RV.tipo(estado, mi, rival), f"previa:{t}:{siguiente.jornada}:{getattr(rival, 'nombre', '')}"
         if tipo and not _ya(estado, clave):
-            titular = (f"Se viene el clásico: {mi.nombre} contra {rival.nombre}" if tipo == 'clasico' else f"Hay cuentas pendientes: {mi.nombre} se cruza con {rival.nombre}")
+            titular = T.elegir(estado, 'previa_clasico' if tipo == 'clasico' else 'previa_enemigo', a=mi.nombre, b=rival.nombre)
             racha, veces = RV.con(estado, rival.nombre)['racha']
             pica = (" En la ciudad ya no se habla de otra cosa." if veces < 2 else f" Son {veces} derrotas seguidas y la gente no lo olvida." if racha == 'P' else
                     f" Con {veces} victorias seguidas, allá prometen que esta vez sí." if racha == 'G' else " Nadie logra ganarle al otro y eso los tiene peor.")
@@ -953,9 +944,8 @@ def publicar_descensos_destacados(estado: dict, movimientos, excluir_tipo: Optio
         return 0
     nombres = [nombre for nombre, _p in top]
     uno = len(nombres) == 1
-    cabeza = N.titular(f"Descienden {', '.join(nombres[:-1])} y {nombres[-1]}" if not uno else f"Desciende {nombres[0]}",
-                       f"Descienden {nombres[0]} y {nombres[1]}" if not uno else f"Desciende {nombres[0]}",
-                       f"Descenso de {nombres[0]}")
+    cabeza = (T.elegir(estado, 'desciende', g=nombres[0]) if uno else
+              T.elegir(estado, 'descienden', t=f"{', '.join(nombres[:-1])} y {nombres[-1]}", cortos={'t': f"{nombres[0]} y {nombres[1]}"}))
     lineas = "\n".join(f"{nombre} ({pais})" for nombre, pais in top)
     N.publicar(estado, 'descenso', cabeza,
                f"Entre los clubes que pierden la categoría en {ambito}, los de más peso:\n\n" + lineas,

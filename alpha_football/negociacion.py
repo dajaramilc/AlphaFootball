@@ -502,28 +502,20 @@ def _variante_fichaje(jugador, de: str, a: str, monto: int, clubes: dict) -> tup
     return '', 0
 
 
-def _textos_variante(variante: str, pct: int, pre: str, nombre: str, de: str, a: str, monto: int, jugador,
-                     media: int, formas: list, cuerpo: str) -> tuple:
-    """(formas del titular, cuerpo) de la noticia del fichaje en su variante; ante un error, los de siempre."""
+def _cuerpo_variante(variante: str, pct: int, nombre: str, de: str, a: str, monto: int, jugador, media: int, cuerpo: str) -> str:
+    """El cuerpo de la noticia del fichaje en su variante; ante un error, el de siempre."""
     try:
-        m = _millones(monto)
         pos = getattr(jugador, 'posicion', '')
         base = f"{a} cerró el fichaje de {nombre} ({pos}, media {media}) desde {de} por {dinero_exacto(monto)}"
         if variante == 'traicion':
-            return ([f"{pre}Traición: {nombre} deja a {de} por su rival {a}", f"{pre}{nombre} traiciona a {de} y ficha por {a}",
-                     f"{pre}Traición: {nombre} ficha por {a}", f"{pre}Traición de {nombre}"],
-                    f"{base}. {a} es el gran rival de {de}: la hinchada lo vive como una traición.")
+            return f"{base}. {a} es el gran rival de {de}: la hinchada lo vive como una traición."
         if variante == 'ganga':
-            return ([f"{pre}Ganga de mercado: {a} ficha a {nombre} por {m}", f"{pre}Ganga: {nombre} ficha por {a} ({m})",
-                     f"{pre}Ganga de mercado: {nombre} a {a}", f"{pre}Ganga de {nombre}"],
-                    f"{base}, apenas el {pct} % de lo que vale hoy en el mercado. Una ganga.")
+            return f"{base}, apenas el {pct} % de lo que vale hoy en el mercado. Una ganga."
         if variante == 'generoso':
-            return ([f"{pre}Pago generoso: {a} paga {m} por {nombre}", f"{pre}Pago generoso: {nombre} por {m} a {a}",
-                     f"{pre}Pago generoso: {a} paga {m}", f"{pre}Pago generoso por {nombre}"],
-                    f"{base}, el {pct} % de lo que vale hoy: mucho más de lo que marca el mercado.")
+            return f"{base}, el {pct} % de lo que vale hoy: mucho más de lo que marca el mercado."
     except Exception as e:
         logger.error(f"No se pudo armar la noticia del fichaje atípico: {e}")
-    return formas, cuerpo
+    return cuerpo
 
 
 def _noticia_record_traspaso(estado: dict, jugador, de: str, a: str, monto: int, propio: bool) -> bool:
@@ -535,7 +527,7 @@ def _noticia_record_traspaso(estado: dict, jugador, de: str, a: str, monto: int,
         monto = int(monto or 0)
         if monto <= 0:
             return False
-        from alpha_football import noticias, noticias_gen
+        from alpha_football import noticias, noticias_gen, titulares
         from alpha_football.mercado_ia import ligas_de_la_partida
         rec = noticias_gen.record_traspaso(estado)
         anterior, anterior_nombre = int(rec.get('valor', 0) or 0), str(rec.get('nombre') or '')
@@ -549,9 +541,7 @@ def _noticia_record_traspaso(estado: dict, jugador, de: str, a: str, monto: int,
         clubes = {c.nombre: c for liga, _t, _d in ligas_de_la_partida(estado) for c in liga.equipos}
         noticias.publicar(
             estado, 'record',
-            noticias.titular(f"Récord de traspaso: {nombre} ficha por {a} ({_millones(monto)})",
-                             f"Récord de traspaso: {a} paga {_millones(monto)} por {nombre}",
-                             f"Récord de traspaso: {_millones(monto)}"),
+            titulares.elegir(estado, 'record_traspaso', jugador, n=nombre, a=str(a), m=_millones(monto)),
             f"{a} paga {dinero_exacto(monto)} a {de} por {nombre} ({pos}, media {media}) y establece un nuevo récord de "
             f"traspaso: supera {previo}.",
             importancia=5, equipos=[clubes[n] for n in (str(a), str(de)) if n in clubes], jugadores=[jugador],
@@ -623,13 +613,10 @@ def _noticia_fichaje(estado: dict, jugador, de: str, a: str, monto: int, propio:
     nombre = f"{jugador.nombre} {jugador.apellido}"
     libre = str(de).startswith('Libre')
     pre = "Confirmado: " if confirmado else ""
-    formas = [f"{pre}{nombre} ficha por {a}", f"{pre}{a} ficha a {nombre}", f"{pre}{nombre} cambia de club"]
-    if not libre:
-        formas.insert(0, f"{pre}{nombre} deja {de} y ficha por {a}")
     cuerpo = (f"{a} cerró el fichaje de {nombre} ({puesto_de(jugador)}, media {media}), "
               + ("que llega libre." if libre else f"que llega desde {de} por {dinero_exacto(monto)}."))
     if variante:                              # el mismo fichaje, con otro titular y una frase más
-        formas, cuerpo = _textos_variante(variante, pct, pre, nombre, de, a, monto, jugador, media, formas, cuerpo)
+        cuerpo = _cuerpo_variante(variante, pct, nombre, de, a, monto, jugador, media, cuerpo)
     try:
         from alpha_football.voluntad import liga_de, texto_sueldo
         club_a, club_de = clubes.get(str(a)), clubes.get(str(de))
@@ -642,7 +629,9 @@ def _noticia_fichaje(estado: dict, jugador, de: str, a: str, monto: int, propio:
     except Exception as e_s:
         logger.debug(f"negociacion: sin frase de sueldo para noticia: {e_s}")
     cuerpo += _frase_famoso(estado, jugador, clubes.get(str(a)))
-    noticias.publicar(estado, 'fichaje', noticias.titular(*noticias.formas_con_fama(jugador, *formas)), cuerpo,
+    from alpha_football import titulares
+    titular = titulares.elegir(estado, variante or 'fichaje', jugador, {'n': jugador.apellido}, pre, n=nombre, a=str(a), d='' if libre else str(de), m=_millones(monto))
+    noticias.publicar(estado, 'fichaje', titular, cuerpo,
                       importancia=importancia, equipos=[clubes[n] for n in (str(a), str(de)) if n in clubes],
                       jugadores=[jugador], media=media, propio=bool(propio), confirmado=bool(confirmado),
                       puntaje=puntaje, **({'variante': variante} if variante else {}),
@@ -716,7 +705,7 @@ def _anotar_ultimo_pase(estado: dict, jugador) -> None:
 
 
 def registrar_pase(estado: dict, jugador, de: str, a: str, monto: int, propio: bool,
-                   confirmado: bool = False) -> None:
+                   confirmado: bool = False, cantera: bool = False) -> None:
     """Agrega un pase al historial persistente (datos_carrera['historial_pases']) y, si es relevante y no
     es una liberación, publica la noticia del fichaje (`confirmado`: el titular empieza por "Confirmado:").
     v0.4.27.0: cuando un club suelta a un jugador (rescisión o sobrante de la IA) publica la noticia de la liberación;
@@ -756,7 +745,7 @@ def registrar_pase(estado: dict, jugador, de: str, a: str, monto: int, propio: b
             'jugador': f"{jugador.nombre} {jugador.apellido}",
             'posicion': getattr(jugador, 'posicion', ''), 'puesto': puesto_de(jugador),
             'media': int(getattr(jugador, 'overall', 0) or 0),
-            'de': str(de), 'a': str(a), 'monto': int(monto or 0), 'propio': bool(propio),
+            'de': str(de), 'a': str(a), 'monto': int(monto or 0), 'propio': bool(propio), **({'cantera': True} if cantera else {}),
         })
         if not str(a).startswith('Libre'):   # cambió de club: no se mueve otra vez en esta ventana
             from alpha_football.market import clave_ventana_traspaso

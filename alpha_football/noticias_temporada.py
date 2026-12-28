@@ -13,6 +13,7 @@ import logging
 
 from alpha_football import noticias as N
 from alpha_football import noticias_gen as G
+from alpha_football import titulares as T
 
 logger = logging.getLogger(__name__)
 
@@ -114,22 +115,17 @@ def _de_rachas(estado, m, rng):
             puesto = f"Va {G._posicion(liga, eq)}.º en {liga.nombre}."
             if g in HITOS_RACHA and (tuya or g >= RACHA_LEJOS):
                 fig = _figura(eq)
-                yield peso + g / 10, f"racha:{base}", 'racha', rng.choice((
-                    (f"{eq.nombre} no para: {g} victorias seguidas", f"{eq.corto}: {g} victorias seguidas"),
-                    (f"¿Quién frena a {eq.nombre}? Ya son {g} al hilo", f"¿Quién frena a {eq.corto}?"))), (
+                yield peso + g / 10, f"racha:{base}", 'racha', dict(g=eq.nombre, v=g, cortos={'g': eq.corto}), (
                     f"{eq.nombre} ganó sus últimos {g} partidos de liga. {puesto} {_remate(estado, 'racha', rng)}"), \
                     dict(equipos=[eq], jugadores=[fig] if fig else [], dato=g, importancia=4 if peso == 10 or g >= 9 else 3)
             if p in HITOS_CRISIS and (tuya or p >= RACHA_LEJOS):
-                yield peso + p / 10, f"crisis:{base}", 'crisis', rng.choice((
-                    (f"Crisis en {eq.nombre}: {p} derrotas seguidas", f"Crisis en {eq.corto}: {p} derrotas"),
-                    (f"{eq.nombre} toca fondo y sigue cavando", f"{eq.corto} toca fondo"))), (
+                yield peso + p / 10, f"crisis:{base}", 'crisis', dict(g=eq.nombre, v=p, cortos={'g': eq.corto}), (
                     f"{eq.nombre} perdió sus últimos {p} partidos de liga. {puesto} {_remate(estado, 'crisis', rng)}"), \
                     dict(equipos=[eq], dato=p, importancia=4 if peso == 10 else 3)
             if cero in HITOS_MURALLA and tuya:
                 por = _arquero(eq)
                 if por is not None:
-                    yield peso + cero / 10, f"muralla:{base}", 'muralla', (
-                        f"Nadie le hace un gol a {eq.nombre}: {cero} partidos en cero", f"{eq.corto}: {cero} partidos sin recibir goles"), (
+                    yield peso + cero / 10, f"muralla:{base}", 'muralla', dict(g=eq.nombre, v=cero, cortos={'g': eq.corto}), (
                         f"{eq.nombre} lleva {cero} partidos seguidos con el arco en cero. {_remate(estado, 'muralla', rng).format(p=G._nombre(por))}"), \
                         dict(equipos=[eq], jugadores=[por], dato=cero, importancia=4 if peso == 10 else 3)
 
@@ -141,8 +137,7 @@ def _de_la_tabla(estado, m, rng):
     antes, m['lider'] = m['lider'], [t, lider.id]
     if j >= 4 and len(antes) == 2 and antes[0] == t and antes[1] != lider.id:
         bajado = next((e for e in tabla if e.id == antes[1]), None)
-        yield (10 if mi in (lider, bajado) else 5), f"lider:{t}:{j}", 'lider', (
-            f"{lider.nombre} es el nuevo líder de {liga.nombre}", f"{lider.nombre} es el nuevo líder", f"{lider.corto}, nuevo líder"), (
+        yield (10 if mi in (lider, bajado) else 5), f"lider:{t}:{j}", 'lider', dict(g=lider.nombre, l=liga.nombre, cortos={'g': lider.corto}), (
             f"Con {lider.puntos} puntos después de {j} fechas, {lider.nombre} {_remate(estado, 'lider', rng)}"
             + (f" {bajado.nombre} baja al puesto {tabla.index(bajado) + 1} y {_remate(estado, 'baja', rng)}" if bajado else "")), \
             dict(equipos=[lider] + ([bajado] if bajado else []), importancia=5 if lider is mi else 4)
@@ -154,8 +149,7 @@ def _de_la_tabla(estado, m, rng):
             p = min(cruces, key=lambda p: arriba[p.local_id] + arriba[p.visitante_id])
             a, b = (next(e for e in tabla if e.id == x) for x in (p.local_id, p.visitante_id))
             dif = abs(a.puntos - b.puntos)
-            yield (9 if mi in (a, b) else 4), f"fecha:{t}:{prox}", 'previa', (
-                f"El partido de la fecha: {a.nombre} contra {b.nombre}", f"Partidazo: {a.nombre} contra {b.nombre}", f"Partidazo: {a.corto} contra {b.corto}"), (
+            yield (9 if mi in (a, b) else 4), f"fecha:{t}:{prox}", 'previa', dict(clave='fecha', a=a.nombre, b=b.nombre, cortos={'a': a.corto, 'b': b.corto}), (
                 f"Jornada {prox} de {liga.nombre}: el {arriba[a.id]}.º recibe al {arriba[b.id]}.º. "
                 + ("Llegan igualados en puntos." if not dif else f"Los separa{'n' if dif > 1 else ''} {dif} punto{'s' if dif > 1 else ''}.")
                 + f" {_remate(estado, 'previa', rng)}"), dict(equipos=[a, b], importancia=4 if mi in (a, b) else 3)
@@ -165,8 +159,7 @@ def _de_la_tabla(estado, m, rng):
         salto, eq, puesto = max(saltos, key=lambda x: x[0])
         if salto >= 5:
             fig = _figura(eq)
-            yield (9 if eq is mi else 3), f"revelacion:{t}:{eq.id}", 'revelacion', (
-                f"{eq.nombre}, la revelación de {liga.nombre}", f"{eq.nombre} es la revelación", f"{eq.corto} es la revelación"), (
+            yield (9 if eq is mi else 3), f"revelacion:{t}:{eq.id}", 'revelacion', dict(g=eq.nombre, l=liga.nombre, cortos={'g': eq.corto}), (
                 f"Por plantilla es el {nivel.index(eq) + 1}.º de la liga; por puntos va {puesto}.º. {_remate(estado, 'revelacion', rng)}"), \
                 dict(equipos=[eq], jugadores=[fig] if fig else [], importancia=4 if eq is mi else 3)
 
@@ -183,8 +176,7 @@ def _de_jugadores(estado, m, rng):
         antes = m['goleador']
         if g.goles_liga >= 6 and antes != [t, clave]:
             m['goleador'] = [t, clave]
-            yield (9 if eq is mi else 4), f"goleador:{t}:{clave}:{g.goles_liga}", 'goleador', (
-                f"{G._nombre(g)} manda entre los goleadores", f"{G._nombre(g)}, el goleador", "Nuevo goleador de la liga"), (
+            yield (9 if eq is mi else 4), f"goleador:{t}:{clave}:{g.goles_liga}", 'goleador', dict(jugador=g, n=G._nombre(g), v=g.goles_liga), (
                 f"Con {g.goles_liga} goles, {G._nombre(g)} ({eq.nombre}) queda solo en la cima de {liga.nombre}. Lo persigue "
                 f"{G._nombre(orden[1][1])}, con {orden[1][1].goles_liga}. {_remate(estado, 'goleador', rng)}"), dict(equipos=[eq], jugadores=[g], dato=g.goles_liga, importancia=4 if eq is mi else 3)
     vistos = set()
@@ -196,14 +188,12 @@ def _de_jugadores(estado, m, rng):
         if dias > 0:
             m['lesionados'][clave] = max(dias, int(m['lesionados'].get(clave, 0) or 0))
         elif m['lesionados'].pop(clave, 0) >= LESION_LARGA and media_prensa(p) >= minimo:
-            yield peso, f"regreso:{t}:{j}:{clave}", 'regreso', (
-                f"{G._nombre(p)} está de vuelta", "Vuelve una figura"), (
+            yield peso, f"regreso:{t}:{j}:{clave}", 'regreso', dict(jugador=p, n=G._nombre(p), e=eq.nombre), (
                 f"{G._nombre(p)} ({eq.nombre}) recibió el alta y ya puede jugar. {_remate(estado, 'regreso', rng)}"), \
                 dict(equipos=[eq], jugadores=[p], importancia=4 if eq is mi else 3)
         s = int(p.partidos_sancion or 0)
         if s > 0 and media_prensa(p) >= minimo:
-            yield peso, f"sancion:{t}:{j // 4}:{clave}", 'sancion', (
-                f"{G._nombre(p)}, suspendido {s} partido{'s' if s > 1 else ''}", f"{G._nombre(p)}, suspendido", "Figura suspendida"), (
+            yield peso, f"sancion:{t}:{j // 4}:{clave}", 'sancion', dict(jugador=p, n=G._nombre(p), e=eq.nombre, x=f"{s} partido{'s' if s > 1 else ''}"), (
                 f"{G._nombre(p)} ({eq.nombre}, media {p.overall}) se pierde {'el próximo partido' if s == 1 else f'los próximos {s} partidos'} de liga. "
                 + _remate(estado, 'sancion', rng)), dict(equipos=[eq], jugadores=[p], importancia=4 if eq is mi else 3)
     for clave in [c for c in m['lesionados'] if c not in vistos]:       # ya no juega en esta liga
@@ -214,8 +204,7 @@ def _de_jugadores(estado, m, rng):
         if viejos:
             eq, p = max(viejos, key=lambda x: (x[0] is mi, media_prensa(x[1]) > x[1].overall, x[1].edad, x[1].promedio_nota))
             cifras = f"{p.goles_liga} goles" if p.goles_liga >= 5 else f"una nota media de {p.promedio_nota:.1f}".replace('.', ',')
-            yield (7 if eq is mi else 3), f"veterano:{t}:{G._clave_j(eq, p)}", 'veterano', (
-                f"A los {p.edad}, {G._nombre(p)} sigue dando cátedra", f"{G._nombre(p)}, {p.edad} años de clase"), (
+            yield (7 if eq is mi else 3), f"veterano:{t}:{G._clave_j(eq, p)}", 'veterano', dict(jugador=p, n=G._nombre(p), v=p.edad), (
                 f"{G._nombre(p)} ({eq.nombre}) lleva {cifras} en la liga con {p.edad} años. {_remate(estado, 'veterano', rng)}"), \
                 dict(equipos=[eq], jugadores=[p], dato=p.edad, importancia=3)
 
@@ -253,5 +242,6 @@ def generar(estado: dict, rng) -> int:
             elegidas.append(x)
     for _peso, clave, tipo, titulares, cuerpo, kw in reversed(elegidas):       # la más importante se publica de última y queda arriba
         if _nueva(m, clave):
-            N.publicar(estado, tipo, N.titular(*titulares), cuerpo, clave=clave, **kw)
+            titular = N.titular(*titulares) if isinstance(titulares, tuple) else T.elegir(estado, **{'clave': tipo, **titulares})
+            N.publicar(estado, tipo, titular, cuerpo, clave=clave, **kw)
     return len(elegidas)

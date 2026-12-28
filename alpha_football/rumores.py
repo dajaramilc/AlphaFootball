@@ -13,6 +13,8 @@ import logging
 import random
 from typing import Any, Optional
 
+from alpha_football import titulares
+
 logger = logging.getLogger(__name__)
 
 PROB_RUMOR = 0.35               # por jornada con el mercado abierto
@@ -132,9 +134,7 @@ def generar(estado: dict, rng: Optional[random.Random] = None, clase: Optional[s
     nombre, media = j.nombre_completo, int(j.overall)
     n = noticias.publicar(
         estado, 'rumor',
-        noticias.titular(*noticias.formas_con_fama(
-            j, f"Rumor: {destino.nombre} quiere a {nombre}", f"Rumor: {nombre} suena en {destino.nombre}",
-            f"Rumor: quieren a {nombre}", f"Rumor: {nombre} puede cambiar de club")),
+        titulares.elegir(estado, 'rumor', j, n=nombre, a=destino.nombre),
         f"Según la prensa, {destino.nombre} prepara una oferta de unos {dinero_exacto(precio)} por {nombre} "
         f"({j.posicion}, media {media}), de {origen.nombre}. Ninguno de los dos clubes lo confirma.",
         importancia=_importancia(media_prensa(j), clase), equipos=[destino, origen], jugadores=[j])

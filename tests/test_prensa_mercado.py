@@ -1,4 +1,5 @@
 """La rueda de prensa pregunta por tus fichajes, tus ventas, lo que rechazas y lo que negocias (prensa_mercado)."""
+import datetime
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_prensa import _estado, _situar   # noqa: E402 (arma pygame)
@@ -158,12 +159,31 @@ def test_oferta_rechazada_y_mercado_en_blanco():
     assert 'rechazo' in _temas(e)
     original = PM._ventana
     try:
-        PM._ventana = lambda _e: ('inicio', False, 3)
+        PM._ventana = lambda _e: ('inicio', False, 3, PM._hoy(e) - datetime.timedelta(days=64))
         assert 'sin_fichar' in _temas(e)
-        PM._ventana = lambda _e: ('inicio', False, 40)
+        PM._ventana = lambda _e: ('inicio', False, 40, PM._hoy(e) - datetime.timedelta(days=101))
         assert 'sin_fichar' not in _temas(e), "un mes después ya no es noticia"
-        PM._ventana = lambda _e: ('invierno', True, 20)
+        PM._ventana = lambda _e: ('invierno', True, 20, PM._hoy(e) - datetime.timedelta(days=20))
         assert 'sin_moverse' in _temas(e)
+    finally:
+        PM._ventana = original
+
+
+def test_fallas_de_la_revision():
+    e = _estado()
+    mi, hoy = e['mi_equipo'], PM._hoy(e)
+    j = mi.jugadores[5]
+    viejo = {'fecha': (hoy - datetime.timedelta(days=5)).isoformat(), 'jugador': j.nombre_completo, 'de': "Otro Club", 'a': mi.nombre, 'propio': True}
+    e['datos_carrera']['historial_pases'] = [viejo]                       # guardado antes de que se anotara el puesto
+    assert any(a['clave'].startswith("1|llega|") or "|llega|" in a['clave'] for a in PM.asuntos(e))
+    chico = dict(viejo, jugador="Chico Decantera", de=mi.nombre, a="Otro Club", cantera=True)
+    e['datos_carrera']['historial_pases'] = [chico]
+    assert not [a for a in PM.asuntos(e) if "|sale|" in a['clave']], "un juvenil vendido no es una baja del primer equipo"
+    original = PM._ventana
+    try:                                                                  # fichaje de hace 60 días en una ventana de dos meses
+        e['datos_carrera']['historial_pases'] = [dict(viejo, fecha=(hoy - datetime.timedelta(days=60)).isoformat())]
+        PM._ventana = lambda _e: ('inicio', False, 3, hoy - datetime.timedelta(days=64))
+        assert 'sin_fichar' not in _temas(e)
     finally:
         PM._ventana = original
 

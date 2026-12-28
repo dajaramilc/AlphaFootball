@@ -588,7 +588,7 @@ def _elegir_lamina(estado: dict, n: dict, equipos, jugadores) -> None:
         dibujadas = LAMINAS.get(n['categoria'], ())
         if (n['categoria'], len(n.get('jugadores_ids') or ()) == 1) == ('premio', False):
             dibujadas = tuple(x for x in dibujadas if x != 'sobre')          # el sobre nombra a un solo ganador
-        if 'igualado' in n['titular'] or 'empataron' in n['cuerpo']:
+        if n.get('empate') or 'empataron' in n['cuerpo']:
             dibujadas = tuple(x for x in dibujadas if x != 'derrota')
         de_tamano = n['tipo'] == 'escalon'
         if de_tamano:

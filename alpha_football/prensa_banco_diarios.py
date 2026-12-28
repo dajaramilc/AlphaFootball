@@ -557,30 +557,48 @@ BANCO_DIARIOS = {
 # Hablan de lo que se dijo en la rueda, nunca del resultado: salen también en la previa. {q} va primero (salvo ¡).
 TITULARES = {
     'serio': {
-        'malo': ["{q} no explicó su plan", "{q} deja dudas en la pizarra", "{q} habla mucho y aclara poco"],
-        'bueno': ["{q} explica su plan con claridad", "{q} da una clase de pizarra", "{q} razona cada respuesta"]},
+        'malo': ["{q} no explicó su plan", "{q} deja dudas en la pizarra", "{q} habla mucho y aclara poco",
+                 "{q} pierde la partida de ajedrez", "{q} borra la pizarra y no la explica", "{q} confunde el plan con el discurso"],
+        'bueno': ["{q} explica su plan con claridad", "{q} da una clase de pizarra", "{q} razona cada respuesta",
+                 "{q} dibuja el partido con palabras", "{q} mueve bien las fichas", "{q} deja apuntes para estudiar"]},
     'sensacionalista': {
-        'malo': ["¡{q} pierde los papeles!", "¡{q} esconde algo!", "¡{q} enciende la polémica!"],
-        'bueno': ["¡{q} habla sin filtro!", "¡{q} suelta la bomba!", "¡{q} se roba la portada!"]},
+        'malo': ["¡{q} pierde los papeles!", "¡{q} esconde algo!", "¡{q} enciende la polémica!",
+                 "¡{q} se mete en un lío!", "¡{q} echa leña al fuego!", "¡{q} deja a todos con la boca abierta!"],
+        'bueno': ["¡{q} habla sin filtro!", "¡{q} suelta la bomba!", "¡{q} se roba la portada!",
+                 "¡{q} no tiene pelos en la lengua!", "¡{q} dinamita la rueda!", "¡{q} regala titulares!"]},
     'aficion': {
-        'malo': ["{q} no le habla a la grada", "{q} deja fría a la hinchada", "{q} le debe una respuesta a la gente"],
-        'bueno': ["{q} habla el idioma de la grada", "{q} se mete a la gente en el bolsillo", "{q} le pone garganta a la rueda"]},
+        'malo': ["{q} no le habla a la grada", "{q} deja fría a la hinchada", "{q} le debe una respuesta a la gente",
+                 "{q} no entiende a la tribuna", "{q} se gana el silbido de la grada", "{q} desafina con la hinchada"],
+        'bueno': ["{q} habla el idioma de la grada", "{q} se mete a la gente en el bolsillo", "{q} le pone garganta a la rueda",
+                 "{q} canta con la hinchada", "{q} dice lo que piensa la tribuna", "{q} se pone la bufanda"]},
     'economia': {
-        'malo': ["{q} no presenta cuentas claras", "{q} gasta saliva y no rinde cuentas", "{q} deja la factura sin explicar"],
-        'bueno': ["{q} habla con las cuentas claras", "{q} cuida cada palabra y cada moneda", "{q} invierte bien sus palabras"]},
+        'malo': ["{q} no presenta cuentas claras", "{q} gasta saliva y no rinde cuentas", "{q} deja la factura sin explicar",
+                 "{q} emite palabras sin fondos", "{q} queda en números rojos", "{q} pide crédito a la paciencia"],
+        'bueno': ["{q} habla con las cuentas claras", "{q} cuida cada palabra y cada moneda", "{q} invierte bien sus palabras",
+                 "{q} sube en la bolsa de la confianza", "{q} cierra la rueda con ganancias", "{q} da palabras con respaldo"]},
     'cantera': {
-        'malo': ["{q} se olvida de los jóvenes", "{q} deja al semillero sin respuesta", "{q} no riega la cantera"],
-        'bueno': ["{q} siembra confianza en los jóvenes", "{q} le abre la puerta al semillero", "{q} habla como un maestro"]},
+        'malo': ["{q} se olvida de los jóvenes", "{q} deja al semillero sin respuesta", "{q} no riega la cantera",
+                 "{q} deja a los chicos en la banca", "{q} arranca el brote antes de tiempo", "{q} no mira a los de casa"],
+        'bueno': ["{q} siembra confianza en los jóvenes", "{q} le abre la puerta al semillero", "{q} habla como un maestro",
+                 "{q} cuida los brotes", "{q} enseña mientras habla", "{q} piensa en el equipo de mañana"]},
     'datos': {
-        'malo': ["{q} responde sin un solo dato", "{q} promedia pocas respuestas claras", "{q} redondea para no contestar"],
-        'bueno': ["{q} da respuestas exactas", "{q} convence con argumentos", "{q} sube su promedio de claridad"]},
+        'malo': ["{q} responde sin un solo dato", "{q} promedia pocas respuestas claras", "{q} redondea para no contestar",
+                 "{q}: muchas palabras, cero cifras", "{q} no supera la media", "{q} falla en el porcentaje de respuestas"],
+        'bueno': ["{q} da respuestas exactas", "{q} convence con argumentos", "{q} sube su promedio de claridad",
+                 "{q}: cien por ciento de claridad", "{q} suma puntos en la sala", "{q} cuadra todas las cuentas del juego"]},
     'historia': {
-        'malo': ["{q} olvida el peso del escudo", "{q} habla sin mirar la vitrina", "{q} no está a la altura del pasado"],
-        'bueno': ["{q} honra la memoria del club", "{q} habla como los grandes de antes", "{q} deja una frase para el archivo"]},
+        'malo': ["{q} olvida el peso del escudo", "{q} habla sin mirar la vitrina", "{q} no está a la altura del pasado",
+                 "{q} le falta el respeto al archivo", "{q} no estará en los libros por esto", "{q} desentona con los grandes de antes"],
+        'bueno': ["{q} honra la memoria del club", "{q} habla como los grandes de antes", "{q} deja una frase para el archivo",
+                 "{q} habla como los de antes", "{q} honra la camiseta", "{q} firma una página para el recuerdo"]},
     'humor': {
-        'malo': ["{q} cuenta un chiste y nadie se ríe", "{q} hace bostezar a la sala", "{q} se tropieza con el micrófono"],
-        'bueno': ["{q} hace reír a toda la sala", "{q} le tira un caño a la prensa", "{q} se gana el aplauso y la risa"]},
+        'malo': ["{q} cuenta un chiste y nadie se ríe", "{q} hace bostezar a la sala", "{q} se tropieza con el micrófono",
+                 "{q} cuenta un chiste sin gracia", "{q} se hace un caño solo", "{q} necesita otro guionista"],
+        'bueno': ["{q} hace reír a toda la sala", "{q} le tira un caño a la prensa", "{q} se gana el aplauso y la risa",
+                 "{q} se gana los aplausos del circo", "{q} mete un caño con las palabras", "{q} hace reír hasta al árbitro"]},
     'mundo': {
-        'malo': ["{q} no cruza la frontera", "{q} se pierde en la traducción", "{q} deja al mundo sin respuesta"],
-        'bueno': ["{q} habla para el mundo entero", "{q} se entiende en cualquier idioma", "{q} pone al club en el mapa"]},
+        'malo': ["{q} no cruza la frontera", "{q} se pierde en la traducción", "{q} deja al mundo sin respuesta",
+                 "{q} necesita traductor", "{q} pierde el vuelo y la frase", "{q} no da la talla fuera de casa"],
+        'bueno': ["{q} habla para el mundo entero", "{q} se entiende en cualquier idioma", "{q} pone al club en el mapa",
+                 "{q} da la vuelta al mundo con una frase", "{q} merece subtítulos en todos los idiomas", "{q} sella el pasaporte"]},
 }
