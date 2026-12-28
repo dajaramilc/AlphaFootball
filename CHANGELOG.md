@@ -1,24 +1,34 @@
 # Cambios
 
-## Sin publicar
+## 0.6.0.6 (27 de diciembre de 2026)
 
 ### El partido, jugada por jugada
 
-- Editor: página «Estatus» en jugadores (lugar en la historia, nivel de líder, cariño de la hinchada, formado en el club) y técnicos, con vista previa; y sección «Reglas» (consejos por partido, cuánto cambia el rival, costo del club, último baile y camisetas de las estrellas).
-- Liderazgo revisado jugador por jugador (6.845): ya no sale de un sorteo. Neymar siempre es Mariscal. La cinta lo sube.
-- Rueda de prensa con nueve diarios que rotan: van tres por rueda y cada uno manda a uno de sus tres periodistas (27 caras). Cada diario tiene su tema, su portada, sus preguntas y las respuestas que le gustan o le molestan; pasa el ratón por su letrero para verlo.
-- Las lesiones son más graves: en promedio dejan fuera mes y medio, y las peores hasta ocho meses.
-- Opciones: la música y los efectos tienen cada uno su volumen.
 - En el partido ya no titila una cuña negra a la izquierda justo antes de un gol.
-- La luz del vestuario no se prende hasta que el técnico y todos los jugadores están dibujados.
-- Neymar tiene techo de 92, también en partidas empezadas.
 - Pausar justo al caer un gol ya no cierra la página del gol.
-- La ficha del jugador abre sin nada elegido y explica el estatus en un recuadro pequeño, arriba a la derecha.
-- Rangos con nombres nuevos. Fama: Leyenda mundial, Mito, Crack, Estrella, Conocido, De la casa y Poco conocido. Hinchada: Intocable, Querido, Aplaudido, Indiferente y Resistido. Líder: Líder ALPHA, Mariscal, Capitán, Referente, Con voz y Callado.
 - La viñeta del partido ahora dibuja lo que cuenta el relato: 33 formas de llegar (gambeta, pared, filtrado, desborde, córner, robo...) y 30 desenlaces (palo, atajada, despeje, tarjeta...), que se combinan entre sí.
 - Las jugadas importantes parten la viñeta en dos cuadros.
 - Cada gol se cuenta y se ve entero: primero cómo se armó («Doku corre por la banda, levanta el centro y Haaland salta a cabecear») y luego la página del gol con ese mismo remate. El marcador no cambia hasta que entra.
 - Con el partido acelerado, las jugadas también van más rápido.
+
+### Editor
+
+- Página «Estatus» en jugadores (lugar en la historia, nivel de líder, cariño de la hinchada, formado en el club) y técnicos, con vista previa; y sección «Reglas» (consejos por partido, cuánto cambia el rival, costo del club, último baile y camisetas de las estrellas).
+
+### Jugadores
+
+- Liderazgo revisado jugador por jugador (6.845): ya no sale de un sorteo. Neymar siempre es Mariscal. La cinta lo sube.
+- Neymar tiene techo de 92, también en partidas empezadas.
+- La ficha del jugador abre sin nada elegido y explica el estatus en un recuadro pequeño, arriba a la derecha.
+- Rangos con nombres nuevos. Fama: Leyenda mundial, Mito, Crack, Estrella, Conocido, De la casa y Poco conocido. Hinchada: Intocable, Querido, Aplaudido, Indiferente y Resistido. Líder: Líder ALPHA, Mariscal, Capitán, Referente, Con voz y Callado.
+
+### Lesiones
+
+- Las lesiones son más graves: en promedio dejan fuera mes y medio, y las peores hasta ocho meses.
+
+### Vestuario
+
+- La luz del vestuario no se prende hasta que el técnico y todos los jugadores están dibujados.
 
 ### Tu segundo entrenador y el rival
 
@@ -79,10 +89,12 @@
 
 ### Rueda de prensa
 
+- Rueda de prensa con nueve diarios que rotan: van tres por rueda y cada uno manda a uno de sus tres periodistas (27 caras). Cada diario tiene su tema, su portada, sus preguntas y las respuestas que le gustan o le molestan; pasa el ratón por su letrero para verlo.
 - Al abrirla, la pantalla se funde a negro con «Cargando» y se aclara cuando todos los personajes están listos. Mientras tanto no contesta teclas ni clics.
 
-### Música
+### Música y sonido
 
+- Opciones: la música y los efectos tienen cada uno su volumen.
 - Opciones muestra los atajos: + y − para el volumen, Ctrl+S para otra canción y M para silenciar. También salen en la ayuda (H).
 - Ctrl+S cambia de canción también en Opciones. En el modo edición vuelve a guardar la base.
 
