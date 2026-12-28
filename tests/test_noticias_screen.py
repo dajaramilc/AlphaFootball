@@ -45,6 +45,27 @@ def test_dibuja_con_lista_y_vacia():
     assert _frame(e) is None
 
 
+def test_campeones_y_descensos_salen_con_un_recuadro_por_club():
+    camp = {'tipo': 'campeon', 'titular': "Terminó la temporada en Sudamérica",
+            'cuerpo': "Campeones de liga de la temporada 2027:\n\nBrasil: Corinchados\nEstados Unidos: Inter Mi Ami"}
+    baja = {'tipo': 'descenso', 'titular': "Descienden Don Pablo y Corriendo",
+            'cuerpo': "Entre los clubes que pierden la categoría en Sudamérica, los de más peso:\n\nDon Pablo (Brasil)\nLa (Otra) Banda (Argentina)"}
+    assert NS.clubes_de(camp) == ("Campeones de liga de la temporada 2027", [("Corinchados", "Brasil"), ("Inter Mi Ami", "Estados Unidos")])
+    assert NS.clubes_de(baja)[1] == [("Don Pablo", "Brasil"), ("La (Otra) Banda", "Argentina")]
+    assert NS.clubes_de(None) is None and NS.clubes_de(dict(camp, cuerpo="Ganó la liga con 80 puntos.")) is None
+    assert NS.clubes_de(dict(camp, cuerpo="Entrada:\n\nGoleador: Pepe")) is None                 # otra lista: como siempre
+    vistos, insignia = [], NS.M.insignia
+    NS.M.insignia = lambda s, club, *a, **k: (vistos.append(club), insignia(s, club, *a, **k))[1]
+    try:
+        for n in (camp, baja):
+            e = estado_carrera()
+            N.publicar(e, n['tipo'], n['titular'], n['cuerpo'], importancia=4)
+            assert _frame(e) is None
+    finally:
+        NS.M.insignia = insignia
+    assert {"Corinchados", "Inter Mi Ami", "Don Pablo", "La (Otra) Banda"} <= set(vistos)
+
+
 def test_flechas_marcan_leida():
     e = _estado(4)
     assert N.no_leidas(e) == 4

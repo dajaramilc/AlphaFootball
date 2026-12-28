@@ -27,14 +27,14 @@ def _estado(jugadores, num_jornadas=22):
 
 # --- ítem 12: recuperación fija por día ------------------------------------------------------------
 
-def test_la_recuperacion_diaria_es_fija_y_da_30_35_por_semana():
-    assert abs(E.recuperacion(jug(res=40)) - 4.0) < 1e-9
-    assert abs(E.recuperacion(jug(res=60)) - 4.5) < 1e-9
-    assert abs(E.recuperacion(jug(res=80)) - 5.0) < 1e-9
-    assert abs(E.recuperacion(jug(res=60, edad=33)) - 4.1) < 1e-9          # más de 30 años: −0.4 por día
+def test_la_recuperacion_diaria_es_fija_y_da_41_51_por_semana():
+    assert abs(E.recuperacion(jug(res=40)) - 5.8) < 1e-9
+    assert abs(E.recuperacion(jug(res=60)) - 6.3) < 1e-9
+    assert abs(E.recuperacion(jug(res=80)) - 6.8) < 1e-9
+    assert abs(E.recuperacion(jug(res=60, edad=33)) - 5.9) < 1e-9          # más de 30 años: −0.4 por día
     for res in (40, 60, 80, 99):
         semana = E.recuperacion(jug(res=res)) * 7
-        assert 28 - 1e-9 <= semana <= 39, (res, semana)
+        assert 40 <= semana <= 52, (res, semana)
 
 
 def test_17_dias_de_descanso_recuperan_mucho_mas_que_los_30_35_de_antes():
@@ -55,7 +55,7 @@ def test_recuperar_todos_no_depende_de_la_duracion_de_la_temporada():
         e = _estado([j], num_jornadas=n)
         E.recuperar_todos(e, 17)
         ganancias.append(round(j.energia - 10, 6))
-    assert ganancias[0] == ganancias[1] == ganancias[2] and abs(ganancias[0] - 17 * 4.5) < 1e-6
+    assert ganancias[0] == ganancias[1] == ganancias[2] and abs(ganancias[0] - min(90, 17 * 6.3)) < 1e-6
 
 
 def test_recuperar_todos_sin_dias_es_una_semana_y_con_cero_o_negativos_no_recupera():
@@ -63,11 +63,21 @@ def test_recuperar_todos_sin_dias_es_una_semana_y_con_cero_o_negativos_no_recupe
     e = _estado([j])
     j.energia = 10
     E.recuperar_todos(e)
-    assert abs(j.energia - 10 - 4.5 * E.DIAS_SIN_CALENDARIO) < 1e-9
+    assert abs(j.energia - 10 - 6.3 * E.DIAS_SIN_CALENDARIO) < 1e-9
     j.energia = 10
     E.recuperar_todos(e, 0)
     E.recuperar_todos(e, -3)
     assert j.energia == 10
+
+
+def test_un_partido_cansa_y_pide_cambios():
+    bueno, flojo, arquero = jug(res=83), jug(res=68), jug('POR', res=68)
+    assert E.energia_en_minuto(bueno, 60) >= E.UMBRAL_AMARILLO > E.energia_en_minuto(bueno, 75)      # el bueno aguanta una hora
+    assert E.UMBRAL_ROJO < E.energia_en_minuto(bueno, 90) < 65
+    assert E.energia_en_minuto(flojo, 90) < E.UMBRAL_ROJO < E.energia_en_minuto(flojo, 75)           # el flojo se funde al final
+    assert E.energia_en_minuto(arquero, 90) > 75
+    assert E.gasto_por_minuto(bueno) * 90 <= E.recuperacion(bueno) * 7                               # en una semana, como nuevo
+    assert E.gasto_por_minuto(bueno) * 90 > E.recuperacion(bueno) * 3.5 + 10                         # cada tres días, no
 
 
 # --- ítem 18: la IA también gasta energía, rinde menos cansada y rota ------------------------------

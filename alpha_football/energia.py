@@ -14,7 +14,11 @@ from typing import Optional
 
 logger = logging.getLogger(__name__)
 
-GASTO_BASE = 0.40
+# Un titular de buena resistencia (83) gasta ~40 en los 90 minutos: desde el 65 entra en amarillo y acaba cerca del 60 %.
+# Con resistencia 68 acaba en rojo; el arquero apenas corre.
+GASTO_BASE = 0.66
+GASTO_ARQUERO = 0.4
+PESO_CANSANCIO = 400        # puntos de energía por debajo del umbral que valen el 100 % del rendimiento
 UMBRAL = 60                 # lesiones
 UMBRAL_AMARILLO = 70        # v4.4.0: desde aquí rinde menos (barra amarilla)
 UMBRAL_ROJO = 55            # v4.4.0: desde aquí cae el doble de rápido (barra roja)
@@ -27,8 +31,9 @@ BONUS_RASGO_RES = {'pulmon_de_hierro': 15, 'rustico': 8, 'regateador': -5}
 PROB_LESION_90 = 0.012
 PROB_ROJA_90 = 0.004
 # v0.4.26.0: recuperación fija POR DÍA = base + 0.025 × resistencia (−0.4 con más de 30 años):
-# resistencia 40 → 4.0/día (28/semana), 60 → 4.5 (31.5), 80 → 5.0 (35), 99 → 5.5 (38). Un partido gasta ~29.
-RECUP_BASE_DIA = 3.0
+# resistencia 40 → 5.8/día (41/semana), 60 → 6.3 (44), 80 → 6.8 (48), 99 → 7.3 (51). Un partido gasta ~40:
+# de semana en semana se llega bien; jugando cada tres o cuatro días hay que rotar.
+RECUP_BASE_DIA = 4.8
 RECUP_RES_DIA = 0.025
 RECUP_VETERANO_DIA = 0.4
 DIAS_SIN_CALENDARIO = 7.0   # descanso que se asume cuando no se sabe cuántos días pasaron (una semana)
@@ -96,6 +101,8 @@ def factor_piernas(j) -> float:
 def gasto_por_minuto(j) -> float:
     p = piernas(j)
     g = GASTO_BASE * (1.5 - _res(j) / 100) * (1.0 + (PESADAS_GASTO if p > 0 else FRESCAS_GASTO) * p)
+    if getattr(j, 'posicion', '') == 'POR':
+        g *= GASTO_ARQUERO
     return g * 1.10 if _edad(j) > 30 else g
 
 
@@ -111,7 +118,7 @@ def energia_actual(j) -> float:
 
 def factor_energia(e: float) -> float:
     e = float(e)
-    return 1.0 - max(0.0, UMBRAL_AMARILLO - e) / 600.0 - max(0.0, UMBRAL_ROJO - e) / 600.0
+    return 1.0 - (max(0.0, UMBRAL_AMARILLO - e) + max(0.0, UMBRAL_ROJO - e)) / PESO_CANSANCIO
 
 
 def factor_lesion(e: float, j=None) -> float:

@@ -13,11 +13,13 @@ Teclado: ↑ ↓ elegir · RePág AvPág saltar 10 · Inicio / Fin · Enter ver 
 from __future__ import annotations
 
 import logging
+import re
 from typing import Optional
 
 import pygame
 
 from alpha_football import noticias as N
+from alpha_football.paises import PAISES
 from alpha_football.ui import manga as M, mercado_comun as MC, mundo, navegacion, noticias_visual as V, oficina_comun as O
 from alpha_football.ui.theme import draw_button, get_font
 
@@ -32,6 +34,7 @@ R_TITULAR = pygame.Rect(44, R_DETALLE.y + ALTO_CABEZAL + 10, 764, 116)
 R_FOTO = pygame.Rect(44, R_TITULAR.bottom + 12, 520, 325)              # la portada normal: foto entera y texto al lado
 R_FOTO_LISTA = pygame.Rect(44, R_DETALLE.y + ALTO_CABEZAL + 12, 208, 130)          # con una lista larga debajo
 R_TEXTO = pygame.Rect(44, R_FOTO_LISTA.bottom + 10, 560, 692 - R_FOTO_LISTA.bottom - 22)
+R_CLUBES = pygame.Rect(44, R_FOTO_LISTA.bottom + 16, 764, R_DETALLE.bottom - R_FOTO_LISTA.bottom - 36)      # campeones, descensos
 ALTO_FECHA = 0                      # la fecha va en el cabezal
 RENGLONES_PROSA = 2                 # hasta aquí el cuerpo es prosa, no una tabla
 R_ACCION = pygame.Rect(624, 634, 184, 42)
@@ -41,6 +44,7 @@ ALTO_FILA = 88
 FILAS_VISIBLES = 6
 ANCHO_MINI = 130                                       # la foto de cada recorte: entera, sin cortar
 AVISO_MS = 3000
+_LIGA_DE = {p['nombre']: p['liga_id'] for p in PAISES}         # país -> su liga (para la bandera)
 
 
 def _volver() -> pygame.Rect:
@@ -263,6 +267,42 @@ def _cuerpo_ajustado(cuerpo, ancho: int, disponible: int) -> tuple:
     return 'xs', quedan or lineas[:1], blanco
 
 
+def clubes_de(n: Optional[dict]) -> Optional[tuple]:
+    """(entrada, [(club, país)]) si la noticia es la de los campeones de liga o la de los que descienden. Sale del cuerpo,
+    así también se ven bien las que ya estaban guardadas."""
+    entrada, _sep, resto = str((n or {}).get('cuerpo') or '').partition('\n\n')
+    patron = {'campeon': r'(?P<pais>[^:]+): (?P<club>.+)', 'descenso': r'(?P<club>.+) \((?P<pais>[^()]+)\)'}.get((n or {}).get('tipo'))
+    filas = [re.fullmatch(patron, ln.strip()) for ln in resto.splitlines() if ln.strip()] if patron else []
+    if not filas or not all(filas) or not all(f['pais'] in _LIGA_DE for f in filas):
+        return None
+    return entrada.rstrip(':'), [(f['club'], f['pais']) for f in filas]
+
+
+def _dibujar_clubes(screen, entrada: str, clubes: list, baja: bool) -> None:
+    """Un recuadro por club: su escudo, su nombre en grande y la bandera de su país."""
+    from alpha_football.ui import trofeos
+    r = R_CLUBES
+    M.texto(screen, entrada, (r.x, r.y + 12), 20, 'negrita', O.CAFE, 'midleft', r.width)
+    columnas = 2 if len(clubes) > 1 else 1
+    filas, aire = -(-len(clubes) // columnas), 12
+    ancho = (r.width - aire * (columnas - 1)) // columnas
+    alto = min(150, (r.height - 34 - aire * (filas - 1)) // filas)
+    for i, (club, pais) in enumerate(clubes):
+        q = pygame.Rect(r.x + (i % columnas) * (ancho + aire), r.y + 34 + (i // columnas) * (alto + aire), ancho, alto)
+        if i == len(clubes) - 1 and i % columnas == 0:
+            q.width = r.width                                            # el último, sin pareja, ocupa el renglón
+        pygame.draw.rect(screen, M.PAPEL, q)
+        pygame.draw.rect(screen, M.TINTA, q, 3)
+        pygame.draw.rect(screen, M.ROJO if baja else M.TINTA, (q.x, q.y, 8, q.height))
+        lado = min(92, alto - 18)
+        M.insignia(screen, club, (q.x + 22 + lado // 2, q.centery), lado)
+        x, b = q.x + 36 + lado, pygame.Rect(0, 0, 33, 22)
+        b.bottomleft = (x, q.bottom - 12)
+        O.titular(screen, club, (x, q.y + 8, q.right - x - 12, b.y - q.y - 12), 36, 2)
+        trofeos.bandera(screen, _LIGA_DE[pais], b)
+        M.texto(screen, pais, (b.right + 10, b.centery + 1), 18, 'negrita', O.CAFE, 'midleft', q.right - b.right - 20)
+
+
 def _es_lista(n: dict) -> bool:
     """El cuerpo no cabe al lado de la foto grande: va debajo, con la foto chica."""
     return len(str(n.get('cuerpo') or '').splitlines()) > RENGLONES_PROSA or len(_columna(n)[0]) * _columna(n)[1] > _alto_columna(n)
@@ -309,7 +349,10 @@ def _dibujar_detalle(screen, estado: dict, n: Optional[dict], mouse_pos) -> None
         pygame.draw.rect(screen, M.ROJO, foto, 5)
     if _es_lista(n):
         O.titular(screen, N.sin_marcas(n.get('titular')), (foto.right + 22, foto.y, R_DETALLE.right - foto.right - 46, foto.height), 46, 3)
-        tam, lineas, hueco = _cuerpo_ajustado(n.get('cuerpo'), R_TEXTO.width, R_TEXTO.height - ALTO_FECHA)
+        clubes = clubes_de(n)
+        if clubes:
+            _dibujar_clubes(screen, *clubes, baja=n.get('tipo') == 'descenso')
+        tam, lineas, hueco = _cuerpo_ajustado('' if clubes else n.get('cuerpo'), R_TEXTO.width, R_TEXTO.height - ALTO_FECHA)
         x, y, paso = R_TEXTO.x, R_TEXTO.y, get_font(tam).get_linesize()
         for ln in lineas:
             plano = N.sin_marcas(ln)

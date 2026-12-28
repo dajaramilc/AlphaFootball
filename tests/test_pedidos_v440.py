@@ -34,8 +34,8 @@ class RngFijo(random.Random):
 
 def test_energia_umbrales():
     assert E.factor_energia(100) == 1.0 and E.factor_energia(70) == 1.0
-    assert abs(E.factor_energia(55) - (1 - 15 / 600)) < 1e-9          # amarillo: pendiente simple
-    assert abs(E.factor_energia(45) - (1 - 25 / 600 - 10 / 600)) < 1e-9   # rojo: pendiente doble
+    assert abs(E.factor_energia(55) - (1 - 15 / 400)) < 1e-9          # amarillo: pendiente simple
+    assert abs(E.factor_energia(45) - (1 - 25 / 400 - 10 / 400)) < 1e-9   # rojo: pendiente doble
     assert E.factor_lesion(60) == 1.0                                    # lesiones sin cambios
 
 

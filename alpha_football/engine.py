@@ -1436,7 +1436,7 @@ def elegir_cambio_ia(ctx, lado: str, equipo, minuto: int, sale=None) -> Optional
         if _clave(sale) not in ctx.fuera:
             return None
         aptos = sups
-    return sale, max(aptos, key=lambda j: getattr(j, "overall", 0) * _P.rendimiento(j, puesto))
+    return sale, max(aptos, key=lambda j: getattr(j, "overall", 0) * _P.rendimiento(j, puesto) * min(1.0, _energia_hoy(ctx, j, 0) / 70))
 
 
 def evento_cambio(minuto: int, lado: str, equipo, sale, entra, ya_fuera: bool = False) -> dict:

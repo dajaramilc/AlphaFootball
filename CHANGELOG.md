@@ -1,5 +1,11 @@
 # Cambios
 
+## Sin publicar
+
+- Los partidos cansan más: un titular en buena forma entra en amarillo pasada la hora y acaba cerca del 60 %, y el cansancio le quita más rendimiento. En una semana se recupera; jugando cada tres o cuatro días hay que rotar. Vale igual para los rivales. El arquero se cansa menos.
+- Al hacer un cambio, los técnicos rivales tienen en cuenta el cansancio del que entra.
+- Las noticias de los campeones de liga y de los que descienden muestran cada club con su escudo y la bandera de su país.
+
 ## 0.6.0.6 (27 de diciembre de 2026)
 
 ### El partido, jugada por jugada

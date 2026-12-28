@@ -21,19 +21,19 @@ def jug(pos='MED', ovr=70, edad=25, res=50, **kw):
 
 def test_gasto_y_recuperacion_por_resistencia():
     alto, medio, bajo = jug(res=90), jug(res=50), jug(res=30)
-    assert abs(E.energia_en_minuto(alto, 90) - (100 - 0.40 * 0.6 * 90)) < 0.01      # ~78.4
+    assert abs(E.energia_en_minuto(alto, 90) - (100 - 0.66 * 0.6 * 90)) < 0.01      # ~64.4
     assert E.energia_en_minuto(alto, 90) > E.energia_en_minuto(medio, 90) > E.energia_en_minuto(bajo, 90)
     viejo = jug(res=50, edad=33)
     assert E.energia_en_minuto(viejo, 90) < E.energia_en_minuto(medio, 90)
-    # v0.4.26.0: la recuperación es fija POR DÍA (3.0 + 0.025 × resistencia; −0.4 con más de 30 años)
-    assert abs(E.recuperacion(alto) - (3.0 + 0.025 * 90)) < 1e-9
-    assert abs(E.recuperacion(viejo) - (3.0 + 0.025 * 50 - 0.4)) < 1e-9
+    # v0.4.26.0: la recuperación es fija POR DÍA (4.8 + 0.025 × resistencia; −0.4 con más de 30 años)
+    assert abs(E.recuperacion(alto) - (4.8 + 0.025 * 90)) < 1e-9
+    assert abs(E.recuperacion(viejo) - (4.8 + 0.025 * 50 - 0.4)) < 1e-9
     medio.energia = 90; E.recuperar(medio); assert medio.energia == 100
     print("  test_gasto_y_recuperacion_por_resistencia: OK")
 
 
 def test_factores_en_extremos():
-    assert E.factor_energia(100) == 1.0 and E.factor_energia(70) == 1.0 and abs(E.factor_energia(0) - (1 - 125 / 600)) < 1e-9
+    assert E.factor_energia(100) == 1.0 and E.factor_energia(70) == 1.0 and abs(E.factor_energia(0) - (1 - 125 / 400)) < 1e-9
     assert E.factor_lesion(80) == 1.0 and E.factor_lesion(0) == 3.0
     assert E.factor_moral(70) == 1.0 and abs(E.factor_moral(40) - 0.88) < 1e-9 and abs(E.factor_moral(100) - 1.12) < 1e-9
     print("  test_factores_en_extremos: OK")
@@ -97,7 +97,7 @@ def test_rendimiento_por_moral_y_energia():
     j = jug(ovr=70)
     base = j.poder_ataque_efectivo()
     j.moral = 40; assert abs(j.poder_ataque_efectivo() / base - 0.88) < 0.01
-    j.moral = 70; j.energia = 0; assert abs(j.poder_ataque_efectivo() / base - (1 - 125 / 600)) < 0.01   # v4.4.0
+    j.moral = 70; j.energia = 0; assert abs(j.poder_ataque_efectivo() / base - (1 - 125 / 400)) < 0.01   # v4.4.0
     j.energia_vivo = 100; assert abs(j.poder_defensa_efectivo() / jug(ovr=70).poder_defensa_efectivo() - 1) < 0.01
     print("  test_rendimiento_por_moral_y_energia: OK")
 
