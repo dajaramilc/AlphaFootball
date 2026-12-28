@@ -750,7 +750,7 @@ def _cerrar(estado: dict, conf: dict) -> None:
     es_jugador = habla == 'jugador' and bool(conf.get('orador'))
     quien = f"{conf['orador']}, jugador de {club}," if es_jugador else f"el DT de {club}"
     sujeto = conf['orador'] if es_jugador else f"El DT de {club}"
-    corto = conf['orador'] if es_jugador else club
+    corto = conf['orador'] if es_jugador else "El técnico"
     nivel = trato(estado)[medio]
     _normalizar(conf)
     periodista = MEDIOS[medio]['periodistas'][conf['gente'].get(medio, 0)]
@@ -920,8 +920,8 @@ def pistas(estado: dict, conf: dict, tono: str) -> list:
         anteriores = [t for rueda in _datos(estado)['tonos'] for t in rueda]
         res, riesgos = [], []
         del_mercado = bool((conf.get('pregunta') or {}).get('mercado'))
-        if del_mercado and prensa_mercado.pista(conf, tono):
-            res.append(prensa_mercado.pista(conf, tono))
+        if del_mercado:
+            res += prensa_mercado.pista(conf, tono)
         if not del_mercado and promete(fase, tono, ((conf.get('pregunta') or {}).get('respuestas') or {}).get(tono, '')):
             res.append("Prometes ganar")
         if (tono in _BRAVOS and any(t in _PRUDENTES for t in dichos)) or \

@@ -16,6 +16,7 @@ import logging
 import random
 import re
 import zlib
+from collections import defaultdict
 from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
@@ -28,7 +29,7 @@ BANCO = {
     'goleada': (
         ("{g} golea {m} a {p}", "{g} pasa por encima de {p}: {m}", "Paliza de {g} a {p}: {m}", "Baile de {g} a {p}: {m}",
          "{g} no tuvo piedad de {p}: {m}", "Festival de {g}: {m} a {p}", "{p} se come un {m} ante {g}", "{g} aplasta a {p}: {m}",
-         "Día de fiesta para {g}: {m} a {p}", "{p} naufraga ante {g}: {m}", "{g} le da una lección a {p}: {m}", "Vendaval de {g}: {m} a {p}"),
+         "Día de fiesta para {g}: {m} a {p}", "{p} naufraga: {g} gana {m}", "{g} le da una lección a {p}: {m}", "Vendaval de {g}: {m} a {p}"),
         ("{g} golea {m}", "Paliza de {g}: {m}", "{g} arrasa: {m}", "Banquete de {g}: {m}", "Goleada por {m}")),
     'clasico': (
         ("Clásico para {g}: {m} ante {p}", "El clásico es de {g}: {m} a {p}", "{g} le gana el clásico a {p}: {m}",
@@ -41,13 +42,13 @@ BANCO = {
          "{a} y {b} empatan el clásico: {m}", "Nadie cede en el clásico: {a} {m} {b}"),
         ("Clásico igualado {m}", "El clásico termina {m} y nadie celebra", "Nadie se queda con el clásico: {m}", "Clásico sin dueño: {m}")),
     'sorpresa': (
-        ("Sorpresa: {g} vence a {p} ({m})", "Sorpresa: {p} hace el ridículo ({m})", "Sorpresa: {g} estaba poseído ({m})",
+        ("Sorpresa: {g} vence a {p} ({m})", "Sorpresa: {p} hace el ridículo y {g} gana {m}", "Sorpresa: {g} estaba poseído ({m})",
          "Batacazo: {g} tumba a {p} ({m})", "Nadie lo vio venir: {g} le gana a {p} ({m})", "{g} da el golpe ante {p} ({m})",
-         "{p} se estrella contra {g} ({m})", "David tenía razón: {g} {m} a {p}", "{g} le arruina la fiesta a {p} ({m})"),
+         "{p} se estrella: {g} gana {m}", "David tenía razón: {g} {m} a {p}", "{g} le arruina la fiesta a {p} ({m})"),
         ("Sorpresa: {g} gana {m}", "Golpe de {g}: {m}", "Quinielas a la basura: {g} gana {m}", "Sorpresa por {m}")),
     'caida': (
-        ("{p} cae de local ante {g} ({m})", "{p} tropieza en casa con {g} ({m})", "{g} asalta la casa de {p} ({m})",
-         "{p} pierde en su casa con {g} ({m})", "{g} hace llorar la casa de {p} ({m})", "Ni en casa: {p} cae con {g} ({m})"),
+        ("{p} cae de local ante {g} ({m})", "{p} tropieza en casa con {g} ({m})", "{p} sufre en casa el asalto de {g} ({m})",
+         "{p} pierde en su casa con {g} ({m})", "{p} termina llorando en casa ante {g} ({m})", "Ni en casa: {p} cae con {g} ({m})"),
         ("{p} cae de local ({m})", "{p} pierde en su casa ({m})", "{p} se atraganta en casa ({m})", "{p} no puede ni en casa ({m})")),
     'campeon_liga': (
         ("{g} se proclama campeón de {l}", "{g} es el campeón de {l}", "{g} se queda con {l}", "{l} ya tiene dueño: {g}",
@@ -141,8 +142,8 @@ BANCO = {
          "{n} suena para el {c}", "Si se votara hoy, el {c} sería de {n}", "{c}: todos persiguen a {n}"),
         ("{c}: lidera {n}", "{n}, favorito al {c}", "{c}: así va la carrera")),
     'rebajas': (
-        ("Rebajas del mercado", "Abre el mercado y hay ofertas", "Clubes en apuros rematan jugadores", "Se vende barato: cinco nombres en oferta",
-         "Temporada de gangas en el mercado", "Cinco nombres con descuento"), ()),
+        ("Rebajas del mercado", "Abre el mercado y hay ofertas", "Clubes en apuros rematan jugadores", "Se vende barato: hay nombres en oferta",
+         "Temporada de gangas en el mercado", "Jugadores con descuento"), ()),
     'rebaja': (
         ("{n} debe salir para cuadrar las cuentas de {e}", "{e} pone en oferta a {n}", "Urgencia en {e}: {v} % menos por {n}", "{e} busca caja y rebaja a {n}",
          "Oportunidad: {e} descuenta a {n}", "{n}, en liquidación en {e}", "{n} sale rebajado de {e}", "{e} le baja el precio a {n}: {v} % menos",
@@ -154,7 +155,7 @@ BANCO = {
         ("Rumor: quieren a {n}", "Rumor: {n} puede cambiar de club", "Rumor: {n} hace maletas")),
     'fichaje': (
         ("{n} ficha por {a}", "{a} ficha a {n}", "{n} ya es de {a}", "{a} presenta a {n}", "{n} firma con {a}", "{a} se lleva a {n}", "{n} se muda a {a}",
-         "Hecho: {n} jugará en {a}", "{a} cierra a {n}", "{n} deja {d} y ficha por {a}", "De {d} a {a}: se mueve {n}", "{d} pierde a {n}, nuevo en {a}"),
+         "{n} jugará en {a}", "{a} cierra a {n}", "{n} deja {d} y ficha por {a}", "De {d} a {a}: se mueve {n}", "{d} pierde a {n}, nuevo en {a}"),
         ("{n} cambia de club", "{n} estrena camiseta", "Nueva casa para {n}")),
     'traicion': (
         ("Traición: {n} deja a {d} por su rival {a}", "Traición: {n} se pasa a {a}, el rival", "Traición: {n} ficha por {a}", "Traición de {n}: firma con el rival {a}",
@@ -162,7 +163,7 @@ BANCO = {
         ("Traición de {n}", "Traición: {n} se va al rival")),
     'ganga': (
         ("Ganga de mercado: {a} ficha a {n} por {m}", "Ganga: {n} ficha por {a} ({m})", "Ganga de mercado: {n} a {a}", "Ganga: {a} se lleva a {n} por {m}",
-         "Ganga del día: {n}, de {a} por {m}", "Ganga: {a} casi no paga por {n}", "Ganga: {n} a {a} a precio de saldo"),
+         "Ganga del día: {n} a {a} por {m}", "Ganga: {a} casi no paga por {n}", "Ganga: {n} a {a} a precio de saldo"),
         ("Ganga de {n}", "Ganga: {n} por {m}")),
     'generoso': (
         ("Pago generoso: {a} paga {m} por {n}", "Pago generoso: {n} por {m} a {a}", "Pago generoso de {a}: {m} por {n}", "Pago generoso: {a} rompe la alcancía por {n}",
@@ -188,8 +189,8 @@ BANCO = {
         ("{g} le cobró la cuenta a {p}: {m}", "Deuda saldada: {g} {m} a {p}", "{g} se da el gusto ante {p}: {m}", "{g} calla a {p}: {m}", "{g} se desquita con {p}: {m}", "Venganza servida: {g} {m} a {p}"),
         ("{g} se cobra la cuenta: {m}", "{g} devuelve el golpe: {m}", "Venganza de {g}: {m}")),
     'cuenta_perdida': (
-        ("{g} se rio en la cara de {p}: {m}", "{g} vuelve a amargar a {p}: {m}", "Otra espina para {p}: {g} gana {m}", "{p} se queda con las ganas: {g} gana {m}", "{g} le gana otra a {p}: {m}", "{p} no puede con {g}: {m}"),
-        ("{g} se rio al final: {m}", "Otra espina para {p}: {m}")),
+        ("{g} se rio en la cara de {p}: {m}", "{g} vuelve a amargar a {p}: {m}", "Otra espina para {p}: {g} gana {m}", "{p} se queda con las ganas: {g} gana {m}", "{g} le gana otra a {p}: {m}", "{p} no puede: {g} gana {m}"),
+        ("{g} se rio al final: {m}", "Otra espina para {p}")),
     'cuenta_empate': (
         ("{a} y {b} siguen sin saludarse: {m}", "Ni amigos ni ganador: {a} {m} {b}", "{a} {m} {b}: la bronca sigue viva", "{a} y {b} dejan la cuenta abierta: {m}", "{a} y {b}, tablas con rencor: {m}"),
         ("Bronca sin ganador: {m}", "Empate con rencor ante {b}: {m}", "La cuenta sigue abierta: {m}")),
@@ -238,16 +239,16 @@ def escoger(estado: dict, clave: str, formas, cortas=(), jugador: Any = None, co
     formas donde cabe decirlo. `pre`: lo que va siempre delante («Confirmado: »)."""
     from alpha_football import noticias as N
     formas, cortas = tuple(pre + f for f in formas), tuple(pre + f for f in cortas)
-    datos = {k: str(v) for k, v in datos.items() if v not in (None, '')}
+    datos, cortos = ({k: str(v) for k, v in d.items() if v not in (None, '')} for d in (datos, cortos or {}))
     caben = []
-    for d in (datos, {**datos, **(cortos or {})}):
+    for d in (datos, {**datos, **cortos}):
         caben = _escribir(formas, d)
         if len(caben) < POCAS:
             caben += [x for x in _escribir(cortas, d) if x[0] not in {y[0] for y in caben}]
         if caben:
             break
     if not caben:
-        return min((f.format_map({**{'d': '', 'e': ''}, **datos, **(cortos or {})}) for f in cortas or formas), key=len)
+        return min((f.format_map(defaultdict(str, {**datos, **cortos})) for f in cortas or formas), key=len)
     nombres = [d[k] for k in 'gpabnetq' if k in d]                   # sin nombrar a nadie, solo si no hay de otra
     caben = [x for x in caben if any(y in x[1] for y in nombres)] or caben
     if jugador is not None:

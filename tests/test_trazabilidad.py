@@ -299,7 +299,7 @@ def test_titulares_largos_no_cortan_rival():
     for tipo in ('clasico', 'goleada'):
         c = {'p': p, 'loc': loc, 'vis': vis, 'gl': 5, 'gv': 0, 'diff': 5,
              'gana': loc, 'pierde': vis, 'tipo': tipo}
-        titular, cuerpo = G._texto_resultado(liga, c, 'el estadio')
+        titular, cuerpo = G._texto_resultado(e, liga, c, 'el estadio')
         assert len(titular) <= N.MAX_TITULAR
         assert vis.nombre in cuerpo
 

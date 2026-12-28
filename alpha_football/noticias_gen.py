@@ -815,7 +815,8 @@ def _cuentas_pendientes(estado: dict, rng) -> int:
                        T.elegir(estado, 'cuenta_perdida', g=rival.nombre, p=mi.nombre, m=f"{gc}-{gf}") if gf < gc else
                        T.elegir(estado, 'cuenta_empate', a=mi.nombre, b=rival.nombre, m=f"{gf}-{gc}"))
             casa = _casa_de(estado, mi if p.local_id == mi.id else rival)
-            N.publicar(estado, 'resultado', titular, f"En {casa} se tenían ganas y se notó en cada pelota. {RV.frase(estado, rival.nombre)}", importancia=4, equipos=[mi, rival], clave=clave)
+            N.publicar(estado, 'resultado', titular, f"En {casa} se tenían ganas y se notó en cada pelota. {RV.frase(estado, rival.nombre)}", importancia=4, equipos=[mi, rival], clave=clave,
+                       **({'empate': True} if gf == gc else {}))
             n += 1
     if siguiente is not None:
         rival = rival_de(siguiente)

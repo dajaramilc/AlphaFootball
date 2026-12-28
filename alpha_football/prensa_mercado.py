@@ -164,8 +164,8 @@ EFECTOS = {
     'sin_fichar': {'motivador': {'plantel': 2}, 'humilde': {'aficion': .3}, 'agresivo': {'directiva': -3, 'aficion': .4}, 'diplomatico': {'directiva': 1},
                    'provocador': {'plantel': 1, 'aficion': -.3}, 'evasivo': {'aficion': -.3}},
     'sin_moverse': {'motivador': {'plantel': 2}, 'humilde': {'plantel': -1, 'aficion': .2}, 'agresivo': {'directiva': -3, 'aficion': .3}, 'evasivo': {'aficion': -.2}},
-    **{k: _LLEGA for k in ('reemplazo', 'salto', 'repetido')},
-    **{k: {**_LLEGA, 'elogioso': {}, 'diplomatico': {'n': 1}, 'agresivo': {'n': -2}} for k in ('joven', 'veterano', 'caro', 'llega')},
+    **{k: _LLEGA for k in ('salto', 'repetido')},
+    **{k: {**_LLEGA, 'elogioso': {}, 'diplomatico': {'n': 1}, 'agresivo': {'n': -2}} for k in ('reemplazo', 'joven', 'veterano', 'caro', 'llega')},      # sin nadie más a quien molestar
     **{k: _SALE for k in ('se_va_figura', 'sin_relevo', 'al_rival', 'se_va', 'gratis')},
 }
 
@@ -285,7 +285,7 @@ def asuntos(estado: dict) -> list:
             tema = 'se_va_figura'
         elif h['a'] in liga:
             tema = 'al_rival'
-        elif not relevo and len(_del_puesto(mi, h['puesto'])) < 2:
+        elif h['puesto'] in PUESTOS and not relevo and len(_del_puesto(mi, h['puesto'])) < 2:
             tema = 'sin_relevo'
         else:
             tema = 'se_va'
@@ -422,20 +422,17 @@ def exigencia(estado: Optional[dict], jugador) -> float:
         return 1.0
 
 
-def pista(conf: dict, tono: str) -> str:
-    """El aviso corto de lo que esa respuesta le hace a la gente nombrada ('' si nada)."""
+def pista(conf: dict, tono: str) -> list:
+    """Hasta dos avisos cortos de lo que esa respuesta mueve de verdad, primero los riesgos ([] si nada)."""
     m = (conf.get('pregunta') or {}).get('mercado')
     if not isinstance(m, dict):
-        return ''
-    if m['tema'] == 'negocia' and tono in GUINO:
-        return f"{m['n']} pedirá {'menos' if GUINO[tono] < 1 else 'más'} sueldo"
+        return []
     mueve = EFECTOS.get(m['tema'], {}).get(tono, {})
-    if mueve.get('otro', 0) < 0 and m.get('otro_id') is not None:
-        return "Riesgo: molesta al del puesto"
-    if mueve.get('n', 0) < 0:
-        return f"Riesgo: molesta a {m['n']}"
-    if mueve.get('directiva', 0) < 0:
-        return "Riesgo: molesta a la directiva"
-    if mueve.get('aficion'):
-        return "Le gusta a la afición" if mueve['aficion'] > 0 else "Riesgo: molesta a la afición"
-    return ''
+    n, otro, plantel, aficion, directiva = (mueve.get(k, 0) for k in ('n', 'otro', 'plantel', 'aficion', 'directiva'))
+    n, otro = n if m.get('n_id') is not None else 0, otro if m.get('otro_id') is not None else 0
+    guino = GUINO.get(tono, 1) if m['tema'] == 'negocia' else 1
+    avisos = [(guino > 1, f"{m['n']} pedirá más sueldo"), (otro < 0, "Riesgo: molesta al del puesto"), (n < 0, f"Riesgo: molesta a {m['n']}"),
+              (plantel < 0, "Riesgo: desanima al plantel"), (directiva < 0, "Riesgo: molesta a la directiva"), (aficion < 0, "Riesgo: molesta a la afición"),
+              (guino < 1, f"{m['n']} pedirá menos sueldo"), (plantel > 0, "Anima al plantel"), (n > 0, f"Le gusta a {m['n']}"),
+              (otro > 0, "Tranquiliza al del puesto"), (directiva > 0, "Le gusta a la directiva"), (aficion > 0, "Le gusta a la afición")]
+    return [texto for pasa, texto in avisos if pasa][:2]

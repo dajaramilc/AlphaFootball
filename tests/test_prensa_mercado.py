@@ -188,6 +188,20 @@ def test_fallas_de_la_revision():
         PM._ventana = original
 
 
+def test_la_pista_dice_lo_que_pasa():
+    """Cada aviso corresponde a un efecto real, y si algo se mueve hay aviso."""
+    for tema, tonos in PM.EFECTOS.items():
+        for tono, mueve in tonos.items():
+            for otro in (None, 7):
+                conf = {'pregunta': {'mercado': {'tema': tema, 'n_id': None if tema == 'negocia' else 3, 'otro_id': otro, 'n': "Pérez"}}}
+                real = {k: v for k, v in mueve.items() if v and not (k == 'otro' and otro is None) and not (k == 'n' and tema == 'negocia')}
+                avisos = PM.pista(conf, tono)
+                assert bool(avisos) == bool(real or tema == 'negocia' and tono in PM.GUINO), (tema, tono, real, avisos)
+                assert len(avisos) <= 2
+                if any(v < 0 for v in real.values()):
+                    assert "Riesgo" in avisos[0] or "más sueldo" in avisos[0], (tema, tono, avisos)
+
+
 if __name__ == '__main__':
     from arranque import correr
     correr(globals())
