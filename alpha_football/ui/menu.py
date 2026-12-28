@@ -1309,7 +1309,7 @@ def render(screen: pygame.Surface, estado: dict) -> str | None:
                                'sim_alin_partido', 'sim_dir_snapshot',
                                'sim_penales_resuelto', 'sim_penales_marcador',
                                'sim_penales_gana_user', 'sim_penales_sel',
-                               'sim_last_tick'):
+                               'sim_last_tick', 'sim_ctx'):
                         estado[_k] = None
                     # Táctica por defecto al iniciar carrera: equilibrada (cambiable luego).
                     if not equipo.extras.get('estilo'):

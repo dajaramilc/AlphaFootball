@@ -140,14 +140,6 @@ def _depurar_titulares(user_eq: Any, user_alin: Any) -> None:
     user_alin.titulares = tit
 
 
-def _minutos_previos(estado: dict, user_eq: Any, user_alin: Any) -> dict:
-    """v3.1.0: {id(jugador): minutos ya jugados} de los titulares actuales del user."""
-    mins = estado.get('sim_minuto_por_jugador') or {}
-    js = list(getattr(user_eq, 'jugadores', []) or [])
-    return {id(js[i]): int(mins.get(js[i].id, 0)) for i in (getattr(user_alin, 'titulares', []) or [])
-            if 0 <= i < len(js)}
-
-
 def finalizar_jornada_liga(estado: dict, liga: Any, mi_equipo: Any, partido: Any,
                            goles_l: int, goles_v: int) -> None:
     """
@@ -584,7 +576,6 @@ def _resimular(estado: dict, local: Any, visitante: Any, user_eq: Any, minuto: i
             _gl, _gv, nuevos = simular_rango(
                 local, visitante, minuto + 1, fin, mult=estado.get("sim_suerte"),
                 goles_previos=(estado.get("sim_goles_l", 0), estado.get("sim_goles_v", 0)),
-                minutos_previos=_minutos_previos(estado, user_eq, getattr(user_eq, 'alineacion_activa', None)),
                 ctx=ctx_sim,
                 **_ments(local, visitante, user_eq))
             if ctx is not None and ctx_sim is not None:
@@ -1260,7 +1251,6 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             estado['sim_fin'] = 90 + _ambiente.adicion()     # v4.4.0: minutos de adición
             estado['sim_ctx'].fin = estado['sim_fin']
             _gl1, _gv1, ev1 = simular_rango(local, visitante, 1, 45, mult=estado["sim_suerte"],
-                                            minutos_previos=_minutos_previos(estado, user_eq, getattr(user_eq, 'alineacion_activa', None)),
                                             ctx=estado['sim_ctx'].copia(),
                 **_ments(local, visitante, user_eq))
             if _ambiente.arbitro:

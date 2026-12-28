@@ -738,16 +738,16 @@ def cambio_sugerido(ctx, equipo, lado: str, minuto: int, hechos: int = 0) -> Opt
     """El cambio que pide el segundo entrenador: saca a uno con las piernas en rojo o con amarilla, y mete al mejor
     fresco para ese puesto. {'sale', 'entra', 'porque'} o None si nadie lo necesita (o nadie sirve para entrar)."""
     from alpha_football.energia import UMBRAL_ROJO
-    from alpha_football.engine import energia_viva, suplentes_disponibles
+    from alpha_football.engine import energia_viva, gasto_de_lado, suplentes_disponibles
     from alpha_football.partido_ctx import clave
     if hechos >= ctx.tope_cambios:
         return None
-    piden = []
+    piden, mult = [], gasto_de_lado(ctx, lado, equipo)
     for j in ctx.en_cancha.get(lado, []):
         puesto = ctx.puestos.get(clave(j)) or P.puesto_de(j)
         if puesto == 'POR':
             continue
-        piernas = energia_viva(ctx, lado, equipo, j, minuto)
+        piernas = energia_viva(ctx, lado, equipo, j, minuto, mult)
         fundido = piernas < UMBRAL_ROJO
         amarilla = ctx.amarillas.get(clave(j), 0) > 0 and minuto >= CAMBIO_AMARILLA_DESDE
         if fundido or amarilla:                       # el que más barre es el que más arriesga la segunda

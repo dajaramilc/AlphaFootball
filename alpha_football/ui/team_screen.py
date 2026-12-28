@@ -408,7 +408,7 @@ def _dibujar_ficha(screen, estado, mi_equipo, alin, jsel, sel, en_partido: bool,
     EXP.registrar((d.x + ancho_puesto, d.y, d.width - ancho_puesto, d.height), 'media')
     EXP.registrar(f, 'forma')
 
-    en_val = int(_energia_de(estado, jsel, en_partido))
+    en_val = int(_energia_de(estado, jsel, en_partido, mi_equipo))
     mo_val = int(getattr(jsel, 'moral', 70))
     barras = [
         ("Ataque", jsel.ataque, M.TINTA), ("Defensa", jsel.defensa, M.TINTA),
@@ -478,18 +478,18 @@ def _jugador_de(alin, jugadores, sel):
         return None
 
 
-def _energia_de(estado, j, en_partido: bool) -> float:
+def _energia_de(estado, j, en_partido: bool, equipo=None) -> float:
     """v3.1.0: energía a mostrar (en vivo = la del minuto actual según lo que lleva jugado)."""
     from alpha_football import energia as E
     if en_partido:
-        ctx, mi = estado.get('sim_ctx'), estado.get('mi_equipo')
+        ctx, mi = estado.get('sim_ctx'), equipo or estado.get('mi_equipo')      # en amistosos y torneos no es el club de la carrera
         if ctx is not None and mi is not None:
             from alpha_football.engine import energia_viva
             lado = next((l for l, i in ctx.ids_equipo.items() if i == mi.id), 'l')
             return energia_viva(ctx, lado, mi, j, int(estado.get('sim_minuto', 0) or 0))
         # v3.3.0: mismo multiplicador de gasto que el motor (Kloppismo gasta más).
         from alpha_football.estilos import factor_gasto_estilo
-        mult = factor_gasto_estilo(getattr(estado.get('mi_equipo'), 'estilo_dt', ''))
+        mult = factor_gasto_estilo(getattr(mi, 'estilo_dt', ''))
         return E.energia_en_minuto(j, (estado.get('sim_minuto_por_jugador') or {}).get(j.id, 0), mult)
     return float(getattr(j, 'energia', 100.0))
 
@@ -741,7 +741,7 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
         # fuera de puesto: !, !! o !!!; expulsado / lesionado: ya no lo tenemos
         _dibujar_titular(screen, j, detalle[k], area, mi_equipo, sel == ('campo', k), area.collidepoint(mouse_pos),
                          PS.color(PS.rendimiento(j, detalle[k])), baja_de(estado, j, en_partido),
-                         bool(amarillas_de(estado, j, en_partido)), _energia_de(estado, j, en_partido),
+                         bool(amarillas_de(estado, j, en_partido)), _energia_de(estado, j, en_partido, mi_equipo),
                          texto_nota_vivo(j, estado) if en_partido else None, j is cap)
 
     _dibujar_tactica(screen, mi_equipo, alin, ment, mouse_pos)
@@ -788,7 +788,7 @@ def _render_direccion(screen, estado, mi_equipo, alin, es_amistoso, modo_prepart
         hits.append((rect, s_))
         fuera_partido = en_partido and s_[0] == 'banco' and alin.convocados[s_[1]] in salieron
         _dibujar_tarjeta(screen, rect, j, sel == s_, rect.collidepoint(mouse_pos), fuera_partido,
-                         _energia_de(estado, j, en_partido), baja=baja_de(estado, j, en_partido),
+                         _energia_de(estado, j, en_partido, mi_equipo), baja=baja_de(estado, j, en_partido),
                          amarilla=bool(amarillas_de(estado, j, en_partido)), capitan=j is cap)
     if ver_reservas and not reservas:
         for n, linea in enumerate(("Aquí no hay nadie.", "Toda la plantilla está en el once o en el banco.")):

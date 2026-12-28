@@ -16,9 +16,9 @@ from contextlib import contextmanager
 from typing import Optional
 
 from alpha_football import engine, formaciones as F, rutas
-from alpha_football.energia import energia_en_minuto, puntaje_once, recuperacion
+from alpha_football.energia import puntaje_once, recuperacion
 from alpha_football.models import Alineacion, Equipo, asegurar_ids_unicos
-from alpha_football.partido_ctx import incidencias_de, minutos_por_id
+from alpha_football.partido_ctx import incidencias_de
 
 from alpha_football.edicion import formacion_de
 logger = logging.getLogger(__name__)
@@ -538,8 +538,10 @@ def cancha(t: Optional[dict]):
 
 def _fisico(t: dict, nombre: str, e: Equipo, ctx, lado: str) -> None:
     """Sanciones, lesiones y piernas que le quedan al club después del partido, según las reglas."""
+    from alpha_football.engine import energia_viva, gasto_de_lado
     r, antes = t['reglas'], t['estado'].get(nombre) or {}
-    mins = minutos_por_id(ctx, lado) if ctx is not None else {}
+    mult = gasto_de_lado(ctx, lado, e) if ctx is not None else None
+    jugaron = {j.id: j for k, j in ctx.jugadores.items() if ctx.lado_jugador.get(k) == lado} if ctx is not None else {}
     nuevo: dict = {}
     for j in e.jugadores:
         x = dict(antes.get(str(j.id)) or {})
@@ -547,10 +549,10 @@ def _fisico(t: dict, nombre: str, e: Equipo, ctx, lado: str) -> None:
             if x.get(k):
                 x[k] -= 1
         if r['cansancio']:
-            energia = energia_en_minuto(j, mins.get(j.id, 0)) + recuperacion(j) * DIAS_ENTRE_PARTIDOS
+            energia = (energia_viva(ctx, lado, e, jugaron[j.id], ctx.fin, mult) if j.id in jugaron else float(j.energia)) + recuperacion(j) * DIAS_ENTRE_PARTIDOS
             x['energia'] = round(min(100.0, energia), 1)
         nuevo[str(j.id)] = x
-    for i in (incidencias_de(ctx, lado) if ctx is not None else []):
+    for i in (incidencias_de(ctx, lado, e) if ctx is not None else []):
         j = i.get('jugador')
         x = nuevo.get(str(getattr(j, 'id', None)))
         if x is None:

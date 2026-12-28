@@ -223,15 +223,22 @@ def cerrar_partido(equipo, minutos: dict, rng: Optional[random.Random] = None,
     # v3.3.0: Kloppismo gasta más energía.
     from alpha_football.estilos import factor_gasto_estilo
     mult = factor_gasto_estilo(getattr(equipo, 'estilo_dt', ''))
+    extra: dict = {}                # energía ganada o perdida por los incidentes, el clima y las órdenes del partido
+    for i in incidencias or []:
+        if i.get('tipo') == 'energia':
+            extra[id(i.get('jugador'))] = extra.get(id(i.get('jugador')), 0.0) + i['valor']
     for j in list(getattr(equipo, 'jugadores', []) or []):
         try:
             j.energia_vivo = None
             m = int(minutos.get(getattr(j, 'id', None), 0) or 0)
             if m <= 0:
                 S.descontar(j)          # cumple una fecha de la competición que se jugó
+                if id(j) in extra:
+                    j.energia = max(0.0, min(100.0, float(getattr(j, 'energia', 100.0)) + extra[id(j)]))
                 continue
             antes = float(getattr(j, 'energia', 100.0))
-            j.energia = energia_en_minuto(j, m, mult)
+            # todo junto y con un solo tope: así termina con la misma energía que mostraba la barra
+            j.energia = max(0.0, min(100.0, antes - gasto_por_minuto(j) * mult * m + extra.pop(id(j), 0.0)))
             media = (antes + j.energia) / 2
             if incidencias is not None:
                 continue
@@ -247,10 +254,6 @@ def cerrar_partido(equipo, minutos: dict, rng: Optional[random.Random] = None,
     for j in getattr(equipo, 'jugadores', []) or []:       # las piernas de la víspera valen para un solo partido
         if isinstance(getattr(j, 'forma_datos', None), dict):
             j.forma_datos.pop('piernas', None)
-    for i in incidencias or []:     # energía ganada o perdida en incidentes del partido
-        j = i.get('jugador')
-        if i.get('tipo') == 'energia' and id(j) in propios:
-            j.energia = max(0.0, min(100.0, float(getattr(j, 'energia', 100.0)) + i['valor']))
     if incidencias is not None:
         return aplicar_incidencias([i for i in incidencias if id(i.get('jugador')) in propios])
     return lista

@@ -16,7 +16,7 @@ import pygame
 
 from alpha_football import formaciones as F
 from alpha_football import reloj_partido as RJ
-from alpha_football.engine import energia_viva
+from alpha_football.engine import energia_viva, gasto_de_lado
 from alpha_football.partido_ctx import clave, nota_en_vivo
 from alpha_football.ui import manga as M
 from alpha_football.ui import vinetas as V
@@ -96,13 +96,13 @@ def leer(estado: dict, eq: Any, lado: str) -> dict:
     if _ultima.get('marca') == marca:
         return _ultima['datos']
     estilo = ctx.estilos.get(lado) or getattr(eq, 'estilo_dt', '') or 'anchelottismo'
-    cancha = list(ctx.en_cancha.get(lado, []))
+    cancha, mult = list(ctx.en_cancha.get(lado, [])), gasto_de_lado(ctx, lado, eq)
     formacion = _formacion(eq, [ctx.puestos.get(clave(j)) for j in cancha])
 
     def ficha(j) -> dict:
         k = clave(j)
         return {'j': j, 'k': k, 'nombre': getattr(j, 'apellido', '') or getattr(j, 'nombre_completo', '?'), 'nota': nota_en_vivo(ctx, k),
-                'energia': energia_viva(ctx, lado, eq, j, minuto), 'goles': ctx.goles.get(k, 0), 'asist': ctx.asist.get(k, 0),
+                'energia': energia_viva(ctx, lado, eq, j, minuto, mult), 'goles': ctx.goles.get(k, 0), 'asist': ctx.asist.get(k, 0),
                 'amarilla': bool(ctx.amarillas.get(k)), 'entro': int(ctx.entrada.get(k, 0)), 'media': getattr(j, 'overall', 0)}
     lugares = [(p, x, y, ficha(j) if j is not None else None) for p, x, y, j in _en_puestos(formacion, cancha, ctx)]
 

@@ -134,15 +134,18 @@ def _dos_clubes():
 def test_el_cansancio_pesa_dentro_del_mismo_tiempo():
     """Antes la energía se miraba solo al empezar cada tiempo: del 46 al 90 nadie se cansaba."""
     from alpha_football import engine as EN
+    from alpha_football import partido_ctx as PC
     a, b = _dos_clubes()
+    ctx = PC.nuevo_estado(a, b, EN._once_titular(a), EN._once_titular(b), False, False)      # sin cambios automáticos
+    j = next(x for x in ctx.en_cancha['l'] if x.posicion != 'POR')
     visto, original = [], EN.procesar_minuto
 
     def espia(m, local, visitante, jl, jv, *r, **k):
-        visto.append((m, min(j.energia_vivo for j in jl)))
+        visto.append((m, j.energia_vivo))
         return original(m, local, visitante, jl, jv, *r, **k)
     EN.procesar_minuto = espia
     try:
-        EN.simular_rango(a, b, 46, 90, minutos_previos={id(j): 45 for j in a.jugadores})
+        EN.simular_rango(a, b, 46, 90, ctx=ctx)
     finally:
         EN.procesar_minuto = original
     por_minuto = dict(visto)
@@ -162,6 +165,46 @@ def test_la_barra_es_la_energia_con_la_que_se_juega_y_con_la_que_se_acaba():
     assert barra < suave - 5                                               # el calor y la presión se ven
     E.cerrar_partido(a, PC.minutos_por_id(ctx, 'l'), incidencias=PC.incidencias_de(ctx, 'l', a))
     assert abs(j.energia - barra) < 1e-6, (j.energia, barra)               # y es la que le queda al acabar
+
+
+def test_el_que_entra_se_cansa_y_el_que_sale_deja_de_cansarse():
+    """La lista de la cancha se congelaba al empezar el tiempo: el suplente jugaba siempre fresco."""
+    from alpha_football import engine as EN, partido_ctx as PC
+    a, b = _dos_clubes()
+    once = EN._once_titular(a)
+    sale = next(j for j in once if j.posicion != 'POR')
+    entra = next(j for j in a.jugadores if j not in once and j.posicion != 'POR')
+    ctx = PC.nuevo_estado(a, b, once, EN._once_titular(b), False, False)
+    visto, original = {}, EN.procesar_minuto
+
+    def espia(m, *r, **k):
+        if m == 50:
+            PC.aplicar_evento(k['ctx'], EN.evento_cambio(50, 'l', a, sale, entra))
+        visto[m] = (entra.energia_vivo, sale.energia_vivo)
+        return original(m, *r, **k)
+    EN.procesar_minuto = espia
+    try:
+        EN.simular_rango(a, b, 46, 90, ctx=ctx)
+    finally:
+        EN.procesar_minuto = original
+    assert visto[89][0] < visto[56][0] < 100, visto
+    assert visto[89][1] == visto[56][1], "el que salió ya no gasta"
+    assert EN.energia_viva(ctx, 'l', a, sale, 90) == EN.energia_viva(ctx, 'l', a, sale, 50)
+
+
+def test_torneo_libre_guarda_la_energia_de_la_barra():
+    from alpha_football import engine as EN, ambiente as AM, partido_ctx as PC, torneo_libre as TL
+    a, b = _dos_clubes()
+    a.estilo_dt = 'kloppismo'
+    ctx = PC.nuevo_estado(a, b, EN._once_titular(a), EN._once_titular(b), False, False)
+    ctx.ambiente = AM.Ambiente(clima='calor')
+    j = next(x for x in ctx.en_cancha['l'] if x.posicion != 'POR')
+    ctx.energia[id(j)] = -30
+    t = {'reglas': {'cansancio': True, 'lesiones': True, 'tarjetas': True}, 'estado': {}}
+    TL._fisico(t, a.nombre, a, ctx, 'l')
+    barra = EN.energia_viva(ctx, 'l', a, j, ctx.fin)
+    espera = round(min(100.0, barra + E.recuperacion(j) * TL.DIAS_ENTRE_PARTIDOS), 1)
+    assert t['estado'][a.nombre][str(j.id)]['energia'] == espera
 
 
 if __name__ == '__main__':
