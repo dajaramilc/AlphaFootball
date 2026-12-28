@@ -12,6 +12,7 @@ from typing import Optional
 
 import pygame
 
+from alpha_football import posesion
 from alpha_football import reloj_partido as RJ
 from alpha_football.partido_ctx import clave, minutos_jugados, nota_en_vivo
 from alpha_football.ui import manga as M
@@ -211,7 +212,7 @@ def armar_datos(estado: dict, modo: str, local, visitante, gl: int, gv: int, ctx
             'figura_fila': dict(fig, lado='l' if any(f is fig for f in filas_l) else 'v', jugador=ctx.jugadores.get(fig['clave'])) if fig else None,
             'goles': tuple(_goles(eventos, local, lado) for lado in 'lv'),
             'linea': linea_de_tiempo(eventos, local, visitante),
-            'carriles': por_carril(eventos, local),
+            'carriles': por_carril(eventos, local), 'posesion': posesion.hasta(ctx),
             'pos_antes': pos_antes,
             'resultados_ref': _ref_resultados(estado, modo, local, visitante),
         }
@@ -372,7 +373,10 @@ def _dibujar_calificaciones(screen, estado: dict, datos: dict, scroll: int) -> N
         pygame.draw.rect(screen, M.TINTA, (x0, y, ancho, 32))
         if datos.get('equipos'):
             screen.blit(V.insignia(datos['equipos'][i], 24), (x0 + 8, y + 4))
-        M.texto(screen, titulo, (x0 + 38, y + 16), 18, 'negrita', M.PAPEL, 'midleft', ancho - 100)
+        pelota = datos.get('posesion')
+        if pelota:
+            M.texto(screen, f"{pelota[i]} % de posesión", (x0 + ancho - 62, y + 16), 16, 'negrita', M.PAPEL, 'midright')
+        M.texto(screen, titulo, (x0 + 38, y + 16), 18, 'negrita', M.PAPEL, 'midleft', ancho - (240 if pelota else 100), 14)
         M.texto(screen, "Nota", (x0 + ancho - 10, y + 16), 16, 'texto', M.GRIS_CLARO, 'midright')
         y += 34
         for f in filas[scroll:scroll + FILAS_VISIBLES]:

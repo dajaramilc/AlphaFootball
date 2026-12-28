@@ -59,6 +59,8 @@ class EstadoPartido:
     goles: dict = field(default_factory=dict)
     asist: dict = field(default_factory=dict)
     entrada: dict = field(default_factory=dict)     # jid -> minuto en que entró (0 = titular)
+    posesion: dict = field(default_factory=dict)    # minuto -> % del local (posesion.py)
+    peligro: dict = field(default_factory=dict)     # lado -> calidad de sus ataques este minuto, según quién tiene la pelota
     salida: dict = field(default_factory=dict)      # jid -> minuto en que salió
     incidencias: list = field(default_factory=list)
     posicion: dict = field(default_factory=dict)    # jid -> 'POR'/'DEF'/'MED'/'DEL'
@@ -126,7 +128,7 @@ class EstadoPartido:
             incidentes_usados=set(self.incidentes_usados), efectos=list(self.efectos),
             energia=dict(self.energia), moral=dict(self.moral),
             envion=dict(self.envion), atajadas=dict(self.atajadas), ambiente=self.ambiente,
-            estilos=dict(self.estilos), reacciones=set(self.reacciones),
+            posesion=dict(self.posesion), estilos=dict(self.estilos), reacciones=set(self.reacciones),
             planes={k: dict(v) for k, v in self.planes.items()}, capitanes=dict(self.capitanes))
 
     def lado_de_equipo(self, equipo_id) -> Optional[str]:

@@ -142,6 +142,20 @@ def _contextuales(estado: dict, ctx: dict, fase: str, resultado: Optional[str], 
     return [g for g in grupos if g]
 
 
+def _de_la_pelota(estado: dict, resultado: Optional[str]) -> tuple:
+    """(grupo de preguntas, tu % de posesión) si la pelota explica o contradice el resultado; si no, (None, 0)."""
+    datos, mi = estado.get('postpartido') or {}, estado.get('mi_equipo')
+    pelota, equipos = datos.get('posesion'), datos.get('equipos')
+    if not pelota or not equipos or mi is None or mi.id not in (equipos[0].id, equipos[1].id):
+        return None, 0
+    pct = pelota[0 if equipos[0].id == mi.id else 1]
+    if resultado == 'gana' and pct <= 38:
+        return 'gana_sin_pelota', pct
+    if pct >= 62 and resultado in ('gana', 'pierde'):
+        return resultado + '_con_pelota', pct
+    return None, 0
+
+
 def _racha_con_este_partido(ctx: dict, resultado: str) -> dict:
     """Al armar el postpartido los contadores de logros todavía no incluyen el partido recién jugado."""
     return dict(ctx, racha=ctx.get('racha', 0) + 1 if resultado == 'gana' else 0,
@@ -272,6 +286,9 @@ def armar(estado: dict, conf: dict, ctx: dict, pregunta_motivo: dict, clave_banc
                 de = del_mercado.pop('de')
                 if agregar(del_mercado):
                     lista[-1].update(de)
+            grupo, pct = _de_la_pelota(estado, resultado) if fase == 'post' else (None, 0)       # quién tuvo la pelota
+            if grupo:
+                uno_de(BANCO_MEDIOS[grupo], dict(marcas, posesion=pct))
             try:    # pregunta sobre la deuda del rescate mientras debas
                 from alpha_football import rescate as _RES
                 preg_res = _RES.preguntas_prensa(estado)

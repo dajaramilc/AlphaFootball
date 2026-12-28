@@ -175,6 +175,7 @@ from alpha_football.partido_ctx import (  # noqa: E402  v4.0.0
     aplicar_evento as _aplicar_evento, mult_bajas as _mult_bajas,
     clave as _clave)
 from alpha_football import ordenes as _O  # noqa: E402
+from alpha_football import posesion as _PO  # noqa: E402
 from alpha_football import carriles as _C  # noqa: E402
 from alpha_football.capitan import factor as _factor_capitan  # noqa: E402
 from alpha_football.energia import (  # noqa: E402  v4.0.0
@@ -1171,7 +1172,7 @@ def procesar_minuto(
             ja, jd = ctx.en_cancha[lado_a], ctx.en_cancha[lado_d]
             if not ja or not jd:
                 continue
-            ma *= _bono_cancha(ctx, lado_a, eq_a)
+            ma *= _bono_cancha(ctx, lado_a, eq_a) * ctx.peligro.get(lado_a, 1.0)
             if amb is not None:
                 ma *= amb.rinde[lado_a]
             for lado_e, tipo_e, factor, ultimo in ctx.efectos:   # incidentes que siguen vigentes
@@ -1756,7 +1757,12 @@ def _simular_minutos(local, visitante, jl, jv, minutos, gl, gv, narrativa, al, d
         p = _probs_ataque(local, visitante, en_l, en_v)
         if amb is not None and amb.k_tecnica != 1.0:      # la posesión por técnica se empareja
             p = tuple(PROB_ATAQUE + (x - PROB_ATAQUE) * amb.k_tecnica for x in p)
+        if ctx is not None and sum(p):
+            planes = [_O.plan(eq, _estilo(ctx, lado, eq), ctx.planes.get(lado)) for lado, eq in (('l', local), ('v', visitante))]
+            pelota.update(base=_PO.base(p[0] / sum(p), *planes, len(en_l), len(en_v)), contras=[_PO.sale_a_la_contra(x) for x in planes])
         return p
+    pelota: dict = {}
+    vaiven = sum(map(ord, f"{getattr(local, 'nombre', '')}{getattr(visitante, 'nombre', '')}"))
     probs = cansar(primer)
     # Si el tramo llega al final, los descuentos de los incidentes lo alargan sobre la marcha
     hasta_el_final = ctx is not None and len(minutos) > 0 and minutos[-1] > 45 and minutos[-1] >= ctx.fin
@@ -1791,10 +1797,15 @@ def _simular_minutos(local, visitante, jl, jv, minutos, gl, gv, narrativa, al, d
                                                    ("v", visitante, local, ment_v, gv - gl)):
                 if ment == "ia" and ctx.auto_cambios.get(lado):
                     _reaccion_ia(m, lado, eq, rival, ventaja, ctx, eventos)
+        de_ahora = probs
+        if pelota:
+            ctx.posesion[m] = _PO.en_minuto(pelota['base'], ml, mv, gl - gv, m, vaiven)
+            mas_l, mas_v, ctx.peligro['l'], ctx.peligro['v'] = _PO.efecto(ctx.posesion[m], *pelota['contras'])
+            de_ahora = (probs[0] * mas_l, probs[1] * mas_v)
         gl, gv = procesar_minuto(
             m, local, visitante, jl, jv, gl, gv, narrativa, al, dl, av, dv,
             eventos_acumulados=eventos, suerte_l=suerte_l, suerte_v=suerte_v,
-            ment_l=ml, ment_v=mv, probs=probs, ctx=ctx,
+            ment_l=ml, ment_v=mv, probs=de_ahora, ctx=ctx,
         )
         if ctx is not None and eventos is not None:
             _incidencias_minuto(m, local, visitante, ctx, eventos)

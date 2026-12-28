@@ -579,6 +579,7 @@ def _resimular(estado: dict, local: Any, visitante: Any, user_eq: Any, minuto: i
                 ctx=ctx_sim,
                 **_ments(local, visitante, user_eq))
             if ctx is not None and ctx_sim is not None:
+                ctx.posesion.update(ctx_sim.posesion)        # la pantalla solo enseña hasta el minuto que va
                 # los cambios que planea la IA quedan fijos: otra re-simulación no los vuelve a sortear
                 for lado_ia, n_cambios in ctx_sim.objetivo_cambios.items():
                     ctx.objetivo_cambios.setdefault(lado_ia, n_cambios)
@@ -1250,9 +1251,11 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             _ordenes.preparar(estado['sim_ctx'], local, visitante, _lu)
             estado['sim_fin'] = 90 + _ambiente.adicion()     # v4.4.0: minutos de adición
             estado['sim_ctx'].fin = estado['sim_fin']
+            _ctx_sim = estado['sim_ctx'].copia()
             _gl1, _gv1, ev1 = simular_rango(local, visitante, 1, 45, mult=estado["sim_suerte"],
-                                            ctx=estado['sim_ctx'].copia(),
+                                            ctx=_ctx_sim,
                 **_ments(local, visitante, user_eq))
+            estado['sim_ctx'].posesion.update(_ctx_sim.posesion)
             if _ambiente.arbitro:
                 ev1.insert(0, _ambiente.evento())
             for _lado in _poseidos:

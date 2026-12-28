@@ -11,6 +11,27 @@ def _p(texto: str, **respuestas: str) -> dict:
 
 
 BANCO_MEDIOS = {
+    'gana_sin_pelota': [
+        _p("Ganaron con apenas el {posesion} % de la pelota. ¿Era el plan?",
+           humilde="No del todo. Sufrimos mucho y aprovechamos la que tuvimos.",
+           provocador="La pelota se la regalo. Los tres puntos, no.",
+           motivador="Era el plan y lo cumplieron con el corazón.",
+           diplomatico="{rival} jugó bien. Hoy la contundencia fue nuestra."),
+    ],
+    'pierde_con_pelota': [
+        _p("Tuvieron el {posesion} % de la pelota y perdieron. ¿Qué faltó?",
+           humilde="Faltó gol. Tenerla no sirve si no la metes.",
+           motivador="Vamos a seguir jugando así. Los goles van a llegar.",
+           ironico="Faltó que nos dieran un punto por cada cien pases.",
+           agresivo="Faltó maldad cerca del arco. Se los dije en el vestuario."),
+    ],
+    'gana_con_pelota': [
+        _p("Con el {posesion} % de la pelota no dejaron jugar a {rival}. ¿Así quiere que juegue su equipo?",
+           elogioso="Así. Hoy estos muchachos dieron gusto.",
+           humilde="Es el camino, pero no siempre va a salir tan bien.",
+           provocador="Así. Y todavía no han visto lo mejor.",
+           diplomatico="{rival} también tuvo lo suyo. Supimos cuidar la pelota."),
+    ],
     'cumplida': [
         _p("Antes del partido {dijo}: «{frase}». Y se cumplió. ¿Lo tenía tan claro?",
            motivador="Tenía claro quiénes son mis jugadores. Ellos cumplieron por todos.",

@@ -5,6 +5,8 @@
 - Los partidos cansan más: un titular en buena forma entra en amarillo pasada la hora y acaba cerca del 60 %, y el cansancio le quita más rendimiento. En una semana se recupera; jugando cada tres o cuatro días hay que rotar. Vale igual para los rivales. El arquero se cansa menos.
 - El cansancio baja el rendimiento a lo largo de todo el partido. Antes solo se miraba al empezar cada tiempo, y un fundido en el 80 jugaba como en el 46.
 - La barra de energía durante el partido cuenta también el calor, la altura, la presión y el papel de cada uno, y es la misma con la que termina.
+- Posesión: se ve durante el partido, en el descanso y al final. Sale de la técnica de los que juegan, el estilo, tus órdenes, la mentalidad, los expulsados y el marcador.
+- La posesión pesa en el resultado: con un dominio claro llegas más y el rival menos. El que sale a la contra llega poco pero con más peligro, así que a veces gana sin la pelota. La prensa te pregunta por eso.
 - La prensa pregunta por tu mercado: por qué fichaste a alguien si ya tenías a otro en el puesto, si buscabas un salto de calidad, si viene a reemplazar al que se fue, por qué dejaste ir a una figura, por qué rechazaste una oferta y por qué no fichaste a nadie.
 - Si se filtra que negocias por un jugador, te preguntan por él. Si lo elogias pide menos sueldo, y si lo desprecias pide más.
 - Lo que contestas le llega a los jugadores nombrados, a la afición y a la directiva.

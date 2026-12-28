@@ -1773,7 +1773,7 @@ def _ayuda_partido(estado: dict) -> list:
     if sim == 'medio_tiempo' and not estado.get('sim_descanso_equipo') and not estado.get('sim_tactico_abierto'):
         return [
             (M.R_MARCADOR, "Marcador", "Cómo va el partido y quién ha marcado."),
-            (M.R_DESCANSO_DATOS, "Los números", "Remates, atajadas, faltas, tarjetas y los mejores de cada equipo hasta ahora."),
+            (M.R_DESCANSO_DATOS, "Los números", "Posesión, remates, atajadas, faltas, tarjetas y los mejores de cada equipo hasta ahora."),
             (M.R_DESCANSO_EQUIPO, "Ajustar mi equipo", "Abre la dirección: formación, estilo y cambios para lo que sigue (tecla T). En la prórroga tienes un cambio más."),
             (M.R_DESCANSO_RIVAL, "Ver al rival", "Cómo está parado, quién es su figura y por dónde entrarle (tecla R)."),
             (M.R_DESCANSO_SEGUIR, "A la prórroga" if estado['sim_ctx'].prorroga else "Al segundo tiempo", "Sigue con lo que ya tienes puesto (Enter)."),
@@ -1805,7 +1805,7 @@ def _ayuda_partido(estado: dict) -> list:
         (M.R_VINETA, "La jugada", "Lo que está pasando y su protagonista, con su cara y su dorsal."),
         (M.R_TRANSMISION, "Relato", "Lo último, en grande. Goles, tarjetas y lesiones detienen el reloj: Enter, A o un clic en el gol lo saltan."),
         (M.R_VELOCIDAD, "Velocidad", "El ritmo del reloj: x1, x2 o x5 (la tecla V pasa de uno a otro)."),
-        (M.R_NUMEROS, "Así va el partido", "Remates, tiros al arco, faltas y tarjetas de lo que ya se jugó."),
+        (M.R_NUMEROS, "Así va el partido", "Posesión, remates, tiros al arco y tarjetas de lo que ya se jugó."),
     ]
     if estado.get('mi_equipo') is not None or estado.get('amis_local') is not None:
         its += [

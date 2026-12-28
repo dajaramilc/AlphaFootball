@@ -20,6 +20,7 @@ from alpha_football.ui import gol_animado as G
 from alpha_football.ui import vineta_viva as VV
 from alpha_football.ui import jugadas_vivas as JV
 from alpha_football.ui import navegacion
+from alpha_football import posesion
 from alpha_football.ui import rival_visual as RV
 from alpha_football.ui import vinetas as V
 
@@ -533,9 +534,9 @@ def relato(screen, comentarios: list, tipos: dict, pausa: bool) -> None:
 _NUM = {'clave': None, 'valor': None}
 
 
-def estadisticas(eventos: list, ctx) -> list:
+def estadisticas(eventos: list, ctx, minuto: Optional[int] = None) -> list:
     """[(nombre, local, visitante)] contando solo lo que ya se vio."""
-    k = (id(ctx), len(eventos))
+    k = (id(ctx), len(eventos), minuto)
     if _NUM['clave'] == k:
         return _NUM['valor']
     c = {n: {'l': 0, 'v': 0} for n in ('remates', 'arco', 'atajadas', 'faltas', 'tarjetas', 'cambios')}
@@ -560,6 +561,9 @@ def estadisticas(eventos: list, ctx) -> list:
             c['cambios'][lado] += 1
     r = [(n, c[k_]['l'], c[k_]['v']) for n, k_ in (("Remates", 'remates'), ("Al arco", 'arco'), ("Atajadas", 'atajadas'),
                                                    ("Faltas", 'faltas'), ("Tarjetas", 'tarjetas'), ("Cambios", 'cambios'))]
+    pelota = posesion.hasta(ctx, minuto)
+    if pelota:
+        r.insert(0, ("Posesión", *pelota))
     _NUM.update(clave=k, valor=r)
     return r
 
@@ -570,9 +574,10 @@ def numeros(screen, rect, filas: list, px: int = 18) -> None:
     alto = r.height // len(filas)
     for i, (n, a, b) in enumerate(filas):
         y = r.y + i * alto
-        M.texto(screen, a, (r.x + 4, y + alto // 2 - 3), px + 2, 'negrita', ancla='midleft')
+        pct = " %" if n == "Posesión" else ""
+        M.texto(screen, f"{a}{pct}", (r.x + 4, y + alto // 2 - 3), px + 2, 'negrita', ancla='midleft')
         M.texto(screen, n, (r.centerx, y + alto // 2 - 3), px - 1, 'texto', M.GRIS, 'center')
-        M.texto(screen, b, (r.right - 4, y + alto // 2 - 3), px + 2, 'negrita', ancla='midright')
+        M.texto(screen, f"{b}{pct}", (r.right - 4, y + alto // 2 - 3), px + 2, 'negrita', ancla='midright')
         total, yb = a + b, y + alto - 5
         pygame.draw.rect(screen, M.PISTA, (r.x, yb, r.width, 3))
         if total:
@@ -689,8 +694,8 @@ def panel(screen, estado: dict, local, visitante, mouse_pos, con_equipo: bool, m
     segundo_entrenador(screen, banca if con_equipo else None, cambiaron, mouse_pos, int(estado.get('sim_consejos', 0) or 0), estado.get('sim_observa') or '')
     cambio_sugerido(screen, cambio if con_equipo else None, subs, mouse_pos, estado['sim_ctx'].tope_cambios)
     pygame.draw.rect(screen, M.PAPEL, R_NUMEROS)
-    filas = estadisticas(estado.get('sim_eventos_procesados', []), estado.get('sim_ctx'))
-    numeros(screen, R_NUMEROS, [f for f in filas if f[0] in ("Remates", "Al arco", "Faltas", "Tarjetas")], 15)
+    filas = estadisticas(estado.get('sim_eventos_procesados', []), estado.get('sim_ctx'), int(estado.get('sim_minuto', 0) or 0))
+    numeros(screen, R_NUMEROS, [f for f in filas if f[0] in ("Posesión", "Remates", "Al arco", "Tarjetas")], 15)
 
 
 # ════════════════════════════════════════════════════════════ la página del gol
@@ -722,7 +727,7 @@ def descanso(screen, estado: dict, local, visitante, mouse_pos) -> None:
     d = R_DESCANSO_DATOS
     M.vineta(screen, d)
     M.texto(screen, "Los 90 minutos en números" if otra else "El primer tiempo en números", (d.x + 18, d.y + 24), 21, 'negrita', ancla='midleft')
-    numeros(screen, (d.x + 18, d.y + 46, d.width - 36, 210), estadisticas(evs, ctx), 19)
+    numeros(screen, (d.x + 18, d.y + 46, d.width - 36, 210), estadisticas(evs, ctx, int(estado.get('sim_minuto', 0) or 0)), 19)
     pygame.draw.line(screen, M.TINTA, (d.x + 18, d.y + 272), (d.right - 18, d.y + 272), 2)
     M.texto(screen, "Los que van mejor", (d.x + 18, d.y + 294), 21, 'negrita', ancla='midleft')
     y = d.y + 314
