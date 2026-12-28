@@ -1799,7 +1799,7 @@ def _ayuda_partido(estado: dict) -> list:
             (PP.R_CONTINUAR, "Continuar", "Vuelve al hub (también Enter)."),
         ]
     if estado.get('sim_cambio_forzado') is not None:
-        return [(M.R_SELECTOR, "Cambio por lesión", "Se lesionó un jugador tuyo: elige quién entra (↑ ↓ + Enter o clic).")]
+        return [(M.R_SELECTOR, "Cambio por lesión", "Se lesionó un jugador tuyo: elige quién entra (↑ ↓ + Enter o clic). Sin cambios, te dan uno extra por partido.")]
     its = [
         (M.R_MARCADOR, "Marcador", "Equipos, mentalidades, goles y minuto. P pausa el partido; con esta ayuda abierta el reloj también se detiene."),
         (M.R_VINETA, "La jugada", "Lo que está pasando y su protagonista, con su cara y su dorsal."),

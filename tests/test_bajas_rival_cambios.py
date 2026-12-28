@@ -94,8 +94,9 @@ def test_ia_hace_mas_cambios():
     for _ in range(40):
         r = simular_partido(a, b, aplicar_fisico=False)
         cambios += [r.ctx.cambios.get('l', 0), r.ctx.cambios.get('v', 0)]
+        assert all(n <= 5 + (l in r.ctx.extra_lesion) for l, n in r.ctx.cambios.items())      # el sexto, solo por una lesión
     prom = sum(cambios) / len(cambios)
-    assert prom >= 4.0 and max(cambios) <= 5, prom
+    assert prom >= 4.0, prom
     print(f"  test_ia_hace_mas_cambios: OK (promedio {prom:.2f})")
 
 

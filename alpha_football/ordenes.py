@@ -740,7 +740,7 @@ def cambio_sugerido(ctx, equipo, lado: str, minuto: int, hechos: int = 0) -> Opt
     from alpha_football.energia import UMBRAL_ROJO
     from alpha_football.engine import energia_viva, gasto_de_lado, suplentes_disponibles
     from alpha_football.partido_ctx import clave
-    if hechos >= ctx.tope_cambios:
+    if hechos >= ctx.tope(lado):
         return None
     piden, mult = [], gasto_de_lado(ctx, lado, equipo)
     for j in ctx.en_cancha.get(lado, []):

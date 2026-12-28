@@ -43,7 +43,7 @@ def _rueda(e, jornada=1):
 
 def test_todas_las_preguntas_se_pueden_leer():
     largos = dict(n="Culebra Li de Todos", otro="Brazofuerte Milagroso", club="Leicester Milagrito", de="Volcánico Apagado de Pasto",
-                  a="Pincharratas de La Plata", puesto="MCO", monto="$118.5M", cuantos="12", edad="38")
+                  a="Pincharratas de La Plata", puesto="mediocentro defensivo", monto="$118.5M", cuantos="12", edad="38")
     for tema, grupo in PM.BANCO.items():
         assert tema in PM.EFECTOS, tema
         for texto, respuestas in grupo:

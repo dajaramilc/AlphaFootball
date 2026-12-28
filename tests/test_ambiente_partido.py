@@ -68,7 +68,7 @@ def test_la_ia_reacciona():
                 vistos['formacion'] += 1
         visto = revelar(a, b, res)
         assert visto.estilos == res.ctx.estilos and visto.reacciones == res.ctx.reacciones
-        assert max(res.ctx.cambios.values()) <= PC.MAX_CAMBIOS
+        assert all(n <= res.ctx.tope(l) for l, n in res.ctx.cambios.items())
     assert vistos['estilo'] > 30 and vistos['formacion'] > 5, vistos
     assert a.estilo_dt == b.estilo_dt == 'cruyffismo', "no se toca el estilo guardado"
     # el user (mentalidad fija) nunca reacciona solo

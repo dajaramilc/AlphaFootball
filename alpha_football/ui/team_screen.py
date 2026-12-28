@@ -604,7 +604,7 @@ SUBS_MAX_PARTIDO = 5        # uno más en la prórroga
 
 
 def _tope_cambios(estado) -> int:
-    return getattr(estado.get('sim_ctx'), 'tope_cambios', SUBS_MAX_PARTIDO)
+    return getattr(estado.get('sim_ctx'), 'tope_usuario', SUBS_MAX_PARTIDO)
 
 
 def _cambio_en_partido(estado, alin, jugadores, sel, hit, subs_hechas, salieron):

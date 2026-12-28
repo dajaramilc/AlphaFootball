@@ -656,7 +656,7 @@ def cambio_sugerido(screen, cambio: Optional[dict], subs: int, mouse_pos, tope: 
     x = z.x + 12
     if not cambio:
         M.texto(screen, "Cambios", (x, z.y + 21), 17, 'negrita', ancla='midleft')
-        M.texto(screen, f"Ya gastaste los {'seis' if tope == 6 else 'cinco'}." if subs >= tope else "Por ahora nadie pide salir.", (x, z.y + 43), 16, 'texto', M.GRIS, 'midleft')
+        M.texto(screen, f"Ya gastaste los {tope}." if subs >= tope else "Por ahora nadie pide salir.", (x, z.y + 43), 16, 'texto', M.GRIS, 'midleft')
         return
     w = r.x - x - 10
     M.texto(screen, f"Entra {cambio['entra'].apellido} por {cambio['sale'].apellido}", (x, z.y + 15), 17, 'negrita', M.TINTA, 'midleft', w, 13)
@@ -684,7 +684,7 @@ def panel(screen, estado: dict, local, visitante, mouse_pos, con_equipo: bool, m
         x = M.texto(screen, "Mentalidad", (924, 280), 17, 'negrita', ancla='midleft').right
         if PAD.tipo():
             PAD.pintar(screen, ('LB', 'RB'), x + 8, 280, 20)
-        M.texto(screen, f"Cambios {subs}/{estado['sim_ctx'].tope_cambios}", (1250, 280), 17, 'texto', M.TINTA, 'midright')
+        M.texto(screen, f"Cambios {subs}/{estado['sim_ctx'].tope_usuario}", (1250, 280), 17, 'texto', M.TINTA, 'midright')
         for i, (m, r) in enumerate(zip(MENTALIDADES, rects_mentalidad())):
             t = NOMBRE_MENTALIDAD[m].capitalize()
             M.boton(screen, r, t if PAD.tipo() else f"{i + 1} {t}", r.collidepoint(mouse_pos), marcado=m == mentalidad, px=17)
@@ -692,7 +692,7 @@ def panel(screen, estado: dict, local, visitante, mouse_pos, con_equipo: bool, m
         for r, t in ((R_TACTICA, "Táctica (T)"), (R_RIVAL, "Rival (R)")):
             M.boton(screen, r, t, activo=False, px=19, registrar=False)
     segundo_entrenador(screen, banca if con_equipo else None, cambiaron, mouse_pos, int(estado.get('sim_consejos', 0) or 0), estado.get('sim_observa') or '')
-    cambio_sugerido(screen, cambio if con_equipo else None, subs, mouse_pos, estado['sim_ctx'].tope_cambios)
+    cambio_sugerido(screen, cambio if con_equipo else None, subs, mouse_pos, estado['sim_ctx'].tope_usuario)
     pygame.draw.rect(screen, M.PAPEL, R_NUMEROS)
     filas = estadisticas(estado.get('sim_eventos_procesados', []), estado.get('sim_ctx'), int(estado.get('sim_minuto', 0) or 0))
     numeros(screen, R_NUMEROS, [f for f in filas if f[0] in ("Posesión", "Remates", "Al arco", "Tarjetas")], 15)
@@ -755,7 +755,9 @@ def rival(screen, estado: dict, local, visitante, lado: str, mouse_pos) -> None:
 def selector(screen, estado: dict, local, visitante, lesionado, lado: str, candidatos: list, sel: int, mouse_pos) -> None:
     """Quién entra por el lesionado."""
     M.ventana(screen, R_SELECTOR, f"Se lesionó {lesionado.nombre_completo}")
-    M.texto(screen, "¿Quién entra? Primero, los de su puesto.", (R_SELECTOR.x + 18, R_SELECTOR.y + 74), 19, 'texto', M.GRIS, 'midleft')
+    ctx = estado['sim_ctx']
+    extra = int(estado.get('sim_subs_realizadas', 0) or 0) >= ctx.tope(lado)
+    M.texto(screen, "Ya no te quedaban cambios: este es extra, por la lesión." if extra else "¿Quién entra? Primero, los de su puesto.", (R_SELECTOR.x + 18, R_SELECTOR.y + 74), 19, 'texto', M.GRIS, 'midleft')
     M.texto(screen, "Media", (fila_selector(0).right - 10, R_SELECTOR.y + 74), 16, 'negrita', M.GRIS, 'midright')
     for i, j in enumerate(candidatos):
         r = fila_selector(i)

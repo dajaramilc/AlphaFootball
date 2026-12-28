@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-TECNICA = 300                   # puntos de posesión por cada punto de reparto de técnica y cabeza (55-45 -> 15 puntos)
+TECNICA = 220                   # puntos de posesión por cada punto de reparto de técnica y cabeza (55-45 -> 11 puntos)
 PALANCA = {'ritmo': -4, 'contra': -4, 'presion': 3, 'linea': 2}         # puntos por nivel de cada orden
 MENTALIDAD = {'autobus': -9, 'defensiva': -4, 'ofensiva': 3, 'todo_o_nada': 4}
 POR_HOMBRE = 4                  # por cada jugador de menos
@@ -19,7 +19,7 @@ PIERDE = 3                      # el que va perdiendo se queda con la pelota: po
 OLEAJE = 6                      # lo que sube y baja de un minuto a otro
 MINIMO, MAXIMO = 17, 83
 PAREJO = 5                      # hasta 55-45 el reparto no le cambia nada al partido
-LLEGADAS = .012                 # por cada punto de más allá de PAREJO
+LLEGADAS = .014                 # por cada punto de más allá de PAREJO
 PELIGRO, PELIGRO_CONTRA = .0003, .0014      # lo que gana en calidad cada ataque del que no la tiene
 
 

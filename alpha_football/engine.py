@@ -1436,12 +1436,13 @@ def elegir_cambio_ia(ctx, lado: str, equipo, minuto: int, sale=None) -> Optional
                * min(1.0, float(getattr(j, "energia", 100.0)) / UMBRAL_AMARILLO))
 
 
-def evento_cambio(minuto: int, lado: str, equipo, sale, entra, ya_fuera: bool = False) -> dict:
-    """v4.0.0: evento 'cambio' (entra por sale). `ya_fuera` = el que sale ya dejó la cancha (lesión)."""
+def evento_cambio(minuto: int, lado: str, equipo, sale, entra, ya_fuera: bool = False, extra: bool = False) -> dict:
+    """v4.0.0: evento 'cambio' (entra por sale). `ya_fuera` = el que sale ya dejó la cancha (lesión). `extra` = el que
+    se da por una lesión cuando ya no quedan cambios."""
     return {"minuto": minuto, "tipo": "cambio", "equipo_id": getattr(equipo, "id", None), "lado": lado,
             "jugador": entra, "jugador_id": getattr(entra, "id", None), "entra": entra,
-            "sale": None if ya_fuera else sale, "sale_id": getattr(sale, "id", None), "sale_obj": sale,
-            "detalle": random.choice(_CAMBIO).format(e=entra.nombre_completo, s=sale.nombre_completo)}
+            "sale": None if ya_fuera else sale, "sale_id": getattr(sale, "id", None), "sale_obj": sale, "extra": extra,
+            "detalle": ("Cambio extra por lesión. " if extra else "") + random.choice(_CAMBIO).format(e=entra.nombre_completo, s=sale.nombre_completo)}
 
 
 _FACTOR_LESION_MAX: float = 3.0   # energia.factor_lesion(0) con UMBRAL 60 (cota para el sorteo)
@@ -1468,10 +1469,11 @@ def _emitir(ctx, eventos: list, ev: dict) -> None:
 
 def _relevo_lesion(ctx, eventos: list, lado: str, eq, m: int, j) -> None:
     """Cambio de la IA por un lesionado (el del user lo elige él)."""
-    if ctx.auto_cambios.get(lado) and ctx.cambios.get(lado, 0) < ctx.tope_cambios:
+    if ctx.auto_cambios.get(lado) and ctx.puede_relevar(lado):
         par = elegir_cambio_ia(ctx, lado, eq, m, sale=j)
         if par:
-            _emitir(ctx, eventos, evento_cambio(m, lado, eq, par[0], par[1], ya_fuera=True))
+            extra = ctx.cambios.get(lado, 0) >= ctx.tope(lado)
+            _emitir(ctx, eventos, evento_cambio(m, lado, eq, par[0], par[1], ya_fuera=True, extra=extra))
 
 
 _MIN_EN_CANCHA = 8
@@ -1621,7 +1623,7 @@ def _incidencias_minuto(m: int, local, visitante, ctx, eventos: list) -> None:
         if ((MINUTO_CAMBIOS_IA[0] <= m <= MINUTO_CAMBIOS_IA[1] or _RJ.en_prorroga(m)) and ctx.auto_cambios.get(lado)
                 and random.random() < PROB_CAMBIO_IA_MIN):
             objetivo = ctx.objetivo_cambios.setdefault(lado, random.randint(4, 5))
-            if ctx.cambios.get(lado, 0) < (ctx.tope_cambios if _RJ.en_prorroga(m) else min(objetivo, ctx.tope_cambios)):
+            if ctx.cambios.get(lado, 0) < (ctx.tope(lado) if _RJ.en_prorroga(m) else min(objetivo, ctx.tope_cambios)):
                 par = elegir_cambio_ia(ctx, lado, eq, m)
                 if par:
                     emitir(evento_cambio(m, lado, eq, par[0], par[1]))
@@ -1662,7 +1664,7 @@ def _reaccion_ia(m: int, lado: str, equipo, rival, ventaja: int, ctx, eventos: l
         _emitir(ctx, eventos, {**base, "tipo": "estilo", "estilo": nuevo,
                                "detalle": random.choice(_LIBRETO).format(dt=dt, e=NOMBRE_ESTILO.get(nuevo, nuevo))})
         return
-    if ((lado, "formacion") in ctx.reacciones or ctx.cambios.get(lado, 0) >= ctx.tope_cambios
+    if ((lado, "formacion") in ctx.reacciones or ctx.cambios.get(lado, 0) >= ctx.tope(lado)
             or random.random() >= PROB_FORMACION * prob * 2):
         return
     defensas = [j for j in ctx.en_cancha[lado]

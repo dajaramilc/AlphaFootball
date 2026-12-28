@@ -76,7 +76,7 @@ BANCO = {
         ("¿Por qué fichar a {n} si ya tenía a {otro} en esa posición?",
          {'motivador': "Porque la competencia nos hace mejores a todos.", 'diplomatico': "La temporada es larga. Los necesito a los dos.",
           'provocador': "Porque {otro} necesitaba que alguien lo despertara.", 'ironico': "Porque me salían baratas las camisetas de ese tamaño."}),
-        ("Ya hay {cuantos} jugadores para el puesto de {puesto}. ¿Hacía falta {n}?",
+        ("Ya hay {cuantos} jugadores en el puesto de {puesto}. ¿Hacía falta {n}?",
          {'elogioso': "Un jugador así siempre hace falta.", 'humilde': "Puede que me equivoque, pero prefiero que sobre a que falte.",
           'agresivo': "El que no quiera pelear por su sitio puede hablar conmigo.", 'evasivo': "Las cuentas de la plantilla las hago yo."}),
     ],
@@ -214,13 +214,15 @@ def asuntos(estado: dict) -> list:
     if mi is None or not getattr(mi, 'jugadores', None):
         return []
     from alpha_football.negociacion import _dinero as dinero
-    from alpha_football.posiciones import puesto_de
+    from alpha_football.posiciones import PUESTOS, puesto_de
     from alpha_football import tratos as T
     temp, out = T._temporada(estado), []
     plantel = {j.nombre_completo: j for j in mi.jugadores}
 
     def pon(tema: str, clave: str, quien=None, companero=None, **datos) -> None:
         datos = {k: str(v) for k, v in datos.items() if v not in (None, '')}
+        if datos.get('puesto') in PUESTOS:
+            datos['puesto'] = PUESTOS[datos['puesto']][0].lower()
         if companero is not None and 'otro' not in datos:
             datos['otro'] = _corto(companero.nombre_completo)
         out.append({'clave': f"{temp}|{clave}", 'tema': tema, 'datos': datos, 'n_id': getattr(quien, 'id', None), 'otro_id': getattr(companero, 'id', None)})

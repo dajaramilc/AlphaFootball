@@ -172,7 +172,7 @@ def leer(estado: dict, eq: Any, lado: str) -> dict:
             remates[clave(e['jugador'])] = remates.get(clave(e['jugador']), 0) + 1
     datos = {'formacion': formacion, 'estilo': estilo, 'lugares': lugares, 'huecos': huecos, 'bajas': bajas, 'parte': parte,
              'ataca': max(range(3), key=lambda c: parte[c]), 'flojo': flojo, 'porque': _porque(peor[flojo], hueco), 'cambios': cambios,
-             'tope': ctx.tope_cambios, 'hechos': max(len(cambios), int(ctx.cambios.get(lado, 0))), 'banco': banco, 'figura': figura, 'dt': dt[0] or "Sin DT conocido",
+             'tope': ctx.tope(lado), 'hechos': max(len(cambios), int(ctx.cambios.get(lado, 0))), 'banco': banco, 'figura': figura, 'dt': dt[0] or "Sin DT conocido",
              'atajadas': ctx.atajadas, 'remates': remates}
     _ultima.update(marca=marca, datos=datos)
     return datos

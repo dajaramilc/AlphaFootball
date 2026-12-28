@@ -688,9 +688,10 @@ def _selector_cambio(screen: pygame.Surface, estado: dict, user_eq: Any, local: 
         salieron = set(estado.get('sim_salieron', []) or [])
         salieron.add(idx_sale)
         estado['sim_salieron'] = sorted(salieron)
-        estado['sim_subs_realizadas'] = int(estado.get('sim_subs_realizadas', 0) or 0) + 1
+        hechos = int(estado.get('sim_subs_realizadas', 0) or 0)
+        estado['sim_subs_realizadas'] = hechos + 1
         minuto = estado.get('sim_minuto', 0)
-        ev = evento_cambio(minuto, lado, user_eq, lesionado, elegido, ya_fuera=True)
+        ev = evento_cambio(minuto, lado, user_eq, lesionado, elegido, ya_fuera=True, extra=hechos >= ctx.tope(lado))
         ev['_aplicado'] = True
         aplicar_evento(ctx, ev)
         estado.setdefault('sim_eventos_procesados', []).append(ev)
@@ -1400,7 +1401,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                                 try:
                                     from alpha_football.engine import suplentes_disponibles
                                     from alpha_football.partido_ctx import clave as _clave
-                                    if (int(estado.get('sim_subs_realizadas', 0) or 0) < estado['sim_ctx'].tope_cambios
+                                    if (estado['sim_ctx'].puede_relevar(lado_ev, int(estado.get('sim_subs_realizadas', 0) or 0))
                                             and suplentes_disponibles(estado['sim_ctx'], lado_ev, user_eq)):
                                         estado['sim_cambio_forzado'] = _clave(j_ev)
                                         estado['sim_cambio_sel'] = 0
@@ -1716,7 +1717,7 @@ def _render(screen: pygame.Surface, estado: dict) -> Optional[str]:
                 if prorroga and user_eq is not None:        # con el cambio extra puede entrar alguien por el lesionado
                     from alpha_football.partido_ctx import clave as _clave
                     herido = estado['sim_ctx'].lesionado_sin_relevo(_lado_user(local, user_eq))
-                    if herido is not None and int(estado.get('sim_subs_realizadas', 0) or 0) < estado['sim_ctx'].tope_cambios:
+                    if herido is not None and estado['sim_ctx'].puede_relevar(_lado_user(local, user_eq), int(estado.get('sim_subs_realizadas', 0) or 0)):
                         estado['sim_cambio_forzado'], estado['sim_cambio_sel'] = _clave(herido), 0
 
         # D. Pantalla Finalizada

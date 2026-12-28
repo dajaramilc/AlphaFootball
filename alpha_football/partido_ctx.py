@@ -60,6 +60,7 @@ class EstadoPartido:
     asist: dict = field(default_factory=dict)
     entrada: dict = field(default_factory=dict)     # jid -> minuto en que entró (0 = titular)
     posesion: dict = field(default_factory=dict)    # minuto -> % del local (posesion.py)
+    extra_lesion: set = field(default_factory=set)  # lados que ya gastaron el cambio extra por lesión
     peligro: dict = field(default_factory=dict)     # lado -> calidad de sus ataques este minuto, según quién tiene la pelota
     salida: dict = field(default_factory=dict)      # jid -> minuto en que salió
     incidencias: list = field(default_factory=list)
@@ -93,6 +94,20 @@ class EstadoPartido:
     @property
     def tope_cambios(self) -> int:
         return MAX_CAMBIOS + self.prorroga
+
+    def tope(self, lado: str) -> int:
+        """Los cambios de ese equipo, contando el extra por lesión si ya lo gastó."""
+        return self.tope_cambios + (lado in self.extra_lesion)
+
+    @property
+    def tope_usuario(self) -> int:
+        """El del equipo que diriges (el que no cambia solo)."""
+        return self.tope(next((l for l, solo in self.auto_cambios.items() if not solo), 'l'))
+
+    def puede_relevar(self, lado: str, hechos: Optional[int] = None) -> bool:
+        """¿Puede entrar alguien por un lesionado? Sin cambios, cada equipo tiene uno extra por partido, solo para eso."""
+        hechos = self.cambios.get(lado, 0) if hechos is None else hechos
+        return hechos < self.tope(lado) or lado not in self.extra_lesion
 
     def transcurrido(self, minuto) -> int:
         """Minutos de juego hasta `minuto`: en la prórroga cuenta también la adición de los 90."""
@@ -128,7 +143,7 @@ class EstadoPartido:
             incidentes_usados=set(self.incidentes_usados), efectos=list(self.efectos),
             energia=dict(self.energia), moral=dict(self.moral),
             envion=dict(self.envion), atajadas=dict(self.atajadas), ambiente=self.ambiente,
-            posesion=dict(self.posesion), estilos=dict(self.estilos), reacciones=set(self.reacciones),
+            posesion=dict(self.posesion), extra_lesion=set(self.extra_lesion), estilos=dict(self.estilos), reacciones=set(self.reacciones),
             planes={k: dict(v) for k, v in self.planes.items()}, capitanes=dict(self.capitanes))
 
     def lado_de_equipo(self, equipo_id) -> Optional[str]:
@@ -262,6 +277,8 @@ def aplicar_evento(ctx: EstadoPartido, ev: dict) -> None:
                 ctx.en_cancha[lado].append(entra)
                 _registrar(ctx, lado, entra, m)
             ctx.cambios[lado] = ctx.cambios.get(lado, 0) + 1
+            if ev.get('extra'):
+                ctx.extra_lesion.add(lado)
     except Exception as e:
         logger.error(f"aplicar_evento: evento inválido {ev.get('tipo')}: {e}")
 

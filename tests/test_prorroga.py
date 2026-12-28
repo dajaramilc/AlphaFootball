@@ -38,9 +38,9 @@ def test_motor():
             con += 1
             goles += r.goles_local + r.goles_visitante - x - y
             assert 121 <= RJ.real(r.ctx.fin) <= 135 and max(mins.values()) == r.ctx.fin_90 + r.ctx.fin - RJ.INICIO
-            assert max(r.ctx.cambios.values()) <= 6
+            assert all(n <= r.ctx.tope(l) for l, n in r.ctx.cambios.items())
         else:
-            assert not extra and max(mins.values()) <= 105 and max(r.ctx.cambios.values()) <= 5
+            assert not extra and max(mins.values()) <= 105 and all(n <= r.ctx.tope(l) for l, n in r.ctx.cambios.items())
         assert sum(ev['tipo'] == 'gol' for ev in r.eventos) == r.goles_local + r.goles_visitante
     assert con >= 4 and goles / con < 3, (con, goles)
     assert not engine.simular_partido(a, b, aplicar_fisico=False).ctx.prorroga
