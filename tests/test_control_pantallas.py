@@ -146,6 +146,14 @@ def con_partido():
     return e
 
 
+def con_chats():
+    from alpha_football import correo as C
+    e = carrera()
+    for j in e['mi_equipo'].jugadores[:6]:
+        C.enviar(e, 'jugador', "Una pregunta", "Míster, ¿mañana hay doble turno?", jugador=j)
+    return e
+
+
 def con_correo():
     from alpha_football import correo as C
     e = carrera()
@@ -203,6 +211,7 @@ def test_direccion_por_pantalla():
         'patrocinios_screen': (carrera(), None, HUB),
         'ofertas_screen': (con_ofertas(), 'ACEPTAR', HUB),
         'correo_screen': (con_correo(), None, 'notificaciones_screen'),
+        'chat_screen': (con_chats(), None, 'notificaciones_screen'),
         'team_screen': (carrera(), 'CONFIRMAR', None),
         'edit_screen': ({'menu_step': 'main'}, None, 'menu'),
         'torneo_libre_screen': ({'menu_step': 'main'}, 'CREAR', 'menu'),
