@@ -2,36 +2,55 @@
 
 ## Sin publicar
 
+## 0.6.0.7 (1 de enero de 2027)
+
+### Jugadas de fantasía
+
 - Jugadas de fantasía: 25 lujos (elástica, croqueta, arcoíris, cabecitas, cola de vaca, doble caño, espuela, rabona, tres dedos, pase sin mirar, de espalda, escorpión, tijera, taconazo, chilena y más), cada uno con su relato y su animación. Los técnicos y los famosos los intentan más.
 - Si el lujo sale, el jugador deja atrás a su marca y gana nota y moral; los de la temporada se ven en su ficha como «Lujos» y suman fama y cariño. Si falla, regala la pelota y el rival sale a la contra. De vez en cuando el burlado responde con una patada y ve amarilla.
 - Más variedad en las demás jugadas: nuevos finales, atajadas, barridas y momentos sin jugadas.
+
+### Mensajes y chats
+
 - Los mensajes son chats, uno por persona, con su cara, sus globos, tu respuesta y lo que te contesta. El correo del club sigue siendo una carta.
 - Más de 70 conversaciones nuevas: jugadores, representantes, el utilero, el presidente, otros técnicos, un hincha y hasta tu mamá. Muchas hablan de lo que acaba de pasar: un doblete, una lesión, un refuerzo en su puesto, un lujo o lo que dijiste en la prensa.
+
+### Prensa y noticias
+
+- Cada noticia la da un medio distinto según el tema, y el periódico cambia con él: cabezal, papel y letra. La Caja del Gol lleva la plata, El Semillero los juveniles, La Planilla los números, ¡Bombazo Deportivo! los chismes. Lo que dices en una rueda sale en el medio que te preguntó.
 - Las noticias y la prensa siguen a los fichajes: el debut, el primer gol, la sequía, cuánto vale ahora, el gol a su ex club, cómo le va al que vendiste y el balance del mercado a mitad y al final de la temporada.
 - La prensa recuerda lo que dijiste de un refuerzo y te lo pregunta unas jornadas después. Si provocas, atacas o esquivas, a veces insiste.
 - La prensa pregunta por el que no rinde (la estrella apagada, el goleador seco, el capitán flojo, el que debería ir al banquillo) y por el que está imparable. Si prometes sentarlo o mantenerlo y haces lo contrario, te lo cobran.
 - La prensa pregunta por los lujos del partido, los tuyos y los del rival.
-- Cada noticia la da un medio distinto según el tema, y el periódico cambia con él: cabezal, papel y letra. La Caja del Gol lleva la plata, El Semillero los juveniles, La Planilla los números, ¡Bombazo Deportivo! los chismes. Lo que dices en una rueda sale en el medio que te preguntó.
-- En la llegada de un fichaje en avión ya no se ve el avión cortado cuando la cámara se aleja.
-- Los partidos cansan más: un titular en buena forma entra en amarillo pasada la hora y acaba cerca del 60 %, y el cansancio le quita más rendimiento. En una semana se recupera; jugando cada tres o cuatro días hay que rotar. Vale igual para los rivales. El arquero se cansa menos.
-- El cansancio baja el rendimiento a lo largo de todo el partido. Antes solo se miraba al empezar cada tiempo, y un fundido en el 80 jugaba como en el 46.
-- La barra de energía durante el partido cuenta también el calor, la altura, la presión y el papel de cada uno, y es la misma con la que termina.
-- Posesión: se ve durante el partido, en el descanso y al final. Sale de la técnica de los que juegan, el estilo, tus órdenes, la mentalidad, los expulsados y el marcador.
-- La posesión pesa en el resultado: con un dominio claro llegas más y el rival menos. El que sale a la contra llega poco pero con más peligro, así que a veces gana sin la pelota. La prensa te pregunta por eso.
-- Si se te lesiona un jugador y ya gastaste todos los cambios, puedes hacer uno más. Es uno por partido, solo para el lesionado, y el rival también lo tiene.
-- Los porteros ya no cobran penales ni rematan. La excepción: en el descuento, si su equipo pierde por uno, el portero puede subir a un córner o tiro libre y cabecear.
-- Titulares: cada tipo de noticia tiene muchas formas y no repite las últimas que salieron. Las declaraciones a veces titulan con la frase que se dijo.
-- Quien mejora su propio récord sale como tal, no como un récord nuevo cada jornada.
-- El previo del partido y la ficha del jugador muestran los textos enteros, sin «…». El nombre del estadio va al lado de su botón.
 - La prensa pregunta por tu mercado: por qué fichaste a alguien si ya tenías a otro en el puesto, si buscabas un salto de calidad, si viene a reemplazar al que se fue, por qué dejaste ir a una figura, por qué rechazaste una oferta y por qué no fichaste a nadie.
 - Si se filtra que negocias por un jugador, te preguntan por él. Si lo elogias pide menos sueldo, y si lo desprecias pide más.
 - Lo que contestas le llega a los jugadores nombrados, a la afición y a la directiva.
+- Titulares: cada tipo de noticia tiene muchas formas y no repite las últimas que salieron. Las declaraciones a veces titulan con la frase que se dijo.
+- Quien mejora su propio récord sale como tal, no como un récord nuevo cada jornada.
+- Las noticias de los campeones de liga y de los que descienden muestran cada club con su escudo y la bandera de su país.
+- En la llegada de un fichaje en avión ya no se ve el avión cortado cuando la cámara se aleja.
+
+### Posesión
+
+- Posesión: se ve durante el partido, en el descanso y al final. Sale de la técnica de los que juegan, el estilo, tus órdenes, la mentalidad, los expulsados y el marcador.
+- La posesión pesa en el resultado: con un dominio claro llegas más y el rival menos. El que sale a la contra llega poco pero con más peligro, así que a veces gana sin la pelota. La prensa te pregunta por eso.
+
+### Cansancio
+
+- Los partidos cansan más: un titular en buena forma entra en amarillo pasada la hora y acaba cerca del 60 %, y el cansancio le quita más rendimiento. En una semana se recupera; jugando cada tres o cuatro días hay que rotar. Vale igual para los rivales. El arquero se cansa menos.
+- El cansancio baja el rendimiento a lo largo de todo el partido. Antes solo se miraba al empezar cada tiempo, y un fundido en el 80 jugaba como en el 46.
+- La barra de energía durante el partido cuenta también el calor, la altura, la presión y el papel de cada uno, y es la misma con la que termina.
+- La barra de energía se pone amarilla por debajo de 75 y roja por debajo de 55, igual en todas las pantallas y en la del rival.
 - El que entra de cambio también se cansa, y el equipo ataca con los que están en la cancha, no con los que empezaron el tiempo.
 - Tus titulares ya no empiezan el segundo partido de la sesión cargando los minutos del anterior.
 - En torneos libres y retos, la energía que queda después del partido es la que mostraba la barra.
-- La barra de energía se pone amarilla por debajo de 75 y roja por debajo de 55, igual en todas las pantallas y en la del rival.
 - Al hacer un cambio, los técnicos rivales tienen en cuenta el cansancio del que entra.
-- Las noticias de los campeones de liga y de los que descienden muestran cada club con su escudo y la bandera de su país.
+
+### En el partido
+
+- Si se te lesiona un jugador y ya gastaste todos los cambios, puedes hacer uno más. Es uno por partido, solo para el lesionado, y el rival también lo tiene.
+- Los porteros ya no cobran penales ni rematan. La excepción: en el descuento, si su equipo pierde por uno, el portero puede subir a un córner o tiro libre y cabecear.
+- El previo del partido y la ficha del jugador muestran los textos enteros, sin «…». El nombre del estadio va al lado de su botón.
 
 ## 0.6.0.6 (27 de diciembre de 2026)
 
