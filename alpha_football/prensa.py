@@ -1135,6 +1135,7 @@ def evaluar_pre(estado: dict, local, visitante, modo: str) -> Optional[dict]:
         if modo == 'amistoso' or local is None or visitante is None:
             return None
         clave = _clave(estado, local, visitante, modo)
+        _efectos.prensa_rendimiento.anotar_bajas(estado, clave, modo)
         if _ya_hecha(estado, clave, 'pre'):              # respondida o saltada (su overlay, si sigue, lo cierra la UI)
             return None
         ov = estado.get('prensa_overlay')
@@ -1233,6 +1234,7 @@ def _evaluar_post(estado: dict, local, visitante, gl: int, gv: int, modo: str,
         clave = _clave(estado, local, visitante, modo)
         if _ya_hecha(estado, clave, 'post'):
             return None
+        _efectos.prensa_rendimiento.evaluar_promesas(estado, clave)
         motivo, extra = _resolver_motivo(estado, local, visitante, modo, pos_antes, 'post')
         mi, rival = estado.get('mi_equipo'), _rival_de(estado, local, visitante)
         es_local = _es_mi(estado, local)

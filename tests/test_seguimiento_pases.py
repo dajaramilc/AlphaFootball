@@ -44,6 +44,13 @@ def _marcar_jornadas(liga, hasta):
                 p.goles_local, p.goles_visitante = 1, 0
 
 
+def _revisar_y_publicar(e):
+    hechos = SP.revisar(e)
+    for _ in range((len(hechos) + 1) // 2):
+        SP.publicar_jornada(e)
+    return hechos
+
+
 def test_titulares_de_pases_completos_y_caben():
     for clave in CLAVES_PASE:
         assert clave in T.BANCO, clave
@@ -60,14 +67,14 @@ def test_debut_primer_gol_y_doblete_sin_repetir():
     j.valor = 9_000_000
     mi.pj = 1
     j.partidos_jugados = 1; j.goles = 1; j.promedio_nota = 7.4
-    hechos = SP.revisar(e)
+    hechos = _revisar_y_publicar(e)
     tipos = {h['tipo'] for h in hechos}
     assert 'pase_debut' in tipos and 'pase_primer_gol' in tipos, tipos
     # Segunda revisión con los mismos datos no repite nada
     assert SP.revisar(e) == []
     # En la siguiente jornada marca 2 goles: salta doblete una sola vez
     mi.pj = 2; j.partidos_jugados = 2; j.goles = 3
-    hechos2 = SP.revisar(e)
+    hechos2 = _revisar_y_publicar(e)
     assert [h['tipo'] for h in hechos2] == ['pase_doblete']
     assert SP.revisar(e) == []
 
@@ -84,7 +91,7 @@ def test_sequia_delantero_suplente_y_lesion_al_llegar():
     delantero.partidos_jugados = 5; delantero.goles = 0
     suplente.partidos_jugados = 0; suplente.lesion_dias = 0; suplente.partidos_sancion = 0
     lesionado.partidos_jugados = 1; lesionado.lesion_dias = 21
-    tipos = {h['tipo'] for h in SP.revisar(e)}
+    tipos = {h['tipo'] for h in _revisar_y_publicar(e)}
     assert {'pase_sequia', 'pase_suplente', 'pase_lesion'} <= tipos, tipos
     assert SP.revisar(e) == []
 
@@ -96,7 +103,7 @@ def test_revalorizado_y_devaluado():
     mi.pj = 3
     sube.partidos_jugados = 3; sube.valor = 10_500_000
     baja.partidos_jugados = 3; baja.valor = 11_000_000
-    hechos = {h['tipo']: h for h in SP.revisar(e)}
+    hechos = {h['tipo']: h for h in _revisar_y_publicar(e)}
     assert 'pase_revalorizado' in hechos and 'pase_devaluado' in hechos, hechos
     assert "$6.0M" in hechos['pase_revalorizado']['cuerpo'] and "$10.5M" in hechos['pase_revalorizado']['cuerpo']
     assert "$20.0M" in hechos['pase_devaluado']['cuerpo'] and "$11.0M" in hechos['pase_devaluado']['cuerpo']
@@ -109,14 +116,14 @@ def test_contra_ex_y_gol_a_ex():
     rival_id = partido.visitante_id if partido.local_id == mi.id else partido.local_id
     ex_club = next(eq for eq in liga.equipos if eq.id == rival_id)
     j = _fichar(e, ex_club, ex_club.jugadores[0], monto=9_000_000)
-    hechos_prev = {h['tipo']: h for h in SP.revisar(e)}
+    hechos_prev = {h['tipo']: h for h in _revisar_y_publicar(e)}
     assert 'pase_contra_ex' in hechos_prev and ex_club.nombre in hechos_prev['pase_contra_ex']['cuerpo']
     # Ahora se juega ese partido y el refuerzo anota contra su ex club
     partido.jugado = True
     partido.goles_local, partido.goles_visitante = (2, 1) if partido.local_id == mi.id else (1, 2)
     mi.pj = 1; j.partidos_jugados = 1; j.goles = 1
     e['postpartido'] = {'equipos': (mi, ex_club), 'filas_l': [{'nombre': j.nombre_completo, 'g': 1, 'a': 0, 'nota': 7.8}], 'filas_v': []}
-    hechos_post = {h['tipo']: h for h in SP.revisar(e)}
+    hechos_post = {h['tipo']: h for h in _revisar_y_publicar(e)}
     assert 'pase_gol_ex' in hechos_post and ex_club.nombre in hechos_post['pase_gol_ex']['cuerpo']
     assert SP.revisar(e) == []
 
@@ -142,7 +149,7 @@ def test_vendido_brilla_fracasa_y_reemplazo_rinde_falla():
     r_rinde.partidos_jugados = 5; r_rinde.goles = 4; r_rinde.promedio_nota = 7.7
     r_falla.partidos_jugados = 5; r_falla.goles = 0; r_falla.promedio_nota = 5.9
 
-    tipos = {h['tipo'] for h in SP.revisar(e)}
+    tipos = {h['tipo'] for h in _revisar_y_publicar(e)}
     assert {'pase_vendido_brilla', 'pase_vendido_fracasa', 'pase_reemplazo_rinde', 'pase_reemplazo_falla'} <= tipos, tipos
     assert SP.revisar(e) == []
 
@@ -153,18 +160,21 @@ def test_balance_mitad_y_cierre():
     mitad = liga.num_jornadas // 2
     _marcar_jornadas(liga, mitad)
     mi.pj = mitad; j.partidos_jugados = mitad; j.goles = 4; j.promedio_nota = 7.5
-    hechos_m = {h['tipo']: h for h in SP.revisar(e)}
+    hechos_m = {h['tipo']: h for h in _revisar_y_publicar(e)}
     assert 'pase_balance_mitad' in hechos_m and "$15.0M" in hechos_m['pase_balance_mitad']['cuerpo']
     assert 'pase_balance_cierre' not in hechos_m
     # Al cierre de temporada sale balance_cierre (también desde noticias_gen.generar_cierre_temporada)
     _marcar_jornadas(liga, liga.num_jornadas)
     mi.pj = liga.num_jornadas
+    anteriores = set(SP._memoria(e)['vistos'])
+    e['temporada'] = 2
     publicadas = G.generar_cierre_temporada(e, 1, mi, {})
     assert publicadas >= 1
     assert any(n.get('clave', '').startswith('segpase:1:pase_balance_cierre:') for n in N.lista(e))
+    assert set(SP._memoria(e)['vistos']) - anteriores == {f'1:pase_balance_cierre:{mi.nombre}'}
     # No se repite si se vuelve a llamar
     antes = len(N.lista(e))
-    assert SP.publicar_cierre(e) == 0 and len(N.lista(e)) == antes
+    assert SP.publicar_cierre(e, {'temporada': 1}) == 0 and len(N.lista(e)) == antes
 
 
 def test_tope_2_noticias_por_jornada_y_lo_tuyo_primero():
@@ -195,7 +205,7 @@ def test_partida_vieja_y_json():
     e['datos_carrera'] = {'historial_pases': [{'jugador': j.nombre_completo, 'de': "Otro Club", 'a': mi.nombre, 'propio': True}],
                           'seguimiento_pases': None}
     mi.pj = 1; j.partidos_jugados = 1; j.goles = 1
-    hechos = SP.revisar(e)
+    hechos = _revisar_y_publicar(e)
     assert hechos, "debe funcionar con pases de partidas viejas"
     # Toda la memoria es JSON puro y tras recargar no repite
     crudo = json.dumps(e['datos_carrera'])
@@ -204,6 +214,61 @@ def test_partida_vieja_y_json():
     # Con datos_carrera vacío no explota
     e['datos_carrera'] = {}
     assert SP.revisar(e) == [] and SP.publicar_jornada(e) == 0
+
+
+def test_debut_y_goles_de_mitad_de_temporada_y_pendientes():
+    e = _estado(); mi = e['mi_equipo']; otro = e['liga'].equipos[1]
+    e['liga'].jornada_actual = 10
+    mi.pj = 9
+    j = otro.jugadores[0]; j.partidos_jugados = 9; j.goles = 4
+    _fichar(e, otro, j, monto=0)
+    mi.pj = 10; j.partidos_jugados = 10; j.goles = 7
+    hechos = SP.revisar(e)
+    assert SP._memoria(e)['vistos'] == []
+    tipos = {h['tipo']: h for h in hechos}
+    assert {'pase_debut', 'pase_primer_gol', 'pase_doblete'} <= tipos.keys()
+    assert 'triplete' in tipos['pase_doblete']['cuerpo']
+    assert 'm' not in tipos['pase_debut']['titular_datos']
+    assert SP.publicar_jornada(e) == 2
+    mem = SP._memoria(e)
+    assert len(mem['vistos']) == 2 and mem['pendientes']
+    e['datos_carrera'] = json.loads(json.dumps(e['datos_carrera']))
+    mi.pj = 11; j.partidos_jugados = 11
+    assert SP.publicar_jornada(e) >= 1
+    assert any('pase_debut' in k for k in SP._memoria(e)['vistos'])
+    e['temporada'] = 2; mi.pj = j.partidos_jugados = j.goles = 1
+    assert not {'pase_debut', 'pase_primer_gol'} & {h['tipo'] for h in _revisar_y_publicar(e)}
+    e['temporada'] = 3
+    SP.revisar(e)
+    assert not SP._memoria(e)['pases']
+
+
+def test_ley_del_ex_no_usa_gol_de_copa():
+    e = _estado(); mi = e['mi_equipo']; liga = e['liga']
+    partido = min((p for p in liga.calendario if mi.id in (p.local_id, p.visitante_id)), key=lambda p: p.jornada)
+    ex = next(eq for eq in liga.equipos if eq.id in (partido.local_id, partido.visitante_id) and eq is not mi)
+    j = _fichar(e, ex, ex.jugadores[0])
+    _marcar_jornadas(liga, partido.jornada)
+    mi.pj = j.partidos_jugados = j.goles = 1
+    rival_copa = next(eq for eq in liga.equipos if eq not in (mi, ex))
+    e['postpartido'] = {'equipos': (mi, rival_copa), 'filas_l': [{'nombre': j.nombre_completo, 'g': 1}]}
+    assert 'pase_gol_ex' not in {h['tipo'] for h in _revisar_y_publicar(e)}
+
+
+def test_balance_libre_singular_y_titular_de_triplete():
+    e = _estado(); mi = e['mi_equipo']; otro = e['liga'].equipos[1]
+    j = _fichar(e, otro, otro.jugadores[0], monto=0)
+    _marcar_jornadas(e['liga'], e['liga'].num_jornadas // 2)
+    mi.pj = j.partidos_jugados = 2
+    h = next(h for h in SP.revisar(e, False) if h['tipo'] == 'pase_balance_mitad')
+    assert '1 refuerzo sin pagar traspasos' in h['cuerpo']
+    assert 'm' not in h['titular_datos'] and 'monto' not in h['prensa_datos']
+    datos = dict(h['titular_datos']); cortos = datos.pop('cortos')
+    for _ in range(12):
+        titular = T.elegir(e, 'pase_balance_mitad', cortos=cortos, **datos)
+        assert '1 fichajes' not in titular and 'sin gastar' not in titular
+        titular = T.elegir(e, 'pase_doblete', n='Pérez', a='Club', v=3)
+        assert 'Doblete' not in titular
 
 
 if __name__ == '__main__':

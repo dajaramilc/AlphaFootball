@@ -106,6 +106,8 @@ def _memoria(estado: dict) -> dict:
         mem['vistos'] = []
     if not isinstance(mem.get('recientes'), list):
         mem['recientes'] = []
+    if not isinstance(mem.get('pendientes'), list):
+        mem['pendientes'] = []
     return mem
 
 
@@ -203,6 +205,7 @@ def _goles_en_postpartido(estado: dict, club, jugador) -> tuple[Optional[int], s
         for fila in list(pp.get('filas_l') or []) + list(pp.get('filas_v') or []):
             if isinstance(fila, dict) and fila.get('nombre') == nombre_j:
                 return int(fila.get('g', 0) or 0), rival
+        return 0, rival
     except Exception as error:
         logger.warning(f"seguimiento_pases: no se pudo leer postpartido: {error}")
     return None, ''
@@ -246,9 +249,8 @@ def _clave_pase(h: dict, temp_defecto: int) -> str:
             f"{h.get('de', '')}|{h.get('a', '')}|{h.get('fecha', '') or h.get('jornada', 0)}")
 
 
-def _pases_vigentes(estado: dict, mi_nombre: str, de_liga: dict) -> list[dict]:
+def _pases_vigentes(estado: dict, mi_nombre: str, de_liga: dict, temp: int, guardar: bool = False) -> list[dict]:
     """Filtra pases de la temporada actual (tuyos o grandes de tu liga), dejando el más reciente por jugador."""
-    temp = int(estado.get('temporada', 1) or 1)
     hist = (estado.get('datos_carrera') or {}).get('historial_pases') or []
     ultimo_por_jugador = {}
     for idx, crudo in enumerate(hist):
@@ -260,7 +262,9 @@ def _pases_vigentes(estado: dict, mi_nombre: str, de_liga: dict) -> list[dict]:
         if not nombre or not destino or destino.startswith('Libre'):
             continue
         temp_h = int(crudo.get('temporada') or temp)
-        if temp_h < temp - 1:
+        if guardar and not crudo.get('temporada'):
+            crudo['temporada'] = temp_h
+        if not temp - 1 <= temp_h <= temp:
             continue
         propio = bool(crudo.get('propio')) and mi_nombre in (origen, destino)
         media = int(crudo.get('media', 0) or 0)
@@ -284,6 +288,31 @@ def _pases_vigentes(estado: dict, mi_nombre: str, de_liga: dict) -> list[dict]:
         }
         ultimo_por_jugador[nombre] = normalizado
     return sorted(ultimo_por_jugador.values(), key=lambda x: x['_idx'])
+
+
+def registrar_base(estado: dict, h: dict, jugador) -> None:
+    """Guarda las estadísticas anteriores al estreno, aunque llegue de otro club de la liga."""
+    if h.get('cantera') or h['a'].startswith('Libre'):
+        return
+    de_liga = {e.nombre: e for e in getattr(estado.get('liga'), 'equipos', []) or []}
+    if not h['propio'] and (h['a'] not in de_liga or
+                            (h['media'] < OVR_GRANDE and h['monto'] < MONTO_GRANDE)):
+        return
+    eq = de_liga.get(h['a'])
+    if eq is None and h['propio']:
+        _, clubes = _mapa_clubes(estado)
+        eq = clubes.get(h['a'])
+    if eq is None:
+        return
+    pj = int(getattr(jugador, 'partidos_jugados', 0) or 0)
+    g = int(getattr(jugador, 'goles', 0) or 0)
+    a = int(getattr(jugador, 'asistencias', 0) or 0)
+    club_pj = int(getattr(eq, 'pj', 0) or 0)
+    _memoria(estado)['pases'].setdefault(_clave_pase(h, h['temporada']), {
+        'pj0': pj, 'g0': g, 'a0': a, 'club_pj0': club_pj,
+        'pj_prev': pj, 'g_prev': g, 'club_pj_prev': club_pj,
+        'temporada': h['temporada'],
+    })
 
 
 def _snapshot_pase(mem_pases: dict, clave: str, h: dict, eq, j, guardar: bool) -> dict:
@@ -348,6 +377,7 @@ def _snapshot_pase(mem_pases: dict, clave: str, h: dict, eq, j, guardar: bool) -
             'pj_prev': pj_j, 'g_prev': g_j, 'club_pj_prev': club_pj,
             'racha_sup': racha_sup, 'racha_sin_gol': racha_sin_gol,
             'temporada': int(h.get('temporada', 1) or 1),
+            'hitos': list(prev.get('hitos', [])) if isinstance(prev, dict) else [],
         }
 
     return {
@@ -435,26 +465,27 @@ def _evaluar_balance(estado: dict, mi, pases: list[dict], mem_pases: dict, tipo:
     nota_media = sum(x[1] for x in evaluados if x[1] > 0) / max(1, sum(1 for x in evaluados if x[1] > 0))
     veredicto = "aprobado con nota alta" if nota_media >= 7.0 else "parejo, con luces y sombras" if nota_media >= 6.4 else "cuesta arriba por ahora"
 
-    gasto_txt = _dinero(gastado) if gastado > 0 else "sin gastar"
+    gasto_txt = _dinero(gastado) if gastado > 0 else ""
     ing_txt = f" e ingresó {_dinero(ingresado)} en ventas" if ingresado > 0 else ""
     etapa = "A mitad de temporada" if tipo == 'pase_balance_mitad' else "Al cierre de la temporada"
+    goles_mejor = f", {mejor_g} gol{'es' if mejor_g != 1 else ''}" if mejor_g > 0 and mejor_j.posicion not in ('POR', 'DEF') else ""
     mejor_txt = (f"El que mejor responde es {mejor_j.nombre_completo} "
-                 f"({mejor_pj} PJ, {mejor_g} goles" + (f", nota {mejor_nota:.1f}" if mejor_nota > 0 else "") + ").")
+                 f"({mejor_pj} PJ{goles_mejor}" + (f", nota {mejor_nota:.1f}" if mejor_nota > 0 else "") + ").")
     peor_txt = ""
     if len(evaluados) >= 2 and peor_j is not mejor_j and (peor_pj <= 1 or (0 < peor_nota <= 6.3)):
         peor_txt = f" A {peor_j.nombre_completo} todavía le cuesta arrancar ({peor_pj} PJ)."
 
     cuerpo = (f"{etapa}, {mi.nombre} suma {len(llegadas)} refuerzo{'s' if len(llegadas) != 1 else ''} "
-              f"por {gasto_txt}{ing_txt}. Balance: {veredicto}. {mejor_txt}{peor_txt}")
+              f"{('por ' + gasto_txt) if gastado else 'sin pagar traspasos'}{ing_txt}. Balance: {veredicto}. {mejor_txt}{peor_txt}")
     titular_datos = {
         'g': mi.nombre, 'a': mi.nombre, 'n': mejor_j.nombre_completo,
-        'm': gasto_txt, 'v': len(llegadas),
+        **({'m': gasto_txt} if gastado else {}), 'v': len(llegadas),
         'cortos': {'g': _corto_club(mi), 'a': _corto_club(mi), 'n': _corto_persona(mejor_j.nombre_completo)},
     }
     prensa_datos = {
         'n': _corto_persona(mejor_j.nombre_completo),
         'otro': _corto_persona(peor_j.nombre_completo) if peor_j is not mejor_j else '',
-        'monto': gasto_txt,
+        **({'monto': gasto_txt} if gastado else {}),
         'cuantos': str(len(llegadas)),
     }
     return _armar_hecho(
@@ -480,20 +511,22 @@ def _serializar_para_prensa(h: dict, temp: int, jornada_abs: int) -> dict:
         'clave': h['clave'],
         'tipo': h['tipo'],
         'propio': bool(h['propio']),
-        'temporada': int(temp),
-        'jornada_abs': int(jornada_abs),
+        'temporada': int(h.get('temporada_hecho', temp)),
+        'jornada_abs': int(h.get('jornada_abs_hecho', jornada_abs)),
         'prioridad': int(h['prioridad']),
         'datos': {k: str(v) for k, v in (h.get('prensa_datos') or {}).items() if v not in (None, '')},
         'n_id': h.get('n_id'),
+        'nombre_completo': h.get('titular_datos', {}).get('n', ''),
         'otro_id': h.get('otro_id'),
     }
 
 
-def revisar(estado: dict, registrar_vistos: bool = True, incluir_cierre: bool = False) -> list[dict]:
+def revisar(estado: dict, registrar_vistos: bool = True, incluir_cierre: bool = False,
+            temporada: Optional[int] = None) -> list[dict]:
     """Analiza los pases y devuelve todos los hechos nuevos ordenados (lo tuyo primero).
 
-    Si `registrar_vistos` es True (defecto), actualiza los snapshots y marca los hechos como vistos
-    para que nunca se repitan. Si es False, solo consulta sin consumir la memoria de noticias.
+    Si `registrar_vistos` es True (defecto), actualiza los snapshots y conserva los hechos pendientes.
+    Solo las noticias publicadas se registran como vistas. False consulta sin consumir la memoria.
     """
     liga = estado.get('liga')
     mi = estado.get('mi_equipo')
@@ -502,23 +535,49 @@ def revisar(estado: dict, registrar_vistos: bool = True, incluir_cierre: bool = 
     try:
         mem = _memoria(estado)
         vistos = set(mem['vistos'])
-        temp = int(estado.get('temporada', 1) or 1)
+        temp = int(temporada or estado.get('temporada', 1) or 1)
+        guardar = registrar_vistos and not incluir_cierre
+        if guardar:
+            for clave, snap in list(mem['pases'].items()):
+                if not isinstance(snap, dict) or int(snap.get('temporada', temp) or temp) < temp - 1:
+                    del mem['pases'][clave]
         jornada = _jornada_actual(estado)
         j_abs = _jornada_abs(estado)
         num_j = int(getattr(liga, 'num_jornadas', 0) or 0) or 22
 
         de_liga, todos_clubes = _mapa_clubes(estado)
         clubes_por_id = {e.id: e for e in getattr(liga, 'equipos', None) or []}
-        pases = _pases_vigentes(estado, mi.nombre, de_liga)
+        pases = _pases_vigentes(estado, mi.nombre, de_liga, temp, guardar)
         salidas_mias = [h for h in pases if h['propio'] and h['de'] == mi.nombre and h['temporada'] == temp]
         hechos: list[dict] = []
+        if not incluir_cierre:
+            for pendiente in mem.get('pendientes', []):
+                if (not isinstance(pendiente, dict) or pendiente.get('clave') in vistos or
+                        int(pendiente.get('temporada_hecho', temp) or temp) < temp - 1):
+                    continue
+                if pendiente['tipo'] == 'pase_contra_ex':
+                    datos = pendiente['prensa_datos']
+                    _, rival = _proximo_partido(liga, todos_clubes.get(datos['a']), clubes_por_id)
+                    if getattr(rival, 'nombre', None) != datos['de']:
+                        continue
+                h_pend = dict(pendiente)
+                h_pend['equipos'] = [todos_clubes.get(e['nombre'], e) for e in pendiente['equipos']]
+                h_pend['jugadores'] = [
+                    next((j for eq in todos_clubes.values()
+                          if (j := _buscar_jugador(eq, d['nombre_completo'])) is not None), d)
+                    for d in pendiente['jugadores']]
+                hechos.append(h_pend)
+        claves = vistos | {h['clave'] for h in hechos}
 
         def sumar(hecho: Optional[dict]) -> None:
-            if hecho is None or hecho['clave'] in vistos:
+            if hecho is None or hecho['clave'] in claves:
                 return
+            if hecho['tipo'] in ('pase_debut', 'pase_primer_gol'):
+                hecho['pase_clave'] = clave_p
             hechos.append(hecho)
+            claves.add(hecho['clave'])
 
-        for h in pases:
+        for h in ([] if incluir_cierre else pases):
             try:
                 nombre = h['jugador']
                 destino = h['a']
@@ -533,13 +592,17 @@ def revisar(estado: dict, registrar_vistos: bool = True, incluir_cierre: bool = 
                     continue
 
                 clave_p = _clave_pase(h, temp)
-                snap = _snapshot_pase(mem['pases'], clave_p, h, eq_dest, j, guardar=registrar_vistos)
+                snap = _snapshot_pase(mem['pases'], clave_p, h, eq_dest, j, guardar=guardar)
                 pj_club = snap['pj_club']
                 g_club = snap['g_club']
                 a_club = snap['a_club']
                 club_pj_trans = snap['club_pj_trans']
                 nota = _promedio_nota(j)
+                goles_txt = f", {g_club} gol{'es' if g_club != 1 else ''}" if g_club > 0 and j.posicion not in ('POR', 'DEF') else ""
+                asist_txt = f", {a_club} asistencia{'s' if a_club != 1 else ''}" if a_club > 0 else ""
                 costo_txt = _dinero(monto)
+                llegada_txt = f"fichado por {costo_txt}" if monto > 0 else "llegado libre"
+                salida_txt = f"por {costo_txt}" if monto > 0 else "sin costo de traspaso"
                 ex_real = '' if origen.startswith('Libre') else origen
                 eq_ex = todos_clubes.get(ex_real) if ex_real else None
                 n_corto = _corto_persona(nombre)
@@ -548,33 +611,42 @@ def revisar(estado: dict, registrar_vistos: bool = True, incluir_cierre: bool = 
                 puesto_j = h['puesto'] if h['puesto'] in PUESTOS else puesto_de(j)
                 imp_base = 4 if h['propio'] else 3
 
-                base_tit = {'n': nombre, 'a': destino, 'd': ex_real, 'e': destino, 'm': costo_txt,
+                base_tit = {'n': nombre, 'a': destino, 'd': ex_real, 'e': destino, **({'m': costo_txt} if monto > 0 else {}),
                             'cortos': {'a': c_dest, 'e': c_dest, 'd': c_ex, 'n': n_corto}}
-                base_prensa = {'n': n_corto, 'de': ex_real, 'a': destino, 'monto': costo_txt, 'puesto': puesto_j}
+                base_prensa = {'n': n_corto, 'de': ex_real, 'a': destino, **({'monto': costo_txt} if monto > 0 else {}), 'puesto': puesto_j}
                 n_id_propio = getattr(j, 'id', None) if es_mi_compra else None
+
+                hitos = list((mem['pases'].get(clave_p) or {}).get('hitos', []))
+                for tipo_hito in ('pase_debut', 'pase_primer_gol'):
+                    if any(f"{t}:{tipo_hito}:{nombre}:{destino}" in vistos
+                           for t in range(h['temporada'], temp + 1)):
+                        if tipo_hito not in hitos:
+                            hitos.append(tipo_hito)
+                if guardar:
+                    mem['pases'][clave_p]['hitos'] = hitos
 
                 # --- Hechos de llegadas tuyas o pases grandes de tu liga ---
                 if es_mi_compra or (es_en_mi_liga and not es_mi_venta):
                     g_pp, rival_pp = _goles_en_postpartido(estado, eq_dest, j)
 
                     # 1. Debut con el club nuevo
-                    if 1 <= pj_club <= 2 and (snap['delta_pj'] >= 1 or snap['es_nuevo']):
+                    if 'pase_debut' not in hitos and 1 <= pj_club <= 2 and (snap['delta_pj'] >= 1 or snap['es_nuevo']):
                         extra_g = f" y además marcó {g_club} gol{'es' if g_club != 1 else ''}" if g_club > 0 else ""
                         extra_n = f" (nota {nota:.1f})" if nota > 0 else ""
                         precio_txt = f", fichado por {costo_txt}," if monto > 0 else ", llegado libre,"
                         cuerpo = (f"{nombre}{precio_txt} se estrenó con la camiseta de {destino}"
                                   f"{f' tras salir de {ex_real}' if ex_real else ''}{extra_g}{extra_n}.")
                         sumar(_armar_hecho(
-                            f"{temp}:pase_debut:{nombre}:{destino}", 'pase_debut', es_mi_compra, j.overall, monto,
+                            f"{h['temporada']}:pase_debut:{clave_p}", 'pase_debut', es_mi_compra, j.overall, monto,
                             dict(base_tit), cuerpo, dict(base_prensa, cuantos=str(g_club)),
                             [eq_dest], [j], n_id=n_id_propio, importancia=imp_base))
 
                     # 2. Primer gol con el club nuevo
-                    if pj_club >= 1 and g_club >= 1 and (snap['g_prev_club'] == 0 or (snap['es_nuevo'] and g_club <= 3 and pj_club <= 4)):
+                    if 'pase_primer_gol' not in hitos and pj_club >= 1 and g_club >= 1 and (snap['g_prev_club'] == 0 or (snap['es_nuevo'] and g_club <= 3 and pj_club <= 4)):
                         cuerpo = (f"{nombre} celebró su primer grito con {destino} en su partido número {pj_club} "
                                   f"con el club" + (f" (llegó por {costo_txt})." if monto > 0 else " (llegó libre)."))
                         sumar(_armar_hecho(
-                            f"{temp}:pase_primer_gol:{nombre}:{destino}", 'pase_primer_gol', es_mi_compra, j.overall, monto,
+                            f"{h['temporada']}:pase_primer_gol:{clave_p}", 'pase_primer_gol', es_mi_compra, j.overall, monto,
                             dict(base_tit, v=pj_club), cuerpo, dict(base_prensa, cuantos=str(pj_club)),
                             [eq_dest], [j], n_id=n_id_propio, dato=1, importancia=imp_base))
 
@@ -583,10 +655,10 @@ def revisar(estado: dict, registrar_vistos: bool = True, incluir_cierre: bool = 
                                  snap['delta_g'] if snap['delta_pj'] == 1 else
                                  g_club if (snap['es_nuevo'] and pj_club == 1) else 0)
                     if g_partido >= 2:
-                        tipo_g = "doblete" if g_partido == 2 else f"festival de {g_partido} goles"
+                        tipo_g = "doblete" if g_partido == 2 else "triplete" if g_partido == 3 else f"festival de {g_partido} goles"
                         ante = f" ante {rival_pp}" if rival_pp else ""
                         cuerpo = (f"{nombre} firmó un {tipo_g} con {destino}{ante}. "
-                                  f"Ya suma {g_club} goles en {pj_club} partido{'s' if pj_club != 1 else ''} "
+                                  f"Ya suma {g_club} gol{'es' if g_club != 1 else ''} en {pj_club} partido{'s' if pj_club != 1 else ''} "
                                   f"desde su llegada ({costo_txt}).")
                         sumar(_armar_hecho(
                             f"{temp}:pase_doblete:{nombre}:{destino}", 'pase_doblete', es_mi_compra, j.overall, monto,
@@ -596,7 +668,7 @@ def revisar(estado: dict, registrar_vistos: bool = True, incluir_cierre: bool = 
                     # 4. 5 partidos sin marcar (delantero)
                     if getattr(j, 'posicion', '') == 'DEL' and snap['racha_sin_gol'] >= PARTIDOS_SEQUIA:
                         sin_g = snap['racha_sin_gol']
-                        cuerpo = (f"{nombre} ({destino}, fichado por {costo_txt}) acumula {sin_g} partidos seguidos "
+                        cuerpo = (f"{nombre} ({destino}, {llegada_txt}) acumula {sin_g} partidos seguidos "
                                   f"sin anotar. En la tribuna ya miran el reloj esperando su gol.")
                         sumar(_armar_hecho(
                             f"{temp}:pase_sequia:{nombre}:{destino}", 'pase_sequia', es_mi_compra, j.overall, monto,
@@ -609,7 +681,7 @@ def revisar(estado: dict, registrar_vistos: bool = True, incluir_cierre: bool = 
                         val_txt = _dinero(val)
                         if val >= int(monto * FACTOR_REVALORIZADO):
                             cuerpo = (f"{destino} pagó {costo_txt} por {nombre} y hoy el mercado lo tasa en {val_txt} "
-                                      f"tras {pj_club} partidos ({g_club} goles). Negocio redondo.")
+                                      f"tras {pj_club} partidos{goles_txt}. Negocio redondo.")
                             sumar(_armar_hecho(
                                 f"{temp}:pase_revalorizado:{nombre}:{destino}", 'pase_revalorizado', es_mi_compra, j.overall, monto,
                                 dict(base_tit, m=val_txt, x=costo_txt), cuerpo, dict(base_prensa, monto=val_txt),
@@ -628,7 +700,7 @@ def revisar(estado: dict, registrar_vistos: bool = True, incluir_cierre: bool = 
                         sup_real = max(sup_real, int(getattr(j, 'jornadas_sin_jugar', 0) or 0))
                     if getattr(j, 'disponible', True) and sup_real >= PARTIDOS_SUPLENTE:
                         cuerpo = (f"{nombre} lleva {sup_real} partidos seguidos sin jugar en {destino} pese a estar sano. "
-                                  f"Llegó por {costo_txt} y por ahora calienta el banco.")
+                                  f"Llegó {salida_txt} y por ahora calienta el banco.")
                         sumar(_armar_hecho(
                             f"{temp}:pase_suplente:{nombre}:{destino}", 'pase_suplente', es_mi_compra, j.overall, monto,
                             dict(base_tit, v=sup_real), cuerpo, dict(base_prensa, cuantos=str(sup_real)),
@@ -637,7 +709,7 @@ def revisar(estado: dict, registrar_vistos: bool = True, incluir_cierre: bool = 
                     # 7. Se lesionó al llegar
                     dias_les = int(getattr(j, 'lesion_dias', 0) or 0)
                     if dias_les >= MIN_DIAS_LESION and pj_club <= MAX_PJ_LESION_LLEGAR:
-                        cuerpo = (f"Mala pata en {destino}: {nombre} (llegado por {costo_txt}) cayó lesionado con apenas "
+                        cuerpo = (f"Mala pata en {destino}: {nombre} ({llegada_txt}) cayó lesionado con apenas "
                                   f"{pj_club} partido{'s' if pj_club != 1 else ''} jugado{'s' if pj_club != 1 else ''} "
                                   f"y estará unos {dias_les} días afuera.")
                         sumar(_armar_hecho(
@@ -650,7 +722,7 @@ def revisar(estado: dict, registrar_vistos: bool = True, incluir_cierre: bool = 
                     es_propio_ex = es_mi_compra or es_mi_venta
                     prox, rival_prox = _proximo_partido(liga, eq_dest, clubes_por_id)
                     if prox is not None and rival_prox is not None and rival_prox.nombre == ex_real and getattr(j, 'disponible', True):
-                        cuerpo = (f"Morbo en la jornada {prox.jornada}: {nombre} ({destino}, fichado por {costo_txt}) "
+                        cuerpo = (f"Morbo en la jornada {prox.jornada}: {nombre} ({destino}, {llegada_txt}) "
                                   f"se mide por primera vez a su ex club, {ex_real}.")
                         sumar(_armar_hecho(
                             f"{temp}:pase_contra_ex:{nombre}:{destino}:{ex_real}", 'pase_contra_ex', es_propio_ex, j.overall, monto,
@@ -661,11 +733,12 @@ def revisar(estado: dict, registrar_vistos: bool = True, incluir_cierre: bool = 
                     ult, rival_ult, marcador_ult = _ultimo_partido(liga, eq_dest, clubes_por_id)
                     if ult is not None and rival_ult is not None and rival_ult.nombre == ex_real and int(ult.jornada) == jornada:
                         g_pp_ex, _r_ex = _goles_en_postpartido(estado, eq_dest, j)
-                        marco_ex = (g_pp_ex is not None and g_pp_ex >= 1) or (g_pp_ex is None and (snap['delta_g'] >= 1 or (snap['es_nuevo'] and pj_club == 1 and g_club >= 1)))
+                        marco_ex = ((g_pp_ex >= 1 and _r_ex == ex_real) if g_pp_ex is not None else
+                                    ((not _r_ex or _r_ex == ex_real) and (snap['delta_g'] >= 1 or (snap['es_nuevo'] and pj_club == 1 and g_club >= 1))))
                         if marco_ex:
                             m_txt = f" ({marcador_ult})" if marcador_ult else ""
                             cuerpo = (f"Ley del ex en {liga.nombre}: {nombre} le marcó a {ex_real} jugando para {destino}{m_txt}. "
-                                      f"Había salido por {costo_txt} y no perdonó.")
+                                      f"Había salido {salida_txt} y no perdonó.")
                             sumar(_armar_hecho(
                                 f"{temp}:pase_gol_ex:{nombre}:{destino}:{ex_real}", 'pase_gol_ex', es_propio_ex, j.overall, monto,
                                 dict(base_tit, p=ex_real, cortos={**base_tit['cortos'], 'p': c_ex}),
@@ -682,8 +755,8 @@ def revisar(estado: dict, registrar_vistos: bool = True, incluir_cierre: bool = 
                         (pj_club >= 5 and 0 < nota <= 6.2 and (getattr(j, 'posicion', '') != 'DEL' or g_club <= 1))
                         or (club_pj_trans >= 6 and pj_club <= 1 and getattr(j, 'disponible', True))))
                     if brilla:
-                        cuerpo = (f"{nombre}, vendido por {mi.nombre} a {destino} en {costo_txt}, la está rompiendo: "
-                                  f"suma {g_club} goles y {a_club} asistencias en {pj_club} partidos"
+                        cuerpo = (f"{nombre}, tras salir de {mi.nombre} a {destino} {salida_txt}, la está rompiendo: "
+                                  f"lleva {pj_club} partidos{goles_txt}{asist_txt}"
                                   + (f" (nota {nota:.1f})." if nota > 0 else "."))
                         sumar(_armar_hecho(
                             f"{temp}:pase_vendido_brilla:{nombre}:{destino}", 'pase_vendido_brilla', True, j.overall, monto,
@@ -691,8 +764,8 @@ def revisar(estado: dict, registrar_vistos: bool = True, incluir_cierre: bool = 
                             [eq_dest, mi], [j], n_id=None, importancia=4))
                     elif fracasa:
                         detalle = (f"apenas jugó {pj_club} partido{'s' if pj_club != 1 else ''} de {club_pj_trans}"
-                                   if pj_club <= 1 else f"promedia {nota:.1f} en {pj_club} partidos con {g_club} goles")
-                        cuerpo = (f"En {destino} no encuentran al {nombre} que salió de {mi.nombre} por {costo_txt}: "
+                                   if pj_club <= 1 else f"promedia {nota:.1f} en {pj_club} partidos{goles_txt}")
+                        cuerpo = (f"En {destino} no encuentran al {nombre} que salió de {mi.nombre} {salida_txt}: "
                                   f"{detalle}. En tu club respiran tranquilos.")
                         sumar(_armar_hecho(
                             f"{temp}:pase_vendido_fracasa:{nombre}:{destino}", 'pase_vendido_fracasa', True, j.overall, monto,
@@ -713,8 +786,7 @@ def revisar(estado: dict, registrar_vistos: bool = True, incluir_cierre: bool = 
                             (pj_club >= 5 and 0 < nota <= 6.2 and (getattr(j, 'posicion', '') != 'DEL' or g_club == 0))
                             or (club_pj_trans >= 6 and pj_club <= 1 and getattr(j, 'disponible', True))))
                         if rinde:
-                            cuerpo = (f"{nombre} ({costo_txt}) hace olvidar a {nom_v} en {mi.nombre}: lleva {pj_club} partidos, "
-                                      f"{g_club} goles y {a_club} asistencias" + (f" (nota {nota:.1f})." if nota > 0 else "."))
+                            cuerpo = (f"{nombre} ({costo_txt}) hace olvidar a {nom_v} en {mi.nombre}: lleva {pj_club} partidos{goles_txt}{asist_txt}" + (f" (nota {nota:.1f})." if nota > 0 else "."))
                             sumar(_armar_hecho(
                                 f"{temp}:pase_reemplazo_rinde:{nombre}:{nom_v}", 'pase_reemplazo_rinde', True, j.overall, monto,
                                 dict(base_tit, d=corto_v, cortos={**base_tit['cortos'], 'd': corto_v}),
@@ -722,7 +794,7 @@ def revisar(estado: dict, registrar_vistos: bool = True, incluir_cierre: bool = 
                                 [mi], [j], n_id=getattr(j, 'id', None), importancia=4))
                         elif falla:
                             cuerpo = (f"A {nombre} ({costo_txt}) le pesa la camiseta que dejó {nom_v} en {mi.nombre}: "
-                                      f"suma {pj_club} partidos y {g_club} goles"
+                                      f"suma {pj_club} partido{'s' if pj_club != 1 else ''}{goles_txt}"
                                       + (f" (nota {nota:.1f})." if nota > 0 else ".") + " La tribuna empieza a extrañar al anterior.")
                             sumar(_armar_hecho(
                                 f"{temp}:pase_reemplazo_falla:{nombre}:{nom_v}", 'pase_reemplazo_falla', True, j.overall, monto,
@@ -734,7 +806,7 @@ def revisar(estado: dict, registrar_vistos: bool = True, incluir_cierre: bool = 
 
         # --- 12. Balance del mercado a mitad de temporada y al cierre ---
         mitad = max(1, num_j // 2)
-        if mitad <= jornada < mitad + VENTANA_MITAD:
+        if not incluir_cierre and mitad <= jornada < mitad + VENTANA_MITAD:
             sumar(_evaluar_balance(estado, mi, pases, mem['pases'], 'pase_balance_mitad', temp, jornada))
         if incluir_cierre or jornada >= num_j:
             sumar(_evaluar_balance(estado, mi, pases, mem['pases'], 'pase_balance_cierre', temp, jornada))
@@ -742,22 +814,34 @@ def revisar(estado: dict, registrar_vistos: bool = True, incluir_cierre: bool = 
         # Ordenar: lo tuyo primero, luego mayor prioridad, media y monto
         hechos.sort(key=lambda x: (not x['propio'], -x['prioridad'], -x['media'], -x['monto']))
 
-        if registrar_vistos and hechos:
-            for h_nuevo in hechos:
-                if h_nuevo['clave'] not in vistos:
-                    mem['vistos'].append(h_nuevo['clave'])
-                    vistos.add(h_nuevo['clave'])
-                if h_nuevo['propio']:
-                    rec = _serializar_para_prensa(h_nuevo, temp, j_abs)
-                    if not any(r.get('clave') == rec['clave'] for r in mem['recientes']):
-                        mem['recientes'].append(rec)
-            del mem['vistos'][:-MAX_VISTOS]
-            del mem['recientes'][:-MAX_RECIENTES]
+        if guardar:
+            mem['pendientes'] = [
+                dict(h, temporada_hecho=h.get('temporada_hecho', temp),
+                     jornada_hecho=h.get('jornada_hecho', jornada),
+                     jornada_abs_hecho=h.get('jornada_abs_hecho', j_abs),
+                     equipos=[{'id': e.id, 'nombre': e.nombre} if not isinstance(e, dict) else e for e in h['equipos']],
+                     jugadores=[{'id': j.id, 'nombre_completo': j.nombre_completo} if not isinstance(j, dict) else j
+                                for j in h['jugadores']])
+                for h in hechos]
 
         return hechos
     except Exception as error:
         logger.error(f"seguimiento_pases: fallo general al revisar pases: {error}", exc_info=True)
         return []
+
+
+def _registrar_hecho(estado: dict, h: dict, temp: int, j_abs: int) -> None:
+    mem = _memoria(estado)
+    if h['clave'] not in mem['vistos']:
+        mem['vistos'].append(h['clave'])
+        if h['propio']:
+            mem['recientes'].append(_serializar_para_prensa(h, temp, j_abs))
+    if h.get('pase_clave') in mem['pases']:
+        hitos = mem['pases'][h['pase_clave']].setdefault('hitos', [])
+        if h['tipo'] not in hitos:
+            hitos.append(h['tipo'])
+    del mem['vistos'][:-MAX_VISTOS]
+    del mem['recientes'][:-MAX_RECIENTES]
 
 
 def hechos_prensa(estado: dict) -> list[dict]:
@@ -775,7 +859,7 @@ def hechos_prensa(estado: dict) -> list[dict]:
 
         # Primero los nuevos detectados ahora mismo sin consumir vistos de noticias
         for h in revisar(estado, registrar_vistos=False):
-            if h['propio'] and h['clave'] not in vistas:
+            if h['propio'] and h['clave'] not in vistas and j_abs - h.get('jornada_abs_hecho', j_abs) <= JORNADAS_VIGENCIA_PRENSA:
                 vistas.add(h['clave'])
                 vigentes.append(_serializar_para_prensa(h, temp, j_abs))
 
@@ -806,6 +890,8 @@ def _publicar_hecho(estado: dict, h: dict, kw_extra: Optional[dict] = None) -> i
         tit_datos = dict(h['titular_datos'])
         cortos = tit_datos.pop('cortos', None)
         jugador_obj = h['jugadores'][0] if h.get('jugadores') else None
+        if isinstance(jugador_obj, dict):
+            jugador_obj = None
         titular = T.elegir(estado, h['clave_titular'], jugador=jugador_obj, cortos=cortos, **tit_datos)
         tipo_n, cat_n = TIPO_NOTICIA.get(h['tipo'], ('fichaje', 'fichaje'))
         kw = dict(kw_extra or {})
@@ -822,14 +908,20 @@ def _publicar_hecho(estado: dict, h: dict, kw_extra: Optional[dict] = None) -> i
 def publicar_jornada(estado: dict, rng=None) -> int:
     """Publica hasta MAX_NOTICIAS_JORNADA (2) noticias de seguimiento en la jornada, lo tuyo primero."""
     try:
-        hechos = revisar(estado, registrar_vistos=True)
+        hechos = revisar(estado)
         if not hechos:
             return 0
         elegidos = hechos[:MAX_NOTICIAS_JORNADA]
         total = 0
+        mem = _memoria(estado)
+        temp = int(estado.get('temporada', 1) or 1)
         # Se publican en orden inverso para que la más importante quede arriba en el feed
         for h in reversed(elegidos):
-            total += _publicar_hecho(estado, h)
+            publicado = _publicar_hecho(estado, h, {'temporada': h.get('temporada_hecho', temp), 'jornada': h.get('jornada_hecho', _jornada_actual(estado))})
+            if publicado or any(n.get('clave') == f"segpase:{h['clave']}" for n in N.lista(estado)):
+                _registrar_hecho(estado, h, temp, _jornada_abs(estado))
+            total += publicado
+        mem['pendientes'] = [h for h in mem['pendientes'] if h['clave'] not in mem['vistos']]
         return total
     except Exception as error:
         logger.error(f"seguimiento_pases: fallo en publicar_jornada: {error}", exc_info=True)
@@ -839,11 +931,16 @@ def publicar_jornada(estado: dict, rng=None) -> int:
 def publicar_cierre(estado: dict, kw: Optional[dict] = None) -> int:
     """Publica el balance de cierre del mercado al terminar la temporada si aún no salió."""
     try:
-        hechos = revisar(estado, registrar_vistos=True, incluir_cierre=True)
+        temp = int((kw or {}).get('temporada') or estado.get('temporada', 1) or 1)
+        hechos = revisar(estado, registrar_vistos=False, incluir_cierre=True, temporada=temp)
         balances = [h for h in hechos if h['tipo'] == 'pase_balance_cierre']
         if not balances:
             return 0
-        return _publicar_hecho(estado, balances[0], kw_extra=kw)
+        publicado = _publicar_hecho(estado, balances[0], kw_extra=kw)
+        if publicado:
+            j_abs = (temp - 1) * estado['liga'].num_jornadas + _jornada_actual(estado)
+            _registrar_hecho(estado, balances[0], temp, j_abs)
+        return publicado
     except Exception as error:
         logger.error(f"seguimiento_pases: fallo en publicar_cierre: {error}", exc_info=True)
         return 0

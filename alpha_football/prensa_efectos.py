@@ -596,7 +596,8 @@ def responder(estado: dict, conferencia: Optional[dict] = None, tono: str = 'hum
             cambios = [(j, int(d / 2) if d > 0 else d) for j, d in cambios]
         reales = [_moral(conf, j, d) for j, d in cambios]
         subidos, bajados = sum(1 for d in reales if d > 0), sum(1 for d in reales if d < 0)
-        if tono == 'elogioso' and P._jugador_de(estado, conf) is not None:
+        if (not de_rend and tono == 'elogioso' and
+                any(j is P._jugador_de(estado, conf) and d > 0 for (j, _), d in zip(cambios, reales))):
             efectos.append(f"Sube la moral de {_nombre_corto(P._jugador_de(estado, conf))}")
             if bajados:
                 efectos.append("Hay celos en el vestuario")
@@ -784,7 +785,7 @@ def _cerrar(estado: dict, conf: dict) -> None:
         extra_pop = _popularidad(estado, -.5 if favorable < 0 else .3, conf)
     else:                                   # sin favoritismos: la mitad de las veces, tu propia frase entre comillas
         figura = fuerte.get('jugador', '') if tono == 'elogioso' else ''
-        clave = 'mercado' if fuerte.get('mercado') else 'elogio_a' if figura else tono
+        clave = 'mercado' if fuerte.get('mercado') else 'rendimiento' if fuerte.get('rendimiento') else 'elogio_a' if figura else tono
         citas = T.con_cita(estado, (sujeto, corto), fuerte['texto'])
         titular = (citas[0] if citas and random.Random(f"{conf['clave']}:{conf['fase']}:cita").random() < .5 else
                    T.elegir(estado, f'dice_{clave}', q=sujeto, p=rival_nombre, n=figura, cortos={'q': corto}))

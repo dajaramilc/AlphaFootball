@@ -12,7 +12,6 @@ from __future__ import annotations
 import datetime
 import logging
 import random
-import re
 from typing import Optional
 
 logger = logging.getLogger(__name__)
@@ -30,8 +29,6 @@ JORNADAS_RECUERDO = 5           # jornadas después de un pronóstico o pedido d
 GUINO = {'elogioso': .93, 'motivador': .96, 'provocador': 1.08, 'agresivo': 1.12, 'ironico': 1.05}   # × el sueldo que te pide
 
 # Frases que dejan memoria en la prensa (5 jornadas después te preguntan cómo salió)
-_RE_APUESTA = re.compile(r"15 goles|va a romper|cansar[aá] de hacer goles|muchos goles|goleador del torneo|va a explotar|otro nivel y se va a notar", re.I)
-_RE_TIEMPO = re.compile(r"necesita tiempo|darle tiempo|pido paciencia|con calma|paso a paso|primeros meses cuestan", re.I)
 _TEMAS_MEMORIA = ('llega', 'caro', 'reemplazo', 'salto', 'joven', 'veterano', 'repetido', 'pase_debut', 'pase_sequia', 'pase_suplente')
 _TEMAS_CON_JUGADOR = ('renueva', 'rechazo', 'pase_debut', 'pase_primer_gol', 'pase_doblete', 'pase_sequia',
                       'pase_revalorizado', 'pase_devaluado', 'pase_suplente', 'pase_lesion', 'pase_contra_ex',
@@ -85,13 +82,13 @@ BANCO = {
     'reemplazo': [
         ("Se fue {otro} y llegó {n}. ¿Viene a ocupar su lugar?",
          {'motivador': "Viene a hacer su propia historia. Tiene todo para lograrlo.", 'diplomatico': "Nadie reemplaza a nadie. {otro} dejó huella y {n} dejará la suya.",
-          'provocador': "Viene a que nadie se acuerde de {otro}.", 'humilde': "Hay que darle tiempo. {otro} no era cualquiera."}),
+          'provocador': "Viene a que nadie se acuerde de {otro}.", 'humilde': "Hay que darle tiempo. {otro} no era cualquiera."}, {'humilde': 'tiempo'}),
         ("{n} llega con la sombra de {otro}. ¿No es mucha presión?",
          {'elogioso': "Tiene calidad de sobra. Por eso lo elegimos a él.", 'humilde': "Sí, y por eso pido paciencia. La presión la cargo yo.",
-          'agresivo': "El que no aguante presión, que no juegue en {club}.", 'evasivo': "Pregúnteme en un par de meses."}),
+          'agresivo': "El que no aguante presión, que no juegue en {club}.", 'evasivo': "Pregúnteme en un par de meses."}, {'humilde': 'tiempo'}),
         ("¿Cree que {n} puede dar más de lo que daba {otro}?",
          {'motivador': "Va a romperla aquí, ya lo verán. Tiene todo para brillar.", 'diplomatico': "Son perfiles distintos. Cada uno aporta lo suyo al equipo.",
-          'humilde': "Necesita tiempo para adaptarse. Hay que tener paciencia.", 'provocador': "Claro que sí. Por algo hicimos el cambio."}),
+          'humilde': "Necesita tiempo para adaptarse. Hay que tener paciencia.", 'provocador': "Claro que sí. Por algo hicimos el cambio."}, {'motivador': 'apuesta', 'humilde': 'tiempo'}),
         ("La afición aún recuerda a {otro}. ¿Qué le ofrece {n} de distinto?",
          {'elogioso': "Frescura y mucha clase. Nos va a dar alegrías.", 'motivador': "Hambre nueva. Llega decidido a ganarse a la tribuna.",
           'agresivo': "El pasado no suma puntos. Ahora toca apoyar al que está.", 'ironico': "Para empezar, está aquí y quiere jugar con esta camiseta."}),
@@ -99,16 +96,16 @@ BANCO = {
     'salto': [
         ("Con {n}, ¿buscaban un salto de calidad en el puesto de {puesto}?",
          {'elogioso': "Exacto. Es de otro nivel y se va a notar.", 'humilde': "Buscábamos competencia. Lo demás lo dirá la cancha.",
-          'provocador': "Los demás clubes deberían tomar nota.", 'diplomatico': "Suma, igual que {otro}. Los dos van a jugar."}),
+          'provocador': "Los demás clubes deberían tomar nota.", 'diplomatico': "Suma, igual que {otro}. Los dos van a jugar."}, {'elogioso': 'apuesta'}),
         ("{n} parece un escalón por encima de {otro}. ¿Ya es titular?",
          {'elogioso': "Para eso vino. Los buenos juegan.", 'motivador': "El puesto está abierto. Que se lo peleen cada día.",
           'diplomatico': "{otro} se ganó mi respeto. Hay partidos para los dos.", 'agresivo': "Aquí nadie tiene el puesto regalado, y {otro} lo sabe."}),
         ("La llegada de {n} deja dudas sobre el sitio de {otro}. ¿Cómo lo maneja?",
          {'diplomatico': "Hablé con ambos. Un equipo ambicioso necesita dos buenos por puesto.", 'motivador': "Esto hará que {otro} suba su nivel y gane el equipo.",
-          'provocador': "El que esté mejor juega; el que se duerma mira desde afuera.", 'humilde': "{n} necesita tiempo para adaptarse. Nadie pierde su sitio hoy."}),
+          'provocador': "El que esté mejor juega; el que se duerma mira desde afuera.", 'humilde': "{n} necesita tiempo para adaptarse. Nadie pierde su sitio hoy."}, {'humilde': 'tiempo'}),
         ("Con {n} en la plantilla, ¿sube el objetivo de {club} esta temporada?",
          {'motivador': "Va a romperla aquí, ya lo verán. Queremos pelear arriba.", 'humilde': "Calma. Un solo nombre no gana partidos sin trabajo diario.",
-          'provocador': "Quien nos subestime ahora se va a llevar un susto.", 'diplomatico': "Nos hace más competitivos, pero vamos fecha a fecha."}),
+          'provocador': "Quien nos subestime ahora se va a llevar un susto.", 'diplomatico': "Nos hace más competitivos, pero vamos fecha a fecha."}, {'motivador': 'apuesta'}),
     ],
     'repetido': [
         ("¿Por qué fichar a {n} si ya tenía a {otro} en esa posición?",
@@ -127,13 +124,13 @@ BANCO = {
     'joven': [
         ("{n} llega con {edad} años. ¿Es para ahora o para el futuro?",
          {'elogioso': "Tiene un talento enorme. Va a jugar antes de lo que creen.", 'humilde': "Hay que cuidarlo. Vamos paso a paso.",
-          'motivador': "La edad no juega. Si entrena bien, va a la cancha.", 'evasivo': "Para cuando esté listo."}),
+          'motivador': "La edad no juega. Si entrena bien, va a la cancha.", 'evasivo': "Para cuando esté listo."}, {'humilde': 'tiempo'}),
         ("Apostaron por un chico de {edad} años como {n}. ¿No es arriesgado?",
          {'motivador': "Tiene descaro y hambre. Nos va a sorprender pronto.", 'humilde': "Necesita tiempo para adaptarse. Hay que tener paciencia.",
-          'provocador': "Arriesgado es quedarse mirando mientras otros fichan talento.", 'diplomatico': "Creemos en su proyección y lo llevaremos con cabeza."}),
+          'provocador': "Arriesgado es quedarse mirando mientras otros fichan talento.", 'diplomatico': "Creemos en su proyección y lo llevaremos con cabeza."}, {'humilde': 'tiempo'}),
         ("¿Qué le pide a un joven de {edad} años recién llegado a {club}?",
          {'motivador': "Que se atreva a encarar y disfrute cada pelota.", 'humilde': "Que escuche a los grandes y crezca paso a paso.",
-          'agresivo': "Que corra el doble que los demás. Aquí no se regala nada.", 'elogioso': "Que muestre el talento que ya nos enamoró."}),
+          'agresivo': "Que corra el doble que los demás. Aquí no se regala nada.", 'elogioso': "Que muestre el talento que ya nos enamoró."}, {'humilde': 'tiempo'}),
         ("¿Lo vamos a ver titular pronto a {n} o irá entrando de a poco?",
          {'elogioso': "Tiene calidad para jugar ya mismo sin pedir permiso.", 'diplomatico': "Irá sumando minutos según lo que pida cada partido.",
           'ironico': "Si le dan permiso sus papás, el domingo concentra.", 'evasivo': "La alineación la doy una hora antes del partido."}),
@@ -150,21 +147,21 @@ BANCO = {
           'agresivo': "Que hablen cuando lo vean en cancha y no por la cédula.", 'diplomatico': "Lo cuidaremos bien para que llegue entero a lo importante."}),
         ("¿Trajo a {n} para ser titular o más bien para el vestuario?",
          {'elogioso': "Vino a jugar y a marcar diferencias desde el primer día.", 'diplomatico': "Para las dos cosas: ayuda adentro y afuera de la cancha.",
-          'humilde': "Necesita tiempo para adaptarse al ritmo, pero nos servirá mucho.", 'evasivo': "El campo dirá cuánto juega."}),
+          'humilde': "Necesita tiempo para adaptarse al ritmo, pero nos servirá mucho.", 'evasivo': "El campo dirá cuánto juega."}, {'humilde': 'tiempo'}),
     ],
     'caro': [
         ("Pagaron {monto} por {n}. ¿Los vale?",
          {'elogioso': "Los vale. Y dentro de un año parecerá barato.", 'humilde': "Es mucho dinero. Nos toca demostrarlo en la cancha.",
           'provocador': "Hay clubes que miran precios. Nosotros miramos jugadores.", 'diplomatico': "La directiva hizo un gran esfuerzo y lo agradezco."}),
-        ("Con una inversión de {monto}, ¿cuántos goles o títulos le exige a {n}?",
-         {'motivador': "Va a hacer 15 goles esta temporada, anótelo.", 'humilde': "No le pongo cifras. Necesita tiempo para adaptarse con calma.",
-          'diplomatico': "Solo le pido trabajo y compromiso con el grupo.", 'agresivo': "Le exijo lo mismo que a todos: dejar el alma cada fecha."}),
+        ("Con una inversión de {monto}, ¿qué le exige a {n}?",
+         {'motivador': "Va a ser una figura esta temporada, anótelo.", 'humilde': "No le pongo cifras. Necesita tiempo para adaptarse con calma.",
+          'diplomatico': "Solo le pido trabajo y compromiso con el grupo.", 'agresivo': "Le exijo lo mismo que a todos: dejar el alma cada fecha."}, {'motivador': 'apuesta', 'humilde': 'tiempo'}),
         ("¿No pesa demasiado la etiqueta de {monto} sobre la espalda de {n}?",
          {'elogioso': "Los cracks conviven con eso y responden con fútbol.", 'humilde': "Algo pesa, por eso pido paciencia en sus primeros partidos.",
-          'provocador': "La etiqueta le pesa a los rivales cuando lo ven venir.", 'ironico': "Por suerte no juega con la factura colgada del cuello."}),
+          'provocador': "La etiqueta le pesa a los rivales cuando lo ven venir.", 'ironico': "Por suerte no juega con la factura colgada del cuello."}, {'humilde': 'tiempo'}),
         ("La afición espera milagros tras pagar {monto} por {n}. ¿Qué les dice?",
          {'motivador': "Que se ilusionen: va a romperla aquí, ya lo verán.", 'diplomatico': "Que lo apoyen y verán por qué el club apostó por él.",
-          'agresivo': "Que miren el juego y no el recibo del banco.", 'evasivo': "El precio ya se pagó. Ahora toca jugar."}),
+          'agresivo': "Que miren el juego y no el recibo del banco.", 'evasivo': "El precio ya se pagó. Ahora toca jugar."}, {'motivador': 'apuesta'}),
     ],
     'llega': [
         ("¿Qué le vio a {n} para traerlo de {de}?",
@@ -172,13 +169,13 @@ BANCO = {
           'diplomatico': "Que encaja con el grupo. Gracias a {de} por las facilidades.", 'evasivo': "Mírenlo jugar y me cuentan."}),
         ("{n} es cara nueva en {club}. ¿Qué le pide?",
          {'motivador': "Que disfrute y que se atreva. Confío en él.", 'humilde': "Que se adapte con calma. Los primeros meses cuestan.",
-          'agresivo': "Que corra desde el primer día. Aquí no se viene de paseo.", 'evasivo': "Lo mismo que a todos."}),
+          'agresivo': "Que corra desde el primer día. Aquí no se viene de paseo.", 'evasivo': "Lo mismo que a todos."}, {'humilde': 'tiempo'}),
         ("¿Qué le promete a la gente con la llegada de {n}?",
-         {'motivador': "Va a hacer 15 goles esta temporada, anótelo.", 'humilde': "Trabajo serio. Necesita tiempo para adaptarse al equipo.",
-          'diplomatico': "Un refuerzo pensado para equilibrar al plantel.", 'provocador': "Que se prepare la liga porque {n} viene con todo."}),
+         {'motivador': "Va a ser una figura esta temporada, anótelo.", 'humilde': "Trabajo serio. Necesita tiempo para adaptarse al equipo.",
+          'diplomatico': "Un refuerzo pensado para equilibrar al plantel.", 'provocador': "Que se prepare la liga porque {n} viene con todo."}, {'motivador': 'apuesta', 'humilde': 'tiempo'}),
         ("¿Encaja {n} rápido en su idea o cambiará algo por él?",
          {'elogioso': "Los buenos se entienden rápido. Nos va a hacer mejores.", 'humilde': "Vamos paso a paso, sin apurar su adaptación.",
-          'agresivo': "Aquí el jugador se adapta a {club}, nunca al revés.", 'ironico': "Si sabe dar un pase a un compañero, ya encaja."}),
+          'agresivo': "Aquí el jugador se adapta a {club}, nunca al revés.", 'ironico': "Si sabe dar un pase a un compañero, ya encaja."}, {'humilde': 'tiempo'}),
     ],
     'se_va_figura': [
         ("¿Por qué dejó ir a {n}? Era de lo mejor que tenía.",
@@ -297,13 +294,13 @@ BANCO = {
     'pase_debut': [
         ("Por fin debutó {n} con {club}. ¿Qué le pareció su estreno?",
          {'elogioso': "Me encantó. Mostró personalidad desde la primera pelota.", 'humilde': "Buen inicio, pero necesita tiempo para adaptarse del todo.",
-          'motivador': "Se soltó rápido. Va a romperla aquí, ya lo verán.", 'agresivo': "Cumplió, aunque le voy a pedir el doble cada semana."}),
+          'motivador': "Se soltó rápido. Va a romperla aquí, ya lo verán.", 'agresivo': "Cumplió, aunque le voy a pedir el doble cada semana."}, {'motivador': 'apuesta', 'humilde': 'tiempo'}),
         ("Después del estreno de {n}, ¿lo ve ya listo para ser fijo?",
          {'elogioso': "Sin duda. Tiene clase de sobra para jugar siempre.", 'diplomatico': "Irá sumando ritmo poco a poco, sin quemar etapas.",
-          'humilde': "Vamos paso a paso. Es apenas su primer partido.", 'provocador': "Los rivales ya vieron lo que se les viene encima."}),
+          'humilde': "Vamos paso a paso. Es apenas su primer partido.", 'provocador': "Los rivales ya vieron lo que se les viene encima."}, {'humilde': 'tiempo', 'diplomatico': 'tiempo'}),
         ("La tribuna aplaudió el debut de {n}. ¿Cumplió lo que esperaba?",
-         {'motivador': "Con creces. Va a hacer 15 goles esta temporada, anótelo.", 'diplomatico': "Hizo lo que le pedimos y ayudó al equipo.",
-          'ironico': "Si no se enredaba con los cordones ya era ganancia, y jugó bien.", 'evasivo': "Es solo un partido. Seguimos trabajando."}),
+         {'motivador': "Con creces. Va a ser una figura esta temporada, anótelo.", 'diplomatico': "Hizo lo que le pedimos y ayudó al equipo.",
+          'ironico': "Si no se enredaba con los cordones ya era ganancia, y jugó bien.", 'evasivo': "Es solo un partido. Seguimos trabajando."}, {'motivador': 'apuesta'}),
     ],
     'pase_primer_gol': [
         ("{n} marcó su primer gol con {club}. ¿Se sacó un peso de encima?",
@@ -330,13 +327,13 @@ BANCO = {
     'pase_sequia': [
         ("{n} suma {cuantos} partidos sin marcar con {club}. ¿Le preocupa?",
          {'motivador': "Para nada. Cuando entre el primero vendrán diez seguidos.", 'humilde': "Claro que inquieta, pero necesita tiempo para adaptarse.",
-          'agresivo': "Un delantero vive del gol y él sabe que tiene que despertar.", 'evasivo': "Mientras trabaje para el equipo, no miro la cuenta."}),
+          'agresivo': "Un delantero vive del gol y él sabe que tiene que despertar.", 'evasivo': "Mientras trabaje para el equipo, no miro la cuenta."}, {'motivador': 'apuesta', 'humilde': 'tiempo'}),
         ("La afición empieza a impacientarse con la sequía de {n}. ¿Seguirá de titular?",
          {'elogioso': "Tiene toda mi confianza. Hace un trabajo enorme aunque no marque.", 'humilde': "Pido paciencia: los delanteros pasan por estas rachas.",
-          'provocador': "El puesto no es eterno; el que meta goles juega.", 'diplomatico': "Evaluaremos cómo llega cada semana pensando en el equipo."}),
+          'provocador': "El puesto no es eterno; el que meta goles juega.", 'diplomatico': "Evaluaremos cómo llega cada semana pensando en el equipo."}, {'humilde': 'tiempo'}),
         ("Trajeron a {n} por {monto} para hacer goles y lleva {cuantos} fechas en cero.",
          {'motivador': "Se cansará de hacer goles, confíe. Es cuestión de días.", 'humilde': "Asumo que nos falta afinar cómo le llega la pelota.",
-          'agresivo': "Es momento de apretar los dientes y romper la racha ya.", 'ironico': "Está guardando todos los goles para las finales."}),
+          'agresivo': "Es momento de apretar los dientes y romper la racha ya.", 'ironico': "Está guardando todos los goles para las finales."}, {'motivador': 'apuesta'}),
     ],
     'pase_revalorizado': [
         ("{n} ya vale {monto}, mucho más de lo que pagaron. ¿Gran acierto?",
@@ -363,7 +360,7 @@ BANCO = {
     'pase_suplente': [
         ("{n} lleva {cuantos} partidos seguidos en el banco. ¿No cuenta con él?",
          {'diplomatico': "Cuento con todos. Ahora están jugando otros que rinden bien.", 'humilde': "Necesita tiempo para adaptarse al ritmo que pedimos.",
-          'agresivo': "El que quiera jugar tiene que ganárselo en los entrenamientos.", 'evasivo': "Solo pueden entrar once. No hay más misterio."}),
+          'agresivo': "El que quiera jugar tiene que ganárselo en los entrenamientos.", 'evasivo': "Solo pueden entrar once. No hay más misterio."}, {'humilde': 'tiempo'}),
         ("Pagaron {monto} por {n} y apenas pisa el césped. ¿Fue un capricho?",
          {'motivador': "Para nada. Su momento va a llegar y será importante.", 'humilde': "Quizá tardó más en encajar, pero nos va a servir mucho.",
           'provocador': "Yo pongo al que me hace ganar, no al que costó más caro.", 'diplomatico': "La temporada es larga y tendrá sus oportunidades."}),
@@ -449,22 +446,22 @@ BANCO = {
           'provocador': "Quien no rinda cede el sitio, haya costado lo que haya costado.", 'diplomatico': "Haremos balance al final del campeonato."}),
     ],
     'pase_balance_mitad': [
-        ("A mitad de curso llegaron {cuantos} fichajes por {monto}. ¿Qué nota les pone?",
-         {'motivador': "Muy buena. El grupo creció y lo mejor todavía viene.", 'humilde': "Aprobado justo. Algunos cumplieron y otros deben dar más.",
+        ("A mitad de curso, ¿qué nota le pone al mercado de {club} tras invertir {monto}?",
+         {'motivador': "Muy buena. El grupo creció y lo mejor todavía viene.", 'humilde': "Aprobado justo. Todavía debemos mejorar.",
           'diplomatico': "La directiva y el cuerpo técnico hicimos un trabajo serio.", 'evasivo': "Las notas se ponen en la última fecha."}),
         ("Con media temporada jugada, ¿acertó {club} en el mercado?",
-         {'motivador': "Sí, los refuerzos nos dieron competitividad y hambre.", 'humilde': "Hubo aciertos como {n} y apuestas que aún cuestan.",
+         {'motivador': "Sí, ganamos competitividad y hambre.", 'humilde': "Hubo aciertos y cosas que todavía debemos mejorar.",
           'provocador': "Mire la cancha y compare con los que gastaron el doble.", 'diplomatico': "Estamos satisfechos y atentos a lo que falte mejorar."}),
-        ("¿Le pediría algo más a los refuerzos para la segunda vuelta?",
+        ("¿Le pediría algo más a su plantel para la segunda vuelta?",
          {'motivador': "Que mantengan esta ilusión y sigan tirando del carro.", 'agresivo': "Más regularidad. Quiero a todos al cien por ciento.",
           'humilde': "Solo que sigan adaptándose y ayudando al equipo.", 'ironico': "Si pueden hacer tres goles por partido, mejor."}),
     ],
     'pase_balance_cierre': [
-        ("Cierra la temporada tras {cuantos} fichajes y {monto}. ¿Balance positivo?",
+        ("Cierra la temporada tras invertir {monto} en el mercado. ¿Balance positivo?",
          {'motivador': "Sí, este plantel dio la cara y sentó bases muy sólidas.", 'humilde': "Hubo luces y sombras; nos toca aprender para el próximo año.",
           'diplomatico': "Agradezco el esfuerzo del club y el compromiso del vestuario.", 'evasivo': "Ya habrá tiempo de hacer informes puertas adentro."}),
         ("Visto el año entero, ¿valieron la pena los {monto} invertidos?",
-         {'motivador': "Cada peso. Este grupo compitió hasta el final.", 'humilde': "Algunos como {n} cumplieron de sobra; en otros fallamos.",
+         {'motivador': "Cada peso. Este grupo compitió hasta el final.", 'humilde': "Hay cosas que hicimos bien y otras que debemos mejorar.",
           'provocador': "Los números y el fútbol hablan solos. Acertamos.", 'agresivo': "No todos estuvieron a la altura y tomaremos decisiones."}),
         ("Con el curso cerrado, ¿volvería a hacer el mismo mercado?",
          {'diplomatico': "Siempre hay retoques, pero la línea del club fue correcta.", 'humilde': "Cambiaría un par de cosas, con el diario del lunes es fácil.",
@@ -476,7 +473,7 @@ BANCO = {
         ("Hace cinco fechas apostó fuerte por {n} y el tiempo le dio la razón. ¿Satisfecho?",
          {'elogioso': "Lo sabía. Tiene madera de crack y apenas empieza.", 'humilde': "El mérito es todo suyo por trabajar callado cada día.",
           'provocador': "La próxima vez que pronostique algo, tomen nota.", 'diplomatico': "Me alegra por él y por el club, pero seguimos enfocados."}),
-        ("Usted prometió que {n} iba a responder y lleva {cuantos} goles desde entonces.",
+        ("Usted apostó por {n} y está respondiendo en la cancha.",
          {'motivador': "Cuando confías en un jugador de verdad, te lo devuelve en cancha.", 'elogioso': "Es un lujo entrenarlo. Ojalá siga en esta racha.",
           'ironico': "A veces uno pega alguna predicción, déjeme disfrutarla.", 'evasivo': "Que no pare ahora. Lo que cuenta es el próximo partido."}),
         ("Con {n} cumpliendo su pronóstico, ¿le pide todavía más?",
@@ -484,7 +481,7 @@ BANCO = {
           'humilde': "Con que mantenga esta humildad y entrega me alcanza.", 'diplomatico': "Paso a paso, cuidando que llegue fino a lo importante."}),
     ],
     'recuerdo_apuesta_mal': [
-        ("Hace cinco jornadas prometió que {n} la rompería y apenas lleva {cuantos} goles.",
+        ("Hace cinco jornadas apostó fuerte por {n}, y todavía no convence.",
          {'motivador': "Mantengo mi palabra. Sigo creyendo a muerte en él.", 'humilde': "Me pasé de optimista. Le cargué presión de más y lo asumo.",
           'agresivo': "No cumplió hasta ahora y sabe que tiene que espabilar.", 'evasivo': "Las cuentas se hacen al final del año, no cada cinco fechas."}),
         ("Le pasamos factura: apostó fuerte por {n} y todavía no arranca.",
@@ -574,7 +571,7 @@ _SALE = {'humilde': {'aficion': .4}, 'provocador': {'aficion': -.5}, 'agresivo':
          'motivador': {'plantel': 1}, 'elogioso': {'aficion': .3}, 'diplomatico': {'directiva': 1},
          'ironico': {'aficion': -.2}, 'evasivo': {'aficion': -.2}}
 _SEGUIMIENTO_N = {
-    'elogioso': {'n': 2, 'aficion': .2}, 'motivador': {'n': 2, 'plantel': 1}, 'humilde': {'n': 1, 'aficion': .2},
+    'elogioso': {'aficion': .2}, 'motivador': {'n': 2, 'plantel': 1}, 'humilde': {'n': 1, 'aficion': .2},
     'diplomatico': {'directiva': 1, 'n': 1}, 'provocador': {'n': 1, 'aficion': -.3}, 'agresivo': {'n': -3, 'aficion': -.2},
     'ironico': {'n': -1, 'aficion': .2}, 'evasivo': {'aficion': -.2},
 }
@@ -664,6 +661,11 @@ def asuntos(estado: dict) -> list:
     from alpha_football.posiciones import PUESTOS, puesto_de
     from alpha_football import tratos as T
     temp, out = T._temporada(estado), []
+    mercado = ((estado.get('datos_carrera') or {}).get('prensa') or {}).get('mercado') or {}
+    guinos = mercado.get('guinos') or {}
+    for nombre, guino in list(guinos.items()):
+        if isinstance(guino, (list, tuple)) and len(guino) == 2 and isinstance(guino[1], int) and guino[1] < temp:
+            del guinos[nombre]
     plantel = {j.nombre_completo: j for j in mi.jugadores}
 
     def pon(tema: str, clave: str, quien=None, companero=None, **datos) -> None:
@@ -703,7 +705,7 @@ def asuntos(estado: dict) -> list:
         rivales = _del_puesto(mi, h['puesto'], h['jugador'])
         ido = next((s for s in salen if s['puesto'] == h['puesto'] and s['jugador'] != h['jugador']), None)
         mejor = rivales[0] if rivales else None
-        datos = dict(n=_corto(h['jugador']), de='' if str(h['de']).startswith('Libre') else h['de'], puesto=h['puesto'], edad=j.edad, monto=dinero(h['monto']))
+        datos = dict(n=_corto(h['jugador']), de='' if str(h['de']).startswith('Libre') else h['de'], puesto=h['puesto'], edad=j.edad, monto=dinero(h['monto']) if h['monto'] > 0 else '')
         otro, extra = mejor, {}
         if ido is not None and ido['media'] >= h['media'] - 6:
             tema, otro, extra = 'reemplazo', None, {'otro': _corto(ido['jugador'])}
@@ -752,7 +754,7 @@ def asuntos(estado: dict) -> list:
                 if j_abs - int(reg.get('jornada_abs', j_abs) or 0) < JORNADAS_RECUERDO:
                     continue
                 j = plantel.get(nom_j)
-                if j is None:
+                if j is None or not j.disponible:
                     continue
                 dg = max(0, int(getattr(j, 'goles', 0) or 0) - int(reg.get('g0', 0) or 0))
                 dpj = max(0, int(getattr(j, 'partidos_jugados', 0) or 0) - int(reg.get('pj0', 0) or 0))
@@ -778,10 +780,26 @@ def asuntos(estado: dict) -> list:
             n_id = h_seg.get('n_id')
             otro_id = h_seg.get('otro_id')
             quien_obj = next((j for j in mi.jugadores if j.id == n_id), None) if n_id is not None else None
-            if tema_seg in ('pase_contra_ex', 'pase_gol_ex') and quien_obj is None:
-                continue
+            datos_seg = dict(h_seg.get('datos') or {})
+            if datos_seg.get('monto') in ('libre', 'sin gastar'):
+                datos_seg.pop('monto')
+            if not tema_seg.startswith(('pase_vendido_', 'pase_balance_')):
+                if (quien_obj is None or _corto(quien_obj.nombre_completo) != datos_seg.get('n') or
+                        (h_seg.get('nombre_completo') and quien_obj.nombre_completo != h_seg['nombre_completo'])):
+                    continue
+                if tema_seg == 'pase_contra_ex':
+                    liga_obj = estado.get('liga')
+                    _, rival_prox = SP._proximo_partido(liga_obj, mi, {e.id: e for e in liga_obj.equipos})
+                    if not quien_obj.disponible or getattr(rival_prox, 'nombre', None) != datos_seg.get('de'):
+                        continue
+                if tema_seg == 'pase_lesion':
+                    if quien_obj.lesion_dias <= 0:
+                        continue
+                    datos_seg['cuantos'] = str(quien_obj.lesion_dias)
+                elif not quien_obj.disponible:
+                    continue
             otro_obj = next((j for j in mi.jugadores if j.id == otro_id), None) if otro_id is not None else None
-            pon(tema_seg, f"seg|{h_seg['clave']}", quien_obj, otro_obj, **(h_seg.get('datos') or {}))
+            pon(tema_seg, f"seg|{h_seg['clave']}", quien_obj, otro_obj, **datos_seg)
     except Exception as e_seg:
         logger.error(f"prensa: no se pudieron leer hechos de seguimiento de pases: {e_seg}")
 
@@ -838,16 +856,6 @@ def _memoria(pr: dict) -> dict:
     return m
 
 
-def _tipo_memoria_frase(texto: str) -> str:
-    """Devuelve 'apuesta' o 'tiempo' si la respuesta deja un pronóstico recordable; '' si no."""
-    t = str(texto or '')
-    if _RE_APUESTA.search(t):
-        return 'apuesta'
-    if _RE_TIEMPO.search(t):
-        return 'tiempo'
-    return ''
-
-
 def pregunta(estado: dict, pr: dict, rueda: str, club: str) -> Optional[dict]:
     """La pregunta de mercado de esta rueda (siempre la misma para la misma rueda), o None. Un asunto no se repite en otra."""
     try:
@@ -858,14 +866,14 @@ def pregunta(estado: dict, pr: dict, rueda: str, club: str) -> Optional[dict]:
             azar = random.Random(f"{rueda}|{a['clave']}")
             marcas = {**a['datos'], 'club': club}
             sirven = []
-            for texto, respuestas in BANCO[a['tema']]:
+            for texto, respuestas, *promesas in BANCO[a['tema']]:
                 try:
-                    sirven.append((texto.format(**marcas), {k: v.format(**marcas) for k, v in respuestas.items()}))
+                    sirven.append((texto.format(**marcas), {k: v.format(**marcas) for k, v in respuestas.items()}, promesas[0] if promesas else {}))
                 except KeyError:            # le falta un dato (por ejemplo, llegó libre y no hay club de origen)
                     continue
             if not sirven:
                 continue
-            texto, respuestas = azar.choice(sirven)
+            texto, respuestas, promesas = azar.choice(sirven)
             hechas[a['clave']] = rueda
             for vieja in list(hechas)[:-RECUERDA]:
                 del hechas[vieja]
@@ -873,7 +881,7 @@ def pregunta(estado: dict, pr: dict, rueda: str, club: str) -> Optional[dict]:
             return {'texto': texto, 'respuestas': respuestas, 'usa_jugador': False,
                     'de': {'jugador': a['datos'].get('n', ''), 'jugador_id': a['n_id']} if propio else {},
                     'mercado': {'tema': a['tema'], 'n_id': a['n_id'], 'otro_id': a['otro_id'], 'n': a['datos'].get('n', ''),
-                                'quien': _entero(estado, a), 'clave': a['clave']}}
+                                'quien': _entero(estado, a), 'clave': a['clave'], 'promesas': promesas}}
     except Exception as e:
         logger.error(f"prensa: no se pudo armar la pregunta de mercado: {e}", exc_info=True)
     return None
@@ -982,7 +990,7 @@ def aplicar(estado: dict, conf: dict, tono: str, moral, popularidad, confianza) 
                 reg['cobrada'] = True
         elif m['tema'] in _TEMAS_MEMORIA and m.get('n_id') is not None:
             frase = ((conf.get('pregunta') or {}).get('respuestas') or {}).get(tono, '')
-            tipo_mem = _tipo_memoria_frase(frase)
+            tipo_mem = (m.get('promesas') or {}).get(tono, '')
             if tipo_mem:
                 j_nom = next((x for x in plantel if x.id == m.get('n_id')), None)
                 if j_nom is not None:
@@ -1035,4 +1043,7 @@ def pista(conf: dict, tono: str) -> list:
               (plantel < 0, "Riesgo: desanima al plantel"), (directiva < 0, "Riesgo: molesta a la directiva"), (aficion < 0, "Riesgo: molesta a la afición"),
               (guino < 1, f"{m['n']} pedirá menos sueldo"), (plantel > 0, "Anima al plantel"), (n > 0, f"Le gusta a {m['n']}"),
               (otro > 0, "Tranquiliza al del puesto"), (directiva > 0, "Le gusta a la directiva"), (aficion > 0, "Le gusta a la afición")]
+    promesa = (m.get('promesas') or {}).get(tono)
+    if promesa and m.get('n_id') is not None:
+        avisos.insert(0, (True, "La prensa recordará tu pronóstico" if promesa == 'apuesta' else "La prensa recordará tu paciencia"))
     return [texto for pasa, texto in avisos if pasa][:2]
