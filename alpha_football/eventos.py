@@ -615,12 +615,20 @@ def _evento(eid):
     return POR_ID.get(eid) or CH.POR_ID.get(eid)
 
 
+MAX_DECISIONES_ABIERTAS = 3        # con tantas sin responder no llega otra
+
+
+def decisiones_abiertas(estado: dict) -> list:
+    """Las decisiones sin responder (las charlas sueltas no cuentan)."""
+    return [m for m in C.bandeja(estado)
+            if (m.get('evento') or {}).get('resuelto', 0) is None
+            and not m['evento'].get('charla')
+            and (m.get('evento') or {}).get('id') != 'rescate_presidente']
+
+
 def pendiente(estado: dict) -> Optional[dict]:
-    """La decisión sin responder (las charlas sueltas no cuentan)."""
-    return next((m for m in C.bandeja(estado)
-                 if (m.get('evento') or {}).get('resuelto', 0) is None
-                 and not m['evento'].get('charla')
-                 and (m.get('evento') or {}).get('id') != 'rescate_presidente'), None)
+    """La decisión sin responder más nueva."""
+    return next(iter(decisiones_abiertas(estado)), None)
 
 
 def _candidatos(estado: dict, rng: random.Random, forzar: Optional[str] = None) -> list:
@@ -655,11 +663,14 @@ def _fmt(texto: str, estado: dict, prot: list) -> str:
 def sortear(estado: dict, rng: Optional[random.Random] = None, forzar: Optional[str] = None) -> Optional[dict]:
     """Sortea el evento de la jornada y envía su correo. `forzar`: id de evento (tests / depuración)."""
     azar = rng or random.Random()
-    if pendiente(estado) is not None:
+    abiertas = [m['evento'] for m in decisiones_abiertas(estado)]
+    if len(abiertas) >= MAX_DECISIONES_ABIERTAS:
         return None
     if not forzar and azar.random() >= (PROB_MAL if va_mal(estado) else PROB_BASE):
         return None
-    cands = _candidatos(estado, azar, forzar)
+    ids, ocupados = {a.get('id') for a in abiertas}, {i for a in abiertas for i in a.get('protagonistas') or []}
+    cands = [c for c in _candidatos(estado, azar, forzar)            # ni el mismo asunto ni quien ya espera respuesta
+             if c[0]['id'] not in ids and not ocupados & {j.id for j in c[1]}]
     if not cands:
         return None
     ev, prot, _peso = azar.choices(cands, weights=[c[2] for c in cands])[0]

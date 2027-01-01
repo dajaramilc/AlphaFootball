@@ -120,7 +120,13 @@ def test_la_jornada_no_decide_por_ti():
     m = EV.sortear(e, random.Random(1), forzar='rina')
     for s in range(5):
         EV.cierre_jornada(e, random.Random(s))
-    assert m['evento']['resuelto'] is None and EV.pendiente(e) is m
+    assert m['evento']['resuelto'] is None and m in EV.decisiones_abiertas(e)
+    for s in range(60):
+        EV.cierre_jornada(e, random.Random(s))
+    abiertas = [x['evento'] for x in EV.decisiones_abiertas(e)]
+    assert 1 < len(abiertas) <= EV.MAX_DECISIONES_ABIERTAS, abiertas      # una sin contestar no frena a las demás
+    quienes = [i for a in abiertas for i in a['protagonistas']]
+    assert len(set(quienes)) == len(quienes) and len({a['id'] for a in abiertas}) == len(abiertas)
     e['mi_equipo'].jugadores.remove(pol)                                  # se fue: ya no hay nada que decidir
     EV.cerrar_caducos(e)
     assert m['evento']['resuelto'] == -1
@@ -249,7 +255,7 @@ def test_plantel_sin_perfiles_no_rompe():
     ids = {m['evento']['id'] for m in C.bandeja(e) if m.get('evento')}
     assert not ids & {'rina', 'charla_lider', 'llega_tarde', 'rumor_oferta', 'entreno_extra', 'nostalgia',
                       'juvenil_deslumbra', 'mentor', 'hinchas'}
-    assert len(EV.noticias(e)) >= len([m for m in C.bandeja(e) if m.get('evento') and not m['evento'].get('charla')]) - 1
+    assert len(EV.noticias(e)) >= len([m for m in C.bandeja(e) if m.get('evento') and not m['evento'].get('charla')]) - EV.MAX_DECISIONES_ABIERTAS
 
 
 def _con_rina():
