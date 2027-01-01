@@ -223,6 +223,7 @@ def reiniciar_ligas(lista: Iterable) -> None:
                 j.goles = 0
                 j.goles_liga = 0
                 j.asistencias = 0
+                j.lujos = 0
                 j.partidos_jugados = 0
                 j.porterias_cero = 0
                 j.moral = max(70, j.moral)

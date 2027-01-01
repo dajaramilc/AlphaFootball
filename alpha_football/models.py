@@ -87,6 +87,7 @@ class Jugador:
     goles_liga: int = 0                # v0.5.0: goles en la liga actual (el total vive en `goles`)
     # --- Fase 3: desarrollo dinámico y valor de mercado ---
     asistencias: int = 0
+    lujos: int = 0                              # jugadas de fantasía que le salieron en la temporada
     partidos_jugados: int = 0
     promedio_nota: float = 0.0
     progreso_desarrollo: float = 0.0   # acumulador oculto; al llegar a 1.0 sube OVR
@@ -331,6 +332,7 @@ class Jugador:
                 goles=goles,
                 goles_liga=goles_liga,
                 asistencias=asistencias,
+                lujos=_entero_lim(datos.get("lujos", 0), 0, 999, 0),
                 partidos_jugados=partidos_jugados,
                 promedio_nota=promedio_nota,
                 progreso_desarrollo=progreso_desarrollo,

@@ -179,6 +179,7 @@ def desarrollar_plantilla_post_partido(
         j.goles += gp
         j.goles_liga += gp
         j.asistencias += ap
+        j.lujos = int(getattr(j, 'lujos', 0) or 0) + int((stats_partido or {}).get('lujos', {}).get(clave(j), 0) or 0)
         pj = max(1, j.partidos_jugados)
         j.promedio_nota = round(((j.promedio_nota * (pj - 1)) + nota) / pj, 2)
 

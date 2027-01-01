@@ -85,6 +85,8 @@ class EstadoPartido:
     estilos: dict = field(default_factory=dict)     # lado -> estilo cambiado SOLO para este partido
     reacciones: set = field(default_factory=set)    # (lado, qué) que la IA ya hizo
     planes: dict = field(default_factory=dict)      # lado -> órdenes cambiadas SOLO para este partido (ordenes.py)
+    lujos: dict = field(default_factory=dict)       # jid -> (lujos que salieron, que no) (fantasia.py)
+    lujos_vistos: set = field(default_factory=set)  # para no repetir el mismo truco en el partido
     capitanes: dict = field(default_factory=dict)   # lado -> su capitán (capitan.py); el bono vale mientras esté en la cancha
 
     @property
@@ -144,7 +146,8 @@ class EstadoPartido:
             energia=dict(self.energia), moral=dict(self.moral),
             envion=dict(self.envion), atajadas=dict(self.atajadas), ambiente=self.ambiente,
             posesion=dict(self.posesion), extra_lesion=set(self.extra_lesion), estilos=dict(self.estilos), reacciones=set(self.reacciones),
-            planes={k: dict(v) for k, v in self.planes.items()}, capitanes=dict(self.capitanes))
+            planes={k: dict(v) for k, v in self.planes.items()}, capitanes=dict(self.capitanes), lujos=dict(self.lujos),
+            lujos_vistos=set(self.lujos_vistos))
 
     def lado_de_equipo(self, equipo_id) -> Optional[str]:
         for lado, eid in self.ids_equipo.items():
@@ -206,6 +209,9 @@ def aplicar_evento(ctx: EstadoPartido, ev: dict) -> None:
         jid = clave(ev.get('jugador'))
         m = int(ev.get('minuto', 0) or 0)
         lado = ev.get('lado') or ctx.lado_de_equipo(ev.get('equipo_id'))
+        if ev.get('lujo'):
+            from alpha_football import fantasia
+            fantasia.aplicar(ctx, ev, m)
         if t == 'gol':
             ctx.goles[jid] = ctx.goles.get(jid, 0) + 1
             _sumar(ctx, jid, 'gol')
@@ -424,6 +430,7 @@ def stats_de_equipo(ctx: EstadoPartido, notas: dict, lado: str) -> dict:
     return {'jugaron': jugaron,
             'goles': {k: ctx.goles.get(k, 0) for k in jugaron},
             'asist': {k: ctx.asist.get(k, 0) for k in jugaron},
+            'lujos': {k: ctx.lujos.get(k, (0, 0))[0] for k in jugaron},
             'notas': {k: notas[k] for k in jugaron if k in notas},
             'minutos': {k: mins.get(k, 0) for k in jugaron},
             'amarillas': {k: ctx.amarillas.get(k, 0) for k in jugaron},

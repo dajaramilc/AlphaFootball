@@ -306,6 +306,10 @@ def armar(estado: dict, conf: dict, ctx: dict, pregunta_motivo: dict, clave_banc
             grupo, pct = _de_la_pelota(estado, resultado) if fase == 'post' else (None, 0)       # quién tuvo la pelota
             if grupo:
                 uno_de(BANCO_MEDIOS[grupo], dict(marcas, posesion=pct))
+            lujo = estado.get('lujo_partido') if fase == 'post' else None                      # los lujos del partido (fantasia.py)
+            if lujo and uno_de(BANCO_MEDIOS.get(f"lujo_{lujo['tema']}_{'mio' if lujo['mio'] else 'rival'}", []),
+                               dict(marcas, n=lujo['nombre'], truco=lujo['truco'], veces=lujo['veces'])) and lujo['mio']:
+                lista[-1].update(jugador=lujo['nombre'], jugador_id=lujo['id'])                # lo que digas le llega a él
             if len(lista) < total:
                 azar_propia = random.Random(f"{conf['clave']}:{fase}:propia")
                 rueda = pr['asientos'][str(conf['clave']) + ':' + str(fase)]

@@ -157,6 +157,8 @@ def fama(j: Any, equipo: Any = None, estado: Optional[dict] = None, ap: Optional
     base = _por_media(int(j.overall))
     club = tamano(equipo) * 0.12 if equipo is not None else 0
     temporada = min(8.0, _goles(j, equipo, ap) * 0.35 + int(getattr(j, 'asistencias', 0) or 0) * 0.2)
+    from alpha_football import fantasia
+    temporada += fantasia.fama(j)
     promesa = 4 if int(j.edad) <= 21 and int(j.overall) >= 76 else 0
     oro = 8 * min(2, ap['oro'].get(j.nombre_completo, 0))
     return _limitar(max(min(TOPE_VIVO, base + club + temporada + promesa + oro), historia(j)))
@@ -177,6 +179,8 @@ def carino(j: Any, equipo: Any, estado: Optional[dict] = None, _fama: Optional[i
     if pj:
         v += max(-12.0, min(15.0, (float(getattr(j, 'promedio_nota', 0) or 0) - 6.4) * 12)) * min(1.0, pj / 8)
     v += min(12.0, _goles(j, equipo, ap) * 0.8 + int(getattr(j, 'asistencias', 0) or 0) * 0.4)
+    from alpha_football import fantasia
+    v += fantasia.carino(j)
     if (getattr(j, 'canterano', '') or '') == equipo.nombre:
         v += 12
     if j is _capitan or (getattr(equipo, 'capitan', 0) or 0) == j.id:
@@ -201,7 +205,7 @@ def carino(j: Any, equipo: Any, estado: Optional[dict] = None, _fama: Optional[i
 
 def consejos(j: Any, equipo: Any, estado: Optional[dict] = None) -> dict:
     """{'fama': [(qué hacer, cuánto suma)], 'carino': [...]}: lo que le falta, de lo que más suma a lo que menos."""
-    from alpha_football import capitan
+    from alpha_football import capitan, fantasia
     from alpha_football.crecimiento import tamano
     ap = _apuntes(estado)
     goles, pases = _goles(j, equipo, ap), int(getattr(j, 'asistencias', 0) or 0)
@@ -209,6 +213,7 @@ def consejos(j: Any, equipo: Any, estado: Optional[dict] = None) -> dict:
     media, techo = int(j.overall), int(getattr(j, 'potencial', 0) or 0)
     f = [("ganar el Balón de Oro", 8 if media >= 86 and ap['oro'].get(j.nombre_completo, 0) < 2 else 0),
          ("goles y asistencias", 8 - goles * 0.35 - pases * 0.2 if ataca else 0),
+         ("jugadas de fantasía que salgan", fantasia.TOPE_FAMA - fantasia.fama(j) if fantasia.gusto(j) >= .15 else 0),
          ("fichar por un club más grande" if equipo is not None else "encontrar club", 12 - (tamano(equipo) * 0.12 if equipo is not None else 0)),
          ("subir un punto de media", _por_media(media + 1) - _por_media(media) if not techo or techo > media else 0)]
     c = []
@@ -218,6 +223,7 @@ def consejos(j: Any, equipo: Any, estado: Optional[dict] = None) -> dict:
         c = [("dejar de pedir la salida", 25 if getattr(j, 'pide_salir', False) else 0),
              ("jugar más y bien" if pj < 8 else "notas de 7,5 para arriba", 13 - lleva),
              ("goles y asistencias", 12 - goles * 0.8 - pases * 0.4 if ataca else 0),
+             ("jugadas de fantasía que salgan", fantasia.TOPE_CARINO - fantasia.carino(j) if fantasia.gusto(j) >= .15 else 0),
              ("ser el capitán", 8 if capitan.de(equipo) is not j else 0),
              ("estar más contento", 6 if int(getattr(j, 'moral', 70) or 0) < 40 and not getattr(j, 'pide_salir', False) else 0)]
     if historia(j) < LEYENDA and renombre(j) >= 60:
