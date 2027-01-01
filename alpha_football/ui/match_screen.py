@@ -1081,6 +1081,8 @@ def _cerrar_partido_vivo(estado: dict, match_mode: str, liga: Any, mi_equipo: An
             from alpha_football.desarrollo import desarrollar_plantilla_post_partido
             user_is_local = mi_equipo.id == local.id
             lu, lr = ('l', 'v') if user_is_local else ('v', 'l')
+            from alpha_football import fantasia
+            fantasia.tras_partido(estado, ctx, estado.get('sim_eventos', []), local, visitante, goles_l, goles_v)
             st_l, st_v = PCX.stats_de_equipo(ctx, notas, 'l'), PCX.stats_de_equipo(ctx, notas, 'v')
             if match_mode == 'copa':
                 # v3.8.0: en copa no se tocan las estadísticas de liga (van a copa['stats'])

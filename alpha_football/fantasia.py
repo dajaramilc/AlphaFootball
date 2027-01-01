@@ -198,7 +198,15 @@ def resumen(ctx: Any, eventos: list) -> list:
 
 def tras_partido(estado: dict, ctx: Any, eventos: list, local: Any, visitante: Any, gl: int, gv: int) -> Optional[dict]:
     """La noticia del lujo del partido del usuario (como mucho una) y lo que la prensa va a recordar:
-    estado['lujo_partido'] = {'tema', 'nombre', 'id', 'truco', 'mio', 'veces'}."""
+    estado['lujo_partido'] = {'tema', 'nombre', 'id', 'truco', 'mio', 'veces'}. Va antes de cerrar la jornada: los chats lo leen ahí."""
+    try:
+        return _tras_partido(estado, ctx, eventos, local, visitante, gl, gv)
+    except Exception as e:
+        logger.error(f"fantasia: no se pudo cerrar el partido: {e}", exc_info=True)
+        return None
+
+
+def _tras_partido(estado: dict, ctx: Any, eventos: list, local: Any, visitante: Any, gl: int, gv: int) -> Optional[dict]:
     estado.pop('lujo_partido', None)
     mi = estado.get('mi_equipo')
     if ctx is None or mi is None or mi.id not in (local.id, visitante.id) or not getattr(ctx, 'lujos', None):

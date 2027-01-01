@@ -223,12 +223,6 @@ def armar_datos(estado: dict, modo: str, local, visitante, gl: int, gv: int, ctx
     estado['postpartido'] = datos
     estado['postpartido_tab'] = 'calificaciones'
     estado['postpartido_scroll'] = 0
-    try:   # antes que la prensa: la rueda puede preguntar por los lujos
-        if (modo or 'liga') != 'amistoso':
-            from alpha_football import fantasia
-            fantasia.tras_partido(estado, ctx, eventos, local, visitante, gl, gv)
-    except Exception as e:
-        logger.error(f"lujos del post-partido: {e}")
     try:   # v0.4.23.0: la tensión de la prensa se gasta con el partido oficial y se ofrece la conferencia posterior
         if (modo or 'liga') != 'amistoso':
             from alpha_football import prensa

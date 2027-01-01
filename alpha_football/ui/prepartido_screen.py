@@ -99,6 +99,9 @@ def _simular_instantaneo(estado: dict, local: any, visitante: any) -> None:
         estado['prepartido_paso'] = 'resumen'
         estado['prepartido_scroll'] = 0
         goles_ev = [e for e in getattr(res, 'eventos', []) if e.get('tipo') == 'gol']
+        if match_mode in ('liga', 'copa'):
+            from alpha_football import fantasia
+            fantasia.tras_partido(estado, ctx, getattr(res, 'eventos', []), local, visitante, gl, gv)
         
         if match_mode == 'liga':
             liga = estado.get('liga')
