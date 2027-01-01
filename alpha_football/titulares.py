@@ -216,6 +216,87 @@ BANCO = {
     'dice_elogio_a': (("{q} elogia a {n}", "{q} se rinde ante {n}", "{q} saca la cara por {n}", "{q} pone a {n} por las nubes", "{q}: aplausos para {n}"), ("Elogios para {n}",)),
     'dice_evasivo': (("{q} evita responder", "{q} se sale por la tangente", "{q} esquiva la pregunta", "{q} juega al despiste", "{q} deja más dudas que respuestas"), ("{q} evita hablar",)),
     'dice_mercado': (("{q} habla del mercado", "{q} responde por el mercado", "{q} explica sus movimientos", "{q}, a examen por los fichajes", "{q} abre la carpeta de fichajes"), ("{q} habla del mercado",)),
+    # seguimiento de pases: qué pasó después del traspaso ({n} jugador, {a} club nuevo, {d}/{p} ex o reemplazado, {m} monto/valor, {x} costo, {v} cifra, {g} club)
+    'pase_debut': (
+        ("Debut de {n} en {a} tras llegar por {m}", "{n} estrena la camiseta de {a} ({m})", "{a} hace debutar a {n}, fichaje de {m}",
+         "Primera foto en cancha: {n} debuta con {a}", "Llegó por {m} y ya jugó: debut de {n} en {a}", "{n} juega sus primeros minutos en {a}",
+         "{a} presenta en acción a {n} ({m})", "Se rompió el hielo: {n} debutó en {a}"),
+        ("Debut de {n} en {a}", "{n} se estrena con {a}", "{n} debuta en {a} ({m})", "Estreno de {n} ({m})")),
+    'pase_primer_gol': (
+        ("Primer gol de {n} en {a} ({m})", "{n} se estrena como goleador de {a}", "Llegó por {m} y ya mojó: gol de {n} en {a}",
+         "{n} abre su cuenta goleadora en {a}", "Primer grito de {n} con la camiseta de {a}", "{a} celebra el primer gol de {n} ({m})",
+         "{n} ya paga su pase ({m}): primer gol en {a}", "Se destapó {n}: primer tanto en {a}"),
+        ("Primer gol de {n} en {a}", "{n} ya anota en {a}", "Gol de {n} en {a} ({m})", "{n} se estrena en {a}")),
+    'pase_doblete': (
+        ("Doblete de {n} en {a}: {v} goles del fichaje ({m})", "{n} se luce con {v} goles en {a}", "Festival de {n} ({m}): {v} goles para {a}",
+         "{a} festeja el fichaje: {v} goles de {n}", "Noche grande de {n} en {a}: {v} tantos", "{n} empieza a pagar los {m} con {v} goles en {a}",
+         "{n} desata la fiesta en {a} con {v} goles", "Show del refuerzo: {n} mete {v} en {a}"),
+        ("Doblete de {n} en {a}", "{n}: {v} goles en {a}", "{n} brilla en {a} ({m})", "Show de {n} en {a}")),
+    'pase_sequia': (
+        ("{n} lleva {v} partidos sin marcar en {a}", "Pólvora mojada: {n} ({m}), {v} fechas sin gol en {a}", "Preocupación en {a}: {n} suma {v} partidos en cero",
+         "Llegó por {m} y no moja: {n}, {v} juegos sin gol", "{a} espera el gol de {n}: van {v} partidos", "Sequía de {n} en {a}: {v} encuentros sin celebrar",
+         "El arco se le cerró a {n} en {a} ({v} fechas)", "{n} ({m}) todavía no despega en {a}"),
+        ("{n}: {v} sin gol en {a}", "Sequía de {n} en {a}", "{n} no marca en {a}", "{n} sigue en cero ({a})")),
+    'pase_revalorizado': (
+        ("Negocio redondo en {a}: {n} ya vale {m}", "{n} se dispara en {a}: ahora vale {m}", "Acierto de {a}: {n} sube su valor a {m}",
+         "Costó {x} y ya vale {m}: {n} brilla en {a}", "Buen ojo de {a}: {n} pasa a valer {m}", "{n} multiplica su precio en {a}: {m}",
+         "Fichaje rentable: {n} ya cotiza en {m} en {a}", "En {a} sonríen: {n} vale ahora {m}"),
+        ("{n} ya vale {m} en {a}", "{n} sube a {m} ({a})", "Acierto en {a}: {n} ({m})", "{n} vale más en {a}")),
+    'pase_devaluado': (
+        ("Mal negocio en {a}: {n} cae a {m}", "Costó {x} y hoy vale {m}: baja el precio de {n}", "En {a} hacen cuentas: {n} se desploma a {m}",
+         "{n} pierde valor en {a} y baja a {m}", "Números en rojo en {a}: {n} ya vale {m}", "De {x} a {m}: el pase de {n} no sale a cuenta",
+         "Precio a la baja: {n} cae a {m} en {a}", "Dolor de cabeza en {a}: {n} cuesta ahora {m}"),
+        ("{n} baja a {m} en {a}", "{n} cae a {m} ({a})", "Baja el valor de {n}", "Mal negocio: {n} ({a})")),
+    'pase_suplente': (
+        ("{n} suma {v} partidos en el banco de {a}", "Costó {m} y no juega: {n}, {v} fechas suplente en {a}", "{a} tiene sentado a {n}: van {v} partidos",
+         "Banca fría para {n} en {a} ({v} seguidos)", "{n} ({m}) ve todo desde el banco de {a}", "¿Y el refuerzo? {n} lleva {v} partidos sin entrar",
+         "{a} deja a {n} {v} partidos sin minutos", "{n} pide pista en {a} tras {v} bancos seguidos"),
+        ("{n}: {v} bancos en {a}", "{n}, suplente en {a}", "{n} no juega en {a}", "Banca para {n} ({a})")),
+    'pase_lesion': (
+        ("Mala suerte en {a}: {n} ({m}) se lesiona al llegar", "Recién llegado y roto: {n} cae en {a}", "{n} cambia el debut por la camilla en {a}",
+         "Golpe para {a}: su fichaje {n} estará {v} días fuera", "Enfermería exprés: {n} ({m}) se lesiona en {a}", "Ni desempacó: {n} es baja {v} días en {a}",
+         "Arranque torcido en {a}: se lesiona {n}", "Parte médico en {a}: {n} cae al llegar"),
+        ("{n} se lesiona en {a}", "Baja de {n} en {a}", "{n} cae al llegar ({a})", "Enfermería: {n} ({a})")),
+    'pase_contra_ex': (
+        ("Morbo en puerta: {n} ({a}) se mide a su ex, {p}", "Reencuentro caliente: {n} enfrenta a {p} con {a}", "{n} vuelve a ver a {p}, ahora con {a}",
+         "Duelo con historia: {n} juega contra {p}", "{a} pone a {n} frente a su pasado en {p}", "Salió por {m} y ahora {n} choca con {p}",
+         "Todas las miradas en {n}: {a} contra {p}", "Cara a cara con el pasado: {n} ante {p}"),
+        ("{n} ante {p} con {a}", "{n} enfrenta a su ex", "{n} juega ante {p}", "Duelo de {n} ante su ex")),
+    'pase_gol_ex': (
+        ("Ley del ex: {n} le marca a {p} con {a}", "No perdona: {n} vacuna a su ex {p} para {a}", "{n} le hace gol a {p} con la camiseta de {a}",
+         "Salió por {m} y cobró: {n} le anota a {p}", "Sin perdón: {n} ({a}) amarga a su ex {p}", "Gol con dedicatoria: {n} marca a {p} en {a}",
+         "{p} sufre a su ex: gol de {n} para {a}", "El pasado pega fuerte: {n} castiga a {p}"),
+        ("Ley del ex: {n} en {a}", "{n} le marca a su ex", "{n} vacuna a {p}", "Gol de {n} a su ex")),
+    'pase_vendido_brilla': (
+        ("Lo dejaron ir por {m} y {n} la rompe en {a}", "Arrepentimiento: {n} brilla en {a} ({v} goles)", "{n} explota en {a} tras salir por {m}",
+         "En {a} aplauden: {n} brilla y suma {v} goles", "Venta cara de digerir: {n} vuela en {a}", "Salió por {m} y hoy {n} es figura en {a}",
+         "{n} demuestra en {a} lo que se dejaron escapar", "Fiesta en {a} con {n}, el vendido por {m}"),
+        ("{n} brilla en {a} ({m})", "{n} la rompe en {a}", "Figura en {a}: {n}", "{n} explota en {a}")),
+    'pase_vendido_fracasa': (
+        ("{n} no arranca en {a} tras salir por {m}", "Buena venta: {n} ({m}) sufre en {a}", "En {a} no encuentran al {n} que costó {m}",
+         "Le cuesta a {n} en {a} tras irse por {m}", "Suspiro de alivio: {n} se apaga en {a}", "Negocio bien vendido: {n} no despega en {a}",
+         "{n} ({m}) decepciona en su etapa en {a}", "Pólvora fría: {n} la pasa mal en {a}"),
+        ("{n} fracasa en {a}", "{n} no despega en {a}", "{n} sufre en {a} ({m})", "Mal paso de {n} en {a}")),
+    'pase_reemplazo_rinde': (
+        ("{n} ({m}) hace olvidar a {d} en {a}", "Relevo de lujo en {a}: {n} cumple por {d}", "Nadie extraña a {d}: {n} rinde en {a}",
+         "{a} acertó el relevo: {n} llena el hueco de {d}", "Llegó por {m} y responde: {n} borra la sombra de {d}", "Reemplazo aprobado: {n} brilla en {a}",
+         "{n} se adueña del puesto de {d} en {a}", "Buen cambio en {a}: {n} rinde más que {d}"),
+        ("{n} responde en {a}", "{n} cumple en {a} ({m})", "Acierto en {a}: {n}", "Buen relevo: {n} ({a})")),
+    'pase_reemplazo_falla': (
+        ("A {n} ({m}) le pesa el lugar de {d} en {a}", "Extrañan a {d} en {a}: {n} no rinde", "Relevo en deuda: {n} no cubre a {d} en {a}",
+         "{n} no despega en {a} y crece la sombra de {d}", "Costó {m} y no convence: {n} sufre en {a}", "Falla el reemplazo en {a}: {n} debe mucho",
+         "En {a} miran atrás: {n} no reemplaza a {d}", "Cuenta pendiente en {a}: {n} sigue lejos de {d}"),
+        ("{n} en deuda en {a}", "{n} no convence en {a}", "Pesa el relevo a {n}", "Falla {n} en {a} ({m})")),
+    'pase_balance_mitad': (
+        ("Balance de mitad de año en {g}: {v} fichajes ({m})", "A mitad de curso: examen al mercado de {g} ({m})", "Notas del mercado de {g}: {v} caras nuevas",
+         "{g} pasa revista a sus {v} refuerzos ({m})", "Medio camino en {g}: así rinden los {v} fichajes", "Lupa al mercado de {g}: {m} en {v} nombres",
+         "¿Acertó {g}? Balance de sus {v} fichajes", "Mitad de temporada: así le va al mercado de {g}"),
+        ("Balance de {g}: {m}", "Mercado de {g} ({v})", "Examen a {g}: {m}", "Notas de {g} ({m})")),
+    'pase_balance_cierre': (
+        ("Balance final en {g}: {v} fichajes por {m}", "Cierre de temporada: nota al mercado de {g} ({m})", "Cuentas claras en {g}: balance de sus {v} refuerzos",
+         "Veredicto final para los {v} fichajes de {g}", "Fin de curso en {g}: así rindieron los {m}", "{g} cierra el año y pasa factura a sus fichajes",
+         "¿Valieron los {m}? Balance final de {g}", "Nota final al mercado de {g}: {v} caras nuevas"),
+        ("Balance final de {g}", "Cierre de {g}: {m}", "Veredicto de {g} ({m})", "Mercado final de {g}")),
 }
 
 

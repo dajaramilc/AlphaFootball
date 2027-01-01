@@ -837,6 +837,11 @@ def _temporada(estado: dict, rng) -> int:
     return noticias_temporada.generar(estado, rng)
 
 
+def _seguimiento_pases(estado: dict, rng) -> int:
+    from alpha_football import seguimiento_pases
+    return seguimiento_pases.publicar_jornada(estado, rng)
+
+
 def generar_jornada(estado: dict, rng=None) -> int:
     """Publica las noticias de la jornada que se acaba de cerrar. Devuelve cuántas publicó."""
     if not estado.get('liga') or not estado.get('mi_equipo'):
@@ -849,7 +854,7 @@ def generar_jornada(estado: dict, rng=None) -> int:
         return 0
     total = 0
     for generador in (_titulos, _resultados, _casas, _cuentas_pendientes, _lesiones, _promesas, _candidatos_balon, _candidatos_sudamericano,
-                      _records, _polemico, _transferibles, _no_ven, _logros, _temporada):
+                      _records, _polemico, _transferibles, _no_ven, _logros, _temporada, _seguimiento_pases):
         try:
             total += int(generador(estado, rng) or 0)
         except Exception as e:
@@ -1023,6 +1028,11 @@ def _cierre_club_propio(estado: dict, liga, movimientos, kw: dict) -> int:
     return club_propio.noticia_ascenso(estado, movimientos, kw)
 
 
+def _cierre_balance_pases(estado: dict, liga, kw: dict) -> int:
+    from alpha_football import seguimiento_pases
+    return seguimiento_pases.publicar_cierre(estado, kw)
+
+
 def _pasos_cierre(estado: dict, temporada, pasos) -> int:
     """Corre cada paso del cierre en su propio try, con la temporada que se cierra (no la que ya subió)."""
     liga = estado.get('liga')
@@ -1048,7 +1058,8 @@ def generar_cierre_temporada(estado: dict, temporada, campeon_liga, campeones_co
     Se publican con la temporada que se cierra aunque el contador ya haya subido. Hay que llamarla con la tabla
     final todavía intacta (antes de intercambiar los clubes entre divisiones); los ascensos y descensos pueden venir
     después con `generar_cierre_movimientos`. Devuelve cuántas publicó."""
-    pasos = [(_cierre_campeones, (campeon_liga, campeones_copas)), (_cierre_equipo_del_anio, ()), (_cierre_camisetas, ())]
+    pasos = [(_cierre_campeones, (campeon_liga, campeones_copas)), (_cierre_equipo_del_anio, ()), (_cierre_camisetas, ()),
+             (_cierre_balance_pases, ())]
     if movimientos is not None:
         pasos.insert(1, (_cierre_movimientos, (movimientos,)))
         pasos.append((_cierre_club_propio, (movimientos,)))

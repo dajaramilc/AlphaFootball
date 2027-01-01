@@ -679,6 +679,8 @@ def responder(estado: dict, conferencia: Optional[dict] = None, tono: str = 'hum
         P._marcar_hecha(estado, conf['clave'], fase)
         if contradice:
             _repreguntar(conf)
+        elif del_mercado:
+            prensa_mercado.repreguntar(estado, conf, tono)
         return conf['respuesta']
     except Exception as e:
         logger.error(f"prensa: no se pudo responder la conferencia: {e}", exc_info=True)
