@@ -51,6 +51,7 @@ ATAJOS = {
     'ojeador_screen': "Tab Sección · ← → Informe · Enter Fichar · V Ficha · F Favorito · H Ayuda · ESC Volver",
     'objetivos_screen': "Tab Pestaña · I Reglas · H Ayuda · ESC Volver",
     'correo_screen': "↑ ↓ Mensaje · Enter Ir / Decidir · → Responder · V Ficha · RePág AvPág Texto · O Opciones · H Ayuda · ESC Volver",   # v0.4.27.0
+    'chat_screen': "↑ ↓ Persona · Enter Responder / Ir · ← → Respuesta · V Ficha · Supr Borrar chat · RePág AvPág Conversación · O Opciones · H Ayuda · ESC Volver",
     'notificaciones_screen': "Flechas Elegir · Enter Abrir · V Ficha · O Opciones · H Ayuda · ESC Volver",   # v0.4.10.0
     'noticias_screen': "↑ ↓ Noticia · RePág AvPág Saltar · Enter Ver ficha / Ir al botón · F Favorito (en la ficha) · O Opciones · H Ayuda · ESC Volver",   # v0.4.27.0
     'despido_screen': "← → Club · Enter Aceptar · H Ayuda",
@@ -168,8 +169,10 @@ def texto_teclado(nombre_pantalla: str, estado: dict) -> str:
             return CONTRATO_DT[_modo_contrato(estado)]
         if nombre_pantalla == 'plantilla_screen':
             return PLANTILLA.get(_parte_plantilla(estado), ATAJOS['plantilla_screen'])
-        if nombre_pantalla in DE_NEGOCIACIONES and estado.get('ficha_mercado'):
+        if (nombre_pantalla in DE_NEGOCIACIONES or nombre_pantalla == 'chat_screen') and estado.get('ficha_mercado'):
             return "F Favorito · Flechas Mover · Enter Elegir · H Ayuda · ESC Cerrar"
+        if nombre_pantalla == 'chat_screen' and estado.get('chat_borrar'):
+            return "← → Elegir · Enter Aceptar · H Ayuda · ESC Cancelar"
         if nombre_pantalla == 'buscador_screen' and estado.get('filtros_abierto'):
             return "Clic Campo · 0-9 Escribir · Tab Siguiente · Enter Aplicar · H Ayuda · ESC Cerrar"
         if nombre_pantalla == 'otras_ligas_screen' and estado.get('otras_ligas_copas'):
