@@ -34,7 +34,7 @@ def _mundo():
 
 
 def test_catalogo():
-    assert len(CH.DECISIONES) == 40 and len(CH.CHARLAS) == 30
+    assert len(CH.DECISIONES) == 40 and len(CH.CHARLAS) == 33
     ids = [ev['id'] for ev in CH.DECISIONES + CH.CHARLAS]
     assert len(set(ids)) == 70 and not set(ids) & set(EV.POR_ID)
     quienes = {ev['quien'] for ev in CH.DECISIONES}
@@ -203,13 +203,13 @@ def test_cierre_de_jornada_y_json():
     assert d['chat']['n'] == 15 and d['chat']['foto']
 
 
-def test_visto_de_contacto_sin_jugador_mueve_moral():
+def test_visto_de_contacto_sin_jugador_no_le_cuesta_a_nadie():
     e = _mundo()
     ev = next(x for x in CH.CHARLAS if x['quien'] == 'utilero')
     m = CH.enviar(e, ev, [], random.Random(1), charla=True)
     antes = sum(j.moral for j in e['mi_equipo'].jugadores)
     EV.resolver_pendientes(e, random.Random(1))
-    assert sum(j.moral for j in e['mi_equipo'].jugadores) == antes - 1
+    assert sum(j.moral for j in e['mi_equipo'].jugadores) == antes
     assert m['evento']['resuelto'] == -1 and not EV.noticias(e)
 
 
