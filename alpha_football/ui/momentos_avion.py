@@ -38,6 +38,7 @@ CINTA = 7550
 # geometría de los últimos 4 escalones en el plano 3 (tierra firme en x=470, sube=0)
 PASOS_FIN = 4
 PASO_X, PASO_Y = 64, 52
+COLA_X = 760            # lo que sigue el avión hacia atrás en el plano 3: se sale del cuadro aunque la cámara se aleje
 ESC_X0, ESC_H0 = 470 - PASOS_FIN * PASO_X, PASOS_FIN * PASO_Y
 
 # poses propias del fichaje
@@ -328,7 +329,18 @@ def _fuselaje_puerta_lado(c: Toma, club: Any, grande: bool) -> pygame.Surface:
     esc = U.V.insignia(club, 94 if grande else 66)
     s.blit(esc, esc.get_rect(center=(394, 224)))
     pygame.draw.lines(s, TINTA, False, casco, 8)
-    return s
+
+    # el resto del avión hacia la cola: la misma chapa, con sus uniones y ventanillas
+    todo = pygame.Surface((w + COLA_X, h), pygame.SRCALPHA)
+    todo.blit(pygame.transform.scale(s.subsurface((8, 0, 40, h)), (COLA_X + 8, h)), (0, 0))
+    todo.blit(s, (COLA_X + 8, 0), (8, 0, w - 8, h))
+    for x in range(COLA_X + 6, 0, -82):
+        if (COLA_X + 6 - x) // 82 % 4 == 3:
+            pygame.draw.line(todo, (176, 184, 204), (x, arriba + 6), (x, abajo - 6), 2)
+            continue
+        pygame.draw.rect(todo, TINTA, (x - 16, 152, 32, 42), border_radius=12)
+        pygame.draw.rect(todo, (255, 228, 154) if grande else (104, 146, 206), (x - 11, 157, 22, 32), border_radius=8)
+    return todo
 
 
 def _escalera_frente(c: Toma, grande: bool) -> pygame.Surface:
@@ -599,8 +611,8 @@ def _plano_saludo(e: Any, c: Toma, t: float, luz: str, grande: bool, agarra, _ca
     _pintar_cielo(c, luz, grande, .30)
 
     # tramo delantero del avión con su puerta abierta justo sobre el arranque de los escalones
-    fus_lado = c.capa(('fuselaje_lado_v2', c.uno, c.dos, e.club.nombre, grande), lambda: _fuselaje_puerta_lado(c, e.club, grande))
-    c.imagen(fus_lado, -285, SUELO - 220, 1.0, 0, 'bottomleft')
+    fus_lado = c.capa(('fuselaje_lado_v3', c.uno, c.dos, e.club.nombre, grande), lambda: _fuselaje_puerta_lado(c, e.club, grande))
+    c.imagen(fus_lado, -285 - COLA_X, SUELO - 220, 1.0, 0, 'bottomleft')
     esc_t = c.capa(('escalera_tierra_fichaje', _color_club(c), grande), lambda: _escalera_tierra(c, grande))
     c.imagen(esc_t, 20, SUELO + 16, 1.0, 0, 'bottomleft')
 
