@@ -216,6 +216,7 @@ BANCO = {
     'dice_elogio_a': (("{q} elogia a {n}", "{q} se rinde ante {n}", "{q} saca la cara por {n}", "{q} pone a {n} por las nubes", "{q}: aplausos para {n}"), ("Elogios para {n}",)),
     'dice_evasivo': (("{q} evita responder", "{q} se sale por la tangente", "{q} esquiva la pregunta", "{q} juega al despiste", "{q} deja más dudas que respuestas"), ("{q} evita hablar",)),
     'dice_mercado': (("{q} habla del mercado", "{q} responde por el mercado", "{q} explica sus movimientos", "{q}, a examen por los fichajes", "{q} abre la carpeta de fichajes"), ("{q} habla del mercado",)),
+    'dice_rendimiento': (("{q} analiza el rendimiento", "{q} responde por el nivel de sus jugadores", "{q} habla del rendimiento individual", "{q} comenta las actuaciones"), ("{q} analiza el nivel",)),
     # seguimiento de pases: qué pasó después del traspaso ({n} jugador, {a} club nuevo, {d}/{p} ex o reemplazado, {m} monto/valor, {x} costo, {v} cifra, {g} club)
     'pase_debut': (
         ("Debut de {n} en {a} tras llegar por {m}", "{n} estrena la camiseta de {a} ({m})", "{a} hace debutar a {n}, fichaje de {m}",
@@ -228,10 +229,10 @@ BANCO = {
          "{n} ya paga su pase ({m}): primer gol en {a}", "Se destapó {n}: primer tanto en {a}"),
         ("Primer gol de {n} en {a}", "{n} ya anota en {a}", "Gol de {n} en {a} ({m})", "{n} se estrena en {a}")),
     'pase_doblete': (
-        ("Doblete de {n} en {a}: {v} goles del fichaje ({m})", "{n} se luce con {v} goles en {a}", "Festival de {n} ({m}): {v} goles para {a}",
+        ("{s} de {n} en {a}: {v} goles ({m})", "{n} se luce con {v} goles en {a}", "Festival de {n} ({m}): {v} goles para {a}",
          "{a} festeja el fichaje: {v} goles de {n}", "Noche grande de {n} en {a}: {v} tantos", "{n} empieza a pagar los {m} con {v} goles en {a}",
          "{n} desata la fiesta en {a} con {v} goles", "Show del refuerzo: {n} mete {v} en {a}"),
-        ("Doblete de {n} en {a}", "{n}: {v} goles en {a}", "{n} brilla en {a} ({m})", "Show de {n} en {a}")),
+        ("{s} de {n} en {a}", "{n}: {v} goles en {a}", "{n} brilla en {a} ({m})", "Show de {n} en {a}")),
     'pase_sequia': (
         ("{n} lleva {v} partidos sin marcar en {a}", "Pólvora mojada: {n} ({m}), {v} fechas sin gol en {a}", "Preocupación en {a}: {n} suma {v} partidos en cero",
          "Llegó por {m} y no moja: {n}, {v} juegos sin gol", "{a} espera el gol de {n}: van {v} partidos", "Sequía de {n} en {a}: {v} encuentros sin celebrar",
@@ -268,8 +269,8 @@ BANCO = {
          "{p} sufre a su ex: gol de {n} para {a}", "El pasado pega fuerte: {n} castiga a {p}"),
         ("Ley del ex: {n} en {a}", "{n} le marca a su ex", "{n} vacuna a {p}", "Gol de {n} a su ex")),
     'pase_vendido_brilla': (
-        ("Lo dejaron ir por {m} y {n} la rompe en {a}", "Arrepentimiento: {n} brilla en {a} ({v} goles)", "{n} explota en {a} tras salir por {m}",
-         "En {a} aplauden: {n} brilla y suma {v} goles", "Venta cara de digerir: {n} vuela en {a}", "Salió por {m} y hoy {n} es figura en {a}",
+        ("Lo dejaron ir por {m} y {n} la rompe en {a}", "Arrepentimiento: {n} brilla en {a}", "{n} explota en {a} tras salir por {m}",
+         "En {a} aplauden el nivel de {n}", "Venta cara de digerir: {n} vuela en {a}", "Salió por {m} y hoy {n} es figura en {a}",
          "{n} demuestra en {a} lo que se dejaron escapar", "Fiesta en {a} con {n}, el vendido por {m}"),
         ("{n} brilla en {a} ({m})", "{n} la rompe en {a}", "Figura en {a}: {n}", "{n} explota en {a}")),
     'pase_vendido_fracasa': (
@@ -288,14 +289,14 @@ BANCO = {
          "En {a} miran atrás: {n} no reemplaza a {d}", "Cuenta pendiente en {a}: {n} sigue lejos de {d}"),
         ("{n} en deuda en {a}", "{n} no convence en {a}", "Pesa el relevo a {n}", "Falla {n} en {a} ({m})")),
     'pase_balance_mitad': (
-        ("Balance de mitad de año en {g}: {v} fichajes ({m})", "A mitad de curso: examen al mercado de {g} ({m})", "Notas del mercado de {g}: {v} caras nuevas",
-         "{g} pasa revista a sus {v} refuerzos ({m})", "Medio camino en {g}: así rinden los {v} fichajes", "Lupa al mercado de {g}: {m} en {v} nombres",
-         "¿Acertó {g}? Balance de sus {v} fichajes", "Mitad de temporada: así le va al mercado de {g}"),
+        ("Balance de mitad de año en {g}: {v} {s} ({m})", "A mitad de curso: examen al mercado de {g} ({m})", "Notas del mercado de {g}: {v} {s}",
+         "{g} pasa revista a su mercado ({m})", "Medio camino en {g}: examen a las incorporaciones", "Lupa al mercado de {g}: {m} en {v} {s}",
+         "¿Acertó {g}? Balance de su mercado", "Mitad de temporada: así le va al mercado de {g}"),
         ("Balance de {g}: {m}", "Mercado de {g} ({v})", "Examen a {g}: {m}", "Notas de {g} ({m})")),
     'pase_balance_cierre': (
-        ("Balance final en {g}: {v} fichajes por {m}", "Cierre de temporada: nota al mercado de {g} ({m})", "Cuentas claras en {g}: balance de sus {v} refuerzos",
-         "Veredicto final para los {v} fichajes de {g}", "Fin de curso en {g}: así rindieron los {m}", "{g} cierra el año y pasa factura a sus fichajes",
-         "¿Valieron los {m}? Balance final de {g}", "Nota final al mercado de {g}: {v} caras nuevas"),
+        ("Balance final en {g}: {v} {s} por {m}", "Cierre de temporada: nota al mercado de {g} ({m})", "Cuentas claras en {g}: balance de su mercado",
+         "Veredicto final para el mercado de {g}", "Fin de curso en {g}: el mercado a examen ({m})", "{g} cierra el año y pasa factura a su mercado",
+         "¿Valieron los {m}? Balance final de {g}", "Nota final al mercado de {g}: {v} {s}"),
         ("Balance final de {g}", "Cierre de {g}: {m}", "Veredicto de {g} ({m})", "Mercado final de {g}")),
     # rendimiento individual: señalar al que no rinde o celebrar al imparable (8 formas y 3 cortas)
     'rendimiento_mal': (
@@ -376,6 +377,10 @@ def texto_semilla(datos: dict) -> str:
 
 def elegir(estado: dict, clave: str, jugador: Any = None, cortos: Optional[dict] = None, pre: str = '', **datos) -> str:
     formas, cortas = BANCO[clave]
+    if clave == 'pase_doblete':
+        datos['s'] = 'Doblete' if int(datos.get('v', 2)) == 2 else 'Triplete' if int(datos.get('v', 2)) == 3 else 'Festival'
+    elif clave in ('pase_balance_mitad', 'pase_balance_cierre'):
+        datos['s'] = 'fichaje' if int(datos.get('v', 0)) == 1 else 'fichajes'
     return escoger(estado, clave, formas, cortas, jugador, cortos, pre, **datos)
 
 

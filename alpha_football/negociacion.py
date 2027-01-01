@@ -747,6 +747,11 @@ def registrar_pase(estado: dict, jugador, de: str, a: str, monto: int, propio: b
             'media': int(getattr(jugador, 'overall', 0) or 0),
             'de': str(de), 'a': str(a), 'monto': int(monto or 0), 'propio': bool(propio), **({'cantera': True} if cantera else {}),
         })
+        try:
+            from alpha_football import seguimiento_pases
+            seguimiento_pases.registrar_base(estado, hist[-1], jugador)
+        except Exception as e:
+            logger.error(f"No se pudo guardar la base del seguimiento del pase: {e}")
         if not str(a).startswith('Libre'):   # cambió de club: no se mueve otra vez en esta ventana
             from alpha_football.market import clave_ventana_traspaso
             jugador.ventana_traspaso = clave_ventana_traspaso(

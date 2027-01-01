@@ -102,8 +102,8 @@ def test_banco_cantidad_longitudes_y_tonos():
         assert len(PR.BANCO[tema]) >= 4, (tema, len(PR.BANCO[tema]))
     for tema, grupo in PR.BANCO.items():
         assert tema in PR.EFECTOS, tema
-        assert len({t for t, _r in grupo}) == len(grupo), f"pregunta repetida en {tema}"
-        for texto, respuestas in grupo:
+        assert len({t for t, _r, *_ in grupo}) == len(grupo), f"pregunta repetida en {tema}"
+        for texto, respuestas, *_ in grupo:
             assert '—' not in texto, texto
             assert len(respuestas) == 4 and set(respuestas) <= set(P.TONOS), (tema, texto)
             assert len(texto.format(**largos)) <= 150, (tema, len(texto.format(**largos)), texto)
@@ -337,10 +337,10 @@ def test_memoria_del_banquillo_por_los_dos_lados():
     conf = P.evaluar_pre(e, loc, vis, 'liga')
     q_mal = {
         'texto': "¿Por qué insiste con él?",
-        'respuestas': {'agresivo': "Si no despierta, va al banco sin discusión."},
+        'respuestas': {'agresivo': "Va al banco sin discusión."},
         'usa_jugador': False, 'medio': conf['medios'][0], 'periodista': 'Test', 'recuerda': '',
         'rendimiento': {'tema': 'titular_flojo', 'n_id': j.id, 'otro_id': None, 'n': j.apellido,
-                        'rueda': f"{conf['clave']}:pre", 'partido_clave': conf['clave'], 'fase': 'pre'},
+                        'rueda': f"{conf['clave']}:pre", 'partido_clave': conf['clave'], 'fase': 'pre', 'promesas': {'agresivo': 'va_banco'}},
     }
     conf['preguntas'][1] = q_mal
     assert "Prometes dejarlo en el banco" in PR.pista({'pregunta': q_mal}, 'agresivo')
@@ -350,7 +350,9 @@ def test_memoria_del_banquillo_por_los_dos_lados():
     # Viaje por JSON y sigue en titulares en el siguiente partido -> salta memoria_puso_titular incluso en enfriamiento
     e['datos_carrera'] = json.loads(json.dumps(e['datos_carrera']))
     pr = E._datos(e)
-    q_mem = PR.pregunta(e, pr, 'otro_partido:pre', mi.nombre, 'pre', None)
+    assert not any(a['es_memoria'] for a in PR.asuntos(e, 'pre', None, pr, 'otro_partido:pre'))
+    e['postpartido'] = {'equipos': (mi, _otro(e)), 'filas_l': [{'nombre': j.nombre_completo, 'entro': None}]}
+    q_mem = PR.pregunta(e, pr, 'otro_partido:post', mi.nombre, 'post', None)
     assert q_mem is not None and q_mem['rendimiento']['tema'] == 'memoria_puso_titular', q_mem
     pop_antes = F.popularidad(e)
     conf_m = dict(conf, clave='otro_partido', pregunta=q_mem, preguntas=[q_mem], i=0, respuesta=None, dadas=[], acum=None)
@@ -373,7 +375,7 @@ def test_memoria_del_banquillo_por_los_dos_lados():
         'respuestas': {'elogioso': "Confío en su calidad. Sigue siendo titular en mi equipo."},
         'usa_jugador': False, 'medio': conf2['medios'][0], 'periodista': 'Test', 'recuerda': '',
         'rendimiento': {'tema': 'titular_flojo', 'n_id': j2.id, 'otro_id': None, 'n': j2.apellido,
-                        'rueda': f"{conf2['clave']}:pre", 'partido_clave': conf2['clave'], 'fase': 'pre'},
+                        'rueda': f"{conf2['clave']}:pre", 'partido_clave': conf2['clave'], 'fase': 'pre', 'promesas': {'elogioso': 'sigue_titular'}},
     }
     conf2['preguntas'][1] = q_def
     assert "Prometes que siga titular" in PR.pista({'pregunta': q_def}, 'elogioso')
@@ -382,7 +384,9 @@ def test_memoria_del_banquillo_por_los_dos_lados():
     suplente_idx = next(i for i in range(len(mi2.jugadores)) if i not in set(alin2.titulares))
     alin2.titulares[3] = suplente_idx
     pr2 = E._datos(e2)
-    q_mem2 = PR.pregunta(e2, pr2, 'siguiente_partido:pre', mi2.nombre, 'pre', None)
+    assert not any(a['es_memoria'] for a in PR.asuntos(e2, 'pre', None, pr2, 'siguiente_partido:pre'))
+    e2['postpartido'] = {'equipos': (mi2, _otro(e2)), 'filas_l': [{'nombre': j2.nombre_completo, 'entro': 62}]}
+    q_mem2 = PR.pregunta(e2, pr2, 'siguiente_partido:post', mi2.nombre, 'post', None)
     assert q_mem2 is not None and q_mem2['rendimiento']['tema'] == 'memoria_sento_titular', q_mem2
     moral_antes, pop_antes2 = j2.moral, F.popularidad(e2)
     conf_m2 = dict(conf2, clave='siguiente_partido', pregunta=q_mem2, preguntas=[q_mem2], i=0, respuesta=None, dadas=[], acum=None)
@@ -401,7 +405,9 @@ def test_memoria_del_banquillo_por_los_dos_lados():
     }
     suplente_idx3 = next(i for i in range(len(mi3.jugadores)) if i not in set(alin3.titulares))
     alin3.titulares[4] = suplente_idx3
-    assert not any(a.get('es_memoria') for a in PR.asuntos(e3, 'pre', None, pr3, 'j2:pre'))
+    e3['postpartido'] = {'equipos': (mi3, _otro(e3)), 'filas_l': [{'nombre': j3.nombre_completo, 'entro': 62}]}
+    assert not any(a.get('es_memoria') for a in PR.asuntos(e3, 'post', None, pr3, 'j2:post'))
+    assert PR._memoria(pr3)['promesas_banco'][str(j3.id)]['cobrada']
 
 
 def test_orden_limites_y_no_desplaza_prioritarios():
@@ -573,6 +579,65 @@ def test_json_y_partida_vieja():
         assert q_otra is not None and q_otra['texto'] == q['texto']
     finally:
         PR.PROB_RUEDA = orig_prob
+
+
+def test_promesas_etiquetadas_y_suplentes():
+    e = _estado(); mi = e['mi_equipo']; _limpiar_notas(e)
+    j = _suplente_en(mi, 'DEL')
+    j.notas_recientes = [5.1, 5.2]; j.partidos_jugados = 8; j.edad = 19; j.moral = 30
+    assert not any(a['tema'] in PR.TEMAS_MAL and a['n_id'] == j.id for a in PR.asuntos(e))
+    q = PR._armar_dict_pregunta('titular_flojo', 0, {'n': j.apellido, 'nota': '5.1'}, {'n_id': j.id})
+    assert 'Prometes dejarlo en el banco' not in PR.pista({'pregunta': q}, 'agresivo')
+    q = PR._armar_dict_pregunta('goleador_seco', 4, {'n': j.apellido}, {'n_id': j.id})
+    assert 'Prometes dejarlo en el banco' in PR.pista({'pregunta': q}, 'humilde')
+
+
+def test_memoria_respeta_sancion_y_once_real():
+    e = _estado(); mi = e['mi_equipo']; j = _titular_en(mi)
+    pr = E._datos(e)
+    reg = {'tipo': 'sigue_titular', 'rueda': 'j1:post', 'partido_clave': 'j1', 'fase': 'post'}
+    PR._memoria(pr)['promesas_banco'][str(j.id)] = reg
+    e['postpartido'] = {'modo': 'copa', 'equipos': (mi, _otro(e)),
+                       'filas_l': [{'nombre': mi.jugadores[1].nombre_completo, 'entro': None}]}
+    j.sancion_copa = 1
+    PR.anotar_bajas(e, 'j2', 'copa')
+    assert not reg.get('cobrada')
+    j.sancion_copa = 0  # cumplió la sanción durante el partido
+    assert not any(a['es_memoria'] for a in PR.asuntos(e, 'post', None, pr, 'j2:post'))
+    assert reg['cobrada']
+    reg['cobrada'] = False; j.sancion_copa = 0
+    assert any(a['tema'] == 'memoria_sento_titular' for a in PR.asuntos(e, 'post', None, pr, 'j3:post'))
+
+
+def test_titular_rendimiento_no_provoca_al_rival():
+    from unittest.mock import patch
+    e = _estado(); mi = e['mi_equipo']; _limpiar_notas(e)
+    _, loc, vis = _clasico(e, 1)
+    conf = P.evaluar_pre(e, loc, vis, 'liga')
+    j = _titular_en(mi)
+    q = {'texto': '¿Qué opina?', 'respuestas': {'agresivo': 'Debe mejorar.'},
+         'rendimiento': {'tema': 'titular_flojo', 'n_id': j.id, 'n': j.apellido},
+         'medio': conf['medios'][0], 'periodista': 'Test', 'recuerda': ''}
+    conf['preguntas'] = [q]
+    _responder_q(e, conf, q, 'agresivo')
+    with patch.object(T, 'con_cita', return_value=[]), patch.object(T, 'elegir', wraps=T.elegir) as elegir:
+        E._cerrar(e, conf)
+    assert any(c.args[1] == 'dice_rendimiento' for c in elegir.call_args_list)
+
+
+def test_elogio_rendimiento_no_inventa_aumento():
+    e = _estado(); mi = e['mi_equipo']; j = _titular_en(mi)
+    _, loc, vis = _clasico(e, 1)
+    conf = P.evaluar_pre(e, loc, vis, 'liga')
+    conf['declaracion'] = ''
+    j.moral = 100
+    q = {'texto': '¿Qué opina?', 'respuestas': {'elogioso': 'Confío en él.'}, 'jugador_id': j.id,
+         'rendimiento': {'tema': 'titular_flojo', 'n_id': j.id, 'n': j.apellido},
+         'medio': conf['medios'][0], 'periodista': 'Test', 'recuerda': ''}
+    conf['preguntas'] = [q]
+    res = _responder_q(e, conf, q, 'elogioso')
+    assert j.moral == 100
+    assert not any('Sube la moral de' in t or 'agradece el respaldo' in t for t in res['efectos'])
 
 
 if __name__ == '__main__':

@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import logging
 import random
-import re
 from typing import Optional
 
 from alpha_football import capitan, estatus, forma, noticias as N, titulares as T
@@ -59,20 +58,7 @@ PRIORIDAD = {
     'figura_rival_apagada': 70,
 }
 
-# Frases que dejan memoria sobre titularidad o banquillo para el siguiente partido
-_RE_SIGUE_TITULAR = re.compile(
-    r"sigue siendo titular|seguir[aá] de titular|no sale del once|sigue en el once|"
-    r"no lo voy a sentar|es mi titular|va de arranque|seguir[aá] bajo los palos|"
-    r"seguir[aá] en el arco|tiene el puesto asegurado",
-    re.I,
-)
-_RE_VA_BANCO = re.compile(
-    r"va al banco|ir[aá] al banco|al banquillo el pr[oó]ximo|empezar[aá] en el banco|"
-    r"empezar[aá] de suplente|saldr[aá] del once|ver[aá] el pr[oó]ximo desde el banco|"
-    r"le toca banco|en el pr[oó]ximo partido descansa|cede su sitio en el once",
-    re.I,
-)
-
+# Las promesas incondicionales llevan su etiqueta junto a las respuestas.
 # {n} jugador, {club} tu club, {rival} rival, {nota} nota reciente, {partidos}, {goles}, {edad}, {suplente}, {precio}
 BANCO = {
     'titular_flojo': [
@@ -80,12 +66,12 @@ BANCO = {
          {'elogioso': "Porque confío en su calidad. Sigue siendo titular en mi equipo.",
           'humilde': "Sé que está bajo y lo hablamos. En el próximo partido descansa un poco.",
           'agresivo': "Aquí nadie tiene coronita: si no despierta, va al banco sin discusión.",
-          'evasivo': "El once lo armo mirando entrenamientos, no tablas de notas."}),
+          'evasivo': "El once lo armo mirando entrenamientos, no tablas de notas."}, {'elogioso': 'sigue_titular', 'humilde': 'va_banco'}),
         ("¿Por qué no sienta en el banquillo a {n} después de tantas malas actuaciones?",
          {'motivador': "A los míos se los levanta jugando. No lo voy a sentar ahora.",
           'provocador': "Tranquilo: verá el próximo desde el banco hasta que vuelva a correr.",
           'diplomatico': "Valoramos todas las opciones pensando en lo mejor para {club}.",
-          'ironico': "Si sentara a cada jugador por una mala racha, jugaría el utilero."}),
+          'ironico': "Si sentara a cada jugador por una mala racha, jugaría el utilero."}, {'motivador': 'sigue_titular', 'provocador': 'va_banco'}),
         ("¿{n} arrastra alguna molestia física o simplemente tiene la cabeza en otro lado?",
          {'diplomatico': "Está sano y comprometido. Solo le falta recuperar confianza.",
           'humilde': "Quizá le cargamos demasiados minutos y le vino bien bajar el ritmo.",
@@ -95,7 +81,7 @@ BANCO = {
          {'provocador': "A mí no me tiembla nada: le toca banco en el próximo partido.",
           'elogioso': "No es miedo, es convicción. {n} sigue siendo titular porque nos da mucho.",
           'ironico': "Lo único que me tiembla es el café cuando leo ciertas crónicas.",
-          'diplomatico': "Respeto la opinión de la gente, pero decido con cabeza fría."}),
+          'diplomatico': "Respeto la opinión de la gente, pero decido con cabeza fría."}, {'elogioso': 'sigue_titular', 'provocador': 'va_banco'}),
         ("Con {n} en {nota}, ¿es problema del jugador o usted no le encuentra la vuelta?",
          {'humilde': "Asumo mi parte: debo ayudarle a sentirse más cómodo en la cancha.",
           'agresivo': "El plan está clarísimo. El que no rinde cede su sitio en el once.",
@@ -105,24 +91,24 @@ BANCO = {
          {'elogioso': "Seguirá de titular. En cuanto le entre una buena jugada, todos aplaudirán.",
           'humilde': "Entiendo el murmullo y por eso empezará en el banco para despejarse.",
           'provocador': "El equipo lo hago yo, no una encuesta en la grada.",
-          'diplomatico': "Trabajamos cada semana para que {n} vuelva a su mejor versión."}),
+          'diplomatico': "Trabajamos cada semana para que {n} vuelva a su mejor versión."}, {'elogioso': 'sigue_titular', 'humilde': 'va_banco'}),
     ],
     'estrella_apagada': [
         ("¿Qué piensa del bajo rendimiento de {n} ({nota}), que se supone que es una estrella?",
          {'elogioso': "Sigue siendo nuestra figura y no sale del once. Los cracks siempre vuelven.",
           'humilde': "Está lejos de su techo y somos los primeros en buscar cómo levantarlo.",
           'agresivo': "La fama no gana partidos. Jugando así, va al banco como cualquiera.",
-          'diplomatico': "Incluso los grandes jugadores atraviesan baches. Confiamos en él."}),
+          'diplomatico': "Incluso los grandes jugadores atraviesan baches. Confiamos en él."}, {'elogioso': 'sigue_titular', 'agresivo': 'va_banco'}),
         ("A {n} le pesa el cartel de figura en {club}. ¿No conviene darle un respiro?",
          {'motivador': "Al contrario: los cracks se destapan en cancha. Sigue siendo titular.",
           'humilde': "Puede ser. Por eso empezará en el banco para sacarse presión de encima.",
           'provocador': "Si le pesa la camiseta, que mire el partido sentado y reflexione.",
-          'ironico': "Ojalá todos mis problemas fueran tener una estrella pasando un bache."}),
+          'ironico': "Ojalá todos mis problemas fueran tener una estrella pasando un bache."}, {'motivador': 'sigue_titular', 'humilde': 'va_banco'}),
         ("La hinchada paga entrada para ver brillar a {n} y apenas marca {nota}. ¿Qué les dice?",
          {'humilde': "Que tienen razón en exigirle más y estamos trabajando para devolverle brillo.",
           'elogioso': "Que confíen: en cualquier tarde nos resuelve un partido él solo.",
           'agresivo': "Que yo también le exijo el doble: hoy le toca banco para reaccionar.",
-          'evasivo': "El fútbol es colectivo, no un espectáculo de un solo nombre."}),
+          'evasivo': "El fútbol es colectivo, no un espectáculo de un solo nombre."}, {'agresivo': 'va_banco'}),
         ("¿No está desconectado {n} del resto del equipo o arrastra algo que no sabemos?",
          {'diplomatico': "Está metido con el grupo y sin lesiones; solo le falta afinar el toque.",
           'motivador': "Entrena como un león. En cuanto se suelte, volverá a ser imparable.",
@@ -132,24 +118,24 @@ BANCO = {
          {'provocador': "Aquí no manda el apellido: saldrá del once si sigue en este nivel.",
           'elogioso': "No lo voy a sentar por un par de partidos flojos. Es nuestro distinto.",
           'diplomatico': "Todas las decisiones se toman por rendimiento y pensando en {club}.",
-          'humilde': "Es una decisión difícil, pero el escudo siempre está por encima de todos."}),
+          'humilde': "Es una decisión difícil, pero el escudo siempre está por encima de todos."}, {'elogioso': 'sigue_titular'}),
         ("¿Es culpa de {n} este apagón o usted no supo armar un equipo que lo potencie?",
          {'humilde': "Tomo nota: debo ajustar cómo le llega la pelota para que luzca más.",
           'agresivo': "El equipo genera de sobra. Es él quien debe despertarse y correr.",
           'motivador': "Nos vamos a levantar juntos. {n} va de arranque y responderá.",
-          'evasivo': "El análisis táctico lo hago en la pizarra con mis jugadores."}),
+          'evasivo': "El análisis táctico lo hago en la pizarra con mis jugadores."}, {'motivador': 'sigue_titular'}),
     ],
     'goleador_seco': [
         ("{n} lleva {partidos} partidos sin marcar un gol. ¿Por qué sigue insistiendo con él?",
          {'elogioso': "Porque abre espacios y pelea todas. Sigue siendo titular en mi once.",
           'humilde': "Nos preocupa la sequía; empezará en el banco para soltar la ansiedad.",
           'agresivo': "Un nueve vive del gol y sabe que así va al banco sin vueltas.",
-          'diplomatico': "Los delanteros son de rachas y seguimos respaldando su trabajo."}),
+          'diplomatico': "Los delanteros son de rachas y seguimos respaldando su trabajo."}, {'elogioso': 'sigue_titular', 'humilde': 'va_banco', 'agresivo': 'va_banco'}),
         ("Van {partidos} fechas sin goles de {n}. ¿No es hora de probar otro delantero?",
          {'motivador': "Cuando meta el primero caerán cinco seguidos. No lo voy a sentar.",
           'provocador': "Totalmente: en el próximo partido descansa y entra alguien con hambre.",
           'humilde': "Lo estamos evaluando en la semana porque el equipo necesita goles.",
-          'evasivo': "La formación la verán una hora antes del pitazo inicial."}),
+          'evasivo': "La formación la verán una hora antes del pitazo inicial."}, {'motivador': 'sigue_titular', 'provocador': 'va_banco'}),
         ("Con {n} peleado con el arco, ¿le falta puntería al jugador o juego al equipo?",
          {'humilde': "Nos falta abastecerlo mejor. No le voy a echar toda la culpa a él.",
           'agresivo': "Las chances las tiene cada domingo y las falla. Debe despertar ya.",
@@ -159,29 +145,29 @@ BANCO = {
          {'diplomatico': "Es humano querer cortar la racha rápido. Lo acompañamos con calma.",
           'motivador': "Tiene carácter de sobra. Seguirá de titular y nos dará alegrías.",
           'agresivo': "Si se bloquea frente al arco, verá el próximo desde el banco.",
-          'humilde': "Un poco sí, y por eso le quitamos presión puertas adentro."}),
+          'humilde': "Un poco sí, y por eso le quitamos presión puertas adentro."}, {'motivador': 'sigue_titular'}),
         ("La grada suspira cada vez que {n} falla una ocasión. ¿Cómo lo protege?",
          {'elogioso': "Poniéndolo de titular y recordándole que confío en él al cien por ciento.",
           'humilde': "Dándole un respiro en el banco para que vuelva con la mente limpia.",
           'provocador': "El que no aguante un murmullo de la tribuna no puede ser nueve aquí.",
-          'diplomatico': "Con trabajo diario y el apoyo de todos sus compañeros."}),
+          'diplomatico': "Con trabajo diario y el apoyo de todos sus compañeros."}, {'elogioso': 'sigue_titular', 'humilde': 'va_banco'}),
         ("¿Tiene miedo de sacar a {n} y romperle del todo la confianza?",
          {'motivador': "No es miedo: sé que los goleadores se curan jugando y metiendo una.",
           'provocador': "Más daño le hace seguir errando goles. Saldrá del once y punto.",
           'humilde': "Uno siempre mide eso, porque queremos recuperarlo, no hundirlo.",
-          'evasivo': "No trabajo desde el miedo; decido lo mejor para ganar."}),
+          'evasivo': "No trabajo desde el miedo; decido lo mejor para ganar."}, {'provocador': 'va_banco'}),
     ],
     'capitan_flojo': [
         ("{n} lleva la cinta pero promedia {nota}. ¿Le está pesando ser capitán?",
          {'elogioso': "Jamás. Sigue siendo titular y nuestro referente dentro y fuera.",
           'humilde': "Carga mucha responsabilidad y quizá necesita descansar un partido.",
           'agresivo': "La cinta exige dar el ejemplo en cancha; si no rinde, va al banco.",
-          'diplomatico': "Su liderazgo sigue intacto aunque atraviese unas fechas flojas."}),
+          'diplomatico': "Su liderazgo sigue intacto aunque atraviese unas fechas flojas."}, {'elogioso': 'sigue_titular'}),
         ("¿Por qué no sienta al capitán {n} si lleva varios partidos jugando mal?",
          {'motivador': "Porque un capitán se levanta dando la cara. No sale del once.",
           'provocador': "Porque estaba esperando que reaccionara, pero ya le toca banco.",
           'diplomatico': "Valoramos tanto su nivel actual como lo que ordena al grupo.",
-          'evasivo': "Las decisiones sobre mi capitán no las debato en público."}),
+          'evasivo': "Las decisiones sobre mi capitán no las debato en público."}, {'motivador': 'sigue_titular', 'provocador': 'va_banco'}),
         ("¿No pierde autoridad {n} en el vestuario cuando falla partido tras partido?",
          {'elogioso': "Al revés: el grupo lo respeta más porque nunca se esconde.",
           'diplomatico': "El vestuario está unido y sabe lo que {n} dio por {club}.",
@@ -191,7 +177,7 @@ BANCO = {
          {'provocador': "A mí no me frena ninguna cinta: saldrá del once si sigue así.",
           'motivador': "Le tengo confianza, no miedo. Seguirá de titular y responderá.",
           'humilde': "Claro que pesa sacarlo, pero hablé con él y empezará en el banco.",
-          'evasivo': "Todos los jugadores son iguales cuando armo la lista."}),
+          'evasivo': "Todos los jugadores son iguales cuando armo la lista."}, {'motivador': 'sigue_titular', 'humilde': 'va_banco'}),
         ("Con el capitán en {nota}, ¿está distraído {n} o acusa el desgaste del grupo?",
          {'humilde': "El desgaste pega fuerte y quizás le pedimos demasiado sin rotarlo.",
           'diplomatico': "Está muy enfocado en {club}. Es solo una mala racha pasajera.",
@@ -201,24 +187,24 @@ BANCO = {
          {'elogioso': "La gente pronto lo volverá a aplaudir. Es mi titular indiscutible.",
           'humilde': "Escuchamos con respeto y le daremos un respiro en el banco.",
           'provocador': "El capitán se queda si rinde; si no, verá el próximo desde el banco.",
-          'diplomatico': "Agradecemos el apoyo de la hinchada y trabajamos para mejorar."}),
+          'diplomatico': "Agradecemos el apoyo de la hinchada y trabajamos para mejorar."}, {'elogioso': 'sigue_titular', 'humilde': 'va_banco'}),
     ],
     'veterano_acabado': [
         ("{n} ya tiene {edad} años y viene marcando {nota}. ¿Le pasó factura la edad?",
          {'elogioso': "Su oficio vale oro y sigue siendo titular. No lo jubilen tan pronto.",
           'humilde': "Con {edad} años hay que dosificarlo; en el próximo partido descansa.",
           'agresivo': "No miro la edad sino la cancha, y hoy va al banco por rendimiento.",
-          'ironico': "Cada vez que lo jubilan termina jugando mejor que medio torneo."}),
+          'ironico': "Cada vez que lo jubilan termina jugando mejor que medio torneo."}, {'elogioso': 'sigue_titular', 'humilde': 'va_banco', 'agresivo': 'va_banco'}),
         ("Muchos dicen que el ritmo de la liga ya superó a {n}. ¿Por qué sigue jugando?",
          {'motivador': "Porque piensa dos segundos antes que el resto. No lo voy a sentar.",
           'diplomatico': "Aporta lectura y calma, aunque regularemos sus minutos con cabeza.",
           'provocador': "Esta semana ya vieron que nadie es eterno: empezará en el banco.",
-          'evasivo': "Los que dicen eso no lo ven entrenar cada mañana."}),
+          'evasivo': "Los que dicen eso no lo ven entrenar cada mañana."}, {'motivador': 'sigue_titular', 'provocador': 'va_banco'}),
         ("Con {edad} años y estas notas, ¿no está sosteniendo a {n} solo por gratitud?",
          {'agresivo': "Aquí no se regala nada por recuerdos. El que baja el nivel sale.",
           'elogioso': "Juega por fútbol, no por nostalgia. Seguirá de titular en {club}.",
           'humilde': "Le tenemos enorme cariño, pero el equipo exige piernas frescas.",
-          'diplomatico': "Respetamos su trayectoria y evaluamos su aporte partido a partido."}),
+          'diplomatico': "Respetamos su trayectoria y evaluamos su aporte partido a partido."}, {'elogioso': 'sigue_titular'}),
         ("¿Es un bajón físico de {n} a sus {edad} años o su planteo lo deja expuesto?",
          {'humilde': "Debo protegerlo mejor tácticamente para que no corra de más.",
           'agresivo': "Si no llega a los cierres, cede su sitio en el once a uno más fresco.",
@@ -228,24 +214,24 @@ BANCO = {
          {'motivador': "Que no lo den por acabado: todavía tiene mucho fútbol para {club}.",
           'humilde': "Entiendo las dudas y por eso le toca banco para recargar energías.",
           'provocador': "Que guarden las críticas, que después tocan los aplausos.",
-          'diplomatico': "Todos queremos lo mejor para el equipo y manejamos sus cargas."}),
+          'diplomatico': "Todos queremos lo mejor para el equipo y manejamos sus cargas."}, {'humilde': 'va_banco'}),
         ("¿No conviene sentar a {n} y darle cancha a piernas más jóvenes?",
          {'humilde': "Tiene sentido y vamos a rotar. Empezará de suplente el próximo.",
           'elogioso': "En los partidos bravos quiero su jerarquía. Sigue en el once.",
           'provocador': "Si los jóvenes corren más y juegan mejor, él verá el juego sentado.",
-          'evasivo': "Jugarán los once que mejor lleguen, tengan veinte o cuarenta."}),
+          'evasivo': "Jugarán los once que mejor lleguen, tengan veinte o cuarenta."}, {'elogioso': 'sigue_titular', 'humilde': 'va_banco'}),
     ],
     'joven_quemado': [
         ("{n} tiene apenas {edad} años y promedia {nota}. ¿No lo está quemando?",
          {'humilde': "Quizá lo apuramos de más. En el próximo partido descansa un poco.",
           'motivador': "No se quema: está aprendiendo a golpes de primera y saldrá más fuerte.",
           'agresivo': "Si quiere jugar en {club}, tiene que bancar la exigencia o ir al banco.",
-          'diplomatico': "Lo cuidamos mucho cada semana y regulamos su carga con calma."}),
+          'diplomatico': "Lo cuidamos mucho cada semana y regulamos su carga con calma."}, {'humilde': 'va_banco'}),
         ("¿Por qué insiste con un chico de {edad} años como {n} cuando claramente sufre?",
          {'elogioso': "Porque tiene un talento enorme y necesita respaldo. Sigue siendo titular.",
           'humilde': "Tienen un punto: lo voy a proteger y empezará en el banco.",
           'provocador': "En primera no hay guardería. El que se achica cede su sitio en el once.",
-          'diplomatico': "Crecer duele a veces, pero el cuerpo técnico está encima de él."}),
+          'diplomatico': "Crecer duele a veces, pero el cuerpo técnico está encima de él."}, {'elogioso': 'sigue_titular', 'humilde': 'va_banco'}),
         ("Al sostener a {n} pese a sus malas notas, ¿no expone demasiado al juvenil?",
          {'humilde': "Lo último que quiero es dañarlo; por eso le daremos un respiro.",
           'motivador': "Sacarlo a la primera mala tarde sería peor. Confiamos en su cabeza.",
@@ -260,24 +246,24 @@ BANCO = {
          {'humilde': "Sí, es lo más sensato ahora mismo. Empezará de suplente y volverá bien.",
           'elogioso': "Agradezco el cariño, pero él está listo y sigue en el once.",
           'ironico': "Hace un mes pedían que jugara siempre y hoy piden guardarlo en algodón.",
-          'diplomatico': "Buscamos el equilibrio justo entre darle minutos y protegerlo."}),
+          'diplomatico': "Buscamos el equilibrio justo entre darle minutos y protegerlo."}, {'elogioso': 'sigue_titular', 'humilde': 'va_banco'}),
         ("¿No teme que estas tardes malas ({nota}) le rompan la confianza a {n}?",
          {'motivador': "Al contrario: el vestuario lo arropa y sabe que yo creo a ciegas en él.",
           'humilde': "Claro que me preocupa, por eso va a bajar revoluciones desde el banco.",
           'agresivo': "El que no aguanta dos malas notas no está hecho para ser figura.",
-          'diplomatico': "Hablamos todos los días con él para mantenerle los pies firmes."}),
+          'diplomatico': "Hablamos todos los días con él para mantenerle los pies firmes."}, {'humilde': 'va_banco'}),
     ],
     'portero_dudoso': [
         ("{n} dejó dudas en los últimos partidos ({nota}). ¿Pierde puntos por sostenerlo?",
          {'elogioso': "En absoluto. Es un arquerazo y seguirá bajo los palos.",
           'humilde': "Nos costaron caro algunos errores y empezará en el banco el próximo.",
           'agresivo': "Un portero no puede regalar goles: va al banco hasta que recupere nivel.",
-          'diplomatico': "El puesto de arquero es el más ingrato; analizamos todo con calma."}),
+          'diplomatico': "El puesto de arquero es el más ingrato; analizamos todo con calma."}, {'elogioso': 'sigue_titular', 'humilde': 'va_banco', 'agresivo': 'va_banco'}),
         ("¿Por qué no cambia de portero tras varias actuaciones flojas de {n}?",
          {'motivador': "Un arquero necesita respaldo, no guillotina. No lo voy a sentar.",
           'provocador': "El cambio ya está decidido: le toca banco en el próximo partido.",
           'diplomatico': "Confiamos en todos nuestros porteros y decidiremos antes del juego.",
-          'evasivo': "De cambios en el arco hablo primero con los arqueros."}),
+          'evasivo': "De cambios en el arco hablo primero con los arqueros."}, {'motivador': 'sigue_titular', 'provocador': 'va_banco'}),
         ("¿Está nervioso {n} bajo los tres palos o arrastra algún problema físico?",
          {'diplomatico': "Físicamente está perfecto; solo busca volver a transmitir seguridad.",
           'humilde': "Se le notó un poco tenso y nos toca devolverle tranquilidad.",
@@ -287,12 +273,12 @@ BANCO = {
          {'motivador': "La defensa confía ciegamente en él. Seguirá en el arco sin debate.",
           'humilde': "Nos faltó comunicación atrás y trabajamos toda la semana en eso.",
           'agresivo': "El primero que debe dar calma es él, y si no puede saldrá del once.",
-          'diplomatico': "Defendemos y fallamos todos juntos; no señalamos a un solo jugador."}),
+          'diplomatico': "Defendemos y fallamos todos juntos; no señalamos a un solo jugador."}, {'motivador': 'sigue_titular'}),
         ("La hinchada contiene la respiración en cada centro a {n}. ¿Seguirá de titular?",
          {'elogioso': "Seguirá de titular. Nos salvó muchas veces y volverá a hacerlo.",
           'humilde': "Entiendo el susto de la gente y por eso verá el próximo desde el banco.",
           'provocador': "La hinchada que aliente y deje el arco en manos del cuerpo técnico.",
-          'evasivo': "El domingo sabrán quién se pone los guantes."}),
+          'evasivo': "El domingo sabrán quién se pone los guantes."}, {'elogioso': 'sigue_titular', 'humilde': 'va_banco'}),
         ("¿Es un bache solo de {n} o su defensa lo está dejando vendido cada partido?",
          {'humilde': "Concedemos demasiados tiros claros y eso también explica su nota.",
           'agresivo': "Un arquero de {club} tiene que sacar pelotas difíciles y no lo hace.",
@@ -304,12 +290,12 @@ BANCO = {
          {'elogioso': "Para nada. Sigue siendo titular y terminará valiendo el doble.",
           'humilde': "Hoy está por debajo de lo esperado y debemos ayudarle a arrancar.",
           'agresivo': "Con lo que costó tiene que dar mucho más. Así va al banco.",
-          'diplomatico': "Las inversiones se evalúan a largo plazo, no por un mal tramo."}),
+          'diplomatico': "Las inversiones se evalúan a largo plazo, no por un mal tramo."}, {'elogioso': 'sigue_titular', 'agresivo': 'va_banco'}),
         ("¿Sigue poniendo a {n} solo porque costó {precio} y cuesta sentarlo?",
          {'provocador': "A mí me da igual la factura: saldrá del once si no rinde.",
           'motivador': "Lo pongo porque tiene clase de sobra. No lo voy a sentar.",
           'humilde': "El precio nunca me manda el once; de hecho, empezará en el banco.",
-          'ironico': "Si jugaran los recibos bancarios pondría al contador de delantero."}),
+          'ironico': "Si jugaran los recibos bancarios pondría al contador de delantero."}, {'motivador': 'sigue_titular', 'humilde': 'va_banco'}),
         ("Con {n} costando {precio} y jugando mal, ¿la directiva ya le pidió explicaciones?",
          {'diplomatico': "La directiva confía en el proyecto y sabe que esto lleva trabajo.",
           'humilde': "Hablamos con total transparencia porque todos queremos verlo rendir.",
@@ -324,7 +310,7 @@ BANCO = {
          {'elogioso': "Arropándolo en la cancha: seguirá de titular hasta que explote.",
           'humilde': "Sacándolo del foco un partido; le toca banco para bajar la presión.",
           'provocador': "Que la gente mire el juego y deje la calculadora en casa.",
-          'diplomatico': "Es normal la exigencia en {club} y él sabrá revertirla."}),
+          'diplomatico': "Es normal la exigencia en {club} y él sabrá revertirla."}, {'elogioso': 'sigue_titular', 'humilde': 'va_banco'}),
         ("¿Falló {n} o falló usted en cómo usar al fichaje de {precio}?",
          {'humilde': "Asumo que todavía estoy afinando dónde rinde mejor en nuestro esquema.",
           'agresivo': "Lo pongo en su sitio natural; lo que falta es actitud y fútbol suyo.",
@@ -336,12 +322,12 @@ BANCO = {
          {'elogioso': "Porque tiene personalidad para revertirlo. Sigue siendo titular.",
           'humilde': "Ese clima no le ayuda a nadie; empezará en el banco para calmar aguas.",
           'agresivo': "Los silbidos se callan jugando bien, y hoy va al banco por su nivel.",
-          'diplomatico': "Entendemos el fastidio de la gente y trabajamos para reconciliarlos."}),
+          'diplomatico': "Entendemos el fastidio de la gente y trabajamos para reconciliarlos."}, {'elogioso': 'sigue_titular', 'humilde': 'va_banco', 'agresivo': 'va_banco'}),
         ("¿No empeora la relación de {n} con la grada si insiste en ponerlo de arranque?",
          {'humilde': "Sí, por eso en el próximo partido descansa y bajamos la tensión.",
           'motivador': "Al contrario: si lo escondo ahora, no vuelve más. Va de arranque.",
           'provocador': "Yo armo el equipo para ganar, no para ganar concursos de aplausos.",
-          'evasivo': "El domingo la pelota dirá si acertamos o no."}),
+          'evasivo': "El domingo la pelota dirá si acertamos o no."}, {'motivador': 'sigue_titular', 'humilde': 'va_banco'}),
         ("¿Los silbidos tienen afectado a {n} o simplemente no le está saliendo nada?",
          {'humilde': "Claro que le duelen; ningún futbolista disfruta que su casa lo silbe.",
           'motivador': "Es fuerte de cabeza y va a transformar esos silbidos en ovación.",
@@ -368,32 +354,32 @@ BANCO = {
          {'elogioso': "Valoro a {suplente}, pero {n} sigue siendo titular por lo que aporta.",
           'humilde': "{suplente} se ganó su chance: {n} empezará en el banco el próximo.",
           'provocador': "Buena observación: a {n} le toca banco y le abrimos paso a {suplente}.",
-          'diplomatico': "Tener esa competencia sana es lo mejor que le puede pasar a {club}."}),
+          'diplomatico': "Tener esa competencia sana es lo mejor que le puede pasar a {club}."}, {'elogioso': 'sigue_titular', 'humilde': 'va_banco', 'provocador': 'va_banco'}),
         ("¿Qué más tiene que hacer {suplente} para quitarle el puesto a {n}?",
          {'humilde': "Nada más: ya hizo méritos y {n} verá el próximo desde el banco.",
           'motivador': "Seguir apretando así. Tendrá muchos minutos, pero {n} sigue en el once.",
           'agresivo': "El puesto no es de nadie: {n} saldrá del once si no iguala ese nivel.",
-          'diplomatico': "Los dos son importantes y cada partido pide un perfil distinto."}),
+          'diplomatico': "Los dos son importantes y cada partido pide un perfil distinto."}, {'motivador': 'sigue_titular', 'humilde': 'va_banco'}),
         ("¿No hay favoritismos al dejar en el banco a {suplente} mientras {n} falla?",
          {'provocador': "Favoritismos ninguno. De hecho, {n} va al banco por rendimiento.",
           'diplomatico': "Jamás hubo favoritismos; miramos la semana entera, no solo un rato.",
           'elogioso': "Confío en {n} como titular y sé que {suplente} entiende su rol.",
-          'ironico': "El único favorito mío es el que me hace ganar los tres puntos."}),
+          'ironico': "El único favorito mío es el que me hace ganar los tres puntos."}, {'elogioso': 'sigue_titular', 'provocador': 'va_banco'}),
         ("La afición corea a {suplente} y señala a {n}. ¿Veremos el cambio en el once?",
          {'humilde': "Sí, es momento de premiar el presente: {n} empezará de suplente.",
           'motivador': "A {n} no lo voy a sentar por presión externa, aunque {suplente} suma mucho.",
           'agresivo': "Aquí juega el que rinde, y hoy {suplente} pide cancha a gritos.",
-          'evasivo': "La alineación la sabrán cuando salgan a calentar."}),
+          'evasivo': "La alineación la sabrán cuando salgan a calentar."}, {'motivador': 'sigue_titular', 'humilde': 'va_banco'}),
         ("¿Le da miedo sacar a {n} para darle la titularidad a {suplente}?",
          {'provocador': "Cero miedo: {n} cede su sitio en el once cuando otro está mejor.",
           'elogioso': "No es miedo, es creer en mi titular. {n} va de arranque.",
           'humilde': "No es fácil decidir, pero el nivel de {suplente} nos obliga a mover fichas.",
-          'diplomatico': "Respeto mucho a ambos y elegiré pensando solo en el rival."}),
+          'diplomatico': "Respeto mucho a ambos y elegiré pensando solo en el rival."}, {'elogioso': 'sigue_titular'}),
         ("Con {suplente} en gran nivel y {n} apagado, ¿qué mensaje manda si no cambia?",
          {'humilde': "Tienen razón: el vestuario necesita ver meritocracia y {n} va al banco.",
           'motivador': "Que en este equipo se confía en los procesos y todos tendrán su hora.",
           'agresivo': "El mensaje es claro: nadie se duerme o pierde el puesto al instante.",
-          'evasivo': "Los mensajes al plantel los doy en el vestuario, no en micrófonos."}),
+          'evasivo': "Los mensajes al plantel los doy en el vestuario, no en micrófonos."}, {'humilde': 'va_banco'}),
     ],
 
     # ── CASOS BIEN (4+ preguntas por caso) ──
@@ -588,7 +574,7 @@ BANCO = {
           'agresivo': "A mí nadie me marca la agenda: pongo al que creo mejor y punto.",
           'motivador': "Me convenció entrenando a tope y quise premiar esa reacción.",
           'diplomatico': "Entiendo la sorpresa, pero lo único que manda aquí es {club}."}),
-        ("La hinchada recuerda que usted mandó a {n} al banco y hoy fue titular. ¿Qué les dice?",
+        ("La hinchada recuerda que usted mandó a {n} al banco y luego fue titular. ¿Qué les dice?",
          {'humilde': "Que tienen razón en marcarlo y prometo hablar menos antes de decidir.",
           'motivador': "Que lo hice buscando lo mejor para el grupo y {n} respondió entrenando.",
           'provocador': "Que la palabra que importa es el resultado, no una frase en caliente.",
@@ -771,10 +757,11 @@ def _promedio_ultimas(notas: list, cantidad: int = 3) -> float:
     return sum(trozo) / len(trozo) if trozo else 0.0
 
 
-def _sano(j) -> bool:
+def _sano(j, modo=None) -> bool:
     """True si el jugador no está lesionado ni sancionado."""
     try:
-        return int(getattr(j, 'lesion_dias', 0) or 0) <= 0 and int(getattr(j, 'partidos_sancion', 0) or 0) <= 0
+        from alpha_football import sanciones
+        return int(getattr(j, 'lesion_dias', 0) or 0) <= 0 and not sanciones.sancionado(j, modo)
     except (TypeError, ValueError):
         return True
 
@@ -859,16 +846,6 @@ def _memoria(pr: dict) -> dict:
     return mem
 
 
-def _tipo_memoria_banco(texto: str) -> str:
-    """Devuelve 'sigue_titular', 'va_banco' o '' según si la respuesta promete titularidad o banquillo."""
-    frase = str(texto or '')
-    if _RE_SIGUE_TITULAR.search(frase):
-        return 'sigue_titular'
-    if _RE_VA_BANCO.search(frase):
-        return 'va_banco'
-    return ''
-
-
 def _sensible(j) -> bool:
     """Polémicos o jóvenes (<= 21) acusan más fuerte que los señalen en público."""
     if j is None:
@@ -936,9 +913,37 @@ def _titular_del_puesto(mi, suplente, titulares: list):
 
 
 # ════════════════════════════════════════════════════════════ detección de casos reales
-def _asuntos_memoria(estado: dict, mi, titulares_ids: set, pr: Optional[dict], rueda: str, fase: str) -> list:
+def anotar_bajas(estado: dict, partido_clave: str, modo: str) -> None:
+    pr = (estado.get('datos_carrera') or {}).get('prensa') or {}
+    rend = pr.get('rendimiento') if isinstance(pr, dict) else None
+    promesas = rend.get('promesas_banco') if isinstance(rend, dict) else None
+    if not isinstance(promesas, dict) or not promesas:
+        return
+    for j in getattr(estado.get('mi_equipo'), 'jugadores', []):
+        reg = promesas.get(str(j.id))
+        if isinstance(reg, dict) and not reg.get('cobrada') and not _sano(j, modo):
+            reg['baja_partido'] = partido_clave
+
+
+def evaluar_promesas(estado: dict, partido_clave: str) -> None:
+    pr = (estado.get('datos_carrera') or {}).get('prensa') or {}
+    rend = pr.get('rendimiento') if isinstance(pr, dict) else None
+    if isinstance(rend, dict) and isinstance(rend.get('promesas_banco'), dict):
+        _asuntos_memoria(estado, estado.get('mi_equipo'), pr, f"{partido_clave}:post", 'post')
+
+
+def _titulares_post(estado: dict, mi) -> Optional[set]:
+    pp = estado.get('postpartido') or {}
+    equipos = pp.get('equipos') or ()
+    if mi not in equipos:
+        return None
+    filas = pp.get('filas_l' if equipos[0] is mi else 'filas_v') or []
+    return {f['nombre'] for f in filas if f.get('entro') is None} if filas else None
+
+
+def _asuntos_memoria(estado: dict, mi, pr: Optional[dict], rueda: str, fase: str) -> list:
     """Revisa promesas de banquillo/titularidad pendientes y detecta contradicciones en el siguiente partido."""
-    if not isinstance(pr, dict) or mi is None:
+    if fase != 'post' or not isinstance(pr, dict) or mi is None:
         return []
     mem = _memoria(pr)
     promesas = mem['promesas_banco']
@@ -946,6 +951,10 @@ def _asuntos_memoria(estado: dict, mi, titulares_ids: set, pr: Optional[dict], r
         return []
     partido_clave = rueda.rsplit(':', 1)[0] if ':' in rueda else rueda
     plantel = {str(j.id): j for j in getattr(mi, 'jugadores', None) or []}
+    pp = estado.get('postpartido') or {}
+    titulares_nombres = _titulares_post(estado, mi)
+    if titulares_nombres is None:
+        return []
     out = []
     for jid, reg in list(promesas.items()):
         if not isinstance(reg, dict) or reg.get('cobrada'):
@@ -957,15 +966,22 @@ def _asuntos_memoria(estado: dict, mi, titulares_ids: set, pr: Optional[dict], r
         if mismo_partido and (reg.get('fase') == 'post' or fase == 'pre'):
             continue
         j = plantel.get(str(jid))
-        if j is None:
+        if j is None or (reg.get('nombre') and reg['nombre'] != _nombre_completo(j)):
             reg['cobrada'] = True
             continue
-        if not _sano(j):
-            reg['cobrada'] = True                   # lesión o sanción justifica el cambio
-            continue
-        es_tit = j.id in titulares_ids
+        es_tit = _nombre_completo(j) in titulares_nombres
         tipo = reg.get('tipo')
-        if tipo == 'va_banco' and es_tit:
+        if not reg.get('incumplida'):
+            if not es_tit and (not _sano(j, pp.get('modo') or estado.get('match_mode')) or
+                               reg.get('baja_partido') == partido_clave):
+                reg['cobrada'] = True               # lesión o sanción justifica el cambio
+                continue
+            if (tipo == 'va_banco' and es_tit) or (tipo == 'sigue_titular' and not es_tit):
+                reg['incumplida'] = True
+            else:
+                reg['cobrada'] = True
+                continue
+        if tipo == 'va_banco':
             out.append({
                 'clave': f"mem|puso|{jid}|{reg.get('rueda', '')}",
                 'tema': 'memoria_puso_titular',
@@ -974,7 +990,7 @@ def _asuntos_memoria(estado: dict, mi, titulares_ids: set, pr: Optional[dict], r
                 'n_sensible': _sensible(j), 'es_memoria': True, 'promesa_jid': str(jid),
                 'prioridad': PRIORIDAD['memoria_puso_titular'],
             })
-        elif tipo == 'sigue_titular' and not es_tit:
+        elif tipo == 'sigue_titular':
             out.append({
                 'clave': f"mem|sento|{jid}|{reg.get('rueda', '')}",
                 'tema': 'memoria_sento_titular',
@@ -983,9 +999,6 @@ def _asuntos_memoria(estado: dict, mi, titulares_ids: set, pr: Optional[dict], r
                 'n_sensible': _sensible(j), 'es_memoria': True, 'promesa_jid': str(jid),
                 'prioridad': PRIORIDAD['memoria_sento_titular'],
             })
-        else:
-            # Cumplió su palabra en el siguiente partido: ya no se reprocha
-            reg['cobrada'] = True
     return out
 
 
@@ -997,6 +1010,10 @@ def asuntos(estado: dict, fase: str = 'pre', rival=None, pr: Optional[dict] = No
         return []
     jugadores = list(mi.jugadores)
     titulares = _titulares(mi)
+    if fase == 'post':
+        inicio = _titulares_post(estado, mi)
+        if inicio is not None:
+            titulares = [j for j in jugadores if _nombre_completo(j) in inicio]
     titulares_ids = {j.id for j in titulares}
     cap = capitan.de(mi)
     cap_id = getattr(cap, 'id', None) or getattr(mi, 'capitan', 0)
@@ -1027,12 +1044,12 @@ def asuntos(estado: dict, fase: str = 'pre', rival=None, pr: Optional[dict] = No
         })
 
     # 0. Memoria del banquillo (siempre con prioridad máxima)
-    if pr is not None and rueda:
-        out.extend(_asuntos_memoria(estado, mi, titulares_ids, pr, rueda, fase))
+    if fase == 'post' and pr is not None and rueda:
+        out.extend(_asuntos_memoria(estado, mi, pr, rueda, fase))
 
     # 1. Jugadores de tu plantel (solo con >= 2 notas recientes reales y sanos)
     for j in jugadores:
-        if not _sano(j):
+        if not _sano(j, estado.get('match_mode')):
             continue
         notas = _notas(j)
         if len(notas) < 2:
@@ -1045,7 +1062,6 @@ def asuntos(estado: dict, fase: str = 'pre', rival=None, pr: Optional[dict] = No
         goles = int(getattr(j, 'goles', 0) or 0)
         edad = int(getattr(j, 'edad', 25) or 25)
         ovr = int(getattr(j, 'overall', 0) or 0)
-        moral = int(getattr(j, 'moral', 70) or 70)
         pos = getattr(j, 'posicion', '')
         nombre = _nombre_completo(j)
         corto = _corto(nombre)
@@ -1059,7 +1075,7 @@ def asuntos(estado: dict, fase: str = 'pre', rival=None, pr: Optional[dict] = No
             base['rival'] = rival_nombre
 
         # --- CASOS MAL (dos o más notas seguidas bajas) ---
-        if bajas >= 2:
+        if es_tit and bajas >= 2:
             extra_severo = 3 if (bajas >= 3 or prom_rec < NOTA_MUY_MALA) else 0
             fama_j = estatus.fama(j, mi, estado, ap)
             carino_j = estatus.carino(j, mi, estado, _fama=fama_j, _capitan=cap, ap=ap)
@@ -1077,13 +1093,12 @@ def asuntos(estado: dict, fase: str = 'pre', rival=None, pr: Optional[dict] = No
                 agregar('estrella_apagada', j, clave_j, base, j.id, None, extra_severo)
             if edad >= EDAD_VETERANO:
                 agregar('veterano_acabado', j, clave_j, base, j.id, None, extra_severo)
-            if edad <= EDAD_JOVEN and (es_tit or moral < 60 or len(notas) >= 3):
+            if edad <= EDAD_JOVEN:
                 agregar('joven_quemado', j, clave_j, base, j.id, None, extra_severo)
-            if es_tit:
-                agregar('titular_flojo', j, clave_j, base, j.id, None, extra_severo)
+            agregar('titular_flojo', j, clave_j, base, j.id, None, extra_severo)
 
         # Goleador seco: DEL con partidos sin gol y >= 2 notas recientes sin brillar
-        if pos == 'DEL' and pj >= MIN_PARTIDOS_SECO and goles == 0 and all(x < 6.4 for x in notas[-2:]):
+        if es_tit and pos == 'DEL' and pj >= MIN_PARTIDOS_SECO and goles == 0 and all(x < 6.4 for x in notas[-2:]):
             agregar('goleador_seco', j, clave_j, {**base, 'partidos': pj}, j.id, None, 2 if pj >= 7 else 0)
 
         # Comparación banco_mejor: titular flojo (2+ notas < 6.0) y suplente sano del puesto rindiendo mucho mejor
@@ -1156,7 +1171,7 @@ def _armar_dict_pregunta(tema: str, indice: int, marcas: dict, meta: dict) -> Op
     grupo = BANCO.get(tema)
     if not grupo or not (0 <= indice < len(grupo)):
         return None
-    texto_t, resps_t = grupo[indice]
+    texto_t, resps_t, *promesas = grupo[indice]
     try:
         texto = texto_t.format(**marcas)
         respuestas = {k: v.format(**marcas) for k, v in resps_t.items()}
@@ -1179,6 +1194,7 @@ def _armar_dict_pregunta(tema: str, indice: int, marcas: dict, meta: dict) -> Op
             'partido_clave': meta.get('partido_clave', ''),
             'fase': meta.get('fase', 'pre'),
             'promesa_jid': meta.get('promesa_jid', ''),
+            'promesas': promesas[0] if promesas else {},
         },
     }
 
@@ -1187,7 +1203,8 @@ def _elegir_indice(tema: str, marcas: dict, usadas: dict, azar: random.Random) -
     """Escoge una pregunta del tema que quepa con `marcas` sin repetir mientras haya otras sin salir."""
     grupo = BANCO.get(tema) or []
     validos = []
-    for idx, (texto_t, resps_t) in enumerate(grupo):
+    for idx, entrada in enumerate(grupo):
+        texto_t, resps_t = entrada[:2]
         try:
             texto_t.format(**marcas)
             for v in resps_t.values():
@@ -1349,7 +1366,7 @@ def aplicar(estado: dict, conf: dict, tono: str, moral, popularidad, confianza) 
                 reg['cobrada'] = True
         elif tema in TEMAS_MAL and j_n is not None:
             frase = ((conf.get('pregunta') or {}).get('respuestas') or {}).get(tono, '')
-            tipo_mem = _tipo_memoria_banco(frase)
+            tipo_mem = (r.get('promesas') or {}).get(tono, '')
             if tipo_mem:
                 rueda_actual = r.get('rueda') or f"{conf.get('clave', '')}:{conf.get('fase', 'pre')}"
                 partido_clave = r.get('partido_clave') or str(conf.get('clave', ''))
@@ -1400,8 +1417,7 @@ def pista(conf: dict, tono: str) -> list:
     directiva = mueve.get('directiva', 0)
     nombre_n = str(r.get('n') or 'el jugador')[:16]
     sensible = bool(r.get('n_sensible', False))
-    frase = ((conf.get('pregunta') or {}).get('respuestas') or {}).get(tono, '')
-    prom_banco = _tipo_memoria_banco(frase) if (tema in TEMAS_MAL and r.get('n_id') is not None) else ''
+    prom_banco = (r.get('promesas') or {}).get(tono, '') if r.get('n_id') is not None else ''
 
     aviso_n_mal = f"Riesgo: golpea fuerte a {nombre_n}" if sensible else f"Riesgo: molesta a {nombre_n}"
     avisos = [
