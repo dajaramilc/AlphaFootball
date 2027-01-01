@@ -410,7 +410,7 @@ def test_reencuentro_caduca_al_jugarlo():
     e = _estado(); mi = e['mi_equipo']; liga = e['liga']; j = mi.jugadores[0]
     p, ex = SP._proximo_partido(liga, mi, {eq.id: eq for eq in liga.equipos})
     NG.registrar_pase(e, j, ex.nombre, mi.nombre, 5_000_000, True)
-    SP._memoria(e)['recientes'] = [{'tipo': 'pase_contra_ex', 'clave': 'previa_ex', 'nombre_completo': j.nombre_completo,
+    SP._memoria(e)['recientes'] = [{'tipo': 'pase_contra_ex', 'clave': 'previa_ex', 'version': SP.VERSION_COLA, 'nombre_completo': j.nombre_completo,
         'n_id': j.id, 'jornada_abs': SP._jornada_abs(e), 'propio': True,
         'datos': {'n': SP._corto_persona(j.nombre_completo), 'de': ex.nombre, 'a': mi.nombre}}]
     assert 'pase_contra_ex' in _temas(e)

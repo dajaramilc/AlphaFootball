@@ -139,7 +139,15 @@ def test_historial_incluye_copa():
     h = L.partidos_historial(e)
     assert [x['etiqueta'] for x in h].count('UCL' if tipo == 'champions' else 'LIB') == 1
     assert any(x['etiqueta'] == 'J1' for x in h)
-    assert h == sorted(h, key=lambda x: x['orden'], reverse=True)          # lo más reciente primero
+    assert h == sorted(h, key=lambda x: (x['fecha'],) + x['orden'], reverse=True)          # lo más reciente primero
+    visto, letra = [], L._letra_forma                                                     # la forma del inicio: liga y copa
+    L._letra_forma = lambda s, r, l, *a: visto.append(l)
+    try:
+        L._render_club(screen, e, mi, h)
+    finally:
+        L._letra_forma = letra
+    assert visto == [L.letra_partido(x) for x in reversed(h[:5])] and len(visto) == 2, visto
+    assert L.letra_partido({'gl': 1, 'gv': 1, 'es_local': False, 'penales': (3, 4)}) == 'G'   # pasó por penales
     pygame.event.clear(); e['hub_tab'] = 'inicio'; L.render(screen, e)      # se dibuja sin errores
     print("  test_historial_incluye_copa: OK")
 

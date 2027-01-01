@@ -205,8 +205,9 @@ def test_partida_vieja_y_json():
     e['datos_carrera'] = {'historial_pases': [{'jugador': j.nombre_completo, 'de': "Otro Club", 'a': mi.nombre, 'propio': True}],
                           'seguimiento_pases': None}
     mi.pj = 1; j.partidos_jugados = 1; j.goles = 1
-    hechos = _revisar_y_publicar(e)
-    assert hechos, "debe funcionar con pases de partidas viejas"
+    assert not _revisar_y_publicar(e), "de un pase viejo no se sabe qué hizo desde que llegó"
+    j2 = _fichar(e, e['liga'].equipos[1], e['liga'].equipos[1].jugadores[0]); j2.partidos_jugados, mi.pj = j2.partidos_jugados + 1, 2
+    assert 'pase_debut' in {h['tipo'] for h in _revisar_y_publicar(e)}, "lo que fiches desde ahora sí"
     # Toda la memoria es JSON puro y tras recargar no repite
     crudo = json.dumps(e['datos_carrera'])
     e['datos_carrera'] = json.loads(crudo)
@@ -261,8 +262,11 @@ def test_partida_vieja_que_empieza_a_seguir_tarde():
     e['datos_carrera']['seguimiento_pases'] = None
     mi.pj, j.partidos_jugados, j.goles = 10, 10, 15
     SP.revisar(e)
-    mi.pj, j.partidos_jugados, j.goles = 11, 11, 17
-    assert not {h['tipo'] for h in SP.revisar(e)} & {'pase_debut', 'pase_primer_gol', 'pase_doblete', 'pase_revalorizado'}
+    for pj, goles in ((11, 17), (2, 2), (8, 12)):
+        mi.pj, j.partidos_jugados, j.goles = 11, pj, goles
+        assert not {h['tipo'] for h in SP.revisar(e)} & {'pase_debut', 'pase_primer_gol', 'pase_doblete', 'pase_revalorizado'}
+        assert 'PJ' not in (SP._evaluar_balance(e, mi, SP._pases_vigentes(e, mi.nombre, {}, 1), SP._memoria(e)['pases'],
+                                                'pase_balance_mitad', 1, 11) or {})['cuerpo']
 
 
 def test_primer_gol_solo_si_es_el_primero():
@@ -282,7 +286,7 @@ def test_lo_que_no_salio_a_tiempo_no_sale():
     mi.pj = j.partidos_jugados = j.goles = 1
     assert 'pase_debut' in {h['tipo'] for h in SP.revisar(e)}
     _marcar_jornadas(e['liga'], SP.JORNADAS_EN_COLA + 2)
-    mi.pj = j.partidos_jugados = SP.JORNADAS_EN_COLA + 2
+    mi.pj, j.partidos_jugados = SP.JORNADAS_EN_COLA + 2, 2              # caducó: no vuelve con su segundo partido
     assert 'pase_debut' not in {h['tipo'] for h in SP.revisar(e)}
 
 

@@ -32,8 +32,7 @@ MAX_PJ_LESION_LLEGAR = 3        # máximo de partidos jugados para considerarse 
 FACTOR_REVALORIZADO = 1.25      # vale al menos 25 % más de lo que costó
 FACTOR_DEVALUADO = 0.72         # vale al menos 28 % menos de lo que costó
 MIN_PJ_VALOR = 2                # mínimo de partidos con el club nuevo para hablar del valor
-MAX_PJ_PRIMER_GOL = 3           # partidos (con copas) entre dos revisiones: con más no se sabe si fue el primero
-VERSION_COLA = 2                # las noticias en cola de antes de la 0.6.0.9 salían de cuentas equivocadas
+VERSION_COLA = 2                # lo guardado (en cola o para la prensa) antes de la 0.6.0.9 salía de cuentas equivocadas
 JORNADAS_EN_COLA = 3            # una noticia que no salió en estas jornadas ya es vieja: no sale
 VENTANA_MITAD = 3               # margen de jornadas para publicar el balance de mitad de temporada
 
@@ -300,15 +299,11 @@ SIEMPRE = {'pase_gol_ex', 'pase_balance_mitad', 'pase_balance_cierre'}
 SIN_CUENTAS = SIEMPRE | {'pase_contra_ex', 'pase_sequia', 'pase_suplente'}      # no dicen qué hizo «desde su llegada»
 
 
-def _permitidos(pases: list, mem_pases: dict, de_liga: dict, temp: int) -> dict:
-    """{(jugador, destino): tipos que se pueden contar, o None si son todos}. Solo es novedad lo fichado esta temporada,
-    y solo se sabe qué hizo desde que llegó si se siguió desde el primer día (en una partida vieja no)."""
-    salida = {}
-    for h in pases:
-        snap = mem_pases.get(_clave_pase(h, temp)) or {}
-        tarde = h['a'] in de_liga and h['jornada'] > 0 and int(snap.get('club_pj0', 0) or 0) > h['jornada']
-        salida[(h['jugador'], h['a'])] = SIEMPRE if h['temporada'] != temp else SIN_CUENTAS if tarde else None
-    return salida
+def _permitidos(pases: list, mem_pases: dict, temp: int) -> dict:
+    """{(jugador, destino): tipos que se pueden contar, o None si son todos}. Solo es novedad lo fichado esta temporada, y solo
+    se sabe qué hizo desde que llegó si se siguió desde la firma (`base`, de registrar_base; en una partida vieja no)."""
+    return {(h['jugador'], h['a']): SIEMPRE if h['temporada'] != temp else
+            None if (mem_pases.get(_clave_pase(h, temp)) or {}).get('base') else SIN_CUENTAS for h in pases}
 
 
 def _se_puede(permitidos: dict, tipo: str, jugador: str, destino: str) -> bool:
@@ -339,7 +334,7 @@ def registrar_base(estado: dict, h: dict, jugador) -> None:
     _memoria(estado)['pases'].setdefault(_clave_pase(h, h['temporada']), {
         'pj0': pj, 'g0': g, 'a0': a, 'club_pj0': club_pj,
         'pj_prev': pj, 'g_prev': g, 'club_pj_prev': club_pj,
-        'temporada': h['temporada'],
+        'temporada': h['temporada'], 'base': True,
     })
 
 
@@ -351,6 +346,7 @@ def _snapshot_pase(mem_pases: dict, clave: str, h: dict, eq, j, guardar: bool) -
     club_pj = int(getattr(eq, 'pj', 0) or 0)
     prev = mem_pases.get(clave)
     es_nuevo = not isinstance(prev, dict)
+    base = bool((prev or {}).get('base'))
 
     if es_nuevo:
         h_jorn = int(h.get('jornada', 0) or 0)
@@ -387,7 +383,7 @@ def _snapshot_pase(mem_pases: dict, clave: str, h: dict, eq, j, guardar: bool) -
     delta_g = max(0, g_j - g_prev)
     delta_club_pj = max(0, club_pj - club_pj_prev)
 
-    if not getattr(j, 'disponible', True):
+    if es_nuevo or not getattr(j, 'disponible', True):
         racha_sup = 0
     elif delta_pj > 0:
         racha_sup = 0
@@ -403,14 +399,15 @@ def _snapshot_pase(mem_pases: dict, clave: str, h: dict, eq, j, guardar: bool) -
         mem_pases[clave] = {
             'pj0': pj0, 'g0': g0, 'a0': a0, 'club_pj0': club_pj0,
             'pj_prev': pj_j, 'g_prev': g_j, 'club_pj_prev': club_pj,
-            'racha_sup': racha_sup, 'racha_sin_gol': racha_sin_gol,
+            'racha_sup': racha_sup, 'racha_sin_gol': racha_sin_gol, 'base': base,
             'temporada': int(h.get('temporada', 1) or 1),
             'hitos': list(prev.get('hitos', [])) if isinstance(prev, dict) else [],
         }
 
     return {
         'es_nuevo': es_nuevo,
-        'club_pj0': club_pj0,
+        'base': base,
+        'pj_prev_club': max(0, pj_prev - pj0),
         'pj_club': max(0, pj_j - pj0),
         'g_club': max(0, g_j - g0),
         'a_club': max(0, a_j - a0),
@@ -483,12 +480,14 @@ def _evaluar_balance(estado: dict, mi, pases: list[dict], mem_pases: dict, tipo:
         goles = max(0, int(getattr(j, 'goles', 0) or 0) - int(snap.get('g0', 0) or 0))
         asist = max(0, int(getattr(j, 'asistencias', 0) or 0) - int(snap.get('a0', 0) or 0))
         nota = _promedio_nota(j)
+        if not snap.get('base'):
+            pj, goles, asist = None, 0, 0                     # no se sabe qué hizo aquí: solo cuenta su nota
         puntaje = (nota if nota > 0 else 6.4) + goles * 0.15 + asist * 0.10 - (0.6 if pj == 0 else 0.0)
         evaluados.append((puntaje, nota, pj, goles, asist, j, h))
 
     if not evaluados:
         return None
-    evaluados.sort(key=lambda x: (x[0], x[2], x[3]), reverse=True)
+    evaluados.sort(key=lambda x: (x[0], x[2] or 0, x[3]), reverse=True)
     mejor_p, mejor_nota, mejor_pj, mejor_g, _ma, mejor_j, _mh = evaluados[0]
     peor_p, peor_nota, peor_pj, _pg, _pa, peor_j, _ph = evaluados[-1]
     nota_media = sum(x[1] for x in evaluados if x[1] > 0) / max(1, sum(1 for x in evaluados if x[1] > 0))
@@ -498,10 +497,11 @@ def _evaluar_balance(estado: dict, mi, pases: list[dict], mem_pases: dict, tipo:
     ing_txt = f" e ingresó {_dinero(ingresado)} en ventas" if ingresado > 0 else ""
     etapa = "A mitad de temporada" if tipo == 'pase_balance_mitad' else "Al cierre de la temporada"
     goles_mejor = f", {mejor_g} gol{'es' if mejor_g != 1 else ''}" if mejor_g > 0 and mejor_j.posicion not in ('POR', 'DEF') else ""
+    datos_mejor = ([f"{mejor_pj} PJ{goles_mejor}"] if mejor_pj is not None else []) + ([f"nota {mejor_nota:.1f}"] if mejor_nota > 0 else [])
     mejor_txt = (f"El que mejor responde es {mejor_j.nombre_completo} "
-                 f"({mejor_pj} PJ{goles_mejor}" + (f", nota {mejor_nota:.1f}" if mejor_nota > 0 else "") + ").")
+                 f"({', '.join(datos_mejor)})." if datos_mejor else f"El que mejor responde es {mejor_j.nombre_completo}.")
     peor_txt = ""
-    if len(evaluados) >= 2 and peor_j is not mejor_j and (peor_pj <= 1 or (0 < peor_nota <= 6.3)):
+    if len(evaluados) >= 2 and peor_j is not mejor_j and peor_pj is not None and (peor_pj <= 1 or (0 < peor_nota <= 6.3)):
         peor_txt = f" A {peor_j.nombre_completo} todavía le cuesta arrancar ({peor_pj} PJ)."
 
     cuerpo = (f"{etapa}, {mi.nombre} suma {len(llegadas)} refuerzo{'s' if len(llegadas) != 1 else ''} "
@@ -538,6 +538,7 @@ def _serializar_para_prensa(h: dict, temp: int, jornada_abs: int) -> dict:
     """Convierte un hecho en un diccionario JSON puro para consulta posterior en prensa_mercado."""
     return {
         'clave': h['clave'],
+        'version': VERSION_COLA,
         'tipo': h['tipo'],
         'propio': bool(h['propio']),
         'temporada': int(h.get('temporada_hecho', temp)),
@@ -579,7 +580,7 @@ def revisar(estado: dict, registrar_vistos: bool = True, incluir_cierre: bool = 
         pases = _pases_vigentes(estado, mi.nombre, de_liga, temp, guardar)
         salidas_mias = [h for h in pases if h['propio'] and h['de'] == mi.nombre and h['temporada'] == temp]
         hechos: list[dict] = []
-        permitidos = _permitidos(pases, mem['pases'], de_liga, temp)
+        permitidos = _permitidos(pases, mem['pases'], temp)
         if not incluir_cierre:
             for pendiente in mem.get('pendientes', []):
                 if (not isinstance(pendiente, dict) or pendiente.get('version') != VERSION_COLA or pendiente.get('clave') in vistos or
@@ -629,7 +630,6 @@ def revisar(estado: dict, registrar_vistos: bool = True, incluir_cierre: bool = 
 
                 clave_p = _clave_pase(h, temp)
                 snap = _snapshot_pase(mem['pases'], clave_p, h, eq_dest, j, guardar=guardar)
-                permitidos.update(_permitidos([h], mem['pases'] if guardar else {clave_p: snap}, de_liga, temp))
                 pj_club = snap['pj_club']
                 g_club = snap['g_club']
                 a_club = snap['a_club']
@@ -667,7 +667,7 @@ def revisar(estado: dict, registrar_vistos: bool = True, incluir_cierre: bool = 
                     g_pp, rival_pp = _goles_en_postpartido(estado, eq_dest, j)
 
                     # 1. Debut con el club nuevo
-                    if 'pase_debut' not in hitos and 1 <= pj_club <= 2 and (snap['delta_pj'] >= 1 or snap['es_nuevo']):
+                    if 'pase_debut' not in hitos and 1 <= pj_club <= 2 and snap['pj_prev_club'] == 0:
                         extra_g = f" y además marcó {g_club} gol{'es' if g_club != 1 else ''}" if g_club > 0 else ""
                         extra_n = f" (nota {nota:.1f})" if nota > 0 else ""
                         precio_txt = f", fichado por {costo_txt}," if monto > 0 else ", llegado libre,"
@@ -679,8 +679,7 @@ def revisar(estado: dict, registrar_vistos: bool = True, incluir_cierre: bool = 
                             [eq_dest], [j], n_id=n_id_propio, importancia=imp_base))
 
                     # 2. Primer gol con el club nuevo
-                    if 'pase_primer_gol' not in hitos and pj_club >= 1 and g_club >= 1 and snap['g_prev_club'] == 0 and \
-                            (snap['delta_pj'] <= MAX_PJ_PRIMER_GOL and g_club - snap['delta_g'] == 0):
+                    if 'pase_primer_gol' not in hitos and pj_club >= 1 and g_club >= 1 and snap['g_prev_club'] == 0:
                         cuando = (f"en su partido número {pj_club}" if snap['delta_pj'] <= 1 else
                                   f"en sus primeros {pj_club} partidos" if pj_club <= 4 else f"después de {pj_club - snap['delta_pj']} partidos sin marcar")
                         cuerpo = (f"{nombre} celebró su primer grito con {destino} {cuando} "
@@ -774,7 +773,7 @@ def revisar(estado: dict, registrar_vistos: bool = True, incluir_cierre: bool = 
                     if ult is not None and rival_ult is not None and rival_ult.nombre == ex_real and int(ult.jornada) == jornada:
                         g_pp_ex, _r_ex = _goles_en_postpartido(estado, eq_dest, j)
                         marco_ex = ((g_pp_ex >= 1 and _r_ex == ex_real) if g_pp_ex is not None else
-                                    ((not _r_ex or _r_ex == ex_real) and (snap['delta_g'] >= 1 or (snap['es_nuevo'] and pj_club == 1 and g_club >= 1))))
+                                    ((not _r_ex or _r_ex == ex_real) and not snap['es_nuevo'] and snap['delta_g'] >= 1))
                         if marco_ex:
                             m_txt = f" ({marcador_ult})" if marcador_ult else ""
                             cuerpo = (f"Ley del ex en {liga.nombre}: {nombre} le marcó a {ex_real} jugando para {destino}{m_txt}. "
@@ -898,7 +897,7 @@ def hechos_prensa(estado: dict) -> list[dict]:
         vistas = set()
         mi = estado.get('mi_equipo')
         de_liga, _todos = _mapa_clubes(estado)
-        permitidos = _permitidos(_pases_vigentes(estado, getattr(mi, 'nombre', ''), de_liga, temp), mem['pases'], de_liga, temp)
+        permitidos = _permitidos(_pases_vigentes(estado, getattr(mi, 'nombre', ''), de_liga, temp), mem['pases'], temp)
 
         # Primero los nuevos detectados ahora mismo sin consumir vistos de noticias
         for h in revisar(estado, registrar_vistos=False):
@@ -908,7 +907,7 @@ def hechos_prensa(estado: dict) -> list[dict]:
 
         # Luego los guardados recientemente en memoria que sigan frescos
         for rec in reversed(mem.get('recientes') or []):
-            if not isinstance(rec, dict):
+            if not isinstance(rec, dict) or rec.get('version') != VERSION_COLA:
                 continue
             clave = rec.get('clave')
             if not clave or clave in vistas:

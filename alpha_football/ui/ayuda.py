@@ -530,7 +530,7 @@ def _ayuda_hub(estado: dict) -> list:
             (L.R_COPA_LINEA, "Tu copa", "Cómo vas en la copa internacional y contra quién sigue."),
             (L.R_JORNADA, "Jornada", "Partidos de la jornada. < > cambian de fecha; R abre los resultados."),
             (_union([prev, nxt]), "< >", "Jornada anterior / siguiente en el panel."),
-            (L.R_CLUB, "Tu club", "Saldo, plantilla, confianza, calificación DT, objetivo de la directiva, forma y goleador."),
+            (L.R_CLUB, "Tu club", "Saldo, plantilla, confianza, nota de DT, objetivo, goleador y forma: tus últimos 5 partidos, con copas."),
             (_union(barra), "Salto rápido",
              "Ctrl+K (o pulsar la palanca derecha) y escribe: vas a cualquier pantalla, jugador o club."),
         ]

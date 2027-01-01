@@ -339,10 +339,11 @@ def _rects_jornada() -> tuple:
 
 def partidos_historial(estado: dict) -> list:
     """
-    v4.3.0: tus partidos de la temporada, liga y copa, del más reciente al más viejo:
-    {'orden': (jornada, 0 liga | 1 copa), 'etiqueta': 'J5' | 'UCL' | 'LIB', 'local', 'visitante',
-    'gl', 'gv', 'es_local', 'penales'}. La copa va después de la liga en la misma jornada.
+    v4.3.0: tus partidos de la temporada, liga y copas, del más reciente al más viejo:
+    {'orden': (jornada, 0 liga | 1 copa), 'fecha', 'etiqueta': 'J5' | 'UCL' | 'LIB' | 'COPA' | 'INT', 'local',
+    'visitante', 'gl', 'gv', 'es_local', 'penales'}. Van por su día; sin fechas, la copa después de la liga.
     """
+    from alpha_football import calendario as CAL
     out = []
     liga, mi = estado.get('liga'), estado.get('mi_equipo')
     if liga is None or mi is None:
@@ -351,7 +352,7 @@ def partidos_historial(estado: dict) -> list:
         nombres = {e.id: e.nombre for e in liga.equipos}
         for p in getattr(liga, 'calendario', []) or []:
             if p.jugado and mi.id in (p.local_id, p.visitante_id):
-                out.append({'orden': (p.jornada, 0), 'etiqueta': f"J{p.jornada}",
+                out.append({'orden': (p.jornada, 0), 'fecha': CAL.fecha_liga(estado, p.jornada), 'etiqueta': f"J{p.jornada}",
                             'local': nombres.get(p.local_id, '?'), 'visitante': nombres.get(p.visitante_id, '?'),
                             'gl': p.goles_local, 'gv': p.goles_visitante,
                             'es_local': p.local_id == mi.id, 'penales': None})
@@ -369,7 +370,7 @@ def partidos_historial(estado: dict) -> list:
                     continue
                 f = int(p.get('fecha', 0))
                 pen = CP._penales_de(p)
-                out.append({'orden': (fj[f] if 0 <= f < len(fj) else 0, 1),
+                out.append({'orden': (fj[f] if 0 <= f < len(fj) else 0, 1), 'fecha': CAL.fecha_copa(estado, t, f),
                             'etiqueta': 'UCL' if t == 'champions' else 'LIB',
                             'local': p['local'], 'visitante': p['visitante'], 'gl': p['gl'], 'gv': p['gv'],
                             'es_local': p['local'] == user,
@@ -383,13 +384,33 @@ def partidos_historial(estado: dict) -> list:
             if not p['jugado']:
                 continue
             pen = p.get('penales')
-            out.append({'orden': (c['fechas_jornada'][r], 1), 'etiqueta': 'COPA', 'local': p['local'],
+            out.append({'orden': (c['fechas_jornada'][r], 1), 'fecha': NAC.fecha(estado, r), 'etiqueta': 'COPA', 'local': p['local'],
                         'visitante': p['visitante'], 'gl': p['gl'], 'gv': p['gv'],
                         'es_local': p['local'] == mi.nombre, 'penales': (pen['a'], pen['b']) if pen else None})
     except Exception as e_n:
         logger.error(f"partidos_historial (copa nacional): {e_n}")
-    out.sort(key=lambda x: x['orden'], reverse=True)
+    try:
+        from alpha_football import intercontinental as INT
+        ev, reg = INT.evento_user(estado), (estado.get('datos_carrera') or {}).get('intercontinental') or {}
+        if ev is not None and ev['jugado']:
+            pen = reg.get('penales')
+            out.append({'orden': (max((x['orden'][0] for x in out if x['fecha'] and x['fecha'] <= ev['fecha']), default=0), 1),
+                        'fecha': ev['fecha'], 'etiqueta': ev['etiqueta'], 'local': reg['local'], 'visitante': reg['visitante'],
+                        'gl': reg['gl'], 'gv': reg['gv'], 'es_local': ev['local'], 'penales': (pen['a'], pen['b']) if pen else None})
+    except Exception as e_i:
+        logger.error(f"partidos_historial (intercontinental): {e_i}")
+    con_dia = all(x['fecha'] for x in out)
+    out.sort(key=lambda x: ((x['fecha'],) if con_dia else ()) + x['orden'], reverse=True)
     return out
+
+
+def letra_partido(p: dict) -> str:
+    """G, E o P de un partido de partidos_historial. Por penales gana quien pasó."""
+    ug, rg = (p['gl'], p['gv']) if p['es_local'] else (p['gv'], p['gl'])
+    if p['penales'] and ug == rg:
+        a, b = p['penales']
+        return 'G' if (a > b) == p['es_local'] else 'P'
+    return 'G' if ug > rg else 'P' if ug < rg else 'E'
 
 
 def rects_historial() -> tuple:
@@ -893,14 +914,11 @@ def _render_historial(screen, estado, historial: list, mouse_pos) -> None:
     for i, p in enumerate(historial[offset:offset + PARTIDOS_VISIBLES]):
         r = pygame.Rect(R_HIST.x, R_HIST.y + i * alto, ancho, alto)
         pygame.draw.line(screen, M.PISTA, (r.x, r.bottom - 1), (r.right, r.bottom - 1))
-        ug, rg = (p['gl'], p['gv']) if p['es_local'] else (p['gv'], p['gl'])
-        letra = 'G' if ug > rg else ('P' if ug < rg else 'E')
+        letra = letra_partido(p)
         marcador = f"{p['gl']} - {p['gv']}"
         if p['penales']:   # definido por penales: gana quien pasó
             a, b = p['penales']
             marcador += f" ({a}-{b})"
-            if ug == rg:
-                letra = 'G' if (a > b) == p['es_local'] else 'P'
         M.texto(screen, p['etiqueta'], (r.x + 4, r.centery), 16, 'negrita', M.GRIS, 'midleft', 40)
         cx = r.x + 48 + (ancho - 48 - 34) // 2
         medio = 52 if p['penales'] else 34
@@ -1128,20 +1146,18 @@ def _render_jornada(screen, estado, liga, mi_equipo, foco: int, mouse_pos) -> No
                 'center')
 
 
-def _render_club(screen, estado, mi_equipo, jugados: list) -> None:
+def _render_club(screen, estado, mi_equipo, historial: list) -> None:
     """Tu club en voz baja: la plata en grande y lo demás en tres renglones."""
     from alpha_football.directiva import calif_dt, confianza                  # v3.1.0
     r = R_CLUB
     saldo = getattr(mi_equipo, 'balance', 0)
     d = M.texto(screen, f"{'-' if saldo < 0 else ''}${abs(saldo) / 1_000_000:.1f}M", (r.x, r.y + 22), 52, 'titulo', M.ROJO_CLARO if saldo < 0 else M.PAPEL, 'midleft')
     M.texto(screen, "de saldo", (d.right + 10, r.y + 28), 17, 'texto', M.GRIS_CLARO, 'midleft')
-    fx = r.right - 26 * min(5, len(jugados)) + 4
-    if jugados:
+    fx = r.right - 26 * min(5, len(historial)) + 4             # los últimos cinco, de liga y de copas
+    if historial:
         M.texto(screen, "Forma", (fx - 10, r.y + 22), 17, 'texto', M.GRIS_CLARO, 'midright')
-    for p in reversed(jugados[:5]):
-        es_local = p.local_id == mi_equipo.id
-        ug, rg = (p.goles_local, p.goles_visitante) if es_local else (p.goles_visitante, p.goles_local)
-        _letra_forma(screen, pygame.Rect(fx, r.y + 11, 22, 22), 'G' if ug > rg else ('P' if ug < rg else 'E'), True)
+    for p in reversed(historial[:5]):
+        _letra_forma(screen, pygame.Rect(fx, r.y + 11, 22, 22), letra_partido(p), True)
         fx += 26
     x = r.x
     for valor, texto in ((len(mi_equipo.jugadores), "en plantilla"), (confianza(estado), "de confianza"), (calif_dt(estado), "tu nota de DT")):
@@ -1252,7 +1268,7 @@ def _revisar_resumen(estado, anterior) -> None:
         logger.error(f"No se pudo armar el resumen: {e}", exc_info=True)
 
 
-def _render_inicio(screen, estado, liga, mi_equipo, info, jugados, mouse_pos, click_pos) -> Optional[str]:
+def _render_inicio(screen, estado, liga, mi_equipo, info, mouse_pos, click_pos) -> Optional[str]:
     """Tablero de Inicio: tu rival, JUGAR, noticias / tabla / copa / partidos, la jornada, tu club y los avisos."""
     partido_usuario, esta_finalizada, fase_copa, _rival = info
     foco = -1 if navegacion.activa(estado) else int(estado.get('hub_foco', 0))
@@ -1288,7 +1304,7 @@ def _render_inicio(screen, estado, liga, mi_equipo, info, jugados, mouse_pos, cl
     for nombre, dibujar in (('el rival', lambda: _render_rival(screen, estado, liga, mi_equipo, info, l2, l3)),
                             ('JUGAR', jugar), ('el panel de la derecha', panel),
                             ('la jornada', lambda: _render_jornada(screen, estado, liga, mi_equipo, foco, mouse_pos)),
-                            ('tu club', lambda: _render_club(screen, estado, mi_equipo, jugados)),
+                            ('tu club', lambda: _render_club(screen, estado, mi_equipo, historial)),
                             ('los pendientes', lambda: _render_pendientes(screen, estado, mouse_pos))):
         try:
             dibujar()
@@ -1541,10 +1557,6 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
 
         info = _info_partido(estado, liga, mi_equipo)
         partido_usuario, esta_finalizada, fase_copa, _rival = info
-        jugados = sorted(
-            (p for p in getattr(liga, 'calendario', [])
-             if p.jugado and mi_equipo.id in (p.local_id, p.visitante_id)),
-            key=lambda p: p.jornada, reverse=True)
         max_offset = max(0, len(partidos_historial(estado)) - PARTIDOS_VISIBLES)   # v4.3.0: liga + copa
 
         tab = estado.get('hub_tab') if estado.get('hub_tab') in PESTANAS else 'inicio'
@@ -1765,7 +1777,7 @@ def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
             logger.error(f"Error al dibujar la barra: {e_barra}")
 
         if tab == 'inicio':
-            destino = _render_inicio(screen, estado, liga, mi_equipo, info, jugados, mouse_pos, click_pos)
+            destino = _render_inicio(screen, estado, liga, mi_equipo, info, mouse_pos, click_pos)
         else:
             destino = _render_tarjetas(screen, estado, tab, mouse_pos, click_pos)
 

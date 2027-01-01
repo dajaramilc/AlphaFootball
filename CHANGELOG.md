@@ -2,6 +2,7 @@
 
 ## Sin publicar
 
+- La forma del inicio muestra tus últimos cinco partidos de liga y de copas, por su día. Antes solo contaba la liga. La pestaña Partidos sigue el mismo orden e incluye la Intercontinental.
 - Las noticias y la prensa ya no tratan como recién llegado a quien fichaste la temporada pasada («2 goles en 2 partidos desde su llegada»). El debut, el primer gol y las cuentas desde la llegada solo salen si son de un fichaje de esta temporada seguido desde el primer día.
 - Una noticia de un fichaje que no salió en tres jornadas ya no sale tarde.
 - Las noticias de goles de un fichaje llevan imagen de goleador, no el apretón de manos.
