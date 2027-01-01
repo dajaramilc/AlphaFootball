@@ -842,6 +842,11 @@ def _seguimiento_pases(estado: dict, rng) -> int:
     return seguimiento_pases.publicar_jornada(estado, rng)
 
 
+def _rendimiento(estado: dict, rng) -> int:
+    from alpha_football import prensa_rendimiento
+    return prensa_rendimiento.publicar_jornada(estado, rng)
+
+
 def generar_jornada(estado: dict, rng=None) -> int:
     """Publica las noticias de la jornada que se acaba de cerrar. Devuelve cuántas publicó."""
     if not estado.get('liga') or not estado.get('mi_equipo'):
@@ -854,7 +859,7 @@ def generar_jornada(estado: dict, rng=None) -> int:
         return 0
     total = 0
     for generador in (_titulos, _resultados, _casas, _cuentas_pendientes, _lesiones, _promesas, _candidatos_balon, _candidatos_sudamericano,
-                      _records, _polemico, _transferibles, _no_ven, _logros, _temporada, _seguimiento_pases):
+                      _records, _polemico, _transferibles, _no_ven, _logros, _temporada, _seguimiento_pases, _rendimiento):
         try:
             total += int(generador(estado, rng) or 0)
         except Exception as e:

@@ -297,6 +297,27 @@ BANCO = {
          "Veredicto final para los {v} fichajes de {g}", "Fin de curso en {g}: así rindieron los {m}", "{g} cierra el año y pasa factura a sus fichajes",
          "¿Valieron los {m}? Balance final de {g}", "Nota final al mercado de {g}: {v} caras nuevas"),
         ("Balance final de {g}", "Cierre de {g}: {m}", "Veredicto de {g} ({m})", "Mercado final de {g}")),
+    # rendimiento individual: señalar al que no rinde o celebrar al imparable (8 formas y 3 cortas)
+    'rendimiento_mal': (
+        ("Se apagó {n} en {e}", "{n} preocupa en {e} por su bajo nivel", "Nadie reconoce a {n} en {e}",
+         "La tribuna señala a {n} en {e}", "Bajón de {n}: dudas en {e}", "En {e} sufren el bajón de {n}",
+         "{n} no levanta cabeza en {e}", "Piden banco para {n} en {e}"),
+        ("Se apagó {n}", "{n} no levanta cabeza", "Bajón preocupante de {n}")),
+    'rendimiento_seco': (
+        ("Pólvora mojada: {n}, {v} fechas sin gol", "{n}, {v} partidos sin gol en {e}", "Sequía de {n}: {v} fechas en cero",
+         "Se le cerró el arco a {n} ({v})", "En {e} esperan el gol de {n}", "{n} sigue en cero: {v} sin marcar",
+         "Preocupa {n}: {v} juegos sin gol", "¿Dónde está el gol de {n}?"),
+        ("Sequía de {n}: {v} sin gol", "{n} no encuentra el gol", "Arco cerrado para {n}")),
+    'rendimiento_imparable': (
+        ("{n} está imparable en {e}", "Nadie frena a {n} en {e}", "{n} vuela alto en {e}",
+         "Show seguido de {n} en {e}", "{e} celebra el momento de {n}", "{n} juega en otro nivel en {e}",
+         "Imparable: {n} brilla en {e}", "¿Quién para a {n} en {e}?"),
+        ("{n} está imparable", "Nadie frena a {n}", "{n} juega en otro nivel")),
+    'rendimiento_goleador': (
+        ("{n} está en llamas: {v} goles", "Racha brava de {n}: {v} goles", "{n} no perdona en {e}: {v} goles",
+         "Festival de goles de {n} ({v})", "{n} rompe redes en {e} ({v})", "Olfato encendido: {n} suma {v} goles",
+         "{e} celebra los {v} goles de {n}", "Goleador encendido: {n} ({v})"),
+        ("{n} no para: {v} goles", "Racha de gol de {n}", "{n}, en racha ({v})")),
 }
 
 
