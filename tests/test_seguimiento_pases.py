@@ -243,6 +243,49 @@ def test_debut_y_goles_de_mitad_de_temporada_y_pendientes():
     assert not SP._memoria(e)['pases']
 
 
+def test_el_de_la_temporada_pasada_ya_no_es_novedad():
+    """Marquinhos llegó en enero del año pasado: su doblete no es «2 goles en 2 partidos desde su llegada»."""
+    e = _estado(); mi = e['mi_equipo']; otro = e['liga'].equipos[1]
+    j = _fichar(e, otro, otro.jugadores[0], monto=9_686_786)
+    SP.revisar(e)
+    e['temporada'] = 2; mi.pj = j.partidos_jugados = 1; j.goles = 2
+    assert not [h for h in SP.revisar(e) if h['tipo'] not in SP.SIEMPRE]
+    assert not [h for h in SP.hechos_prensa(e) if h['tipo'] not in SP.SIEMPRE]
+
+
+def test_partida_vieja_que_empieza_a_seguir_tarde():
+    """El fichaje se hizo en la jornada 3 y el seguimiento empieza en la 11: ni debut ni cuentas inventadas."""
+    e = _estado(); mi = e['mi_equipo']; otro = e['liga'].equipos[1]
+    e['liga'].jornada_actual = 3
+    j = _fichar(e, otro, otro.jugadores[0], monto=9_000_000)
+    e['datos_carrera']['seguimiento_pases'] = None
+    mi.pj, j.partidos_jugados, j.goles = 10, 10, 15
+    SP.revisar(e)
+    mi.pj, j.partidos_jugados, j.goles = 11, 11, 17
+    assert not {h['tipo'] for h in SP.revisar(e)} & {'pase_debut', 'pase_primer_gol', 'pase_doblete', 'pase_revalorizado'}
+
+
+def test_primer_gol_solo_si_es_el_primero():
+    """Se empezó a seguir cuando ya llevaba 15 goles en 19 partidos: no es su primer gol."""
+    e = _estado(); mi = e['mi_equipo']; otro = e['liga'].equipos[1]
+    j = _fichar(e, otro, otro.jugadores[0], monto=9_000_000)
+    e['datos_carrera']['seguimiento_pases'] = None
+    mi.pj, j.partidos_jugados, j.goles = 11, 19, 15
+    assert 'pase_primer_gol' not in {h['tipo'] for h in SP.revisar(e)}
+    mi.pj, j.partidos_jugados, j.goles = 12, 20, 16
+    assert 'pase_primer_gol' not in {h['tipo'] for h in SP.revisar(e)}
+
+
+def test_lo_que_no_salio_a_tiempo_no_sale():
+    e = _estado(); mi = e['mi_equipo']; otro = e['liga'].equipos[1]
+    j = _fichar(e, otro, otro.jugadores[0], monto=9_000_000); j.valor = 9_000_000
+    mi.pj = j.partidos_jugados = j.goles = 1
+    assert 'pase_debut' in {h['tipo'] for h in SP.revisar(e)}
+    _marcar_jornadas(e['liga'], SP.JORNADAS_EN_COLA + 2)
+    mi.pj = j.partidos_jugados = SP.JORNADAS_EN_COLA + 2
+    assert 'pase_debut' not in {h['tipo'] for h in SP.revisar(e)}
+
+
 def test_ley_del_ex_no_usa_gol_de_copa():
     e = _estado(); mi = e['mi_equipo']; liga = e['liga']
     partido = min((p for p in liga.calendario if mi.id in (p.local_id, p.visitante_id)), key=lambda p: p.jornada)

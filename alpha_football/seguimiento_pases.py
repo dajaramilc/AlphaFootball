@@ -32,6 +32,9 @@ MAX_PJ_LESION_LLEGAR = 3        # máximo de partidos jugados para considerarse 
 FACTOR_REVALORIZADO = 1.25      # vale al menos 25 % más de lo que costó
 FACTOR_DEVALUADO = 0.72         # vale al menos 28 % menos de lo que costó
 MIN_PJ_VALOR = 2                # mínimo de partidos con el club nuevo para hablar del valor
+MAX_PJ_PRIMER_GOL = 3           # partidos (con copas) entre dos revisiones: con más no se sabe si fue el primero
+VERSION_COLA = 2                # las noticias en cola de antes de la 0.6.0.9 salían de cuentas equivocadas
+JORNADAS_EN_COLA = 3            # una noticia que no salió en estas jornadas ya es vieja: no sale
 VENTANA_MITAD = 3               # margen de jornadas para publicar el balance de mitad de temporada
 
 # Prioridad para ordenar los hechos de la jornada (mayor = sale primero dentro de tuyo / ajeno)
@@ -56,6 +59,8 @@ PRIORIDAD = {
 
 # Tipo y categoría de noticia para cada clave de hecho
 TIPO_NOTICIA = {
+    'pase_primer_gol': ('goleador', 'goleador'),
+    'pase_doblete': ('goleador', 'goleador'),
     'pase_lesion': ('lesion', 'lesion'),
     'pase_suplente': ('vestuario', 'vestuario'),
     'pase_contra_ex': ('previa', 'previa'),
@@ -290,6 +295,29 @@ def _pases_vigentes(estado: dict, mi_nombre: str, de_liga: dict, temp: int, guar
     return sorted(ultimo_por_jugador.values(), key=lambda x: x['_idx'])
 
 
+# Lo único que se cuenta de un fichaje de la temporada pasada, o de uno que se empezó a seguir tarde
+SIEMPRE = {'pase_gol_ex', 'pase_balance_mitad', 'pase_balance_cierre'}
+SIN_CUENTAS = SIEMPRE | {'pase_contra_ex', 'pase_sequia', 'pase_suplente'}      # no dicen qué hizo «desde su llegada»
+
+
+def _permitidos(pases: list, mem_pases: dict, de_liga: dict, temp: int) -> dict:
+    """{(jugador, destino): tipos que se pueden contar, o None si son todos}. Solo es novedad lo fichado esta temporada,
+    y solo se sabe qué hizo desde que llegó si se siguió desde el primer día (en una partida vieja no)."""
+    salida = {}
+    for h in pases:
+        snap = mem_pases.get(_clave_pase(h, temp)) or {}
+        tarde = h['a'] in de_liga and h['jornada'] > 0 and int(snap.get('club_pj0', 0) or 0) > h['jornada']
+        salida[(h['jugador'], h['a'])] = SIEMPRE if h['temporada'] != temp else SIN_CUENTAS if tarde else None
+    return salida
+
+
+def _se_puede(permitidos: dict, tipo: str, jugador: str, destino: str) -> bool:
+    if tipo in SIEMPRE:
+        return True
+    tipos = permitidos.get((jugador, destino), SIEMPRE)
+    return tipos is None or tipo in tipos
+
+
 def registrar_base(estado: dict, h: dict, jugador) -> None:
     """Guarda las estadísticas anteriores al estreno, aunque llegue de otro club de la liga."""
     if h.get('cantera') or h['a'].startswith('Libre'):
@@ -382,6 +410,7 @@ def _snapshot_pase(mem_pases: dict, clave: str, h: dict, eq, j, guardar: bool) -
 
     return {
         'es_nuevo': es_nuevo,
+        'club_pj0': club_pj0,
         'pj_club': max(0, pj_j - pj0),
         'g_club': max(0, g_j - g0),
         'a_club': max(0, a_j - a0),
@@ -550,10 +579,14 @@ def revisar(estado: dict, registrar_vistos: bool = True, incluir_cierre: bool = 
         pases = _pases_vigentes(estado, mi.nombre, de_liga, temp, guardar)
         salidas_mias = [h for h in pases if h['propio'] and h['de'] == mi.nombre and h['temporada'] == temp]
         hechos: list[dict] = []
+        permitidos = _permitidos(pases, mem['pases'], de_liga, temp)
         if not incluir_cierre:
             for pendiente in mem.get('pendientes', []):
-                if (not isinstance(pendiente, dict) or pendiente.get('clave') in vistos or
-                        int(pendiente.get('temporada_hecho', temp) or temp) < temp - 1):
+                if (not isinstance(pendiente, dict) or pendiente.get('version') != VERSION_COLA or pendiente.get('clave') in vistos or
+                        j_abs - int(pendiente.get('jornada_abs_hecho', j_abs) or 0) > JORNADAS_EN_COLA):
+                    continue
+                datos = pendiente.get('titular_datos') or {}
+                if not _se_puede(permitidos, pendiente['tipo'], datos.get('n'), datos.get('a')):
                     continue
                 if pendiente['tipo'] == 'pase_contra_ex':
                     datos = pendiente['prensa_datos']
@@ -571,6 +604,9 @@ def revisar(estado: dict, registrar_vistos: bool = True, incluir_cierre: bool = 
 
         def sumar(hecho: Optional[dict]) -> None:
             if hecho is None or hecho['clave'] in claves:
+                return
+            datos = hecho['titular_datos']
+            if not _se_puede(permitidos, hecho['tipo'], datos.get('n'), datos.get('a')):
                 return
             if hecho['tipo'] in ('pase_debut', 'pase_primer_gol'):
                 hecho['pase_clave'] = clave_p
@@ -593,6 +629,7 @@ def revisar(estado: dict, registrar_vistos: bool = True, incluir_cierre: bool = 
 
                 clave_p = _clave_pase(h, temp)
                 snap = _snapshot_pase(mem['pases'], clave_p, h, eq_dest, j, guardar=guardar)
+                permitidos.update(_permitidos([h], mem['pases'] if guardar else {clave_p: snap}, de_liga, temp))
                 pj_club = snap['pj_club']
                 g_club = snap['g_club']
                 a_club = snap['a_club']
@@ -642,8 +679,11 @@ def revisar(estado: dict, registrar_vistos: bool = True, incluir_cierre: bool = 
                             [eq_dest], [j], n_id=n_id_propio, importancia=imp_base))
 
                     # 2. Primer gol con el club nuevo
-                    if 'pase_primer_gol' not in hitos and pj_club >= 1 and g_club >= 1 and (snap['g_prev_club'] == 0 or (snap['es_nuevo'] and g_club <= 3 and pj_club <= 4)):
-                        cuerpo = (f"{nombre} celebró su primer grito con {destino} en su partido número {pj_club} "
+                    if 'pase_primer_gol' not in hitos and pj_club >= 1 and g_club >= 1 and snap['g_prev_club'] == 0 and \
+                            (snap['delta_pj'] <= MAX_PJ_PRIMER_GOL and g_club - snap['delta_g'] == 0):
+                        cuando = (f"en su partido número {pj_club}" if snap['delta_pj'] <= 1 else
+                                  f"en sus primeros {pj_club} partidos" if pj_club <= 4 else f"después de {pj_club - snap['delta_pj']} partidos sin marcar")
+                        cuerpo = (f"{nombre} celebró su primer grito con {destino} {cuando} "
                                   f"con el club" + (f" (llegó por {costo_txt})." if monto > 0 else " (llegó libre)."))
                         sumar(_armar_hecho(
                             f"{h['temporada']}:pase_primer_gol:{clave_p}", 'pase_primer_gol', es_mi_compra, j.overall, monto,
@@ -816,7 +856,7 @@ def revisar(estado: dict, registrar_vistos: bool = True, incluir_cierre: bool = 
 
         if guardar:
             mem['pendientes'] = [
-                dict(h, temporada_hecho=h.get('temporada_hecho', temp),
+                dict(h, version=VERSION_COLA, temporada_hecho=h.get('temporada_hecho', temp),
                      jornada_hecho=h.get('jornada_hecho', jornada),
                      jornada_abs_hecho=h.get('jornada_abs_hecho', j_abs),
                      equipos=[{'id': e.id, 'nombre': e.nombre} if not isinstance(e, dict) else e for e in h['equipos']],
@@ -856,6 +896,9 @@ def hechos_prensa(estado: dict) -> list[dict]:
         temp = int(estado.get('temporada', 1) or 1)
         vigentes = []
         vistas = set()
+        mi = estado.get('mi_equipo')
+        de_liga, _todos = _mapa_clubes(estado)
+        permitidos = _permitidos(_pases_vigentes(estado, getattr(mi, 'nombre', ''), de_liga, temp), mem['pases'], de_liga, temp)
 
         # Primero los nuevos detectados ahora mismo sin consumir vistos de noticias
         for h in revisar(estado, registrar_vistos=False):
@@ -869,6 +912,8 @@ def hechos_prensa(estado: dict) -> list[dict]:
                 continue
             clave = rec.get('clave')
             if not clave or clave in vistas:
+                continue
+            if not _se_puede(permitidos, rec.get('tipo', ''), rec.get('nombre_completo'), (rec.get('datos') or {}).get('a')):
                 continue
             if abs(j_abs - int(rec.get('jornada_abs', j_abs) or 0)) <= JORNADAS_VIGENCIA_PRENSA:
                 vistas.add(clave)
