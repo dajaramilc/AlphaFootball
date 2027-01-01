@@ -8,7 +8,7 @@
 
 [![Descargar](https://img.shields.io/badge/Descargar-Windows%2C%20Mac%20y%20Linux-B30024?style=for-the-badge)](https://github.com/dajaramilc/AlphaFootball/releases/latest)
 
-![Versión](https://img.shields.io/badge/versión-0.6.0.7-000000)
+![Versión](https://img.shields.io/badge/versión-0.6.0.8-000000)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-000000?logo=python&logoColor=white)
 ![Pygame](https://img.shields.io/badge/Pygame-2.6-000000)
 ![Plataforma](https://img.shields.io/badge/plataforma-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
@@ -30,7 +30,11 @@ minuto, y los clubes y jugadores son parodias: *Manchester Billete*, *Pool de Hi
 |:---:|:---:|:---:|
 | <img src="docs/img/anim_penales.webp" alt="Un penal que define la tanda" width="270"> | <img src="docs/img/anim_campeones.webp" alt="El campeón baja del avión con la copa" width="270"> | <img src="docs/img/anim_cien_goles.webp" alt="Festejo de los cien goles de un jugador" width="270"> |
 
-## Lo nuevo de la 0.6.0.7
+## Lo nuevo de la 0.6.0.8
+
+- **Los mensajes te esperan**: el juego ya no contesta por ti al terminar la jornada.
+
+### De la 0.6.0.7
 
 - **Jugadas de fantasía**: 25 lujos con su animación, de la elástica al escorpión. Los técnicos y los famosos los intentan más, y si fallan el rival sale a la contra.
 - **Mensajes como chats**: una conversación por persona, con más de 70 nuevas. Te escriben los jugadores, el utilero, el presidente y hasta tu mamá.
