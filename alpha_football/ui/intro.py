@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 ALPHA FOOTBALL — Intro animada al abrir el juego.
-Tres variantes (A clásica, B tiro libre, C contragolpe): cada vez sale una distinta de la última. Los cuadros y el
-sonido salen de assets/intro (los hace herramientas/exportar_intro.py). Se lee un cuadro a la vez y el que toca lo
+Seis variantes (A clásica, B tiro libre, C contragolpe, D fantasía, E el túnel, F la pizarra): cada vez sale una
+distinta de la última. Los cuadros (cuadros*.zip) y el sonido salen de assets/intro (herramientas/exportar_intro.py). Se lee un cuadro a la vez y el que toca lo
 dice el reloj: un equipo lento salta cuadros, pero nunca se atrasa respecto al sonido.
 
 main.py llama a `reproducir` antes del menú y luego a `fundir` en cada cuadro del menú hasta que devuelve True.
@@ -27,7 +27,7 @@ from alpha_football import audio, mando, rutas
 logger = logging.getLogger(__name__)
 
 CARPETA = rutas.raiz_juego() / 'alpha_football' / 'assets' / 'intro'
-VARIANTES = ('A', 'B', 'C')
+VARIANTES = ('A', 'B', 'C', 'D', 'E', 'F')
 FUNDIDO_NEGRO = 1.0            # del negro a la primera toma
 FUNDIDO_FINAL = 1.1            # lo que tarda en apagarse el sonido al terminar
 FUNDIDO_SALTO = 0.25           # y al saltarla; también, lo que tarda el último cuadro en dejar ver el menú
@@ -39,6 +39,15 @@ _cierre: Optional[dict] = None     # último cuadro visto, que falta apagar para
 def elegir(ultima: Optional[str]) -> str:
     """Una variante al azar que no sea la última vista."""
     return random.choice([v for v in VARIANTES if v != ultima])
+
+
+def _archivo(variante: str) -> Path:
+    """El zip que trae los cuadros de esa variante."""
+    for ruta in sorted(CARPETA.glob('cuadros*.zip')):
+        with zipfile.ZipFile(ruta) as z:
+            if variante in json.loads(z.read('datos.json'))['variantes']:
+                return ruta
+    raise FileNotFoundError(f'sin cuadros de la variante {variante}')
 
 
 def suave(x: float) -> float:
@@ -85,7 +94,7 @@ def reproducir(screen: pygame.Surface, leer_eventos: Optional[Callable] = None, 
     try:
         prefs = audio.cargar_preferencias()
         variante = elegir(prefs.get('ultima_intro'))
-        with zipfile.ZipFile(CARPETA / 'cuadros.zip') as z:
+        with zipfile.ZipFile(_archivo(variante)) as z:
             datos = json.loads(z.read('datos.json'))
             fps, entrada, cuadros = datos['fps'], datos['entrada'], datos['variantes'][variante]
             audio.guardar_preferencias({'ultima_intro': variante})

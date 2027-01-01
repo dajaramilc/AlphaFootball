@@ -2,12 +2,12 @@
 """
 Exporta la intro (index.html con window.cuadro(t, variante)) a los archivos que lee el juego.
 
-    python herramientas/exportar_intro.py RUTA/intro/index.html [--fps 24]
+    python herramientas/exportar_intro.py RUTA/intro/index.html [--fps 24] [--variantes DEF]
 
 Deja en alpha_football/assets/intro:
-    cuadros.zip            cuadros WebP de 1280x720 y datos.json: {fps, entrada, variantes: {A: [archivo de cada
-                           cuadro], …}}. El cierre con el logo es igual en las tres y se guarda una sola vez
-    A.ogg, B.ogg, C.ogg    la música y los efectos ya mezclados
+    cuadros.zip            (cuadros_DEF.zip si se exportan solo esas) cuadros WebP de 1280x720 y datos.json: {fps, entrada, variantes: {A: [archivo de cada
+                           cuadro], …}}. El cierre con el logo es igual en todas y se guarda una sola vez por archivo
+    A.ogg … F.ogg          la música y los efectos ya mezclados
 
 Los cuadros van en pocas tintas y sin pérdida: a este peso el trazo queda limpio (con pérdida se ensucia) y el
 juego los lee en 2 ms.
@@ -39,7 +39,7 @@ DESTINO = Path(__file__).resolve().parent.parent / 'alpha_football' / 'assets' /
 # efectos se corren lo mismo, así los golpes siguen cayendo en su cuadro
 ENTRADA = 0.6
 SUBIDA_MUSICA = 1.2        # fundido de entrada de la música
-VARIANTES = 'ABC'
+VARIANTES = 'ABCDEF'
 TINTAS = ((9, 9, 9), (255, 255, 255), (179, 0, 36), (34, 34, 34), (108, 108, 108), (168, 168, 168), (223, 223, 223))
 ESPERA = 1800              # segundos como mucho por variante
 
@@ -174,7 +174,8 @@ def _exportar(v: str, puerto: int, trabajo: Trabajo, chrome: str, fps: int, dest
 
 def _guardar_cuadros(trabajos: dict, imagenes: dict, fps: int, destino: Path) -> None:
     nombres = {}
-    with zipfile.ZipFile(destino / 'cuadros.zip', 'w', zipfile.ZIP_STORED) as z:
+    archivo = 'cuadros.zip' if 'A' in trabajos else f"cuadros_{''.join(trabajos)}.zip"
+    with zipfile.ZipFile(destino / archivo, 'w', zipfile.ZIP_STORED) as z:
         for v, t in trabajos.items():
             for i in range(len(t.cuadros)):
                 if t.cuadros[i] not in nombres:
@@ -190,19 +191,20 @@ def main() -> None:
     p.add_argument('pagina', type=Path)
     p.add_argument('--fps', type=int, default=24)
     p.add_argument('--destino', type=Path, default=DESTINO)
+    p.add_argument('--variantes', default=VARIANTES)
     p.add_argument('--procesos', type=int, default=3)
     a = p.parse_args()
     chrome = next((r for r in map(shutil.which, ('google-chrome', 'chromium', 'chromium-browser')) if r), None)
     if not chrome:
         raise SystemExit('No encuentro Chrome')
     a.destino.mkdir(parents=True, exist_ok=True)
-    trabajos = {v: Trabajo() for v in VARIANTES}
+    trabajos = {v: Trabajo() for v in a.variantes}
     imagenes: dict = {}
     servidor = _servidor(a.pagina.resolve(), trabajos, imagenes)
     threading.Thread(target=servidor.serve_forever, daemon=True).start()
     with ThreadPoolExecutor(max(1, min(3, a.procesos))) as grupo:
         for texto in grupo.map(lambda v: _exportar(v, servidor.server_port, trabajos[v], chrome, a.fps, a.destino),
-                               VARIANTES):
+                               a.variantes):
             print(texto)
     servidor.shutdown()
     _guardar_cuadros(trabajos, imagenes, a.fps, a.destino)

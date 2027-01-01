@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+### Inicio
+
+- Tres animaciones de inicio nuevas, que se turnan con las tres de siempre: «Fantasía» (el 10 se saca a tres en una cancha de barrio y el rastro del balón se vuelve el logo), «El túnel» (del vestuario a la primera patada) y «La pizarra» (la jugada del técnico, dibujada con tiza, cobra vida).
+
 ## 0.6.0.9 (1 de enero de 2027)
 
 ### Inicio

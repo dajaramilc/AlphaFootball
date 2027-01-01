@@ -235,7 +235,7 @@ Abre el tema que te interese.
 <details>
 <summary><b>Aspecto y sonido</b></summary>
 
-- Todo el juego en manga: negro, blanco y rojo, con tres intros animadas que se turnan.
+- Todo el juego en manga: negro, blanco y rojo, con seis intros animadas que se turnan.
 - Cada figura se parece al futbolista que parodia; el resto usa un set de caras genéricas. También tienen cara los 182 técnicos rivales. Los clubes tienen su color, su camiseta y un escudo reconocible.
 - 281 marcas de parodia con logo.
 - Tres canciones incluidas, público grabado, 18 gritos de gol y efectos de sonido. Todo se ajusta en OPCIONES.

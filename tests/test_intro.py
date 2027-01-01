@@ -33,7 +33,7 @@ def carpeta_falsa():
             pygame.image.save(s, b, 'x.png')
             z.writestr(f'{i}.png', b.getvalue())
         z.writestr('datos.json', json.dumps({'fps': FPS, 'entrada': ENTRADA,
-                                             'variantes': {v: [f'{i}.png' for i in range(N)] for v in 'ABC'}}))
+                                             'variantes': {v: [f'{i}.png' for i in range(N)] for v in 'ABCDEF'}}))
     return carpeta
 
 
@@ -74,7 +74,7 @@ def test_no_repite_variante():
         assert nueva != ultima
         vistas.append(nueva)
         ultima = nueva
-    assert set(vistas) == {'A', 'B', 'C'}
+    assert set(vistas) == set('ABCDEF')
     I.CARPETA = carpeta_falsa()
     salidas = []
     for _ in range(12):
@@ -184,16 +184,20 @@ def test_sin_ventana_no_sale():
 
 
 def test_archivos_de_verdad():
-    with zipfile.ZipFile(ASSETS / 'cuadros.zip') as z:
-        datos, nombres = json.loads(z.read('datos.json')), set(z.namelist())
-        assert set(datos['variantes']) == set(I.VARIANTES) and datos['fps'] >= 24
-        for v, cuadros in datos['variantes'].items():
-            assert len(cuadros) == 11 * datos['fps'] + 1 and set(cuadros) <= nombres, v
+    I.CARPETA, finales = ASSETS, set()
+    for v in I.VARIANTES:
+        with zipfile.ZipFile(I._archivo(v)) as z:
+            datos, nombres = json.loads(z.read('datos.json')), set(z.namelist())
+            cuadros = datos['variantes'][v]
+            assert datos['fps'] >= 24 and len(cuadros) == 11 * datos['fps'] + 1 and set(cuadros) <= nombres, v
             for i in (0, len(cuadros) // 2, len(cuadros) - 1):
-                assert pygame.image.load(io.BytesIO(z.read(cuadros[i])), 'x.webp').get_size() == (1280, 720)
+                imagen = pygame.image.load(io.BytesIO(z.read(cuadros[i])), 'x.webp')
+                assert imagen.get_size() == (1280, 720)
+            finales.add(pygame.image.tobytes(imagen, 'RGB'))
             assert 11 < pygame.mixer.Sound(str(ASSETS / f'{v}.ogg')).get_length() < 15
+    assert len(finales) == 1                 # todas cierran con el mismo logo: el menú arranca encima de él
     peso = sum(f.stat().st_size for f in ASSETS.iterdir())
-    assert peso <= 30e6, peso
+    assert peso <= 60e6, peso
     assert 'CC0' in (ASSETS / 'CREDITOS.txt').read_text(encoding='utf-8')
     spec = (RAIZ / 'empaquetado' / 'AlphaFootball.spec').read_text(encoding='utf-8')
     assert "en_raiz('alpha_football', 'assets')" in spec             # toda la carpeta va en el ejecutable
