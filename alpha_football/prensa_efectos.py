@@ -796,7 +796,7 @@ def _cerrar(estado: dict, conf: dict) -> None:
         cuerpo += f" ({MEDIOS[medio]['nombre']}, {periodista})"
     P._publicar(estado, titular, cuerpo, P._IMPORTANCIA[tono], f"prensa:{conf['clave']}:{conf['fase']}",
                 [mi, conf.get('rival_id')], [en_sala] if en_sala is not None else (),
-                lamina='rueda_prensa', habla=habla if en_sala is not None else 'dt')
+                lamina='rueda_prensa', medio=medio, habla=habla if en_sala is not None else 'dt')
     n = len(getattr(mi, 'jugadores', None) or []) or 1
     reales = sorted(((d, acum['nombres'][k]) for k, d in acum['real'].items()), key=lambda x: -x[0])
     conf['cierre'] = {

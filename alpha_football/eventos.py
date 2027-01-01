@@ -714,9 +714,9 @@ def resolver(estado: dict, msg_id: int, indice: int, rng: Optional[random.Random
         return CH.responder(estado, msg, indice, rng)
     ev = _evento(evd.get('id'))
     ids = list(evd.get('protagonistas', []))
-    por_id = {j.id: j for j in _plantel(estado)}
-    prot = [por_id[i] for i in ids if i in por_id]
-    if ev is None or len(prot) < len(ids):
+    prot = protagonistas(estado, evd)
+    por_id = {j.id: j for j in prot}
+    if ev is None or len(prot) < len(ids) or (ev.get('sigue') and not ev['sigue'](prot)):
         return _cerrar_sin_efectos(estado, msg, ids, por_id)
     indice = max(0, min(int(indice), len(ev['opciones']) - 1))
     op = ev['opciones'][indice]
@@ -725,6 +725,23 @@ def resolver(estado: dict, msg_id: int, indice: int, rng: Optional[random.Random
     registrar_noticia(estado, _fmt(op['titular'], estado, prot), _fmt(op['noticia'], estado, prot),
                       jugadores=list(evd['protagonistas']), evento=ev['id'], opcion=indice)
     return lineas
+
+
+def cerrar_sin_responder(estado: dict, msg: dict, rng: Optional[random.Random] = None) -> int:
+    """Lo que no contestaste: una charla queda en visto (0) y una decisión toma su opción por defecto (1)."""
+    evd = msg['evento']
+    if evd.get('charla'):
+        CH.dejar_en_visto(estado, msg, rng)
+        return 0
+    resolver(estado, msg['id'], (_evento(evd.get('id')) or {}).get('defecto', 0), rng)
+    return 1
+
+
+def protagonistas(estado: dict, evd: dict) -> list:
+    """Los protagonistas que siguen en tu plantilla. El nombre también cuenta: un fichaje puede heredar el id del que se fue."""
+    por_id, nombres = {j.id: j for j in _plantel(estado)}, list(evd.get('nombres') or [])
+    return [por_id[i] for k, i in enumerate(evd.get('protagonistas') or [])
+            if i in por_id and (k >= len(nombres) or not nombres[k] or _nom(por_id[i]) == nombres[k])]
 
 
 def resolver_pendientes(estado: dict, rng: Optional[random.Random] = None, forzar_rescate: bool = False) -> int:
@@ -739,11 +756,7 @@ def resolver_pendientes(estado: dict, rng: Optional[random.Random] = None, forza
                     if _RES.expirar_respuesta(estado, m, forzar=True):
                         n += 1
                 continue
-            if evd.get('charla'):
-                CH.dejar_en_visto(estado, m, rng)
-                continue
-            resolver(estado, m['id'], (_evento(evd.get('id')) or {}).get('defecto', 0), rng)
-            n += 1
+            n += cerrar_sin_responder(estado, m, rng)
     return n
 
 

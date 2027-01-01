@@ -139,6 +139,7 @@ def test_el_cansancio_pesa_dentro_del_mismo_tiempo():
     ctx = PC.nuevo_estado(a, b, EN._once_titular(a), EN._once_titular(b), False, False)      # sin cambios automáticos
     j = next(x for x in ctx.en_cancha['l'] if x.posicion != 'POR')
     visto, original = [], EN.procesar_minuto
+    random.seed(1)                                           # sin expulsión ni lesión suya: el que sale deja de cansarse
 
     def espia(m, local, visitante, jl, jv, *r, **k):
         visto.append((m, j.energia_vivo))

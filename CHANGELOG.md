@@ -11,6 +11,7 @@
 - La prensa recuerda lo que dijiste de un refuerzo y te lo pregunta unas jornadas después. Si provocas, atacas o esquivas, a veces insiste.
 - La prensa pregunta por el que no rinde (la estrella apagada, el goleador seco, el capitán flojo, el que debería ir al banquillo) y por el que está imparable. Si prometes sentarlo o mantenerlo y haces lo contrario, te lo cobran.
 - La prensa pregunta por los lujos del partido, los tuyos y los del rival.
+- Cada noticia la da un medio distinto según el tema, y el periódico cambia con él: cabezal, papel y letra. La Caja del Gol lleva la plata, El Semillero los juveniles, La Planilla los números, ¡Bombazo Deportivo! los chismes. Lo que dices en una rueda sale en el medio que te preguntó.
 - En la llegada de un fichaje en avión ya no se ve el avión cortado cuando la cámara se aleja.
 - Los partidos cansan más: un titular en buena forma entra en amarillo pasada la hora y acaba cerca del 60 %, y el cansancio le quita más rendimiento. En una semana se recupera; jugando cada tres o cuatro días hay que rotar. Vale igual para los rivales. El arquero se cansa menos.
 - El cansancio baja el rendimiento a lo largo de todo el partido. Antes solo se miraba al empezar cada tiempo, y un fundido en el 80 jugaba como en el 46.

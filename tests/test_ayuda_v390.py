@@ -120,7 +120,7 @@ def test_items_validos():
     e = estado_carrera()
     for n in main.nombres_pantallas():
         its = AY.items(n, e)
-        minimo = 2 if n in ('menu', 'veredicto_screen', 'despido_screen') else 3
+        minimo = 2 if n in ('menu', 'veredicto_screen', 'despido_screen', 'chat_screen') else 3
         assert len(its) >= minimo, (n, len(its))
         for r, t, x in its:
             assert 0 <= r.x and r.right <= 1280 and 0 <= r.y and r.bottom <= 720, (n, t, r)

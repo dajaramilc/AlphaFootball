@@ -161,6 +161,30 @@ def test_boton_accion():
     assert NS.render(screen, sin) is None
 
 
+def test_cada_noticia_con_el_diario_de_su_medio():
+    """El medio sale del tema, es siempre el mismo para la misma noticia y la rueda de prensa firma con el suyo."""
+    from alpha_football.prensa_medios import MEDIOS
+    from alpha_football.ui import diarios as DI
+    assert set(N._MEDIOS_DE) | {'otro'} == set(N.TIPOS) and set(DI._DIBUJOS) == set(DI._FECHAS) == set(MEDIOS) | {''}
+    assert {m for v in N._MEDIOS_DE.values() for m in v} == set(MEDIOS) | {''}          # todos publican algo
+    e = _estado(0)
+    vistos = set()
+    for i in range(60):
+        n = N.publicar(e, 'resultado', f"Resultado {i}", "Cuerpo", importancia=3)
+        assert N.medio_de(n) == N.medio_de(dict(n)) in N._MEDIOS_DE['resultado']
+        vistos.add(N.medio_de(n))
+    assert vistos == set(N._MEDIOS_DE['resultado'])
+    for m in MEDIOS:
+        n = N.publicar(e, 'declaracion', "El DT habló", "«Vamos a ganar»", importancia=5, medio=m)
+        assert N.medio_de(n) == m
+        e['noticias_sel_id'] = n['id']
+        assert _frame(e) is None
+        papel = screen.get_at((NS.R_DETALLE.x + 6, NS.R_DETALLE.bottom - 4))[:3]
+        assert papel == DI.de(m)['papel'], (m, papel)
+    assert N.medio_de({'id': 1, 'tipo': 'marciano', 'medio': 'no existe'}) in ('', 'serio', 'aficion')
+    print("  test_cada_noticia_con_el_diario_de_su_medio: OK")
+
+
 def test_registro_en_main_ayuda_y_atajos():
     orig_get = pygame.event.get
     try:

@@ -132,7 +132,7 @@ def borrar(estado: dict, chat: dict) -> None:
             from alpha_football import rescate
             rescate.expirar_respuesta(estado, m, forzar=True)
         else:
-            EV.resolver(estado, m['id'], (EV.POR_ID.get(m['evento'].get('id')) or {}).get('defecto', 0))
+            EV.cerrar_sin_responder(estado, m)
     fuera = {id(m) for m in chat['mensajes']}
     bandeja = C.bandeja(estado)
     bandeja[:] = [m for m in bandeja if id(m) not in fuera]

@@ -336,8 +336,9 @@ def test_el_evento_de_vestuario_llega_en_un_dia_sorteado():
     e = _e(); _en_j1(e); _plantel_sano(e)
     for s in range(300):                                                   # 12% por jornada: alguna semilla lo da
         EV.cierre_jornada(e, random.Random(s))
-        if D.agenda(e):
-            break
+        if any((i.get('datos', {}).get('evento') or {}).get('charla') is None and i.get('datos', {}).get('evento') for i in D.agenda(e)):
+            break                                                          # las charlas sueltas no cuentan
+        D.agenda(e).clear()
     assert D.agenda(e), "ningún sorteo dio evento"
     assert not [m for m in C.bandeja(e) if m.get('evento')] and EV.pendiente(e) is None
     json.dumps(e['datos_carrera'])

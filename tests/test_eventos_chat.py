@@ -241,6 +241,41 @@ def test_balance_tres_temporadas():
     assert abs(media) < 3
 
 
+def test_borrar_un_chat_lo_deja_en_visto():
+    """Borrar no puede aceptar por ti la primera opción."""
+    from alpha_football import chats
+    e = _mundo()
+    msg = EV.sortear(e, random.Random(1), forzar='chat_lesionado_volver')
+    evd = msg['evento']
+    chats.borrar(e, {'mensajes': [msg]})
+    assert evd['resuelto'] == CH.POR_ID['chat_lesionado_volver']['defecto'] and msg not in C.bandeja(e)
+
+
+def test_el_que_ya_sano_no_se_arriesga():
+    e = _mundo()
+    msg = EV.sortear(e, random.Random(1), forzar='chat_lesionado_volver')
+    j = EV.protagonistas(e, msg['evento'])[0]
+    j.lesion_dias = 0
+    EV.resolver(e, msg['id'], 1, random.Random(1))
+    assert msg['evento']['resuelto'] == -1 and j.lesion_dias == 0
+
+
+def test_un_fichaje_con_el_mismo_id_no_hereda_el_asunto():
+    e = _mundo()
+    msg = EV.sortear(e, random.Random(1), forzar='chat_penal_mio')
+    j = EV.protagonistas(e, msg['evento'])[0]
+    j.nombre, j.apellido, moral = 'Otro', 'Distinto', j.moral          # ocupa su id en el plantel
+    EV.resolver(e, msg['id'], 0, random.Random(1))
+    assert msg['evento']['resuelto'] == -1 and j.moral == moral and not C.vigente(e, msg)
+
+
+def test_lo_que_dijiste_en_la_rueda_llega_al_chat():
+    e = _mundo()
+    j = e['mi_equipo'].jugadores[3]
+    N.publicar(e, 'otro', "El DT habló", f"El DT dijo: «{j.apellido} es clave»", 2, clave='prensa:x:post')
+    assert j in CH._mencionados(e, e['mi_equipo'].jugadores)[0]
+
+
 if __name__ == '__main__':
     import arranque
     arranque.correr(globals())

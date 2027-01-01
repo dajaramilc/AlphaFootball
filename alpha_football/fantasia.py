@@ -143,6 +143,7 @@ def marca(lujo: dict) -> dict:
 def aplicar(ctx: Any, ev: dict, minuto: int) -> None:
     """Lo que un lujo mueve en el partido. Lo llama partido_ctx.aplicar_evento."""
     lujo = ev['lujo']
+    ctx.lujos_vistos.add(lujo['clave'])      # en vivo se simula sobre una copia: lo que ya se vio no se repite
     k = ctx_clave(lujo['autor'])
     lado = ctx.lado_jugador.get(k)
     bien, mal = ctx.lujos.get(k, (0, 0))
@@ -187,7 +188,8 @@ def resumen(ctx: Any, eventos: list) -> list:
     """[{'j', 'lado', 'bien', 'mal', 'gol': nombre del truco o ''}] de los que se animaron, de más a menos."""
     goles = {}
     for e in eventos or []:
-        if e.get('tipo') == 'gol' and (e.get('lujo') or {}).get('sale') and POR_CLAVE[e['lujo']['clave']]['dif'] >= GOLAZO:
+        if (e.get('tipo') == 'gol' and (e.get('lujo') or {}).get('sale') and POR_CLAVE[e['lujo']['clave']]['dif'] >= GOLAZO
+                and e['lujo'].get('autor', e.get('jugador')) is e.get('jugador')):      # el lujo del pasador no es del goleador
             goles[ctx_clave(e.get('jugador'))] = e['lujo']['nombre']
     out = [{'j': ctx.jugadores.get(k), 'lado': ctx.lado_jugador.get(k), 'bien': b, 'mal': m, 'gol': goles.get(k, '')}
            for k, (b, m) in ctx.lujos.items()]

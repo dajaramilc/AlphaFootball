@@ -795,7 +795,7 @@ def _mencionados(estado: dict, plantel: list) -> tuple:
         jornada = int(getattr(estado.get('liga'), 'jornada_actual', 1) or 1)
         temp = int(estado.get('temporada', 1) or 1)
         dichos = " ".join(str(n.get('cuerpo', '')) for n in N.lista(estado)
-                          if str(n.get('evento', '')).startswith('prensa:') and n.get('temporada') == temp
+                          if str(n.get('clave', '')).startswith('prensa:') and n.get('temporada') == temp
                           and jornada - int(n.get('jornada', 0) or 0) <= 1)
         tonos = ((estado.get('datos_carrera') or {}).get('prensa') or {}).get('tonos') or []
         elogio = bool(tonos) and 'elogioso' in (tonos[-1] or [])
@@ -1115,10 +1115,12 @@ POR_ID = {ev['id']: ev for ev in DECISIONES + CHARLAS}
 
 
 # ════════════════════════════════════════════════════════════ responder y cierre
+POR_ID['chat_lesionado_volver']['sigue'] = lambda prot: int(getattr(prot[0], 'lesion_dias', 0) or 0) > 0      # ya sanó: no hay nada que forzar
+
+
 def _protagonistas(estado: dict, evd: dict) -> list:
     from alpha_football import eventos as E
-    por_id = {j.id: j for j in E._plantel(estado)}
-    return [por_id[i] for i in evd.get('protagonistas', []) if i in por_id]
+    return E.protagonistas(estado, evd)
 
 
 def responder(estado: dict, msg: dict, indice: int, rng=None) -> list:

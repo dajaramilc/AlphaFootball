@@ -56,13 +56,15 @@ def _nombre_jugador(j) -> str:
 
 def _refs(msg: dict) -> list:
     """v0.4.14.1: [(id, nombre)] de los jugadores de los que trata el mensaje: su 'jugador' y los
-    protagonistas de su evento (de estos solo se guarda el id)."""
+    protagonistas de su evento (una partida vieja solo les guarda el id)."""
     refs = []
     ref = msg.get('jugador')
     if isinstance(ref, dict):
         refs.append((ref.get('id'), ref.get('nombre') or ''))
-    for i in (msg.get('evento') or {}).get('protagonistas') or []:
-        refs.append((i, ''))
+    evd = msg.get('evento') or {}
+    nombres = list(evd.get('nombres') or [])
+    for k, i in enumerate(evd.get('protagonistas') or []):
+        refs.append((i, nombres[k] if k < len(nombres) else ''))
     return refs
 
 

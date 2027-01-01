@@ -131,6 +131,23 @@ def test_noticia_y_prensa():
     assert len(temas) >= 3, temas
 
 
+def test_lo_ya_visto_no_se_repite_y_el_lujo_es_de_quien_lo_hizo():
+    ctx, j = PC.EstadoPartido({'l': [], 'v': []}, {}, {}), EQS[0].jugadores[9]
+    F.aplicar(ctx, {'lujo': {'clave': 'rabona', 'nombre': 'la rabona', 'sale': True, 'autor': j}}, 10)
+    assert 'rabona' in ctx.lujos_vistos
+    for _a, _b, r in jugar(300):
+        for ev in r.eventos:
+            lujo = ev.get('lujo')
+            if ev.get('tipo') == 'gol' and lujo and lujo['sale'] and lujo['autor'] is not ev['jugador'] and F.POR_CLAVE[lujo['clave']]['dif'] >= F.GOLAZO:
+                class Ctx:
+                    lujos = {F.ctx_clave(lujo['autor']): (1, 0)}
+                    jugadores = {F.ctx_clave(x): x for x in (lujo['autor'], ev['jugador'])}
+                    lado_jugador = {k: 'l' for k in jugadores}
+                assert not [x for x in F.resumen(Ctx, [ev]) if x['gol']]
+                return
+    raise AssertionError("ningún gol con pase de lujo")
+
+
 if __name__ == '__main__':
     for k, f in list(globals().items()):
         if k.startswith('test_'):

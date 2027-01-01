@@ -1356,7 +1356,7 @@ def _ayuda_noticias(estado: dict) -> list:     # v0.4.23.0
                 (_union([rs['anterior'], rs['siguiente']]), "Otro jugador", "Con varios jugadores en la noticia: ← → pasan de uno a otro."),
                 (rs['cerrar'], "Cerrar", "Vuelve a la noticia (Esc o Enter).")]
     return [(NS.R_LISTA, "Lista", "Noticias vigentes, las más recientes primero (mismo día: las importantes). Punto rojo = sin leer."),
-            (NS.R_DETALLE, "Detalle", "Imagen, titular, fecha y cuerpo de la noticia elegida. Clic en la foto o V: la ficha del jugador."),
+            (NS.R_DETALLE, "Detalle", "El diario cambia según el medio que da la noticia. Clic en la foto o V: la ficha del jugador."),
             (NS.R_ACCION, "Botón", "Algunas noticias traen un atajo (por ejemplo ver los remates): clic o Enter."),
             (NS.rect_ver_ficha(), "Ver ficha",     # v0.4.27.0
              "Si la noticia trata de un jugador, abre su ficha (Enter). Con varios, ← → pasan de uno a otro."),
