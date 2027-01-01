@@ -36,7 +36,7 @@ def _mundo():
 def test_catalogo():
     assert len(CH.DECISIONES) == 40 and len(CH.CHARLAS) == 33
     ids = [ev['id'] for ev in CH.DECISIONES + CH.CHARLAS]
-    assert len(set(ids)) == 70 and not set(ids) & set(EV.POR_ID)
+    assert len(set(ids)) == 73 and not set(ids) & set(EV.POR_ID)
     quienes = {ev['quien'] for ev in CH.DECISIONES}
     assert {'jugador', 'rep', 'utilero', 'presidente', 'hincha', 'familia', 'mama', 'dt'} <= quienes
     for ev in CH.DECISIONES:
