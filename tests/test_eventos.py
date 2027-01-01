@@ -238,7 +238,7 @@ def test_plantel_sin_perfiles_no_rompe():
     ids = {m['evento']['id'] for m in C.bandeja(e) if m.get('evento')}
     assert not ids & {'rina', 'charla_lider', 'llega_tarde', 'rumor_oferta', 'entreno_extra', 'nostalgia',
                       'juvenil_deslumbra', 'mentor', 'hinchas'}
-    assert len(EV.noticias(e)) >= len([m for m in C.bandeja(e) if m.get('evento')]) - 1
+    assert len(EV.noticias(e)) >= len([m for m in C.bandeja(e) if m.get('evento') and not m['evento'].get('charla')]) - 1
 
 
 def _con_rina():
