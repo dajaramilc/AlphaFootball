@@ -16,6 +16,7 @@ from typing import Optional
 
 from alpha_football import capitan
 from alpha_football import correo as C
+from alpha_football import eventos_chat as CH   # las conversaciones del vestuario (importa `eventos` por dentro)
 
 logger = logging.getLogger(__name__)
 
@@ -610,9 +611,15 @@ POR_ID = {ev['id']: ev for ev in EVENTOS}
 
 
 # ---------------------------------------------------------------- sorteo y resolución
+def _evento(eid):
+    return POR_ID.get(eid) or CH.POR_ID.get(eid)
+
+
 def pendiente(estado: dict) -> Optional[dict]:
+    """La decisión sin responder (las charlas sueltas no cuentan)."""
     return next((m for m in C.bandeja(estado)
                  if (m.get('evento') or {}).get('resuelto', 0) is None
+                 and not m['evento'].get('charla')
                  and (m.get('evento') or {}).get('id') != 'rescate_presidente'), None)
 
 
@@ -621,7 +628,7 @@ def _candidatos(estado: dict, rng: random.Random, forzar: Optional[str] = None) 
     ahora = _abs(estado)
     vistos = _dc(estado).setdefault('eventos_vistos', {})
     res = []
-    for ev in EVENTOS:
+    for ev in EVENTOS + CH.DECISIONES:
         if forzar:
             if ev['id'] != forzar:
                 continue
@@ -656,6 +663,10 @@ def sortear(estado: dict, rng: Optional[random.Random] = None, forzar: Optional[
     if not cands:
         return None
     ev, prot, _peso = azar.choices(cands, weights=[c[2] for c in cands])[0]
+    if 'formas' in ev:                                     # un chat: arma él su mensaje
+        msg = CH.enviar(estado, ev, prot, azar)
+        _dc(estado).setdefault('eventos_vistos', {})[ev['id']] = _abs(estado)
+        return msg
     asunto, cuerpo = azar.choice(ev['variantes']) if ev.get('variantes') else (ev['asunto'], ev['cuerpo'])   # v0.4.26.0
     msg = C.enviar(estado, ev['remitente'], _fmt(asunto, estado, prot), _fmt(cuerpo, estado, prot))
     msg['evento'] = {'id': ev['id'], 'protagonistas': [j.id for j in prot],
@@ -699,11 +710,13 @@ def resolver(estado: dict, msg_id: int, indice: int, rng: Optional[random.Random
     if evd.get('id') == 'rescate_presidente':
         from alpha_football import rescate as _RES
         return _RES.responder(estado, msg, indice, rng)
-    ev = POR_ID.get(evd.get('id'))
+    if evd.get('charla'):
+        return CH.responder(estado, msg, indice, rng)
+    ev = _evento(evd.get('id'))
     ids = list(evd.get('protagonistas', []))
-    por_id = {j.id: j for j in _plantel(estado)}
-    prot = [por_id[i] for i in ids if i in por_id]
-    if ev is None or len(prot) < len(ids):
+    prot = protagonistas(estado, evd)
+    por_id = {j.id: j for j in prot}
+    if ev is None or len(prot) < len(ids) or (ev.get('sigue') and not ev['sigue'](prot)):
         return _cerrar_sin_efectos(estado, msg, ids, por_id)
     indice = max(0, min(int(indice), len(ev['opciones']) - 1))
     op = ev['opciones'][indice]
@@ -712,6 +725,23 @@ def resolver(estado: dict, msg_id: int, indice: int, rng: Optional[random.Random
     registrar_noticia(estado, _fmt(op['titular'], estado, prot), _fmt(op['noticia'], estado, prot),
                       jugadores=list(evd['protagonistas']), evento=ev['id'], opcion=indice)
     return lineas
+
+
+def cerrar_sin_responder(estado: dict, msg: dict, rng: Optional[random.Random] = None) -> int:
+    """Lo que no contestaste: una charla queda en visto (0) y una decisión toma su opción por defecto (1)."""
+    evd = msg['evento']
+    if evd.get('charla'):
+        CH.dejar_en_visto(estado, msg, rng)
+        return 0
+    resolver(estado, msg['id'], (_evento(evd.get('id')) or {}).get('defecto', 0), rng)
+    return 1
+
+
+def protagonistas(estado: dict, evd: dict) -> list:
+    """Los protagonistas que siguen en tu plantilla. El nombre también cuenta: un fichaje puede heredar el id del que se fue."""
+    por_id, nombres = {j.id: j for j in _plantel(estado)}, list(evd.get('nombres') or [])
+    return [por_id[i] for k, i in enumerate(evd.get('protagonistas') or [])
+            if i in por_id and (k >= len(nombres) or not nombres[k] or _nom(por_id[i]) == nombres[k])]
 
 
 def resolver_pendientes(estado: dict, rng: Optional[random.Random] = None, forzar_rescate: bool = False) -> int:
@@ -726,8 +756,7 @@ def resolver_pendientes(estado: dict, rng: Optional[random.Random] = None, forza
                     if _RES.expirar_respuesta(estado, m, forzar=True):
                         n += 1
                 continue
-            resolver(estado, m['id'], (POR_ID.get(evd.get('id')) or {}).get('defecto', 0), rng)
-            n += 1
+            n += cerrar_sin_responder(estado, m, rng)
     return n
 
 
@@ -738,6 +767,7 @@ def cierre_jornada(estado: dict, rng: Optional[random.Random] = None) -> None:
         revisar_promesas(estado)
         from alpha_football import dias as _dias      # v0.4.12.0: el evento llega en un día del hueco
         with _dias.diferir_correos(estado):
-            sortear(estado, rng)
+            msg = sortear(estado, rng)
+            CH.cierre_charlas(estado, rng, evitar=((msg or {}).get('contacto') or {}).get('clave', ''))
     except Exception as e:
         logger.error(f"Error en los eventos de la jornada: {e}", exc_info=True)

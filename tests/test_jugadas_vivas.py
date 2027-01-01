@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import pygame
 import test_presentacion_v410 as T
-from alpha_football import engine as EN
+from alpha_football import engine as EN, fantasia as F
 from alpha_football.ui import gol_animado as G, jugadas_vivas as J, match_screen as MS, partido_visual as PV, penales_manga as PM, penales_vivo as PE, vineta_viva as VV
 
 screen = T.screen
@@ -27,6 +27,10 @@ def _todas():
     for tipo, frases in (('atajada', EN._ATAJADA), ('ocasion', EN._PALO), ('penal_fallado', EN._PENAL_FALLO), ('falta', EN._FALTA), ('amarilla', EN._AMARILLA), ('roja', EN._ROJA)):
         for jugada in ('', 'libre', 'corner', 'centro'):
             yield from ({'tipo': tipo, 'detalle': f(b), 'jugada': jugada} for b in frases)
+    for t in F.TRUCOS:                                                   # los lujos: el arranque lo manda el motor
+        for frase in t['frases']:
+            for final in F._ROBADA:
+                yield {'tipo': 'defensa', 'detalle': f"{f(frase)} {f(final)}", 'lujo': {'clave': t['clave']}, 'como': t['arranque']}
 
 
 def test_el_dibujo_sigue_el_relato():
@@ -46,13 +50,16 @@ def test_el_dibujo_sigue_el_relato():
     for lista in (EN._GOL_CON_PASE, EN._GOL_SOLO):
         assert all(g[0] == 'filtrado' or g[0] in J.ARRANQUES for g in lista)
         assert all((g[0] in ('filtrado', *J.CON_PASE)) == (lista is EN._GOL_CON_PASE) for g in lista)
+    for t in F.TRUCOS:
+        assert t['arranque'] in J.ARRANQUES and (t['arranque'] in J.CON_PASE) == t['pase'], t['clave']
+        assert set(t["clases"]) <= set(G.DESDE) | set(G.ARCO) | set(G.ENTRA), (t["clave"], t["clases"])
     nuevas = [J._busca(J._DICE_ARRANQUE, a.lower(), '?') for a in EN._ATAQUE[EN._N_ATAQUE:]]
     assert nuevas == ['cambio', 'taco', 'raso', 'lateral', 'saque_largo', 'dos_uno', 'cano', 'sombrero', 'bicicleta', 'ruleta'], nuevas
     f = lambda t: t.format(j='Pérez', d='Gómez')
     for tipo, frases, esperadas in (
-            ('tiro', EN._FALLO[EN._N_FALLO:], ['red_lateral', 'al_aire', 'companero']), ('ocasion', EN._PALO[EN._N_PALO:], ['doble_palo']),
-            ('atajada', EN._ATAJADA[EN._N_ATAJADA:], ['punos', 'pie', 'unas', 'doble_atajada']), ('defensa', EN._DEFENSA_POR[4:], ['punos', 'pie', 'unas', 'doble_atajada']),
-            ('defensa', EN._DEFENSA[5:], ['bloqueo', 'chilena_defensa']), ('defensa', EN._DEFENSA_MED[3:], ['bloqueo'])):
+            ('tiro', EN._FALLO[EN._N_FALLO:], ['red_lateral', 'al_aire', 'companero', 'se_cae', 'techo']), ('ocasion', EN._PALO[EN._N_PALO:], ['doble_palo']),
+            ('atajada', EN._ATAJADA[EN._N_ATAJADA:], ['punos', 'pie', 'unas', 'doble_atajada', 'escorpion_po', 'con_la_cara', 'una_mano']), ('defensa', EN._DEFENSA_POR[4:], ['punos', 'pie', 'unas', 'doble_atajada']),
+            ('defensa', EN._DEFENSA[5:], ['bloqueo', 'chilena_defensa', 'barrida']), ('defensa', EN._DEFENSA_MED[3:], ['bloqueo', 'barrida'])):
         assert [de(tipo, f(t))[1] for t in frases] == esperadas, (tipo, [de(tipo, f(t)) for t in frases])
     assert de('gol', "GOOOL") == () and de('cambio', "Sale uno") == ()
 

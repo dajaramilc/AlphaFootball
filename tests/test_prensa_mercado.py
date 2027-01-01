@@ -47,7 +47,7 @@ def test_todas_las_preguntas_se_pueden_leer():
                   a="Pincharratas de La Plata", puesto="mediocentro defensivo", monto="$118.5M", cuantos="12", edad="38")
     for tema, grupo in PM.BANCO.items():
         assert tema in PM.EFECTOS, tema
-        for texto, respuestas in grupo:
+        for texto, respuestas, *_ in grupo:
             assert len(respuestas) == 4 and set(respuestas) <= set(P.TONOS), texto
             assert len(texto.format(**largos)) <= 150, texto
             for r in respuestas.values():
@@ -200,6 +200,231 @@ def test_la_pista_dice_lo_que_pasa():
                 assert len(avisos) <= 2
                 if any(v < 0 for v in real.values()):
                     assert "Riesgo" in avisos[0] or "más sueldo" in avisos[0], (tema, tono, avisos)
+
+
+def test_cantidad_de_preguntas_y_efectos_reales_en_todo_el_banco():
+    """Los 18 temas clásicos suben a 4 preguntas, los nuevos tienen 3 y cada respuesta tiene efecto real."""
+    clasicos = ('negocia', 'renueva', 'rechazo', 'reemplazo', 'salto', 'repetido', 'joven', 'veterano', 'caro', 'llega',
+                'se_va_figura', 'sin_relevo', 'al_rival', 'se_va', 'gratis', 'muchos', 'sin_fichar', 'sin_moverse')
+    for tema in clasicos:
+        assert len(PM.BANCO[tema]) >= 4, (tema, len(PM.BANCO[tema]))
+    nuevos = [t for t in PM.BANCO if t not in clasicos]
+    assert len(nuevos) >= 20, nuevos
+    for tema in nuevos:
+        assert len(PM.BANCO[tema]) >= 3, (tema, len(PM.BANCO[tema]))
+    for tema, grupo in PM.BANCO.items():
+        assert len({t for t, _r, *_ in grupo}) == len(grupo), f"pregunta repetida en {tema}"
+        for texto, respuestas, *_ in grupo:
+            assert '—' not in texto, texto
+            for tono in respuestas:
+                assert tono in PM.EFECTOS[tema] and any(PM.EFECTOS[tema][tono].values()), (tema, tono)
+    largos = dict(club="Leicester Milagrito", n="Culebra Li")
+    for tono_rep, grupo in PM.REPREGUNTAS.items():
+        assert len(grupo) >= 3, tono_rep
+        for texto, respuestas, *_ in grupo:
+            assert len(respuestas) == 4 and set(respuestas) <= set(P.TONOS) and '—' not in texto
+            assert len(texto.format(**largos)) <= 150
+            for t_r, r in respuestas.items():
+                assert len(r.format(**largos)) <= 130 and '—' not in r
+                assert t_r in PM.EFECTOS['repregunta_mercado'] and any(PM.EFECTOS['repregunta_mercado'][t_r].values())
+
+
+def test_temas_de_seguimiento_salen_en_la_rueda():
+    e = _estado(); mi = e['mi_equipo']; otro = _otro(e)
+    j = next(x for x in otro.jugadores if x.posicion == 'DEL')
+    _fichar(e, otro, j, monto=12_000_000)
+    mi.pj = 5; j.partidos_jugados = 5; j.goles = 0; j.valor = 6_000_000
+    temas = _temas(e)
+    assert 'pase_sequia' in temas and 'pase_devaluado' in temas, temas
+    pr = E._datos(e)
+    # Agotamos el asunto inicial de llegada para que la siguiente rueda pregunte por seguimiento
+    PM.pregunta(e, pr, 'rueda_inicial', mi.nombre)
+    q_seg = PM.pregunta(e, pr, 'rueda_seguimiento', mi.nombre)
+    assert q_seg and q_seg['mercado']['tema'] in ('pase_sequia', 'pase_devaluado'), q_seg
+
+
+def test_memoria_de_respuesta_a_cinco_jornadas():
+    """Decir que un refuerzo hará 15 goles o necesita tiempo se cobra 5 jornadas después según cómo le fue."""
+    import json
+    from test_prensa import _clasico
+    for frase, g_despues, esperado in (
+        ("Va a hacer 15 goles esta temporada, anótelo.", 4, 'recuerdo_apuesta_ok'),
+        ("Va a hacer 15 goles esta temporada, anótelo.", 0, 'recuerdo_apuesta_mal'),
+        ("Necesita tiempo para adaptarse. Hay que tener paciencia.", 3, 'recuerdo_tiempo_ok'),
+        ("Necesita tiempo para adaptarse. Hay que tener paciencia.", 0, 'recuerdo_tiempo_mal'),
+    ):
+        e = _estado(); mi = e['mi_equipo']; otro = _otro(e)
+        j = next(x for x in otro.jugadores if x.posicion == 'DEL')
+        _fichar(e, otro, j, monto=10_000_000)
+        p, loc, vis = _clasico(e, 1)
+        e.pop('prensa_overlay', None)
+        conf = P.evaluar_pre(e, loc, vis, 'liga')
+        q = next(x for x in conf['preguntas'] if x.get('mercado'))
+        q['respuestas']['motivador'] = frase
+        q['mercado']['promesas'] = {'motivador': 'apuesta' if esperado.startswith('recuerdo_apuesta') else 'tiempo'}
+        e['prensa_overlay'] = conf
+        res = _responder(e, q, 'motivador')
+        assert any('La prensa anota' in t for t in res['efectos']), res
+        # Antes de 5 jornadas no se cobra
+        assert esperado not in _temas(e)
+        # Avanzan 5 jornadas reales en el calendario + viaje por JSON
+        for par in e['liga'].calendario:
+            if par.jornada <= 5:
+                par.jugado = True; par.goles_local, par.goles_visitante = 1, 0
+        j.partidos_jugados = 5; j.goles = g_despues
+        j.promedio_nota = 7.6 if g_despues > 0 else 5.8
+        e['datos_carrera'] = json.loads(json.dumps(e['datos_carrera']))
+        assert esperado in _temas(e), (esperado, list(_temas(e)))
+        # Se pregunta y al responder queda cobrada (no vuelve a salir)
+        pr = E._datos(e)
+        q_rec = PM.pregunta(e, pr, 'rueda_j6', mi.nombre)
+        assert q_rec and q_rec['mercado']['tema'] == esperado, q_rec
+        conf2 = dict(conf, pregunta=q_rec, respuesta=None, preguntas=[q_rec], i=0)
+        P.responder(e, conf2, next(iter(q_rec['respuestas'])))
+        assert esperado not in _temas(e), "una memoria cobrada no vuelve a salir"
+
+
+def test_repreguntas_de_mercado_respetan_tope_y_periodista():
+    from test_prensa import _clasico
+    disparos, intentos = 0, 30
+    for k in range(1, intentos + 1):
+        e = _estado(); mi = e['mi_equipo']; otro = _otro(e)
+        _fichar(e, otro, otro.jugadores[0], monto=10_000_000)
+        p, loc, vis = _clasico(e, 1)
+        e.pop('prensa_overlay', None)
+        conf = P.evaluar_pre(e, loc, vis, 'liga')
+        assert conf['grande'] and len(conf['preguntas']) == 3
+        # Forzamos distinta clave para probar 30 ruedas deterministas
+        conf['clave'] = f"repreg_test:{k}"
+        q_m = next((q for q in conf['preguntas'] if q.get('mercado')), None)
+        assert q_m is not None and conf['preguntas'].index(q_m) == 1
+        q_m['respuestas']['evasivo'] = "Sin comentarios."
+        e['prensa_overlay'] = conf
+        _responder(e, q_m, 'evasivo')
+        assert len(conf['preguntas']) == 3, "nunca supera el total de preguntas de la rueda"
+        assert len({q['texto'] for q in conf['preguntas']}) == 3, "no repite pregunta en la misma rueda"
+        sig = conf['preguntas'][2]
+        if (sig.get('mercado') or {}).get('repregunta'):
+            disparos += 1
+            assert sig['medio'] == q_m['medio'] and sig['periodista'] == q_m['periodista'], "mismo periodista"
+            # Responder la repregunta no dispara una segunda repregunta
+            assert PM.repreguntar(e, dict(conf, i=2, pregunta=sig), 'evasivo') is False
+    assert 4 <= disparos <= 18, f"se esperaba ~1/3 de repreguntas en {intentos}, salieron {disparos}"
+
+    # Si la pregunta de mercado es la última de una rueda normal (total 2), NO cabe repregunta
+    e2 = _estado(); otro2 = _otro(e2)
+    _fichar(e2, otro2, otro2.jugadores[0], monto=10_000_000)
+    conf2, q2 = _rueda(e2, jornada=1)
+    assert not conf2['grande'] and len(conf2['preguntas']) == 2
+    idx2 = conf2['preguntas'].index(q2)
+    assert idx2 == 1
+    assert PM.repreguntar(e2, dict(conf2, i=1, pregunta=q2), 'provocador') is False
+
+
+def test_variedad_en_20_ruedas_sube_frente_a_antes():
+    """En 20 ruedas con mercado activo y evolución post-pase, las preguntas distintas superan claramente el base (41 / 2.05)."""
+    from test_prensa import _clasico
+    e = _estado(); mi = e['mi_equipo']; liga = e['liga']
+    otros = [x for x in liga.equipos if x is not mi]
+    comprados = []
+    for idx in range(3):
+        j = otros[idx].jugadores[0]
+        _fichar(e, otros[idx], j, monto=8_000_000 + idx * 4_000_000)
+        comprados.append(j)
+    for idx in range(2):
+        _vender(e, mi.jugadores[0], otros[idx + 3], monto=10_000_000)
+    distintas, mercado_q = set(), 0
+    for jor in range(1, 21):
+        mi.pj = jor
+        comprados[0].partidos_jugados = jor; comprados[0].goles = jor; comprados[0].valor = 16_000_000; comprados[0].promedio_nota = 7.8
+        comprados[1].posicion = 'DEL'; comprados[1].partidos_jugados = jor; comprados[1].goles = 0; comprados[1].valor = 4_000_000; comprados[1].promedio_nota = 5.9
+        if jor == 2:
+            comprados[2].lesion_dias = 20
+        else:
+            comprados[2].lesion_dias = 0; comprados[2].jornadas_sin_jugar = max(0, jor - 2)
+        for par in liga.calendario:
+            if par.jornada <= jor:
+                par.jugado = True; par.goles_local, par.goles_visitante = 1, 0
+        p, loc, vis = _clasico(e, jor)
+        e.pop('prensa_overlay', None)
+        conf = P.evaluar_pre(e, loc, vis, 'liga')
+        if conf:
+            assert len({q['texto'] for q in conf['preguntas']}) == len(conf['preguntas']), "sin repetidas en una rueda"
+            for q in conf['preguntas']:
+                distintas.add(q['texto'])
+                if q.get('mercado'):
+                    mercado_q += 1
+            P.saltar(e)
+    prom = len(distintas) / 20
+    print(f"    20 ruedas AHORA: distintas={len(distintas)}, de_mercado={mercado_q}, prom={prom:.2f} (antes: 41 / 2.05)")
+    assert len(distintas) > 41 and prom > 2.05 and mercado_q >= 10, (len(distintas), mercado_q, prom)
+
+
+def test_seguimiento_no_pregunta_por_vendidos_ni_lesionados():
+    from alpha_football import seguimiento_pases as SP
+    e = _estado(); mi = e['mi_equipo']; otro = _otro(e)
+    j = next(x for x in otro.jugadores if x.posicion == 'DEL')
+    _fichar(e, otro, j)
+    mi.pj = j.partidos_jugados = j.goles = 1
+    SP.publicar_jornada(e)
+    assert 'pase_debut' in _temas(e) or 'pase_primer_gol' in _temas(e)
+    j.lesion_dias = 12
+    reg = {'tipo': 'apuesta', 'temporada': e['temporada'], 'jornada_abs': 1}
+    PM._memoria(E._datos(e))['promesas'][j.nombre_completo] = reg
+    for p in e['liga'].calendario:
+        if p.jornada <= 6:
+            p.jugado = True
+    assert 'recuerdo_apuesta_mal' not in _temas(e)
+    j.lesion_dias = 0
+    _vender(e, j, otro)
+    assert not {'pase_debut', 'pase_primer_gol'} & set(_temas(e))
+
+
+def test_guinos_pasados_se_podan():
+    e = _estado()
+    mem = PM._memoria(E._datos(e))
+    mem['guinos'] = {'Viejo': [.9, 1], 'Actual': [.9, 2]}
+    e['temporada'] = 2
+    PM.asuntos(e)
+    assert set(mem['guinos']) == {'Actual'}
+
+
+def test_elogio_seguimiento_solo_una_vez():
+    e = _estado(); mi = e['mi_equipo']; j = mi.jugadores[0]; j.moral = 60
+    from test_prensa import _clasico
+    _, loc, vis = _clasico(e, 1)
+    conf = P.evaluar_pre(e, loc, vis, 'liga')
+    q = {'texto': '¿Qué opina?', 'respuestas': {'elogioso': 'Jugó bien.'}, 'jugador': j.apellido,
+         'jugador_id': j.id, 'mercado': {'tema': 'pase_debut', 'n_id': j.id, 'n': j.apellido},
+         'medio': conf['medios'][0], 'periodista': 'Test', 'recuerda': ''}
+    conf['preguntas'] = [q]
+    conf['declaracion'] = ''
+    e['prensa_overlay'] = conf
+    res = _responder(e, q, 'elogioso')
+    assert j.moral == 63, res
+    assert not any('lo agradece' in t for t in res['efectos'])
+
+
+def test_reencuentro_caduca_al_jugarlo():
+    from alpha_football import seguimiento_pases as SP
+    e = _estado(); mi = e['mi_equipo']; liga = e['liga']; j = mi.jugadores[0]
+    p, ex = SP._proximo_partido(liga, mi, {eq.id: eq for eq in liga.equipos})
+    SP._memoria(e)['recientes'] = [{'tipo': 'pase_contra_ex', 'clave': 'previa_ex',
+        'n_id': j.id, 'jornada_abs': SP._jornada_abs(e), 'propio': True,
+        'datos': {'n': SP._corto_persona(j.nombre_completo), 'de': ex.nombre, 'a': mi.nombre}}]
+    assert 'pase_contra_ex' in _temas(e)
+    p.jugado = True
+    assert 'pase_contra_ex' not in _temas(e)
+
+
+def test_pronostico_de_portero_o_defensa():
+    e = _estado(); mi = e['mi_equipo']; otro = _otro(e)
+    for posicion in ('POR', 'DEF'):
+        j = next(x for x in otro.jugadores if x.posicion == posicion)
+        _fichar(e, otro, j, monto=0)
+        for tema in ('llega', 'caro', 'pase_debut'):
+            for _, respuestas, *_ in PM.BANCO[tema]:
+                assert not any('15 goles' in frase for frase in respuestas.values())
 
 
 if __name__ == '__main__':

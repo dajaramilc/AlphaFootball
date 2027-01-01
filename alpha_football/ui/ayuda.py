@@ -463,6 +463,7 @@ _TEXTO_TARJETA = {
     'historial_pases_screen': "Todos los traspasos de la temporada en las ligas y los tuyos.",
     'ojeador_screen': "Tres fichajes recomendados por tu ojeador en cada ventana de pases.",
     'correo_screen': "Mensajes de la directiva, jugadores y otros clubes. El número rojo son los no leídos.",
+    'chat_screen': "El celular del técnico: un chat por persona. Arriba salen los que esperan tu respuesta.",
     'notificaciones_screen': "Mensajes de jugadores y presidente a la izquierda; correo del club a la derecha. Últimos 5 de cada uno.",   # v0.4.10.0
     'noticias_screen': "Titulares vigentes y su detalle; el punto rojo = sin leer. Marca GANGA, TRAICIÓN, RÉCORD...",   # v0.4.23.0; v0.4.27.0
     'stats_screen': "Goleadores, asistidores, vallas invictas y mejores notas de la liga y tu equipo.",
@@ -1306,11 +1307,37 @@ def _ayuda_correo(estado: dict) -> list:
     return its
 
 
+def _ayuda_chat(estado: dict) -> list:
+    if estado.get('ficha_mercado'):
+        return _ayuda_ficha_mercado(estado)
+    from alpha_football import chats
+    from alpha_football.ui import chat_screen as CH
+    if estado.get('chat_borrar'):
+        return [(CH.R_SI, "Borrar", "Se va toda la conversación. Lo que esperaba respuesta se decide solo."),
+                (CH.R_NO, "Cancelar", "El chat se queda como está (también ESC).")]
+    volver = (pygame.Rect(manga.R_VOLVER), "Volver", "Regresa a NOTIFICACIONES (también ESC).")
+    todos = chats.lista(estado)
+    if not todos:
+        return [(CH.R_CONV, "Sin mensajes", "Los mensajes llegan con los días. El botón (Enter) te lleva al calendario para avanzarlos."), volver]
+    chat = CH.abierto(estado, todos)
+    its = [(CH.R_LISTA, "Tu gente", "Un chat por persona: ↑ ↓, clic o rueda. Arriba, quien espera respuesta. El número rojo es lo que no has leído."),
+           (CH.R_CONV, "La conversación", "Todo lo que se han dicho. RePág / AvPág o la rueda la mueven. En letra chica, lo que cambió con tu respuesta."),
+           (CH.R_CARA, "Con quién hablas", "Si es un jugador, clic en la cara o V abre su ficha.")]
+    pend = CH.por_decidir(chat, estado)
+    if pend:
+        its.append((_union(CH.rects_respuestas(len(pend['evento']['opciones']))), "Tu respuesta", "Clic, o → y Enter. Si no contestas, se decide solo."))
+    elif CH.con_accion(estado, chat):
+        its.append((CH.R_ACCION, "Acción", "Te lleva a lo que pide el mensaje (renovar, elegir capitán...). Enter."))
+    its.append((CH.R_BORRAR, "Borrar chat", "Borra la conversación entera (Supr). Antes pregunta."))
+    its.append(volver)
+    return its
+
+
 def _ayuda_notificaciones(estado: dict) -> list:     # v0.4.10.0
     if estado.get('ficha_mercado'):
         return _ayuda_ficha_mercado(estado)
     from alpha_football.ui import notificaciones_screen as NS
-    sobres = [(NS.rect_todos(0), "Mensajes", "Lo personal: jugadores y presidente. Abre la lista completa."),
+    sobres = [(NS.rect_todos(0), "Mensajes", "Lo personal: un chat con cada jugador y con el presidente."),
               (NS.rect_todos(1), "Correo del club", "Directiva, secretaría, médicos, cantera, patrocinadores y prensa."),
               (NS._volver(), "Volver", "Regresa al hub (también ESC).")]
     if not NS.en_orden(estado):
@@ -1329,7 +1356,7 @@ def _ayuda_noticias(estado: dict) -> list:     # v0.4.23.0
                 (_union([rs['anterior'], rs['siguiente']]), "Otro jugador", "Con varios jugadores en la noticia: ← → pasan de uno a otro."),
                 (rs['cerrar'], "Cerrar", "Vuelve a la noticia (Esc o Enter).")]
     return [(NS.R_LISTA, "Lista", "Noticias vigentes, las más recientes primero (mismo día: las importantes). Punto rojo = sin leer."),
-            (NS.R_DETALLE, "Detalle", "Imagen, titular, fecha y cuerpo de la noticia elegida. Clic en la foto o V: la ficha del jugador."),
+            (NS.R_DETALLE, "Detalle", "El diario cambia según el medio que da la noticia. Clic en la foto o V: la ficha del jugador."),
             (NS.R_ACCION, "Botón", "Algunas noticias traen un atajo (por ejemplo ver los remates): clic o Enter."),
             (NS.rect_ver_ficha(), "Ver ficha",     # v0.4.27.0
              "Si la noticia trata de un jugador, abre su ficha (Enter). Con varios, ← → pasan de uno a otro."),
@@ -1398,6 +1425,7 @@ AYUDA['patrocinios_screen'] = _ayuda_patrocinios
 AYUDA['ojeador_screen'] = _ayuda_ojeador
 AYUDA['objetivos_screen'] = _ayuda_objetivos
 AYUDA['correo_screen'] = _ayuda_correo
+AYUDA['chat_screen'] = _ayuda_chat
 AYUDA['notificaciones_screen'] = _ayuda_notificaciones
 AYUDA['noticias_screen'] = _ayuda_noticias
 AYUDA['despido_screen'] = _ayuda_despido

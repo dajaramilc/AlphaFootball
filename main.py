@@ -174,6 +174,7 @@ MODULOS_PANTALLA = {
     'ojeador_screen': 'alpha_football.ui.ojeador_screen',
     'objetivos_screen': 'alpha_football.ui.objetivos_screen',
     'correo_screen': 'alpha_football.ui.correo_screen',
+    'chat_screen': 'alpha_football.ui.chat_screen',                          # los mensajes personales
     'notificaciones_screen': 'alpha_football.ui.notificaciones_screen',      # v0.4.10.0
     'noticias_screen': 'alpha_football.ui.noticias_screen',                  # v0.4.23.0
     'despido_screen': 'alpha_football.ui.despido_screen',
@@ -666,6 +667,8 @@ def main():
             try:
                 render_fn = PANTALLAS.get(current_screen)
                 screen = pygame.display.get_surface() or screen     # v4.7.0: tras alternar pantalla completa
+                if current_screen == 'correo_screen' and not estado.get('correo_canal'):
+                    estado['correo_canal'] = 'correo'        # lo personal se lee en chat_screen
                 if render_fn is not None:
                     next_screen = render_fn(screen, estado)
                     if current_screen == 'league_screen' and next_screen is None:      # carrera que no ha elegido su economía

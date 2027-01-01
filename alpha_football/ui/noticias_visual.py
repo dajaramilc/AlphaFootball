@@ -293,6 +293,8 @@ def destacada(noticia: dict, w: int, h: int) -> pygame.Surface:
     s.blit(foto(noticia, lado, h), (0, 0))
     titular_en(s, noticia, pygame.Rect(lado + 16, 12, w - lado - 30, h - 24), 40, 6, M.PAPEL)
     M.etiqueta(s, N.etiqueta(noticia), (0, 0), 16, ancho=lado)
+    from alpha_football.ui import diarios
+    diarios.chapa(s, N.medio_de(noticia), (0, h), 14, lado, 'bottomleft')       # quién la da
     pygame.draw.rect(s, M.TINTA, s.get_rect(), M.BORDE)
     return _guardar(clave, s)
 

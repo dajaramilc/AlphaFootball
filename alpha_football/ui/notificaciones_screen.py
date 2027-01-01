@@ -2,8 +2,8 @@
 """
 ALPHA FOOTBALL — Notificaciones (v0.4.10.0). OFICINA > NOTIFICACIONES (tecla M).
 Lo que hay que hacer, clavado en el corcho: a la izquierda, en grande, lo más urgente; a la derecha, el resto por grupos
-(lo que decides tú, lo que tiene arreglo, lo que falta leer y lo último). Abajo, los dos sobres: MENSAJES (jugadores y presidente)
-y CORREO (el club), que abren la lista completa (correo_screen filtrada).
+(lo que decides tú, lo que tiene arreglo, lo que falta leer y lo último). Abajo, MENSAJES (los chats con jugadores y presidente, en
+chat_screen) y el sobre del CORREO del club (correo_screen).
 Teclado: flechas, Enter abrir, V ficha del jugador, Esc volver.
 """
 from __future__ import annotations
@@ -13,8 +13,8 @@ from typing import Optional
 
 import pygame
 
-from alpha_football import correo as C
-from alpha_football.ui import manga as M, mercado_comun as MC, mundo, navegacion, oficina_comun as O
+from alpha_football import chats, correo as C
+from alpha_football.ui import chat_screen, manga as M, mercado_comun as MC, mundo, navegacion, oficina_comun as O
 
 logger = logging.getLogger(__name__)
 
@@ -47,10 +47,14 @@ def ultimos(estado: dict, canal: str) -> list:
 
 
 def abrir(estado: dict, canal: str, msg: Optional[dict] = None) -> str:
-    """Abre la lista completa del canal, con `msg` seleccionado (o el más reciente)."""
+    """Abre la lista completa del canal, con `msg` seleccionado (o el más reciente). Los mensajes acaban en el chat de quien los
+    escribe: correo.retorno cambia 'correo_screen' por 'chat_screen'."""
     lista = C.de_canal(estado, canal)
-    estado.pop('correo_volver_id', None)
-    estado['nav_seguir'] = 'correo'          # el foco entra en el mensaje elegido
+    for k in ('correo_volver_id', 'volver_chat', 'chat_abrir', 'volver_notif', 'volver_notif_tab'):
+        estado.pop(k, None)
+    if canal == 'mensaje' and msg is not None:
+        estado['chat_abrir'] = msg.get('id')
+    estado['nav_seguir'] = 'chat' if canal == 'mensaje' else 'correo'
     estado['correo_canal'] = canal
     estado['correo_sel'] = next((i for i, m in enumerate(lista) if m is msg), 0)
     return 'correo_screen'
@@ -89,6 +93,19 @@ def papeles(estado: dict) -> list:
 
 
 # ════════════════════════════════════════════════════════════ dibujo
+def _nombre(estado: dict, m: dict) -> str:
+    return chats.contacto_de(estado, m)['nombre'] if C.canal(m) == 'mensaje' else O.nombre_remitente(estado, m)
+
+
+def _cara(screen, r: pygame.Rect, estado: dict, m: dict, zoom: float = 1.0) -> None:
+    """Quién escribe; si no es jugador ni presidente (un representante), la letra de su chat."""
+    contacto = chats.contacto_de(estado, m) if C.canal(m) == 'mensaje' else {'clave': ''}
+    if contacto['clave'] and contacto['clave'] != 'presidente' and not contacto['clave'].startswith('jugador:'):
+        chat_screen.retrato(screen, pygame.Rect(r), estado, contacto, None, None)
+    else:
+        O.remitente(screen, r, estado, m, zoom)
+
+
 def _dibujar_primero(screen, estado: dict, g: str, m: dict, encima: bool) -> None:
     """Lo más urgente, en un papel grande con la cara de quien escribe."""
     r = R_PRIMERO
@@ -96,14 +113,14 @@ def _dibujar_primero(screen, estado: dict, g: str, m: dict, encima: bool) -> Non
     mundo.hoja(screen, O.SECCION, r, O.CREMA, encima)
     O.chincheta(screen, r.centerx, r.y + 6, radio=9)
     foto = rect_ficha()
-    O.remitente(screen, foto, estado, m)
+    _cara(screen, foto, estado, m)
     j, _c, _a = O.de_quien(estado, m)
     if j is not None:
         pie = pygame.Rect(foto.x, foto.bottom - 26, foto.width, 26)
         pygame.draw.rect(screen, M.ROJO if foto.collidepoint(pygame.mouse.get_pos()) else M.TINTA, pie)
         M.texto(screen, "Ficha (V)", pie.center, 17, 'negrita', M.PAPEL, 'center')
     x, ancho = foto.right + 26, r.right - foto.right - 50
-    MC.nombre(screen, O.nombre_remitente(estado, m), (x, r.y + 44), 21, 'negrita', M.TINTA, 'midleft', ancho)
+    MC.nombre(screen, _nombre(estado, m), (x, r.y + 44), 21, 'negrita', M.TINTA, 'midleft', ancho)
     M.texto(screen, C.texto_fecha(m), (x, r.y + 69), 17, 'texto', O.CAFE, 'midleft', ancho, MC.minimo())
     O.titular(screen, m['asunto'], (x, r.y + 88, ancho, foto.bottom - r.y - 88), 46, 4, minimo=20, centrado=False)
     cuerpo = " ".join(C.sin_marcas(m.get('cuerpo', '')).split())
@@ -122,15 +139,18 @@ def _dibujar_primero(screen, estado: dict, g: str, m: dict, encima: bool) -> Non
 def _dibujar_papel(screen, estado: dict, r: pygame.Rect, g: str, m: dict, elegido: bool, encima: bool) -> None:
     O.tira(screen, r, elegido, encima, O.HUESO if g == 'visto' else O.CREMA, 0)
     pygame.draw.rect(screen, dict((k, c) for k, _t, c in GRUPOS)[g], (r.x, r.y, 6, r.height))
-    O.remitente(screen, (r.x + 14, r.y + 7, 49, 49), estado, m, 1.5)
+    _cara(screen, (r.x + 14, r.y + 7, 49, 49), estado, m, 1.5)
     M.texto(screen, C.texto_fecha(m), (r.right - 14, r.y + 45), 16, 'texto', O.CAFE, 'midright', 130, MC.minimo())
     x = r.x + 80
     M.texto(screen, str(m['asunto']), (x, r.y + 21), 21, 'negrita', M.TINTA, 'midleft', r.right - x - 14, MC.minimo())
-    MC.nombre(screen, O.nombre_remitente(estado, m), (x, r.y + 45), 17, 'texto', O.CAFE, 'midleft', r.right - x - 150, MC.minimo())
+    MC.nombre(screen, _nombre(estado, m), (x, r.y + 45), 17, 'texto', O.CAFE, 'midleft', r.right - x - 150, MC.minimo())
 
 
 def _dibujar_sobre(screen, estado: dict, i: int, encima: bool) -> None:
-    """El sobre de un canal: rojo y con su número si trae algo sin leer."""
+    """El sobre de un canal: rojo y con su número si trae algo sin leer. Los mensajes van en globos."""
+    if CANALES[i][0] == 'mensaje':
+        _dibujar_chats(screen, estado, encima)
+        return
     canal, titulo = CANALES[i]
     r, nuevos, total = rect_todos(i), C.no_leidos(estado, canal), len(C.de_canal(estado, canal))
     color, letra = (M.ROJO, M.PAPEL) if nuevos else (O.CREMA, M.TINTA)
@@ -143,6 +163,32 @@ def _dibujar_sobre(screen, estado: dict, i: int, encima: bool) -> None:
             r.right - d.right - 24)
     M.texto(screen, titulo, (r.x + 20, r.y + 148), 24, 'titulo', letra, 'midleft', 200)
     M.texto(screen, "ver todo", (r.right - 16, r.y + 148), 17, 'negrita', letra, 'midright')
+
+
+def _dibujar_chats(screen, estado: dict, encima: bool) -> None:
+    """La tarjeta de Mensajes: un globo con lo que falta leer, rojo si hay algo, y el tuyo asomado abajo."""
+    nuevos, n = C.no_leidos(estado, 'mensaje'), len(chats.lista(estado))
+    r = rect_todos(0)
+    color, letra = (M.ROJO, M.PAPEL) if nuevos else (O.CREMA, M.TINTA)
+    g, mio = pygame.Rect(r.x + 14, r.y, r.width - 14, 112), pygame.Rect(r.x + 34, r.bottom - 48, r.width - 48, 46)
+    pico = [(g.x + 24, g.y + 1), (g.x - 14, g.y + 1), (g.x + 4, g.y + 26)]
+    for d, c in ((5, O.SOMBRA), (0, color)):
+        pygame.draw.rect(screen, c, g.move(d, d), border_radius=22)
+    pygame.draw.polygon(screen, color, pico)
+    if encima or not nuevos:
+        pygame.draw.rect(screen, M.TINTA, g, 4, border_radius=22)
+        pygame.draw.polygon(screen, color, pico)
+        pygame.draw.lines(screen, M.TINTA, False, pico, 4)
+        pygame.draw.line(screen, color, (g.x + 7, g.y + 20), (g.x + 22, g.y + 6), 7)
+    d = M.texto(screen, nuevos or n, (g.x + 24, g.y + 50), 72, 'titulo', letra, 'midleft', 100)
+    M.texto(screen, "sin leer" if nuevos else "chat" if n == 1 else "chats" if n else "nadie escribe", (d.right + 12, g.y + 58), 19, 'negrita', letra,
+            'midleft', g.right - d.right - 24)
+    for i in range(3):
+        pygame.draw.circle(screen, letra, (g.x + 30 + i * 16, g.bottom - 16), 4)
+    pygame.draw.rect(screen, M.TINTA, mio, border_radius=18)
+    pygame.draw.polygon(screen, M.TINTA, [(mio.right - 22, mio.y), (mio.right + 12, mio.y), (mio.right - 2, mio.y + 20)])
+    M.texto(screen, CANALES[0][1], (mio.x + 18, mio.centery + 2), 24, 'titulo', M.PAPEL, 'midleft', 130)
+    M.texto(screen, "ver todo", (mio.right - 16, mio.centery + 1), 17, 'negrita', M.PAPEL, 'midright')
 
 
 def _dibujar_vacio(screen, mouse_pos) -> None:

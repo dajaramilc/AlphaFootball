@@ -61,14 +61,16 @@ def test_el_evento_agendado_de_un_jugador_que_ya_se_fue_no_llega():
     e = _e(); _en_j1(e); _plantel_sano(e)
     for s in range(300):                                                   # 12% por jornada: alguna semilla lo da
         EV.cierre_jornada(e, random.Random(s))
-        if D.agenda(e):
+        suyos = [i['datos']['evento'] for i in D.agenda(e) if (i.get('datos', {}).get('evento') or {}).get('protagonistas')]
+        if suyos:
             break
-    assert D.agenda(e), "ningún sorteo dio evento"
-    ids = D.agenda(e)[0]['datos']['evento']['protagonistas']
+        D.agenda(e).clear()
+    assert suyos, "ningún sorteo dio evento"
+    ids = [i for evd in suyos for i in evd['protagonistas']]
     for j in [x for x in e['mi_equipo'].jugadores if x.id in ids]:
         _traspasar(e, j)
     r = D.hasta_el_partido(e)
-    assert r['eventos'] == 0 and EV.pendiente(e) is None and not [m for m in C.bandeja(e) if m.get('evento')]
+    assert r['eventos'] == 0 and EV.pendiente(e) is None and not [m for m in C.bandeja(e) if (m.get('evento') or {}).get('protagonistas')]
 
 
 # --- Mensajes: plantilla con el jugador, su ficha y la fecha exacta ───────────

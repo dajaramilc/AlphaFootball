@@ -252,22 +252,23 @@ def renglones(screen, t: Any, x: int, y: int, ancho: int, px: int, estilo: str =
     return y + paso * len(ls)
 
 
-def titular(screen, t: Any, rect, px: int, maximo: int = 2, color: tuple = M.TINTA, minimo: int = 15, centrado: bool = True) -> int:
+def titular(screen, t: Any, rect, px: int, maximo: int = 2, color: tuple = M.TINTA, minimo: int = 15, centrado: bool = True,
+            letra: str = 'titulo') -> int:
     """Un titular que llena `rect`: la letra más grande con la que cabe en `maximo` renglones. Devuelve la y donde acaba."""
     r = pygame.Rect(rect)
-    clave = ('titular', str(t), r.w, r.h, px, maximo, M.LECTURA['texto_grande'])
+    clave = ('titular', str(t), r.w, r.h, px, maximo, letra, M.LECTURA['texto_grande'])
     if clave not in _TITULARES:
         for n in range(px, minimo - 1, -1):
-            ls = M.lineas(str(t), r.w, n, 'titulo')
-            if len(ls) <= maximo and len(ls) * n <= r.h + n * .1 and all(M.fuente(n, 'titulo').size(x)[0] <= r.w for x in ls):
+            ls = M.lineas(str(t), r.w, n, letra)
+            if len(ls) <= maximo and len(ls) * n <= r.h + n * .1 and all(M.fuente(n, letra).size(x)[0] <= r.w for x in ls):
                 break
         else:
-            ls = M.lineas(str(t), r.w, n, 'titulo', max(1, min(maximo, r.h // n)))
+            ls = M.lineas(str(t), r.w, n, letra, max(1, min(maximo, r.h // n)))
         if len(_TITULARES) > 400:
             _TITULARES.clear()
         _TITULARES[clave] = (ls, n)
     ls, n = _TITULARES[clave]
     y = r.y + (r.h - len(ls) * n) / 2 if centrado else r.y
     for i, ln in enumerate(ls):
-        M.texto(screen, ln, (r.x, y + n * i + n / 2 + 1), n, 'titulo', color, 'midleft')
+        M.texto(screen, ln, (r.x, y + n * i + n / 2 + 1), n, letra, color, 'midleft')
     return round(y + len(ls) * n)

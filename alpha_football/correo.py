@@ -56,13 +56,15 @@ def _nombre_jugador(j) -> str:
 
 def _refs(msg: dict) -> list:
     """v0.4.14.1: [(id, nombre)] de los jugadores de los que trata el mensaje: su 'jugador' y los
-    protagonistas de su evento (de estos solo se guarda el id)."""
+    protagonistas de su evento (una partida vieja solo les guarda el id)."""
     refs = []
     ref = msg.get('jugador')
     if isinstance(ref, dict):
         refs.append((ref.get('id'), ref.get('nombre') or ''))
-    for i in (msg.get('evento') or {}).get('protagonistas') or []:
-        refs.append((i, ''))
+    evd = msg.get('evento') or {}
+    nombres = list(evd.get('nombres') or [])
+    for k, i in enumerate(evd.get('protagonistas') or []):
+        refs.append((i, nombres[k] if k < len(nombres) else ''))
     return refs
 
 
@@ -179,7 +181,7 @@ def borrar(estado: dict, msg_id: int) -> None:
 
 
 def limpiar_temporadas_anteriores(estado: dict) -> None:
-    """v4.7.0: al empezar la temporada se borran los correos de las anteriores."""
+    """v4.7.0: al empezar la temporada se borran los correos de las anteriores (los chats se conservan)."""
     try:   # v0.4.10.0: un evento sin responder no se pierde al limpiar: se aplica su opción por defecto
         from alpha_football import eventos as EV
         EV.resolver_pendientes(estado, forzar_rescate=True)
@@ -187,7 +189,14 @@ def limpiar_temporadas_anteriores(estado: dict) -> None:
         logger.error(f"No se pudieron cerrar los eventos pendientes: {e}")
     t = int(estado.get('temporada', 1) or 1)
     lista = bandeja(estado)
-    lista[:] = [m for m in lista if int(m.get('temporada', t) or t) >= t]
+    personales = de_canal(estado, 'mensaje')
+    quedan = {id(m) for m in personales}
+    try:   # los chats no se borran: pasan de temporada los últimos mensajes de cada persona
+        from alpha_football import chats
+        quedan = chats.que_se_queda(estado, personales)
+    except Exception as e:
+        logger.error(f"No se pudieron guardar los chats de la temporada anterior: {e}", exc_info=True)
+    lista[:] = [m for m in lista if id(m) in quedan or (canal(m) != 'mensaje' and int(m.get('temporada', t) or t) >= t)]
 
 
 def no_leidos(estado: dict, cual: Optional[str] = None) -> int:
@@ -201,6 +210,18 @@ def marcar_leido(estado: dict, msg_id: int) -> None:
 
 
 def retorno(estado: dict, actual: str, siguiente: Optional[str]) -> Optional[str]:
+    """La pantalla a la que hay que ir después de `actual`. Lo personal se lee en el chat: quien pide 'correo_screen' para un
+    mensaje (o vuelve de lo que abrió desde un chat) llega a 'chat_screen'."""
+    destino = _retorno(estado, actual, siguiente)
+    if destino == 'correo_screen':
+        mid = estado.get('correo_volver_id')
+        mensaje = next((m for m in bandeja(estado) if m.get('id') == mid), None) if mid is not None else None
+        if estado.get('correo_canal') == 'mensaje' or estado.get('volver_chat') or (mensaje and canal(mensaje) == 'mensaje'):
+            return 'chat_screen'
+    return destino
+
+
+def _retorno(estado: dict, actual: str, siguiente: Optional[str]) -> Optional[str]:
     """v0.4.11.0: la pantalla abierta desde un mensaje (estado['volver_notif']) vuelve a ese mensaje
     al salir con VOLVER/ESC, en vez de al hub. Devuelve la pantalla a la que hay que ir."""
     marca = estado.get('volver_notif')
@@ -212,4 +233,6 @@ def retorno(estado: dict, actual: str, siguiente: Optional[str]) -> Optional[str
     # ya estaba en el hub y siguió por otro camino: la marca era de una visita anterior
     if actual == 'league_screen' and marca != 'league_screen' and siguiente != 'correo_screen':
         estado.pop('volver_notif', None)
+        estado.pop('volver_chat', None)
+        estado.pop('correo_volver_id', None)
     return siguiente

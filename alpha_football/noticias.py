@@ -327,6 +327,30 @@ def publicar(estado: dict, tipo: str, titular: str, cuerpo: str, importancia: in
     return n
 
 
+# qué medios dan cada tipo de noticia ('' = El Balonazo, el generalista); los demás son las claves de prensa_medios.MEDIOS
+_MEDIOS_DE = {
+    'resultado': ('', 'serio', 'aficion', 'datos'), 'previa': ('', 'serio', 'datos'), 'lider': ('datos', 'serio', 'aficion'),
+    'racha': ('datos', 'aficion', ''), 'crisis': ('sensacionalista', 'aficion', 'humor'), 'muralla': ('serio', 'datos'),
+    'goleador': ('datos', 'aficion', ''), 'fichaje': ('economia', 'mundo', 'sensacionalista', ''), 'rumor': ('sensacionalista', 'mundo', 'humor'),
+    'dt_cambio': ('serio', 'sensacionalista', ''), 'campeon': ('aficion', 'historia', 'mundo', ''), 'descenso': ('historia', 'aficion', ''),
+    'declaracion': ('sensacionalista', 'aficion', 'humor', ''), 'lesion': ('serio', 'aficion', ''), 'sancion': ('serio', 'sensacionalista', 'humor'),
+    'vestuario': ('sensacionalista', 'humor', 'aficion'), 'premio': ('mundo', 'historia', ''), 'record': ('datos', 'historia'),
+    'logro': ('aficion', 'historia', ''), 'regreso': ('aficion', 'historia', ''), 'veterano': ('historia',), 'economia': ('economia',),
+    'cantera': ('cantera',), 'promesa': ('cantera',), 'revelacion': ('cantera', 'datos'), 'club': ('aficion', ''), 'escalon': ('economia', 'mundo', ''),
+}
+
+
+def medio_de(n: dict) -> str:
+    """El medio que da la noticia: el suyo (`medio`, las de una rueda de prensa) o uno de los que cubren el tema. Siempre el mismo
+    para la misma noticia, también en las partidas viejas."""
+    from alpha_football.prensa_medios import MEDIOS
+    suyo = n.get('medio')
+    if isinstance(suyo, str) and suyo in MEDIOS:
+        return suyo
+    opciones = _MEDIOS_DE.get(n.get('tipo'), ('', 'serio', 'aficion'))
+    return opciones[zlib.crc32(f"{n.get('tipo')}|{n.get('id')}|{n.get('titular')}".encode()) % len(opciones)]
+
+
 def antiguedad(estado: dict, noticia: dict, ahora: Optional[tuple] = None) -> int:
     """Jornadas que pasaron desde la noticia. La de la última jornada sigue en 0 al empezar la temporada siguiente.
     `ahora` = (temporada, jornada) ya leídas: quien mira muchas noticias las lee una sola vez (leerlas recorre

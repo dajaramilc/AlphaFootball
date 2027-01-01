@@ -344,7 +344,7 @@ def _tarjeta(screen, rect, j, estado_txt, extra, equipo, club, libre) -> int:
     y += 5 * 22 - 4
 
     contrato, clausula, color_c = textos_contrato(j)
-    temporada = (f"{j.partidos_jugados} partidos, {_goles(j)} goles, {getattr(j, 'asistencias', 0)} asistencias"
+    temporada = (f"{j.partidos_jugados} partidos, {_goles(j)} goles, {getattr(j, 'asistencias', 0)} asistencias" + (f", {j.lujos} lujos" if getattr(j, 'lujos', 0) else "")
                  + (f", {getattr(j, 'porterias_cero', 0)} vallas invictas" if j.posicion == 'POR' else ""))
     rasgo = texto_rasgo(j)
     caracter = " · ".join(t for t in (f"Rasgo: {rasgo}" if rasgo else "", texto_personalidad(j),
@@ -540,6 +540,8 @@ def _grande(screen, rect, j, estado_txt, extra, equipo, club, libre, hueco_cab: 
     nota = float(getattr(j, 'promedio_nota', 0.0) or 0.0)
     marcas = [(j.partidos_jugados, "Partidos"), (_goles(j), "Goles"), (getattr(j, 'asistencias', 0), "Asistencias"),
               (f"{nota:.1f}" if j.partidos_jugados else "—", "Nota")]
+    if getattr(j, 'lujos', 0):
+        marcas.insert(3, (j.lujos, "Lujos"))
     if j.posicion == 'POR':
         marcas.append((getattr(j, 'porterias_cero', 0), "Invictas"))
     w = (ancho - 6 * (len(marcas) - 1)) // len(marcas)

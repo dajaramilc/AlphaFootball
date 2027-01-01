@@ -3,6 +3,7 @@
 ALPHA FOOTBALL — Correo (v3.1.0). OFICINA > CORREO.
 La bandeja clavada en el corcho (cada mensaje con la cara o el escudo de quien escribe; encima, lo que espera tu
 respuesta) y la carta abierta, con su foto, su sello y el botón que lleva a donde se resuelve.
+Los mensajes personales (jugadores y presidente) no se leen aquí: tienen su chat (chat_screen.py, ver correo.retorno).
 Teclado: ↑/↓ elegir, Enter = acción, V = ficha del jugador, Esc = volver.
 """
 from __future__ import annotations
@@ -308,6 +309,7 @@ def _elegir(estado: dict, mensajes: list, m: dict) -> int:
 
 def render(screen: pygame.Surface, estado: dict) -> Optional[str]:
     try:
+        estado.pop('volver_chat', None)                 # ya no se vuelve a un chat
         mensajes = _mensajes(estado)
         volver_id = estado.pop('correo_volver_id', None)
         if volver_id is not None:

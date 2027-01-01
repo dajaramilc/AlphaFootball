@@ -299,7 +299,8 @@ def _entregar_item(estado: dict, it: dict) -> tuple:
             logger.info(f"dias: se descarta '{msg.get('asunto')}': el jugador ya no está en el club")
             return '', 0
         C.entregar(estado, msg)
-        return ('eventos' if msg.get('evento') else 'correos'), 1
+        evd = msg.get('evento') or {}
+        return ('eventos' if evd and not evd.get('charla') else 'correos'), 1      # una charla no detiene los días
     if tipo in ('oferta', 'oferta_ext'):
         return 'ofertas', _entregar_oferta(estado, tipo == 'oferta_ext')
     if tipo == 'garantizadas':

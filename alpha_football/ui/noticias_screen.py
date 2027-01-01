@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ALPHA FOOTBALL — Noticias (v0.4.23.0). OFICINA > NOTICIAS.
-La portada de El Balonazo clavada en el corcho: la noticia elegida con su titular a todo lo ancho, la foto y el cuerpo al lado
+La portada del medio que da la noticia (ui/diarios.py) clavada en el corcho: la noticia elegida con su titular a todo lo ancho, la foto y el cuerpo al lado
 (si el cuerpo es una lista larga, la foto se encoge y la lista va debajo). A la derecha, los recortes: las vigentes, primero las
 más recientes y dentro del mismo día las más importantes. Arriba, la barra de secciones del juego.
 Al elegir una noticia se marca leída. Si trae `accion` ({'pantalla', 'texto'}) hay un botón que navega allí.
@@ -20,15 +20,13 @@ import pygame
 
 from alpha_football import noticias as N
 from alpha_football.paises import PAISES
-from alpha_football.ui import manga as M, mercado_comun as MC, mundo, navegacion, noticias_visual as V, oficina_comun as O
+from alpha_football.ui import diarios as DI, manga as M, mercado_comun as MC, mundo, navegacion, noticias_visual as V, oficina_comun as O
 from alpha_football.ui.theme import draw_button, get_font
 
 logger = logging.getLogger(__name__)
 
-DIARIO = "El Balonazo"                                 # el mismo de las láminas
 R_DETALLE = pygame.Rect(20, 66, 812, 626)
 R_LISTA = pygame.Rect(856, 66, 404, 626)
-RELLENO = (222, 213, 194)                              # los renglones sin letra de todo diario dibujado
 ALTO_CABEZAL = 62                                      # el nombre del diario y la fecha
 R_TITULAR = pygame.Rect(44, R_DETALLE.y + ALTO_CABEZAL + 10, 764, 116)
 R_FOTO = pygame.Rect(44, R_TITULAR.bottom + 12, 520, 325)              # la portada normal: foto entera y texto al lado
@@ -217,7 +215,7 @@ def _dibujar_lista(screen, estado: dict, lista: list, sel: int, mouse_pos) -> No
         O.tira(screen, r, elegida, r.collidepoint(mouse_pos), O.HUESO if n.get('leida') else O.CREMA, 0)
         screen.blit(V.foto(n, ANCHO_MINI, r.height), r.topleft)
         x = r.x + ANCHO_MINI + 12
-        M.texto(screen, N.etiqueta(n).capitalize(), (x, r.y + 14), 16, 'negrita', M.ROJO, 'midleft', 120, 14)
+        DI.chapa(screen, N.medio_de(n), (x, r.y + 14))
         M.texto(screen, N.fecha_texto(n, largo=False), (r.right - (30 if not n.get('leida') else 12), r.y + 14), 16, 'texto', O.CAFE, 'midright', 100, 14)
         O.titular(screen, N.sin_marcas(n.get('titular')), (x, r.y + 25, r.right - x - 8, r.height - 28), 24, 3)
         if not n.get('leida'):
@@ -324,21 +322,14 @@ def rect_foto(n: Optional[dict]) -> pygame.Rect:
     return pygame.Rect(R_FOTO_LISTA if n and _es_lista(n) else R_FOTO)
 
 
-def _cabezal(screen, fecha: str) -> None:
-    r = R_DETALLE
-    M.texto(screen, DIARIO, (r.x + 24, r.y + 35), 54, 'titulo', M.TINTA, 'midleft')
-    M.texto(screen, fecha, (r.right - 24, r.y + 27), 18, 'negrita', M.TINTA, 'midright', 300)
-    M.texto(screen, "Se lee en el baño y se comenta en la tribuna", (r.right - 24, r.y + 48), 16, 'texto', O.CAFE, 'midright', 400)
-    pygame.draw.rect(screen, M.TINTA, (r.x + 24, r.y + ALTO_CABEZAL, r.width - 48, 4))
-
-
 def _dibujar_detalle(screen, estado: dict, n: Optional[dict], mouse_pos) -> None:
     O.torcida(screen, R_DETALLE.inflate(-14, -10), O.HUESO, -6)
-    mundo.hoja(screen, O.SECCION, R_DETALLE, O.CREMA)
+    medio = N.medio_de(n) if n else ''
+    mundo.hoja(screen, O.SECCION, R_DETALLE, DI.de(medio)['papel'])
     if not n:
         _portada_vacia(screen, estado, mouse_pos)
         return
-    _cabezal(screen, N.fecha_texto(n))
+    DI.cabezal(screen, medio, R_DETALLE, N.fecha_texto(n))
     ficha, accion, foto = tiene_jugadores(n), n.get('accion'), rect_foto(n)
     k = MC.entrada(estado, 'portada', n.get('id'), 220)
     antes = screen.get_clip()
@@ -348,7 +339,7 @@ def _dibujar_detalle(screen, estado: dict, n: Optional[dict], mouse_pos) -> None
     if ficha and foto.collidepoint(mouse_pos):
         pygame.draw.rect(screen, M.ROJO, foto, 5)
     if _es_lista(n):
-        O.titular(screen, N.sin_marcas(n.get('titular')), (foto.right + 22, foto.y, R_DETALLE.right - foto.right - 46, foto.height), 46, 3)
+        DI.titular(screen, medio, N.sin_marcas(n.get('titular')), (foto.right + 22, foto.y, R_DETALLE.right - foto.right - 46, foto.height), 46, 3)
         clubes = clubes_de(n)
         if clubes:
             _dibujar_clubes(screen, estado, *clubes, baja=n.get('tipo') == 'descenso')
@@ -360,7 +351,8 @@ def _dibujar_detalle(screen, estado: dict, n: Optional[dict], mouse_pos) -> None
             V.dibujar_linea(screen, f"{N.NEGRITA}{plano}{N.NEGRITA}" if es_seccion else ln, (x, y), size=tam)
             y += paso if ln else hueco
     else:
-        O.titular(screen, N.sin_marcas(n.get('titular')), R_TITULAR, 62, 2)
+        DI.titular(screen, medio, N.sin_marcas(n.get('titular')), R_TITULAR, 62, 2)
+        relleno = DI.relleno(medio)
         lineas, paso = _columna(n)
         x, y, tam = foto.right + 22, foto.y - 4, 'sm'
         grande = V.envolver(n.get('cuerpo'), get_font('md'), R_DETALLE.right - x - 22, 10 ** 4)
@@ -372,11 +364,11 @@ def _dibujar_detalle(screen, estado: dict, n: Optional[dict], mouse_pos) -> None
         # al pie de la foto, de qué va y las columnas de relleno de todo diario
         tope = min(R_DETALLE.bottom - 16, _alto_columna(n) + R_FOTO.y - 10)
         for i, yy in enumerate(range(y + 18, tope, 13)):
-            pygame.draw.line(screen, RELLENO, (x, yy), (R_DETALLE.right - 24 - (i % 7 == 6) * 70, yy), 4)
+            pygame.draw.line(screen, relleno, (x, yy), (R_DETALLE.right - 24 - (i % 7 == 6) * 70, yy), 4)
         M.etiqueta(screen, N.etiqueta(n), (foto.x, foto.bottom + 14), 17)
         for i in range(3):
             for c in range(2):
-                pygame.draw.line(screen, RELLENO, (foto.x + c * 268, foto.bottom + 56 + i * 13),
+                pygame.draw.line(screen, relleno, (foto.x + c * 268, foto.bottom + 56 + i * 13),
                                  (foto.x + c * 268 + 252 - (i == 2) * 90, foto.bottom + 56 + i * 13), 4)
     if ficha:
         r_f = rect_ver_ficha(n)
@@ -388,7 +380,7 @@ def _dibujar_detalle(screen, estado: dict, n: Optional[dict], mouse_pos) -> None
 def _portada_vacia(screen, estado: dict, mouse_pos) -> None:
     """Sin noticias, el diario sale igual: contigo en portada y sin nada que contar."""
     from alpha_football.ui import laminas as L
-    _cabezal(screen, "Edición de hoy")
+    DI.cabezal(screen, '', R_DETALLE, "Edición de hoy")
     M.texto(screen, "Hoy nadie ha metido la pata", (R_TITULAR.x, R_TITULAR.centery), 74, 'titulo', M.TINTA, 'midleft', R_TITULAR.width, 40)
     dt = L.dt_de(estado)
     from alpha_football.ui import escenas_menu as E
