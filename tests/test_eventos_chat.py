@@ -164,6 +164,7 @@ def test_limites_por_jornada_y_enfriamiento():
             assert n - ultima.get(ident, -99) >= CH.ENFRIAMIENTO_CHARLA, ident
             ultima[ident] = n
         total += len(nuevas)
+        EV.resolver_pendientes(e, random.Random(1))      # si no contestas, esperan y dejan de llegar
     assert 0.7 <= total / 120 <= 1.3, total / 120      # mundo quieto; en la simulación de temporadas da ~0,95
 
 
@@ -179,6 +180,16 @@ def test_charla_no_bloquea_y_se_cierra_en_visto():
     assert all(c['evento']['resuelto'] == -1 and "visto" in c['evento']['resumen'][0] for c in charlas)
     assert len(EV.noticias(e)) == antes + 1                      # solo la decisión deja noticia
     assert EV.resolver(e, charlas[0]['id'], 0) == []             # ya cerrada
+
+
+def test_las_charlas_esperan_y_no_se_amontonan():
+    e = _mundo()
+    for s in range(30):
+        EV.cierre_jornada(e, random.Random(s))
+    abiertas = [m for m in C.bandeja(e) if (m.get('evento') or {}).get('charla')]
+    claves = [m['contacto']['clave'] for m in abiertas]
+    assert len(abiertas) == CH.MAX_CHARLAS_ABIERTAS and len(set(claves)) == len(claves), claves
+    assert all(m['evento']['resuelto'] is None for m in abiertas)
 
 
 def test_cada_opcion_de_charla_se_aplica():

@@ -49,6 +49,9 @@ def rect_fila(i: int) -> pygame.Rect:
     return pygame.Rect(R_LISTA.x, R_LISTA.y + i * ALTO_FILA, R_LISTA.width - 20, ALTO_FILA - 8)
 
 
+ESPERA_ABRIR = 450        # ms
+
+
 def rects_respuestas(n: int) -> list:
     """Los botones de respuesta, en una sola fila."""
     ancho = (R_PIE.width - 32 - 10 * (n - 1)) // max(1, n)
@@ -105,6 +108,8 @@ def _elegir(estado: dict, chat: dict) -> None:
 
 def _responder(estado: dict, msg: dict, i: int) -> None:
     from alpha_football import eventos as EV
+    if pygame.time.get_ticks() < int(estado.get('chat_desde', 0) or 0):
+        return                                               # el doble clic o doble Enter que abrió el chat no contesta
     EV.resolver(estado, msg['id'], i)
     estado['chat_opc'] = 0
     estado.pop('chat_foco', None)
@@ -138,6 +143,7 @@ def _llegar(estado: dict, chats: list) -> None:
     if estado.get('correo_canal') == 'mensaje':              # viene de Notificaciones
         estado['correo_canal'] = 'correo'
         msg_id = estado.pop('chat_abrir', msg_id)
+        estado['chat_desde'] = pygame.time.get_ticks() + ESPERA_ABRIR
         for k in ('chat_clave', 'chat_borrar'):
             estado.pop(k, None)
     if msg_id is None:
@@ -555,7 +561,7 @@ def _dibujar_pie(screen, estado: dict, chat: dict, opc: int, mouse_pos) -> None:
     if pend:
         opciones = pend['evento']['opciones']
         M.texto(screen, "¿Qué le contestas?", (R_PIE.x + 16, R_PIE.y + 18), 18, 'negrita', M.ROJO, 'midleft')
-        M.texto(screen, "Si lo dejas en visto, se decide solo.", (R_PIE.right - 16, R_PIE.y + 18), 16, 'texto', O.CAFE, 'midright')
+        M.texto(screen, "Espera tu respuesta hasta el final de la temporada.", (R_PIE.right - 16, R_PIE.y + 18), 16, 'texto', O.CAFE, 'midright')
         for i, r in enumerate(rects_respuestas(len(opciones))):
             M.boton(screen, r, str(opciones[i]), r.collidepoint(mouse_pos), marcado=i == opc, px=18)
             navegacion.registrar(r, al_enfocar=lambda i=i: estado.__setitem__('chat_opc', i))

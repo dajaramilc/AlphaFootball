@@ -115,6 +115,17 @@ def test_pendiente_se_resuelve_por_defecto():
     assert m['evento']['resuelto'] == EV.POR_ID['rina']['defecto'] and len(EV.noticias(e)) == 1
 
 
+def test_la_jornada_no_decide_por_ti():
+    e = _base(mal=True); pol = e['mi_equipo'].jugadores[4]; pol.personalidad = 'polemico'
+    m = EV.sortear(e, random.Random(1), forzar='rina')
+    for s in range(5):
+        EV.cierre_jornada(e, random.Random(s))
+    assert m['evento']['resuelto'] is None and EV.pendiente(e) is m
+    e['mi_equipo'].jugadores.remove(pol)                                  # se fue: ya no hay nada que decidir
+    EV.cerrar_caducos(e)
+    assert m['evento']['resuelto'] == -1
+
+
 def test_protagonista_que_ya_no_esta():
     e = _base(mal=True); pol = e['mi_equipo'].jugadores[4]; pol.personalidad = 'polemico'
     m = EV.sortear(e, random.Random(1), forzar='rina')

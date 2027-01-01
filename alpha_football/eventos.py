@@ -745,7 +745,7 @@ def protagonistas(estado: dict, evd: dict) -> list:
 
 
 def resolver_pendientes(estado: dict, rng: Optional[random.Random] = None, forzar_rescate: bool = False) -> int:
-    """Los eventos sin responder se resuelven con su opción por defecto ("dejarlo pasar")."""
+    """Al acabar la temporada, los eventos sin responder se resuelven con su opción por defecto ("dejarlo pasar")."""
     n = 0
     for m in list(C.bandeja(estado)):
         evd = m.get('evento') or {}
@@ -760,10 +760,25 @@ def resolver_pendientes(estado: dict, rng: Optional[random.Random] = None, forza
     return n
 
 
+def cerrar_caducos(estado: dict, rng: Optional[random.Random] = None) -> int:
+    """Cierra sin efectos lo que ya no tiene sentido (el jugador se fue, el lesionado sanó). Lo demás espera tu respuesta."""
+    n = 0
+    for m in list(C.bandeja(estado)):
+        evd = m.get('evento') or {}
+        if not evd or evd.get('resuelto') is not None or evd.get('id') == 'rescate_presidente':
+            continue
+        ev, prot = _evento(evd.get('id')), protagonistas(estado, evd)
+        se_fue = len(prot) < len(evd.get('protagonistas') or [])
+        if se_fue or (not evd.get('charla') and (ev is None or (ev.get('sigue') and not ev['sigue'](prot)))):
+            cerrar_sin_responder(estado, m, rng)
+            n += 1
+    return n
+
+
 def cierre_jornada(estado: dict, rng: Optional[random.Random] = None) -> None:
-    """Cierre de jornada de liga del user: pendientes por defecto, promesas y sorteo del evento."""
+    """Cierre de jornada de liga del user: promesas y sorteo del evento. Lo que no contestaste sigue esperando."""
     try:
-        resolver_pendientes(estado, rng)
+        cerrar_caducos(estado, rng)
         revisar_promesas(estado)
         from alpha_football import dias as _dias      # v0.4.12.0: el evento llega en un día del hueco
         with _dias.diferir_correos(estado):

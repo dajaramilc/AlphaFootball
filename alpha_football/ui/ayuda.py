@@ -1299,7 +1299,7 @@ def _ayuda_correo(estado: dict) -> list:
            (C.R_FOTO, "Quién escribe", "Si la carta trata de un jugador, clic en la foto o V abre su ficha.")]
     n = len((C._evento_pendiente(m) or {}).get('opciones') or [])
     if n:
-        its.append((_union(C.rects_evento(n)), "Tú decides", "Clic, o → y Enter. Sin responder, se deja pasar."))   # v0.4.10.0
+        its.append((_union(C.rects_evento(n)), "Tú decides", "Clic, o → y Enter. Te espera: solo se cierra al acabar la temporada."))   # v0.4.10.0
     elif (m.get('accion') or {}).get('pantalla'):
         its.append((C._rect_accion(), "Acción", "Te lleva a lo que pide el mensaje (negociar, renovar, ofertas...). Enter."))
     its.append((C.R_BORRAR, "Borrar", "Tira la carta (Supr). Si esperaba respuesta, se da por dejada pasar."))
@@ -1325,7 +1325,7 @@ def _ayuda_chat(estado: dict) -> list:
            (CH.R_CARA, "Con quién hablas", "Si es un jugador, clic en la cara o V abre su ficha.")]
     pend = CH.por_decidir(chat, estado)
     if pend:
-        its.append((_union(CH.rects_respuestas(len(pend['evento']['opciones']))), "Tu respuesta", "Clic, o → y Enter. Si no contestas, se decide solo."))
+        its.append((_union(CH.rects_respuestas(len(pend['evento']['opciones']))), "Tu respuesta", "Clic, o → y Enter. Te espera: solo se cierra al acabar la temporada."))
     elif CH.con_accion(estado, chat):
         its.append((CH.R_ACCION, "Acción", "Te lleva a lo que pide el mensaje (renovar, elegir capitán...). Enter."))
     its.append((CH.R_BORRAR, "Borrar chat", "Borra la conversación entera (Supr). Antes pregunta."))

@@ -22,6 +22,7 @@ from alpha_football import chats as CH, correo as C, eventos as EV              
 from alpha_football.ui import ayuda, atajos, chat_screen as CS, manga as M, navegacion, notificaciones_screen as NO   # noqa: E402
 
 CAPTURAS = os.environ.get('CAPTURAS')
+ESPERA, CS.ESPERA_ABRIR = CS.ESPERA_ABRIR, 0               # aquí se contesta en el acto; test_doble_enter prueba la espera
 LARGO = ("Pierre-Emerick", "Fernández-Villaseñor Goicoechea")
 
 
@@ -190,6 +191,22 @@ def test_responder_aplica_una_sola_vez():
         EV.aplicar = aplicar
     assert m['evento']['resuelto'] == 1 and len(veces) == 1 and len(EV.noticias(e)) == 1
     assert e['chat_clave'].endswith(js[0].nombre_completo), "sigue en el mismo chat aunque la lista cambie de orden"
+
+
+def test_doble_enter_al_abrir_no_contesta():
+    e = limpio()
+    _js, m = lleno(e)
+    CS.ESPERA_ABRIR = ESPERA
+    try:
+        abrir(e, m)
+        tecla(e, pygame.K_RETURN)
+        clic(e, CS.rects_respuestas(len(m['evento']['opciones']))[0].center)
+        assert m['evento']['resuelto'] is None
+        time.sleep(ESPERA / 1000 + .05)
+        tecla(e, pygame.K_RETURN)
+        assert m['evento']['resuelto'] == 0
+    finally:
+        CS.ESPERA_ABRIR = 0
 
 
 # ════════════════════════════════════════════════════════════ la pantalla

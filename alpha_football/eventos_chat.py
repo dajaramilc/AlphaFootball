@@ -1154,6 +1154,9 @@ def dejar_en_visto(estado: dict, msg: dict, rng=None) -> None:
     evd['resuelto'], evd['resumen'] = -1, ["Lo dejaste en visto."] + lineas
 
 
+MAX_CHARLAS_ABIERTAS = 4          # con tantas sin contestar, nadie más te escribe
+
+
 def cierre_charlas(estado: dict, rng=None, evitar: str = '', forzar: int = None) -> list:
     """Manda de 0 a 2 charlas (nunca dos de la misma persona) y guarda lo que se compara la próxima jornada.
     `evitar`: clave de quien ya te escribió una decisión en este cierre."""
@@ -1181,7 +1184,11 @@ def cierre_charlas(estado: dict, rng=None, evitar: str = '', forzar: int = None)
             continue
         if quienes:
             cands.append((ev, quienes))
+    from alpha_football import correo as C
+    abiertos = [m for m in C.bandeja(estado) if (m.get('evento') or {}).get('resuelto', 0) is None]
+    cuantas = min(cuantas, max(0, MAX_CHARLAS_ABIERTAS - sum(bool(m['evento'].get('charla')) for m in abiertos)))
     usados, out = {evitar} if evitar else set(), []
+    usados |= {(m.get('contacto') or {}).get('clave', '') for m in abiertos}      # quien espera respuesta no insiste
     while cands and len(out) < cuantas:
         k = azar.choices(range(len(cands)), weights=[c[0]['peso'] for c in cands])[0]
         ev, quienes = cands.pop(k)

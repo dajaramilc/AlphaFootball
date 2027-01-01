@@ -2,6 +2,9 @@
 
 ## Sin publicar
 
+- El juego ya no decide por ti en los mensajes ni en el correo: lo que no contestas al terminar la jornada sigue esperando. Solo se cierra si el jugador se va, si el asunto deja de tener sentido o si acaba la temporada.
+- Un doble clic o doble Enter al abrir un chat ya no contesta la primera opción.
+
 ## 0.6.0.7 (1 de enero de 2027)
 
 ### Jugadas de fantasía
