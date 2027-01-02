@@ -8,7 +8,7 @@
 
 [![Descargar](https://img.shields.io/badge/Descargar-Windows%2C%20Mac%20y%20Linux-B30024?style=for-the-badge)](https://github.com/dajaramilc/AlphaFootball/releases/latest)
 
-![Versión](https://img.shields.io/badge/versión-0.6.1.0-000000)
+![Versión](https://img.shields.io/badge/versión-0.6.1.1-000000)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-000000?logo=python&logoColor=white)
 ![Pygame](https://img.shields.io/badge/Pygame-2.6-000000)
 ![Plataforma](https://img.shields.io/badge/plataforma-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
@@ -30,7 +30,12 @@ minuto, y los clubes y jugadores son parodias: *Manchester Billete*, *Pool de Hi
 |:---:|:---:|:---:|
 | <img src="docs/img/anim_penales.webp" alt="Un penal que define la tanda" width="270"> | <img src="docs/img/anim_campeones.webp" alt="El campeón baja del avión con la copa" width="270"> | <img src="docs/img/anim_cien_goles.webp" alt="Festejo de los cien goles de un jugador" width="270"> |
 
-## Lo nuevo de la 0.6.1.0
+## Lo nuevo de la 0.6.1.1
+
+- **Sueldos correctos al cambiar de carrera**: algunos jugadores de Europa podían salir con el sueldo y la cláusula al 35 % si empezabas o cargabas otra carrera sin cerrar el juego.
+- **Más rápido**: empezar una carrera, pasar los días y simular la jornada tardan menos, con los mismos resultados.
+
+### De la 0.6.1.0
 
 - **Tres animaciones de inicio nuevas**: «Fantasía», «El túnel» y «La pizarra» se turnan con las tres de siempre.
 
