@@ -1,3 +1,4 @@
+# a solas
 """v3.7.0: 8 países, ligas de 12 — registro central de países (paises.py) y jornadas derivadas."""
 import sys, os, random
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

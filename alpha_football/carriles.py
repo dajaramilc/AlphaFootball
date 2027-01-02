@@ -9,6 +9,7 @@ esto todo da exactamente cero. Lo usan ordenes.py y engine.py. Sin pygame.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 from typing import Any, Optional
 
 from alpha_football import energia as _E
@@ -111,8 +112,36 @@ def _papeles(ata: dict, de: dict, once: list, puestos: list, plan: dict) -> None
             donde[0] -= fuerza * .75
 
 
+_pizarra: Optional[dict] = None        # mientras se comparan opciones los jugadores no cambian: se guarda lo ya sumado
+
+
+@contextmanager
+def pizarra():
+    """Dentro de este bloque `fuerzas` no repite la suma de un mismo once con los mismos puestos."""
+    global _pizarra
+    antes, _pizarra = _pizarra, {}
+    try:
+        yield
+    finally:
+        _pizarra = antes
+
+
 def fuerzas(once: list, puestos: list, plan: Optional[dict] = None) -> tuple[dict, dict]:
     """({carril: fuerza de ataque}, {carril: fuerza de defensa}) de los que están en la cancha."""
+    if _pizarra is None:
+        res = _sumar(once, puestos)
+    else:
+        k = (tuple(map(id, once)), tuple(puestos))
+        base = _pizarra.get(k)
+        if base is None:
+            base = _pizarra[k] = _sumar(once, puestos)
+        res = [dict(base[0]), dict(base[1])]
+    if plan is not None:
+        _papeles(res[0], res[1], once, puestos, plan)
+    return res[0], res[1]
+
+
+def _sumar(once: list, puestos: list) -> list:
     res = []
     for tabla, valor in ((_ATACA, lambda j: .6 * j.ataque + .4 * j.tecnica),
                          (_DEFIENDE, lambda j: .7 * j.defensa + .3 * j.fisico)):
@@ -135,9 +164,7 @@ def fuerzas(once: list, puestos: list, plan: Optional[dict] = None) -> tuple[dic
             habitual = _HABITUAL[c != 0]
             fz[c] = (suma[c] + max(0.0, habitual - gente[c]) * _SUPLE) / max(gente[c], habitual)
         res.append(fz)
-    if plan is not None:
-        _papeles(res[0], res[1], once, puestos, plan)
-    return res[0], res[1]
+    return res
 
 
 def margenes(once_a: list, puestos_a: list, plan_a: Optional[dict], once_d: list, puestos_d: list,

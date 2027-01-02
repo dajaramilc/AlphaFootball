@@ -357,9 +357,10 @@ def _cambios_de_papel(yo: tuple) -> list:
 
 def ordenadas(yo: tuple, otro: tuple, ventaja: int = 0, minuto: int = 0) -> list:
     """[(mejora, cambio)] de mejor a peor, contra lo que hay ahora."""
-    ahora = valor(yo, otro, ventaja, minuto)
-    res = [(valor((yo[0], {**yo[1], **c}, *yo[2:]), otro, ventaja, minuto) - ahora, c)
-           for c in opciones(yo, otro)]
+    with C.pizarra():
+        ahora = valor(yo, otro, ventaja, minuto)
+        res = [(valor((yo[0], {**yo[1], **c}, *yo[2:]), otro, ventaja, minuto) - ahora, c)
+               for c in opciones(yo, otro)]
     return sorted(res, key=lambda x: -x[0])
 
 

@@ -180,6 +180,7 @@ from alpha_football import carriles as _C  # noqa: E402
 from alpha_football import fantasia as _F  # noqa: E402
 from alpha_football.capitan import factor as _factor_capitan  # noqa: E402
 from alpha_football.energia import (  # noqa: E402  v4.0.0
+    gasto_por_minuto as _gasto_por_minuto,
     PROB_LESION_90, factor_lesion, duracion_lesion)
 
 # v4.0.0: incidencias dentro del partido (probabilidades por equipo y minuto).
@@ -1749,7 +1750,7 @@ def _pizarra_ia(m: int, lado: str, equipo, rival, ventaja: int, ctx, eventos: li
     """El DT rival mira cómo juegas TÚ y cambia una cosa para hacerte daño (o para dejar de sufrirlo). Solo en tus
     partidos: entre clubes de la IA mandan los estilos, como siempre."""
     otro = "v" if lado == "l" else "l"
-    if m not in _O.minutos_dt() or ctx.auto_cambios.get(otro, True) or not ctx.en_cancha[lado] or not ctx.en_cancha[otro]:
+    if ctx.auto_cambios.get(otro, True) or m not in _O.minutos_dt() or not ctx.en_cancha[lado] or not ctx.en_cancha[otro]:
         return
     dt, capaz = _nombre_dt(ctx, lado, equipo)
     cambio = _O.decidir(_lado_plan(ctx, lado, equipo), _lado_plan(ctx, otro, rival), ventaja, m, capaz)
@@ -1798,6 +1799,23 @@ def energia_viva(ctx, lado: str, equipo, j, minuto: int, mult=None) -> float:
     return max(0.0, min(100.0, float(getattr(j, "energia", 100.0)) - gasto + ctx.energia.get(k, 0)))
 
 
+def _cansar_lado(ctx, lado: str, equipo, minuto: int, gastos: dict) -> None:
+    """Lo mismo que energia_viva para todos los de la cancha. `gastos` guarda lo que gasta cada uno por minuto, que
+    no cambia en el partido: recalcularlo cada cinco minutos era la quinta parte de una jornada."""
+    mult, hasta = gasto_de_lado(ctx, lado, equipo), ctx.transcurrido(minuto)
+    entrada, salida, extra = ctx.entrada, ctx.salida, ctx.energia
+    for j in list(ctx.en_cancha[lado]):
+        k = _clave(j)
+        jugado = 0
+        if k in entrada:
+            fin = min(hasta, ctx.transcurrido(salida[k])) if k in salida else hasta
+            jugado = max(0, fin - ctx.transcurrido(entrada[k]))
+        g = gastos.get(k)
+        if g is None:
+            g = gastos[k] = _gasto_por_minuto(j)
+        j.energia_vivo = max(0.0, min(100.0, float(getattr(j, "energia", 100.0)) - g * mult(j) * jugado + extra.get(k, 0)))
+
+
 def _simular_minutos(local, visitante, jl, jv, minutos, gl, gv, narrativa, al, dl, av, dv,
                      eventos, suerte_l, suerte_v, ment_l, ment_v, d, previas,
                      ctx: Any = None) -> tuple[int, int]:
@@ -1817,10 +1835,12 @@ def _simular_minutos(local, visitante, jl, jv, minutos, gl, gv, narrativa, al, d
         from alpha_football.energia import energia_en_minuto
         en_l, en_v = (ctx.en_cancha['l'], ctx.en_cancha['v']) if ctx is not None else (jl, jv)      # los de ahora: hubo cambios y rojas
         for lado, eq, lista in (('l', local, en_l), ('v', visitante, en_v)):
+            if ctx is not None:
+                _cansar_lado(ctx, lado, eq, minuto - 1, gastos)
+                continue
             mult = gasto_de_lado(ctx, lado, eq)
             for j in list(lista):
-                j.energia_vivo = (energia_viva(ctx, lado, eq, j, minuto - 1, mult) if ctx is not None
-                                  else energia_en_minuto(j, minuto - 1, mult(j)))
+                j.energia_vivo = energia_en_minuto(j, minuto - 1, mult(j))
         p = _probs_ataque(local, visitante, en_l, en_v)
         if amb is not None and amb.k_tecnica != 1.0:      # la posesión por técnica se empareja
             p = tuple(PROB_ATAQUE + (x - PROB_ATAQUE) * amb.k_tecnica for x in p)
@@ -1829,6 +1849,7 @@ def _simular_minutos(local, visitante, jl, jv, minutos, gl, gv, narrativa, al, d
             pelota.update(base=_PO.base(p[0] / sum(p), *planes, len(en_l), len(en_v)), contras=[_PO.sale_a_la_contra(x) for x in planes])
         return p
     pelota: dict = {}
+    gastos: dict = {}
     vaiven = sum(map(ord, f"{getattr(local, 'nombre', '')}{getattr(visitante, 'nombre', '')}"))
     probs = cansar(primer)
     # Si el tramo llega al final, los descuentos de los incidentes lo alargan sobre la marcha

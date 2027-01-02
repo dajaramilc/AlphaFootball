@@ -49,12 +49,12 @@ def _valor(j, sano: bool = False) -> int:
         return int(getattr(j, 'valor', 0) or 0)
 
 
-def salario_mercado(j, tipo: str = '', division: int = 1) -> int:
+def salario_mercado(j, tipo: str = '', division: int = 1, mult: Optional[float] = None) -> int:
     """v3.1.0: lo que 'merece' cobrar según su valor (base de contratos y de la moral).
-    v0.4.27.0: con su valor sano: estar lesionado no abarata el sueldo."""
+    v0.4.27.0: con su valor sano: estar lesionado no abarata el sueldo. `mult`: sueldo_liga ya hecho (en bucles)."""
     try:
         from alpha_football.voluntad import sueldo_liga
-        mult = sueldo_liga(tipo, division)
+        mult = sueldo_liga(tipo, division) if mult is None else mult
     except Exception:
         mult = 1.0
     return max(SALARIO_MIN, int(_valor(j, sano=True) * SALARIO_PCT_VALOR * mult))

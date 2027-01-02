@@ -3,7 +3,14 @@
 con un `monkeypatch` y un `caplog` mínimos."""
 import inspect
 import logging
+import os
 import traceback
+
+
+def mis_partes(cosas) -> list:
+    """Las que le tocan a este proceso cuando tests/correr.py reparte la prueba (PARTE=1/4); a mano, todas."""
+    k, n = (int(x) for x in os.environ.get('PARTE', '0/1').split('/'))
+    return list(cosas)[k::n]
 
 
 class _Parche:

@@ -24,7 +24,7 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - [%
 logger = logging.getLogger(__name__)
 
 # v3.7.0: países y ligas salen del registro central (alpha_football/paises.py).
-from alpha_football import club_propio, paises as _paises, posiciones as PST
+from alpha_football import base_editada, club_propio, paises as _paises, posiciones as PST
 
 R_BORRAR_VENTANA = pygame.Rect(380, 250, 520, 220)
 R_BORRAR_SI = pygame.Rect(410, 390, 220, 52)
@@ -52,19 +52,14 @@ NACIONALIDADES = [
     "Italia", "Francia", "Alemania", "Uruguay", "México",
 ]
 
-def _leer_db_editada() -> dict:
-    """v3.7.0: base editada (alpha_football_edited_db.json) o {} si no hay / no se puede leer."""
-    import json
+def _de_la_base(clave: str):
+    """Lo que hay en `clave` de la base editada (alpha_football_edited_db.json) o None si no hay / no se puede leer."""
     ruta = "alpha_football_edited_db.json"
-    if not os.path.exists(ruta):
-        return {}
     try:
-        with open(ruta, "r", encoding="utf-8") as f:
-            db = json.load(f)
-        return db if isinstance(db, dict) else {}
+        return base_editada.parte(ruta, clave) if os.path.exists(ruta) else None
     except Exception as e_db:
         logger.error(f"Error al leer la base editada '{ruta}': {e_db}")
-        return {}
+        return None
 
 
 def _completar_con_datos(equipos: list, tipo: str, division: int, excluir=()) -> list:
@@ -110,15 +105,12 @@ def load_league_teams(league_id: str):
     """
     # Intentamos primero cargar los datos editados por el usuario si existen localmente
     import os
-    import json
     ruta_db_editada = "alpha_football_edited_db.json"
     if os.path.exists(ruta_db_editada):
         try:
-            with open(ruta_db_editada, "r", encoding="utf-8") as archivo_json:
-                db_datos = json.load(archivo_json)
-            if league_id in db_datos:
+            lista_equipos_datos = base_editada.parte(ruta_db_editada, league_id)
+            if lista_equipos_datos is not None:
                 from alpha_football.models import Liga, Equipo
-                lista_equipos_datos = db_datos[league_id]
                 lista_equipos_construidos = []
                 for datos_equipo in lista_equipos_datos:
                     try:
@@ -279,7 +271,7 @@ def load_division_teams(country_id: str, division: int):
             # v3.7.0: la 2ª editada en el editor (clave 'segunda_<tipo>') es la principal y se
             # completa hasta 12 con los datos; sus presupuestos no se re-escalan.
             nuevos = liga_obj.equipos
-            editados_2a = _leer_db_editada().get(_paises.clave_db(liga_id, 2))
+            editados_2a = _de_la_base(_paises.clave_db(liga_id, 2))
             if isinstance(editados_2a, list) and editados_2a:
                 from alpha_football.models import Equipo
                 equipos_ed = []

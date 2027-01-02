@@ -1,20 +1,20 @@
 # -*- coding: utf-8 -*-
+# partes: 6
 """Recorre TODAS las escenas de los grandes momentos cada 50 ms: sin errores, sin letras fuera de la pantalla ni debajo de los
-botones o de la barra de atajos, con las caras de los protagonistas enteras, y con cada cuadro dentro del tiempo pedido."""
+botones o de la barra de atajos y con las caras de los protagonistas enteras. La fluidez, en test_momentos_fluidez.py."""
 import os
 import sys
-import time
 
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
 import pygame                                               # noqa: E402
 
+from arranque import mis_partes                             # noqa: E402
 import test_control_pantallas as T                          # noqa: E402
 import test_plantilla_pestanas as TP                        # noqa: E402
 from alpha_football import momentos as MO                   # noqa: E402
 from alpha_football.ui import momento_screen as MS, momentos_motor as MM  # noqa: E402
 
 PASO = 50
-MEDIO, PEOR = 16, 45                                        # ms de procesador; el peor es el primer cuadro, que va debajo del telón
 TIPO = {n: tipo for tipo, versiones in MO.VERSIONES.items() for v in versiones for n in v}
 # quién cruza el borde a propósito (llega corriendo, se va, o la cámara lo busca): esos pueden salir cortados un rato
 RATO = .34                                                  # parte de la escena en que el protagonista puede no estar entero
@@ -71,7 +71,7 @@ def test_todas_las_escenas_cada_50_ms():
     j = max((x for x in mi.jugadores if x.posicion != 'POR'), key=lambda x: x.overall)
     e['dt_nombre'] = "Bartolomé Rodríguez de la Santísima Trinidad"
     fallas = []
-    for n in MS.ESCENAS:
+    for n in mis_partes(MS.ESCENAS):
         esc = _escena(e, n, momento(n, j, mi.nombre))
         ms = esc.actos[0][0]
         _prepara(esc, ms)
@@ -96,7 +96,7 @@ def test_nombres_largos_y_colores_dificiles():
     for uno, dos in (((250, 250, 250), (20, 20, 24)), ((18, 18, 22), (240, 210, 40))):
         identidad.de = lambda eq, uno=uno, dos=dos: {**real(eq), 'principal': uno, 'secundario': dos}
         try:
-            for n in MS.ESCENAS:
+            for n in mis_partes(MS.ESCENAS):
                 esc = _escena(e, n, momento(n, j, mi.nombre, **({'nombre': "Supercopa Intercontinental de Campeones Parodia"} if n in MO.CELEBRACIONES else {})))
                 ms = esc.actos[0][0]
                 for t in range(0, ms, 400):
@@ -111,46 +111,12 @@ def test_nombres_largos_y_colores_dificiles():
 def test_cada_copa_en_cada_celebracion():
     e = TP.nueva()
     j = e['mi_equipo'].jugadores[5]
-    for cod in ('liga', 'liga2', 'copa_nacional', 'champions', 'libertadores', 'intercontinental'):
+    for cod in mis_partes(('liga', 'liga2', 'copa_nacional', 'champions', 'libertadores', 'intercontinental')):
         for n, (_fase, sirve) in MO.CELEBRACIONES.items():
             if sirve(cod, 'grande', True):
                 esc = _escena(e, n, momento(n, j, e['mi_equipo'].nombre, codigo=cod))
                 for t in (900, esc.actos[0][0] * .6, esc.actos[0][0]):
                     MS.pintar(T.screen, esc, 0, t)
-
-
-def test_fluidez():
-    """Con las piezas ya listas, como las deja la pantalla. Se mide el procesador y se toma la mejor de dos vueltas: el equipo es compartido."""
-    from alpha_football.ui import marioneta
-    e = TP.nueva()
-    mi = e['mi_equipo']
-    j = max((x for x in mi.jugadores if x.posicion != 'POR'), key=lambda x: x.overall)
-    fallas, medios, peores = [], [], []
-    margen = 1.5 if hasattr(os, 'getloadavg') and os.getloadavg()[0] > 3 else 1      # con el equipo ocupado todo tarda más
-    for n in MS.ESCENAS:
-        esc = _escena(e, n, momento(n, j, mi.nombre))
-        ms = esc.actos[0][0]
-        _prepara(esc, ms)
-        for intento in range(3):
-            vueltas = []
-            for _ in range(2):
-                marioneta._giradas.clear()
-                v = []
-                for t in range(0, ms, 34):
-                    a = time.thread_time()
-                    MS.pintar(T.screen, esc, 0, t)
-                    v.append((time.thread_time() - a) * 1000)
-                vueltas.append(v)
-            costo = [min(x) for x in zip(*vueltas)]
-            medio, peor = sum(costo) / len(costo), max(costo)
-            if medio <= MEDIO * margen and peor <= PEOR * margen:
-                break
-        medios.append(medio)
-        peores.append((peor, n))
-        if medio > MEDIO * margen or peor > PEOR * margen:
-            fallas.append(f"{n}: medio {medio:.1f} ms, peor {peor:.1f} ms")
-    print(f"   {len(medios)} escenas: medio {sum(medios) / len(medios):.1f} ms, la más pesada {max(medios):.1f}; peor cuadro {max(peores)[0]:.1f} ms ({max(peores)[1]})")
-    assert not fallas, '\n'.join(fallas)
 
 
 if __name__ == '__main__':

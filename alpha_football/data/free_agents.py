@@ -288,14 +288,12 @@ def relleno_libres(temporada: int, faltan: int, presentes=(), carrera='') -> lis
 def _libres_de_la_base() -> list:
     """Jugadores libres de la base editada (clave '_libres')."""
     try:
-        import json
         import os
         from alpha_football.paises import RUTA_DB_EDITADA
         if not os.path.exists(RUTA_DB_EDITADA):
             return []
-        with open(RUTA_DB_EDITADA, 'r', encoding='utf-8') as f:
-            db = json.load(f)
-        return [x for x in (db.get('_libres') or []) if isinstance(x, dict)]
+        from alpha_football import base_editada
+        return [x for x in (base_editada.parte(RUTA_DB_EDITADA, '_libres') or []) if isinstance(x, dict)]
     except Exception as e:
         logger.error(f"No se pudieron leer los libres del editor: {e}")
         return []

@@ -108,14 +108,14 @@ _CLUBES: dict = {}
 def clubes(tipo: str, division: int) -> list:
     """Los clubes de una liga (de la base editada o de los datos) sin preparar la liga entera."""
     try:
-        from alpha_football.ui.menu import _leer_db_editada
+        from alpha_football.ui.menu import _de_la_base
         ruta = _paises.RUTA_DB_EDITADA
         clave = (tipo, division, os.path.getmtime(ruta) if os.path.exists(ruta) else None)
         r = _CLUBES.get(clave)
         if r is None:
             datos = _paises.cargar_datos_liga(tipo, division)
             r = list(datos.equipos) if datos is not None else []
-            editados = _leer_db_editada().get(_paises.clave_db(tipo, division))
+            editados = _de_la_base(_paises.clave_db(tipo, division))
             if isinstance(editados, list) and editados:
                 r = (editados + r[len(editados):])[:_paises.EQUIPOS_POR_LIGA]
             _CLUBES[clave] = r

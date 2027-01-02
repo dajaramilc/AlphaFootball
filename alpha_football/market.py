@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 import random
+import weakref
 from typing import Any, Optional
 from alpha_football.models import Liga, Equipo, Jugador, OfertaMercado
 
@@ -186,10 +187,17 @@ ACTIVE_ESTADO: Optional[dict] = None
 from alpha_football.paises import SUDAMERICA as _SUDAMERICA  # noqa: E402
 TIPOS_LATAM = _SUDAMERICA + ('libertadores',)   # v3.7.0: del registro de países
 _REGION_LATAM: dict = {}
+_VIVOS: dict = {}            # {id: referencia débil}: al desaparecer el jugador se borra su región, o la heredaría
+                             # el siguiente que ocupe ese sitio en la memoria (con el sueldo y la cláusula al 35 %)
 
 
 def registrar_region_jugador(jugador: Any, tipo_liga: str) -> None:
-    _REGION_LATAM[id(jugador)] = tipo_liga in TIPOS_LATAM
+    k = id(jugador)
+    _REGION_LATAM[k] = tipo_liga in TIPOS_LATAM
+    try:
+        _VIVOS[k] = weakref.ref(jugador, lambda _r, k=k: (_REGION_LATAM.pop(k, None), _VIVOS.pop(k, None)))
+    except TypeError:        # un dict no admite referencias débiles
+        pass
 
 
 def registrar_region_liga(liga: Any) -> None:
@@ -202,6 +210,7 @@ def registrar_region_liga(liga: Any) -> None:
 def registrar_regiones(estado: dict) -> None:
     """Reconstruye la región de todos los jugadores de las 10 ligas de la partida."""
     _REGION_LATAM.clear()
+    _VIVOS.clear()
     ligas = [estado.get('liga')]
     for clave in ('primera_division', 'segunda_division'):
         ligas += list((estado.get(clave) or {}).values())
@@ -695,16 +704,20 @@ def clave_ventana_traspaso(temporada: int, jornada: int, num_jornadas: int, esta
     return f"{int(temporada)}-{'invierno' if v[2] == 'invierno' else 'verano'}"
 
 
-def traspasado_en_ventana(estado: Any, jugador: Any) -> bool:
-    """True si el jugador ya cambió de club en la ventana abierta (no se lo puede volver a traspasar)."""
+def traspasado_en_ventana(estado: Any, jugador: Any, de_hoy: Optional[dict] = None) -> bool:
+    """True si el jugador ya cambió de club en la ventana abierta (no se lo puede volver a traspasar). `de_hoy`: un dict
+    vacío que se reutiliza al revisar a muchos el mismo día, para mirar el calendario una sola vez."""
     try:
         marca = getattr(jugador, 'ventana_traspaso', '') or ''
         if not marca or not isinstance(estado, dict):
             return False
-        liga = estado.get('liga')
-        return marca == clave_ventana_traspaso(int(estado.get('temporada', 1) or 1),
-                                               int(getattr(liga, 'jornada_actual', 1) or 1),
-                                               int(getattr(liga, 'num_jornadas', 22) or 22), estado)
+        de_hoy = {} if de_hoy is None else de_hoy
+        if 'ventana' not in de_hoy:
+            liga = estado.get('liga')
+            de_hoy['ventana'] = clave_ventana_traspaso(int(estado.get('temporada', 1) or 1),
+                                                       int(getattr(liga, 'jornada_actual', 1) or 1),
+                                                       int(getattr(liga, 'num_jornadas', 22) or 22), estado)
+        return marca == de_hoy['ventana']
     except Exception as e:
         logger.error(f"No se pudo revisar la ventana de traspaso: {e}")
         return False
@@ -717,10 +730,10 @@ FACTOR_CAMBIO_RECIENTE = 0.2
 FACTOR_FIGURA_IA = 0.35
 
 
-def cambio_reciente(estado: Any, jugador: Any) -> bool:
+def cambio_reciente(estado: Any, jugador: Any, de_hoy: Optional[dict] = None) -> bool:
     """v0.4.26.0: ¿el jugador cambió de club en los últimos 12 meses? negociacion.registrar_pase anota la fecha en
     datos_carrera['ultimo_pase']; una partida vieja, sin esa nota, usa la marca de la ventana en que se movió
-    (cada ventana es medio año: la misma o la anterior cuentan)."""
+    (cada ventana es medio año: la misma o la anterior cuentan). `de_hoy`: como en traspasado_en_ventana."""
     try:
         if not isinstance(estado, dict):
             return False
@@ -729,7 +742,10 @@ def cambio_reciente(estado: Any, jugador: Any) -> bool:
         if fecha:
             from datetime import date
             from alpha_football.correo import _hoy_iso
-            hoy = _hoy_iso(estado)
+            de_hoy = {} if de_hoy is None else de_hoy
+            if 'hoy' not in de_hoy:
+                de_hoy['hoy'] = _hoy_iso(estado)
+            hoy = de_hoy['hoy']
             if hoy:
                 return (date.fromisoformat(hoy) - date.fromisoformat(str(fecha))).days < DIAS_CAMBIO_RECIENTE
         marca = str(getattr(jugador, 'ventana_traspaso', '') or '')

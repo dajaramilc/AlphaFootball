@@ -2,6 +2,14 @@
 
 ## Sin publicar
 
+### Fichajes y sueldos
+
+- Al empezar o cargar otra carrera sin cerrar el juego, algunos jugadores de Europa podían salir con el sueldo y la cláusula al 35 %, como si jugaran en Sudamérica. Ya no pasa.
+
+### Rendimiento
+
+- Empezar una carrera, pasar los días y simular la jornada van más rápido, con los mismos resultados.
+
 ## 0.6.1.0 (1 de enero de 2027)
 
 ### Inicio

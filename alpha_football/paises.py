@@ -172,10 +172,11 @@ def _overrides(clave: str = 'ligas') -> dict:
     import json
     import os
     try:
-        if not os.path.exists(RUTA_DB_EDITADA):
+        try:
+            mtime = os.stat(RUTA_DB_EDITADA).st_mtime
+        except (OSError, ValueError):
             _cache_overrides.update(mtime=None, ligas={}, copas={}, marcas={}, reglas={}, caras_dt={})
             return {}
-        mtime = os.path.getmtime(RUTA_DB_EDITADA)
         if _cache_overrides['mtime'] != mtime:
             with open(RUTA_DB_EDITADA, 'r', encoding='utf-8') as f:
                 db = json.load(f)

@@ -249,7 +249,9 @@ def test_continuar_no_se_detiene_por_un_correo_comun():
     assert date.fromisoformat(D.agenda(e)[0]['fecha']) < CAL.fecha_liga(e, 2)
     r = D.continuar(e)
     assert D.hoy(e) == CAL.fecha_liga(e, 2), (D.hoy(e), CAL.fecha_liga(e, 2))   # llegó al partido sin frenar
-    assert r['correos'] == 1 and "1 correo" in D.texto_resumen(r)                # pero el resumen lo cuenta
+    n = r['correos']                                                            # a veces llega otro (un alta médica)
+    assert n >= 1 and f"{n} correo" in D.texto_resumen(r)                        # pero el resumen lo cuenta
+    assert sum(x['asunto'] == "Aviso" for x in C.bandeja(e)) == 1
 
 
 def test_continuar_no_se_detiene_por_la_apertura_del_mercado():

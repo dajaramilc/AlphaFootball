@@ -1,3 +1,4 @@
+# partes: 4
 """Crear tu propio club: la regla del club pobre, la plantilla, la fundación desde las pantallas (con teclado),
 ligas y calendario sin rastros del reemplazado, patrocinadores, rivales, noticias, guardado y dos temporadas."""
 import sys, os, copy, random, logging, tempfile
@@ -11,6 +12,7 @@ screen = pygame.display.set_mode((1280, 720))
 os.chdir(tempfile.mkdtemp())          # los slots de la prueba van a una carpeta temporal
 
 import main as juego                  # instala el get de eventos por cuadro
+from arranque import mis_partes
 from alpha_football import club_propio as CP, competiciones, directiva as D, engine, finanzas as F, patrocinios as P
 from alpha_football import paises, rivalidades as RV
 from alpha_football.data.clasicos import es_clasico
@@ -417,8 +419,8 @@ def _temporada(e):
 
 
 def test_dos_temporadas():
-    for pais, historia in (('inglaterra', 'magnate'), ('colombia', 'cantera'), ('argentina', 'gigante'),
-                           ('espana', 'laboratorio')):
+    for pais, historia in mis_partes((('inglaterra', 'magnate'), ('colombia', 'cantera'), ('argentina', 'gigante'),
+                                      ('espana', 'laboratorio'))):
         e, b = fundar(pais, historia, semilla=31)
         nombre, viejo = e['mi_equipo'].nombre, CP.activo(e)['reemplazado']
         inicio = len(errores.mensajes)

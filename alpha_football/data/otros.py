@@ -9,10 +9,10 @@ En la partida vive en estado['club_otros'] y se guarda en datos_carrera['otros']
 """
 from __future__ import annotations
 
-import json
 import logging
 import os
 
+from alpha_football import base_editada
 from alpha_football.models import Equipo, Jugador
 
 logger = logging.getLogger(__name__)
@@ -33,10 +33,9 @@ def _de_la_base():
     if not os.path.exists(RUTA_DB_EDITADA):
         return None
     info = os.stat(RUTA_DB_EDITADA)
-    clave = (os.path.abspath(RUTA_DB_EDITADA), info.st_mtime_ns, info.st_size)
+    clave = (os.path.abspath(RUTA_DB_EDITADA), info.st_ino, info.st_mtime_ns, info.st_size)
     if _leido[0] != clave:
-        with open(RUTA_DB_EDITADA, 'r', encoding='utf-8') as f:
-            _leido = (clave, (json.load(f) or {}).get('_otros'))
+        _leido = (clave, base_editada.parte(RUTA_DB_EDITADA, '_otros'))
     return _leido[1]
 
 

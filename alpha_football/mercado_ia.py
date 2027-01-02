@@ -293,7 +293,8 @@ def resolver_remates(estado: dict, rng: Optional[random.Random] = None) -> list:
 
 # --- v0.4.20.0: la IA cuida sus cuentas y su plantilla ──────────────────────────
 
-def _sueldo_en_destino(jugador: Any, tipo_c: str, div_c: int = 1, estimado: bool = False) -> int:
+def _sueldo_en_destino(jugador: Any, tipo_c: str, div_c: int = 1, estimado: bool = False,
+                       mult: Optional[float] = None) -> int:
     """Sueldo anual que cobrará el jugador en la liga compradora. Con `estimado=True`, contempla
     que un jugador de Sudamérica revaloriza al pasar a una liga fuera de LatAm (Arabia/MLS)."""
     try:
@@ -301,10 +302,10 @@ def _sueldo_en_destino(jugador: Any, tipo_c: str, div_c: int = 1, estimado: bool
         from alpha_football.voluntad import sueldo_liga
         from alpha_football.market import es_jugador_latam, TIPOS_LATAM
         actual = int(getattr(jugador, 'salario', 0) or 0)
-        mult = sueldo_liga(tipo_c, div_c)
+        mult = sueldo_liga(tipo_c, div_c) if mult is None else mult
         sube = 0.35 if estimado and es_jugador_latam(jugador) and tipo_c not in TIPOS_LATAM else 1.0
         if mult != 1.0:
-            return int(salario_mercado(jugador, tipo_c, div_c) / sube)
+            return int(salario_mercado(jugador, tipo_c, div_c, mult) / sube)
         base = int(salario_mercado(jugador) / sube)
         if actual > int(base * 1.6):
             return base
@@ -603,6 +604,7 @@ def _buscar_refuerzo(comprador: Any, tipo_c: str, div_c: int, equipos: list, mi_
     sueldo_c_liga = sueldo_liga(tipo_c, div_c)
     tolerancia = 10 if ascendido else 6
     mejores = []
+    de_hoy: dict = {}
     for vendedor, tipo_v, div_v in equipos:
         if vendedor is comprador or vendedor is mi_equipo:
             continue
@@ -626,7 +628,7 @@ def _buscar_refuerzo(comprador: Any, tipo_c: str, div_c: int, equipos: list, mi_
                 from alpha_football import rebajas as _REB
                 if _REB.en_ventaja_usuario(estado, j):   # días de ventaja para el usuario antes de que la IA compre
                     continue
-            if traspasado_en_ventana(estado, j):   # ya cambió de club en esta ventana
+            if traspasado_en_ventana(estado, j, de_hoy):   # ya cambió de club en esta ventana
                 continue
             if getattr(j, 'lesion_dias', 0) > 0:
                 continue
@@ -637,7 +639,7 @@ def _buscar_refuerzo(comprador: Any, tipo_c: str, div_c: int, equipos: list, mi_
                              and j.overall <= nivel_c + tolerancia + 8)):
                 continue
             # v0.4.26.0: quien cambió de club hace menos de un año se mueve poco (no se anula: ×FACTOR_CAMBIO_RECIENTE)
-            if cambio_reciente(estado, j) and rng.random() >= FACTOR_CAMBIO_RECIENTE:
+            if cambio_reciente(estado, j, de_hoy) and rng.random() >= FACTOR_CAMBIO_RECIENTE:
                 continue
             precio = precio_compra(j)
             if es_rebaja:
@@ -659,7 +661,7 @@ def _buscar_refuerzo(comprador: Any, tipo_c: str, div_c: int, equipos: list, mi_
                 com_p = int(round(precio * ECO.COMISION_COMPRA))
                 if precio + com_p > limite:
                     continue
-                sueldo_j = _sueldo_en_destino(j, tipo_c, div_c, estimado=True)
+                sueldo_j = _sueldo_en_destino(j, tipo_c, div_c, estimado=True, mult=sueldo_c_liga)
                 if margen is not None and precio + com_p + sueldo_j > margen:
                     continue
                 plazo_j = max(2, min(ECO.AMORT_MAX_ANIOS, int(getattr(j, 'contrato_anios', 3) or 3)))
@@ -668,7 +670,7 @@ def _buscar_refuerzo(comprador: Any, tipo_c: str, div_c: int, equipos: list, mi_
             else:
                 if precio > limite:
                     continue
-                sueldo_j = _sueldo_en_destino(j, tipo_c, div_c, estimado=True)
+                sueldo_j = _sueldo_en_destino(j, tipo_c, div_c, estimado=True, mult=sueldo_c_liga)
                 if tope_sueldo is not None and sueldo_j > tope_sueldo:
                     continue
                 if margen is not None and precio + sueldo_j > margen:

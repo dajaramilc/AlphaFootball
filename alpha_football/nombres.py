@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import random
+from functools import lru_cache
 from typing import Optional
 
 logger = logging.getLogger(__name__)
@@ -22,11 +23,15 @@ def _clave(nombre: str, apellido: str) -> str:
     return f"{nombre} {apellido}".strip().lower()
 
 
+@lru_cache(maxsize=4)
+def _al_azar(paises: tuple) -> list:
+    return sorted(p for p in paises if p not in FUERA_DEL_AZAR)
+
+
 def _pools(pais: str, rng) -> tuple:
     """(nombres, apellidos) del país; sin país conocido, los de un país al azar (no mezcla)."""
     from alpha_football.retiros import NOMBRES_POR_PAIS
-    return NOMBRES_POR_PAIS.get(pais) or NOMBRES_POR_PAIS[rng.choice(
-        sorted(p for p in NOMBRES_POR_PAIS if p not in FUERA_DEL_AZAR))]
+    return NOMBRES_POR_PAIS.get(pais) or NOMBRES_POR_PAIS[rng.choice(_al_azar(tuple(NOMBRES_POR_PAIS)))]
 
 
 def en_uso(nombre: str, apellido: str) -> bool:

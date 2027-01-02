@@ -561,14 +561,12 @@ def _pool(estado: dict, tipo: str) -> dict:
     except Exception as e_pool:
         logger.error(f"competiciones: no se pudo construir el pool {tipo}: {e_pool}")
     try:
-        import json
         import os
         ruta = "alpha_football_edited_db.json"
         if os.path.exists(ruta):
-            with open(ruta, 'r', encoding='utf-8') as f:
-                db = json.load(f)
+            from alpha_football import base_editada
             from alpha_football.models import Equipo
-            for d in (db.get(tipo) or []) if isinstance(db, dict) else []:
+            for d in base_editada.parte(ruta, tipo) or []:
                 try:
                     if isinstance(d, dict) and d.get('nombre') in equipos:
                         eq = Equipo.from_dict(d)

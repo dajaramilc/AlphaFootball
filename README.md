@@ -380,7 +380,7 @@ Córrelos **de a un archivo**; lanzar toda la carpeta en un solo proceso de pyte
 ```bash
 python tests/test_objetivos_secciones.py
 # todos, uno detrás de otro:
-for f in tests/test_*.py; do python "$f" || echo "FAIL $f"; done
+python tests/correr.py            # todas, varias a la vez; con palabras, solo esas: python tests/correr.py copa fichajes
 ```
 
 En Windows con consola cp1252, usa `PYTHONIOENCODING=utf-8` para evitar errores al imprimir.
